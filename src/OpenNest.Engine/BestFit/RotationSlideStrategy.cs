@@ -9,6 +9,9 @@ namespace OpenNest.Engine.BestFit
         /// <summary>Settled positions closer than this to an earlier one are duplicates.</summary>
         private const double PositionResolution = 1e-4;
 
+        /// <summary>Times a position from the contact loop is worked deeper into its corner.</summary>
+        private const int TightenRounds = 2;
+
         private readonly IDistanceComputer _distanceComputer;
 
         private static readonly (double DirX, double DirY)[] PushDirections =
@@ -87,15 +90,125 @@ namespace OpenNest.Engine.BestFit
                 );
             }
 
+            var seen = new HashSet<(long X, long Y)>();
+
+            foreach (var rest in rests)
+                seen.Add(PositionKey(rest.Dx, rest.Dy));
+
             var testNumber = 0;
 
             foreach (var rest in rests)
                 candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++));
 
-            foreach (var settled in Settle(prepared, part1Entities, part2Entities, rests))
+            foreach (var settled in Settle(prepared, part1Entities, part2Entities, rests, seen))
                 candidates.Add(CreateCandidate(drawing, part2Template, settled, spacing, testNumber++));
 
+            // The pushes above only travel along the axes. Positions reached at an angle come
+            // from the loop of every touching position part 2 can reach.
+            var hooked = SlideIn(
+                prepared,
+                part1Entities,
+                part2Entities,
+                ContactLoop.Seeds(part1Entities, part2Entities, stepSize),
+                seen
+            );
+
+            foreach (var rest in hooked)
+                candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++));
+
+            for (var round = 0; round < TightenRounds && hooked.Count > 0; round++)
+            {
+                hooked = Tighten(prepared, part1Entities, part2Entities, hooked, stepSize, seen);
+
+                foreach (var rest in hooked)
+                    candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++));
+            }
+
             return candidates;
+        }
+
+        /// <summary>
+        /// Works each resting position deeper into its corner: sideways until part 2 meets
+        /// part 1 again, then along its own direction once more. A seed's direction is only
+        /// roughly the corner's, so one slide leaves the second contact open. Sideways moves
+        /// of a step or more are dropped: they leave for a corner another seed already covers.
+        /// </summary>
+        private List<SlideOffset> Tighten(
+            IPreparedDistances prepared,
+            List<Entity> part1Entities,
+            List<Entity> part2Entities,
+            List<SlideOffset> rests,
+            double stepSize,
+            HashSet<(long X, long Y)> seen
+        )
+        {
+            var sideways = new SlideOffset[rests.Count * 2];
+
+            for (var i = 0; i < rests.Count; i++)
+            {
+                var rest = rests[i];
+                sideways[i * 2] = new SlideOffset(rest.Dx, rest.Dy, -rest.DirY, rest.DirX);
+                sideways[i * 2 + 1] = new SlideOffset(rest.Dx, rest.Dy, rest.DirY, -rest.DirX);
+            }
+
+            var distances = Distances(prepared, part1Entities, part2Entities, sideways);
+
+            // Each sideways position, facing its seed's direction again.
+            var shifted = new List<SlideOffset>();
+
+            for (var i = 0; i < sideways.Length; i++)
+            {
+                var slideDist = distances[i];
+                if (slideDist >= stepSize || slideDist <= Tolerance.Epsilon)
+                    continue;
+
+                shifted.Add(
+                    new SlideOffset(
+                        sideways[i].Dx + sideways[i].DirX * slideDist,
+                        sideways[i].Dy + sideways[i].DirY * slideDist,
+                        rests[i / 2].DirX,
+                        rests[i / 2].DirY
+                    )
+                );
+            }
+
+            return SlideIn(prepared, part1Entities, part2Entities, shifted, seen);
+        }
+
+        /// <summary>
+        /// Closes each seed onto part 1 along its own direction, so it rests exactly at the
+        /// spacing like any other slide. Seeds that never meet part 1 or repeat an earlier
+        /// position are dropped.
+        /// </summary>
+        private List<SlideOffset> SlideIn(
+            IPreparedDistances prepared,
+            List<Entity> part1Entities,
+            List<Entity> part2Entities,
+            List<SlideOffset> seeds,
+            HashSet<(long X, long Y)> seen
+        )
+        {
+            var rests = new List<SlideOffset>();
+
+            if (seeds.Count == 0)
+                return rests;
+
+            var distances = Distances(prepared, part1Entities, part2Entities, seeds.ToArray());
+
+            for (var i = 0; i < seeds.Count; i++)
+            {
+                var slideDist = distances[i];
+                if (slideDist >= double.MaxValue || slideDist < 0)
+                    continue;
+
+                var dx = seeds[i].Dx + seeds[i].DirX * slideDist;
+                var dy = seeds[i].Dy + seeds[i].DirY * slideDist;
+
+                if (seen.Add(PositionKey(dx, dy)))
+                    rests.Add(new SlideOffset(dx, dy, seeds[i].DirX, seeds[i].DirY));
+            }
+
+            return rests;
         }
 
         /// <summary>
@@ -109,7 +222,8 @@ namespace OpenNest.Engine.BestFit
             IPreparedDistances prepared,
             List<Entity> part1Entities,
             List<Entity> part2Entities,
-            List<SlideOffset> rests
+            List<SlideOffset> rests,
+            HashSet<(long X, long Y)> seen
         )
         {
             var settled = new List<SlideOffset>();
@@ -128,11 +242,6 @@ namespace OpenNest.Engine.BestFit
             }
 
             var distances = Distances(prepared, part1Entities, part2Entities, sideways);
-
-            var seen = new HashSet<(long X, long Y)>();
-
-            foreach (var rest in rests)
-                seen.Add(PositionKey(rest.Dx, rest.Dy));
 
             for (var i = 0; i < sideways.Length; i++)
             {
