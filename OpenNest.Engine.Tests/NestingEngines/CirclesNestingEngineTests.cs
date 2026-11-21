@@ -193,6 +193,8 @@ public sealed class CirclesContractTests : EngineContractTests<CirclesNestingEng
 {
     protected override Program Block(double size) => Disc(size / 2);
 
+    protected override bool PlacesAnyFootprint => false;
+
     protected override Program Mixed(int which) => which switch
     {
         0 => Ring(9, 4),

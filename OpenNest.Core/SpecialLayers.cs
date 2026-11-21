@@ -41,5 +41,18 @@ namespace OpenNest
         /// </summary>
         public static bool IsMaterial(Layer layer) =>
             layer != Rapid && layer != Scribe && layer != Break && layer != CommonLine;
+
+        /// <summary>
+        /// True for an etch mark: the <see cref="Scribe"/> layer, or a source layer named SCRIBE,
+        /// ETCH or ENGRAVE (any case), as CAD files and saved drawings name them.
+        /// </summary>
+        public static bool IsMark(Layer layer) =>
+            layer != null
+            && (
+                layer == Scribe
+                || string.Equals(layer.Name, Scribe.Name, System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(layer.Name, "ETCH", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(layer.Name, "ENGRAVE", System.StringComparison.OrdinalIgnoreCase)
+            );
     }
 }

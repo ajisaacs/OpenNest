@@ -2,10 +2,10 @@ using ACadSharp;
 using ACadSharp.IO;
 using CSMath;
 using OpenNest.CNC;
-using CadLayer = ACadSharp.Tables.Layer;
-using CadLine = ACadSharp.Entities.Line;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Adapters;
+using CadLayer = ACadSharp.Tables.Layer;
+using CadLine = ACadSharp.Entities.Line;
 
 namespace OpenNest.IO.Tests;
 
@@ -15,7 +15,7 @@ public class CutOnlyImportTests
     [InlineData("ETCH")]
     [InlineData("Scribe")]
     [InlineData("sCrIbE")]
-    public void CutOnlyImportDropsMarksBeforeGeometryAndDoesNotRegenerateBends(string layer)
+    public void CutOnlyImportKeepsMarksAsEtchAndDoesNotRegenerateBends(string layer)
     {
         var path = Path.Combine(Path.GetTempPath(), $"opennest-cut-only-{Guid.NewGuid()}.dxf");
         try
@@ -30,9 +30,9 @@ public class CutOnlyImportTests
             };
             for (var i = 0; i < points.Length; i++)
                 doc.Entities.Add(new CadLine(points[i], points[(i + 1) % points.Length]));
-            // Marks outside the perimeter must not affect nesting bounds or become cut paths.
+            // A mark is etched, never cut, and inside the perimeter claims no room.
             doc.Entities.Add(
-                new CadLine(new XYZ(-5, 5, 0), new XYZ(15, 5, 0)) { Layer = new CadLayer(layer) }
+                new CadLine(new XYZ(2, 5, 0), new XYZ(8, 5, 0)) { Layer = new CadLayer(layer) }
             );
             doc.Entities.Add(
                 new CadLine(new XYZ(0, 5, 0), new XYZ(10, 5, 0))
@@ -47,10 +47,10 @@ public class CutOnlyImportTests
                 new CadImportOptions { DetectBends = false, Quantity = 3 }
             );
             Assert.Empty(drawing.Bends);
-            Assert.Equal(4, drawing.SourceEntities.Count);
+            Assert.Equal(5, drawing.SourceEntities.Count);
             Assert.Equal(3, drawing.Quantity.Required);
             Assert.Equal(100, drawing.Area, 6);
-            Assert.DoesNotContain(
+            Assert.Single(
                 drawing.Program.Codes.OfType<LinearMove>(),
                 m => m.Layer == LayerType.Scribe
             );

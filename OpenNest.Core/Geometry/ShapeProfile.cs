@@ -38,8 +38,12 @@ namespace OpenNest.Geometry
             {
                 var bb = shapes[i].BoundingBox;
                 var perimBB = Perimeter.BoundingBox;
+                // An etch mark is never the perimeter while a cut contour is there, however large
+                // (a frame or boxed label drawn round the part).
+                var mark = IsMark(shapes[i]);
+                var perimeterIsMark = IsMark(Perimeter);
 
-                if (bb.Width * bb.Length > perimBB.Width * perimBB.Length)
+                if (mark != perimeterIsMark ? perimeterIsMark : bb.Width * bb.Length > perimBB.Width * perimBB.Length)
                 {
                     Cutouts.Add(Perimeter);
                     Perimeter = shapes[i];
@@ -98,6 +102,9 @@ namespace OpenNest.Geometry
             result.AddRange(breakCuts);
             return result;
         }
+
+        private static bool IsMark(Shape shape) =>
+            shape.Entities.Count > 0 && shape.Entities.All(e => SpecialLayers.IsMark(e.Layer));
 
         private static void EnsureWinding(Shape shape, RotationType desired)
         {

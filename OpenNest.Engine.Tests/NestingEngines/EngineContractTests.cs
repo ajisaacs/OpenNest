@@ -10,6 +10,12 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 /// <summary>Host contract only; engines retain their own packing-quality regressions.</summary>
 public abstract class EngineContractTests<TEngine> where TEngine : INestingEngine, new()
 {
+    /// <summary>
+    /// False for an engine that bids on one shape class only: a label beside a part makes its
+    /// footprint another shape, which the engine leaves to the others.
+    /// </summary>
+    protected virtual bool PlacesAnyFootprint => true;
+
     /// <summary>A part about <paramref name="size"/> across; an engine limited to one shape class
     /// overrides the shapes below with ones it bids on.</summary>
     protected virtual Program Block(double size) => Rectangle(size, size);
@@ -83,13 +89,32 @@ public abstract class EngineContractTests<TEngine> where TEngine : INestingEngin
     [Fact]
     public void ContractEtchOutsideSheetIsIgnored()
     {
+        // A mark that starts on the part is on its surface wherever it runs (a bend tick past the
+        // edge); only a stroke drawn apart from the part claims room on the sheet.
         var etched = Etchable();
-        etched.Codes.Add(new RapidMove(5, 5));
+        var start = etched.Codes.OfType<RapidMove>().First().EndPoint;
+        etched.Codes.Add(new RapidMove(start));
         etched.Codes.Add(new LinearMove(100, 100) { Layer = LayerType.Scribe });
         var job = Job([Part("p", etched, 1, RotationPolicy.Fixed(0))], [Stock("s", 10.4, 10.4, quantity: 1)]);
         var result = new TEngine().Solve(job);
         LayoutAssert.Valid(job, result);
         Assert.Equal(NestJobStatus.Complete, result.Status);
+    }
+
+    [Fact]
+    public void ContractDetachedEtchIsKeptClear()
+    {
+        // A label etched beside the part, never touching it: no other part may cover it.
+        var labelled = Etchable();
+        var box = labelled.BoundingBox();
+        labelled.Codes.Add(new RapidMove(box.Right + 0.5, box.Bottom + box.Width * 0.25));
+        labelled.Codes.Add(new LinearMove(box.Right + 1.5, box.Bottom + box.Width * 0.5) { Layer = LayerType.Scribe });
+        labelled.Codes.Add(new LinearMove(box.Right + 0.5, box.Bottom + box.Width * 0.75) { Layer = LayerType.Scribe });
+        var job = Job([Part("p", labelled, 4)], [Stock("s", 40, 40, spacing: 0.2, quantity: 1)]);
+        var result = new TEngine().Solve(job);
+        LayoutAssert.Valid(job, result);
+        if (PlacesAnyFootprint)
+            Assert.Equal(NestJobStatus.Complete, result.Status);
     }
 
     [Fact]

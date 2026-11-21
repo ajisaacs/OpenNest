@@ -359,8 +359,7 @@ public static class NestLayoutCheck
         if (KeepOutOverlap.NeedsToleranceFreeTest(keepOut) || keepOutOutline.Triangles == null)
         {
             var entities = ConvertProgram.ToGeometry(part.Program)
-                .Where(e => SpecialLayers.IsMaterial(e.Layer))
-                .ToList();
+                .WithMarkClearance();
             var profile = entities.Count == 0 ? null : new ShapeProfile(entities);
             return profile?.Perimeter != null && KeepOutOverlap.ProfileEnters(profile, part.Location, keepOut);
         }
@@ -762,8 +761,12 @@ public static class NestLayoutCheck
         }
     }
 
-    /// <summary>Analytic world-space material bounds; surface marks never bound material.</summary>
-    internal static Box MaterialBounds(Part part) => PlateRemnant.MaterialBounds(part);
+    /// <summary>World-space bounds of the part's footprint: material and the room its etch marks claim.</summary>
+    internal static Box MaterialBounds(Part part) =>
+        ConvertProgram.ToGeometry(part.Program)
+            .WithMarkClearance()
+            .GetBoundingBox()
+            .Translate(part.Location);
 
     /// <summary>Inflation that enforces <paramref name="spacing"/> less the shared slack.</summary>
     private static double InflationFor(double spacing) => SpacingOutline.InflationFor(spacing);

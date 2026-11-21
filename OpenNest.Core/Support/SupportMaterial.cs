@@ -10,7 +10,7 @@ namespace OpenNest.Support
     /// <summary>
     /// The material of one placed part as it drops onto the support bed, in world coordinates:
     /// its outline minus its holes, chorded at <see cref="ChordTolerance"/>. A tabbed cutout's
-    /// slug stays attached while the sheet is cut (see <see cref="NestingMaterial.ForNesting"/>),
+    /// slug stays attached while the sheet is cut (see <see cref="NestingMaterial.ForNestingWithoutMarks"/>),
     /// so it counts as part. Immutable; an unusable program gives an incomplete material.
     /// </summary>
     public sealed class SupportMaterial
@@ -97,7 +97,7 @@ namespace OpenNest.Support
             {
                 var entities = ConvertProgram.ToGeometry(program)
                     .Where(e => e.Layer != SpecialLayers.Leadin && e.Layer != SpecialLayers.Leadout)
-                    .ForNesting();
+                    .ForNestingWithoutMarks();
                 if (entities.Count == 0)
                     return Incomplete("The part has no material contour.");
 

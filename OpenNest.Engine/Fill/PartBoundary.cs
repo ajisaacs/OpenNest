@@ -24,10 +24,9 @@ namespace OpenNest.Engine.Fill
         public PartBoundary(Part part, double spacing)
         {
             PerfCounters.CountPartBoundaryPreparation();
-            var entities = ConvertProgram
-                .ToGeometry(part.Program)
-                .Where(e => e.Layer == SpecialLayers.Cut)
-                .ToList();
+            var geometry = ConvertProgram.ToGeometry(part.Program);
+            var entities = NestingMaterial.ClearMarks(
+                geometry.Where(e => e.Layer == SpecialLayers.Cut).ToList(), geometry);
 
             var definedShape = new ShapeProfile(entities);
             var perimeter = definedShape.Perimeter;

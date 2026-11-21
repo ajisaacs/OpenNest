@@ -80,7 +80,7 @@ internal static class CommonLineRanking
     {
         if (!lengths.TryGetValue(drawing, out var length))
         {
-            length = ConvertProgram.ToGeometry(drawing.Program).ForNesting().Sum(entity => entity.Length);
+            length = ConvertProgram.ToGeometry(drawing.Program).ForNestingWithoutMarks().Sum(entity => entity.Length);
             lengths.Add(drawing, length);
         }
         return length;

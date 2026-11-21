@@ -263,7 +263,7 @@ namespace OpenNest.Engine.BestFit
         {
             var entities = ConvertProgram
                 .ToGeometry(source.Program)
-                .Where(e => SpecialLayers.IsMaterial(e.Layer))
+                .WithMarkClearance()
                 .ToList();
             var profile = new ShapeProfile(entities);
             var program = ConvertGeometry.ToProgram(profile.Perimeter);

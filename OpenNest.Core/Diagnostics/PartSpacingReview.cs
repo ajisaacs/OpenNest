@@ -180,7 +180,12 @@ internal static class PartSpacingReview
 
     /// <summary>Clean drawing material, rotated to the part's pose; null when the part has none.
     /// Converted once per program and rotation.</summary>
-    internal static ShapeProfile Profile(Part part, Dictionary<(Program, long), ShapeProfile> profiles)
+    /// <param name="marksClaimRoom">
+    /// False for the part's real edges (common lines), without the room its etch marks claim.
+    /// A cache holds one kind only.
+    /// </param>
+    internal static ShapeProfile Profile(Part part, Dictionary<(Program, long), ShapeProfile> profiles,
+        bool marksClaimRoom = true)
     {
         var program = part.BaseDrawing.Program;
         var rotation = part.Rotation - program.Rotation;
@@ -192,7 +197,7 @@ internal static class PartSpacingReview
         // Conversion creates fresh geometry, so rotating it never touches the live program.
         var profile = Rotated(ConvertProgram.ToGeometry(SeamOvercut.Trimmed(program))
             .Where(entity => entity.Layer != SpecialLayers.Leadin && entity.Layer != SpecialLayers.Leadout),
-            rotation);
+            rotation, marksClaimRoom);
         profiles[key] = profile;
         return profile;
     }
@@ -209,9 +214,9 @@ internal static class PartSpacingReview
         return profile;
     }
 
-    private static ShapeProfile Rotated(IEnumerable<Entity> owned, double rotation)
+    private static ShapeProfile Rotated(IEnumerable<Entity> owned, double rotation, bool marksClaimRoom = true)
     {
-        var entities = owned.ForNesting();
+        var entities = marksClaimRoom ? owned.ForNesting() : owned.ForNestingWithoutMarks();
         if (rotation != 0)
             foreach (var entity in entities)
                 entity.Rotate(rotation);

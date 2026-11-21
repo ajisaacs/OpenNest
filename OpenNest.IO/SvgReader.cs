@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using OpenNest.Bending;
+using OpenNest.Converters;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -240,6 +241,15 @@ namespace OpenNest.IO
             raw.AddRange(lines.CloneAll());
             raw.AddRange(arcs.CloneAll());
 
+            // Marks are kept as drawn, after everything else, as the DXF import keeps them.
+            var marks = new List<Entity>();
+            marks.AddRange(circles.Where(IsMark));
+            marks.AddRange(lines.Where(IsMark));
+            marks.AddRange(arcs.Where(IsMark));
+            circles.RemoveAll(IsMark);
+            lines.RemoveAll(IsMark);
+            arcs.RemoveAll(IsMark);
+
             GeometryOptimizer.Optimize(lines);
             GeometryOptimizer.Optimize(arcs);
             GeometryOptimizer.Deduplicate(circles);
@@ -249,6 +259,7 @@ namespace OpenNest.IO
             entities.AddRange(circles);
             entities.AddRange(lines);
             entities.AddRange(arcs);
+            entities.AddRange(marks);
 
             var warnings = skipped
                 .OrderBy(s => s.Key, StringComparer.Ordinal)
@@ -435,9 +446,12 @@ namespace OpenNest.IO
 
         // Rapids and the plate outline are what OpenNest's own export adds around the part.
         private static bool IsSkippedLayer(string name) =>
-            Dxf.IsNonCutLayer(name)
+            string.Equals(name, CadExporter.BendLayerName, StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, SpecialLayers.Rapid.Name, StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, Svg.PlateLayerName, StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsMark(Entity entity) => ScribeLayerRepair.IsMarkLayer(entity.Layer)
+            && !string.Equals(entity.Layer?.Name, "ENGRAVE", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsBendLayer(string name) =>
             string.Equals(name, CadExporter.BendLayerName, StringComparison.OrdinalIgnoreCase);

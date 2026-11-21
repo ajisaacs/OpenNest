@@ -52,7 +52,8 @@ public class PartGeometryDirectionalPreparationTests
         var clean = MakePart(material);
         AddRectangle(material, 21, 3, 2, 4, LayerType.Leadin);
         AddRectangle(material, 26, 1, 4, 3, LayerType.Leadout);
-        AddRectangle(material, 100, 120, 7, 9, LayerType.Scribe);
+        // A scribe inside the part claims no room; one outside would (see MarkClearanceTests).
+        AddRectangle(material, 2, 3, 2, 1, LayerType.Scribe);
         material.MoveTo(-200, -300);
         material.MoveTo(400, 500);
         var marked = MakePart(material);

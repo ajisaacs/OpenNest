@@ -174,7 +174,8 @@ namespace OpenNest
         public static SheetOutline FromGeometry(IEnumerable<Entity> entities)
         {
             ArgumentNullException.ThrowIfNull(entities);
-            var material = entities.Where(e => SpecialLayers.IsMaterial(e.Layer)).ToList();
+            // Raw CAD layers are not SpecialLayers instances: an ETCH layer from a file is a mark by name.
+            var material = entities.Where(e => SpecialLayers.IsMaterial(e.Layer) && !SpecialLayers.IsMark(e.Layer)).ToList();
             ShapeProfile profile;
             try
             {

@@ -16,7 +16,7 @@ namespace OpenNest.Engine.Fill
         {
             var entities = ConvertProgram
                 .ToGeometry(item.Drawing.Program)
-                .Where(e => SpecialLayers.IsMaterial(e.Layer));
+                .WithMarkClearance();
 
             var shapes = ShapeBuilder.GetShapes(entities);
 
@@ -65,7 +65,7 @@ namespace OpenNest.Engine.Fill
             {
                 var entities = ConvertProgram
                     .ToGeometry(part.Program)
-                    .Where(e => SpecialLayers.IsMaterial(e.Layer));
+                    .WithMarkClearance();
 
                 var shapes = ShapeBuilder.GetShapes(entities);
 

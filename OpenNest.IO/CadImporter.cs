@@ -33,7 +33,17 @@ namespace OpenNest.IO
 
             var dxf = Svg.IsSvg(path)
                 ? Svg.Import(path, options)
-                : Dxf.Import(path, preserveRepairMarks: options.BendRepair != null);
+                : Dxf.Import(path, preserveRepairMarks: true);
+
+            // Marks the file draws (labels, part numbers) are etched and keep room clear on the
+            // sheet. They are set aside here and added last, so every other entity keeps the
+            // position, and so the id, it had when imports dropped them.
+            var marks = new List<Entity>();
+            if (options.BendRepair == null)
+            {
+                marks = dxf.Entities.Where(IsRepairMark).ToList();
+                dxf.Entities.RemoveAll(IsRepairMark);
+            }
 
             var cleanup =
                 options.BendRepair == null
@@ -64,7 +74,12 @@ namespace OpenNest.IO
 
             var repairReports = new List<BendRepairReport>();
             if (options.BendRepair == null)
+            {
                 Bend.UpdateEtchEntities(dxf.Entities, bends);
+                // A bend's own etch is regenerated from the bend; a copy in the file (OpenNest's
+                // split export writes one) would etch it twice.
+                dxf.Entities.AddRange(marks.Where(mark => !OnBend(mark, bends)));
+            }
             else
             {
                 // Unitless DXFs require the explicit caller declaration. Never override a conflicting header.
@@ -320,6 +335,17 @@ namespace OpenNest.IO
             existing.Dimensions = edited.Dimensions;
             existing.LabelBox = edited.LabelBox;
         }
+
+        private const double BendMarkTolerance = 0.001;
+
+        private static bool OnBend(Entity mark, List<Bend> bends) =>
+            mark is Line line
+            && bends.Any(bend =>
+                OnSegment(line.StartPoint, bend.StartPoint, bend.EndPoint)
+                && OnSegment(line.EndPoint, bend.StartPoint, bend.EndPoint));
+
+        private static bool OnSegment(Vector point, Vector start, Vector end) =>
+            new Line(start, end).ClosestPointTo(point).DistanceTo(point) <= BendMarkTolerance;
 
         private static bool IsRepairMark(Entity e) =>
             string.Equals(e.Layer?.Name, "ETCH", System.StringComparison.OrdinalIgnoreCase)

@@ -100,7 +100,7 @@ internal static class BoxCatalog
         PartGeometrySnapshot snapshot, double angle)
     {
         var entities = ConvertProgram.ToGeometry(DrawingJobMapper.ToProgram(snapshot))
-            .Where(e => SpecialLayers.IsMaterial(e.Layer))
+            .WithMarkClearance()
             .ToList();
         if (entities.Count == 0)
             return null;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using OpenNest.Converters;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -8,13 +9,28 @@ namespace OpenNest
     public static class NestingMaterial
     {
         /// <summary>
-        /// The material entities nesting and layout validation place parts against: those
+        /// The footprint nesting and layout validation place parts against: the material
+        /// <see cref="ForNestingWithoutMarks"/> keeps, with its perimeter grown over any etch
+        /// marks outside it (<see cref="MarkClearance"/>), so no other part covers a label etched
+        /// beside its part. Entities with no mark outside their perimeter pass through as
+        /// <see cref="ForNestingWithoutMarks"/> returns them.
+        /// </summary>
+        public static List<Entity> ForNesting(this IEnumerable<Entity> entities)
+        {
+            var all = entities as IReadOnlyCollection<Entity> ?? entities.ToList();
+            return ClearMarks(all.ForNestingWithoutMarks(), all);
+        }
+
+        /// <summary>
+        /// The material entities parts are made of as the sheet is cut: those
         /// <see cref="SpecialLayers.IsMaterial"/> keeps, except that a tabbed cutout's slug stays
         /// attached while the sheet is cut, so a closed hole with <see cref="SpecialLayers.Tab"/>
         /// spans is dropped and its slug counts as part. Area, overlap diagnostics and cutting
-        /// keep the hole. Entities without tab spans pass through unchanged.
+        /// keep the hole. Entities without tab spans pass through unchanged. Support, common
+        /// lines and anything else that needs real edges use this rather than
+        /// <see cref="ForNesting"/>.
         /// </summary>
-        public static List<Entity> ForNesting(this IEnumerable<Entity> entities)
+        public static List<Entity> ForNestingWithoutMarks(this IEnumerable<Entity> entities)
         {
             var material = entities.Where(e => SpecialLayers.IsMaterial(e.Layer)).ToList();
             if (!material.Exists(e => e.Layer == SpecialLayers.Tab))
@@ -163,6 +179,102 @@ namespace OpenNest
             var py = point.Y - line.EndPoint.Y;
             return System.Math.Abs(dx * py - dy * px) / length <= tolerance
                 && dx * px + dy * py > 0;
+        }
+
+        /// <summary>
+        /// <see cref="SpecialLayers.IsMaterial"/> entities with the perimeter grown over etch marks
+        /// outside it, for outline heuristics (rotation, classification, bounds) that keep tabbed
+        /// holes as holes.
+        /// </summary>
+        public static List<Entity> WithMarkClearance(this IEnumerable<Entity> entities)
+        {
+            var all = entities as IReadOnlyCollection<Entity> ?? entities.ToList();
+            return ClearMarks(all.Where(e => SpecialLayers.IsMaterial(e.Layer)).ToList(), all);
+        }
+
+        /// <summary>True when an etch mark reaches outside the perimeter and so claims room on the sheet.</summary>
+        public static bool HasMarkClearance(this IEnumerable<Entity> entities)
+        {
+            var all = entities as IReadOnlyCollection<Entity> ?? entities.ToList();
+            return Outline(all.ForNestingWithoutMarks(), all, out _) != null;
+        }
+
+        /// <summary>
+        /// <paramref name="material"/> with its perimeter grown over the etch marks among
+        /// <paramref name="all"/> that lie outside it, for callers that pick their own material.
+        /// </summary>
+        public static List<Entity> ClearMarks(List<Entity> material, IReadOnlyCollection<Entity> all)
+        {
+            var outline = Outline(material, all, out var others);
+            if (outline == null)
+                return material;
+
+            var layer = SpecialLayers.Cut;
+            var result = new List<Entity>();
+            foreach (var line in outline.ToLines())
+            {
+                line.Layer = layer;
+                line.Color = layer.Color;
+                result.Add(line);
+            }
+            result.AddRange(others);
+            return result;
+        }
+
+        private const double TouchTolerance = 0.001;
+
+        private static bool EndsOn(Entity mark, List<Entity> material)
+        {
+            switch (mark)
+            {
+                case Line line:
+                    return Touches(line.StartPoint, material) || Touches(line.EndPoint, material);
+                case Arc arc:
+                    return Touches(arc.StartPoint(), material) || Touches(arc.EndPoint(), material);
+                default:
+                    return false;
+            }
+        }
+
+        private static bool Touches(Vector point, List<Entity> material)
+        {
+            foreach (var entity in material)
+            {
+                if (entity.ClosestPointTo(point).DistanceTo(point) <= TouchTolerance)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The grown perimeter, or null when no mark claims room; <paramref name="others"/> is the
+        /// material other than the perimeter (cutouts and open cuts) when it is not null.
+        /// </summary>
+        private static Polygon Outline(List<Entity> material, IReadOnlyCollection<Entity> all, out List<Entity> others)
+        {
+            others = null;
+            if (material.Count == 0)
+                return null;
+            // A mark with an end on the material touches the part and claims nothing (a bend tick):
+            // settled before building any contour, so the common case stays cheap.
+            var marks = all.Where(e => ScribeLayerRepair.IsMarkLayer(e.Layer) && !EndsOn(e, material)).ToList();
+            if (marks.Count == 0)
+                return null;
+
+            // ShapeBuilder reverses entities in place; work on copies so a part whose marks claim
+            // nothing hands its callers the material exactly as before.
+            var shapes = ShapeBuilder.GetShapes(material.Select(e => e.Clone()).ToList());
+            var closed = shapes.Where(s => s.IsClosed()).ToList();
+            if (closed.Count == 0)
+                return null;
+
+            var perimeter = ShapeProfile.FromShapes(closed).Perimeter;
+            var outline = MarkClearance.Outline(perimeter, marks);
+            if (outline == null)
+                return null;
+
+            others = shapes.Where(s => !ReferenceEquals(s, perimeter)).SelectMany(s => s.Entities).ToList();
+            return outline;
         }
     }
 }

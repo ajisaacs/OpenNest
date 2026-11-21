@@ -5,6 +5,7 @@ using System.Linq;
 using Clipper2Lib;
 using OpenNest.CNC;
 using OpenNest.CommonLines;
+using OpenNest.Converters;
 using OpenNest.Engine.Jobs.Adapters;
 using OpenNest.Geometry;
 
@@ -65,6 +66,10 @@ internal sealed class CommonLinePair
         try
         {
             drawing = new Drawing("pair", DrawingJobMapper.ToProgram(geometry));
+            // A compound is built from real edges; it would leave out a label etched beside the
+            // part, so a part whose marks claim room on the sheet never pairs.
+            if (ConvertProgram.ToGeometry(drawing.Program).HasMarkClearance())
+                return null;
             first = new Part(drawing);
             edges = CommonLineGeometry.Edges(first, new CommonLineGeometry.ProfileCache());
         }
@@ -123,7 +128,14 @@ internal sealed class CommonLinePair
         return new CommonLinePair(geometry, offset.X, offset.Y, spans.Sum(s => s.Length));
     }
 
-    private static ShapeProfile? Profile(Part part) => NestLayoutCheck.Profile(part);
+    private static ShapeProfile? Profile(Part part)
+    {
+        var entities = ConvertProgram.ToGeometry(part.Program).ForNestingWithoutMarks().ToList();
+        if (entities.Count == 0)
+            return null;
+        var profile = new ShapeProfile(entities);
+        return profile.Perimeter == null ? null : profile;
+    }
 
     /// <summary>The union of both perimeters (arcs circumscribed) and the kerf between them, or
     /// null when it is not one outline.</summary>

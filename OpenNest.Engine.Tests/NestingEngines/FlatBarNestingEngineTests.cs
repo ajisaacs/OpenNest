@@ -99,4 +99,7 @@ public class FlatBarNestingEngineTests
     }
 }
 
-public sealed class FlatBarContractTests : EngineContractTests<FlatBarNestingEngine> { }
+public sealed class FlatBarContractTests : EngineContractTests<FlatBarNestingEngine>
+{
+    protected override bool PlacesAnyFootprint => false;
+}

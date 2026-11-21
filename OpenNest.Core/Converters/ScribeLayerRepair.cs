@@ -55,14 +55,7 @@ namespace OpenNest.Converters
             return repaired;
         }
 
-        public static bool IsMarkLayer(Layer layer) =>
-            layer != null
-            && (
-                layer == SpecialLayers.Scribe
-                || string.Equals(layer.Name, SpecialLayers.Scribe.Name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(layer.Name, "ETCH", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(layer.Name, "ENGRAVE", StringComparison.OrdinalIgnoreCase)
-            );
+        public static bool IsMarkLayer(Layer layer) => SpecialLayers.IsMark(layer);
 
         private static List<Vector> Translate(Entity entity, Vector offset)
         {

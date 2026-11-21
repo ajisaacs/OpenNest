@@ -328,7 +328,8 @@ namespace OpenNest.CommonLines
         /// <summary>The straight edges of a part's placed clean perimeter, with outward normals.</summary>
         internal static IReadOnlyList<Edge> Edges(Part part, ProfileCache cache)
         {
-            var profile = PartSpacingReview.Profile(part, cache.Profiles)
+            // Shared cuts run on real edges, never on the room a label claims.
+            var profile = PartSpacingReview.Profile(part, cache.Profiles, marksClaimRoom: false)
                 ?? throw new ArgumentException("Part has no material.");
             var location = part.Location;
             var ring = profile.Perimeter.ToPolygon();

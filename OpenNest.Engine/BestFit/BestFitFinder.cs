@@ -165,7 +165,7 @@ namespace OpenNest.Engine.BestFit
         {
             var entities = ConvertProgram
                 .ToGeometry(drawing.Program)
-                .Where(e => SpecialLayers.IsMaterial(e.Layer));
+                .WithMarkClearance();
             var shapes = ShapeBuilder.GetShapes(entities);
 
             var points = new List<Vector>();

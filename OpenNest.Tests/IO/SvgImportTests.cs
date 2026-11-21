@@ -521,13 +521,21 @@ namespace OpenNest.Tests.IO
         {
             var result = Import(Svg(
                 "<g data-layer='BEND'><rect width='100' height='1'/></g>"
-                + "<g data-layer='etch'><rect width='100' height='1'/></g>"
                 + "<g data-layer='RAPID'><rect width='100' height='1'/></g>"
                 + "<g data-layer='PLATE'><rect width='100' height='1'/></g>"
                 + SquarePath
             ));
 
             Assert.Equal((10, 10), Size(result));
+        }
+
+        [Fact]
+        public void EtchLayersAreKeptAsMarksAfterTheCutGeometry()
+        {
+            var result = Import(Svg(SquarePath + "<g data-layer='etch'><line x1='20' y1='0' x2='30' y2='0'/></g>"));
+
+            var mark = Assert.Single(result.Entities, e => OpenNest.Converters.ScribeLayerRepair.IsMarkLayer(e.Layer));
+            Assert.Same(mark, result.Entities[^1]);
         }
 
         [Fact]

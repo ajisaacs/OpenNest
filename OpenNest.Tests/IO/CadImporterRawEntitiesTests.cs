@@ -35,7 +35,9 @@ public class CadImporterRawEntitiesTests : IDisposable
 
         Assert.Single(result.Entities.OfType<Circle>());
         Assert.Empty(result.Entities.OfType<Arc>());
-        Assert.Equal(4, result.Entities.OfType<Line>().Count());
+        // The square's four cleaned lines, then the etch mark, kept as drawn.
+        Assert.Equal(5, result.Entities.OfType<Line>().Count());
+        Assert.Equal("ETCH", result.Entities[^1].Layer.Name);
     }
 
     [Fact]
