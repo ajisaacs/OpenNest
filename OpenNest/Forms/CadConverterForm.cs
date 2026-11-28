@@ -733,13 +733,9 @@ namespace OpenNest.Forms
                 return;
 
             foreach (var breakoff in item.Breakoffs)
-                foreach (var id in breakoff.EdgeIds.ToList())
-                    if (split.TryGetValue(id, out var pieces))
-                        breakoff.EdgeIds.AddRange(pieces.Where(p => p != id));
+                AddSplitPieces(breakoff.EdgeIds, split);
             foreach (var cutout in item.TabbedCutouts)
-                foreach (var id in cutout.EdgeIds.ToList())
-                    if (split.TryGetValue(id, out var pieces))
-                        cutout.EdgeIds.AddRange(pieces.Where(p => p != id));
+                AddSplitPieces(cutout.EdgeIds, split);
             foreach (var (id, pieces) in split)
             {
                 foreach (var piece in pieces.Where(p => p != id))
@@ -755,6 +751,14 @@ namespace OpenNest.Forms
             entityView1.Entities.Clear();
             entityView1.Entities.AddRange(item.Entities);
             lblEntityCount.Text = $"{item.EntityCount} entities";
+        }
+
+        // Adds the new pieces of every split edge, keeping the original ID in place.
+        private static void AddSplitPieces(List<Guid> edgeIds, Dictionary<Guid, List<Guid>> split)
+        {
+            foreach (var id in edgeIds.ToList())
+                if (split.TryGetValue(id, out var pieces))
+                    edgeIds.AddRange(pieces.Where(p => p != id));
         }
 
         // The current item when the index addresses one of its features (breakoffs, tabbed
@@ -853,16 +857,22 @@ namespace OpenNest.Forms
             entityView1.Invalidate();
         }
 
+        // Moves a dragged tab to its new center; false, changing nothing, when there is no such tab.
+        private static bool TryMoveTab(List<double> tabCenters, int tab, double center)
+        {
+            if (tab >= tabCenters.Count)
+                return false;
+            tabCenters[tab] = center;
+            return true;
+        }
+
         private void OnTabDragged(object sender, TabDragEventArgs e)
         {
             var item = CurrentItem;
-            if (item == null || e.Breakoff >= item.Breakoffs.Count)
+            if (item == null || e.Breakoff >= item.Breakoffs.Count
+                || !TryMoveTab(item.Breakoffs[e.Breakoff].TabCenters, e.Tab, e.Center))
                 return;
 
-            var breakoff = item.Breakoffs[e.Breakoff];
-            if (e.Tab >= breakoff.TabCenters.Count)
-                return;
-            breakoff.TabCenters[e.Tab] = e.Center;
             entityView1.SelectedBreakoffIndex = e.Breakoff;
             RefreshBreakoffs(item);
             staleProgram = true;
@@ -997,13 +1007,10 @@ namespace OpenNest.Forms
         private void OnCutoutTabDragged(object sender, CutoutTabDragEventArgs e)
         {
             var item = CurrentItem;
-            if (item == null || e.Cutout >= item.TabbedCutouts.Count)
+            if (item == null || e.Cutout >= item.TabbedCutouts.Count
+                || !TryMoveTab(item.TabbedCutouts[e.Cutout].TabCenters, e.Tab, e.Center))
                 return;
 
-            var cutout = item.TabbedCutouts[e.Cutout];
-            if (e.Tab >= cutout.TabCenters.Count)
-                return;
-            cutout.TabCenters[e.Tab] = e.Center;
             entityView1.SelectedTabbedCutoutIndex = e.Cutout;
             RefreshTabbedCutouts(item);
             staleProgram = true;

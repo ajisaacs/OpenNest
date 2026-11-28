@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Engine.Sequencing;
 using OpenNest.Geometry;
 using OpenNest.Undo;
@@ -11,6 +12,7 @@ namespace OpenNest.Controls
     internal class CutOffHandler
     {
         private readonly PlateView view;
+        private readonly PlateHitTester hitTester = new();
         private Dictionary<Part, Geometry.Entity> dragPerimeterCache;
 
         // Open from the press on a cut-off to the release: a drag undoes as one move.
@@ -102,21 +104,7 @@ namespace OpenNest.Controls
             return true;
         }
 
-        public CutOff GetCutOffAtPoint(Vector point, double tolerance)
-        {
-            if (view.Plate?.CutOffs == null)
-                return null;
-
-            foreach (var cutoff in view.Plate.CutOffs)
-            {
-                foreach (var line in CutOff.CutStrokes(cutoff.Drawing?.Program))
-                {
-                    if (line.ClosestPointTo(point).DistanceTo(point) <= tolerance)
-                        return cutoff;
-                }
-            }
-
-            return null;
-        }
+        public CutOff GetCutOffAtPoint(Vector point, double tolerance) =>
+            hitTester.CutOffAt(view.Plate, point, tolerance);
     }
 }

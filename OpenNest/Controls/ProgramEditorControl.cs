@@ -435,29 +435,20 @@ namespace OpenNest.Controls
             RebuildAfterReorder(-1);
         }
 
-        private static Vector GetContourStartPoint(ContourInfo contour)
-        {
-            var entity = contour.Shape.Entities[0];
-            return entity switch
-            {
-                Line line => line.StartPoint,
-                Arc arc => arc.StartPoint(),
-                Circle circle => new Vector(circle.Center.X + circle.Radius, circle.Center.Y),
-                _ => new Vector(),
-            };
-        }
+        private static Vector GetContourStartPoint(ContourInfo contour) =>
+            EndpointOf(contour.Shape.Entities[0], start: true);
 
-        private static Vector GetContourEndPoint(ContourInfo contour)
+        private static Vector GetContourEndPoint(ContourInfo contour) =>
+            EndpointOf(contour.Shape.Entities[^1], start: false);
+
+        // A circle starts and ends at its rightmost point.
+        private static Vector EndpointOf(Entity entity, bool start) => entity switch
         {
-            var entity = contour.Shape.Entities[^1];
-            return entity switch
-            {
-                Line line => line.EndPoint,
-                Arc arc => arc.EndPoint(),
-                Circle circle => new Vector(circle.Center.X + circle.Radius, circle.Center.Y),
-                _ => new Vector(),
-            };
-        }
+            Line line => start ? line.StartPoint : line.EndPoint,
+            Arc arc => start ? arc.StartPoint() : arc.EndPoint(),
+            Circle circle => new Vector(circle.Center.X + circle.Radius, circle.Center.Y),
+            _ => new Vector(),
+        };
 
         private void RebuildAfterReorder(int selectIndex)
         {
