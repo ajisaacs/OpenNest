@@ -1193,17 +1193,8 @@ namespace OpenNest.Engine.Fill
                 return enter < leave;
             }
 
-            private static List<Entity> CloneEntitiesAt(List<Entity> entities, Vector position)
-            {
-                var result = new List<Entity>(entities.Count);
-                foreach (var entity in entities)
-                {
-                    var copy = entity.Clone();
-                    copy.Offset(position);
-                    result.Add(copy);
-                }
-                return result;
-            }
+            private static List<Entity> CloneEntitiesAt(List<Entity> entities, Vector position) =>
+                PartGeometry.CopyEntitiesAtLocation(entities, position);
 
             private static bool TryConvexDirectExit(
                 RingSet moving, RingSet stationary, Vector movePos, Vector fixedPos,

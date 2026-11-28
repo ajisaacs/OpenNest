@@ -373,19 +373,8 @@ namespace OpenNest.CommonLines
             return seen.All(s => s);
         }
 
-        private static bool Inside(IReadOnlyList<Vector> ring, Vector point)
-        {
-            var inside = false;
-            for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
-            {
-                var a = ring[i];
-                var b = ring[j];
-                if ((a.Y > point.Y) != (b.Y > point.Y)
-                    && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
-                    inside = !inside;
-            }
-            return inside;
-        }
+        private static bool Inside(IReadOnlyList<Vector> ring, Vector point) =>
+            RingContainment.Contains(ring, point);
 
         private static double Dot(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
 

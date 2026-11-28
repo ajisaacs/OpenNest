@@ -219,16 +219,7 @@ public sealed class PlateHitTester
         {
             var inside = false;
             foreach (var ring in rings)
-            {
-                for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-                {
-                    var a = ring[i];
-                    var b = ring[j];
-                    if ((a.Y > point.Y) != (b.Y > point.Y)
-                        && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
-                        inside = !inside;
-                }
-            }
+                inside ^= RingContainment.Contains(ring, point);
             return inside;
         }
 

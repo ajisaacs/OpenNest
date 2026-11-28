@@ -295,7 +295,8 @@ namespace OpenNest
             return path;
         }
 
-        private static double Perimeter(PathD path)
+        /// <summary>The length of the closed <paramref name="path"/>, its last point joined to its first.</summary>
+        internal static double Perimeter(PathD path)
         {
             var length = 0.0;
             for (var i = 0; i < path.Count; i++)

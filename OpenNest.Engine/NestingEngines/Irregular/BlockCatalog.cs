@@ -161,17 +161,7 @@ internal sealed class BlockCatalog : IDisposable
             return width;
         }
 
-        private static double Perimeter(PathD outline)
-        {
-            var perimeter = 0.0;
-            for (var i = 0; i < outline.Count; i++)
-            {
-                var a = outline[i];
-                var b = outline[(i + 1) % outline.Count];
-                perimeter += System.Math.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
-            }
-            return perimeter;
-        }
+        private static double Perimeter(PathD outline) => SheetOutline.Perimeter(outline);
     }
 
     /// <summary>

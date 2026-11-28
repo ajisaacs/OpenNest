@@ -144,7 +144,8 @@ namespace OpenNest
             return entities;
         }
 
-        private static List<Entity> CopyEntitiesAtLocation(List<Entity> source, Vector location)
+        /// <summary>Clones of <paramref name="source"/>, each offset by <paramref name="location"/>.</summary>
+        internal static List<Entity> CopyEntitiesAtLocation(List<Entity> source, Vector location)
         {
             var result = new List<Entity>(source.Count);
 

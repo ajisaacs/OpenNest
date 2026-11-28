@@ -205,25 +205,7 @@ namespace OpenNest
         /// </summary>
         /// <param name="x"></param>
         /// <param name="y"></param>
-        public void Offset(double x, double y)
-        {
-            // Remove cut-off parts before transforming
-            for (var i = Parts.Count - 1; i >= 0; i--)
-            {
-                if (Parts[i].BaseDrawing.IsCutOff)
-                    Parts.RemoveAt(i);
-            }
-
-            for (var i = 0; i < Parts.Count; ++i)
-            {
-                var part = Parts[i];
-                part.Offset(x, y);
-            }
-
-            // Transform cut-off positions
-            foreach (var cutoff in CutOffs)
-                cutoff.Position = new Vector(cutoff.Position.X + x, cutoff.Position.Y + y);
-        }
+        public void Offset(double x, double y) => Offset(new Vector(x, y));
 
         /// <summary>
         /// Offsets the parts on the plate.
@@ -231,6 +213,7 @@ namespace OpenNest
         /// <param name="voffset"></param>
         public void Offset(Vector voffset)
         {
+            // Remove cut-off parts before transforming
             for (var i = Parts.Count - 1; i >= 0; i--)
             {
                 if (Parts[i].BaseDrawing.IsCutOff)
@@ -243,6 +226,7 @@ namespace OpenNest
                 part.Offset(voffset);
             }
 
+            // Transform cut-off positions
             foreach (var cutoff in CutOffs)
                 cutoff.Position = new Vector(
                     cutoff.Position.X + voffset.X,

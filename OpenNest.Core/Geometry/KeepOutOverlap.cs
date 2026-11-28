@@ -143,19 +143,6 @@ public static class KeepOutOverlap
 
     /// <summary>Even-odd ray cast; exact for a point that is not on the ring (callers only
     /// ask after ruling out any edge through the rectangle containing the point).</summary>
-    private static bool Contains(Polygon ring, Vector point)
-    {
-        var inside = false;
-        var vertices = ring.Vertices;
-        var count = vertices.Count;
-        for (int i = 0, j = count - 1; i < count; j = i++)
-        {
-            var a = vertices[i];
-            var b = vertices[j];
-            if ((a.Y > point.Y) != (b.Y > point.Y)
-                && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
-                inside = !inside;
-        }
-        return inside;
-    }
+    private static bool Contains(Polygon ring, Vector point) =>
+        RingContainment.Contains(ring.Vertices, point);
 }

@@ -111,19 +111,8 @@ namespace OpenNest.Breakoffs
             return sum / 2;
         }
 
-        public static bool Contains(IReadOnlyList<Vector> loop, Vector point)
-        {
-            var inside = false;
-            for (int i = 0, j = loop.Count - 1; i < loop.Count; j = i++)
-            {
-                var a = loop[i];
-                var b = loop[j];
-                if ((a.Y > point.Y) != (b.Y > point.Y)
-                    && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
-                    inside = !inside;
-            }
-            return inside;
-        }
+        public static bool Contains(IReadOnlyList<Vector> loop, Vector point) =>
+            RingContainment.Contains(loop, point);
 
         private static bool Locate(IReadOnlyList<Entity> path, double distance, out Entity entity, out double local)
         {

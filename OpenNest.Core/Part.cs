@@ -98,17 +98,9 @@ namespace OpenNest
             Vector nextPartStart
         )
         {
-            preLeadInRotation = Rotation;
-            var strategy = new CNC.CuttingStrategy.ContourCuttingStrategy
-            {
-                Parameters = parameters,
-            };
+            var strategy = BeginLeadIns(parameters);
             var result = strategy.Apply(Program, approachPoint, nextPartStart);
-            Program = result.Program;
-            ownsProgram = true;
-            CuttingParameters = parameters;
-            HasManualLeadIns = true;
-            UpdateBounds();
+            CommitLeadIns(result.Program, parameters);
         }
 
         public void ApplySingleLeadIn(
@@ -118,13 +110,25 @@ namespace OpenNest
             CNC.CuttingStrategy.ContourType contourType
         )
         {
+            var strategy = BeginLeadIns(parameters);
+            var result = strategy.ApplySingle(Program, point, entity, contourType);
+            CommitLeadIns(result.Program, parameters);
+        }
+
+        /// <summary>Records the clean-drawing pose and returns the strategy for <paramref name="parameters"/>.</summary>
+        private CNC.CuttingStrategy.ContourCuttingStrategy BeginLeadIns(CNC.CuttingStrategy.CuttingParameters parameters)
+        {
             preLeadInRotation = Rotation;
-            var strategy = new CNC.CuttingStrategy.ContourCuttingStrategy
+            return new CNC.CuttingStrategy.ContourCuttingStrategy
             {
                 Parameters = parameters,
             };
-            var result = strategy.ApplySingle(Program, point, entity, contourType);
-            Program = result.Program;
+        }
+
+        /// <summary>Installs the owned program the strategy produced as this part's manual lead-ins.</summary>
+        private void CommitLeadIns(Program program, CNC.CuttingStrategy.CuttingParameters parameters)
+        {
+            Program = program;
             ownsProgram = true;
             CuttingParameters = parameters;
             HasManualLeadIns = true;

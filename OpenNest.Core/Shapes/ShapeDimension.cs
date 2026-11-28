@@ -133,9 +133,7 @@ namespace OpenNest.Shapes
         /// </summary>
         public static ShapeDimension HoleLeader(string property, Vector center, double radius, Vector direction, string prefix = "")
         {
-            var length = System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
-            var unit = new Vector(direction.X / length, direction.Y / length);
-            var edge = new Vector(center.X + unit.X * radius, center.Y + unit.Y * radius);
+            var (unit, edge) = EdgeFacing(center, radius, direction);
             return new(property, ShapeDimensionKind.Leader, edge, edge, unit, prefix)
             {
                 HoleCenter = center,
@@ -151,14 +149,20 @@ namespace OpenNest.Shapes
         /// </summary>
         public static ShapeDimension CircleLeader(string property, Vector center, double radius, Vector direction, string prefix = "")
         {
-            var length = System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
-            var unit = new Vector(direction.X / length, direction.Y / length);
-            var edge = new Vector(center.X + unit.X * radius, center.Y + unit.Y * radius);
+            var (unit, edge) = EdgeFacing(center, radius, direction);
             return new(property, ShapeDimensionKind.Leader, edge, edge, unit, prefix)
             {
                 CircleCenter = center,
                 CircleRadius = radius,
             };
+        }
+
+        /// <summary>The unit of <paramref name="direction"/> and the point on the circle it faces.</summary>
+        private static (Vector Unit, Vector Edge) EdgeFacing(Vector center, double radius, Vector direction)
+        {
+            var length = System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+            var unit = new Vector(direction.X / length, direction.Y / length);
+            return (unit, new Vector(center.X + unit.X * radius, center.Y + unit.Y * radius));
         }
 
         /// <summary>

@@ -24,24 +24,20 @@ namespace OpenNest.Geometry
 
         internal static bool Intersects(Arc arc, Circle circle, out List<Vector> pts)
         {
-            var c1 = new Circle(arc.Center, arc.Radius);
-
-            if (!Intersects(c1, circle, out pts))
-            {
-                pts = new List<Vector>();
-                return false;
-            }
-
-            pts = PointsOnArc(arc, pts);
-
-            return pts.Count > 0;
+            var hit = Intersects(new Circle(arc.Center, arc.Radius), circle, out pts);
+            return KeepOnArc(arc, hit, ref pts);
         }
 
         internal static bool Intersects(Arc arc, Line line, out List<Vector> pts)
         {
-            var c1 = new Circle(arc.Center, arc.Radius);
+            var hit = Intersects(new Circle(arc.Center, arc.Radius), line, out pts);
+            return KeepOnArc(arc, hit, ref pts);
+        }
 
-            if (!Intersects(c1, line, out pts))
+        /// <summary>Keeps the points of the arc's circle intersection that lie on the arc.</summary>
+        private static bool KeepOnArc(Arc arc, bool circleHit, ref List<Vector> pts)
+        {
+            if (!circleHit)
             {
                 pts = new List<Vector>();
                 return false;

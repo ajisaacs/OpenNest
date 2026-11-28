@@ -208,15 +208,8 @@ namespace OpenNest.Geometry
         )
         {
             var regions = new List<Polygon>();
-            var stopAtFirst = verdictOnly
-                && (holesA == null || holesA.Count == 0)
-                && (holesB == null || holesB.Count == 0);
-            ClipTrianglePairs(trisA, trisB, regions, stopAtFirst);
-
-            if (regions.Count > 0)
-                regions = SubtractHoles(regions, holesA, holesB);
-
-            return regions;
+            ClipTrianglePairs(trisA, trisB, regions, StopAtFirst(verdictOnly, holesA, holesB));
+            return SubtractHolesFromAny(regions, holesA, holesB);
         }
 
         private static List<Polygon> OverlapRegions(
@@ -228,19 +221,25 @@ namespace OpenNest.Geometry
         )
         {
             var regions = new List<Polygon>();
-
-            // Without holes nothing is subtracted, so for a caller that needs only the verdict
-            // the first clipped region decides it. Check returns the regions, so it gets all.
-            var stopAtFirst = verdictOnly
-                && (holesA == null || holesA.Count == 0)
-                && (holesB == null || holesB.Count == 0);
-            ClipTrianglePairs(trisA, trisB, regions, stopAtFirst);
-
-            if (regions.Count > 0)
-                regions = SubtractHoles(regions, holesA, holesB);
-
-            return regions;
+            ClipTrianglePairs(trisA, trisB, regions, StopAtFirst(verdictOnly, holesA, holesB));
+            return SubtractHolesFromAny(regions, holesA, holesB);
         }
+
+        /// <summary>
+        /// Without holes nothing is subtracted, so for a caller that needs only the verdict
+        /// the first clipped region decides it. Check returns the regions, so it gets all.
+        /// </summary>
+        private static bool StopAtFirst(bool verdictOnly, List<Polygon> holesA, List<Polygon> holesB) =>
+            verdictOnly
+            && (holesA == null || holesA.Count == 0)
+            && (holesB == null || holesB.Count == 0);
+
+        /// <summary>The clipped regions less the holes; an empty list is returned as is.</summary>
+        private static List<Polygon> SubtractHolesFromAny(
+            List<Polygon> regions,
+            List<Polygon> holesA,
+            List<Polygon> holesB
+        ) => regions.Count > 0 ? SubtractHoles(regions, holesA, holesB) : regions;
 
         /// <summary>
         /// Clips every triangle pair whose bounding boxes overlap, in (A, B) order, adding the
