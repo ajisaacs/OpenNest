@@ -96,7 +96,7 @@ internal sealed class RasterGrid
         Parallel.For(0, poses.Count, new ParallelOptions { CancellationToken = token }, i =>
         {
             var (type, angle, kinds) = poses[i];
-            var outline = Outline(types[type].Geometry!, angle);
+            var (outline, material) = Outline(types[type].Geometry!, angle);
             if (outline == null)
                 return;
             var coarse = RasterMask.Build(type, angle, outline, grid.Cell, grid.Dilate);
@@ -104,6 +104,7 @@ internal sealed class RasterGrid
             if (coarse == null || fineMask == null)
                 return;
             coarse.Kinds = fineMask.Kinds = kinds;
+            coarse.Material = fineMask.Material = material;
             coarse.Fine = fineMask;
             built[i] = coarse;
         });
@@ -115,15 +116,16 @@ internal sealed class RasterGrid
     }
 
     /// <summary>The material outline the layout check measures (perimeter arcs circumscribed,
-    /// cutout arcs inscribed), rotated about the snapshot origin.</summary>
-    private static SpacingOutline? Outline(JobPartGeometry geometry, double angle)
+    /// cutout arcs inscribed) and its own bounds, rotated about the snapshot origin.</summary>
+    private static (SpacingOutline?, Box) Outline(JobPartGeometry geometry, double angle)
     {
         var shapes = new[] { geometry.Perimeter }.Concat(geometry.Cutouts);
         var entities = shapes.SelectMany(s => s.Entities).Select(e => e.Clone()).ToList();
         if (angle != 0)
             foreach (var entity in entities)
                 entity.Rotate(angle);
-        return SpacingOutline.Build(new ShapeProfile(entities), Vector.Zero, 0);
+        var profile = new ShapeProfile(entities);
+        return (SpacingOutline.Build(profile, Vector.Zero, 0), profile.Perimeter.BoundingBox);
     }
 
     /// <summary>

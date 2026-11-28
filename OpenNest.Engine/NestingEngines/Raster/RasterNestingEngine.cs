@@ -136,9 +136,15 @@ public sealed class RasterNestingEngine : INestingEngine
         }
     }
 
-    private static bool Fits(NestPlateStock stock, RasterMask m) =>
-        m.Length <= stock.WorkArea.Length + Rectangles.SheetPacker.OverhangAllowance
-        && m.Width <= stock.WorkArea.Width + Rectangles.SheetPacker.OverhangAllowance;
+    /// <summary>Whether a rotation can lie on a sheet: its raster extents, which place it, and its
+    /// material, which the layout check measures.</summary>
+    internal static bool Fits(NestPlateStock stock, RasterMask m)
+    {
+        var length = stock.WorkArea.Length + Rectangles.SheetPacker.OverhangAllowance;
+        var width = stock.WorkArea.Width + Rectangles.SheetPacker.OverhangAllowance;
+        return m.Length <= length && m.Width <= width
+            && m.Material.Length <= length && m.Material.Width <= width;
+    }
 
     /// <summary>Orderings x rotation sets x policies. Every order serves higher priority numbers
     /// first; the plain area order with quarter turns, leftmost, comes first.</summary>

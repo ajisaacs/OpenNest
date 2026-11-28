@@ -579,7 +579,10 @@ measures (perimeter arcs circumscribed, cutout arcs inscribed), or within half t
 0.75 cell of its edges. Two parts closer than the spacing always share a cell (the cell holding
 the midpoint of their closest points is within half the spacing plus 0.71 cell of both), so masks
 that never share a cell keep the spacing and every layout passes the check without a repair pass.
-Cutouts stay open, so small parts nest in holes; clamp keep-outs are tested as boxes.
+Cutouts stay open, so small parts nest in holes; clamp keep-outs are tested as boxes. The
+outline's vertices are rounded to a 0.0001 grid, ten times the work-area slack, so a rotation
+must also fit the sheet by its geometry's own bounds, and a part whose geometry would end past the
+work area is moved inside it (by no more than that rounding, which the mask margin absorbs).
 
 Each placement picks, over every allowed rotation, the best free coarse position (the coarse
 masks are grown less than half the spacing, so they propose optimistically), and settles it at the

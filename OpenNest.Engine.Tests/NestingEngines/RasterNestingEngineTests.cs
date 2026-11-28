@@ -31,6 +31,40 @@ public class RasterNestingEngineTests
         Assert.Equal(NestJobStatus.Complete, result.Status);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void TurnedPartsStayInsideTheWorkArea(int eighths)
+    {
+        // The turned extents have more decimals than the spacing outline's grid keeps, so a part
+        // pushed to a work-area edge by the outline's bounds can end up past it.
+        var job = Job(
+            [Part("tri", Polyline((0, 0), (7, 0), (0, 7)), 6, RotationPolicy.Fixed(eighths * System.Math.PI / 4))],
+            [Stock("s", 30, 40, 0.3, new Spacing(0.3, 0.3, 0.3, 0.3))]);
+        var result = new RasterNestingEngine().Solve(job);
+        LayoutAssert.Valid(job, result);
+        Assert.Equal(NestJobStatus.Complete, result.Status);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void TurnedPartLargerThanTheSheetOnlyByItsGeometryStaysUnplaced(int eighths)
+    {
+        // The short extent is 4.949747: the outline's grid rounds it to the sheet's 4.9497.
+        var upright = eighths is 1 or 5;
+        var job = Job(
+            [Part("tri", Polyline((0, 0), (7, 0), (0, 7)), 1, RotationPolicy.Fixed(eighths * System.Math.PI / 4))],
+            [Stock("s", upright ? 4.9497 : 20, upright ? 20 : 4.9497, 0.3)]);
+        var result = new RasterNestingEngine().Solve(job);
+        LayoutAssert.Valid(job, result);
+        Assert.Empty(result.Plates);
+    }
+
     [Fact]
     public void SmallPartsNestInHoles()
     {

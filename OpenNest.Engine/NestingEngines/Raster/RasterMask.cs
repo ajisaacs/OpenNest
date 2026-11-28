@@ -26,6 +26,11 @@ internal sealed class RasterMask
     /// <summary>Outline bounds in the rotated snapshot frame.</summary>
     public double MinX, MinY, Length, Width;
 
+    /// <summary>The material's own bounds in the rotated snapshot frame, as the layout check
+    /// measures them. The outline's vertices are rounded to the Clipper grid, so these can reach
+    /// past the outline bounds by more than the work-area slack.</summary>
+    public Box Material = null!;
+
     /// <summary>Lower-left corner of cell (0, 0) in the rotated snapshot frame.</summary>
     public double OriginX, OriginY;
 

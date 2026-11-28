@@ -67,7 +67,7 @@ internal static class RasterSheet
             {
                 token.ThrowIfCancellationRequested();
                 var candidates = grid.Masks[type]
-                    .Where(m => (m.Kinds & variant.Kinds) != 0)
+                    .Where(m => (m.Kinds & variant.Kinds) != 0 && RasterNestingEngine.Fits(stock, m))
                     .Select(m => (Mask: m, Map: MapOf(m)))
                     .Where(c => c.Map.Bits.Length > 0)
                     .ToList();
@@ -134,7 +134,13 @@ internal static class RasterSheet
             counts[mask.Type]++;
             var f = mask.Fine;
             double materialLeft = work.Left + x * fine, materialBottom = work.Bottom + y * fine;
-            poses.Add((types[mask.Type].Id, materialLeft - f.MinX, materialBottom - f.MinY, mask.Angle));
+            // The raster bounds place the part; material that reaches past them is held on the
+            // sheet. The nudge is at most the outline's rounding, within the masks' spacing margin.
+            var px = System.Math.Clamp(materialLeft - f.MinX,
+                work.Left - allowance - f.Material.Left, work.Right + allowance - f.Material.Right);
+            var py = System.Math.Clamp(materialBottom - f.MinY,
+                work.Bottom - allowance - f.Material.Bottom, work.Top + allowance - f.Material.Top);
+            poses.Add((types[mask.Type].Id, px, py, mask.Angle));
             var box = new Box(materialLeft, materialBottom, f.Length, f.Width);
             envelope = envelope == null ? box : BoundingBox.Union(envelope, box);
         }
