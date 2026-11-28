@@ -831,6 +831,8 @@ internal sealed class CuttingInspectionPanel : UserControl
         SetPlanning(true);
         planningClock.Restart();
         SetPlanningStatus("Planning…");
+        // Capture holds the UI thread for seconds on a large nest, so show the panel first.
+        PaintNow(TopLevelControl ?? this);
         try
         {
             // Capture on the owner thread; no worker recapture of the live plate or settings.
@@ -855,6 +857,15 @@ internal sealed class CuttingInspectionPanel : UserControl
             SetStatus(Tone.Bad, "Couldn't start planning.", ex.Message);
             SetPlanning(false);
         }
+    }
+
+    // Paints pending areas without pumping messages, so no input can arrive mid-start.
+    // Update reaches only its own window, so each child is painted too.
+    private static void PaintNow(Control control)
+    {
+        control.Update();
+        foreach (Control child in control.Controls)
+            PaintNow(child);
     }
 
     private static string PhaseText(CuttingPlanPhase phase) => phase switch

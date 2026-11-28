@@ -614,6 +614,27 @@ public class CuttingInspectionPanelTests
     });
 
     [Fact]
+    public void PlanningStatusIsPaintedBeforePlanningHoldsTheUiThread() => RunSta(() =>
+    {
+        using var editor = Editor();
+        editor.Show();
+        editor.PlateManager.LoadAt(0);
+        editor.OpenCuttingInspection();
+        var panel = editor.CuttingInspection!;
+        PumpUntil(() => panel.Proposal != null && !panel.IsPlanning);
+        var status = Field<Label>(panel, "statusLabel");
+        var painted = new List<string>();
+        status.Paint += (_, _) => painted.Add(status.Text);
+
+        Field<Button>(panel, "planButton").PerformClick();
+
+        // No messages have been pumped, so only a paint made while starting can be here.
+        Assert.Contains(painted, text => text.StartsWith("Planning", StringComparison.Ordinal));
+        PumpUntil(() => panel.Proposal != null && !panel.IsPlanning);
+        panel.RequestClose();
+    });
+
+    [Fact]
     public void BusyMenuRefusesPlanningAndFreeMenuOpensDockedPanel() => RunSta(() =>
     {
         using var host = new MenuHost();
