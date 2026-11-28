@@ -160,6 +160,13 @@ many drawings fit beside the diagram. Entries run left to right, then down (IDs
 in order across each row), which keeps the order intact when the table continues
 on later pages; each continuation repeats both halves' headings.
 
+The diagram is at least 265 pt tall. Where the whole parts table fits on the
+diagram's page below that, the diagram grows into the room left over and the table
+sits at the foot of the page, so a plate with few drawings gets a larger picture.
+The plate pages are laid out once to measure that room, then again with the grown
+heights. A wide sheet stops growing in size at the page width. A table too long
+for the page keeps the 265 pt diagram and continues on later pages.
+
 Individual IDs use 7 pt text centered on the part's pole of inaccessibility
 (`PolyLabel`, as in `PlateView`), clear of edges, holes, cutoffs and other labels.
 The search uses a placement-independent quantized copy for consistent placement

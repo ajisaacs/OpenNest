@@ -133,6 +133,36 @@ public sealed class NestPdfLayoutTests : IDisposable
             Assert.Matches($@"(?m)(?:^|\s){i}\s+Part {i:D2}\s+1\s+1(?:\s|$)", platePage);
     }
 
+    [Fact]
+    public void DiagramHeights_GrowIntoTheRoomAShortPartsTableLeaves()
+    {
+        double Height(int drawings)
+        {
+            var nest = new Nest("Heights") { Units = Units.Inches };
+            var plate = new Plate(60, 96) { Quantity = 1 };
+            for (var i = 0; i < drawings; i++)
+            {
+                var drawing = NestReportTestData.Rectangle($"Part {i:D2}", 1, 1);
+                nest.Drawings.Add(drawing);
+                plate.Parts.Add(new Part(drawing, new Vector(1 + i % 40 * 2, 1 + i / 40 * 2)));
+            }
+            nest.Plates.Add(plate);
+            var snapshot = NestReportBuilder.Capture(nest, NestReportTestData.GeneratedAt);
+            // Rendering also proves the grown diagram still shares its page with the whole table.
+            Write(nest);
+            return Assert.Single(NestPdfWriter.DiagramHeights(snapshot));
+        }
+
+        ReportFonts.Initialize();
+        var two = Height(2);
+        var ten = Height(10);
+
+        Assert.True(two > ten, $"2 drawings: {two}, 10 drawings: {ten}");
+        Assert.True(ten > 265, $"10 drawings: {ten}");
+        // Too many rows for one page: the diagram keeps its least height and the table continues.
+        Assert.Equal(265, Height(80));
+    }
+
     [SkippableFact]
     public void Write_LongNamesAndNotesWrapWithoutLosingTextOrOverflowingColumns()
     {
