@@ -36,30 +36,18 @@ namespace OpenNest.Engine
         private static readonly ConcurrentDictionary<NestPhase, string> DisplayNames = new();
         private static readonly ConcurrentDictionary<NestPhase, string> ShortNames = new();
 
-        public static string DisplayName(this NestPhase phase)
-        {
-            return DisplayNames.GetOrAdd(
-                phase,
-                p =>
-                {
-                    var field = typeof(NestPhase).GetField(p.ToString());
-                    var attr = field?.GetCustomAttribute<DescriptionAttribute>();
-                    return attr?.Description ?? p.ToString();
-                }
-            );
-        }
+        public static string DisplayName(this NestPhase phase) =>
+            DisplayNames.GetOrAdd(phase, p => AttributeName<DescriptionAttribute>(p, attr => attr.Description));
 
-        public static string ShortName(this NestPhase phase)
+        public static string ShortName(this NestPhase phase) =>
+            ShortNames.GetOrAdd(phase, p => AttributeName<ShortNameAttribute>(p, attr => attr.Name));
+
+        // The name the phase's TAttribute gives, or the enum name without one.
+        private static string AttributeName<TAttribute>(NestPhase phase, Func<TAttribute, string> name)
+            where TAttribute : Attribute
         {
-            return ShortNames.GetOrAdd(
-                phase,
-                p =>
-                {
-                    var field = typeof(NestPhase).GetField(p.ToString());
-                    var attr = field?.GetCustomAttribute<ShortNameAttribute>();
-                    return attr?.Name ?? p.ToString();
-                }
-            );
+            var attr = typeof(NestPhase).GetField(phase.ToString())?.GetCustomAttribute<TAttribute>();
+            return (attr == null ? null : name(attr)) ?? phase.ToString();
         }
     }
 

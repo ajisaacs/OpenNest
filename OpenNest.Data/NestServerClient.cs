@@ -39,6 +39,30 @@ public abstract class NestServerClient : IDisposable
             throw tooOld();
     }
 
+    /// <summary>
+    /// GETs <paramref name="relative"/> and reads its body, or returns null on a 404 once
+    /// <paramref name="throwIfServerTooOld"/> (when given) has found the server new enough.
+    /// </summary>
+    private protected async Task<T?> GetOrNullAsync<T>(string relative, string action,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read,
+        Func<CancellationToken, Task>? throwIfServerTooOld, CancellationToken cancellationToken)
+        where T : class?
+    {
+        using var response = await _httpClient.GetAsync(Url(relative), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            if (throwIfServerTooOld is not null)
+                await throwIfServerTooOld(cancellationToken);
+            return null;
+        }
+        await NestServerHttp.EnsureSuccessAsync(response, action, cancellationToken);
+        return await read(response, cancellationToken);
+    }
+
+    /// <summary>A <see cref="GetOrNullAsync"/> reader for a raw body.</summary>
+    private protected static Task<byte[]> ReadBytesAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
+        response.Content.ReadAsByteArrayAsync(cancellationToken);
+
     private protected static void ThrowIfInvalidQuery(string? error)
     {
         if (error is not null)

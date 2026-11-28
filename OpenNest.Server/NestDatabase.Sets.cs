@@ -186,14 +186,11 @@ public sealed partial class NestDatabase
         lock (_sync)
         {
             if (GetDrawingSet(id) is null) return null;
-            var total = CountRevisions("drawing_set_revisions", id);
-            using var command = _connection.CreateCommand();
-            command.CommandText = $"""
+            var (records, total) = ReadRevisionPage("drawing_set_revisions", $"""
                 SELECT {SetColumns}, {SetMemberCount} FROM drawing_set_revisions s WHERE s.id=$id
                 ORDER BY s.revision DESC LIMIT $limit OFFSET $offset
-                """;
-            BindRevisionPage(command, id, offset, limit);
-            return new DrawingSetPage { Items = ReadSets(command), Total = total, Offset = offset, Limit = limit };
+                """, id, offset, limit, ReadSet);
+            return new DrawingSetPage { Items = records, Total = total, Offset = offset, Limit = limit };
         }
     }
 
@@ -318,23 +315,22 @@ public sealed partial class NestDatabase
     {
         var records = new List<DrawingSetRecord>();
         using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            records.Add(new DrawingSetRecord
-            {
-                Id = Guid.Parse(reader.GetString(0)),
-                Revision = reader.GetInt32(1),
-                Name = reader.GetString(2),
-                Customer = reader.GetString(3),
-                Notes = reader.GetString(4),
-                Archived = reader.GetInt32(5) != 0,
-                SavedAt = DateTime.Parse(reader.GetString(6)),
-                SavedBy = reader.GetString(7),
-                MemberCount = reader.GetInt32(8),
-            });
-        }
+        while (reader.Read()) records.Add(ReadSet(reader));
         return records;
     }
+
+    private static DrawingSetRecord ReadSet(SqliteDataReader reader) => new()
+    {
+        Id = Guid.Parse(reader.GetString(0)),
+        Revision = reader.GetInt32(1),
+        Name = reader.GetString(2),
+        Customer = reader.GetString(3),
+        Notes = reader.GetString(4),
+        Archived = reader.GetInt32(5) != 0,
+        SavedAt = DateTime.Parse(reader.GetString(6)),
+        SavedBy = reader.GetString(7),
+        MemberCount = reader.GetInt32(8),
+    };
 
     // Called only under _sync. Members of the record's own revision, each joined to its drawing's current record.
     private DrawingSetRecord WithMembers(DrawingSetRecord record)

@@ -132,16 +132,7 @@ public sealed class CuttingPlanSnapshot
 
     /// <summary>The same capture planned with rapids kept off tabbed parts already cut.</summary>
     internal CuttingPlanSnapshot WithTabbedPartsAvoided() =>
-        new(Placements, StartPoint, ExpansionBudget, Failure, Findings, Regeneration,
-            PreservePartOrder, MaxEntries, ExpansionObserver, PlateState, OwnedParameters,
-            Dependencies, BestEffort)
-        {
-            SupportTabsSkipped = SupportTabsSkipped,
-            CommonLineMembers = CommonLineMembers,
-            CommonLineOrder = CommonLineOrder,
-            AcceptsTabLeadOuts = AcceptsTabLeadOuts,
-            AvoidsTabbedParts = true,
-        };
+        Copy(ExpansionBudget, MaxEntries, PreservePartOrder, AcceptsTabLeadOuts, startAvoidingTabbedParts: true);
 
     /// <summary>
     /// Part numbers (source ordinal + 1) of the members of common-line groups cut once
@@ -185,17 +176,7 @@ public sealed class CuttingPlanSnapshot
     // A worker-only search variant over the same owned capture. Never recapture the live plate:
     // both proposals retain the identical freshness record and confirmed settings.
     internal CuttingPlanSnapshot WithSearchLimits(int expansionBudget, int maxEntries) =>
-        new(Placements, StartPoint, expansionBudget, Failure, Findings, Regeneration,
-            PreservePartOrder, maxEntries, ExpansionObserver, PlateState, OwnedParameters,
-            Dependencies, BestEffort)
-        {
-            SupportTabsSkipped = SupportTabsSkipped,
-            CommonLineMembers = CommonLineMembers,
-            CommonLineOrder = CommonLineOrder,
-            AcceptsTabLeadOuts = AcceptsTabLeadOuts,
-            AvoidsTabbedParts = AvoidsTabbedParts,
-            CrossableTabbedParts = [.. CrossableTabbedParts],
-        };
+        Copy(expansionBudget, maxEntries, PreservePartOrder, AcceptsTabLeadOuts);
 
     /// <summary>
     /// The same capture planned again accepting tab lead-outs: a regenerated tabbed outside whose
@@ -203,17 +184,7 @@ public sealed class CuttingPlanSnapshot
     /// (<see cref="PostVerificationKind.TabLeadOut"/>) and counted as cut free, instead of refused.
     /// </summary>
     internal CuttingPlanSnapshot WithTabLeadOuts() =>
-        new(Placements, StartPoint, ExpansionBudget, Failure, Findings, Regeneration,
-            PreservePartOrder, MaxEntries, ExpansionObserver, PlateState, OwnedParameters,
-            Dependencies, BestEffort)
-        {
-            SupportTabsSkipped = SupportTabsSkipped,
-            CommonLineMembers = CommonLineMembers,
-            CommonLineOrder = CommonLineOrder,
-            AcceptsTabLeadOuts = true,
-            AvoidsTabbedParts = AvoidsTabbedParts,
-            CrossableTabbedParts = [.. CrossableTabbedParts],
-        };
+        Copy(ExpansionBudget, MaxEntries, PreservePartOrder, acceptsTabLeadOuts: true);
 
     /// <summary>Whether this capture accepts tab lead-outs (see <see cref="WithTabLeadOuts"/>).</summary>
     internal bool AcceptsTabLeadOuts { get; init; }
@@ -223,16 +194,25 @@ public sealed class CuttingPlanSnapshot
 
     /// <summary>The same capture planned along its current part order.</summary>
     internal CuttingPlanSnapshot WithPreservedOrder() =>
-        new(Placements, StartPoint, ExpansionBudget, Failure, Findings, Regeneration,
-            preservePartOrder: true, MaxEntries, ExpansionObserver, PlateState, OwnedParameters,
+        Copy(ExpansionBudget, MaxEntries, preservePartOrder: true, AcceptsTabLeadOuts);
+
+    /// <summary>
+    /// This capture with the given search settings; every other value, init properties included,
+    /// is carried over. The copy owns its own <see cref="CrossableTabbedParts"/>, which starts
+    /// empty when <paramref name="startAvoidingTabbedParts"/> turns <see cref="AvoidsTabbedParts"/> on.
+    /// </summary>
+    private CuttingPlanSnapshot Copy(int expansionBudget, int maxEntries, bool preservePartOrder,
+        bool acceptsTabLeadOuts, bool startAvoidingTabbedParts = false) =>
+        new(Placements, StartPoint, expansionBudget, Failure, Findings, Regeneration,
+            preservePartOrder, maxEntries, ExpansionObserver, PlateState, OwnedParameters,
             Dependencies, BestEffort)
         {
             SupportTabsSkipped = SupportTabsSkipped,
             CommonLineMembers = CommonLineMembers,
             CommonLineOrder = CommonLineOrder,
-            AcceptsTabLeadOuts = AcceptsTabLeadOuts,
-            AvoidsTabbedParts = AvoidsTabbedParts,
-            CrossableTabbedParts = [.. CrossableTabbedParts],
+            AcceptsTabLeadOuts = acceptsTabLeadOuts,
+            AvoidsTabbedParts = startAvoidingTabbedParts || AvoidsTabbedParts,
+            CrossableTabbedParts = startAvoidingTabbedParts ? [] : [.. CrossableTabbedParts],
         };
 }
 

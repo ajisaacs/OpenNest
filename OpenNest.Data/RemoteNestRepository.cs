@@ -94,14 +94,10 @@ public sealed class RemoteNestRepository : NestServerClient, INestRepository
     public Task<NestRecord?> GetDeletedMetadataAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetMetadataCoreAsync(id, true, cancellationToken);
 
-    private async Task<NestRecord?> GetMetadataCoreAsync(Guid id, bool deleted, CancellationToken cancellationToken)
-    {
-        using var response = await _httpClient.GetAsync(Url($"api/nests/{(deleted ? "deleted/" : "")}{id}"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-        await NestServerHttp.EnsureSuccessAsync(response, $"get nest {id}", cancellationToken);
-        return await response.Content.ReadFromJsonAsync<NestRecord>(NestServerHttp.JsonOptions, cancellationToken);
-    }
+    private Task<NestRecord?> GetMetadataCoreAsync(Guid id, bool deleted, CancellationToken cancellationToken) =>
+        GetOrNullAsync($"api/nests/{(deleted ? "deleted/" : "")}{id}", $"get nest {id}",
+            (response, token) => response.Content.ReadFromJsonAsync<NestRecord>(NestServerHttp.JsonOptions, token),
+            null, cancellationToken);
 
     public Task<byte[]?> GetFileAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetFileCoreAsync(id, false, cancellationToken);
@@ -109,14 +105,9 @@ public sealed class RemoteNestRepository : NestServerClient, INestRepository
     public Task<byte[]?> GetDeletedFileAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetFileCoreAsync(id, true, cancellationToken);
 
-    private async Task<byte[]?> GetFileCoreAsync(Guid id, bool deleted, CancellationToken cancellationToken)
-    {
-        using var response = await _httpClient.GetAsync(Url($"api/nests/{(deleted ? "deleted/" : "")}{id}/file"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-        await NestServerHttp.EnsureSuccessAsync(response, $"download nest {id}", cancellationToken);
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
-    }
+    private Task<byte[]?> GetFileCoreAsync(Guid id, bool deleted, CancellationToken cancellationToken) =>
+        GetOrNullAsync($"api/nests/{(deleted ? "deleted/" : "")}{id}/file", $"download nest {id}", ReadBytesAsync,
+            null, cancellationToken);
 
     public async Task<NestRecord> UploadAsync(
         byte[] nestFile, NestRecord record, CancellationToken cancellationToken = default)
@@ -203,15 +194,14 @@ public sealed class RemoteNestRepository : NestServerClient, INestRepository
     public Task<byte[]?> GetDeletedRevisionFileAsync(Guid id, int revisionNumber,
         CancellationToken cancellationToken = default) => GetHistoricalFileAsync(id, revisionNumber, true, cancellationToken);
 
-    private async Task<byte[]?> GetHistoricalFileAsync(Guid id, int revisionNumber, bool deleted,
+    private Task<byte[]?> GetHistoricalFileAsync(Guid id, int revisionNumber, bool deleted,
         CancellationToken cancellationToken)
     {
         ValidateId(id);
         ValidateRevision(revisionNumber);
-        using var response = await _httpClient.GetAsync(Url($"api/nests/{(deleted ? "deleted/" : "")}{id}/revisions/{revisionNumber.ToString(CultureInfo.InvariantCulture)}/file"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        await NestServerHttp.EnsureSuccessAsync(response, $"download nest {id} revision {revisionNumber}", cancellationToken);
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        return GetOrNullAsync(
+            $"api/nests/{(deleted ? "deleted/" : "")}{id}/revisions/{revisionNumber.ToString(CultureInfo.InvariantCulture)}/file",
+            $"download nest {id} revision {revisionNumber}", ReadBytesAsync, null, cancellationToken);
     }
 
     public async Task<NestRecord> UpdateFileAsync(Guid id, byte[] nestFile, NestRecord record, int expectedRevision,

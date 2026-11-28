@@ -296,13 +296,9 @@ public sealed partial class NestDatabase : IDisposable
         lock (_sync)
         {
             if (Get(id, deleted) is null) return null;
-            var total = CountRevisions("nest_revisions", id);
-            using var command = _connection.CreateCommand();
-            command.CommandText = $"SELECT {RecordColumns} FROM nest_revisions WHERE id=$id ORDER BY revision DESC LIMIT $limit OFFSET $offset";
-            BindRevisionPage(command, id, offset, limit);
-            var records = new List<NestRecord>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read()) records.Add(ReadRecord(reader));
+            var (records, total) = ReadRevisionPage("nest_revisions",
+                $"SELECT {RecordColumns} FROM nest_revisions WHERE id=$id ORDER BY revision DESC LIMIT $limit OFFSET $offset",
+                id, offset, limit, reader => ReadRecord(reader));
             return new NestPage { Items = records, Total = total, Offset = offset, Limit = limit };
         }
     }
@@ -585,6 +581,21 @@ public sealed partial class NestDatabase : IDisposable
         count.CommandText = $"SELECT COUNT(*) FROM {table} WHERE id=$id";
         count.Parameters.AddWithValue("$id", id.ToString());
         return checked((int)(long)count.ExecuteScalar()!);
+    }
+
+    // Called only under _sync. One page of a newest-first revision history: the revision count
+    // in table and the rows query returns, read by readRow. The query binds $id, $limit and $offset.
+    private (List<T> Items, int Total) ReadRevisionPage<T>(string table, string query, Guid id, int offset, int limit,
+        Func<SqliteDataReader, T> readRow)
+    {
+        var total = CountRevisions(table, id);
+        using var command = _connection.CreateCommand();
+        command.CommandText = query;
+        BindRevisionPage(command, id, offset, limit);
+        var records = new List<T>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) records.Add(readRow(reader));
+        return (records, total);
     }
 
     // Binds a newest-first revision page query's $id, $limit and $offset.

@@ -51,12 +51,8 @@ public sealed class RemoteNestJobs : NestServerClient
     /// <summary>The job, or null when the server does not hold it (removed after <see cref="NestJobRules.Retention"/>).</summary>
     public async Task<NestJobRecord?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using var response = await _httpClient.GetAsync(Url($"api/nest-jobs/{id}"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-        await NestServerHttp.EnsureSuccessAsync(response, "read the nest job", cancellationToken);
-        var record = await ReadRecordAsync(response, cancellationToken);
-        return record.Id == id ? record : throw new IOException("Nest server returned a different nest job.");
+        var record = await GetOrNullAsync($"api/nest-jobs/{id}", "read the nest job", ReadRecordAsync, null, cancellationToken);
+        return record is null || record.Id == id ? record : throw new IOException("Nest server returned a different nest job.");
     }
 
     /// <summary>

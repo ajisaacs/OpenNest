@@ -170,15 +170,9 @@ public sealed class RemoteDrawingSetStore : NestServerClient, IDrawingSetStore
     public async Task<SetReleaseRecord?> GetReleaseAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (id == Guid.Empty) throw new ArgumentException("A release id is required.", nameof(id));
-        using var response = await _httpClient.GetAsync(Url($"api/releases/{id}"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            await ThrowIfReleasesUnsupported(cancellationToken);
-            return null;
-        }
-        await NestServerHttp.EnsureSuccessAsync(response, $"read release {id}", cancellationToken);
-        var release = await ReadRelease(response, cancellationToken);
-        if (release.Id != id)
+        var release = await GetOrNullAsync($"api/releases/{id}", $"read release {id}", ReadRelease,
+            ThrowIfReleasesUnsupported, cancellationToken);
+        if (release is not null && release.Id != id)
             throw new IOException("Nest server returned a different release.");
         return release;
     }
@@ -278,31 +272,19 @@ public sealed class RemoteDrawingSetStore : NestServerClient, IDrawingSetStore
             ReadSet, current => new DrawingSetSaveConflictException(current), saved => (saved.Id, saved.Revision),
             ThrowIfServerTooOld, cancellationToken);
 
-    private async Task<DrawingSetRecord?> GetRecordAsync(string relative, string action, CancellationToken cancellationToken)
-    {
-        using var response = await _httpClient.GetAsync(Url(relative), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            await ThrowIfServerTooOld(cancellationToken);
-            return null;
-        }
-        await NestServerHttp.EnsureSuccessAsync(response, action, cancellationToken);
-        return await ReadSet(response, cancellationToken);
-    }
+    private Task<DrawingSetRecord?> GetRecordAsync(string relative, string action, CancellationToken cancellationToken) =>
+        GetOrNullAsync(relative, action, ReadSet, ThrowIfServerTooOld, cancellationToken);
 
     private async Task<DrawingSetPage?> GetPageAsync(string relative, int offset, int limit, string action,
         CancellationToken cancellationToken)
     {
         NestServerHttp.ValidatePaging(offset, limit, DrawingLibraryRules.MaxRevisionLimit);
-        using var response = await _httpClient.GetAsync(Url($"{relative}?{NestServerHttp.Paging(offset, limit)}"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            await ThrowIfServerTooOld(cancellationToken);
+        var page = await GetOrNullAsync($"{relative}?{NestServerHttp.Paging(offset, limit)}", action,
+            async (response, token) => await response.Content.ReadFromJsonAsync<DrawingSetPage>(NestServerHttp.JsonOptions, token)
+                ?? throw new IOException("Nest server returned an empty drawing set page."),
+            ThrowIfServerTooOld, cancellationToken);
+        if (page is null)
             return null;
-        }
-        await NestServerHttp.EnsureSuccessAsync(response, action, cancellationToken);
-        var page = await response.Content.ReadFromJsonAsync<DrawingSetPage>(NestServerHttp.JsonOptions, cancellationToken)
-            ?? throw new IOException("Nest server returned an empty drawing set page.");
         if (page.Items is null || !NestServerHttp.IsBoundedPage(page.Items.Count, page.Total, page.Offset, page.Limit, offset, limit)
             || page.Items.Any(item => item is null))
             throw new IOException("Nest server returned an invalid or unbounded drawing set page.");

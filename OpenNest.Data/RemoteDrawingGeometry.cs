@@ -45,14 +45,11 @@ public sealed partial class RemoteDrawingGeometry : NestServerClient
     }
 
     /// <summary>The package stored under <paramref name="sha256"/>, or null when there is none.</summary>
-    public async Task<byte[]?> GetPackageAsync(string sha256, CancellationToken cancellationToken = default)
+    public Task<byte[]?> GetPackageAsync(string sha256, CancellationToken cancellationToken = default)
     {
         ValidateSha(sha256);
-        using var response = await _httpClient.GetAsync(Url($"api/drawing-packages/{sha256}"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-        await NestServerHttp.EnsureSuccessAsync(response, $"download library package {sha256}", cancellationToken);
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        return GetOrNullAsync($"api/drawing-packages/{sha256}", $"download library package {sha256}", ReadBytesAsync,
+            null, cancellationToken);
     }
 
     /// <summary>Stores a package's summary; false when the server no longer has the package.</summary>

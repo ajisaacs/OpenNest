@@ -268,13 +268,9 @@ public sealed partial class NestDatabase
         lock (_sync)
         {
             if (GetDrawing(id) is null) return null;
-            var total = CountRevisions("drawing_revisions", id);
-            using var command = _connection.CreateCommand();
-            command.CommandText = $"SELECT {DrawingColumns} FROM drawing_revisions WHERE id=$id ORDER BY revision DESC LIMIT $limit OFFSET $offset";
-            BindRevisionPage(command, id, offset, limit);
-            var records = new List<DrawingLibraryRecord>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read()) records.Add(ReadDrawing(reader));
+            var (records, total) = ReadRevisionPage("drawing_revisions",
+                $"SELECT {DrawingColumns} FROM drawing_revisions WHERE id=$id ORDER BY revision DESC LIMIT $limit OFFSET $offset",
+                id, offset, limit, reader => ReadDrawing(reader));
             return new DrawingLibraryPage { Items = records, Total = total, Offset = offset, Limit = limit };
         }
     }
