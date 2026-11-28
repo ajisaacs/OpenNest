@@ -11,9 +11,11 @@ namespace OpenNest.Labels
 {
     /// <summary>
     /// Where one bend's group letter is etched: the circle's center and diameter, and the index
-    /// of the bend in the list the spots were placed for.
+    /// of the bend in the list the spots were placed for. <paramref name="Facing"/> is 1 when the
+    /// letter's top points to the left of the bend line (from its start to its end), -1 when it
+    /// points to the right, and 0 when unknown (the top then points toward the line).
     /// </summary>
-    public readonly record struct BendLabelSpot(int Bend, Vector Center, double Diameter);
+    public readonly record struct BendLabelSpot(int Bend, Vector Center, double Diameter, int Facing = 0);
 
     /// <summary>
     /// The bend group letter etched beside each bend line, so a part whose bends fall in several
@@ -90,6 +92,18 @@ namespace OpenNest.Labels
             if (free.Count == 0)
                 return spots;
 
+            // The part's material reaches, for turning each letter to the nearer edge.
+            var extents = all.Where(e => SpecialLayers.IsMaterial(e.Layer) && !ScribeLayerRepair.IsMarkLayer(e.Layer))
+                .SelectMany(e =>
+                {
+                    var b = e.BoundingBox;
+                    return new[]
+                    {
+                        new Vector(b.Left, b.Bottom), new Vector(b.Right, b.Bottom),
+                        new Vector(b.Right, b.Top), new Vector(b.Left, b.Top),
+                    };
+                }).ToList();
+
             // Where a circle's center may be, per size: the free region eroded by its radius.
             var centers = new PathsD[sizes.Count];
             var reach = SharedReach(units);
@@ -128,7 +142,7 @@ namespace OpenNest.Labels
                                 || spots.Any(s => s.Center.DistanceTo(center) < s.Diameter / 2 + radius + clearance))
                                 continue;
 
-                            spots.Add(new BendLabelSpot(index, center, diameter));
+                            spots.Add(new BendLabelSpot(index, center, diameter, Facing(extents, center, left, side)));
                             placed = true;
                             break;
                         }
@@ -159,7 +173,7 @@ namespace OpenNest.Labels
                     continue;
                 var bend = bends[spot.Bend];
                 var letter = PartLabels.GroupLetter(bend.LineAngle + partRotation, grainAngle);
-                strokes.AddRange(PartLabels.CircledLetter(letter, spot.Center, spot.Diameter, Facing(bend, spot.Center)));
+                strokes.AddRange(PartLabels.CircledLetter(letter, spot.Center, spot.Diameter, Rotation(bend, spot)));
             }
             return strokes;
         }
@@ -237,18 +251,37 @@ namespace OpenNest.Labels
 
         private static bool IsBend(Bend bend) => bend != null && bend.Length > Tolerance.Epsilon;
 
-        // The letter's rotation: along the bend line, with its top toward the line, so it reads
-        // upright from the outer edge of the flange it sits on, whichever side of the line that is.
-        private static double Facing(Bend bend, Vector center)
+        // Which way a letter's top points, across its bend line: away from the nearer edge of the
+        // part, measured across the line, so it reads upright from that edge. When both are as near,
+        // toward the line (away from the side it sits on).
+        private static int Facing(List<Vector> extents, Vector center, Vector left, int side)
         {
-            var dx = bend.EndPoint.X - bend.StartPoint.X;
-            var dy = bend.EndPoint.Y - bend.StartPoint.Y;
-            // Which side of the line, from its start to its end, the letter is on.
-            var cross = dx * (center.Y - bend.StartPoint.Y) - dy * (center.X - bend.StartPoint.X);
-            if (System.Math.Abs(cross) <= Tolerance.Epsilon * bend.Length)
-                return LabelBox.ReadableRotation(bend.LineAngle);
-            // On the right the text runs from the line's start to its end; on the left, back.
-            return cross > 0 ? bend.LineAngle + System.Math.PI : bend.LineAngle;
+            if (extents.Count == 0)
+                return -side;
+            var toLeft = extents.Max(p => (p.X - center.X) * left.X + (p.Y - center.Y) * left.Y);
+            var toRight = extents.Max(p => -((p.X - center.X) * left.X + (p.Y - center.Y) * left.Y));
+            if (System.Math.Abs(toLeft - toRight) <= Tolerance.Epsilon)
+                return -side;
+            return toLeft < toRight ? -1 : 1;
+        }
+
+        // The letter's rotation: along the bend line, with its top as the spot faces. A spot with
+        // no facing has its top toward the line.
+        private static double Rotation(Bend bend, BendLabelSpot spot)
+        {
+            var facing = spot.Facing;
+            if (facing == 0)
+            {
+                var dx = bend.EndPoint.X - bend.StartPoint.X;
+                var dy = bend.EndPoint.Y - bend.StartPoint.Y;
+                // Which side of the line, from its start to its end, the letter is on.
+                var cross = dx * (spot.Center.Y - bend.StartPoint.Y) - dy * (spot.Center.X - bend.StartPoint.X);
+                if (System.Math.Abs(cross) <= Tolerance.Epsilon * bend.Length)
+                    return LabelBox.ReadableRotation(bend.LineAngle);
+                facing = cross > 0 ? -1 : 1;
+            }
+            // Top to the left: the text runs from the line's start to its end; to the right, back.
+            return facing > 0 ? bend.LineAngle : bend.LineAngle + System.Math.PI;
         }
 
         // Undirected: a line and its reverse are parallel.

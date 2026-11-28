@@ -225,10 +225,10 @@ public class BendLabelTests
         var turned = BendLabels.Layout(spots, bends, Quarter, 0);
 
         List<Vector> Points(IEnumerable<Stroke> strokes) => strokes.SelectMany(s => s.Points()).ToList();
-        // Each letter reads along its own bend line with its top toward the line: both sit on
-        // the left of their lines, above the first and left of the second.
+        // Each letter reads along its own bend line, upright from the part's nearer edge across
+        // it: the bottom edge for the first, the left edge for the second.
         Assert.True(spots[0].Center.Y > 2 && spots[1].Center.X < 2);
-        var first = System.Math.PI;
+        var first = 0.0;
         var second = 3 * Quarter;
         var expected = PartLabels.CircledLetter('B', spots[0].Center, spots[0].Diameter, first)
             .Concat(PartLabels.CircledLetter('A', spots[1].Center, spots[1].Diameter, second));
@@ -246,9 +246,9 @@ public class BendLabelTests
     }
 
     [Theory]
-    [InlineData(1.5, 1)]  // Room on the left of an upward line: the letter sits there.
-    [InlineData(0.4, -1)] // No room on the left: it sits on the right.
-    public void Letter_ReadsUprightFromTheOuterEdgeOfItsFlange(double line, int side)
+    [InlineData(1.5, 1)]  // Room on the left of an upward line: the letter sits on the flange.
+    [InlineData(0.4, -1)] // No room on the left: it sits past the line.
+    public void Letter_ReadsUprightFromThePartsNearerEdgeAcrossTheLine(double line, int side)
     {
         // A vertical bend near the left edge, with a source offset so the drawing's bends and its
         // program frame differ.
@@ -258,12 +258,12 @@ public class BendLabelTests
         drawing.Bends.Add(Bend(line + offset.X, offset.Y, line + offset.X, 20 + offset.Y));
 
         var spot = Assert.Single(BendLabels.Spots(drawing));
-        var towardLine = System.Math.Sign(line - spot.Center.X);
-        Assert.Equal(side, towardLine);
+        Assert.Equal(side, System.Math.Sign(line - spot.Center.X));
 
-        // The letter's up, (-sin r, cos r), points from the flange's edge toward the line.
-        var rotation = towardLine > 0 ? 3 * Quarter : Quarter;
-        var expected = PartLabels.CircledLetter('A', spot.Center, spot.Diameter, rotation);
+        // On the flange or past the line, the letter's up, (-sin r, cos r), points away from the
+        // left edge, the nearer one across the line.
+        Assert.Equal(-1, spot.Facing);
+        var expected = PartLabels.CircledLetter('A', spot.Center, spot.Diameter, 3 * Quarter);
         var strokes = BendLabels.Strokes(drawing, [spot], 0, 0);
         Assert.Equal(expected.SelectMany(s => s.Points()), strokes.SelectMany(s => s.Points()));
     }
