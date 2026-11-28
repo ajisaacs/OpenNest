@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -187,6 +188,19 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         var untilCancelled = job.Options.SearchUntilCancelled && token.CanBeCanceled && progress != null
             && types.Count > 1 && demand.Any(d => d > 0);
 
+        NestTrace.Current?.Write("irregular.start", new
+        {
+            workBudget = WorkBudget,
+            untilCancelled,
+            types = types.Select(t => new
+            {
+                t.Part.Id,
+                orientations = t.Orientations.Count,
+                demand = t.Part.Quantity,
+                placeable = demand[t.Index],
+            }),
+        });
+
         // A solve that ends only at its limit reports a quick plan first: the first variant without
         // Lattice blocks, whose preparation takes most of the first decode's time on big jobs. It is
         // metered apart, so the search below runs as without it. The search's plans are reported as
@@ -195,9 +209,9 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         // Without a type of three or more copies no block is ever prepared, and the quick plan would
         // only repeat the first variant.
         if (untilCancelled && demand.Any(d => d > 2))
-            search.QuickPlan();
+            search.Traced("QuickPlan", search.QuickPlan);
 
-        search.StrategyVariants();
+        search.Traced("StrategyVariants", search.StrategyVariants);
 
         // Then the large parts first: each sheet packs the large types before any small one, so the
         // small parts fill the large parts' gaps instead of spending the first, densest sheets on
@@ -205,7 +219,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         // preparing no Lattice blocks, so the passes after it run as without it; it only changes
         // them by beating the best plan, which they must then beat.
         if (LargeFirst)
-            search.LargeFirstVariants();
+            search.Traced("LargeFirstVariants", search.LargeFirstVariants);
 
         // Like parts grouped, the groups' stragglers filling the gaps after them. These run last, on
         // their own budget, so the search above is the same with or without them; a grouped plan
@@ -213,27 +227,32 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         // budget is spent.
         var groups = GroupLikeParts && GroupedFill.Applies(types, demand);
         if (groups)
-            search.GroupedVariants();
+            search.Traced("GroupedVariants", search.GroupedVariants);
+        else
+            Skip("GroupedVariants", "no group of like parts to pack together, or grouping is off");
 
         // Then full-height strips: each like-part group as a band of its Lattice pattern, or strip by
         // strip with the largest part first and the rest in its gaps; per sheet the better wins.
         if (BandLikeParts && groups)
-            search.BandedVariant();
+            search.Traced("BandedVariant", search.BandedVariant);
 
         // Then try to drop a sheet: split the parts over one sheet fewer and pack each sheet edge
         // first, the key part turned by its contacts. Replaces the result only by beating it.
         if (ReduceSheets)
-            search.ReduceSheets();
+            search.Traced("ReduceSheets", search.ReduceSheets);
 
         // Last, shorten the last sheet: its parts packed again in a given order, largest first,
         // inside ever shorter strips. Replaces the result only by beating it.
         if (SqueezeLastSheet)
-            search.SqueezeLastSheet();
+            search.Traced("SqueezeLastSheet", search.SqueezeLastSheet);
 
         if (untilCancelled)
-            search.SeededVariants(groups);
+            search.Traced("SeededVariants", () => search.SeededVariants(groups));
         return BuildResult(job, types, search.Result, progress, token);
     }
+
+    private static void Skip(string pass, string reason) =>
+        NestTrace.Current?.Write("irregular.skip", new { pass, reason });
 
     /// <summary>
     /// One solve's passes, in the order <see cref="Solve"/> runs them. Each keeps the best plan so
@@ -267,6 +286,44 @@ public sealed partial class IrregularNestingEngine : INestingEngine
 
         private long WorkBudget => engine.WorkBudget;
 
+        /// <summary>Runs one pass, logging what it cost and whether it changed the result.</summary>
+        public void Traced(string name, Action pass)
+        {
+            if (NestTrace.Current is not { } trace)
+            {
+                pass();
+                return;
+            }
+
+            var before = shown ?? best;
+            var work = solver.Work.Value;
+            var timer = Stopwatch.StartNew();
+            trace.Write("irregular.passStart", new { pass = name });
+            pass();
+            var after = shown ?? best;
+            var improved = !ReferenceEquals(before, after);
+            trace.Write("irregular.pass", new
+            {
+                pass = name,
+                ms = timer.ElapsedMilliseconds,
+                // The main meter only: passes that run apart report their work per decode.
+                work = solver.Work.Value - work,
+                workTotal = solver.Work.Value,
+                improved,
+                costBefore = before?.Cost,
+                cost = after?.Cost,
+                offcutBefore = before?.Offcut,
+                offcut = after?.Offcut,
+                sheetsBefore = before?.Sheets.Count,
+                sheets = after?.Sheets.Count,
+                unplaced = after?.Unplaced,
+            });
+            trace.Summarize($"  Irregular {name}: {timer.ElapsedMilliseconds} ms, "
+                + (after == null ? "no plan yet"
+                    : $"{(improved ? "new plan" : "unchanged")}, {after.Sheets.Count} sheet(s), cost {after.Cost:0.##}, "
+                    + $"offcut {after.Offcut:0.##}"));
+        }
+
         /// <summary>Reports the first variant decoded without Lattice blocks; it never becomes the best.</summary>
         public void QuickPlan()
         {
@@ -286,7 +343,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             {
                 token.ThrowIfCancellationRequested();
                 if (leader != null && solver.Work.Value >= WorkBudget)
+                {
+                    Skip("StrategyVariants", $"work budget spent before {axis} beta {beta} and later variants");
                     break;
+                }
                 var plan = solver.Plan(demand, new Strategy(axis, beta));
                 ReportAlternatives();
                 if (leader == null || plan.IsBetterThan(leader))
@@ -313,7 +373,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             {
                 token.ThrowIfCancellationRequested();
                 if (solver.Work.Value >= WorkBudget)
+                {
+                    Skip("GroupedVariants", $"work budget spent before the {axis} variant");
                     break;
+                }
                 Offer(solver.Plan(demand, Strategy.Grouped(axis)));
             }
         }
@@ -327,7 +390,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         {
             if (job.Parts.Select(p => p.Priority).Distinct().Count() != 1
                 || solver.Work.Value >= BandedWorkLimit * WorkBudget)
+            {
+                Skip("BandedVariant", "mixed priorities or banded work limit spent");
                 return;
+            }
             token.ThrowIfCancellationRequested();
             Offer(solver.Plan(demand, Strategy.Banded), banded: true);
         }
@@ -342,6 +408,8 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             var splits = LargeFirstRanks(types, demand).ToList();
             if (splits.Count > 0)
                 solver.Apart(() => LargeFirstSplits(splits));
+            else
+                Skip("LargeFirstVariants", "no large/small split in this job");
         }
 
         private bool LargeFirstSplits(IReadOnlyList<int[]> splits)
@@ -354,7 +422,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
                 {
                     token.ThrowIfCancellationRequested();
                     if (!first && solver.Work.Value >= limit)
+                    {
+                        Skip("LargeFirstVariants", $"split budget spent before {axis} beta {beta} and later variants");
                         break;
+                    }
                     first = false;
                     Offer(solver.Plan(demand, new Strategy(axis, beta, Ranks: ranks)));
                 }

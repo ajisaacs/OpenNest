@@ -944,6 +944,38 @@ it asked before. An engine or plug-in may return groups itself on `NestJobPlateR
 common lines. Benchmark a level with `--common-lines <level> --kerf <k>` against
 `--common-lines off`, reporting placed parts and absolute nested area.
 
+## Solve log
+
+To see where Default spends its time and what each part of it contributes, set
+`OPENNEST_NEST_LOG` to a directory before starting any front end (desktop, console, MCP, benchmark
+or server worker):
+
+```powershell
+$env:OPENNEST_NEST_LOG = "$env:TEMP\nest-log"; dotnet run -c Release --project OpenNest.Benchmark -- <jobs> --engines Default --parallel 1
+```
+
+Each Default solve writes `nest-<time>-<pid>-<n>.jsonl`, one event per line with `t`
+(milliseconds since the solve started) and `event`, and a `.summary.txt` beside it. One Auto Nest
+may solve more than once (trials by the pipeline), so it may write several. Only Default starts a
+log: an engine chosen by name writes none. Utilization is part material over whole-sheet area.
+
+| Event | What it records |
+|---|---|
+| `job` | Options, parts (quantity, area, size) and stocks |
+| `candidate.start`, `candidate.finished`, `candidate.failed`, `candidate.noResult` | Each engine's time, validity and violations, unplaced parts, cost, per-sheet utilization |
+| `default.betterPlan`, `default.chosen` | When the best plan improved; the winner, why, and its cost margin over the runner-up |
+| `irregular.start`, `irregular.passStart`, `irregular.pass`, `irregular.skip` | Orientations per part type; each pass's time, work and whether it changed the plan; what was skipped and why |
+| `irregular.decode` | Each whole-job decode: strategy, time, work, sheet trials, cost and per-sheet utilization |
+| `irregular.tailReplan`, `irregular.reduceSplit`, `irregular.bandLastSheet`, `irregular.squeeze` | Whether each improvement attempt packed and what it saved |
+| `rectangles.run`, `rectangles.chosen` | The cost-first and large-first runs |
+| `raster.variant`, `raster.invalidVariant`, `raster.chosen` | All decode variants, best first |
+| `circles.noBid`, `circles.run`, `circles.tailImproved` | Why Circles did not bid, or its runs |
+| `solve.aborted` | Last line of a solve that was canceled or failed |
+
+Lines are written as they happen, so a search stopped at a time limit keeps its log. The log only
+observes; the variable never changes a layout. Logging adds scoring and file work, so take
+benchmark timings without it.
+
 ## Changing an engine
 
 Use the [engine benchmarking guide](performance/engine-benchmarking.md) for the command, candidate-sheet controls, and comparison procedure.

@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using OpenNest.Engine.CirclePacking;
@@ -61,7 +62,11 @@ public sealed class CirclesNestingEngine : INestingEngine
             var rotations = part.Rotation.EnumerateAngles(maxSamples: 1);
             var item = geometry == null ? null : Item.Create(geometry);
             if (item != null && item.FillRatio < MinFillRatio)
+            {
+                NestTrace.Current?.Write("circles.noBid",
+                    new { part = part.Id, fillRatio = item.FillRatio, required = MinFillRatio });
                 return new NestJobResultBuilder(job, progress).Build(NestJobStopReason.NoPlacementFound);
+            }
             // Unreadable parts keep a placeholder so type indices match requirement order.
             types.Add(new DiscType(i, part, item ?? new Item(), rotations.Count > 0 ? rotations[0] : 0,
                 geometry?.MaterialArea ?? 0));
@@ -79,9 +84,20 @@ public sealed class CirclesNestingEngine : INestingEngine
         foreach (var preferred in runs)
         {
             token.ThrowIfCancellationRequested();
+            var timer = Stopwatch.StartNew();
             var result = SheetByStock.Run(job, demand, remaining.ToArray(), Pack, forward, token,
                 preferred: preferred);
             var scored = CandidateScore.Of(job, result, run++);
+            NestTrace.Current?.Write("circles.run", new
+            {
+                run = scored.Order,
+                preferredStock = preferred?.Id,
+                ms = timer.ElapsedMilliseconds,
+                valid = scored.Valid,
+                unplaced = scored.Unplaced,
+                cost = scored.Cost,
+                sheets = scored.Result.Plates.Count,
+            });
             if (best == null || scored.IsBetterThan(best))
             {
                 best = scored;
@@ -127,6 +143,8 @@ public sealed class CirclesNestingEngine : INestingEngine
                         if (scored.IsBetterThan(chosen))
                         {
                             chosen = scored;
+                            NestTrace.Current?.Write("circles.tailImproved",
+                                new { tail, stock = stock.Id, unplaced = chosen.Unplaced, cost = chosen.Cost });
                             CandidateProgress.ReportPlan(chosen.Result, progress);
                         }
                     }

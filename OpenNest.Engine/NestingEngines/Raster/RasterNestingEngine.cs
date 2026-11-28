@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,15 +61,19 @@ public sealed class RasterNestingEngine : INestingEngine
         // Only the first run reports its stock trials, so the host hears from one thread; commits
         // belong to the result finally chosen.
         var forward = progress == null ? null : new CandidateProgress(progress);
+        var trace = NestTrace.Current;
+        var elapsed = new long[results.Length];
         try
         {
             Parallel.For(0, results.Length, new ParallelOptions { CancellationToken = token }, i =>
             {
+                var timer = Stopwatch.StartNew();
                 results[i] = i < variants.Count
                     ? SheetByStock.Run(job, demand, remaining.ToArray(),
                         (stock, left) => new[] { Fill(stock, variants[i], left) }, i == 0 ? forward : null, token)
                     : SheetByStock.Run(job, demand, remaining.ToArray(),
                         (stock, left) => variants.Select(v => Fill(stock, v, left)), null, token);
+                elapsed[i] = timer.ElapsedMilliseconds;
             });
         }
         catch (AggregateException e) when (token.IsCancellationRequested
@@ -81,6 +86,26 @@ public sealed class RasterNestingEngine : INestingEngine
         var ranked = results.Select((r, i) => Score(r, i)).ToList();
         ranked.Sort((a, b) => a.IsBetterThan(b) ? -1 : b.IsBetterThan(a) ? 1 : 0);
         var best = ranked[0];
+        if (trace != null)
+            foreach (var score in ranked)
+            {
+                var variant = score.Order < variants.Count ? variants[score.Order] : null;
+                trace.Write("raster.variant", new
+                {
+                    variant = score.Order,
+                    rotations = variant == null ? null
+                        : variant.Kinds == RotationKinds.All ? "quarter, eighth and hull-aligned turns"
+                        : variant.Kinds == RotationKinds.QuarterTurns ? "quarter turns"
+                        : "quarter and hull-aligned turns",
+                    policy = variant?.Policy.ToString() ?? "every variant each round",
+                    order = variant == null ? (int?)null : score.Order % (2 + Shuffles),
+                    // Variants run in parallel, so these times overlap.
+                    ms = elapsed[score.Order],
+                    unplaced = score.Unplaced,
+                    cost = score.Cost,
+                    sheets = score.Result.Plates.Count,
+                });
+            }
         foreach (var candidate in ranked)
         {
             token.ThrowIfCancellationRequested();
@@ -89,7 +114,13 @@ public sealed class RasterNestingEngine : INestingEngine
                 best = candidate;
                 break;
             }
+            trace?.Write("raster.invalidVariant", new
+            {
+                variant = candidate.Order,
+                violations = NestLayoutCheck.Violations(job, candidate.Result).Take(5).ToArray(),
+            });
         }
+        trace?.Write("raster.chosen", new { variant = best.Order });
         CandidateProgress.ReportPlan(best.Result, progress);
         CandidateProgress.ReportCommits(best.Result, progress, token);
         return best.Result;

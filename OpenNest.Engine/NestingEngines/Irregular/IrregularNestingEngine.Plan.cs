@@ -50,7 +50,7 @@ public sealed partial class IrregularNestingEngine
     private sealed record Plan(IReadOnlyList<SheetFill> Sheets, double Cost, int Unplaced, NestJobStopReason Reason,
         bool Priced, NestJobOptions Options)
     {
-        private double Offcut => Sheets.Sum(s => IrregularNestingEngine.Offcut(Options, s));
+        public double Offcut => Sheets.Sum(s => IrregularNestingEngine.Offcut(Options, s));
 
         public bool IsBetterThan(Plan other)
         {

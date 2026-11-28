@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using OpenNest.Engine.Jobs;
@@ -31,6 +32,9 @@ public sealed partial class IrregularNestingEngine
         private readonly Dictionary<double, IReadOnlyDictionary<int, IReadOnlyList<PairPose>>> pairs = new();
         private readonly Dictionary<double, BlockCatalog> blocks = new();
         private readonly IReadOnlyDictionary<string, NestJobPart> parts = job.Parts.ToDictionary(p => p.Id, StringComparer.Ordinal);
+
+        /// <summary>Sheets packed on trial so far, for <see cref="NestTrace"/>.</summary>
+        private long stockTrials;
 
         /// <summary>Work at which the current grouped plan stops starting new fills.</summary>
         private long groupedBudget;
@@ -142,6 +146,9 @@ public sealed partial class IrregularNestingEngine
         {
             groupedBudget = Work.Value + workBudget;
             var finishers = new List<Run>();
+            var timer = Stopwatch.StartNew();
+            var workBefore = Work.Value;
+            var trialsBefore = stockTrials;
             var run = Decode(demand, strategy, new Dictionary<string, int>(StringComparer.Ordinal), job.Options.MaxPlates, null,
                 finishers);
             // The decode picks each sheet's stock on an estimate of what the leftovers will cost,
@@ -160,6 +167,29 @@ public sealed partial class IrregularNestingEngine
             plans.Remove(best);
             plans.Sort((a, b) => a.IsBetterThan(b) ? -1 : b.IsBetterThan(a) ? 1 : 0);
             Alternatives = plans.Take(MaxAlternatives).ToList();
+            NestTrace.Current?.Write("irregular.decode", new
+            {
+                axis = strategy.Axis,
+                beta = strategy.Beta,
+                rule = strategy.Rule,
+                weighted = strategy.Weights != null,
+                largeFirst = strategy.Ranks != null,
+                quick,
+                apart,
+                ms = timer.ElapsedMilliseconds,
+                work = Work.Value - workBefore,
+                stockTrials = stockTrials - trialsBefore,
+                cost = best.Cost,
+                unplaced = best.Unplaced,
+                stopReason = best.Reason,
+                finisherWon = !ReferenceEquals(best, decoded),
+                sheets = best.Sheets.Select(s => new
+                {
+                    stock = s.Stock.Id,
+                    parts = s.Parts.Count,
+                    utilization = NestTrace.Share(s.PartArea, s.Stock.Area),
+                }),
+            });
             return best;
         }
 
@@ -263,6 +293,7 @@ public sealed partial class IrregularNestingEngine
                     continue;
                 progress?.Report(new NestJobProgress(NestJobStage.EvaluatingCandidate, stock.Id, sheetIndex, 0, 0));
                 var fill = FillSheet(stock, strategy, remaining);
+                stockTrials++;
                 engine.SheetPacked?.Invoke();
                 if (fill.Parts.Count > 0)
                     trials.Add(new Trial(fill, NetCost(job.Options, fill)));

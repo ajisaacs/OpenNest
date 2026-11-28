@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using OpenNest.Engine.Jobs;
 
@@ -28,6 +29,9 @@ public sealed partial class IrregularNestingEngine
         public Plan ImproveTail(Plan plan, long budget)
         {
             engine.TailReplanning?.Invoke(budget - Work.Value);
+            var timer = Stopwatch.StartNew();
+            var (workBefore, trialsBefore, costBefore) = (Work.Value, stockTrials, plan.Cost);
+            var replaced = new List<int>();
             var sheets = plan.Sheets.ToList();
             for (var k = 1; k <= System.Math.Min(MaxTail, sheets.Count); k++)
             {
@@ -42,7 +46,18 @@ public sealed partial class IrregularNestingEngine
                 sheets = prefix.Concat(replan.Sheets).ToList();
                 plan = plan with { Sheets = sheets.ToList(), Cost = plan.Cost - (tailNet - replan.Net) };
                 engine.TailReplaced?.Invoke(k);
+                replaced.Add(k);
             }
+            NestTrace.Current?.Write("irregular.tailReplan", new
+            {
+                ms = timer.ElapsedMilliseconds,
+                budget = budget - workBefore,
+                work = Work.Value - workBefore,
+                stockTrials = stockTrials - trialsBefore,
+                tailsReplaced = replaced,
+                costBefore,
+                cost = plan.Cost,
+            });
             return plan;
         }
 
@@ -105,17 +120,26 @@ public sealed partial class IrregularNestingEngine
         {
             var stock = plan.Sheets[0].Stock;
             if (stock.Outline != null || plan.Sheets.Any(s => !ReferenceEquals(s.Stock, stock)))
+            {
+                Skip("ReduceSheets", "outlined or mixed stock");
                 return null;
+            }
             var instances = plan.Sheets.SelectMany(s => s.Parts).Select(p => p.Orientation.TypeIndex)
                 .OrderByDescending(t => types[t].Area).ThenBy(t => t).ToList();
             var target = plan.Sheets.Count - 1;
             var room = stock.WorkArea.Length * stock.WorkArea.Width;
             if (instances.Count > MaxReduceParts || instances.Sum(t => types[t].Area) > target * room)
+            {
+                Skip("ReduceSheets", instances.Count > MaxReduceParts
+                    ? $"{instances.Count} parts, more than the {MaxReduceParts} it tries"
+                    : $"part area does not fit {target} sheet(s)");
                 return null;
+            }
 
             foreach (var bins in Splits(instances, target))
             {
                 var sheets = PackEdgeFirst(stock, bins);
+                NestTrace.Current?.Write("irregular.reduceSplit", new { sheets = target, packed = sheets != null });
                 if (sheets == null)
                     continue;
                 var candidate = PlanOf(job, sheets, NestJobCost.RequireFinite(sheets.Sum(s => NetCost(job.Options, s))), 0,
@@ -218,6 +242,8 @@ public sealed partial class IrregularNestingEngine
                 if (fill != null && fill.Parts.Count != last.Parts.Count)
                     fill = null;
                 tailBands[key] = fill;
+                NestTrace.Current?.Write("irregular.bandLastSheet",
+                    new { parts = last.Parts.Count, bandedWhole = fill != null });
             }
             if (fill == null)
                 return plan;
@@ -251,13 +277,18 @@ public sealed partial class IrregularNestingEngine
             var last = plan.Sheets[^1];
             var stock = last.Stock;
             if (stock.Outline != null || last.Parts.Count < 2 || last.Parts.Count > OrderedSqueeze.MaxParts)
+            {
+                Skip("SqueezeLastSheet",
+                    $"outlined stock, or {last.Parts.Count} part(s) outside 2..{OrderedSqueeze.MaxParts}");
                 return plan;
+            }
             var best = plan;
             foreach (var axis in SqueezeAxes(job, stock))
             {
                 token.ThrowIfCancellationRequested();
                 var fill = new OrderedSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work, SqueezeOrientations)
                     .Fill(last.Parts, axis, token);
+                NestTrace.Current?.Write("irregular.squeeze", new { axis, packed = fill != null });
                 if (fill == null)
                     continue;
                 var sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList();
