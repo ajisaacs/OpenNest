@@ -125,19 +125,11 @@ public sealed partial class NestDatabase
         }
     }
 
-    public byte[]? GetDrawingPackage(Guid id)
-    {
-        lock (_sync)
-        {
-            using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT p.package FROM drawings d JOIN drawing_packages p ON p.sha256 = d.packageSha256
-                WHERE d.id=$id
-                """;
-            command.Parameters.AddWithValue("$id", id.ToString());
-            return command.ExecuteScalar() as byte[];
-        }
-    }
+    public byte[]? GetDrawingPackage(Guid id) =>
+        ScalarById("""
+            SELECT p.package FROM drawings d JOIN drawing_packages p ON p.sha256 = d.packageSha256
+            WHERE d.id=$id
+            """, id) as byte[];
 
     /// <summary>One bounded page of matching drawings plus the total, read in one monitor hold.</summary>
     public DrawingLibraryPage QueryDrawings(DrawingLibraryQuery query)

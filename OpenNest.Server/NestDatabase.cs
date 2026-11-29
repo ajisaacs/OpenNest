@@ -331,6 +331,18 @@ public sealed partial class NestDatabase : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>The first column of the first row <paramref name="sql"/> selects for <c>$id</c>, or null.</summary>
+    private object? ScalarById(string sql, Guid id)
+    {
+        lock (_sync)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$id", id.ToString());
+            return command.ExecuteScalar();
+        }
+    }
+
     private void Migrate()
     {
         lock (_sync)

@@ -242,31 +242,15 @@ public sealed partial class NestDatabase
     /// The job's package while it is queued or running, or succeeded and unreviewed (a desktop
     /// reopening the result reads the job from it); other finished jobs no longer keep it.
     /// </summary>
-    public byte[]? GetJobPackage(Guid id)
-    {
-        lock (_sync)
-        {
-            using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT package FROM nest_jobs
-                WHERE id=$id AND (state IN ('Queued', 'Running') OR (state='Succeeded' AND review=''))
-                """;
-            command.Parameters.AddWithValue("$id", id.ToString());
-            return command.ExecuteScalar() as byte[];
-        }
-    }
+    public byte[]? GetJobPackage(Guid id) =>
+        ScalarById("""
+            SELECT package FROM nest_jobs
+            WHERE id=$id AND (state IN ('Queued', 'Running') OR (state='Succeeded' AND review=''))
+            """, id) as byte[];
 
     /// <summary>A succeeded, unreviewed job's result; null for any other job.</summary>
-    public string? GetJobResult(Guid id)
-    {
-        lock (_sync)
-        {
-            using var command = _connection.CreateCommand();
-            command.CommandText = "SELECT result FROM nest_jobs WHERE id=$id AND state='Succeeded' AND review=''";
-            command.Parameters.AddWithValue("$id", id.ToString());
-            return command.ExecuteScalar() as string;
-        }
-    }
+    public string? GetJobResult(Guid id) =>
+        ScalarById("SELECT result FROM nest_jobs WHERE id=$id AND state='Succeeded' AND review=''", id) as string;
 
     /// <summary>
     /// A queued job is cancelled at once; a running one is marked so its worker stops at the
