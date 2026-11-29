@@ -325,7 +325,7 @@ namespace OpenNest.Actions
 
             var parameters = GetCurrentParameters();
 
-            var leadIn = SelectLeadIn(parameters, snapContourType);
+            var leadIn = parameters.LeadInFor(snapContourType);
             if (leadIn == null)
                 return;
 
@@ -601,15 +601,6 @@ namespace OpenNest.Actions
                 localPt.X + selectedPart.Location.X,
                 localPt.Y + selectedPart.Location.Y
             );
-        }
-
-        private static LeadIn SelectLeadIn(CuttingParameters parameters, ContourType contourType)
-        {
-            return contourType switch
-            {
-                ContourType.Internal or ContourType.ArcCircle => parameters.InternalLeadIn,
-                _ => parameters.ExternalLeadIn,
-            };
         }
 
         private class ShapeInfo

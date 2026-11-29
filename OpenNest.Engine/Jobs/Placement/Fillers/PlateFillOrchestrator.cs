@@ -131,15 +131,7 @@ internal static class PlateFillOrchestrator
     private static bool IsPairable(NestItem item) => item.Quantity >= 2 && item.Quantity % 2 == 0;
 
     private static List<NestItem> Copies(IEnumerable<NestItem> items) =>
-        items.Select(item => new NestItem
-        {
-            Drawing = item.Drawing,
-            Priority = item.Priority,
-            Quantity = item.Quantity,
-            StepAngle = item.StepAngle,
-            RotationStart = item.RotationStart,
-            RotationEnd = item.RotationEnd,
-        }).ToList();
+        items.Select(item => item.WithQuantity(item.Quantity)).ToList();
 
     /// <summary>Packs everything but quantity-two items, then places those as pairs.</summary>
     private static List<Part> PackThenPairs(

@@ -272,18 +272,8 @@ public static class CurrentPlatesNest
 
     private static List<NestItem> Copy(IEnumerable<NestItem> items) => items
         .Where(i => i?.Drawing != null && i.Quantity > 0)
-        .Select(i => With(i, i.Quantity))
+        .Select(i => i.WithQuantity(i.Quantity))
         .ToList();
-
-    private static NestItem With(NestItem item, int quantity) => new()
-    {
-        Drawing = item.Drawing,
-        Quantity = quantity,
-        Priority = item.Priority,
-        RotationStart = item.RotationStart,
-        RotationEnd = item.RotationEnd,
-        StepAngle = item.StepAngle,
-    };
 
     private static List<NestItem> Subtract(List<NestItem> items, IReadOnlyDictionary<Drawing, int> placed)
     {
@@ -294,7 +284,7 @@ public static class CurrentPlatesNest
             var take = System.Math.Min(item.Quantity, used.GetValueOrDefault(item.Drawing));
             used[item.Drawing] = used.GetValueOrDefault(item.Drawing) - take;
             if (item.Quantity - take > 0)
-                left.Add(With(item, item.Quantity - take));
+                left.Add(item.WithQuantity(item.Quantity - take));
         }
         return left;
     }

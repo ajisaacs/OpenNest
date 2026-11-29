@@ -23,6 +23,17 @@ namespace OpenNest.CNC.CuttingStrategy
             new LineLeadIn { Length = 0.125, ApproachAngle = 90 };
         public LeadOut InternalLeadOut { get; set; } = new NoLeadOut();
 
+        /// <summary>The lead-in for a contour of this type: cutouts and circles take the internal one.</summary>
+        public LeadIn LeadInFor(ContourType contourType) =>
+            IsInternal(contourType) ? InternalLeadIn : ExternalLeadIn;
+
+        /// <summary>The lead-out for a contour of this type: cutouts and circles take the internal one.</summary>
+        public LeadOut LeadOutFor(ContourType contourType) =>
+            IsInternal(contourType) ? InternalLeadOut : ExternalLeadOut;
+
+        private static bool IsInternal(ContourType contourType) =>
+            contourType is ContourType.Internal or ContourType.ArcCircle;
+
         public double PierceClearance { get; set; } = 0.0625;
 
         /// <summary>

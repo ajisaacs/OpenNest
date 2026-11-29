@@ -31,5 +31,19 @@ namespace OpenNest.Engine
         /// The rotation end angle in radians.
         /// </summary>
         public double RotationEnd { get; set; }
+
+        /// <summary>
+        /// A copy of this item with the given quantity and every other setting unchanged.
+        /// </summary>
+        public NestItem WithQuantity(int quantity) =>
+            new()
+            {
+                Drawing = Drawing,
+                Priority = Priority,
+                Quantity = quantity,
+                StepAngle = StepAngle,
+                RotationStart = RotationStart,
+                RotationEnd = RotationEnd,
+            };
     }
 }

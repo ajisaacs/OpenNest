@@ -380,15 +380,7 @@ namespace OpenNest.Mcp.Tools
                     return $"Error: drawing '{item.Drawing.Name}' already exceeds requested quantity ({nested} > {item.Quantity}). Nothing committed.";
                 counts[item.Drawing] = nested;
                 if (nested < item.Quantity)
-                    remaining.Add(new NestItem
-                    {
-                        Drawing = item.Drawing,
-                        Quantity = (int)(item.Quantity - nested),
-                        Priority = item.Priority,
-                        StepAngle = item.StepAngle,
-                        RotationStart = item.RotationStart,
-                        RotationEnd = item.RotationEnd,
-                    });
+                    remaining.Add(item.WithQuantity((int)(item.Quantity - nested)));
             }
             if (remaining.Count == 0)
                 return "Job already complete: all requested quantities are present. Nothing committed.";

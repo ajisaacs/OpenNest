@@ -165,15 +165,7 @@ public static class PlateLeftoverFill
                     break;
                 if (!Fits(region, size))
                     continue;
-                var demand = new NestItem
-                {
-                    Drawing = item.Drawing,
-                    Quantity = cap - placed,
-                    Priority = item.Priority,
-                    RotationStart = item.RotationStart,
-                    RotationEnd = item.RotationEnd,
-                    StepAngle = item.StepAngle,
-                };
+                var demand = item.WithQuantity(cap - placed);
                 var proposed = PlateFillService.FillItem(strategy, plate, demand, region, null, token)
                     ?.Where(p => rotation.Allows(p.Rotation))
                     .ToList();

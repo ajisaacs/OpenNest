@@ -507,8 +507,8 @@ namespace OpenNest.CNC.CuttingStrategy
             var winding = DetermineWinding(shape);
             var normal = ComputeNormal(point, entity, contourType, winding);
 
-            var leadIn = SelectLeadIn(contourType);
-            var leadOut = SelectLeadOut(contourType);
+            var leadIn = Parameters.LeadInFor(contourType);
+            var leadOut = Parameters.LeadOutFor(contourType);
             // A cutout the planner pierced by erosion is too small for its configured leads.
             if (scrapPierce != null && contourType != ContourType.External)
                 leadOut = new NoLeadOut();
@@ -1496,24 +1496,6 @@ namespace OpenNest.CNC.CuttingStrategy
         private const int CenterLineSteps = 64;
         private const int CenterLineRefinements = 16;
         private const double MinimumCenterLineRate = 0.01;
-
-        private LeadIn SelectLeadIn(ContourType contourType)
-        {
-            return contourType switch
-            {
-                ContourType.Internal or ContourType.ArcCircle => Parameters.InternalLeadIn,
-                _ => Parameters.ExternalLeadIn,
-            };
-        }
-
-        private LeadOut SelectLeadOut(ContourType contourType)
-        {
-            return contourType switch
-            {
-                ContourType.Internal or ContourType.ArcCircle => Parameters.InternalLeadOut,
-                _ => Parameters.ExternalLeadOut,
-            };
-        }
 
         private static Shape TrimShapeForTab(Shape shape, Vector center, double tabSize)
         {

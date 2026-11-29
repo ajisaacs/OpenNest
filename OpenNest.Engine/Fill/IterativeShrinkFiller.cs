@@ -54,17 +54,7 @@ namespace OpenNest.Engine.Fill
                     var estimatedMax =
                         bbox.Area() > 0 ? (int)(workArea.Area() / bbox.Area()) * 2 : 1000;
 
-                    workItems.Add(
-                        new NestItem
-                        {
-                            Drawing = item.Drawing,
-                            Quantity = System.Math.Max(1, estimatedMax),
-                            Priority = item.Priority,
-                            StepAngle = item.StepAngle,
-                            RotationStart = item.RotationStart,
-                            RotationEnd = item.RotationEnd,
-                        }
-                    );
+                    workItems.Add(item.WithQuantity(System.Math.Max(1, estimatedMax)));
                 }
                 else
                 {
@@ -173,17 +163,7 @@ namespace OpenNest.Engine.Fill
                 var remaining = item.Quantity - placedCount;
                 if (remaining > 0)
                 {
-                    leftovers.Add(
-                        new NestItem
-                        {
-                            Drawing = item.Drawing,
-                            Quantity = remaining,
-                            Priority = item.Priority,
-                            StepAngle = item.StepAngle,
-                            RotationStart = item.RotationStart,
-                            RotationEnd = item.RotationEnd,
-                        }
-                    );
+                    leftovers.Add(item.WithQuantity(remaining));
                 }
             }
 

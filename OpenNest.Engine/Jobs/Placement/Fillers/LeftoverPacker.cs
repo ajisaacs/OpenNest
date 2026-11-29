@@ -39,15 +39,7 @@ internal static class LeftoverPacker
         var packed = new List<Part>();
         var remaining = items
             .Where(item => item.Quantity > 0)
-            .Select(item => new NestItem
-            {
-                Drawing = item.Drawing,
-                Quantity = item.Quantity,
-                Priority = item.Priority,
-                StepAngle = item.StepAngle,
-                RotationStart = item.RotationStart,
-                RotationEnd = item.RotationEnd,
-            })
+            .Select(item => item.WithQuantity(item.Quantity))
             .ToList();
         var sizes = remaining.ToDictionary(
             item => item,

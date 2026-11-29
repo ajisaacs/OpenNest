@@ -75,7 +75,7 @@ public static partial class PlateFillService
         var dropped = false;
         for (var attempt = 0; attempt <= MaxClampRefills; attempt++)
         {
-            var proposed = fill(CopyDemand(item, request), area, progress);
+            var proposed = fill(item.WithQuantity(request), area, progress);
             result = new List<Part>();
             AddClear(result, proposed, plate, area, demand);
             dropped = result.Count < proposed.Count;
@@ -129,7 +129,7 @@ public static partial class PlateFillService
             if (!Fits(slot, item.Drawing.Program.BoundingBox()))
                 continue;
             var remaining = item.Quantity > 0 ? item.Quantity - repacked.Count : item.Quantity;
-            AddClear(repacked, fill(CopyDemand(item, remaining), slot, null), plate, slot, demand);
+            AddClear(repacked, fill(item.WithQuantity(remaining), slot, null), plate, slot, demand);
         }
         FillGapsBesideClamps(fill, plate, item, demand, area, repacked, token);
         return repacked.Count > gapFilled.Count ? repacked : gapFilled;
@@ -247,7 +247,7 @@ public static partial class PlateFillService
                 if (!Fits(gap, size))
                     continue;
                 var remaining = item.Quantity > 0 ? item.Quantity - result.Count : item.Quantity;
-                AddClear(result, fill(CopyDemand(item, remaining), gap, null), plate, gap, demand);
+                AddClear(result, fill(item.WithQuantity(remaining), gap, null), plate, gap, demand);
             }
             if (result.Count == before)
                 return;
@@ -359,7 +359,7 @@ public static partial class PlateFillService
         foreach (var area in ClearRegionBoxes(plate, box))
         {
             token.ThrowIfCancellationRequested();
-            var remaining = items.Select(item => CopyDemand(item,
+            var remaining = items.Select(item => item.WithQuantity(
                 item.Quantity > 0 ? System.Math.Max(0, item.Quantity - result.Count(part =>
                     ReferenceEquals(part.BaseDrawing, item.Drawing))) : item.Quantity)).ToList();
             var proposed = filler.PackArea(area, remaining, null, token);
@@ -471,16 +471,6 @@ public static partial class PlateFillService
             Description = $"Clamp-clear proposal: {parts.Count} parts",
         });
 
-    private static NestItem CopyDemand(NestItem item, int quantity) => new()
-    {
-        Drawing = item.Drawing,
-        Quantity = quantity,
-        Priority = item.Priority,
-        RotationStart = item.RotationStart,
-        RotationEnd = item.RotationEnd,
-        StepAngle = item.StepAngle,
-    };
-
     private static List<Part> FillClearAreas(Plate plate, Box box, NestItem item,
         CancellationToken token, Func<Box, NestItem, List<Part>> fill,
         List<Part> previouslyPlaced = null) =>
@@ -496,7 +486,7 @@ public static partial class PlateFillService
             token.ThrowIfCancellationRequested();
             if (quantity > 0 && result.Count >= quantity)
                 break;
-            var demand = item == null ? null : CopyDemand(item,
+            var demand = item == null ? null : item.WithQuantity(
                 quantity > 0 ? quantity - result.Count : quantity);
             AddClear(result, fill(area, demand), plate, area,
                 item == null ? null : new List<NestItem> { item }, previouslyPlaced, groupSize);

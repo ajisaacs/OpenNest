@@ -189,7 +189,7 @@ public sealed class SupportAnalysisCache
     private sealed record Entry(Program Program, Vector Location, double Rotation, SupportBed Bed, int Quadrant,
         double Clearance, PartSupport Support);
 
-    /// <summary>The part's support on <paramref name="bed"/>; cut-offs are never analysed (null).</summary>
+    /// <summary>The part's support on <paramref name="bed"/>; cut-offs are never analyzed (null).</summary>
     public PartSupport Analyze(Part part, SupportBed bed, int quadrant, double clearance)
     {
         if (part?.BaseDrawing == null || part.BaseDrawing.IsCutOff)

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.CompilerServices;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Geometry;
 using OpenNest.Support;
 
@@ -29,10 +29,7 @@ namespace OpenNest.Controls
         private static readonly Color TippingColor = Color.FromArgb(240, 210, 30, 30);
         private static readonly Color TabColor = Color.FromArgb(240, 240, 140, 0);
 
-        private readonly ConditionalWeakTable<Part, Entry> cache = new();
-
-        private sealed record Entry(CNC.Program Program, Vector Location, double Rotation, SupportBed Bed, int Quadrant,
-            double Clearance, PartSupport Support);
+        private readonly SupportAnalysisCache cache = new();
 
         public void Draw(Graphics g, PlateView view)
         {
@@ -51,14 +48,11 @@ namespace OpenNest.Controls
             using var tabBrush = new SolidBrush(TabColor);
             // Tab points keep clear of inside corners as Plan Cutting's do. A proposal preview has no
             // parameters of its own, so it uses the live plate's.
-            var parameters = plate.CuttingParameters ?? view.Plate?.CuttingParameters;
-            var clearance = SupportAnalyzer.InsideCornerClearance(parameters?.TabConfig?.Size ?? 0);
+            var clearance = PlateOverlays.SupportClearance(plate, view.Plate);
             foreach (var part in plate.Parts)
             {
-                if (part?.BaseDrawing == null || part.BaseDrawing.IsCutOff)
-                    continue;
-                var support = Analyze(part, bed, plate.Quadrant, clearance);
-                if (!support.IsComplete)
+                // Cut-offs are never analyzed.
+                if (cache.Analyze(part, bed, plate.Quadrant, clearance) is not { IsComplete: true } support)
                     continue;
 
                 foreach (var contact in support.Contacts)
@@ -67,18 +61,6 @@ namespace OpenNest.Controls
                 if (!support.IsSupported && support.BestTabPoint is { } tab)
                     Diamond(g, view, tab, tabBrush);
             }
-        }
-
-        private PartSupport Analyze(Part part, SupportBed bed, int quadrant, double clearance)
-        {
-            if (cache.TryGetValue(part, out var entry) && ReferenceEquals(entry.Program, part.Program)
-                && entry.Location == part.Location && entry.Rotation == part.Rotation && Equals(entry.Bed, bed)
-                && entry.Quadrant == quadrant && entry.Clearance == clearance)
-                return entry.Support;
-            var support = SupportAnalyzer.Analyze(bed, quadrant, part, clearance);
-            cache.AddOrUpdate(part, new Entry(part.Program, part.Location, part.Rotation, bed, quadrant, clearance,
-                support));
-            return support;
         }
 
         private static Box Sheet(Plate plate)
