@@ -123,6 +123,32 @@ namespace OpenNest.Tests.IO
             var bodies = PartBodies.Find(result.Entities);
             var names = Enumerable.Range(0, bodies.Count).Select(i => bodies.NameOf(i, result.Labels));
             Assert.Equal(new[] { "Top", "Bottom" }, names);
+            // Text read as a name was not skipped.
+            Assert.Empty(result.Warnings);
+        }
+
+        [Theory]
+        // Boxes.py runs past a corner and back before turning.
+        [InlineData("M0 0H10H9.5V5H0Z", 9.5)]
+        // A return past where the run began keeps the line from that point.
+        [InlineData("M5 0H5.5H0V5H5Z", 5)]
+        public void RunsThatTurnStraightBackLeaveTheirNetLine(string path, double length)
+        {
+            var result = Import(Svg($"<path d='{path}'/>"));
+
+            var shape = Assert.Single(ShapeBuilder.GetShapes(result.Entities));
+            Assert.True(shape.IsClosed());
+            Assert.Equal(4, result.Entities.Count);
+            Assert.Equal(length, result.Bounds.Length, 6);
+        }
+
+        [Fact]
+        public void KeepsASlitCutThereAndBack()
+        {
+            var result = Import(Svg("<path d='M0 0H5H0'/>"));
+
+            var line = Assert.IsType<Line>(Assert.Single(result.Entities));
+            Assert.Equal(5, line.Length, 6);
         }
 
         [Fact]

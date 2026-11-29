@@ -55,6 +55,7 @@ namespace OpenNest.IO
         );
         private readonly Dictionary<string, int> skipped = new Dictionary<string, int>();
         private int droppedLoops;
+        private readonly HashSet<XElement> captions = new HashSet<XElement>();
         private readonly List<Line> lines = new List<Line>();
         private readonly List<Arc> arcs = new List<Arc>();
         private readonly List<Circle> circles = new List<Circle>();
@@ -274,7 +275,7 @@ namespace OpenNest.IO
                 return;
 
             var name = element.Name.LocalName;
-            if (IgnoredElements.Contains(name) || IsHidden(element))
+            if (IgnoredElements.Contains(name) || IsHidden(element) || captions.Contains(element))
                 return;
 
             var title = element.Element(svgNamespace + "title")?.Value;
@@ -308,7 +309,12 @@ namespace OpenNest.IO
                 .Where(t => !IsHidden(t) && !string.IsNullOrWhiteSpace(t.Value))
                 .Take(2)
                 .ToList();
-            return texts.Count == 1 ? texts[0].Value : null;
+            if (texts.Count != 1)
+                return null;
+
+            // Read as the group's name, the text is not reported as skipped.
+            captions.Add(texts[0]);
+            return texts[0].Value;
         }
 
         // An element's title names the geometry it draws, as the region that geometry covers.
@@ -646,8 +652,23 @@ namespace OpenNest.IO
             var drawn = 0;
             var loops = new List<(Vector P0, Vector C1, Vector C2, Vector P1)>();
 
+            // A straight run is held back so the next one can shorten it: Boxes.py runs past a
+            // corner and straight back ("H 483.732 H 483.350"). That spike encloses nothing, but
+            // merging the overlapping lines later would drop the point where the outline turns.
+            (Vector From, Vector To)? run = null;
+
+            void EndRun()
+            {
+                if (run is not { } r)
+                    return;
+                AddLine(r.From, r.To, t, layer);
+                drawn++;
+                run = null;
+            }
+
             void EndSubpath()
             {
+                EndRun();
                 if (drawn > 0)
                     droppedLoops += loops.Count;
                 else
@@ -661,6 +682,7 @@ namespace OpenNest.IO
 
             void Curve(Vector p0, Vector c1, Vector c2, Vector p1)
             {
+                EndRun();
                 if (Closes(p0, p1))
                     loops.Add((p0, c1, c2, p1));
                 else
@@ -675,9 +697,21 @@ namespace OpenNest.IO
 
             void Straight(Vector from, Vector to)
             {
-                AddLine(from, to, t, layer);
-                if (!Closes(from, to))
-                    drawn++;
+                if (Closes(from, to))
+                    return;
+
+                if (run is { } r && TurnsBack(r.From, from, to))
+                {
+                    // The run and its return leave only the line from where the run began. A
+                    // return all the way to that start is a line cut there and back (a slit), so
+                    // the run stays.
+                    if (!Closes(r.From, to))
+                        run = (r.From, to);
+                    return;
+                }
+
+                EndRun();
+                run = (from, to);
             }
 
             while (true)
@@ -792,6 +826,7 @@ namespace OpenNest.IO
                             var large = scanner.ReadFlag();
                             var sweep = scanner.ReadFlag();
                             var end = Next();
+                            EndRun();
                             AddSvgArc(current, rx, ry, rotation, large, sweep, end, t, layer);
                             if (!Closes(current, end))
                                 drawn++;
@@ -852,6 +887,19 @@ namespace OpenNest.IO
         }
 
         private static double Length2(Vector v) => System.Math.Sqrt(v.X * v.X + v.Y * v.Y);
+
+        /// <summary>
+        /// Whether the line from <paramref name="corner"/> to <paramref name="end"/> runs straight
+        /// back along the line from <paramref name="start"/> to <paramref name="corner"/>.
+        /// </summary>
+        private static bool TurnsBack(Vector start, Vector corner, Vector end)
+        {
+            var first = corner - start;
+            var second = end - corner;
+            var cross = first.X * second.Y - first.Y * second.X;
+            var dot = first.X * second.X + first.Y * second.Y;
+            return dot < 0 && System.Math.Abs(cross) <= 1e-9 * Length2(first) * Length2(second);
+        }
 
         /// <summary>The SVG endpoint-to-center arc conversion (SVG 2 appendix B.2.4).</summary>
         private void AddSvgArc(
