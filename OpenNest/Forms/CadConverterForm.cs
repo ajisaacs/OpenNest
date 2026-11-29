@@ -79,6 +79,10 @@ namespace OpenNest.Forms
             entityView1.EntityActionRequested += OnEntityActionRequested;
             btnSplit.Click += OnSplitClicked;
             btnSeparate.Click += OnSeparateClicked;
+            components ??= new System.ComponentModel.Container();
+            var separateTips = new ToolTip(components);
+            separateTips.SetToolTip(chkPreviewParts, "Color each part Separate would make and show its name");
+            separateTips.SetToolTip(btnSeparate, "Make each part its own drawing");
             numQuantity.ValueChanged += OnQuantityChanged;
             txtCustomer.TextChanged += OnCustomerChanged;
             cboBendDetector.SelectedIndexChanged += OnBendDetectorChanged;

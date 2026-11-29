@@ -32,6 +32,8 @@ namespace OpenNest.Forms
             btnSplit = new System.Windows.Forms.Button();
             btnSimplify = new System.Windows.Forms.Button();
             btnSeparate = new System.Windows.Forms.Button();
+            chkPreviewParts = new System.Windows.Forms.CheckBox();
+            separateGroup = new System.Windows.Forms.FlowLayoutPanel();
             btnExport = new System.Windows.Forms.Button();
             btnHoleTable = new System.Windows.Forms.Button();
             btnLabelBox = new System.Windows.Forms.Button();
@@ -55,6 +57,7 @@ namespace OpenNest.Forms
             cadViewSplit.Panel2.SuspendLayout();
             cadViewSplit.SuspendLayout();
             detailBar.SuspendLayout();
+            separateGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numQuantity).BeginInit();
             tabProgram.SuspendLayout();
             bottomPanel1.SuspendLayout();
@@ -171,7 +174,7 @@ namespace OpenNest.Forms
             detailBar.Controls.Add(txtCustomer);
             detailBar.Controls.Add(lblDimensions);
             detailBar.Controls.Add(lblEntityCount);
-            detailBar.Controls.Add(btnSeparate);
+            detailBar.Controls.Add(separateGroup);
             detailBar.Controls.Add(btnSplit);
             detailBar.Controls.Add(btnSimplify);
             detailBar.Controls.Add(btnExport);
@@ -259,16 +262,48 @@ namespace OpenNest.Forms
             // 
             btnSeparate.AutoSize = true;
             btnSeparate.BackColor = System.Drawing.Color.FromArgb(60, 120, 60);
+            btnSeparate.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(60, 120, 60);
             btnSeparate.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnSeparate.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnSeparate.ForeColor = System.Drawing.Color.White;
-            btnSeparate.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnSeparate.Margin = new System.Windows.Forms.Padding(0);
+            btnSeparate.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
             btnSeparate.Name = "btnSeparate";
             btnSeparate.Size = new System.Drawing.Size(85, 27);
-            btnSeparate.TabIndex = 6;
+            btnSeparate.TabIndex = 1;
             btnSeparate.Text = "Separate...";
             btnSeparate.UseVisualStyleBackColor = false;
-            btnSeparate.Visible = false;
+            // 
+            // separateGroup
+            // 
+            separateGroup.AutoSize = true;
+            separateGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            separateGroup.Controls.Add(chkPreviewParts);
+            separateGroup.Controls.Add(btnSeparate);
+            separateGroup.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            separateGroup.Name = "separateGroup";
+            separateGroup.TabIndex = 6;
+            separateGroup.Visible = false;
+            separateGroup.WrapContents = false;
+            // 
+            // chkPreviewParts
+            // 
+            chkPreviewParts.Appearance = System.Windows.Forms.Appearance.Button;
+            chkPreviewParts.AutoSize = true;
+            chkPreviewParts.BackColor = System.Drawing.Color.White;
+            chkPreviewParts.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(60, 120, 60);
+            chkPreviewParts.FlatAppearance.CheckedBackColor = System.Drawing.Color.FromArgb(200, 228, 200);
+            chkPreviewParts.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            chkPreviewParts.Font = new System.Drawing.Font("Segoe UI", 9F);
+            chkPreviewParts.ForeColor = System.Drawing.Color.FromArgb(40, 95, 40);
+            chkPreviewParts.Margin = new System.Windows.Forms.Padding(0);
+            chkPreviewParts.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
+            chkPreviewParts.Name = "chkPreviewParts";
+            chkPreviewParts.Size = new System.Drawing.Size(60, 27);
+            chkPreviewParts.TabIndex = 0;
+            chkPreviewParts.Text = "Preview Parts";
+            chkPreviewParts.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            chkPreviewParts.CheckedChanged += OnPreviewPartsChanged;
             // 
             // btnSplit
             // 
@@ -455,6 +490,8 @@ namespace OpenNest.Forms
             cadViewSplit.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)cadViewSplit).EndInit();
             cadViewSplit.ResumeLayout(false);
+            separateGroup.ResumeLayout(false);
+            separateGroup.PerformLayout();
             detailBar.ResumeLayout(false);
             detailBar.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numQuantity).EndInit();
@@ -477,6 +514,8 @@ namespace OpenNest.Forms
         private System.Windows.Forms.TextBox txtCustomer;
         private System.Windows.Forms.Button btnSplit;
         private System.Windows.Forms.Button btnSeparate;
+        private System.Windows.Forms.CheckBox chkPreviewParts;
+        private System.Windows.Forms.FlowLayoutPanel separateGroup;
         private System.Windows.Forms.Button btnSimplify;
         private System.Windows.Forms.Button btnExport;
         private System.Windows.Forms.Button btnHoleTable;

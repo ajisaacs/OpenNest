@@ -133,14 +133,14 @@ namespace OpenNest.Controls
                     continue;
                 if (role == Converters.EntityRole.Display)
                 {
-                    DrawEntity(e.Graphics, entity, displayPen);
+                    DrawEntity(e.Graphics, entity, PartDisplayPen(entity) ?? displayPen);
                     continue;
                 }
                 var isHighlighted =
                     simplifierHighlightSet != null && simplifierHighlightSet.Contains(entity);
                 var pen = isHighlighted
                     ? GetEntityPen(Color.FromArgb(60, entity.Color))
-                    : HolePen(entity) ?? GetEntityPen(entity.Color);
+                    : PartPen(entity) ?? HolePen(entity) ?? GetEntityPen(entity.Color);
                 DrawEntity(e.Graphics, entity, pen);
             }
 
@@ -154,9 +154,10 @@ namespace OpenNest.Controls
             {
                 if (RoleOf(entity) != Converters.EntityRole.Etch)
                     continue;
-                var pen = Converters.EntityRoles.Default(entity) == Converters.EntityRole.Etch
-                    ? GetEntityPen(entity.Color)
-                    : GetEntityPen(EtchRoleColor);
+                var pen = PartPen(entity)
+                    ?? (Converters.EntityRoles.Default(entity) == Converters.EntityRole.Etch
+                        ? GetEntityPen(entity.Color)
+                        : GetEntityPen(EtchRoleColor));
                 DrawEntity(e.Graphics, entity, pen);
             }
 
@@ -165,6 +166,7 @@ namespace OpenNest.Controls
             DrawDimensions(e.Graphics);
             DrawBendLabels(e.Graphics);
             DrawLabelBox(e.Graphics);
+            DrawPartPreviewLabels(e.Graphics);
 
             if (ShowEntityLabels)
                 DrawEntityLabels(e.Graphics);
@@ -523,6 +525,7 @@ namespace OpenNest.Controls
             {
                 ClearPenCache();
                 DisposeHolePens();
+                DisposePartPreview();
                 DisposeRulers();
                 gridPen.Dispose();
                 labelFont.Dispose();

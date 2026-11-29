@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +15,7 @@ namespace OpenNest.Forms
     public partial class CadConverterForm
     {
         private PartBodies currentBodies;
+        private Dictionary<Guid, int> currentOwners;
         private FileListItem bodiesItem;
         private int bodiesVersion;
 
@@ -37,6 +39,7 @@ namespace OpenNest.Forms
         {
             var version = ++bodiesVersion;
             currentBodies = null;
+            currentOwners = null;
             bodiesItem = null;
             ShowSeparable(0);
             if (item == null)
@@ -46,15 +49,25 @@ namespace OpenNest.Forms
             }
 
             var outlines = Outlines(item);
-            BodiesSearch = Task.Run(() => PartBodies.Find(outlines))
+            var entities = item.Entities.ToList();
+            BodiesSearch = Task.Run(() =>
+                {
+                    var bodies = PartBodies.Find(outlines);
+                    var owners = new Dictionary<Guid, int>();
+                    if (bodies.Count >= 2)
+                        foreach (var entity in entities)
+                            owners.TryAdd(entity.Id, bodies.IndexOf(entity));
+                    return (bodies, owners);
+                })
                 .ContinueWith(
                     t =>
                     {
                         if (version != bodiesVersion || item != CurrentItem || !t.IsCompletedSuccessfully)
                             return;
-                        currentBodies = t.Result;
+                        currentBodies = t.Result.bodies;
+                        currentOwners = t.Result.owners;
                         bodiesItem = item;
-                        ShowSeparable(t.Result.Count);
+                        ShowSeparable(currentBodies.Count);
                     },
                     CancellationToken.None,
                     TaskContinuationOptions.None,
@@ -64,9 +77,46 @@ namespace OpenNest.Forms
         private void ShowSeparable(int count)
         {
             var separable = count >= 2;
-            btnSeparate.Visible = separable;
+            separateGroup.Visible = separable;
             btnSeparate.Text = separable ? $"Separate ({count})" : "Separate...";
             entityView1.SeparablePartCount = separable ? count : 0;
+            RefreshPartPreview();
+        }
+
+        private void OnPreviewPartsChanged(object sender, EventArgs e) => RefreshPartPreview();
+
+        // While Preview is checked, draws each part separating would make in its own color, labeled
+        // with the name it would get. The toggle stays on across items, so each multi-part item shows.
+        private void RefreshPartPreview()
+        {
+            var item = CurrentItem;
+            var bodies = CurrentBodies;
+            entityView1.PartPreview = chkPreviewParts.Checked && item != null && bodies is { Count: >= 2 }
+                ? BuildPartPreview(item, bodies, currentOwners, TakenNames(item))
+                : null;
+        }
+
+        internal static PartPreview BuildPartPreview(
+            FileListItem item, PartBodies bodies, IReadOnlyDictionary<Guid, int> owners, HashSet<string> taken)
+        {
+            var colors = new Dictionary<Guid, Color>();
+            foreach (var entity in item.Entities)
+            {
+                var index = owners != null && owners.TryGetValue(entity.Id, out var owner)
+                    ? owner
+                    : bodies.IndexOf(entity);
+                if (index >= 0)
+                    colors.TryAdd(entity.Id, HoleTableForm.ColorFor(index));
+            }
+
+            var labels = new List<PartPreviewLabel>();
+            for (var i = 0; i < bodies.Count; i++)
+            {
+                var bounds = bodies.Bounds(i);
+                var name = UniqueName(bodies.NameOf(i, item.Labels) ?? $"{item.Name}-{i + 1}", taken);
+                labels.Add(new PartPreviewLabel(name, new Vector(bounds.Center.X, bounds.Top), HoleTableForm.ColorFor(i)));
+            }
+            return new PartPreview(colors, labels);
         }
 
         private void OnSeparateClicked(object sender, EventArgs e) => SeparateParts(null);
@@ -95,8 +145,7 @@ namespace OpenNest.Forms
 
             var leaving = (chosen ?? Enumerable.Range(0, bodies.Count)).Distinct().OrderBy(i => i).ToList();
             var staying = Enumerable.Range(0, bodies.Count).Except(leaving).ToList();
-            var taken = new HashSet<string>(
-                fileList.Items.Where(i => i != item).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+            var taken = TakenNames(item);
 
             var replacements = new List<FileListItem>();
             foreach (var index in leaving)
@@ -182,6 +231,10 @@ namespace OpenNest.Forms
                 Labels = item.Labels,
             };
         }
+
+        // The names of the other items in the list, which a separated part's name must not repeat.
+        private HashSet<string> TakenNames(FileListItem item) =>
+            new HashSet<string>(fileList.Items.Where(i => i != item).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
 
         private static string UniqueName(string name, HashSet<string> taken)
         {

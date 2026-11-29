@@ -75,6 +75,42 @@ public class CadConverterSeparateTests
         }));
 
     [Fact]
+    public void Preview_ColorsEachPartAndNamesIt_UntilTurnedOff() => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            var list = Field<FileListControl>(form, "fileList");
+            var view = Field<EntityView>(form, "entityView1");
+            var preview = Field<CheckBox>(form, "chkPreviewParts");
+            Assert.True(preview.Visible);
+            // Preview sits just before Separate, joined to it, so they read as one control.
+            var separate = Field<Button>(form, "btnSeparate");
+            Assert.Same(preview.Parent, separate.Parent);
+            Assert.Equal(separate.Left, preview.Right);
+            Assert.Equal(separate.Bounds.Top, preview.Bounds.Top);
+            Assert.Equal(separate.Height, preview.Height);
+            Assert.Null(view.PartPreview);
+
+            preview.Checked = true;
+
+            var shown = view.PartPreview!;
+            var bodies = form.CurrentBodies!;
+            var entities = list.SelectedItem!.Entities;
+            Assert.All(entities, e => Assert.Equal(HoleTableForm.ColorFor(bodies.IndexOf(e)), shown.Colors[e.Id]));
+            Assert.Equal(4, shown.Colors.Values.Distinct().Count());
+            Assert.Equal(new[] { "tag", "bauble", "parts-3", "parts-4" }, shown.Labels.Select(l => l.Name));
+            preview.Checked = false;
+            Assert.Null(view.PartPreview);
+
+            // The toggle stays on across items; an item with one part shows no preview.
+            preview.Checked = true;
+            Assert.True(form.SeparateParts(new[] { 1 }));
+            WaitForParts(form);
+            Assert.Null(view.PartPreview);
+            Assert.False(preview.Visible);
+            Assert.True(preview.Checked);
+        }));
+
+    [Fact]
     public void OnePart_OffersNoSeparation() => ArchUnitsTests.RunSta(() =>
         WithFile(form =>
         {
