@@ -171,6 +171,8 @@ drawing, which would cut every part as one. When OpenNest finds two or more part
 **Separate** shows in the bar under the preview with how many, for example **Separate
 (4)**.
 
+- Click **Preview Parts**, just before it, to check first: each part is drawn in its own color and
+  labeled with the name it will get. Click it again to turn it off.
 - Click **Separate (4)** to make each part its own drawing in the list.
 - To take out only some, select a line of each, right-click and choose **Separate This
   Part**. **Separate All 4 Parts** on the same menu separates them all.
