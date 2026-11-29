@@ -94,6 +94,7 @@ namespace OpenNest.Forms
             PlateView.PartAdded += PlateView_PartAdded;
             PlateView.PartRemoved += PlateView_PartRemoved;
             PlateView.PartsReordered += PlateView_PartsReordered;
+            PlateView.SelectionChanged += PlateView_SelectionChanged;
             PlateView.Dock = DockStyle.Fill;
             PlateView.ClampNest = () => Nest;
 
@@ -1855,6 +1856,36 @@ namespace OpenNest.Forms
         {
             updateDrawingListTimer.Stop();
             updateDrawingListTimer.Start();
+        }
+
+        /// <summary>
+        /// Selects the selected parts' drawing in the drawing list when they all share one, so
+        /// picking a part on the plate shows its drawing. A mixed or empty selection, or a
+        /// drawing the list hides, leaves the list's selection as it was.
+        /// </summary>
+        private void PlateView_SelectionChanged(object sender, EventArgs e)
+        {
+            var drawing = SelectedPartsDrawing(PlateView.SelectedParts.Select(p => p.BasePart));
+            if (drawing == null || ReferenceEquals(drawingListBox1.SelectedItem, drawing)
+                || !drawingListBox1.Items.Contains(drawing))
+                return;
+
+            drawingListBox1.SelectedItem = drawing;
+        }
+
+        /// <summary>The one drawing every part in <paramref name="parts"/> is made from, or null.</summary>
+        internal static Drawing SelectedPartsDrawing(IEnumerable<Part> parts)
+        {
+            Drawing drawing = null;
+            foreach (var part in parts)
+            {
+                if (drawing == null)
+                    drawing = part.BaseDrawing;
+                else if (!ReferenceEquals(drawing, part.BaseDrawing))
+                    return null;
+            }
+
+            return drawing;
         }
 
         private void PlateView_PartsReordered(object sender, EventArgs e)
