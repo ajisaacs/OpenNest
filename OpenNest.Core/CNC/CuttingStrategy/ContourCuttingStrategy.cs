@@ -878,38 +878,22 @@ namespace OpenNest.CNC.CuttingStrategy
             if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
                 return leadIn;
 
+            // The arc meets the edge cut first tangentially; its center sits off that edge,
+            // which at a convex corner keeps the whole arc clear of the part.
             if (leadIn is ArcLeadIn or LineArcLeadIn or CleanHoleLeadIn)
             {
-                // The arc meets the edge cut first tangentially; its center sits off that edge,
-                // which at a convex corner keeps the whole arc clear of the part.
-                if (ClassifyCorner(corner, winding) is CornerKind.Convex or CornerKind.Smooth)
-                    normal = ComputeNormal(point, corner.Outgoing, contourType, winding);
+                ResolvePerimeterCorner(shape, point, corner, corner.Outgoing, -corner.TangentOut,
+                    contourType, winding, null, pierceClearance, ref normal);
                 return leadIn;
             }
 
             if (leadIn is not LineLeadIn line)
                 return leadIn;
 
-            switch (ClassifyCorner(corner, winding))
-            {
-                case CornerKind.Convex:
-                    var pierce = point - corner.TangentOut * line.Length;
-                    if (IsClearStraightLead(shape, point, pierce, pierceClearance))
-                    {
-                        normal = Angle.NormalizeRad((-corner.TangentOut).Angle());
-                        return new LineLeadIn { Length = line.Length, ApproachAngle = 90 };
-                    }
-                    normal = ComputeNormal(point, corner.Outgoing, contourType, winding);
-                    return leadIn;
-                case CornerKind.Smooth:
-                    normal = ComputeNormal(point, corner.Outgoing, contourType, winding);
-                    return leadIn;
-                case CornerKind.Reflex:
-                    normal = BisectCorner(point, corner, contourType, winding) ?? normal;
-                    return leadIn;
-                default:
-                    return leadIn;
-            }
+            return ResolvePerimeterCorner(shape, point, corner, corner.Outgoing, -corner.TangentOut,
+                contourType, winding, line.Length, pierceClearance, ref normal)
+                ? new LineLeadIn { Length = line.Length, ApproachAngle = 90 }
+                : leadIn;
         }
 
         /// <summary>
@@ -935,36 +919,74 @@ namespace OpenNest.CNC.CuttingStrategy
             if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
                 return leadOut;
 
+            // The arc leaves the edge cut last tangentially.
             if (leadOut is ArcLeadOut)
             {
-                // The arc leaves the edge cut last tangentially.
-                if (ClassifyCorner(corner, winding) is CornerKind.Convex or CornerKind.Smooth)
-                    normal = ComputeNormal(point, corner.Incoming, contourType, winding);
+                ResolvePerimeterCorner(shape, point, corner, corner.Incoming, corner.TangentIn,
+                    contourType, winding, null, clearance, ref normal);
                 return leadOut;
             }
 
             if (leadOut is not LineLeadOut line)
                 return leadOut;
 
-            switch (ClassifyCorner(corner, winding))
+            return ResolvePerimeterCorner(shape, point, corner, corner.Incoming, corner.TangentIn,
+                contourType, winding, line.Length, clearance, ref normal)
+                ? new LineLeadOut { Length = line.Length, ApproachAngle = 90 }
+                : leadOut;
+        }
+
+        /// <summary>
+        /// Corner handling shared by <see cref="ResolveLeadIn"/> and
+        /// <see cref="ResolveLeadOut"/> at an outside perimeter corner. <paramref name="edge"/>
+        /// is the edge the lead meets (cut first for a lead-in, cut last for a lead-out) and
+        /// <paramref name="straight"/> the unit direction from <paramref name="point"/> along
+        /// that edge's line, away from the cut. A curved lead (<paramref name="straightLength"/>
+        /// null) takes the edge normal at a convex or smooth corner. A straight lead of that
+        /// length extends the edge when its far end keeps <paramref name="clearance"/> from the
+        /// contour (returns true, normal along <paramref name="straight"/>); otherwise it takes
+        /// the edge normal at a convex or smooth corner and bisects a reflex one. Corners of
+        /// other kinds leave <paramref name="normal"/> unchanged.
+        /// </summary>
+        private static bool ResolvePerimeterCorner(
+            Shape shape,
+            Vector point,
+            ContourCorner corner,
+            Entity edge,
+            Vector straight,
+            ContourType contourType,
+            RotationType winding,
+            double? straightLength,
+            double clearance,
+            ref double normal
+        )
+        {
+            var kind = ClassifyCorner(corner, winding);
+            if (straightLength is not { } length)
+            {
+                if (kind is CornerKind.Convex or CornerKind.Smooth)
+                    normal = ComputeNormal(point, edge, contourType, winding);
+                return false;
+            }
+
+            switch (kind)
             {
                 case CornerKind.Convex:
-                    var end = point + corner.TangentIn * line.Length;
-                    if (IsClearStraightLead(shape, point, end, clearance))
+                    if (IsClearStraightLead(shape, point, point + straight * length, clearance))
                     {
-                        normal = Angle.NormalizeRad(corner.TangentIn.Angle());
-                        return new LineLeadOut { Length = line.Length, ApproachAngle = 90 };
+                        normal = Angle.NormalizeRad(straight.Angle());
+                        return true;
                     }
-                    normal = ComputeNormal(point, corner.Incoming, contourType, winding);
-                    return leadOut;
+                    normal = ComputeNormal(point, edge, contourType, winding);
+                    return false;
                 case CornerKind.Smooth:
-                    normal = ComputeNormal(point, corner.Incoming, contourType, winding);
-                    return leadOut;
+                    normal = ComputeNormal(point, edge, contourType, winding);
+                    return false;
                 case CornerKind.Reflex:
                     normal = BisectCorner(point, corner, contourType, winding) ?? normal;
-                    return leadOut;
+                    return false;
                 default:
-                    return leadOut;
+                    return false;
             }
         }
 
