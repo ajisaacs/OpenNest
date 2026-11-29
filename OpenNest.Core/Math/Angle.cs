@@ -49,11 +49,7 @@ namespace OpenNest.Math
         /// </summary>
         /// <param name="angle"></param>
         /// <returns></returns>
-        public static double NormalizeRad(double angle)
-        {
-            double r = angle % Angle.TwoPI;
-            return r < 0 ? Angle.TwoPI + r : r;
-        }
+        public static double NormalizeRad(double angle) => Normalize(angle, TwoPI);
 
         /// <summary>
         /// Normalizes an angle.
@@ -62,11 +58,7 @@ namespace OpenNest.Math
         /// </summary>
         /// <param name="angle"></param>
         /// <returns></returns>
-        public static double NormalizeDeg(double angle)
-        {
-            double r = angle % 360.0;
-            return r < 0 ? 360.0 + r : r;
-        }
+        public static double NormalizeDeg(double angle) => Normalize(angle, 360.0);
 
         /// <summary>
         /// Whether the given angle is between the two specified angles (a1 & a2).
@@ -76,22 +68,8 @@ namespace OpenNest.Math
         /// <param name="a2"></param>
         /// <param name="reversed"></param>
         /// <returns></returns>
-        public static bool IsBetweenRad(double angle, double a1, double a2, bool reversed = false)
-        {
-            if (reversed)
-                Generic.Swap(ref a1, ref a2);
-
-            var diff = Angle.NormalizeRad(a2 - a1);
-
-            // full circle
-            if (a2.IsEqualTo(a1))
-                return true;
-
-            a1 = Angle.NormalizeRad(angle - a1);
-            a2 = Angle.NormalizeRad(a2 - angle);
-
-            return diff >= a1 - Tolerance.Epsilon || diff >= a2 - Tolerance.Epsilon;
-        }
+        public static bool IsBetweenRad(double angle, double a1, double a2, bool reversed = false) =>
+            IsBetween(angle, a1, a2, reversed, TwoPI);
 
         /// <summary>
         /// Whether the given angle is between the two specified angles (a1 & a2).
@@ -101,19 +79,31 @@ namespace OpenNest.Math
         /// <param name="a2"></param>
         /// <param name="reversed"></param>
         /// <returns></returns>
-        public static bool IsBetweenDeg(double angle, double a1, double a2, bool reversed = false)
+        public static bool IsBetweenDeg(double angle, double a1, double a2, bool reversed = false) =>
+            IsBetween(angle, a1, a2, reversed, 360.0);
+
+        /// <summary>
+        /// Wraps <paramref name="angle"/> into [0, <paramref name="period"/>).
+        /// </summary>
+        private static double Normalize(double angle, double period)
+        {
+            double r = angle % period;
+            return r < 0 ? period + r : r;
+        }
+
+        private static bool IsBetween(double angle, double a1, double a2, bool reversed, double period)
         {
             if (reversed)
                 Generic.Swap(ref a1, ref a2);
 
-            var diff = Angle.NormalizeDeg(a2 - a1);
+            var diff = Normalize(a2 - a1, period);
 
             // full circle
             if (a2.IsEqualTo(a1))
                 return true;
 
-            a1 = Angle.NormalizeDeg(angle - a1);
-            a2 = Angle.NormalizeDeg(a2 - angle);
+            a1 = Normalize(angle - a1, period);
+            a2 = Normalize(a2 - angle, period);
 
             return diff >= a1 - Tolerance.Epsilon || diff >= a2 - Tolerance.Epsilon;
         }
