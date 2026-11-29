@@ -70,6 +70,38 @@ namespace OpenNest.Tests.IO
         }
 
         [Fact]
+        public void GroupTextNamesTheGroupsGeometryWhenItHasNoTitle()
+        {
+            // Boxes.py writes each piece as a top-level group with its name as text.
+            var result = Import(Svg(
+                "<g id='p-0'><path d='M0 0H2V2H0Z'/><text x='1' y='1'>Wall <tspan>1</tspan></text></g>"
+                + "<g id='p-1'><title>lid</title><path d='M3 0H5V2H3Z'/><text>ignored</text></g>"
+                + "<g><path d='M6 0H8V2H6Z'/><text>one</text><text>two</text></g>"
+                + "<g><path d='M0 3H2V5H0Z'/><text style='display:none'>hidden</text><text> </text></g>"
+                + "<g data-layer='CUT'><path d='M3 3H5V5H3Z'/><text>layer note</text></g>"
+                + "<g xmlns:inkscape='http://www.inkscape.org/namespaces/inkscape' inkscape:groupmode='layer'"
+                + " inkscape:label='Layer 1'><path d='M6 3H8V5H6Z'/><text>layer note</text></g>"
+                + "<g><text>no geometry</text></g>"));
+
+            Assert.Equal(new[] { "Wall 1", "lid" }, result.Labels.Select(l => l.Name));
+            var wall = result.Labels[0].Bounds;
+            Assert.Equal(0, wall.Left, 6);
+            Assert.Equal(2, wall.Right, 6);
+        }
+
+        [Fact]
+        public void GroupTextNamesSeparatedParts()
+        {
+            var result = Import(Svg(
+                "<g id='p-0'><path d='M0 0H2V2H0Z'/><text>Top</text></g>"
+                + "<g id='p-1'><path d='M3 0H5V2H3Z'/><text>Bottom</text></g>"));
+
+            var bodies = PartBodies.Find(result.Entities);
+            var names = Enumerable.Range(0, bodies.Count).Select(i => bodies.NameOf(i, result.Labels));
+            Assert.Equal(new[] { "Top", "Bottom" }, names);
+        }
+
+        [Fact]
         public void ConvertsToMillimeterDrawings()
         {
             var result = Import(Svg(SquarePath), new CadImportOptions { DrawingUnits = Units.Millimeters });

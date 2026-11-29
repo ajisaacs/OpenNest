@@ -269,6 +269,8 @@ namespace OpenNest.IO
                 return;
 
             var title = element.Element(svgNamespace + "title")?.Value;
+            if (string.IsNullOrWhiteSpace(title))
+                title = GroupCaption(element, name);
             if (!string.IsNullOrWhiteSpace(title))
             {
                 var counts = (lines.Count, arcs.Count, circles.Count);
@@ -278,6 +280,26 @@ namespace OpenNest.IO
             }
 
             WalkElement(element, name, parent, parentLayer);
+        }
+
+        /// <summary>
+        /// The one visible text a group holds directly, which names the group's geometry when it
+        /// has no title: Boxes.py writes each piece as a group with its name ("Wall 1") as text.
+        /// Layers are left out, since a layer's text is a note about many shapes, not a name.
+        /// </summary>
+        private string GroupCaption(XElement element, string name)
+        {
+            if (name != "g"
+                || element.Attribute("data-layer") != null
+                || element.Attributes().Any(a => a.Name.LocalName == "groupmode"))
+                return null;
+
+            var texts = element
+                .Elements(svgNamespace + "text")
+                .Where(t => !IsHidden(t) && !string.IsNullOrWhiteSpace(t.Value))
+                .Take(2)
+                .ToList();
+            return texts.Count == 1 ? texts[0].Value : null;
         }
 
         // An element's title names the geometry it draws, as the region that geometry covers.
