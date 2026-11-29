@@ -6,7 +6,6 @@ using OpenNest;
 using OpenNest.Engine.BestFit;
 using OpenNest.Engine.ML;
 using OpenNest.Geometry;
-using OpenNest.Gpu;
 using OpenNest.IO;
 using OpenNest.Training;
 using Color = System.Drawing.Color;
@@ -49,17 +48,6 @@ if (string.IsNullOrEmpty(collectDir) || !Directory.Exists(collectDir))
 {
     PrintUsage();
     return 1;
-}
-
-// Initialize GPU if available.
-if (GpuEvaluatorFactory.GpuAvailable)
-{
-    BestFitCache.CreateSlideComputer = () => GpuEvaluatorFactory.CreateSlideComputer();
-    Console.WriteLine($"GPU: {GpuEvaluatorFactory.DeviceName}");
-}
-else
-{
-    Console.WriteLine("GPU: not available (using CPU)");
 }
 
 return RunDataCollection(collectDir, dbPath, saveNestsDir, spacing, templateFile);

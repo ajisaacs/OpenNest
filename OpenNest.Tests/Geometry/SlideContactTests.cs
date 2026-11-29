@@ -196,21 +196,11 @@ public class SlideContactTests
     }
 
     [Fact]
-    public void GpuAdapter_ArbitraryDirectionUsesExactCpuFallback()
+    public void CpuLines_ArbitraryDirectionIsExact()
     {
-        using var axesOnly = new RejectSlideComputer();
-        var distance = new GpuDistanceComputer(axesOnly).ComputeDistances(Rect(10, 10, 2, 2), Rect(0, 0, 2, 2),
+        var distance = new CpuDistanceComputer().ComputeDistances(Rect(10, 10, 2, 2), Rect(0, 0, 2, 2),
             new[] { new SlideOffset(0, 0, 0.6, 0.8) })[0];
         Assert.Equal(8 / 0.6, distance, 9);
-    }
-
-    private sealed class RejectSlideComputer : ISlideComputer
-    {
-        public double[] ComputeBatch(double[] s, int sc, double[] m, int mc, double[] o, int oc, PushDirection d) =>
-            throw new InvalidOperationException("Non-cardinal direction reached axis-only GPU");
-        public double[] ComputeBatchMultiDir(double[] s, int sc, double[] m, int mc, double[] o, int oc, int[] d) =>
-            throw new InvalidOperationException("Non-cardinal direction reached axis-only GPU");
-        public void Dispose() { }
     }
 
     [Fact]

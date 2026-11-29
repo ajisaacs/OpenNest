@@ -378,23 +378,6 @@ namespace OpenNest.Geometry
         }
 
         /// <summary>
-        /// Packs line segments into a flat double array [x1,y1,x2,y2, ...] for GPU transfer.
-        /// </summary>
-        public static double[] FlattenLines(List<Line> lines)
-        {
-            var result = new double[lines.Count * 4];
-            for (int i = 0; i < lines.Count; i++)
-            {
-                var line = lines[i];
-                result[i * 4] = line.pt1.X;
-                result[i * 4 + 1] = line.pt1.Y;
-                result[i * 4 + 2] = line.pt2.X;
-                result[i * 4 + 3] = line.pt2.Y;
-            }
-            return result;
-        }
-
-        /// <summary>
         /// Computes the blocking directional distance using raw edge arrays and location
         /// offsets. Sorts both edge arrays in place for pruning.
         /// </summary>

@@ -46,7 +46,6 @@ namespace OpenNest.Engine.BestFit
         > _derived = new();
 
         public static Func<Drawing, double, IPairEvaluator> CreateEvaluator { get; set; }
-        public static Func<ISlideComputer> CreateSlideComputer { get; set; }
 
         /// <summary>
         /// Candidate sets (one per geometry and spacing) the process-wide pool keeps; the least
@@ -330,7 +329,6 @@ namespace OpenNest.Engine.BestFit
             var canonical = CanonicalFrame.AsCanonicalCopy(drawing);
 
             IPairEvaluator evaluator = null;
-            ISlideComputer slideComputer = null;
 
             try
             {
@@ -345,25 +343,13 @@ namespace OpenNest.Engine.BestFit
                     }
                 }
 
-                if (CreateSlideComputer != null)
-                {
-                    try
-                    {
-                        slideComputer = CreateSlideComputer();
-                    }
-                    catch
-                    { /* fall back to CPU slide computation */
-                    }
-                }
-
                 // The plate size only feeds the filter, which FindCandidates skips.
-                var finder = new BestFitFinder(0, 0, evaluator, slideComputer);
+                var finder = new BestFitFinder(0, 0, evaluator);
                 return finder.FindCandidates(canonical, spacing, StepSize);
             }
             finally
             {
                 (evaluator as IDisposable)?.Dispose();
-                // Slide computer is managed by the factory as a singleton — don't dispose here
             }
         }
 

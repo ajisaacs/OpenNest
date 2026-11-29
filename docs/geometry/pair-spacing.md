@@ -31,7 +31,7 @@ Measurements use raw material outlines tessellated at 1e-6 chord tolerance and i
 - Kept-pair acceptance still checks raw overlap, not requested clearance. Interactive fill/group paths can trust an invalid seed. This repair does not add a final spacing gate or repair existing user placements.
 - Serialized best-fit results have no algorithm-version invalidation. Loading previously saved candidates can retain old poses. The measurements above use newly imported drawings/fresh computation, not restored caches. Reimport/recompute when evaluating this fix; existing nests and DXFs are not rewritten.
 - A zero-demand `PlateFillService.Nest` probe returns no parts and is **not** evidence of a valid whole-job nest. The nonempty cases verified here are pair generation, pair fill, interactive fill, and the quantity-two shortcut.
-- GPU behavior and Windows desktop execution were not verified on this Linux host.
+- Windows desktop execution was not verified on this Linux host.
 
 Next hardening should re-measure the remaining angled candidates of the U-shaped part on material-only outlines and, if any are still too close, isolate the contact with a first-contact regression; then address clearance-aware seed acceptance and cache compatibility as separate changes. Do not conflate those with the unrelated unchanged-row validation-reuse performance work.
 

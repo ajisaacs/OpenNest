@@ -18,15 +18,11 @@ namespace OpenNest.Engine.BestFit
         public BestFitFinder(
             double maxPlateWidth,
             double maxPlateHeight,
-            IPairEvaluator evaluator = null,
-            ISlideComputer slideComputer = null
+            IPairEvaluator evaluator = null
         )
         {
             _evaluator = evaluator ?? new PairEvaluator();
-            _distanceComputer =
-                slideComputer != null
-                    ? (IDistanceComputer)new GpuDistanceComputer(slideComputer)
-                    : new CpuDistanceComputer();
+            _distanceComputer = new CpuDistanceComputer();
             _filter = CreateFilter(maxPlateWidth, maxPlateHeight);
         }
 

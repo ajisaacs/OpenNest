@@ -37,7 +37,7 @@ be placed in the hole. Nesting and layout paths read material through
 `NestingMaterial.ForNesting`, which drops any closed contour with tab spans so the slug
 counts as part: part outlines and collision lines (`PartGeometry`, `Part`), the cutout
 router (`JobPartGeometry`, whose material area then includes the slug), fill expansion,
-best-fit, `NestLayoutCheck` and the GPU bitmaps. Programs without tab spans read exactly as
+best-fit and `NestLayoutCheck`. Programs without tab spans read exactly as
 before. A planned program has open pieces instead of a closed hole, so it bounds no hole
 either way.
 
