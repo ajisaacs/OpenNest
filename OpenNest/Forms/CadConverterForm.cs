@@ -720,8 +720,7 @@ namespace OpenNest.Forms
 
             item.Breakoffs.Add(breakoff);
             entityView1.SelectedBreakoffIndex = item.Breakoffs.Count - 1;
-            RefreshBreakoffs(item);
-            staleProgram = true;
+            BreakoffsChanged(item);
         }
 
         // A joining line often ends partway along an outline segment; splitting there lets it be
@@ -769,6 +768,29 @@ namespace OpenNest.Forms
             return item != null && index >= 0 && index < count(item) ? item : null;
         }
 
+        // Removes the feature at the index from the current item; null, changing nothing, when
+        // there is no item or the index is out of range.
+        private FileListItem RemoveFeature<T>(int index, Func<FileListItem, List<T>> features)
+        {
+            if (ItemWithFeature(index, i => features(i).Count) is not { } item)
+                return null;
+            features(item).RemoveAt(index);
+            return item;
+        }
+
+        // Breakoffs and tabbed cutouts change the cut geometry, so the program must be rebuilt.
+        private void BreakoffsChanged(FileListItem item)
+        {
+            RefreshBreakoffs(item);
+            staleProgram = true;
+        }
+
+        private void TabbedCutoutsChanged(FileListItem item)
+        {
+            RefreshTabbedCutouts(item);
+            staleProgram = true;
+        }
+
         // An edit keeps the placed tabs when neither their count nor their width changed.
         private static bool KeepsTabs(int tabCount, double tabWidth, List<double> currentCenters, double currentWidth) =>
             tabCount == currentCenters.Count && Math.Tolerance.IsEqualTo(tabWidth, currentWidth);
@@ -790,8 +812,7 @@ namespace OpenNest.Forms
                 return;
 
             item.Breakoffs[index] = edited;
-            RefreshBreakoffs(item);
-            staleProgram = true;
+            BreakoffsChanged(item);
         }
 
         // Applies the dialog's settings, spacing the tabs evenly unless asked to keep them, and
@@ -821,13 +842,11 @@ namespace OpenNest.Forms
 
         private void OnBreakoffRemoved(object sender, int index)
         {
-            if (ItemWithFeature(index, i => i.Breakoffs.Count) is not { } item)
+            if (RemoveFeature(index, i => i.Breakoffs) is not { } item)
                 return;
 
-            item.Breakoffs.RemoveAt(index);
             entityView1.SelectedBreakoffIndex = -1;
-            RefreshBreakoffs(item);
-            staleProgram = true;
+            BreakoffsChanged(item);
         }
 
         private void OnBreakoffFlipped(object sender, int index)
@@ -847,8 +866,7 @@ namespace OpenNest.Forms
 
             item.Breakoffs[index] = flipped;
             entityView1.SelectedBreakoffIndex = index;
-            RefreshBreakoffs(item);
-            staleProgram = true;
+            BreakoffsChanged(item);
         }
 
         private void OnBreakoffSelected(object sender, int index)
@@ -874,8 +892,7 @@ namespace OpenNest.Forms
                 return;
 
             entityView1.SelectedBreakoffIndex = e.Breakoff;
-            RefreshBreakoffs(item);
-            staleProgram = true;
+            BreakoffsChanged(item);
         }
 
         // Tabbed cutouts resolve against the entities that will be cut: breakoffs come first.
@@ -939,8 +956,7 @@ namespace OpenNest.Forms
 
             item.TabbedCutouts.Add(cutout);
             entityView1.SelectedTabbedCutoutIndex = item.TabbedCutouts.Count - 1;
-            RefreshTabbedCutouts(item);
-            staleProgram = true;
+            TabbedCutoutsChanged(item);
         }
 
         private void OnTabbedCutoutEdited(object sender, int index)
@@ -960,8 +976,7 @@ namespace OpenNest.Forms
                 return;
 
             item.TabbedCutouts[index] = edited;
-            RefreshTabbedCutouts(item);
-            staleProgram = true;
+            TabbedCutoutsChanged(item);
         }
 
         // Applies the dialog's settings, spacing the tabs evenly unless asked to keep them, and
@@ -989,13 +1004,11 @@ namespace OpenNest.Forms
 
         private void OnTabbedCutoutRemoved(object sender, int index)
         {
-            if (ItemWithFeature(index, i => i.TabbedCutouts.Count) is not { } item)
+            if (RemoveFeature(index, i => i.TabbedCutouts) is not { } item)
                 return;
 
-            item.TabbedCutouts.RemoveAt(index);
             entityView1.SelectedTabbedCutoutIndex = -1;
-            RefreshTabbedCutouts(item);
-            staleProgram = true;
+            TabbedCutoutsChanged(item);
         }
 
         private void OnTabbedCutoutSelected(object sender, int index)
@@ -1012,8 +1025,7 @@ namespace OpenNest.Forms
                 return;
 
             entityView1.SelectedTabbedCutoutIndex = e.Cutout;
-            RefreshTabbedCutouts(item);
-            staleProgram = true;
+            TabbedCutoutsChanged(item);
         }
 
         // Dimensions measure the entities as they will be cut: breakoffs and tabbed cutouts applied.
@@ -1085,10 +1097,9 @@ namespace OpenNest.Forms
 
         private void OnDimensionRemoved(object sender, int index)
         {
-            if (ItemWithFeature(index, i => i.Dimensions.Count) is not { } item)
+            if (RemoveFeature(index, i => i.Dimensions) is not { } item)
                 return;
 
-            item.Dimensions.RemoveAt(index);
             entityView1.SelectedDimensionIndex = -1;
             RefreshDimensions(item);
             entityView1.Invalidate();
