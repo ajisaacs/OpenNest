@@ -90,6 +90,30 @@ namespace OpenNest.Tests.IO
         }
 
         [Fact]
+        public void DropsCurveLoopsThatPinchOffAnOutline()
+        {
+            // Boxes.py's burn draws inside corners as curves that end where they start.
+            var result = Import(Svg(
+                "<path d='M0 0H6V5C6 4.9 5.9 5 6 5H10V8Q9 9 10 8H0Z'/>"));
+
+            Assert.DoesNotContain(result.Entities, e => e is Circle);
+            Assert.DoesNotContain(result.Entities, e => e is Arc);
+            var shape = Assert.Single(ShapeBuilder.GetShapes(result.Entities));
+            Assert.True(shape.IsClosed());
+            var warning = Assert.Single(result.Warnings);
+            Assert.StartsWith("Dropped 2 curve loop(s)", warning);
+        }
+
+        [Fact]
+        public void KeepsACurveLoopThatIsItsWholeSubpath()
+        {
+            var result = Import(Svg("<path d='M0 0C4 -4 4 4 0 0ZM5 5H6V6H5Z'/>"));
+
+            Assert.Empty(result.Warnings);
+            Assert.Equal(2, ShapeBuilder.GetShapes(result.Entities).Count);
+        }
+
+        [Fact]
         public void GroupTextNamesSeparatedParts()
         {
             var result = Import(Svg(

@@ -54,6 +54,7 @@ namespace OpenNest.IO
             StringComparer.OrdinalIgnoreCase
         );
         private readonly Dictionary<string, int> skipped = new Dictionary<string, int>();
+        private int droppedLoops;
         private readonly List<Line> lines = new List<Line>();
         private readonly List<Arc> arcs = new List<Arc>();
         private readonly List<Circle> circles = new List<Circle>();
@@ -240,16 +241,24 @@ namespace OpenNest.IO
             entities.AddRange(lines);
             entities.AddRange(arcs);
 
+            var warnings = skipped
+                .OrderBy(s => s.Key, StringComparer.Ordinal)
+                .Select(s => $"Skipped {s.Value} <{s.Key}> element(s); convert them to paths to import them.")
+                .ToList();
+            if (droppedLoops > 0)
+                warnings.Add(
+                    $"Dropped {droppedLoops} curve loop(s) that close on their own outline. Boxes.py draws "
+                    + "one at each inside corner when its burn is above 0, which also enlarges every part: "
+                    + "set burn to 0, since OpenNest compensates for kerf itself."
+                );
+
             return new DxfImportResult
             {
                 Entities = entities,
                 RawEntities = raw,
                 Bends = bends,
                 Labels = labels,
-                Warnings = skipped
-                    .OrderBy(s => s.Key, StringComparer.Ordinal)
-                    .Select(s => $"Skipped {s.Value} <{s.Key}> element(s); convert them to paths to import them.")
-                    .ToList(),
+                Warnings = warnings,
             };
         }
 
@@ -630,10 +639,54 @@ namespace OpenNest.IO
             var previous = '\0';
             var command = '\0';
 
+            // A curve that ends where it starts is a loop. Inside an outline that draws anything
+            // else it pinches off at one point, which no cut can follow: Boxes.py draws one at each
+            // inside corner to compensate for its burn (kerf), and import would make each a hole.
+            // It is kept only when it is all its subpath draws.
+            var drawn = 0;
+            var loops = new List<(Vector P0, Vector C1, Vector C2, Vector P1)>();
+
+            void EndSubpath()
+            {
+                if (drawn > 0)
+                    droppedLoops += loops.Count;
+                else
+                    foreach (var loop in loops)
+                        AddCubic(loop.P0, loop.C1, loop.C2, loop.P1, t, layer);
+                drawn = 0;
+                loops.Clear();
+            }
+
+            bool Closes(Vector from, Vector to) => t.Apply(from).DistanceTo(t.Apply(to)) < Tolerance.Epsilon;
+
+            void Curve(Vector p0, Vector c1, Vector c2, Vector p1)
+            {
+                if (Closes(p0, p1))
+                    loops.Add((p0, c1, c2, p1));
+                else
+                {
+                    AddCubic(p0, c1, c2, p1, t, layer);
+                    drawn++;
+                }
+            }
+
+            void Quadratic(Vector p0, Vector c, Vector p1) =>
+                Curve(p0, p0 + (c - p0) * (2.0 / 3), p1 + (c - p1) * (2.0 / 3), p1);
+
+            void Straight(Vector from, Vector to)
+            {
+                AddLine(from, to, t, layer);
+                if (!Closes(from, to))
+                    drawn++;
+            }
+
             while (true)
             {
                 if (!scanner.HasCommand && !scanner.HasNumber)
+                {
+                    EndSubpath();
                     break;
+                }
 
                 if (scanner.HasCommand)
                     command = scanner.ReadCommand();
@@ -655,18 +708,20 @@ namespace OpenNest.IO
                 switch (char.ToUpperInvariant(command))
                 {
                     case 'M':
+                        EndSubpath();
                         current = start = Next();
                         break;
 
                     case 'Z':
-                        AddLine(current, start, t, layer);
+                        Straight(current, start);
+                        EndSubpath();
                         current = start;
                         break;
 
                     case 'L':
                         {
                             var end = Next();
-                            AddLine(current, end, t, layer);
+                            Straight(current, end);
                             current = end;
                             break;
                         }
@@ -674,7 +729,7 @@ namespace OpenNest.IO
                     case 'H':
                         {
                             var end = new Vector(scanner.ReadNumber() + origin.X, current.Y);
-                            AddLine(current, end, t, layer);
+                            Straight(current, end);
                             current = end;
                             break;
                         }
@@ -682,7 +737,7 @@ namespace OpenNest.IO
                     case 'V':
                         {
                             var end = new Vector(current.X, scanner.ReadNumber() + origin.Y);
-                            AddLine(current, end, t, layer);
+                            Straight(current, end);
                             current = end;
                             break;
                         }
@@ -692,7 +747,7 @@ namespace OpenNest.IO
                             var c1 = Next();
                             control = Next();
                             var end = Next();
-                            AddCubic(current, c1, control, end, t, layer);
+                            Curve(current, c1, control, end);
                             current = end;
                             break;
                         }
@@ -704,7 +759,7 @@ namespace OpenNest.IO
                                 : current;
                             control = Next();
                             var end = Next();
-                            AddCubic(current, c1, control, end, t, layer);
+                            Curve(current, c1, control, end);
                             current = end;
                             break;
                         }
@@ -713,7 +768,7 @@ namespace OpenNest.IO
                         {
                             control = Next();
                             var end = Next();
-                            AddQuadratic(current, control, end, t, layer);
+                            Quadratic(current, control, end);
                             current = end;
                             break;
                         }
@@ -724,7 +779,7 @@ namespace OpenNest.IO
                                 ? current * 2 - control
                                 : current;
                             var end = Next();
-                            AddQuadratic(current, control, end, t, layer);
+                            Quadratic(current, control, end);
                             current = end;
                             break;
                         }
@@ -738,6 +793,8 @@ namespace OpenNest.IO
                             var sweep = scanner.ReadFlag();
                             var end = Next();
                             AddSvgArc(current, rx, ry, rotation, large, sweep, end, t, layer);
+                            if (!Closes(current, end))
+                                drawn++;
                             current = end;
                             break;
                         }
@@ -757,9 +814,6 @@ namespace OpenNest.IO
             if (start.DistanceTo(end) >= Tolerance.Epsilon)
                 lines.Add(Tag(new Line(start, end), layer));
         }
-
-        private void AddQuadratic(Vector p0, Vector c, Vector p1, SvgTransform t, Layer layer) =>
-            AddCubic(p0, p0 + (c - p0) * (2.0 / 3), p1 + (c - p1) * (2.0 / 3), p1, t, layer);
 
         /// <summary>
         /// Samples the curve within half the tolerance and fits arcs and lines through the
