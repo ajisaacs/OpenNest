@@ -46,23 +46,17 @@ namespace OpenNest.Forms
 
         private void BrowseBom_Click(object sender, EventArgs e)
         {
-            using var dlg = new OpenFileDialog
-            {
-                Title = "Select BOM File",
-                Filter = "Excel Files|*.xlsx|All Files|*.*",
-                FilterIndex = 1,
-            };
-
-            if (dlg.ShowDialog(this) != DialogResult.OK)
+            var fileName = BomFileDialog.Show(this);
+            if (fileName == null)
                 return;
 
-            txtBomFile.Text = dlg.FileName;
+            txtBomFile.Text = fileName;
 
             if (string.IsNullOrWhiteSpace(txtDxfFolder.Text))
-                txtDxfFolder.Text = Path.GetDirectoryName(dlg.FileName);
+                txtDxfFolder.Text = Path.GetDirectoryName(fileName);
 
             if (string.IsNullOrWhiteSpace(txtJobName.Text))
-                txtJobName.Text = BomImportRows.JobName(dlg.FileName);
+                txtJobName.Text = BomImportRows.JobName(fileName);
         }
 
         private void BrowseDxf_Click(object sender, EventArgs e)

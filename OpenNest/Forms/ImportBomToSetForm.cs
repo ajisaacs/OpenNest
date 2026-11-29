@@ -274,18 +274,14 @@ namespace OpenNest.Forms
 
         private void BrowseBomButton_Click(object sender, EventArgs e)
         {
-            using var dialog = new OpenFileDialog
-            {
-                Title = "Select BOM File",
-                Filter = "Excel Files|*.xlsx|All Files|*.*",
-            };
-            if (dialog.ShowDialog(this) != DialogResult.OK)
+            var fileName = BomFileDialog.Show(this);
+            if (fileName == null)
                 return;
 
-            bomBox.Text = dialog.FileName;
+            bomBox.Text = fileName;
             if (string.IsNullOrWhiteSpace(folderBox.Text))
-                folderBox.Text = Path.GetDirectoryName(dialog.FileName);
-            nameBox.Text = BomImportRows.JobName(dialog.FileName);
+                folderBox.Text = Path.GetDirectoryName(fileName);
+            nameBox.Text = BomImportRows.JobName(fileName);
         }
 
         private void BrowseFolderButton_Click(object sender, EventArgs e)
