@@ -53,8 +53,8 @@ public static partial class PlateFillService
         if (!InteractiveClamps.HasZones(plate))
             return filler.Fill(item, workArea, progress, token);
 
-        // Two clamp-clear layouts compete: the area filled as if the clamps were absent less
-        // the parts that hit one, and the area trimmed past the clamps' edge strip.
+        // Two clamp-clear layouts compete: the area trimmed past the clamps' edge strip, and
+        // the area filled as if the clamps were absent less the parts that hit one.
         var demand = new List<NestItem> { item };
         return FillBesideClamps(filler, plate, workArea, progress, token,
             (area, sink) => FillDroppingClampHits(
@@ -262,24 +262,28 @@ public static partial class PlateFillService
     }
 
     /// <summary>
-    /// Fills <paramref name="workArea"/> ignoring the clamps and drops the parts that hit one
-    /// (a layout packed around the clamps is usually worse). When every clamp in the area lies
-    /// on one edge, also fills the area with that edge moved past them, as a larger edge
-    /// spacing would, and keeps the better layout by the filler's own ranking; a tie keeps the
-    /// first. Previews never fall below the layout already found.
+    /// When every clamp in <paramref name="workArea"/> lies on one edge, fills the area with that
+    /// edge moved past them first, as a larger edge spacing would: that layout usually wins, so
+    /// its previews are the ones worth accepting early. Then fills the whole area ignoring the
+    /// clamps and drops the parts that hit one (a layout packed around the clamps is usually
+    /// worse), and keeps the better layout by the filler's own ranking; a tie keeps the first.
+    /// Previews never fall below the layout already found.
     /// </summary>
     private static List<Part> FillBesideClamps(PlateFiller filler, Plate plate, Box workArea,
         IProgress<NestProgress> progress, CancellationToken token,
         Func<Box, IProgress<NestProgress>, List<Part>> fill, List<NestItem> demand, int groupSize)
     {
-        var dropped = fill(workArea, ClearProgress(progress, plate, workArea, demand, groupSize, null, null));
         var strip = ClampFreeArea(plate, workArea);
-        if (strip == null || token.IsCancellationRequested)
-            return dropped;
+        if (strip == null)
+            return fill(workArea, ClearProgress(progress, plate, workArea, demand, groupSize, null, null));
 
-        var beside = fill(strip, ClearProgress(progress, plate, strip, demand, groupSize,
-            dropped, (candidate, current) => filler.IsBetterFill(candidate, current, workArea)));
-        return filler.IsBetterFill(beside, dropped, workArea) ? beside : dropped;
+        var beside = fill(strip, ClearProgress(progress, plate, strip, demand, groupSize, null, null));
+        if (token.IsCancellationRequested)
+            return beside;
+
+        var dropped = fill(workArea, ClearProgress(progress, plate, workArea, demand, groupSize,
+            beside, (candidate, current) => filler.IsBetterFill(candidate, current, workArea)));
+        return filler.IsBetterFill(dropped, beside, workArea) ? dropped : beside;
     }
 
     /// <summary>
@@ -441,10 +445,35 @@ public static partial class PlateFillService
         List<NestItem> demand, int groupSize, List<Part> floor,
         Func<List<Part>, List<Part>, bool> isBetter) : IProgress<NestProgress>
     {
+        // A fill reports its best layout again with every step it finishes, mostly unchanged;
+        // certifying a full sheet takes far longer than the step, so the last answer is kept.
+        private (Drawing Drawing, Vector Location, double Rotation)[] lastPoses;
+        private List<Part> lastClear;
+
+        private List<Part> Certify(List<Part> parts)
+        {
+            var count = parts?.Count ?? 0;
+            var same = lastPoses != null && lastPoses.Length == count;
+            for (var i = 0; same && i < count; i++)
+                same = ReferenceEquals(lastPoses[i].Drawing, parts[i].BaseDrawing)
+                    && lastPoses[i].Location.X == parts[i].Location.X
+                    && lastPoses[i].Location.Y == parts[i].Location.Y
+                    && lastPoses[i].Rotation == parts[i].Rotation;
+            if (same)
+                return lastClear;
+
+            var clear = new List<Part>();
+            AddClear(clear, parts, plate, area, demand, groupSize: groupSize);
+            lastPoses = new (Drawing, Vector, double)[count];
+            for (var i = 0; i < count; i++)
+                lastPoses[i] = (parts[i].BaseDrawing, parts[i].Location, parts[i].Rotation);
+            lastClear = clear;
+            return clear;
+        }
+
         public void Report(NestProgress value)
         {
-            var clear = new List<Part>();
-            AddClear(clear, value.BestParts, plate, area, demand, groupSize: groupSize);
+            var clear = Certify(value.BestParts);
             if (clear.Count == 0)
                 return;
             inner.Report(new NestProgress
@@ -522,6 +551,7 @@ public static partial class PlateFillService
     {
         if (proposed == null || groupSize < 1)
             return;
+        var materials = new MaterialCache();
         // FillLinear may append an incomplete trailing tile. Keep complete copies
         // ahead of it, but never expose the incomplete tail as a group.
         for (var start = 0; start + groupSize <= proposed.Count; start += groupSize)
@@ -532,7 +562,7 @@ public static partial class PlateFillService
             for (var index = start; index < start + groupSize; index++)
             {
                 if (!TryAddClear(batch, proposed[index], accepted, plate, area,
-                    demand, previouslyPlaced))
+                    demand, previouslyPlaced, materials))
                     break;
             }
             if (batch.Count == groupSize)
@@ -541,7 +571,8 @@ public static partial class PlateFillService
     }
 
     private static bool TryAddClear(List<Part> batch, Part part, List<Part> accepted,
-        Plate plate, Box area, List<NestItem> demand, List<Part> previouslyPlaced)
+        Plate plate, Box area, List<NestItem> demand, List<Part> previouslyPlaced,
+        MaterialCache materials)
     {
         var bounds = part.BoundingBox;
         var full = plate.WorkArea();
@@ -565,24 +596,37 @@ public static partial class PlateFillService
                 ReferenceEquals(p.BaseDrawing, item.Drawing)) + batch.Count(p =>
                 ReferenceEquals(p.BaseDrawing, item.Drawing)) < item.Quantity)))
             return false;
+        var material = materials.Of(part);
         if (InteractiveClamps.ValidationKeepOuts(plate).Any(zone =>
-            Overlaps(bounds, zone) && InteractiveClamps.MaterialInKeepOut(part, zone)))
+            Overlaps(bounds, zone) && material.InKeepOut(zone)))
             return false;
-        if (plate.Parts.Any(existing => !existing.BaseDrawing.IsCutOff &&
-            Overlaps(bounds, existing.BoundingBox.Offset(plate.PartSpacing))
-            && InteractiveClamps.MaterialsTooClose(part, existing, plate.PartSpacing))
-            || accepted.Any(existing => Overlaps(bounds,
-                existing.BoundingBox.Offset(plate.PartSpacing))
-                && InteractiveClamps.MaterialsTooClose(part, existing, plate.PartSpacing))
-            || batch.Any(existing => Overlaps(bounds,
-                existing.BoundingBox.Offset(plate.PartSpacing))
-                && InteractiveClamps.MaterialsTooClose(part, existing, plate.PartSpacing))
-            || (previouslyPlaced?.Any(existing => Overlaps(bounds,
-                existing.BoundingBox.Offset(plate.PartSpacing))
-                && InteractiveClamps.MaterialsTooClose(part, existing, plate.PartSpacing)) ?? false))
+        var reach = bounds.Offset(plate.PartSpacing);
+        bool TooClose(Part existing) => Overlaps(reach, existing.BoundingBox)
+            && material.TooClose(materials.Of(existing), plate.PartSpacing);
+        if (plate.Parts.Any(existing => !existing.BaseDrawing.IsCutOff && TooClose(existing))
+            || accepted.Any(TooClose)
+            || batch.Any(TooClose)
+            || (previouslyPlaced?.Any(TooClose) ?? false))
             return false;
         batch.Add(part);
         return true;
+    }
+
+    /// <summary>
+    /// The material of each part one certification reads (<see cref="InteractiveClamps.PartMaterial"/>),
+    /// by part identity. It lives for that certification only: the parts must not move meanwhile.
+    /// </summary>
+    private sealed class MaterialCache
+    {
+        private readonly Dictionary<Part, InteractiveClamps.PartMaterial> materials =
+            new(ReferenceEqualityComparer.Instance);
+
+        public InteractiveClamps.PartMaterial Of(Part part)
+        {
+            if (!materials.TryGetValue(part, out var material))
+                materials.Add(part, material = new InteractiveClamps.PartMaterial(part));
+            return material;
+        }
     }
 
     private static bool Overlaps(Box a, Box b) => a.Left < b.Right && a.Right > b.Left

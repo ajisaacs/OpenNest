@@ -648,6 +648,19 @@ namespace OpenNest.Engine.Fill
             public int FallbackCount =>
                 fallbackCount ??= (1 + owner.BboxCopies(basePattern, axis)) * basePattern.Parts.Count;
 
+            /// <summary>
+            /// The two part lists <see cref="Resolve"/> can return while <see cref="IsPending"/>:
+            /// the tiling, and the bounding-box fallback built as Resolve builds it. A caller
+            /// that would discard either outcome can skip the check. Neither list is the
+            /// resolved one; the grid is unchanged.
+            /// </summary>
+            internal (List<Part> Tiling, List<Part> Fallback) PendingOutcomes()
+            {
+                var fallback = new List<Part>(basePattern.Parts);
+                fallback.AddRange(owner.TilePatternBbox(basePattern, axis));
+                return (parts, fallback);
+            }
+
             /// <summary>Runs the overlap check if it is pending and returns the grid's parts.</summary>
             public List<Part> Resolve()
             {

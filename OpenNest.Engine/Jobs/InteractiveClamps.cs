@@ -107,43 +107,67 @@ internal static class InteractiveClamps
     /// holes subtracted against the keep-out rectangle, matching the C1 checker's verdict
     /// (positive-area overlap only - flush contact is clear).
     /// </summary>
-    public static bool MaterialInKeepOut(Part part, Box keepOut)
-    {
-        var partProfile = new ShapeProfile(PartGeometry.GetPartEntities(part));
-        if (partProfile.Perimeter == null)
-            return true;
-        // A keep-out below the polygon tolerance collapses in the tolerant test and would
-        // read as clear (PM b0062c73); judge it tolerance-free instead.
-        if (KeepOutOverlap.NeedsToleranceFreeTest(keepOut))
-            return KeepOutOverlap.ProfileEnters(partProfile, new Vector(0, 0), keepOut);
-        var zoneProfile = new ShapeProfile(RectangleEntities(keepOut));
-        if (zoneProfile.Perimeter == null)
-            return true;
-        return Collision.HasOverlap(
-            partProfile.Perimeter.ToPolygonWithTolerance(0.001),
-            zoneProfile.Perimeter.ToPolygonWithTolerance(0.001),
-            HolePolygons(partProfile),
-            HolePolygons(zoneProfile));
-    }
+    public static bool MaterialInKeepOut(Part part, Box keepOut) =>
+        new PartMaterial(part).InKeepOut(keepOut);
 
-    public static bool MaterialsTooClose(Part first, Part second, double spacing)
+    public static bool MaterialsTooClose(Part first, Part second, double spacing) =>
+        new PartMaterial(first).TooClose(new PartMaterial(second), spacing);
+
+    /// <summary>
+    /// A part's material as the checks above read it, built once on first use. A certification
+    /// that tests one part against many neighbors holds one of these per part, so the part's
+    /// profile and polygons are not rebuilt for every pair. The part must not move or change
+    /// while this is in use.
+    /// </summary>
+    internal sealed class PartMaterial(Part part)
     {
-        var a = new ShapeProfile(PartGeometry.GetPartEntities(first));
-        var b = new ShapeProfile(PartGeometry.GetPartEntities(second));
-        if (a.Perimeter == null || b.Perimeter == null)
-            return true;
-        var outerA = a.Perimeter.ToPolygonWithTolerance(0.001);
-        var outerB = b.Perimeter.ToPolygonWithTolerance(0.001);
-        var holesA = HolePolygons(a);
-        var holesB = HolePolygons(b);
-        if (Collision.HasOverlap(outerA, outerB, holesA, holesB))
-            return true;
-        if (spacing <= NestTolerances.SpacingSlack)
-            return false;
-        // The profiles are already in world space. Facets at the polygons' tolerance understate
-        // an arc gap by more than the slack, which would reject a pair placed at the spacing.
-        return NativeContours.Of(a, new Vector(0, 0))
-            .TooClose(NativeContours.Of(b, new Vector(0, 0)), spacing);
+        private ShapeProfile profile;
+        private Polygon outer;
+        private List<Polygon> holes;
+        private NativeContours contours;
+
+        private ShapeProfile Profile => profile ??= new ShapeProfile(PartGeometry.GetPartEntities(part));
+
+        private Polygon Outer => outer ??= Profile.Perimeter.ToPolygonWithTolerance(0.001);
+
+        private List<Polygon> Holes => holes ??= HolePolygons(Profile) ?? NoHoles;
+
+        private static readonly List<Polygon> NoHoles = new();
+
+        private static List<Polygon> HolesOrNull(List<Polygon> holes) => holes.Count == 0 ? null : holes;
+
+        public bool InKeepOut(Box keepOut)
+        {
+            if (Profile.Perimeter == null)
+                return true;
+            // A keep-out below the polygon tolerance collapses in the tolerant test and would
+            // read as clear (PM b0062c73); judge it tolerance-free instead.
+            if (KeepOutOverlap.NeedsToleranceFreeTest(keepOut))
+                return KeepOutOverlap.ProfileEnters(Profile, new Vector(0, 0), keepOut);
+            var zoneProfile = new ShapeProfile(RectangleEntities(keepOut));
+            if (zoneProfile.Perimeter == null)
+                return true;
+            return Collision.HasOverlap(
+                Outer,
+                zoneProfile.Perimeter.ToPolygonWithTolerance(0.001),
+                HolesOrNull(Holes),
+                HolePolygons(zoneProfile));
+        }
+
+        public bool TooClose(PartMaterial other, double spacing)
+        {
+            if (Profile.Perimeter == null || other.Profile.Perimeter == null)
+                return true;
+            if (Collision.HasOverlap(Outer, other.Outer, HolesOrNull(Holes), HolesOrNull(other.Holes)))
+                return true;
+            if (spacing <= NestTolerances.SpacingSlack)
+                return false;
+            // The profiles are already in world space. Facets at the polygons' tolerance understate
+            // an arc gap by more than the slack, which would reject a pair placed at the spacing.
+            return Contours.TooClose(other.Contours, spacing);
+        }
+
+        private NativeContours Contours => contours ??= NativeContours.Of(Profile, new Vector(0, 0));
     }
 
     private static List<Polygon> HolePolygons(ShapeProfile profile)

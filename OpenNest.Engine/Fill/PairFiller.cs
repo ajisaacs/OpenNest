@@ -582,7 +582,7 @@ namespace OpenNest.Engine.Fill
             // leaving the strip to the remnant fill. Only a fill without a quantity tries it: a
             // capped fill (Auto Nest's) ranks its layouts by more than count, and a whole-pair grid
             // that wins there by one part can end its sheet later (N26-2ER).
-            var wholeGrids = new List<List<Part>>();
+            var wholeGrids = new List<FillLinear.DeferredGrid>();
             var wholeEngine = new FillLinear(workArea, partSpacing) { Label = "Pairs", PartialCopies = false };
 
             foreach (var (pattern, dir) in claimed)
@@ -600,18 +600,20 @@ namespace OpenNest.Engine.Fill
                 if (WholePairGrids && targetCount <= 0 && pattern.Parts.Count > 1)
                 {
                     // Against the grid's tiled count: a whole-pair grid as large holds no
-                    // partial copies, so it is that grid, already tried.
-                    var wholeParts = wholeEngine.Fill(pattern, dir);
-                    if (wholeParts != null && wholeParts.Count > 0 && wholeParts.Count < grid.Count)
-                        wholeGrids.Add(wholeParts);
+                    // partial copies, so it is that grid, already tried. Its overlap check
+                    // runs here only when the answer depends on it.
+                    var gridCount = grid.Count;
+                    bool Smaller(int count) => count > 0 && count < gridCount;
+                    var whole = wholeEngine.FillDeferred(pattern, dir);
+                    if (whole.IsPending && Smaller(whole.Count) != Smaller(whole.FallbackCount))
+                        whole.Resolve();
+                    if (Smaller(whole.Count))
+                        wholeGrids.Add(whole);
                 }
             }
 
             if (grids.Count == 0)
                 return null;
-
-            // Sort by count descending so we try the best grids first
-            SortByCount(grids);
 
             int Bound(List<Part> gridParts) =>
                 gridParts.Count + remnantFiller.EstimateUpperBound(gridParts, workArea, maxUtilization, partArea);
@@ -628,10 +630,28 @@ namespace OpenNest.Engine.Fill
                 return total;
             }
 
+            // Whether the grid, however its overlap check turns out, with an optimistic remnant
+            // still cannot place more than toBeat parts.
+            bool CannotBeat(FillLinear.DeferredGrid grid, int toBeat)
+            {
+                if (!grid.IsPending)
+                    return Bound(grid.Resolve()) <= toBeat;
+
+                var (tiling, fallback) = grid.PendingOutcomes();
+                return Bound(tiling) <= toBeat && Bound(fallback) <= toBeat;
+            }
+
             List<Part> best = null;
 
-            // Early abort: if the best grid + optimistic remnant can't beat the global best, skip Phase 2
-            var topBound = minCountToBeat > 0 ? Bound(grids[0].Resolve()) : int.MaxValue;
+            // Early abort: if the best grid + optimistic remnant can't beat the global best, skip
+            // Phase 2. When no grid can, whichever is the best cannot, and no check need run.
+            // Otherwise sort by count descending, so the best grids are tried first.
+            var noneCanWin = minCountToBeat > 0 && grids.All(grid => CannotBeat(grid, minCountToBeat));
+            if (!noneCanWin)
+                SortByCount(grids);
+
+            var topBound = noneCanWin ? minCountToBeat
+                : minCountToBeat > 0 ? Bound(grids[0].Resolve()) : int.MaxValue;
             if (topBound <= minCountToBeat)
             {
                 Debug.WriteLine(
@@ -659,11 +679,15 @@ namespace OpenNest.Engine.Fill
 
             // A whole-pair grid replaces the best only by placing more parts than it and the
             // global best: it exists to free a strip, and its bound is not monotone in its size.
-            foreach (var wholeParts in wholeGrids)
+            foreach (var whole in wholeGrids)
             {
                 token.ThrowIfCancellationRequested();
 
                 var toBeat = System.Math.Max(best?.Count ?? 0, minCountToBeat);
+                if (CannotBeat(whole, toBeat))
+                    continue;
+
+                var wholeParts = whole.Resolve();
                 if (Bound(wholeParts) <= toBeat)
                     continue;
 

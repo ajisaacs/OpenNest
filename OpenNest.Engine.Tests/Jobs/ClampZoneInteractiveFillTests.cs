@@ -341,6 +341,26 @@ public class ClampZoneInteractiveFillTests
     }
 
     [Fact]
+    public void ClampedFillFillsPastTheClampStripFirst()
+    {
+        // The area past the clamps usually wins, so its layouts are previewed before the
+        // whole area's.
+        var plate = MakePlate(new ClampZone("front-1", ZoneA), new ClampZone("front-2", ZoneB));
+        var item = new NestItem { Drawing = RectDrawing(4, 4) };
+        var strip = PlateFillService.ClampFreeArea(plate, plate.WorkArea());
+        var areas = new List<Box>();
+
+        PlateFillService.FillItem("Fill", plate, item, plate.WorkArea(),
+            new InlineProgress(update => areas.Add(update.ActiveWorkArea)),
+            CancellationToken.None);
+
+        Assert.Equal(strip.Bottom, areas[0].Bottom, 9);
+        Assert.Contains(areas, area => System.Math.Abs(area.Bottom - plate.WorkArea().Bottom) < 1e-9);
+        var firstWhole = areas.FindIndex(area => area.Bottom < strip.Bottom - 1e-9);
+        Assert.All(areas.Take(firstWhole), area => Assert.Equal(strip.Bottom, area.Bottom, 9));
+    }
+
+    [Fact]
     public void ClampFreeAreaMovesTheClampedEdgePastTheKeepOuts()
     {
         var plate = MakePlate(new ClampZone("front-1", ZoneA), new ClampZone("front-2", ZoneB));
