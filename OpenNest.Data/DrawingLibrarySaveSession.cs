@@ -351,25 +351,15 @@ public sealed class DrawingLibrarySaveSession
         return new DrawingLibrarySaveResult(saved, outcome, recoveredEarlierSave);
     }
 
-    private static DrawingLibraryRecord Copy(DrawingLibraryRecord record) => new()
+    // Everything but the measured geometry.
+    private static DrawingLibraryRecord Copy(DrawingLibraryRecord record)
     {
-        Id = record.Id,
-        Revision = record.Revision,
-        Name = record.Name,
-        Customer = record.Customer,
-        MaterialName = record.MaterialName,
-        MaterialGrade = record.MaterialGrade,
-        Thickness = record.Thickness,
-        Units = record.Units,
-        CutType = record.CutType,
-        Notes = record.Notes,
-        Settings = record.Settings,
-        Archived = record.Archived,
-        PackageSha256 = record.PackageSha256,
-        PackageSize = record.PackageSize,
-        SavedAt = record.SavedAt,
-        SavedBy = record.SavedBy,
-    };
+        var copy = record.CopyWithoutServerFields();
+        copy.PackageSha256 = record.PackageSha256;
+        copy.PackageSize = record.PackageSize;
+        copy.SavedAt = record.SavedAt;
+        return copy;
+    }
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 

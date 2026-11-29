@@ -59,4 +59,25 @@ public sealed class DrawingLibraryRecord
     /// measured it; null until then. Server-computed and ignored on upload.
     /// </summary>
     public DrawingGeometrySummary? Geometry { get; set; }
+
+    /// <summary>
+    /// A copy of every field but the server-computed ones (package hash and size, saved time
+    /// and geometry), which keep their defaults.
+    /// </summary>
+    internal DrawingLibraryRecord CopyWithoutServerFields() => new()
+    {
+        Id = Id,
+        Revision = Revision,
+        Name = Name,
+        Customer = Customer,
+        MaterialName = MaterialName,
+        MaterialGrade = MaterialGrade,
+        Thickness = Thickness,
+        Units = Units,
+        CutType = CutType,
+        Notes = Notes,
+        Settings = Settings,
+        Archived = Archived,
+        SavedBy = SavedBy,
+    };
 }

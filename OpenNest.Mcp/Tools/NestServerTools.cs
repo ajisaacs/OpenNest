@@ -58,11 +58,7 @@ namespace OpenNest.Mcp.Tools
                     Offset = System.Math.Max(0, offset),
                     Limit = System.Math.Clamp(limit, 1, DrawingLibraryQuery.MaxLimit),
                 }, cancellationToken);
-                var sb = new StringBuilder();
-                sb.AppendLine($"{page.Items.Count} of {page.Total} drawings (offset {page.Offset}):");
-                foreach (var drawing in page.Items)
-                    sb.AppendLine("- " + DescribeDrawing(drawing));
-                return sb.ToString();
+                return FormatPage(page, page.Items, "drawings", DescribeDrawing);
             });
 
         [McpServerTool(Name = "get_drawing")]
@@ -111,11 +107,7 @@ namespace OpenNest.Mcp.Tools
                     Offset = System.Math.Max(0, offset),
                     Limit = System.Math.Clamp(limit, 1, DrawingSetQuery.MaxLimit),
                 }, cancellationToken);
-                var sb = new StringBuilder();
-                sb.AppendLine($"{page.Items.Count} of {page.Total} sets (offset {page.Offset}):");
-                foreach (var set in page.Items)
-                    sb.AppendLine("- " + DescribeSet(set));
-                return sb.ToString();
+                return FormatPage(page, page.Items, "sets", DescribeSet);
             });
 
         [McpServerTool(Name = "get_set")]
@@ -713,6 +705,16 @@ namespace OpenNest.Mcp.Tools
         {
             var list = names.Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToList();
             return list.Count == 0 ? "" : " Similar: " + string.Join(", ", list) + ".";
+        }
+
+        // A search result: the page's position in the matches, then one line per record.
+        private static string FormatPage<T>(IBrowsePage page, IEnumerable<T> items, string noun, Func<T, string> describe)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"{page.ItemCount} of {page.Total} {noun} (offset {page.Offset}):");
+            foreach (var item in items)
+                sb.AppendLine("- " + describe(item));
+            return sb.ToString();
         }
 
         private static string DescribeDrawing(DrawingLibraryRecord d) =>

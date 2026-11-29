@@ -281,7 +281,7 @@ public sealed class DrawingSetImport
 
     private static DrawingLibraryRecord Created(DrawingSetImportEntry entry)
     {
-        var record = Copy(entry.Item.Metadata);
+        var record = entry.Item.Metadata.CopyWithoutServerFields();
         record.Id = entry.NewId;
         record.Revision = 0;
         record.Thickness = DrawingLibraryRules.NormalizeThickness(record.Thickness);
@@ -292,28 +292,11 @@ public sealed class DrawingSetImport
     // The identity already matches; keep the stored spelling, notes and settings.
     private static DrawingLibraryRecord Revised(DrawingLibraryRecord existing, string savedBy)
     {
-        var record = Copy(existing);
+        var record = existing.CopyWithoutServerFields();
         record.Revision = 0;
         record.SavedBy = savedBy;
         return record;
     }
-
-    private static DrawingLibraryRecord Copy(DrawingLibraryRecord record) => new()
-    {
-        Id = record.Id,
-        Revision = record.Revision,
-        Name = record.Name,
-        Customer = record.Customer,
-        MaterialName = record.MaterialName,
-        MaterialGrade = record.MaterialGrade,
-        Thickness = record.Thickness,
-        Units = record.Units,
-        CutType = record.CutType,
-        Notes = record.Notes,
-        Settings = record.Settings,
-        Archived = record.Archived,
-        SavedBy = record.SavedBy,
-    };
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 }
