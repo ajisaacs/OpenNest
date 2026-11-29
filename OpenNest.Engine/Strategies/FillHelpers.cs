@@ -222,7 +222,18 @@ namespace OpenNest.Engine.Strategies
         /// Checks if any pair of parts geometrically overlap. Uses bounding box
         /// pre-filtering for performance, then falls back to shape intersection.
         /// </summary>
-        internal static bool HasOverlappingParts(List<Part> parts)
+        internal static bool HasOverlappingParts(List<Part> parts) =>
+            HasOverlappingParts(parts, out _, out _);
+
+        /// <summary>
+        /// Finds the first pair of overlapping parts, reporting their indices
+        /// (or -1 when none overlap).
+        /// </summary>
+        internal static bool HasOverlappingParts(
+            List<Part> parts,
+            out int overlapA,
+            out int overlapB
+        )
         {
             var checker = new PartOverlapChecker();
 
@@ -243,10 +254,16 @@ namespace OpenNest.Engine.Strategies
                         continue;
 
                     if (checker.Overlaps(parts[i], parts[j]))
+                    {
+                        overlapA = i;
+                        overlapB = j;
                         return true;
+                    }
                 }
             }
 
+            overlapA = -1;
+            overlapB = -1;
             return false;
         }
     }

@@ -54,50 +54,15 @@ namespace OpenNest.Mcp.Tools
             [Description("Maximum quantity to place (0 = unlimited)")] int quantity = 0,
             [Description(FillStrategies)]
                 string engine = null
-        )
-        {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(plate))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
-
-            var drawing = _session.GetDrawing(drawingName);
-            if (drawing == null)
-                return $"Error: drawing '{drawingName}' not found";
-
-            var strategy = ResolveStrategy(engine);
-            if (strategy == null)
-                return EngineError(engine);
-            if (OutlinedSheetRefusal(plate) is { } refusal)
-                return refusal;
-
-            var countBefore = plate.Parts.Count;
-            var item = new NestItem { Drawing = drawing, Quantity = quantity };
-            var parts = PlateFillService.FillItem(
-                strategy,
-                plate,
-                item,
-                plate.WorkArea(),
-                null,
-                CancellationToken.None
+        ) =>
+            FillWithDrawing(
+                plateIndex,
+                drawingName,
+                quantity,
+                engine,
+                plate => plate.WorkArea(),
+                $"plate {plateIndex}"
             );
-            plate.Parts.AddRange(parts);
-            var success = parts.Count > 0;
-
-            var countAfter = plate.Parts.Count;
-            var added = countAfter - countBefore;
-
-            var sb = new StringBuilder();
-            sb.AppendLine(
-                $"Fill plate {plateIndex} with '{drawingName}' ({strategy}): {(success ? "success" : "failed")}"
-            );
-            sb.AppendLine($"  Parts added: {added}");
-            sb.AppendLine($"  Total parts: {countAfter}");
-            sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
-
-            return sb.ToString();
-        }
 
         [McpServerTool(Name = "fill_area")]
         [Description("Fill a specific rectangular area on a plate with a single drawing.")]
@@ -111,6 +76,23 @@ namespace OpenNest.Mcp.Tools
             [Description("Maximum quantity to place (0 = unlimited)")] int quantity = 0,
             [Description(FillStrategies)]
                 string engine = null
+        ) =>
+            FillWithDrawing(
+                plateIndex,
+                drawingName,
+                quantity,
+                engine,
+                _ => new Box(x, y, width, length),
+                $"area ({x:F1},{y:F1} {width:F1}x{length:F1}) on plate {plateIndex}"
+            );
+
+        private string FillWithDrawing(
+            int plateIndex,
+            string drawingName,
+            int quantity,
+            string engine,
+            Func<Plate, Box> area,
+            string target
         )
         {
             var plate = _session.GetPlate(plateIndex);
@@ -131,27 +113,22 @@ namespace OpenNest.Mcp.Tools
 
             var countBefore = plate.Parts.Count;
             var item = new NestItem { Drawing = drawing, Quantity = quantity };
-            var area = new Box(x, y, width, length);
             var parts = PlateFillService.FillItem(
                 strategy,
                 plate,
                 item,
-                area,
+                area(plate),
                 null,
                 CancellationToken.None
             );
             plate.Parts.AddRange(parts);
-            var success = parts.Count > 0;
-
-            var countAfter = plate.Parts.Count;
-            var added = countAfter - countBefore;
 
             var sb = new StringBuilder();
             sb.AppendLine(
-                $"Fill area ({x:F1},{y:F1} {width:F1}x{length:F1}) on plate {plateIndex} with '{drawingName}' ({strategy}): {(success ? "success" : "failed")}"
+                $"Fill {target} with '{drawingName}' ({strategy}): {(parts.Count > 0 ? "success" : "failed")}"
             );
-            sb.AppendLine($"  Parts added: {added}");
-            sb.AppendLine($"  Total parts: {countAfter}");
+            sb.AppendLine($"  Parts added: {plate.Parts.Count - countBefore}");
+            sb.AppendLine($"  Total parts: {plate.Parts.Count}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
 
             return sb.ToString();

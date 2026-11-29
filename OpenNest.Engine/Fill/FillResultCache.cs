@@ -85,38 +85,20 @@ public static class FillResultCache
         }
     }
 
-    private static Entry GetEntry(Drawing source)
+    private static Entry GetEntry(Drawing source) =>
+        DrawingCacheEntry.GetOrCreate(
+            _entries,
+            _entriesLock,
+            source,
+            static drawing => new Entry(drawing)
+        );
+
+    private sealed class Entry : DrawingCacheEntry
     {
-        if (_entries.TryGetValue(source, out var entry) && entry.IsCurrentFor(source))
-            return entry;
-
-        lock (_entriesLock)
-        {
-            if (_entries.TryGetValue(source, out entry) && entry.IsCurrentFor(source))
-                return entry;
-
-            entry = new Entry(source);
-            _entries.AddOrUpdate(source, entry);
-            return entry;
-        }
-    }
-
-    private sealed class Entry
-    {
-        private readonly CNC.Program program;
-        private readonly double sourceAngle;
-
         public readonly ConcurrentDictionary<CacheKey, List<Part>> Results = new();
 
         public Entry(Drawing source)
-        {
-            program = source.Program;
-            sourceAngle = source.Source?.Angle ?? 0.0;
-        }
-
-        public bool IsCurrentFor(Drawing source) =>
-            ReferenceEquals(program, source.Program)
-            && sourceAngle == (source.Source?.Angle ?? 0.0);
+            : base(source) { }
     }
 
     private readonly record struct CacheKey(bool IsCanonical, double Width, double Height, double Spacing)
@@ -127,6 +109,7 @@ public static class FillResultCache
                 System.Math.Round(width, 2),
                 System.Math.Round(height, 2),
                 spacing
-            ) { }
+            )
+        { }
     }
 }

@@ -91,60 +91,40 @@ namespace OpenNest.Forms
                 activeForm.OverlapDisplay = OverlapDisplayMode.Both;
         }
 
-        private void ToggleDrawRapids_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.ToggleRapid();
-            mnuViewDrawRapids.Checked = activeForm.PlateView.DrawRapid;
-        }
+        private void ToggleDrawRapids_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawRapids, f => f.ToggleRapid(), v => v.DrawRapid);
 
-        private void ToggleDrawPiercePoints_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.TogglePiercePoints();
-            mnuViewDrawPiercePoints.Checked = activeForm.PlateView.DrawPiercePoints;
-        }
+        private void ToggleDrawPiercePoints_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawPiercePoints, f => f.TogglePiercePoints(), v => v.DrawPiercePoints);
 
-        private void ToggleDrawBounds_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.ToggleDrawBounds();
-            mnuViewDrawBounds.Checked = activeForm.PlateView.DrawBounds;
-        }
+        private void ToggleDrawBounds_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawBounds, f => f.ToggleDrawBounds(), v => v.DrawBounds);
 
-        private void ToggleDrawOffset_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.ToggleDrawOffset();
-            mnuViewDrawOffset.Checked = activeForm.PlateView.DrawOffset;
-        }
+        private void ToggleDrawOffset_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawOffset, f => f.ToggleDrawOffset(), v => v.DrawOffset);
 
-        private void ToggleDrawCutDirection_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.ToggleCutDirection();
-            mnuViewDrawCutDirection.Checked = activeForm.PlateView.DrawCutDirection;
-        }
+        private void ToggleDrawCutDirection_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawCutDirection, f => f.ToggleCutDirection(), v => v.DrawCutDirection);
 
-        private void ToggleDrawSupport_Click(object sender, EventArgs e)
-        {
-            if (activeForm == null)
-                return;
-            activeForm.ToggleSupport();
-            mnuViewDrawSupport.Checked = activeForm.PlateView.DrawSupport;
-        }
+        private void ToggleDrawSupport_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewDrawSupport, f => f.ToggleSupport(), v => v.DrawSupport);
 
-        private void ToggleShowBendLines_Click(object sender, EventArgs e)
+        private void ToggleShowBendLines_Click(object sender, EventArgs e) =>
+            ToggleView(mnuViewShowBendLines, f => f.ToggleBendLines(), v => v.ShowBendLines);
+
+        /// <summary>
+        /// Flips a plate-view display option on the active nest and checks its menu item to match.
+        /// </summary>
+        private void ToggleView(
+            System.Windows.Forms.ToolStripMenuItem item,
+            Action<EditNestForm> toggle,
+            Func<Controls.PlateView, bool> isOn
+        )
         {
             if (activeForm == null)
                 return;
-            activeForm.ToggleBendLines();
-            mnuViewShowBendLines.Checked = activeForm.PlateView.ShowBendLines;
+            toggle(activeForm);
+            item.Checked = isOn(activeForm.PlateView);
         }
 
         private void ZoomToArea_Click(object sender, EventArgs e) => WithActive(f => f.PlateView.SetAction(typeof(ActionZoomWindow)));

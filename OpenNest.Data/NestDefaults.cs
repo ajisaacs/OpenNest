@@ -102,22 +102,11 @@ public sealed class NestDefaults
         out NestDefaultsStatus status
     )
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        // A file that exists but cannot be read (locked, access-denied)
+        // must never block creating a nest.
+        if (!SettingsFile.TryReadText(path, out var json, out var missing))
         {
-            status = NestDefaultsStatus.Missing;
-            return WithUnits(Fallback, fallbackUnits);
-        }
-
-        string json;
-        try
-        {
-            json = File.ReadAllText(path);
-        }
-        catch (Exception ex) when (SettingsFile.IsUnreadableFile(ex))
-        {
-            // A file that exists but cannot be read (locked, access-denied)
-            // must never block creating a nest.
-            status = NestDefaultsStatus.Invalid;
+            status = missing ? NestDefaultsStatus.Missing : NestDefaultsStatus.Invalid;
             return WithUnits(Fallback, fallbackUnits);
         }
         return Parse(json, fallbackUnits, out status);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace OpenNest.Data;
@@ -48,6 +49,32 @@ internal static class SettingsFile
         catch (Exception ex) when (IsUnreadableFile(ex))
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the file's text. Returns false when the file is missing (<paramref name="missing"/>
+    /// true) or exists but cannot be read, for example locked or access-denied.
+    /// </summary>
+    public static bool TryReadText(
+        string path,
+        [NotNullWhen(true)] out string? text,
+        out bool missing
+    )
+    {
+        text = null;
+        missing = string.IsNullOrWhiteSpace(path) || !File.Exists(path);
+        if (missing)
+            return false;
+
+        try
+        {
+            text = File.ReadAllText(path);
+            return true;
+        }
+        catch (Exception ex) when (IsUnreadableFile(ex))
+        {
+            return false;
         }
     }
 

@@ -206,20 +206,9 @@ public sealed class ClampSettings
     /// </summary>
     public static ClampSettings Load(string path, out ClampSettingsStatus status)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (!SettingsFile.TryReadText(path, out var json, out var missing))
         {
-            status = ClampSettingsStatus.Missing;
-            return Fallback;
-        }
-
-        string json;
-        try
-        {
-            json = File.ReadAllText(path);
-        }
-        catch (Exception ex) when (SettingsFile.IsUnreadableFile(ex))
-        {
-            status = ClampSettingsStatus.Invalid;
+            status = missing ? ClampSettingsStatus.Missing : ClampSettingsStatus.Invalid;
             return Fallback;
         }
         return Parse(json, out status);

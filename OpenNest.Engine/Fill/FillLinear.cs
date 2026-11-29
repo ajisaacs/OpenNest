@@ -504,39 +504,7 @@ namespace OpenNest.Engine.Fill
             List<Part> parts,
             out int overlapA,
             out int overlapB
-        )
-        {
-            var checker = new PartOverlapChecker();
-
-            for (var i = 0; i < parts.Count; i++)
-            {
-                var b1 = parts[i].BoundingBox;
-
-                for (var j = i + 1; j < parts.Count; j++)
-                {
-                    var b2 = parts[j].BoundingBox;
-
-                    var overlapX =
-                        System.Math.Min(b1.Right, b2.Right) - System.Math.Max(b1.Left, b2.Left);
-                    var overlapY =
-                        System.Math.Min(b1.Top, b2.Top) - System.Math.Max(b1.Bottom, b2.Bottom);
-
-                    if (overlapX <= Tolerance.Epsilon || overlapY <= Tolerance.Epsilon)
-                        continue;
-
-                    if (checker.Overlaps(parts[i], parts[j]))
-                    {
-                        overlapA = i;
-                        overlapB = j;
-                        return true;
-                    }
-                }
-            }
-
-            overlapA = -1;
-            overlapB = -1;
-            return false;
-        }
+        ) => Strategies.FillHelpers.HasOverlappingParts(parts, out overlapA, out overlapB);
 
         /// <summary>
         /// Creates a seed pattern containing a single part positioned at the work area origin.
