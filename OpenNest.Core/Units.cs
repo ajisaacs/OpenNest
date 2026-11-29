@@ -1,4 +1,4 @@
-﻿namespace OpenNest
+namespace OpenNest
 {
     public enum Units
     {
@@ -8,65 +8,37 @@
 
     public static class UnitsHelper
     {
-        public static string GetShortString(Units units)
-        {
-            switch (units)
+        public static string GetShortString(Units units) =>
+            units switch
             {
-                case Units.Inches:
-                    return "in";
+                Units.Inches => "in",
+                Units.Millimeters => "mm",
+                _ => string.Empty,
+            };
 
-                case Units.Millimeters:
-                    return "mm";
-
-                default:
-                    return string.Empty;
-            }
-        }
-
-        public static string GetLongString(Units units)
-        {
-            switch (units)
+        public static string GetLongString(Units units) =>
+            units switch
             {
-                case Units.Inches:
-                    return "inches";
+                Units.Inches => "inches",
+                Units.Millimeters => "millimeters",
+                _ => string.Empty,
+            };
 
-                case Units.Millimeters:
-                    return "millimeters";
-
-                default:
-                    return string.Empty;
-            }
-        }
-
-        public static string GetShortTimeUnit(Units units)
-        {
-            switch (units)
+        public static string GetShortTimeUnit(Units units) =>
+            units switch
             {
-                case Units.Inches:
-                    return "min";
+                Units.Inches => "min",
+                Units.Millimeters => "sec",
+                _ => string.Empty,
+            };
 
-                case Units.Millimeters:
-                    return "sec";
-
-                default:
-                    return string.Empty;
-            }
-        }
-
-        public static string GetLongTimeUnit(Units units)
-        {
-            switch (units)
+        public static string GetLongTimeUnit(Units units) =>
+            units switch
             {
-                case Units.Inches:
-                    return "minute";
-
-                case Units.Millimeters:
-                    return "second";
-
-                default:
-                    return string.Empty;
-            }
-        }
+                Units.Inches => "minute",
+                Units.Millimeters => "second",
+                _ => string.Empty,
+            };
 
         public static string GetShortTimeUnitPair(Units units)
         {
