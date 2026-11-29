@@ -92,8 +92,9 @@ public class ExpanderFinalQualityTests
 
         var result = Expander.Expand(new List<Part> { anchor, mover }, plate,
             new Expander.Options { MaxSpacing = 3 });
-        Assert.True(mover.Location.X >= 6 - 1e-4 && result.AchievedSpacing >= 2.99,
-            $"Remote cutoff pinned horizontal move: x={mover.Location.X:R}, achieved={result.AchievedSpacing:R}, violations={result.Violations.Count}");
+        var opened = mover.Location.X - anchor.Location.X;
+        Assert.True(opened >= 5 - 1e-4 && result.AchievedSpacing >= 2.99,
+            $"Remote cutoff pinned horizontal move: opened={opened:R}, achieved={result.AchievedSpacing:R}, violations={result.Violations.Count}");
         Assert.Equal(0, cutPart.Location.X);
         Assert.Equal(0, cutPart.Location.Y);
         plate.RegenerateCutOffs(settings);

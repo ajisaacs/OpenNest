@@ -78,7 +78,7 @@ public class ExpanderTests
     }
 
     [Fact]
-    public void Expand_TwoSquares_GrowUntilEdgeFloor_AndAnchorStaysPut()
+    public void Expand_TwoSquares_BothMoveToTheEdgeFloors()
     {
         var plate = MakePlate(24, 24);
         var a = AddSquare(plate, 6, 10);
@@ -86,14 +86,16 @@ public class ExpanderTests
 
         var result = Expander.Expand(new List<Part> { a, b }, plate);
 
-        // Max gap: B flush against the right edge floor (23.5): 23.5 - 14 - 4 + gap base...
-        // A stays (anchor); B slides to x=19.5 -> gap 9.5.
-        Assert.Equal(6, a.Location.X, 6);
+        // Neither part is an anchor: A slides to the left edge floor (0.5) and
+        // B to the right one (23.5 - 4 = 19.5), so the gap is 15.
+        Assert.Equal(0.5, a.Location.X, 1);
         Assert.Equal(10, a.Location.Y, 6);
-        Assert.Equal(9.5, b.Location.X - (a.Location.X + 4), 1);
-        Assert.True(result.AchievedSpacing >= 9.4, $"achieved {result.AchievedSpacing}");
-        Assert.True(result.AchievedSpacing <= 9.6, $"achieved {result.AchievedSpacing}");
+        Assert.Equal(19.5, b.Location.X, 1);
+        Assert.Equal(10, b.Location.Y, 6);
+        Assert.True(result.AchievedSpacing >= 14.9, $"achieved {result.AchievedSpacing}");
+        Assert.True(result.AchievedSpacing <= 15.1, $"achieved {result.AchievedSpacing}");
         AssertNoOverlaps(plate);
+        Assert.True(a.BoundingBox.Left >= 0.5 - 1e-6);
         Assert.True(b.BoundingBox.Right <= 23.5 + 1e-6);
     }
 
@@ -187,7 +189,7 @@ public class ExpanderTests
     }
 
     [Fact]
-    public void Expand_ThreeInRow_FirstSelectedNeverMoves_AndOracleConfirmsSpacing()
+    public void Expand_ThreeInRow_OracleConfirmsSpacing()
     {
         var plate = MakePlate(60, 14);
         var a = AddSquare(plate, 5, 5);
@@ -200,8 +202,8 @@ public class ExpanderTests
             new Expander.Options { MaxSpacing = 8 }
         );
 
-        Assert.Equal(5, a.Location.X, 6); // anchor: never the later index of any pair
         Assert.True(result.AchievedSpacing >= 7.9);
+        Assert.True(a.Location.X < 5, $"first selected part stayed at {a.Location.X:R}"); // no anchor
 
         // Independent oracle: every pair clears the reported spacing.
         var parts = new List<Part> { a, b, c };
@@ -360,10 +362,14 @@ public class ExpanderTests
             new List<Part> { anchor, mover }, plate, spacing: 3
         );
 
-        // One unit from the wall at entry: closing it to help the other pair
-        // would trade one gap for another.
+        // One unit from the wall and from the anchor at entry: the 3-unit target
+        // does not fit, and neither gap may close below its one-unit entry gap
+        // to help the other. The parts may still spend the edge's slack.
         Assert.False(converged);
-        Assert.Equal(new Vector(4, 4), positions[1]);
+        Assert.True(positions[1].X - (positions[0].X + 2) >= 1 - 1e-6, $"selected gap at {positions[1].X:R}");
+        Assert.True(7 - (positions[1].X + 2) >= 1 - 1e-6, $"wall gap at {positions[1].X:R}");
+        Assert.True(positions[0].X >= -1e-9);
+        Assert.Equal(4, positions[1].Y);
     }
 
     [Fact]
@@ -393,17 +399,15 @@ public class ExpanderTests
         var (converged, positions, violations) = Expander.Separate(selected, plate, spacing: 2);
         Assert.True(converged, $"remaining: {violations.Count}");
         Assert.Empty(violations);
-        Assert.Equal(5, positions[0].X);
-        Assert.True(positions[1].X >= 11 - 1e-4);
+        Assert.True(positions[1].X >= positions[0].X + 6 - 1e-4);
         Assert.True(positions[2].X >= positions[1].X + 6 - 1e-4);
         Assert.Equal(10, middle.Location.X); // Separate is scratch-only.
         Assert.Equal(14, last.Location.X);
 
         var result = Expander.Expand(selected, plate, new Expander.Options { MaxSpacing = 2 });
         Assert.True(result.AchievedSpacing >= 1.99, $"achieved {result.AchievedSpacing}");
-        Assert.True(middle.Location.X >= 11 - 1e-4);
+        Assert.True(middle.Location.X >= first.Location.X + 6 - 1e-4);
         Assert.True(last.Location.X >= middle.Location.X + 6 - 1e-4);
-        Assert.Equal(5, first.Location.X);
     }
 
     [Fact]
@@ -500,7 +504,7 @@ public class ExpanderTests
         Assert.True(converged, $"remote zone pinned growth: {violations.Count} violations, " +
             $"poses {poses[0].X:R},{poses[1].X:R}; " +
             string.Join("; ", violations.Select(v => $"{v.A.BaseDrawing.Name}/{v.B.BaseDrawing.Name}={v.Achieved:R}")));
-        Assert.True(poses[1].X >= 6 - 1e-4);
+        Assert.True(poses[1].X - poses[0].X >= 5 - 1e-4, $"opened {poses[1].X - poses[0].X:R}");
         Assert.Equal(4, moving.Location.X);
     }
 
@@ -735,4 +739,96 @@ public class ExpanderTests
         Assert.True(result.AchievedSpacing >= 0.25 - 1e-3, $"achieved {result.AchievedSpacing}");
         AssertNoOverlaps(plate);
     }
+
+    [Fact]
+    public void Expand_PartMayCloseOnAClamp_LikeAnEdge()
+    {
+        // The clamp keep-out is a hard boundary: B may slide right up to it
+        // (its entry gap is not a floor), and the gap to it is not a part gap.
+        var plate = MakePlate(30, 12, edge: 0);
+        plate.ClampZones.Add(new ClampZone("clamp", new Box(20, 0, 1, 1)));
+        var a = AddSquare(plate, 1, 0, 2);
+        var b = AddSquare(plate, 4, 0, 2);
+
+        var result = Expander.Expand(new List<Part> { a, b }, plate);
+
+        Assert.Empty(result.Violations);
+        Assert.True(a.Location.X <= 1e-3, $"a at {a.Location.X:R}");
+        Assert.True(b.BoundingBox.Right <= 20 + 1e-6, $"b entered the clamp: right={b.BoundingBox.Right:R}");
+        Assert.True(b.BoundingBox.Right >= 20 - 0.01, $"b stopped short of the clamp: right={b.BoundingBox.Right:R}");
+        Assert.True(result.AchievedSpacing >= 15.9, $"achieved {result.AchievedSpacing:R}");
+        AssertNoOverlaps(plate);
+    }
+
+    [Fact]
+    public void Expand_PartJustAboveAClamp_IsNotTheSmallestGap()
+    {
+        // A part resting 0.005 above a clamp neither caps the spacing at that gap
+        // nor has to climb off the clamp to the target spacing.
+        var plate = MakePlate(30, 12, edge: 0);
+        plate.ClampZones.Add(new ClampZone("clamp", new Box(2, 0, 1, 1)));
+        var a = AddSquare(plate, 1, 1.005, 4);
+        var b = AddSquare(plate, 5.5, 1.005, 4);
+
+        var result = Expander.Expand(new List<Part> { a, b }, plate, new Expander.Options { MaxSpacing = 2 });
+
+        Assert.Empty(result.Violations);
+        Assert.True(result.AchievedSpacing >= 1.99, $"achieved {result.AchievedSpacing:R}");
+        Assert.Equal(1.005, a.Location.Y, 6);
+        Assert.Equal(1.005, b.Location.Y, 6);
+        AssertNoOverlaps(plate);
+    }
+
+    [Fact]
+    public void Separate_SqueezedMiddlePart_PartnersShareTheShortfall()
+    {
+        // A column like N26-2J3 plate 2's: 3.75 x 9 parts, gaps 0.25 then 0.257,
+        // selected out of stacking order. A half push lands a part between two
+        // short gaps just past the trigger; unless its partners take their share
+        // too, the next pair pushes it straight back and the column stalls.
+        var plate = MakePlate(20, 60, edge: 0);
+        var stack = new List<Part>();
+        var y = 0.002;
+        foreach (var gap in new[] { 0.25, 0.257, 0.257, 0.257, 0.257, 0.0 })
+        {
+            stack.Add(AddRectangle(plate, 5, y, 3.75, 9));
+            y += 9 + gap;
+        }
+        var selected = new List<Part> { stack[1], stack[0], stack[3], stack[2], stack[5], stack[4] };
+
+        var (converged, positions, violations) = Expander.Separate(selected, plate, spacing: 0.3);
+
+        Assert.True(converged, string.Join("; ", violations.Select(v => $"{v.A.BaseDrawing.Name}/{v.B?.BaseDrawing.Name}={v.Achieved:R}")));
+        var tops = selected.Select((part, i) => (Part: part, Y: positions[i].Y)).OrderBy(e => e.Y).ToList();
+        for (var i = 1; i < tops.Count; i++)
+            Assert.True(tops[i].Y - tops[i - 1].Y - 9 >= 0.3 - 1e-6, $"gap {i}: {tops[i].Y - tops[i - 1].Y - 9:R}");
+    }
+
+    [Fact]
+    public void Expand_PartFlushOnTheBottomEdge_StillSlidesAlongIt()
+    {
+        // Parts turned a quarter and a half carry rounding in their vertices, so the
+        // push between these two leans into the bottom edge by about 3e-15, as
+        // on N26-2J3's plates. Zero room below the right part must not pin its move
+        // along the edge: before the fix this pair could not open at all.
+        var plate = MakePlate(60, 20, edge: 0.25);
+        Part Turned(double length, double angle, double left)
+        {
+            var part = new Part(new Drawing($"turned{plate.Parts.Count}", Rectangle(length, 5.302)));
+            part.Rotate(angle);
+            part.Offset(new Vector(left - part.BoundingBox.Left, 0.25 - part.BoundingBox.Bottom));
+            plate.Parts.Add(part);
+            return part;
+        }
+        var leftPart = Turned(12.5, System.Math.PI / 2, 0.25);
+        var rightPart = Turned(12.5, System.Math.PI, leftPart.BoundingBox.Right + 0.285);
+
+        var result = Expander.Expand(new List<Part> { leftPart, rightPart }, plate,
+            new Expander.Options { MaxSpacing = 2 });
+
+        Assert.True(result.AchievedSpacing >= 1.99, $"achieved {result.AchievedSpacing:R}");
+        Assert.True(rightPart.BoundingBox.Bottom >= 0.25 - 1e-6);
+        AssertNoOverlaps(plate);
+    }
 }
+

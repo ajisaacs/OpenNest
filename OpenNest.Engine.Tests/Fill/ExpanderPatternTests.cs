@@ -242,7 +242,8 @@ public class ExpanderPatternTests
         var result = Expander.Expand(parts, plate);
 
         Assert.False(result.KeptPattern);
-        Assert.Equal(new Vector(5, 5), parts[0].Location); // the pair search's anchor
+        Assert.False(result.PatternMoved);
+        Assert.True(result.AchievedSpacing > 0.5, $"achieved={result.AchievedSpacing:R}");
     }
 
     [Fact]

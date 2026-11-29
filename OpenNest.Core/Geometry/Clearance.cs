@@ -80,6 +80,134 @@ namespace OpenNest.Geometry
             return Separation(linesA, linesB);
         }
 
+        /// <summary>
+        /// <see cref="BoundaryDistance(Polygon, Polygon)"/> for callers that only compare the
+        /// distance with thresholds under <paramref name="reach"/>: a distance under it is
+        /// exact (same value and direction), and anything at or beyond it reads as
+        /// <paramref name="reach"/>. Far segments are then never measured.
+        /// </summary>
+        public static ClearanceResult BoundaryDistance(Polygon a, Polygon b, double reach)
+        {
+            var linesA = a.ToLines();
+            var linesB = b.ToLines();
+
+            if (linesA.Count == 0 || linesB.Count == 0)
+                return new ClearanceResult(0, new Vector(1, 0));
+
+            var minDist = ClosestPoints(linesA, linesB, out var pa, out var pb, reach);
+            if (!(minDist < reach))
+                return new ClearanceResult(reach, new Vector(1, 0));
+            return Direction(minDist, pa, pb, linesA, linesB);
+        }
+
+        /// <summary>
+        /// <see cref="BoundaryDistance(Polygon, Polygon, double)"/> for rings given in local
+        /// frames: each vertex sits at its value plus the ring's offset, exactly as a copy
+        /// moved by <see cref="Polygon.Offset(Vector)"/> would, and segments join consecutive
+        /// vertices as <see cref="Polygon.ToLines"/> does. The result equals that call on the
+        /// moved copies, without making them. <paramref name="reach"/> may be
+        /// <see cref="double.MaxValue"/> for the exact distance.
+        /// </summary>
+        internal static ClearanceResult BoundaryDistance(
+            List<Vector> a, Vector offsetA, List<Vector> b, Vector offsetB, double reach)
+        {
+            if (a.Count < 2 || b.Count < 2)
+                return new ClearanceResult(0, new Vector(1, 0));
+
+            var minDist = ClosestPoints(a, offsetA, b, offsetB, out var pa, out var pb, reach);
+            if (reach < double.MaxValue && !(minDist < reach))
+                return new ClearanceResult(reach, new Vector(1, 0));
+
+            var dir = pa - pb;
+            var len = Magnitude(dir);
+            if (len > Tolerance.Epsilon)
+                return new ClearanceResult(minDist, dir / len);
+            return new ClearanceResult(minDist, CentroidAway(Moved(a, offsetA), Moved(b, offsetB)));
+
+            static List<Line> Moved(List<Vector> ring, Vector offset)
+            {
+                var lines = new List<Line>(ring.Count);
+                for (var i = 1; i < ring.Count; i++)
+                    lines.Add(new Line(ring[i - 1].Offset(offset), ring[i].Offset(offset)));
+                return lines;
+            }
+        }
+
+        [ThreadStatic]
+        private static double[] segmentBoxes;
+
+        /// <summary>The list-of-lines ClosestPoints on rings at offsets, with the same segment
+        /// boxes, order and arithmetic, but no copies.</summary>
+        private static double ClosestPoints(List<Vector> a, Vector offsetA, List<Vector> b, Vector offsetB,
+            out Vector pa, out Vector pb, double reach)
+        {
+            var minDist = reach;
+            pa = Vector.Zero;
+            pb = Vector.Zero;
+
+            var countB = b.Count - 1;
+            var boxes = segmentBoxes;
+            if (boxes == null || boxes.Length < 4 * countB)
+                segmentBoxes = boxes = new double[System.Math.Max(4 * countB, 256)];
+            var (uLeft, uBottom, uRight, uTop) = (double.PositiveInfinity, double.PositiveInfinity,
+                double.NegativeInfinity, double.NegativeInfinity);
+            var last = b[0].Offset(offsetB);
+            for (var i = 0; i < countB; i++)
+            {
+                var next = b[i + 1].Offset(offsetB);
+                // As SegmentBox: a Box of (min, min, |dx|, |dy|), whose Right and Top add
+                // the extent back.
+                var left = System.Math.Min(last.X, next.X);
+                var bottom = System.Math.Min(last.Y, next.Y);
+                var right = left + System.Math.Abs(next.X - last.X);
+                var top = bottom + System.Math.Abs(next.Y - last.Y);
+                boxes[4 * i] = left;
+                boxes[4 * i + 1] = bottom;
+                boxes[4 * i + 2] = right;
+                boxes[4 * i + 3] = top;
+                uLeft = System.Math.Min(uLeft, left);
+                uBottom = System.Math.Min(uBottom, bottom);
+                uRight = System.Math.Max(uRight, right);
+                uTop = System.Math.Max(uTop, top);
+                last = next;
+            }
+
+            var a1 = a[0].Offset(offsetA);
+            for (var j = 1; j < a.Count; j++)
+            {
+                var a2 = a[j].Offset(offsetA);
+                var aLeft = System.Math.Min(a1.X, a2.X);
+                var aBottom = System.Math.Min(a1.Y, a2.Y);
+                var aRight = aLeft + System.Math.Abs(a2.X - a1.X);
+                var aTop = aBottom + System.Math.Abs(a2.Y - a1.Y);
+
+                if (!(aRight + minDist < uLeft || uRight + minDist < aLeft
+                    || aTop + minDist < uBottom || uTop + minDist < aBottom))
+                {
+                    var b1 = b[0].Offset(offsetB);
+                    for (var i = 0; i < countB; i++)
+                    {
+                        var b2 = b[i + 1].Offset(offsetB);
+                        if (!(aRight + minDist < boxes[4 * i] || boxes[4 * i + 2] + minDist < aLeft
+                            || aTop + minDist < boxes[4 * i + 1] || boxes[4 * i + 3] + minDist < aBottom))
+                        {
+                            var d = SegmentDistance(a1, a2, b1, b2, out var qa, out var qb);
+                            if (d < minDist)
+                            {
+                                minDist = d;
+                                pa = qa;
+                                pb = qb;
+                            }
+                        }
+                        b1 = b2;
+                    }
+                }
+                a1 = a2;
+            }
+
+            return minDist;
+        }
+
         /// <summary>Distance from a closed boundary's segments to every segment
         /// of an intentional open cutting path. Unlike polygonizing that path,
         /// this retains segment interiors and disjoint subpaths.</summary>
@@ -98,7 +226,11 @@ namespace OpenNest.Geometry
         private static ClearanceResult Separation(List<Line> linesA, List<Line> linesB)
         {
             var minDist = ClosestPoints(linesA, linesB, out var pa, out var pb);
+            return Direction(minDist, pa, pb, linesA, linesB);
+        }
 
+        private static ClearanceResult Direction(double minDist, Vector pa, Vector pb, List<Line> linesA, List<Line> linesB)
+        {
             var dir = pa - pb;
             var len = Magnitude(dir);
 
@@ -129,19 +261,42 @@ namespace OpenNest.Geometry
             return ClosestPoints(linesA, linesB, out onA, out onB);
         }
 
-        internal static double ClosestPoints(List<Line> linesA, List<Line> linesB, out Vector pa, out Vector pb)
+        /// <summary>
+        /// Minimum segment-to-segment distance, visiting segment pairs in order and keeping
+        /// the first pair that attains it. A pair is skipped only when its boxes prove it
+        /// cannot beat the best so far, so the result never depends on the skipping. With a
+        /// finite <paramref name="reach"/> the best starts there: a distance under it is
+        /// exactly the unbounded one (same points), and none under it returns
+        /// <paramref name="reach"/> with zero points.
+        /// </summary>
+        internal static double ClosestPoints(List<Line> linesA, List<Line> linesB, out Vector pa, out Vector pb,
+            double reach = double.MaxValue)
         {
-            var minDist = double.MaxValue;
+            var minDist = reach;
             pa = Vector.Zero;
             pb = Vector.Zero;
 
             var boxes = new Box[linesB.Count];
+            var (uLeft, uBottom, uRight, uTop) = (double.PositiveInfinity, double.PositiveInfinity,
+                double.NegativeInfinity, double.NegativeInfinity);
             for (var i = 0; i < linesB.Count; i++)
-                boxes[i] = SegmentBox(linesB[i]);
+            {
+                var box = boxes[i] = SegmentBox(linesB[i]);
+                uLeft = System.Math.Min(uLeft, box.Left);
+                uBottom = System.Math.Min(uBottom, box.Bottom);
+                uRight = System.Math.Max(uRight, box.Right);
+                uTop = System.Math.Max(uTop, box.Top);
+            }
 
             foreach (var la in linesA)
             {
                 var boxA = SegmentBox(la);
+
+                // Every segment box of B lies inside B's box, so a segment of A out of
+                // reach of that box is out of reach of all of them.
+                if (boxA.Right + minDist < uLeft || uRight + minDist < boxA.Left
+                    || boxA.Top + minDist < uBottom || uTop + minDist < boxA.Bottom)
+                    continue;
 
                 for (var i = 0; i < linesB.Count; i++)
                 {
@@ -281,12 +436,15 @@ namespace OpenNest.Geometry
         /// (near-)parallel segments fall back to the four endpoint-to-segment
         /// distances, which is where the minimum always lies.
         /// </summary>
-        private static double SegmentDistance(Line a, Line b, out Vector pa, out Vector pb)
+        private static double SegmentDistance(Line a, Line b, out Vector pa, out Vector pb) =>
+            SegmentDistance(a.pt1, a.pt2, b.pt1, b.pt2, out pa, out pb);
+
+        private static double SegmentDistance(Vector a1, Vector a2, Vector b1, Vector b2, out Vector pa, out Vector pb)
         {
-            var p = a.pt1;
-            var r = a.pt2 - a.pt1;
-            var q = b.pt1;
-            var s = b.pt2 - b.pt1;
+            var p = a1;
+            var r = a2 - a1;
+            var q = b1;
+            var s = b2 - b1;
 
             var rxr = r.DotProduct(r);
             var sxs = s.DotProduct(s);
@@ -319,12 +477,12 @@ namespace OpenNest.Geometry
             var bestPb = q;
             var best = double.MaxValue;
 
-            void Consider(Vector pt, Line seg, bool ptOnA)
+            void Consider(Vector pt, Vector seg1, Vector seg2, bool ptOnA)
             {
-                var d = seg.pt2 - seg.pt1;
+                var d = seg2 - seg1;
                 var len2 = d.DotProduct(d);
-                var u = len2 <= eps ? 0 : Clamp((pt - seg.pt1).DotProduct(d) / len2, 0, 1);
-                var on = seg.pt1 + d * u;
+                var u = len2 <= eps ? 0 : Clamp((pt - seg1).DotProduct(d) / len2, 0, 1);
+                var on = seg1 + d * u;
                 var dist = pt.DistanceTo(on);
                 if (dist < best)
                 {
@@ -334,10 +492,10 @@ namespace OpenNest.Geometry
                 }
             }
 
-            Consider(p, b, true);
-            Consider(a.pt2, b, true);
-            Consider(q, a, false);
-            Consider(b.pt2, a, false);
+            Consider(p, b1, b2, true);
+            Consider(a2, b1, b2, true);
+            Consider(q, a1, a2, false);
+            Consider(b2, a1, a2, false);
 
             pa = bestPa;
             pb = bestPb;

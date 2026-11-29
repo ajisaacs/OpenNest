@@ -305,4 +305,72 @@ public class ClearanceTests
             }
         }
     }
+
+    [Fact]
+    public void BoundaryDistance_AtOffsetsAndWithinReach_MatchesMovedCopies()
+    {
+        // The Expander measures prepared rings at offsets, often only up to a reach.
+        // Both must give exactly what the moved copies give: same distance and the
+        // same direction, including parallel edges where many points tie.
+        var random = new Random(1234);
+        Polygon Ring()
+        {
+            var points = new List<Vector>();
+            var count = random.Next(3, 12);
+            for (var i = 0; i < count; i++)
+            {
+                var angle = 2 * System.Math.PI * i / count;
+                var radius = 1 + random.NextDouble();
+                points.Add(new Vector(radius * System.Math.Cos(angle), radius * System.Math.Sin(angle)));
+            }
+            var ring = new Polygon { Vertices = points };
+            ring.Close();
+            ring.UpdateBounds();
+            return ring;
+        }
+
+        Polygon Moved(Polygon ring, Vector offset)
+        {
+            var copy = (Polygon)ring.Clone();
+            copy.UpdateBounds();
+            copy.Offset(offset);
+            return copy;
+        }
+
+        var shapes = new List<Polygon> { Square(0, 0, 2, 2), Square(0, 0, 3, 1) };
+        for (var i = 0; i < 40; i++)
+            shapes.Add(Ring());
+
+        for (var trial = 0; trial < 400; trial++)
+        {
+            var a = shapes[random.Next(shapes.Count)];
+            var b = shapes[random.Next(shapes.Count)];
+            var offsetA = new Vector(random.NextDouble() * 10, random.NextDouble() * 10);
+            var offsetB = offsetA + new Vector(random.NextDouble() * 8 - 4, random.NextDouble() * 8 - 4);
+            var expected = Clearance.BoundaryDistance(Moved(a, offsetA), Moved(b, offsetB));
+
+            var atOffsets = Clearance.BoundaryDistance(a.Vertices, offsetA, b.Vertices, offsetB, double.MaxValue);
+            Assert.Equal(expected.Distance, atOffsets.Distance);
+            Assert.Equal(expected.Direction.X, atOffsets.Direction.X);
+            Assert.Equal(expected.Direction.Y, atOffsets.Direction.Y);
+
+            var reach = random.NextDouble() * 3;
+            foreach (var bounded in new[]
+            {
+                Clearance.BoundaryDistance(a.Vertices, offsetA, b.Vertices, offsetB, reach),
+                Clearance.BoundaryDistance(Moved(a, offsetA), Moved(b, offsetB), reach),
+            })
+            {
+                if (expected.Distance < reach)
+                {
+                    Assert.Equal(expected.Distance, bounded.Distance);
+                    Assert.Equal(expected.Direction.X, bounded.Direction.X);
+                    Assert.Equal(expected.Direction.Y, bounded.Direction.Y);
+                }
+                else
+                    Assert.Equal(reach, bounded.Distance);
+            }
+        }
+    }
 }
+

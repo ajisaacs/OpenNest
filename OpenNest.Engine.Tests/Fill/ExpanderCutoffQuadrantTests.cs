@@ -49,12 +49,14 @@ public class ExpanderCutoffQuadrantTests
         }
 
         Vector end;
+        Vector anchorEnd;
         int violations;
         if (expand)
         {
             var result = Expander.Expand(new List<Part> { anchor, mover }, plate,
                 new Expander.Options { MaxSpacing = 3 });
             end = mover.Location;
+            anchorEnd = anchor.Location;
             violations = result.Violations.Count;
             Assert.True(result.AchievedSpacing >= 2.99,
                 $"spacing={result.AchievedSpacing:R}; end=({end.X:R},{end.Y:R})");
@@ -63,6 +65,7 @@ public class ExpanderCutoffQuadrantTests
         {
             var result = Expander.Separate(new List<Part> { anchor, mover }, plate, 3);
             end = result.Positions[1];
+            anchorEnd = result.Positions[0];
             violations = result.Violations.Count;
             Assert.True(result.Converged,
                 $"unchanged=({end.X:R},{end.Y:R}), violations={violations}");
@@ -70,12 +73,15 @@ public class ExpanderCutoffQuadrantTests
             Assert.Equal(moverPose.Y, mover.Location.Y);
         }
 
-        // Two units of negative-axis motion opens the selected gap 1 -> 3.
-        // The parallel open cutoff remains eight units away throughout.
-        Assert.True(verticalMotion ? end.Y <= moverPose.Y - 1.999 : end.X <= moverPose.X - 1.999);
+        // Two units of relative motion along the axis open the selected gap
+        // 1 -> 3; both selected parts share it. The parallel open cutoff
+        // remains several units away throughout.
+        var opened = (end - anchorEnd) - (moverPose - anchorPose);
+        Assert.True(verticalMotion ? opened.Y <= -1.999 : opened.X <= -1.999,
+            $"opened=({opened.X:R},{opened.Y:R})");
         Assert.Equal(0, violations);
-        Assert.Equal(anchorPose.X, anchor.Location.X);
-        Assert.Equal(anchorPose.Y, anchor.Location.Y);
+        Assert.Equal(0, verticalMotion ? end.X - moverPose.X : end.Y - moverPose.Y, 9);
+        Assert.Equal(0, verticalMotion ? anchorEnd.X - anchorPose.X : anchorEnd.Y - anchorPose.Y, 9);
         if (cutoff)
         {
             plate.RegenerateCutOffs(new CutOffSettings());

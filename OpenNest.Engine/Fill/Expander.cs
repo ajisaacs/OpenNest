@@ -20,9 +20,9 @@ namespace OpenNest.Engine.Fill
     /// Plate edges retain their EdgeSpacing floor.
     /// </para>
     /// <para>
-    /// Anchor policy: within a violated selected pair only its later-indexed
-    /// selected part moves. Nonselected parts never move; there is no counterpart
-    /// fallback when the prescribed mover is blocked.
+    /// Mover policy: both parts of a violated selected pair move apart, sharing
+    /// the push, and either takes the rest when the other is blocked, so no
+    /// selected part is an anchor. Nonselected parts never move.
     /// </para>
     /// <para>
     /// A selection that repeats on a lattice skips the pair search: its lattice
@@ -348,6 +348,11 @@ namespace OpenNest.Engine.Fill
             }
         }
 
+        /// <summary>How far past its trigger a push carries: absorbs the clearance
+        /// kernel's tessellation error so the applied spacing holds against the
+        /// production validators.</summary>
+        private const double Margin = 0.002;
+
         private static double MinimumPairClearance(
             SeparationContext context, List<Vector> positions, CancellationToken token)
         {
@@ -356,9 +361,13 @@ namespace OpenNest.Engine.Fill
             foreach (var pair in context.Pairs)
             {
                 token.ThrowIfCancellationRequested();
-                if (context.ProvesClearance(pair, positions, min))
+                // A clamp keep-out is a hard edge, not a part gap: only material
+                // inside it lowers the spacing.
+                if (context.ProvesClearance(pair, positions, pair.Clamp ? 0 : min))
                     continue;
                 var (distance, _) = context.PairClearance(pair.IndexA, pair.IndexB, positions);
+                if (pair.Clamp && distance >= 0)
+                    continue;
                 if (distance < min)
                     min = distance;
             }
@@ -379,10 +388,6 @@ namespace OpenNest.Engine.Fill
             var violations = new List<Violation>();
             var epsMove = 1e-4;
 
-            // Internal margin absorbs the clearance kernel's tessellation error so
-            // the applied spacing holds against the production validators.
-            var target = spacing + 0.002;
-
             var iterationLimit = maxIterations < 1 ? 1 : maxIterations;
 
             for (var iteration = 0; iteration < iterationLimit; iteration++)
@@ -398,7 +403,8 @@ namespace OpenNest.Engine.Fill
                 {
                     if (token.IsCancellationRequested)
                         return (false, start, violations);
-                    if (context.ProvesClearance(pair, positions, spacing))
+                    var pairSpacing = pair.SpacingAt(spacing);
+                    if (context.ProvesClearance(pair, positions, pairSpacing))
                         continue;
                     var (distance, directionA) = context.PairClearance(
                         pair.IndexA,
@@ -412,61 +418,36 @@ namespace OpenNest.Engine.Fill
                     // spacing) would oscillate forever. The margin only sets how
                     // far past the trigger a push carries, absorbing tessellation
                     // error in the measurement.
-                    if (distance >= spacing)
+                    if (distance >= pairSpacing)
                         continue;
 
-                    var need = target - distance;
-
-                    // Anchor policy (decided): only the later-indexed selected
-                    // part of a violated pair moves. Counterparts and walls
-                    // never do — a pair whose anchor mover cannot reach the
-                    // target is a violation, not an invitation to drift the
-                    // anchor.
-                    var moverIndex = pair.Mover;
-
-                    // Clearance direction translates A away from B; a mover on
-                    // the B side travels the opposite way.
-                    var direction = moverIndex == pair.IndexA ? directionA : -directionA;
-
-                    // A zero-distance hole contact can have an ambiguous nearest-
-                    // boundary fallback. Only if the normal candidate makes no
-                    // safe progress, retry its opposite through the same path,
-                    // floor and active-improvement checks. Never move the anchor.
-                    var attempt = ProposeMove(context, positions, pair, distance, direction, need, spacing, epsMove);
-                    if (attempt.Applied <= 0 && distance <= 1e-7)
+                    // Mover policy: a selected/nonselected pair moves its selected
+                    // part; nonselected parts are walls. A pair of selected parts
+                    // shares the push: the later part takes half, the earlier part
+                    // the rest, and the later part any rest its partner had no room
+                    // for. So no selected part is an anchor, and the selection opens
+                    // about its middle instead of away from its first part.
+                    // Partial progress keeps the pair live: its blockers may move
+                    // away in later iterations and unblock the rest. The final sweep
+                    // remeasures all pairs. Every share runs until the pair reaches its
+                    // full target, not just the trigger: a half push lands just past the
+                    // trigger, and stopping there would leave a part squeezed between two
+                    // short gaps to ping-pong while its partners never move.
+                    foreach (var (moverIndex, share) in Shares(pair))
                     {
-                        var opposite = ProposeMove(context, positions, pair, distance, -direction, need, spacing, epsMove);
-                        if (opposite.Applied > attempt.Applied)
-                            attempt = opposite;
+                        var applied = Push(context, positions, pair, moverIndex, distance, directionA,
+                            (pairSpacing + Margin - distance) * share, spacing, epsMove);
+                        if (applied > 0)
+                        {
+                            moved += applied;
+                            observer?.Invoke(Checkpoint.AfterScratchMove);
+                            if (token.IsCancellationRequested)
+                                return (false, start, violations);
+                            (distance, directionA) = context.PairClearance(pair.IndexA, pair.IndexB, positions);
+                        }
+                        if (distance >= pairSpacing + Margin - epsMove)
+                            break;
                     }
-                    var applied = attempt.Applied;
-                    if (applied > 0)
-                    {
-                        positions[moverIndex] = attempt.Proposal;
-                        moved += applied;
-                        observer?.Invoke(Checkpoint.AfterScratchMove);
-                        if (token.IsCancellationRequested)
-                            return (false, start, violations);
-                    }
-
-                    // A pair fully separated to the user target (the internal margin
-                    // absorbs tessellation slack) is satisfied even if not to target.
-                    if (applied > 0)
-                    {
-                        var (finalDistance, _) = context.PairClearance(
-                            pair.IndexA,
-                            pair.IndexB,
-                            positions
-                        );
-                        if (finalDistance >= spacing)
-                            continue;
-                        // Partial progress: keep the pair live — its blockers may
-                        // move away in later iterations and unblock the rest.
-                        continue;
-                    }
-
-                    // No progress now; a later part may unblock this pair on
-                    // the next pass. The final sweep remeasures all pairs.
                 }
 
                 observer?.Invoke(Checkpoint.AfterPairPass);
@@ -486,7 +467,8 @@ namespace OpenNest.Engine.Fill
             {
                 if (token.IsCancellationRequested)
                     return (false, start, violations);
-                if (context.ProvesClearance(pair, positions, spacing))
+                var pairSpacing = pair.SpacingAt(spacing);
+                if (context.ProvesClearance(pair, positions, pairSpacing))
                     continue;
                 var (distance, directionA) = context.PairClearance(
                     pair.IndexA,
@@ -494,23 +476,22 @@ namespace OpenNest.Engine.Fill
                     positions
                 );
 
-                if (distance >= spacing)
+                if (distance >= pairSpacing)
                     continue;
 
-                var direction = pair.Mover == pair.IndexA ? directionA : -directionA;
-                var need = target - distance;
-                var attempt = ProposeMove(context, positions, pair, distance, direction, need, spacing, epsMove);
-                if (attempt.Applied <= 0 && distance <= 1e-7)
-                {
-                    var opposite = ProposeMove(context, positions, pair, distance, -direction, need, spacing, epsMove);
-                    if (opposite.Applied > attempt.Applied)
-                        attempt = opposite;
-                }
+                var need = pairSpacing + Margin - distance;
                 // Only an actual first work-area limit is an edge blocker.
                 // An available move at the iteration budget, or a part/floor
-                // limiting first, is not evidence of an edge obstruction.
-                var blockedByEdge = attempt.EdgeLimited && !attempt.PartLimited
-                    && attempt.Applied < need - epsMove;
+                // limiting first, is not evidence of an edge obstruction. A
+                // shared pair is edge-blocked only when each of its movers is.
+                var blockedByEdge = true;
+                foreach (var moverIndex in pair.Shared ? new[] { pair.IndexB, pair.IndexA } : new[] { pair.Mover })
+                {
+                    var attempt = Attempt(context, positions, pair, moverIndex, distance, directionA, need,
+                        spacing, epsMove);
+                    blockedByEdge &= attempt.EdgeLimited && !attempt.PartLimited
+                        && attempt.Applied < need - epsMove;
+                }
                 violations.Add(
                     new Violation
                     {
@@ -526,11 +507,61 @@ namespace OpenNest.Engine.Fill
             return (violations.Count == 0, positions, violations);
         }
 
+        // Shares of a pair's shortfall, in order: a lone mover takes it all; a pair of
+        // selected parts splits it, then the later part retries what is left.
+        private static readonly (bool Later, double Share)[] SharedShares =
+            { (true, 0.5), (false, 1.0), (true, 1.0) };
+
+        private static IEnumerable<(int Mover, double Share)> Shares(Pair pair)
+        {
+            if (!pair.Shared)
+            {
+                yield return (pair.Mover, 1.0);
+                yield break;
+            }
+            foreach (var (later, share) in SharedShares)
+                yield return (later ? pair.IndexB : pair.IndexA, share);
+        }
+
+        /// <summary>Moves <paramref name="mover"/> away from its partner by up to
+        /// <paramref name="need"/> on the scratch positions; returns the distance moved.</summary>
+        private static double Push(
+            SeparationContext context, List<Vector> positions, Pair pair, int mover,
+            double distance, Vector directionA, double need, double spacing, double epsMove)
+        {
+            if (need <= epsMove)
+                return 0;
+            var attempt = Attempt(context, positions, pair, mover, distance, directionA, need, spacing, epsMove);
+            if (attempt.Applied > 0)
+                positions[mover] = attempt.Proposal;
+            return attempt.Applied;
+        }
+
+        private static (double Applied, Vector Proposal, bool EdgeLimited, bool PartLimited) Attempt(
+            SeparationContext context, List<Vector> positions, Pair pair, int mover,
+            double distance, Vector directionA, double need, double spacing, double epsMove)
+        {
+            // Clearance direction translates A away from B; a mover on the B side
+            // travels the opposite way.
+            var direction = mover == pair.IndexA ? directionA : -directionA;
+
+            // A zero-distance hole contact can have an ambiguous nearest-boundary
+            // fallback. Only if the normal candidate makes no safe progress, retry
+            // its opposite through the same path, floor and active-improvement checks.
+            var attempt = ProposeMove(context, positions, pair, mover, distance, direction, need, spacing, epsMove);
+            if (attempt.Applied <= 0 && distance <= 1e-7)
+            {
+                var opposite = ProposeMove(context, positions, pair, mover, distance, -direction, need, spacing, epsMove);
+                if (opposite.Applied > attempt.Applied)
+                    attempt = opposite;
+            }
+            return attempt;
+        }
+
         private static (double Applied, Vector Proposal, bool EdgeLimited, bool PartLimited) ProposeMove(
-            SeparationContext context, List<Vector> positions, Pair pair,
+            SeparationContext context, List<Vector> positions, Pair pair, int mover,
             double distance, Vector direction, double need, double spacing, double epsMove)
         {
-            var mover = pair.Mover;
             var start = positions[mover];
             var edgeRoom = context.ClipToWorkArea(mover, start, direction, need);
             var room = context.ClipToMaterial(mover, positions, direction, edgeRoom);
@@ -558,22 +589,38 @@ namespace OpenNest.Engine.Fill
                 : (0, start, edgeLimited, true);
         }
 
-        /// <summary>One constrained part↔part pair with its anchor mover.</summary>
+        /// <summary>One constrained part↔part pair and the part that moves for it.</summary>
         private sealed class Pair
         {
             public int IndexA;
             public int IndexB;
+
+            /// <summary>The selected part of a pair with a wall; the later part of a shared pair.</summary>
             public int Mover;
+
+            /// <summary>True when both parts are selected, so both move apart.</summary>
+            public bool Shared;
             public double EntryFloor;
 
             /// <summary>True for a pair of parts, whose wide entry gap may close
-            /// to the target. Cut-offs and clamps always keep their entry gap.</summary>
+            /// to the target. Cut-offs always keep their entry gap.</summary>
             public bool Yields;
 
+            /// <summary>True for a part and a clamp wall. The wall already holds the
+            /// clamp clearance, so like the work-area edge it is a hard boundary:
+            /// a part may close on it but never enter it, and its gap neither
+            /// chases the target spacing nor counts as the achieved spacing.</summary>
+            public bool Clamp;
+
             /// <summary>Lowest clearance this pair may reach at a target spacing.</summary>
-            public double FloorAt(double spacing) => Yields
-                ? System.Math.Min(EntryFloor, System.Math.Max(0, spacing))
-                : EntryFloor;
+            public double FloorAt(double spacing) => Clamp
+                ? System.Math.Min(EntryFloor, 0)
+                : Yields
+                    ? System.Math.Min(EntryFloor, System.Math.Max(0, spacing))
+                    : EntryFloor;
+
+            /// <summary>The clearance this pair must reach at a target spacing.</summary>
+            public double SpacingAt(double spacing) => Clamp ? 0 : spacing;
         }
 
         /// <summary>
@@ -593,6 +640,28 @@ namespace OpenNest.Engine.Fill
 
             public readonly List<Pair> Pairs = new();
             public readonly double SpacingCap;
+
+            /// <summary>Each part's pairs, in <see cref="Pairs"/> order, so a trial
+            /// move rechecks only the pairs of the part it moves.</summary>
+            private List<Pair>[] pairsOf;
+
+            /// <summary>
+            /// Measured clearances, keyed by the ordered index pair and remembered at
+            /// the exact two positions they were measured at. A clearance depends only
+            /// on those positions, so a hit is the same answer recomputed: pairs whose
+            /// parts did not move since are never measured again, within a probe or
+            /// across the probes that each restart from the entry layout. Two slots
+            /// per pair keep the committed pose when a trial pose is measured.
+            /// </summary>
+            private readonly Dictionary<(int, int), ClearanceSlots> clearances = new();
+
+            private sealed class ClearanceSlots
+            {
+                public Vector A0, B0, A1, B1;
+                public (double Distance, Vector Direction) Value0, Value1;
+                public int Filled; // 0, 1 or 2 slots in use
+                public bool NewestIsOne;
+            }
 
             private sealed class RingSet
             {
@@ -678,6 +747,7 @@ namespace OpenNest.Engine.Fill
                 {
                     token.ThrowIfCancellationRequested();
                     pair.EntryFloor = context.PairClearance(pair.IndexA, pair.IndexB, entry).Distance;
+                    pair.Clamp = pair.IndexB >= clampStart;
                     pair.Yields = pair.IndexB < clampStart
                         && !context.parts[pair.IndexA].BaseDrawing.IsCutOff
                         && !context.parts[pair.IndexB].BaseDrawing.IsCutOff;
@@ -795,11 +865,20 @@ namespace OpenNest.Engine.Fill
                             {
                                 IndexA = a,
                                 IndexB = b,
-                                // Anchor policy: the later-index mover moves.
                                 Mover = bMover ? b : a,
+                                Shared = aMover && bMover,
                             }
                         );
                     }
+                }
+
+                pairsOf = new List<Pair>[parts.Count];
+                for (var i = 0; i < parts.Count; i++)
+                    pairsOf[i] = new List<Pair>();
+                foreach (var pair in Pairs)
+                {
+                    pairsOf[pair.IndexA].Add(pair);
+                    pairsOf[pair.IndexB].Add(pair);
                 }
             }
 
@@ -827,6 +906,18 @@ namespace OpenNest.Engine.Fill
             /// </summary>
             public bool ProvesClearance(Pair pair, List<Vector> positions, double floor)
             {
+                if (pair.Clamp)
+                {
+                    // A clamp pair's floor is at most zero, so a part whose bounds
+                    // clear the exact keep-out rectangle cannot reach it. Only a
+                    // part near a clamp needs its material tested.
+                    var part = shapes[pair.IndexA].Bounds;
+                    if (part == null || parts[pair.IndexA].BaseDrawing.IsCutOff)
+                        return false;
+                    var gap = BoxGap(part, positions[pair.IndexA], clampBoxes[pair.IndexB - clampStart], Vector.Zero)
+                        - BoundsSlack;
+                    return double.IsFinite(gap) && gap > 0 && gap >= floor;
+                }
                 if (pair.IndexB >= clampStart
                     || parts[pair.IndexA].BaseDrawing.IsCutOff
                     || parts[pair.IndexB].BaseDrawing.IsCutOff)
@@ -879,6 +970,61 @@ namespace OpenNest.Engine.Fill
                 int indexA,
                 int indexB,
                 List<Vector> positions
+            )
+            {
+                var a = positions[indexA];
+                var b = positions[indexB];
+                if (!clearances.TryGetValue((indexA, indexB), out var slots))
+                    clearances[(indexA, indexB)] = slots = new ClearanceSlots();
+                if (slots.Filled > 0 && Same(slots.A0, a) && Same(slots.B0, b))
+                    return slots.Value0;
+                if (slots.Filled > 1 && Same(slots.A1, a) && Same(slots.B1, b))
+                    return slots.Value1;
+
+                var value = MeasurePairClearance(indexA, indexB, positions);
+                // Replace the older slot, so the newest two poses stay remembered.
+                if (slots.Filled == 0 || (slots.Filled == 2 && slots.NewestIsOne))
+                {
+                    (slots.A0, slots.B0, slots.Value0) = (a, b, value);
+                    slots.NewestIsOne = false;
+                }
+                else
+                {
+                    (slots.A1, slots.B1, slots.Value1) = (a, b, value);
+                    slots.NewestIsOne = true;
+                }
+                slots.Filled = System.Math.Min(2, slots.Filled + 1);
+                return value;
+
+                static bool Same(Vector slot, Vector position) => slot.X == position.X && slot.Y == position.Y;
+            }
+
+            /// <summary>
+            /// <see cref="PairClearance"/> for a caller that compares the clearance only
+            /// with thresholds under <paramref name="reach"/>: a clearance under it is
+            /// exact, anything at or beyond it may read as <paramref name="reach"/>. A
+            /// remembered clearance is used when the pose matches; a new pose is
+            /// measured without remembering it, since trial poses rarely repeat.
+            /// </summary>
+            public double PairClearanceWithin(int indexA, int indexB, List<Vector> positions, double reach)
+            {
+                var a = positions[indexA];
+                var b = positions[indexB];
+                if (clearances.TryGetValue((indexA, indexB), out var slots))
+                {
+                    if (slots.Filled > 0 && slots.A0.X == a.X && slots.A0.Y == a.Y && slots.B0.X == b.X && slots.B0.Y == b.Y)
+                        return slots.Value0.Distance;
+                    if (slots.Filled > 1 && slots.A1.X == a.X && slots.A1.Y == a.Y && slots.B1.X == b.X && slots.B1.Y == b.Y)
+                        return slots.Value1.Distance;
+                }
+                return MeasurePairClearance(indexA, indexB, positions, reach).Distance;
+            }
+
+            private (double Distance, Vector Direction) MeasurePairClearance(
+                int indexA,
+                int indexB,
+                List<Vector> positions,
+                double reach = double.MaxValue
             )
             {
                 var setA = shapes[indexA];
@@ -964,28 +1110,30 @@ namespace OpenNest.Engine.Fill
                 if (setA.Outer == null || setB.Outer == null)
                     return (0, new Vector(1, 0));
 
-                var outerA = CloneAt(setA.Outer, offsetA);
-                var outerB = CloneAt(setB.Outer, offsetB);
-
-                var holesA = setA.Holes.Count == 0 ? null : CloneAll(setA.Holes, offsetA);
-                var holesB = setB.Holes.Count == 0 ? null : CloneAll(setB.Holes, offsetB);
-
-                if (Collision.HasOverlap(outerA, outerB, holesA, holesB))
+                if (OutersMayShareMaterial(setA.Outer, offsetA, setB.Outer, offsetB))
                 {
-                    var penetration = Clearance.Between(outerA, outerB);
-                    if (penetration.Distance < 0)
-                        return (penetration.Distance, penetration.Direction);
-                    // Hole subtraction resolved what the outers overlap: touching.
-                    return (0, penetration.Direction);
+                    // Moved copies only for the overlap kernel, which needs polygons.
+                    var outerA = CloneAt(setA.Outer, offsetA);
+                    var outerB = CloneAt(setB.Outer, offsetB);
+                    if (Collision.HasOverlap(outerA, outerB,
+                        setA.Holes.Count == 0 ? null : CloneAll(setA.Holes, offsetA),
+                        setB.Holes.Count == 0 ? null : CloneAll(setB.Holes, offsetB)))
+                    {
+                        var penetration = Clearance.Between(outerA, outerB);
+                        if (penetration.Distance < 0)
+                            return (penetration.Distance, penetration.Direction);
+                        // Hole subtraction resolved what the outers overlap: touching.
+                        return (0, penetration.Direction);
+                    }
                 }
 
-                double best = double.MaxValue;
+                // A ring pair can only matter when it beats the best so far, so the
+                // best bounds each measurement; it starts at the caller's reach.
+                var best = reach;
                 var bestDir = new Vector(1, 0);
 
                 foreach (var ringA in setA.Rings)
                 {
-                    Polygon worldA = null;
-
                     foreach (var ringB in setB.Rings)
                     {
                         // Boundaries are never closer than their boxes, so a ring
@@ -993,9 +1141,10 @@ namespace OpenNest.Engine.Fill
                         if (BoxGap(ringA.BoundingBox, offsetA, ringB.BoundingBox, offsetB) - 1e-9 >= best)
                             continue;
 
-                        worldA ??= CloneAt(ringA, offsetA);
-                        var worldB = CloneAt(ringB, offsetB);
-                        var clearance = Clearance.BoundaryDistance(worldA, worldB);
+                        // Measured on the prepared rings at their offsets: the same
+                        // result as on moved copies, without making them.
+                        var clearance = Clearance.BoundaryDistance(
+                            ringA.Vertices, offsetA, ringB.Vertices, offsetB, best);
 
                         if (clearance.Distance < best)
                         {
@@ -1015,16 +1164,40 @@ namespace OpenNest.Engine.Fill
             }
 
             /// <summary>
+            /// False when two outer rings cannot share material: their boundaries stay
+            /// apart and neither holds a vertex of the other. Material shared at
+            /// positive area needs crossing boundaries or one ring inside the other, so
+            /// the overlap kernel's clipping, the costly part of a measurement, runs only
+            /// for rings that touch, cross or nest.
+            /// </summary>
+            private static bool OutersMayShareMaterial(Polygon a, Vector offsetA, Polygon b, Vector offsetB)
+            {
+                const double Apart = 1e-3;
+                if (a.Vertices.Count == 0 || b.Vertices.Count == 0)
+                    return true;
+                if (Clearance.BoundaryDistance(a.Vertices, offsetA, b.Vertices, offsetB, Apart).Distance < Apart)
+                    return true;
+                // Containment in local frames: a vertex of one ring placed in the other's.
+                return b.ContainsPoint(a.Vertices[0] + offsetA - offsetB)
+                    || a.ContainsPoint(b.Vertices[0] + offsetB - offsetA);
+            }
+
+            /// <summary>
             /// Largest α ≤ need such that translating the part by direction·α keeps
             /// its AABB inside the work area.
             /// </summary>
             public double ClipToWorkArea(int index, Vector position, Vector direction, double need)
             {
+                // Each side gets the same allowance InsideWorkArea accepts. A part
+                // flush on an edge (no room at all) otherwise pins every move whose
+                // direction leans into that edge by rounding, such as (1, -1e-17)
+                // along the bottom edge: zero room over a tiny component is zero.
+                const double Allowance = 1e-9;
                 var box = localBoxes[index];
-                var left = position.X + box.Left - workArea.Left;
-                var right = workArea.Right - (position.X + box.Right);
-                var bottom = position.Y + box.Bottom - workArea.Bottom;
-                var top = workArea.Top - (position.Y + box.Top);
+                var left = position.X + box.Left - workArea.Left + Allowance;
+                var right = workArea.Right - (position.X + box.Right) + Allowance;
+                var bottom = position.Y + box.Bottom - workArea.Bottom + Allowance;
+                var top = workArea.Top - (position.Y + box.Top) + Allowance;
 
                 var max = need;
                 if (direction.X > 0)
@@ -1383,6 +1556,10 @@ namespace OpenNest.Engine.Fill
 
             /// <summary>Check active improvement and every affected pair against
             /// its floor at the target spacing on scratch positions.</summary>
+            /// <summary>A reach safely past <paramref name="threshold"/>, and past the
+            /// 0.002 band in which a curved pair's gap reads as uncertain.</summary>
+            private static double WithinReach(double threshold) => System.Math.Max(threshold, 0) + 0.01;
+
             public bool MaintainsValidity(
                 int index, Vector trial, List<Vector> positions, Pair active, double activeDistance,
                 double spacing)
@@ -1394,17 +1571,18 @@ namespace OpenNest.Engine.Fill
                 positions[index] = trial;
                 try
                 {
-                    var improved = PairClearance(active.IndexA, active.IndexB, positions).Distance;
+                    // Only comparisons with a threshold follow, so each clearance is
+                    // measured just past it (WithinReach): far segments are skipped.
+                    var improved = PairClearanceWithin(active.IndexA, active.IndexB, positions,
+                        WithinReach(activeDistance + 1e-7));
                     if (!double.IsFinite(improved) || improved <= activeDistance + 1e-7)
                         return false;
-                    foreach (var pair in Pairs)
+                    foreach (var pair in pairsOf[index])
                     {
-                        if (pair.IndexA != index && pair.IndexB != index)
-                            continue;
                         var floor = pair.FloorAt(spacing) - FloorTolerance;
                         if (ProvesClearance(pair, positions, floor))
                             continue;
-                        var clearance = PairClearance(pair.IndexA, pair.IndexB, positions).Distance;
+                        var clearance = PairClearanceWithin(pair.IndexA, pair.IndexB, positions, WithinReach(floor));
                         if (!double.IsFinite(clearance) || clearance < floor)
                             return false;
                         // Once an initial overlap is cleared, never reintroduce it.

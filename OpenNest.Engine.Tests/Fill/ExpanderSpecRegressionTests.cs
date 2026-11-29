@@ -72,6 +72,5 @@ public class ExpanderSpecRegressionTests
             $"native gap={nativeGap:R}; achieved={result.AchievedSpacing:R}; violations={result.Violations.Count}");
         Assert.True(result.AchievedSpacing >= 2.9);
         Assert.Empty(result.Violations);
-        Assert.Equal(7, a.Location.X);
     }
 }

@@ -53,11 +53,13 @@ public class ExpanderRemoteObliquePathTests
         // First line is y=.64*x+20.48. The anchor's nearest corner (40,42)
         // has exact gap 4.08/sqrt(1+.64^2)>3; mover (43,42) >5.
         Vector end;
+        Vector anchorEnd;
         if (expand)
         {
             var result = Expander.Expand(new List<Part> { anchor, mover }, plate,
                 new Expander.Options { MaxSpacing = 2 });
             end = mover.Location;
+            anchorEnd = anchor.Location;
             Assert.True(result.AchievedSpacing >= 1.99,
                 $"Remote cutoff pinned mover: spacing={result.AchievedSpacing:R}, violations={result.Violations.Count}");
         }
@@ -65,13 +67,16 @@ public class ExpanderRemoteObliquePathTests
         {
             var result = Expander.Separate(new List<Part> { anchor, mover }, plate, 2);
             end = result.Positions[1];
+            anchorEnd = result.Positions[0];
             Assert.True(result.Converged,
                 $"Remote cutoff pinned mover: end=({end.X:R},{end.Y:R}), violations={result.Violations.Count}");
             Assert.Equal(moverPose.X, mover.Location.X);
             Assert.Equal(moverPose.Y, mover.Location.Y);
         }
-        Assert.True(transpose ? end.Y >= moverPose.Y + 0.999 : end.X >= moverPose.X + 0.999);
-        Assert.Equal(anchorPose.X, anchor.Location.X);
-        Assert.Equal(anchorPose.Y, anchor.Location.Y);
+        // Both selected parts share the opening along the pair's axis.
+        var opened = (end - anchorEnd) - (moverPose - anchorPose);
+        Assert.True(transpose ? opened.Y >= 0.999 : opened.X >= 0.999,
+            $"opened=({opened.X:R},{opened.Y:R})");
+        Assert.Equal(0, transpose ? opened.X : opened.Y, 9);
     }
 }

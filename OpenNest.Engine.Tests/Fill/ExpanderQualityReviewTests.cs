@@ -64,19 +64,21 @@ public class ExpanderQualityReviewTests
     [Fact]
     public void EdgeLimitedConvexOverlap_ShouldRetainCertifiedPartialImprovement()
     {
-        var plate = MakePlate(11.5);
-        var anchor = AddSquare(plate, 5, 4, 4);
-        var mover = AddSquare(plate, 7, 4, 4);
+        // The anchor sits on the low edge, so only the mover can open the overlap.
+        var plate = MakePlate(6.5);
+        var anchor = AddSquare(plate, 0, 4, 4);
+        var mover = AddSquare(plate, 2, 4, 4);
         var result = Expander.Expand(
             new List<Part> { anchor, mover }, plate, new Expander.Options { MaxSpacing = 1 }
         );
-        // Along x in [7,7.5], penetration is 9-x and strictly decreases.
+        // Along x in [2,2.5], penetration is 4-x and strictly decreases.
         Assert.True(
-            mover.Location.X >= 7.49,
-            $"Lost safe partial-overlap improvement: x={mover.Location.X:R}; expected edge at 7.5"
+            mover.Location.X >= 2.49,
+            $"Lost safe partial-overlap improvement: x={mover.Location.X:R}; expected edge at 2.5"
         );
         Assert.NotEmpty(result.Violations);
-        Assert.True(mover.Location.X + 4 <= 11.5 + 1e-9);
+        Assert.Equal(0, anchor.Location.X);
+        Assert.True(mover.Location.X + 4 <= 6.5 + 1e-9);
     }
 
     [Fact]
@@ -86,8 +88,9 @@ public class ExpanderQualityReviewTests
         var anchor = AddSquare(plate, 5, 4, 4);
         var mover = AddSquare(plate, 7, 4, 4);
         var result = Expander.Separate(new List<Part> { anchor, mover }, plate, -1);
-        Assert.True(result.Converged, $"Signed target -1 was not reached; x={result.Positions[1].X:R}");
-        Assert.True(result.Positions[1].X >= 8);
+        var opened = result.Positions[1].X - result.Positions[0].X;
+        Assert.True(result.Converged, $"Signed target -1 was not reached; opened={opened:R}");
+        Assert.True(opened >= 3 - 1e-6, $"opened={opened:R}");
         Assert.Equal(7, mover.Location.X);
     }
 }
