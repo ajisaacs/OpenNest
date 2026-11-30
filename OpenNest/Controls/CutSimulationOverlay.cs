@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenNest.CNC;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -26,10 +27,8 @@ internal sealed class CutSimulationOverlay : IDisposable
     private readonly PlateView view;
     private readonly Timer timer;
     private readonly Timer settleTimer;
-    private readonly Stopwatch clock = new();
     private readonly Stopwatch sinceZoom = new();
-    private CutSimulation simulation;
-    private TimeSpan time;
+    private readonly CutSimulationPlayback playback = new();
 
     // The finished trail, rendered once at the scale it was built for, so panning and playback
     // only blit it and draw the moves since. Null when the whole timeline would be too large an
@@ -52,26 +51,43 @@ internal sealed class CutSimulationOverlay : IDisposable
             settleTimer.Stop();
             view.Invalidate();
         };
+        // The timer runs while the playhead plays, which stops itself at the end.
+        playback.Changed += (_, _) =>
+        {
+            if (timer.Enabled != playback.IsPlaying)
+                timer.Enabled = playback.IsPlaying;
+        };
     }
 
     /// <summary>Raised when the playhead, play state or timeline changes.</summary>
-    public event EventHandler Changed;
+    public event EventHandler Changed
+    {
+        add => playback.Changed += value;
+        remove => playback.Changed -= value;
+    }
 
-    public CutSimulation Simulation => simulation;
-    public bool IsActive => simulation != null;
-    public bool IsPlaying => timer.Enabled;
-    public double Speed { get; set; } = 10;
+    /// <summary>The playhead the simulator steps; each change through this overlay also redraws.</summary>
+    public CutSimulationPlayback Playback => playback;
+
+    public CutSimulation Simulation => playback.Simulation;
+    public bool IsActive => playback.IsActive;
+    public bool IsPlaying => playback.IsPlaying;
+
+    public double Speed
+    {
+        get => playback.Speed;
+        set => playback.Speed = value;
+    }
 
     public TimeSpan Time
     {
-        get => time;
+        get => playback.Time;
         set
         {
-            if (simulation == null)
+            if (playback.Simulation == null)
                 return;
-            time = value < TimeSpan.Zero ? TimeSpan.Zero : value > simulation.TotalTime ? simulation.TotalTime : value;
+            playback.Time = value;
             view.Invalidate();
-            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -81,128 +97,71 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// </summary>
     public void Load(CutSimulation value)
     {
-        var anchored = Anchor(simulation, value, time);
-        simulation = value;
         ResetTrail();
-        Time = anchored;
-        if (simulation == null)
-            Pause();
+        playback.Load(value);
         view.Invalidate();
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    private static TimeSpan Anchor(CutSimulation old, CutSimulation next, TimeSpan time)
-    {
-        if (old == null || next == null || old.Steps.Count == 0 || old.Steps.Count != next.Steps.Count)
-            return time;
-        var index = old.IndexAt(time);
-        if (index >= old.Steps.Count)
-            return next.TotalTime;
-        return next.TimeAt(index, old.FractionAt(index, time));
     }
 
     public void Play()
     {
-        if (simulation == null || simulation.Steps.Count == 0)
-            return;
-        if (time >= simulation.TotalTime)
-            Time = TimeSpan.Zero;
-        clock.Restart();
-        timer.Start();
-        Changed?.Invoke(this, EventArgs.Empty);
+        playback.Play();
+        view.Invalidate();
     }
 
-    public void Pause()
+    public void Pause() => playback.Pause();
+
+    /// <summary>Runs <paramref name="action"/> on the playhead, then redraws.</summary>
+    public void Step(Action<CutSimulationPlayback> action)
     {
-        if (!timer.Enabled)
-            return;
-        timer.Stop();
-        clock.Reset();
-        Changed?.Invoke(this, EventArgs.Empty);
+        action(playback);
+        view.Invalidate();
     }
 
     public void Clear()
     {
-        timer.Stop();
-        simulation = null;
-        time = TimeSpan.Zero;
+        playback.Clear();
         ResetTrail();
         view.Invalidate();
-        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Tick()
     {
-        Advance();
+        playback.Advance();
         view.Invalidate();
     }
 
-    // Moves the playhead by the wall time since the last advance. Paints call it too: WM_TIMER
-    // is only delivered when no paint is pending, so a pan's stream of repaints starves the timer.
-    private void Advance()
-    {
-        var elapsed = clock.Elapsed;
-        clock.Restart();
-        var next = time + TimeSpan.FromTicks((long)(elapsed.Ticks * Speed));
-        time = next > simulation.TotalTime ? simulation.TotalTime : next;
-        Changed?.Invoke(this, EventArgs.Empty);
-        if (time >= simulation.TotalTime)
-            Pause();
-    }
-
     /// <summary>True for a part the torch has not started yet.</summary>
-    public bool IsPartPending(int partIndex)
-    {
-        if (simulation == null)
-            return false;
-        var index = simulation.IndexAt(time);
-        if (index >= simulation.Steps.Count)
-            return false;
-        if (index < 0)
-            return true;
-        var current = simulation.Steps[index];
-        // Travel toward a part has not touched it yet.
-        return partIndex > current.PartIndex
-            || partIndex == current.PartIndex && current.Kind == CutSimulationStepKind.Rapid && !PartStarted(index);
-    }
-
-    private bool PartStarted(int index)
-    {
-        var part = simulation.Steps[index].PartIndex;
-        for (var i = index - 1; i >= 0 && simulation.Steps[i].PartIndex == part; i--)
-        {
-            if (simulation.Steps[i].Kind != CutSimulationStepKind.Rapid)
-                return true;
-        }
-        return false;
-    }
+    public bool IsPartPending(int partIndex) => playback.IsPartPending(partIndex);
 
     public void Draw(Graphics graphics)
     {
-        if (simulation == null || simulation.Steps.Count == 0)
+        if (Simulation == null || Simulation.Steps.Count == 0)
             return;
+        // Paints advance too: WM_TIMER is only delivered when no paint is pending, so a pan's
+        // stream of repaints starves the timer.
         if (IsPlaying)
-            Advance();
+            playback.Advance();
 
         var state = graphics.Save();
         try
         {
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var dpi = view.DeviceDpi / 96f;
-            var index = simulation.IndexAt(time);
-            var finished = System.Math.Clamp(index, 0, simulation.Steps.Count);
+            var time = playback.Time;
+            var index = Simulation.IndexAt(time);
+            var finished = System.Math.Clamp(index, 0, Simulation.Steps.Count);
             using var pens = new TrailPens(dpi);
 
             DrawTrail(graphics, pens, finished);
 
-            if (index >= simulation.Steps.Count)
+            if (index >= Simulation.Steps.Count)
             {
-                DrawHead(graphics, simulation.Steps[^1].End, null, 0, dpi);
+                DrawHead(graphics, Simulation.Steps[^1].End, null, 0, dpi);
                 return;
             }
 
-            var step = simulation.Steps[index];
-            var fraction = simulation.FractionAt(index, time);
+            var step = Simulation.Steps[index];
+            var fraction = Simulation.FractionAt(index, time);
             var partial = Points(step, fraction);
             if (partial.Length > 1)
             {
@@ -293,7 +252,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         trailPhase = phase;
 
         var bounds = RectangleF.Empty;
-        foreach (var step in simulation.Steps)
+        foreach (var step in Simulation.Steps)
         {
             if (step.Kind != CutSimulationStepKind.Pierce)
                 bounds = bounds.IsEmpty ? StepBounds(step) : RectangleF.Union(bounds, StepBounds(step));
@@ -328,7 +287,7 @@ internal sealed class CutSimulationOverlay : IDisposable
 
         for (var i = from; i < to; i++)
         {
-            var step = simulation.Steps[i];
+            var step = Simulation.Steps[i];
             if (step.Kind == CutSimulationStepKind.Pierce)
                 continue;
 

@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.Controls;
+using OpenNest.Desktop;
+using OpenNest.Desktop.Interaction;
 using NumericUpDown = OpenNest.Controls.NumericUpDown;
 
 namespace OpenNest.Forms
@@ -16,7 +19,7 @@ namespace OpenNest.Forms
     public sealed class CutSimulatorForm : Form
     {
         private const int TrackResolution = 1000;
-        private static readonly double[] Speeds = { 1, 2, 5, 10, 25, 50, 100, 250 };
+        private static readonly IReadOnlyList<double> Speeds = CutSimulationPlayback.Speeds;
 
         private readonly EditNestForm nestForm;
         private readonly CutSimulationOverlay overlay;
@@ -55,8 +58,8 @@ namespace OpenNest.Forms
             endButton = TransportButton("⏭", 44, 12f);
             speedBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70, Anchor = AnchorStyles.Left };
             foreach (var speed in Speeds)
-                speedBox.Items.Add($"{speed:g}×");
-            speedBox.SelectedIndex = Array.IndexOf(Speeds, 5.0);
+                speedBox.Items.Add(CutSimulationStatus.SpeedText(speed));
+            speedBox.SelectedIndex = CutSimulationPlayback.DefaultSpeedIndex;
 
             previousPartButton = JumpButton("◀◀ Part");
             previousContourButton = JumpButton("◀ Cutout");
@@ -147,17 +150,13 @@ namespace OpenNest.Forms
             layout.Controls.Add(motion);
             Controls.Add(layout);
 
-            restartButton.Click += (_, _) => overlay.Time = TimeSpan.Zero;
-            endButton.Click += (_, _) =>
-            {
-                overlay.Pause();
-                overlay.Time = overlay.Simulation?.TotalTime ?? TimeSpan.Zero;
-            };
+            restartButton.Click += (_, _) => overlay.Step(p => p.Restart());
+            endButton.Click += (_, _) => overlay.Step(p => p.End());
             playButton.Click += (_, _) => TogglePlay();
-            previousPartButton.Click += (_, _) => Jump(sim => sim.PreviousPart(overlay.Time));
-            previousContourButton.Click += (_, _) => Jump(sim => sim.PreviousContour(overlay.Time));
-            nextContourButton.Click += (_, _) => Jump(sim => sim.NextContour(overlay.Time));
-            nextPartButton.Click += (_, _) => Jump(sim => sim.NextPart(overlay.Time));
+            previousPartButton.Click += (_, _) => overlay.Step(p => p.PreviousPart());
+            previousContourButton.Click += (_, _) => overlay.Step(p => p.PreviousContour());
+            nextContourButton.Click += (_, _) => overlay.Step(p => p.NextContour());
+            nextPartButton.Click += (_, _) => overlay.Step(p => p.NextPart());
             speedBox.SelectedIndexChanged += (_, _) => overlay.Speed = Speeds[speedBox.SelectedIndex];
             trackBar.Scroll += (_, _) => Seek();
             feedBox.ValueChanged += (_, _) => Rebuild();
@@ -217,15 +216,6 @@ namespace OpenNest.Forms
         private static Button JumpButton(string text) =>
             new() { Text = text, AutoSize = true, MinimumSize = new Size(80, 0) };
 
-        // Jumps pause so the jumped-to contour stays on screen.
-        private void Jump(Func<CutSimulation, TimeSpan> target)
-        {
-            if (overlay.Simulation is not { } sim || sim.Steps.Count == 0)
-                return;
-            overlay.Pause();
-            overlay.Time = target(sim);
-        }
-
         private static Label StatusCaption(string text) =>
             new() { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 2, 8, 2) };
 
@@ -245,16 +235,8 @@ namespace OpenNest.Forms
             new() { Text = text, AutoSize = true, Margin = new Padding(3, 7, 0, 0), Anchor = AnchorStyles.Left };
 
         private CutParameters GetCutParameters() =>
-            new()
-            {
-                Feedrate = (double)feedBox.Value,
-                HoleFeedrate = (double)holeFeedBox.Value,
-                SkipScribe = skipEtchBox.Checked,
-                RapidTravelRate = (double)rapidBox.Value,
-                PierceTime = TimeSpan.FromSeconds((double)pierceBox.Value),
-                Units = nestForm.Nest.Units,
-                Motion = machineBox.GetMotion(nestForm.Nest.Units),
-            };
+            CutTimeEntry.Parameters(feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value,
+                skipEtchBox.Checked, nestForm.Nest.Units, machineBox.Machine);
 
         private void Rebuild()
         {
@@ -311,39 +293,17 @@ namespace OpenNest.Forms
 
         private void NestForm_FormClosed(object sender, FormClosedEventArgs e) => Close();
 
-        private void TogglePlay()
-        {
-            if (overlay.IsPlaying)
-            {
-                overlay.Pause();
-                return;
-            }
-            // Parts may have moved since the timeline was built; moves raise no plate event.
-            if (overlay.Simulation == null || overlay.Time <= TimeSpan.Zero || overlay.Time >= overlay.Simulation.TotalTime)
-                Rebuild();
-            overlay.Play();
-        }
+        // Parts may have moved since the timeline was built; moves raise no plate event.
+        private void TogglePlay() => overlay.Step(p => p.TogglePlay(Rebuild));
 
         private void Seek()
         {
             if (updatingTrack || overlay.Simulation == null)
                 return;
-            overlay.Time = overlay.Simulation.TotalTime * ((double)trackBar.Value / TrackResolution);
+            overlay.Step(p => p.Seek((double)trackBar.Value / TrackResolution));
         }
 
-        private void StepMove(int direction)
-        {
-            var sim = overlay.Simulation;
-            if (sim == null || sim.Steps.Count == 0)
-                return;
-            overlay.Pause();
-            var index = System.Math.Clamp(sim.IndexAt(overlay.Time), 0, sim.Steps.Count);
-            var atStart = index < sim.Steps.Count && overlay.Time == sim.Steps[index].StartTime;
-            var target = direction > 0 ? index + 1 : atStart ? index - 1 : index;
-            overlay.Time = target <= 0 ? TimeSpan.Zero
-                : target >= sim.Steps.Count ? sim.TotalTime
-                : sim.Steps[target].StartTime;
-        }
+        private void StepMove(int direction) => overlay.Step(p => p.StepMove(direction));
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -358,16 +318,16 @@ namespace OpenNest.Forms
                         TogglePlay();
                         return true;
                     case Keys.Control | Keys.Right:
-                        Jump(sim => sim.NextContour(overlay.Time));
+                        overlay.Step(p => p.NextContour());
                         return true;
                     case Keys.Control | Keys.Left:
-                        Jump(sim => sim.PreviousContour(overlay.Time));
+                        overlay.Step(p => p.PreviousContour());
                         return true;
                     case Keys.PageDown:
-                        Jump(sim => sim.NextPart(overlay.Time));
+                        overlay.Step(p => p.NextPart());
                         return true;
                     case Keys.PageUp:
-                        Jump(sim => sim.PreviousPart(overlay.Time));
+                        overlay.Step(p => p.PreviousPart());
                         return true;
                     case Keys.Right:
                         StepMove(1);
@@ -376,7 +336,7 @@ namespace OpenNest.Forms
                         StepMove(-1);
                         return true;
                     case Keys.Home:
-                        overlay.Time = TimeSpan.Zero;
+                        overlay.Step(p => p.Restart());
                         return true;
                 }
             }
@@ -391,49 +351,14 @@ namespace OpenNest.Forms
             var sim = overlay.Simulation;
             playButton.Text = overlay.IsPlaying ? "⏸" : "▶";
 
-            if (sim == null || sim.Steps.Count == 0)
-            {
-                timeLabel.Text = "Nothing to cut";
-                partLabel.Text = drawingLabel.Text = stateLabel.Text = string.Empty;
-                SetTrack(0);
-                return;
-            }
-
-            var time = overlay.Time;
-            timeLabel.Text = $"{TimingForm.GetTimeMsg(time)} / {TimingForm.GetTimeMsg(sim.TotalTime)}";
-            SetTrack(sim.TotalTime > TimeSpan.Zero ? (int)System.Math.Round(TrackResolution * (time / sim.TotalTime)) : 0);
-
-            var index = sim.IndexAt(time);
-            if (index >= sim.Steps.Count)
-            {
-                partLabel.Text = $"{sim.PartCount} of {sim.PartCount}";
-                drawingLabel.Text = string.Empty;
-                stateLabel.Text = "Done";
-                return;
-            }
-
-            var step = sim.Steps[index];
-            var drawing = plate != null && step.PartIndex < plate.Parts.Count ? plate.Parts[step.PartIndex].BaseDrawing?.Name : null;
-            partLabel.Text = $"{step.PartIndex + 1} of {sim.PartCount}";
-            drawingLabel.Text = drawing ?? string.Empty;
-            var state = step.Kind switch
-            {
-                CutSimulationStepKind.Rapid => "Rapid",
-                CutSimulationStepKind.Pierce => "Piercing",
-                CutSimulationStepKind.Scribe => "Scribing",
-                _ => "Cutting",
-            };
-            if (step.Kind != CutSimulationStepKind.Pierce)
-                state += $" · {FeedText(step.SpeedAt(time - step.StartTime))}";
-            stateLabel.Text = state;
-        }
-
-        // Speeds are per second; inch feeds read per minute, as Timing uses them.
-        private string FeedText(double unitsPerSecond)
-        {
-            var units = nestForm.Nest.Units;
-            var rate = units == Units.Millimeters ? unitsPerSecond : unitsPerSecond * 60;
-            return $"{rate:n0} {UnitsHelper.GetShortTimeUnitPair(units)}";
+            var status = CutSimulationStatus.For(overlay.Playback, plate, nestForm.Nest.Units);
+            timeLabel.Text = status.Time;
+            partLabel.Text = status.Part;
+            drawingLabel.Text = status.Drawing;
+            stateLabel.Text = status.Motion;
+            SetTrack(sim is { Steps.Count: > 0 } && sim.TotalTime > TimeSpan.Zero
+                ? (int)System.Math.Round(TrackResolution * (overlay.Time / sim.TotalTime))
+                : 0);
         }
 
         private void SetTrack(int value)
