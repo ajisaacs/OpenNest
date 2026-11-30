@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.Controls;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 
 namespace OpenNest.Actions
@@ -74,13 +75,10 @@ namespace OpenNest.Actions
 
         private CutOff NewCutOff(Vector point)
         {
-            var cutOff = new CutOff(point, lockedAxis) { HeadLockOvercut = settings.NewCutOffHeadLockOvercut };
-            var edit = FullLength ? null : CutOffTrim.StopAtFirstCrossing(plateView.Plate, cutOff, settings);
-            edit?.Apply();
-
-            if (notice != edit?.Notice)
+            var (cutOff, newNotice) = CutOffEdits.NewCutOff(plateView.Plate, point, lockedAxis, FullLength, settings);
+            if (notice != newNotice)
             {
-                notice = edit?.Notice;
+                notice = newNotice;
                 plateView.RefreshActionStatus();
             }
             return cutOff;
@@ -101,13 +99,8 @@ namespace OpenNest.Actions
                 return;
 
             var cutoff = NewCutOff(plateView.CurrentPoint);
-
-            using var change = plateView.BeginChange("Add Cut-Off");
-            change.MarkChanged();
-            plateView.Plate.CutOffs.Add(cutoff);
-            plateView.Plate.RegenerateCutOffs(settings);
+            CutOffEdits.Add(plateView.Plate, cutoff, settings, label => plateView.BeginChange(label));
             plateView.Invalidate();
-            change.Complete();
         }
 
         private void OnKeyDown(object sender, KeyEventArgs e)

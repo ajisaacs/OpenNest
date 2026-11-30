@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using OpenNest.Actions;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Interaction;
 
 namespace OpenNest.Controls
 {
@@ -47,13 +48,13 @@ namespace OpenNest.Controls
             )
                 return null;
 
-            if (CutOffTrim.JunctionAt(plate, view.PointControlToWorld(location), tolerance) is not var (through, stopper))
+            if (CutOffEdits.JunctionAt(plate, view.PointControlToWorld(location), tolerance) is not var (through, stopper))
                 return null;
 
             menu ??= new ContextMenuStrip();
             while (menu.Items.Count > 0)
                 menu.Items[0].Dispose();
-            menu.Items.Add("Swap Through-Cut", null, (_, _) => Swap(plate, through, stopper));
+            menu.Items.Add(CutOffEdits.SwapLabel, null, (_, _) => Swap(plate, through, stopper));
             return menu;
         }
 
@@ -63,11 +64,10 @@ namespace OpenNest.Controls
             if (!ReferenceEquals(plate, view.Plate) || view.IsFillInProgress)
                 return;
 
-            var edit = CutOffTrim.Swap(plate, through, stopper, view.CutOffSettings);
-            if (view.CutOffs.Apply(edit, "Swap Through-Cut"))
-                view.Status = edit.Notice ?? "Swapped the through-cut";
-            else
-                view.Status = edit.Refusal;
+            var (_, status) = CutOffEdits.Swap(plate, through, stopper, view.CutOffSettings,
+                label => view.BeginChange(label));
+            view.Status = status;
+            view.Invalidate();
         }
 
         public void Dispose() => menu?.Dispose();

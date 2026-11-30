@@ -6,7 +6,9 @@ namespace OpenNest.Desktop.Interaction;
 /// <summary>
 /// The default plate tool, with the WinForms Select action's selection rules:
 /// <list type="bullet">
-/// <item>A left click within <see cref="CutOffPickPixels"/> of a cut-off's stroke selects that cut-off alone.</item>
+/// <item>A left press within <see cref="CutOffPickPixels"/> of a cut-off's stroke selects that cut-off alone
+/// and drags it across its axis, taking the lines that meet it along, as one "Move Cut-Off" undo
+/// step (<see cref="CutOffDrag"/>).</item>
 /// <item>A left click on a part selects it (with its common-line group) in place of the selection;
 /// with Ctrl alone held, or on a part already selected, it adds to the selection instead.</item>
 /// <item>Dragging from a part moves every selected part with the pointer, as one "Move" undo
@@ -16,9 +18,9 @@ namespace OpenNest.Desktop.Interaction;
 /// <item>A right click on an unselected part selects it alone, for its menu; on an empty area it
 /// clears the selection.</item>
 /// </list>
-/// Cancelling ends a move in progress where it is (still one undo step) and clears the selection.
-/// Losing the pointer mid-drag ends a move as a release where it is and keeps the selection; a
-/// selection window is dropped without selecting.
+/// Cancelling ends a move or cut-off drag in progress where it is (still one undo step) and
+/// clears the selection. Losing the pointer mid-drag ends a move or cut-off drag as a release
+/// where it is and keeps the selection; a selection window is dropped without selecting.
 /// <para>
 /// While the host's edits are locked (<see cref="IPlateToolHost.EditsLocked"/>) a press does
 /// nothing at all, as in WinForms, whose <c>PlateView.OnMouseDown</c> returns before the Select
@@ -46,6 +48,11 @@ public sealed class SelectTool : PlateTool
     /// <summary>Whether a drag is moving the selected parts.</summary>
     public bool IsMoving => move != null;
 
+    /// <summary>Whether a drag is moving a cut-off.</summary>
+    public bool IsDraggingCutOff => cutOffDrag != null;
+
+    private CutOffDrag cutOffDrag;
+
     private ChangeScope move;
     private Vector lastMoveWorld;
 
@@ -56,6 +63,7 @@ public sealed class SelectTool : PlateTool
     {
         // Parts already dragged stay where they are, so the move is recorded.
         EndMove();
+        EndCutOffDrag();
         Window = null;
         Host.Selection.Clear();
         Host.Invalidate();
@@ -72,12 +80,14 @@ public sealed class SelectTool : PlateTool
         if (pointer.Button == ToolButton.Left)
         {
             EndMove();
+            EndCutOffDrag();
             Window = null;
             var tolerance = Host.View.LengthToWorld(CutOffPickPixels);
             var cutOff = Host.HitTester.CutOffAt(plate, pointer.World, tolerance);
             if (cutOff != null)
             {
                 selection.SelectOnly(cutOff);
+                cutOffDrag = CutOffDrag.Start(plate, cutOff, Host.CutOffSettings, label => Host.BeginChange(label));
                 Host.Invalidate();
                 return true;
             }
@@ -121,6 +131,12 @@ public sealed class SelectTool : PlateTool
     {
         if (pointer.Button != ToolButton.Left)
             return false;
+        if (cutOffDrag != null)
+        {
+            cutOffDrag.MoveTo(pointer.World);
+            Host.Invalidate();
+            return true;
+        }
         if (move != null)
         {
             var offset = pointer.World - lastMoveWorld;
@@ -142,6 +158,11 @@ public sealed class SelectTool : PlateTool
     {
         if (pointer.Button != ToolButton.Left)
             return false;
+        if (cutOffDrag != null)
+        {
+            EndCutOffDrag();
+            return true;
+        }
         if (move != null)
         {
             FinishMove();
@@ -165,6 +186,7 @@ public sealed class SelectTool : PlateTool
     {
         if (move != null)
             FinishMove();
+        EndCutOffDrag();
         Window = null;
         Host.Invalidate();
     }
@@ -191,6 +213,23 @@ public sealed class SelectTool : PlateTool
         finally
         {
             scope.Dispose();
+            Host.Invalidate();
+        }
+    }
+
+    // Ends a cut-off drag as its release does; if rebuilding throws, the drag rolls back.
+    private void EndCutOffDrag()
+    {
+        var drag = cutOffDrag;
+        cutOffDrag = null;
+        if (drag == null)
+            return;
+        try
+        {
+            drag.End();
+        }
+        finally
+        {
             Host.Invalidate();
         }
     }

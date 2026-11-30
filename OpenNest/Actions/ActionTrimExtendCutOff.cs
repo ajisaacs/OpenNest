@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using OpenNest.Controls;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 
 namespace OpenNest.Actions
@@ -81,7 +82,7 @@ namespace OpenNest.Actions
                 return;
 
             var edit = EditAt(cutOff, point);
-            if (plateView.CutOffs.Apply(edit, extend ? "Extend Cut-Off" : "Trim Cut-Off"))
+            if (plateView.CutOffs.Apply(edit, extend ? CutOffEdits.ExtendLabel : CutOffEdits.TrimLabel))
             {
                 hovered = null;
                 preview = null;
@@ -127,25 +128,11 @@ namespace OpenNest.Actions
             var width = 2f / plateView.ViewScale;
             using var removed = new Pen(Color.FromArgb(200, 220, 20, 60), width) { DashStyle = DashStyle.Dash };
             using var added = new Pen(Color.FromArgb(200, 34, 139, 34), width) { DashStyle = DashStyle.Dash };
-            foreach (var change in preview.Changes)
+            foreach (var (piece, isAdded) in CutOffEdits.PreviewPieces(plateView.Plate, preview))
             {
-                var (removedPieces, addedPieces) = CutOffTrim.Difference(plateView.Plate, change);
-                foreach (var (from, to) in removedPieces)
-                    DrawPiece(e.Graphics, change.CutOff, from, to, removed);
-                foreach (var (from, to) in addedPieces)
-                    DrawPiece(e.Graphics, change.CutOff, from, to, added);
+                e.Graphics.DrawLine(isAdded ? added : removed,
+                    plateView.PointWorldToGraph(piece.StartPoint), plateView.PointWorldToGraph(piece.EndPoint));
             }
-        }
-
-        private void DrawPiece(Graphics g, CutOff cutOff, double from, double to, Pen pen)
-        {
-            if (System.Math.Abs(to - from) <= Math.Tolerance.Epsilon)
-                return;
-            var vertical = cutOff.Axis == CutOffAxis.Vertical;
-            var line = vertical ? cutOff.Position.X : cutOff.Position.Y;
-            var a = vertical ? new Vector(line, from) : new Vector(from, line);
-            var b = vertical ? new Vector(line, to) : new Vector(to, line);
-            g.DrawLine(pen, plateView.PointWorldToGraph(a), plateView.PointWorldToGraph(b));
         }
     }
 }

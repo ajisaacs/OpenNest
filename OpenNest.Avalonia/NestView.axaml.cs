@@ -230,10 +230,21 @@ namespace OpenNest.Avalonia
             // new nest shows Plate 1. Files leave empty plates out, so saving is unchanged. The
             // tab put it there on opening and the manager keeps it, so this only reads.
             Canvas.ClearCache();
-            PlateList.ItemsSource = PlateListRow.For(nest.Plates);
-            PlateList.SelectedIndex = nest.Plates.Count > 0
-                ? System.Math.Clamp(selectIndex, 0, nest.Plates.Count - 1)
-                : -1;
+            // Rebuilding the list clears its selection for a moment; the view shows the plate
+            // once below, so a tool that does not survive a plate change (Sheet Cut-Off after
+            // its click adds segment parts) is not ended by that passing empty selection.
+            rebuildingPlateList = true;
+            try
+            {
+                PlateList.ItemsSource = PlateListRow.For(nest.Plates);
+                PlateList.SelectedIndex = nest.Plates.Count > 0
+                    ? System.Math.Clamp(selectIndex, 0, nest.Plates.Count - 1)
+                    : -1;
+            }
+            finally
+            {
+                rebuildingPlateList = false;
+            }
             // As the WinForms list: the selected drawing stays selected when the list is rebuilt,
             // matched as WinForms matches it (by name), so it survives an Undo's new objects.
             var selected = (DrawingGrid.SelectedItem as DrawingRow)?.Drawing;
@@ -306,7 +317,13 @@ namespace OpenNest.Avalonia
 
         public void StepPlate(int step) => ShowPlate(PlateList.SelectedIndex + step);
 
-        private void OnPlateSelected(object sender, SelectionChangedEventArgs e) => ShowPlate();
+        private bool rebuildingPlateList;
+
+        private void OnPlateSelected(object sender, SelectionChangedEventArgs e)
+        {
+            if (!rebuildingPlateList)
+                ShowPlate();
+        }
 
         private void ShowPlate()
         {

@@ -388,6 +388,7 @@ namespace OpenNest.Avalonia.Controls
             if (options.DrawSupport)
                 BuildSupport(scene);
             BuildToolOverlays(scene);
+            BuildCutOffToolOverlays(scene);
         }
 
         // A selected cut-off is drawn solid blue in place of its dashes, as in WinForms.
@@ -570,7 +571,10 @@ namespace OpenNest.Avalonia.Controls
             else if (button != ToolButton.None
                 && tools.Current.PointerReleased(ToolPointerAt(e.GetPosition(this), button, e.KeyModifiers)))
                 e.Handled = true;
-            if (button == ToolButton.Right && PartMenuAt(e.GetPosition(this)) is { } part)
+            // As WinForms: a cut-off junction's menu comes before the part menu.
+            if (button == ToolButton.Right && JunctionMenuAt(e.GetPosition(this)) is { } junction)
+                CutOffMenuRequested?.Invoke(this, junction);
+            else if (button == ToolButton.Right && PartMenuAt(e.GetPosition(this)) is { } part)
                 PartMenuRequested?.Invoke(this, part);
             // Kept while another button is still down: a middle click during a left drag must
             // not end the drag.
@@ -635,6 +639,10 @@ namespace OpenNest.Avalonia.Controls
             if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
             {
                 tools.Escape();
+                e.Handled = true;
+            }
+            else if (HandleCutOffKey(e))
+            {
                 e.Handled = true;
             }
             else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.None)
@@ -864,6 +872,7 @@ namespace OpenNest.Avalonia.Controls
                 DrawCommonLines();
                 DrawSupport();
                 DrawSelectionWindow();
+                DrawCutOffToolOverlays();
                 DrawToolOverlays();
             }
 
