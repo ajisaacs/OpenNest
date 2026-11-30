@@ -34,6 +34,12 @@
           <TextBlock x:Name="PlateLabel" VerticalAlignment="Center" FontSize="13" Margin="6,0" />
           <Button Content="&#x25B6;" ToolTip.Tip="Next plate (Page Down)" Click="OnNextPlate" />
           <Button Content="&#x23ED;" ToolTip.Tip="Last plate" Click="OnLastPlate" />
+          <!-- The zoom buttons, as the WinForms nest window's header: half again about the center. -->
+          <Border Width="1" Margin="4,2" Background="#D0D4D8" />
+          <Button Content="&#x2212;" ToolTip.Tip="Zoom Out (Ctrl+Minus)" Click="OnZoomOut" />
+          <Button Content="+" ToolTip.Tip="Zoom In (Ctrl+Plus)" Click="OnZoomIn" />
+          <Button Content="Fit" ToolTip.Tip="Zoom To Fit (F)" Click="OnZoomToFit" />
+          <Button Content="Area" ToolTip.Tip="Zoom To Area" Click="OnZoomToArea" />
         </StackPanel>
       </Border>
       <c:PlateCanvas x:Name="Canvas" />
