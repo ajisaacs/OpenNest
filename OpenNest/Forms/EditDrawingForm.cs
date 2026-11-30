@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 
 namespace OpenNest.Forms
 {
@@ -9,8 +10,7 @@ namespace OpenNest.Forms
         private const int PreviewInset = 24;
 
         private Drawing drawing;
-        private Nest nest;
-        private Color? automaticColor;
+        private DrawingProperties properties;
 
         public EditDrawingForm()
         {
@@ -89,9 +89,9 @@ namespace OpenNest.Forms
         private void UpdateColor()
         {
             colorSwatch.BackColor = colorDialog1.Color;
-            var customColor = IsCustomColor;
-            colorModeLabel.Text = customColor ? "Custom color" : "Automatic color from the color scheme";
-            automaticColorButton.Enabled = customColor;
+            properties.Color = colorDialog1.Color;
+            colorModeLabel.Text = properties.ColorModeText;
+            automaticColorButton.Enabled = properties.CanUseAutomaticColor;
             UpdateImage();
         }
 
@@ -100,74 +100,32 @@ namespace OpenNest.Forms
             if (drawing == null)
                 return;
 
-            var nested = drawing.Quantity.Nested;
-            var remaining = System.Math.Max(Quantity - nested, 0);
-            nestedLabel.Text = $"{nested} nested, {remaining} remaining";
+            properties.Quantity = Quantity;
+            nestedLabel.Text = properties.NestedText;
         }
 
         private void LoadDetails()
         {
-            var box = drawing.Program.BoundingBox();
-            sizeLabel.Text = $"{box.Length:0.###} x {box.Width:0.###}";
-            areaLabel.Text = $"{drawing.Area:0.###}";
-
-            var path = drawing.Source?.Path;
-            if (string.IsNullOrEmpty(path))
-            {
-                sourceLabel.Text = "-";
-                toolTip.SetToolTip(sourceLabel, null);
-            }
-            else
-            {
-                sourceLabel.Text = System.IO.Path.GetFileName(path);
-                toolTip.SetToolTip(sourceLabel, path);
-            }
+            sizeLabel.Text = properties.SizeText;
+            areaLabel.Text = properties.AreaText;
+            sourceLabel.Text = properties.SourceText;
+            toolTip.SetToolTip(sourceLabel, properties.SourcePath);
         }
-
-        /// <summary>
-        /// The palette color for the drawing's slot among the nest's non-cutoff drawings.
-        /// </summary>
-        private Color AutomaticColor()
-        {
-            var index = 0;
-            if (nest != null)
-            {
-                foreach (var d in nest.Drawings)
-                {
-                    if (ReferenceEquals(d, drawing))
-                        break;
-                    if (!d.IsCutOff)
-                        index++;
-                }
-            }
-            return Drawing.GetPartColor(index);
-        }
-
-        private bool IsAutomaticColorRequested =>
-            automaticColor?.ToArgb() == colorDialog1.Color.ToArgb();
-
-        // Only a color actually picked here becomes custom; reopening and saving keeps the palette color.
-        private bool IsCustomColor =>
-            !IsAutomaticColorRequested
-            && (drawing.HasCustomColor || colorDialog1.Color.ToArgb() != drawing.Color.ToArgb());
 
         public void LoadDrawing(Drawing drawing, Nest nest = null)
         {
             this.drawing = drawing;
-            this.nest = nest;
-            automaticColor = null;
+            properties = new DrawingProperties(drawing, nest);
 
-            colorDialog1.Color = drawing.Color;
-            DrawingName = drawing.Name;
-            Customer = drawing.Customer;
-            Quantity = drawing.Quantity.Required;
-            Priority = drawing.Priority;
-            CutFirst = drawing.CutFirst;
-            AllowCommonLine = drawing.AllowCommonLine;
-            Formed = drawing.IsFormed;
-            Text = string.IsNullOrEmpty(drawing.Name)
-                ? "Drawing Properties"
-                : $"Drawing Properties - {drawing.Name}";
+            colorDialog1.Color = properties.Color;
+            DrawingName = properties.Name;
+            Customer = properties.Customer;
+            Quantity = properties.Quantity;
+            Priority = properties.Priority;
+            CutFirst = properties.CutFirst;
+            AllowCommonLine = properties.AllowCommonLine;
+            Formed = properties.Formed;
+            Text = properties.Title;
             LoadDetails();
             UpdateNestedLabel();
             UpdateColor();
@@ -175,29 +133,16 @@ namespace OpenNest.Forms
 
         public void SaveDrawing(Drawing drawing)
         {
-            drawing.Name = DrawingName;
-            drawing.Customer = Customer;
-            drawing.Quantity.Required = Quantity;
-            drawing.Priority = Priority;
-            drawing.CutFirst = CutFirst;
-            drawing.AllowCommonLine = AllowCommonLine;
-            drawing.SetFormed(Formed);
-            if (IsAutomaticColorRequested)
-            {
-                if (!drawing.HasCustomColor)
-                    return;
-
-                drawing.HasCustomColor = false;
-                if (nest != null && nest.Drawings.Contains(drawing))
-                    ColorSchemeRegistry.RecolorDrawings(nest);
-                else
-                    drawing.Color = AutomaticColor();
-            }
-            else if (IsCustomColor)
-            {
-                drawing.Color = colorDialog1.Color;
-                drawing.HasCustomColor = true;
-            }
+            properties.Name = DrawingName;
+            properties.Customer = Customer;
+            properties.Quantity = Quantity;
+            properties.Priority = Priority;
+            properties.CutFirst = CutFirst;
+            properties.AllowCommonLine = AllowCommonLine;
+            properties.Formed = Formed;
+            // The dialog's color is the one shown; a pending Automatic holds while it is unchanged.
+            properties.Color = colorDialog1.Color;
+            properties.ApplyTo(drawing);
         }
 
         protected override void OnShown(EventArgs e)
@@ -215,14 +160,14 @@ namespace OpenNest.Forms
                 return;
 
             // A picked color cancels a pending Automatic.
-            automaticColor = null;
+            properties.PickColor(colorDialog1.Color);
             UpdateColor();
         }
 
         private void AutomaticColor_Click(object sender, EventArgs e)
         {
-            automaticColor = AutomaticColor();
-            colorDialog1.Color = automaticColor.Value;
+            properties.UseAutomaticColor();
+            colorDialog1.Color = properties.Color;
             UpdateColor();
         }
     }

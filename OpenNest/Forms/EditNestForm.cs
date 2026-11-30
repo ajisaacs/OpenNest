@@ -674,10 +674,7 @@ namespace OpenNest.Forms
         /// </summary>
         private void UpdateDrawingListEmptyText()
         {
-            drawingListBox1.EmptyText =
-                hideNestedButton.Checked && Nest.Drawings.Count > 0
-                    ? "All drawings are fully nested and hidden.\n\nClick here to show them."
-                    : null;
+            drawingListBox1.EmptyText = DrawingListRow.EmptyText(hideNestedButton.Checked, Nest.Drawings.Count);
         }
 
         public void Save()
@@ -1774,8 +1771,8 @@ namespace OpenNest.Forms
         private void drawingListBox1_RemoveUnusedRequested(object sender, EventArgs e)
         {
             var result = MessageBox.Show(
-                "Remove unused drawings?",
-                "Clean Drawings",
+                DrawingCommands.CleanUnusedPrompt,
+                DrawingCommands.CleanUnusedTitle,
                 MessageBoxButtons.YesNoCancel,
                 MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button1
@@ -1788,10 +1785,9 @@ namespace OpenNest.Forms
         /// <summary>Removes the drawings with no part on any plate.</summary>
         public void CleanUnusedDrawings()
         {
-            if (!Nest.Drawings.Any(d => d.Quantity.Nested == 0))
+            if (!DrawingCommands.CleanUnusedDrawings(Nest, label => BeginChange(label)))
                 return;
 
-            RecordChange("Clean Unused Drawings", () => Nest.Drawings.RemoveWhere(d => d.Quantity.Nested == 0));
             UpdateDrawingList();
         }
 
@@ -1911,7 +1907,7 @@ namespace OpenNest.Forms
 
             if (form.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
-                RecordChange("Drawing Properties", () => form.SaveDrawing(drawing));
+                RecordChange(DrawingCommands.PropertiesLabel, () => form.SaveDrawing(drawing));
 
                 RefreshDrawingColor(drawing);
 
@@ -1931,8 +1927,8 @@ namespace OpenNest.Forms
         private void drawingListBox1_DeleteRequested(object sender, Drawing drawing)
         {
             var result = MessageBox.Show(
-                $"Delete drawing '{drawing.Name}' and all its parts from every plate?",
-                "Delete Drawing",
+                DrawingCommands.DeletePrompt(drawing),
+                DrawingCommands.DeleteTitle,
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2
@@ -1947,20 +1943,7 @@ namespace OpenNest.Forms
         /// <summary>Deletes <paramref name="drawing"/> and its parts from every plate.</summary>
         public void DeleteDrawing(Drawing drawing)
         {
-            RecordChange("Delete Drawing", () =>
-            {
-                // Emptying the last plates drops trailing empty ones, so walk a copy.
-                foreach (var plate in Nest.Plates.ToList())
-                {
-                    for (var i = plate.Parts.Count - 1; i >= 0; i--)
-                    {
-                        if (plate.Parts[i].BaseDrawing == drawing)
-                            plate.Parts.RemoveAt(i);
-                    }
-                }
-
-                Nest.Drawings.Remove(drawing);
-            });
+            DrawingCommands.DeleteDrawing(Nest, drawing, label => BeginChange(label));
             UpdateDrawingList();
             UpdatePlateList();
             PlateView.Invalidate();
