@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 using NumericUpDown = OpenNest.Controls.NumericUpDown;
 
 namespace OpenNest.Forms
@@ -57,7 +58,7 @@ namespace OpenNest.Forms
         }
 
         private static decimal Clamp(System.Windows.Forms.NumericUpDown box, double value) =>
-            System.Math.Clamp((decimal)value, box.Minimum, box.Maximum);
+            CutTimeEntry.Clamp(value, box.Minimum, box.Maximum);
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
@@ -86,18 +87,8 @@ namespace OpenNest.Forms
             holeFeedBox.Suffix = " " + suffix;
         }
 
-        public CutParameters GetCutParameters()
-        {
-            return new CutParameters()
-            {
-                Feedrate = (double)numericUpDown1.Value,
-                HoleFeedrate = (double)holeFeedBox.Value,
-                RapidTravelRate = (double)numericUpDown2.Value,
-                PierceTime = TimeSpan.FromSeconds((double)numericUpDown3.Value),
-                SkipScribe = skipEtchBox.Checked,
-                Units = units,
-                Motion = machineBox.GetMotion(units),
-            };
-        }
+        public CutParameters GetCutParameters() =>
+            CutTimeEntry.Parameters(numericUpDown1.Value, holeFeedBox.Value, numericUpDown2.Value,
+                numericUpDown3.Value, skipEtchBox.Checked, units, machineBox.Machine);
     }
 }

@@ -55,6 +55,9 @@
         <MenuItem x:Name="NestAutomaticCutOffMenuItem" Header="Automatic _Scrap Cutoffs (All Plates)..."
                   Click="OnNestAutomaticCutOff" />
         <Separator />
+        <!-- Calculate Cut Time and Simulate Cutting: MainWindow.CutTime.cs. -->
+        <MenuItem x:Name="NestCutTimeMenuItem" Header="Calculate Cut _Time" Click="OnCalculateNestCutTime" />
+        <Separator />
         <MenuItem x:Name="ClearNestMenuItem" Header="_Clear Nest..." Click="OnClearNest" />
       </MenuItem>
       <MenuItem Header="_Plate">
@@ -99,8 +102,10 @@
           <MenuItem x:Name="CutCommonLinesTwiceMenuItem" Header="Cut Common Lines T_wice" ToggleType="CheckBox"
                     Click="OnCutCommonLinesTwice" />
         </MenuItem>
+        <MenuItem x:Name="PlateCutTimeMenuItem" Header="Ca_lculate Cut Time" Click="OnCalculatePlateCutTime" />
+        <MenuItem x:Name="SimulateCuttingMenuItem" Header="_Simulate Cutting" Click="OnSimulateCutting" />
         <Separator />
-        <MenuItem x:Name="ViewInCadMenuItem" Header="View in _CAD" Click="OnViewInCad" />
+        <MenuItem x:Name="ViewInCadMenuItem" Header="_View in CAD" Click="OnViewInCad" />
       </MenuItem>
       <MenuItem Header="_View">
         <MenuItem x:Name="DrawRapidsMenuItem" Header="Draw _Rapids" ToggleType="CheckBox"
@@ -156,6 +161,7 @@
         <Button x:Name="AutoNestButton" Content="Auto Nest" Click="OnAutoNest" />
         <Button x:Name="SheetCutOffButton" Content="Sheet Cut-Off" Margin="8,0,0,0" Click="OnSheetCutOff" />
         <Button x:Name="TrimExtendCutOffButton" Content="Trim/Extend Cut-Off" Click="OnTrimExtendCutOff" />
+        <Button x:Name="SimulateCuttingButton" Content="Simulate Cutting" Click="OnSimulateCutting" />
       </StackPanel>
     </Border>
 

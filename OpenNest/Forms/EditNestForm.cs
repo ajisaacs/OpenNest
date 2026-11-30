@@ -1195,31 +1195,20 @@ namespace OpenNest.Forms
         }
 
         public void CalculateCurrentPlateCutTime() =>
-            ShowCutTime(() => Timing.GetTimingInfo(PlateView.Plate), cutparams => Timing.CalculateTime(PlateView.Plate, cutparams));
+            ShowCutTime(cutparams => CutTimeReport.ForPlate(PlateView.Plate, cutparams, Nest.Units));
 
         public void CalculateNestCutTime() =>
-            ShowCutTime(() => Timing.GetTimingInfo(Nest), cutparams => Timing.CalculateTime(Nest, cutparams));
+            ShowCutTime(cutparams => CutTimeReport.ForNest(Nest, cutparams));
 
-        private void ShowCutTime(Func<TimingInfo> getInfo, Func<CutParameters, TimeSpan> calculateTime)
+        private void ShowCutTime(Func<CutParameters, CutTimeReport> report)
         {
             var cutParamsForm = new CutParametersForm();
             cutParamsForm.Units = Nest.Units;
 
             if (cutParamsForm.ShowDialog() == DialogResult.OK)
             {
-                var cutparams = cutParamsForm.GetCutParameters();
-                var info = getInfo();
-                var time = calculateTime(cutparams);
-
                 var timingForm = new TimingForm();
-                timingForm.Units = Nest.Units;
-                timingForm.SetCutDistance(info.CutDistance);
-                timingForm.SetCutTime(time);
-                timingForm.SetIntersectionCount(info.IntersectionCount);
-                timingForm.SetPierceCount(info.PierceCount);
-                timingForm.SetRapidDistance(info.TravelDistance);
-                timingForm.SetCutParameters(cutparams);
-
+                timingForm.SetReport(report(cutParamsForm.GetCutParameters()));
                 timingForm.ShowDialog();
             }
         }

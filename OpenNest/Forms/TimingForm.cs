@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 
 namespace OpenNest.Forms
@@ -19,20 +19,12 @@ namespace OpenNest.Forms
 
         public void SetCutDistance(double dist)
         {
-            cutDistanceLabel.Text = string.Format(
-                "{0} {1}",
-                System.Math.Round(dist, 4),
-                UnitsHelper.GetShortString(Units)
-            );
+            cutDistanceLabel.Text = CutTimeReport.DistanceText(dist, Units);
         }
 
         public void SetRapidDistance(double dist)
         {
-            rapidDistanceLabel.Text = string.Format(
-                "{0} {1}",
-                System.Math.Round(dist, 4),
-                UnitsHelper.GetShortString(Units)
-            );
+            rapidDistanceLabel.Text = CutTimeReport.DistanceText(dist, Units);
         }
 
         public void SetIntersectionCount(int count)
@@ -47,44 +39,25 @@ namespace OpenNest.Forms
 
         public void SetCutParameters(CutParameters cutparams)
         {
-            feedrateLabel.Text = string.Format(
-                "{0} {1}/{2}",
-                cutparams.Feedrate,
-                UnitsHelper.GetShortString(Units),
-                UnitsHelper.GetShortTimeUnit(Units)
-            );
-            rapidLabel.Text = string.Format(
-                "{0} {1}/{2}",
-                cutparams.RapidTravelRate,
-                UnitsHelper.GetShortString(Units),
-                UnitsHelper.GetShortTimeUnit(Units)
-            );
+            feedrateLabel.Text = CutTimeReport.RateText(cutparams.Feedrate, Units);
+            rapidLabel.Text = CutTimeReport.RateText(cutparams.RapidTravelRate, Units);
             pierceTimeLabel.Text = GetTimeMsg(cutparams.PierceTime);
         }
 
-        public static string GetTimeMsg(TimeSpan time)
+        /// <summary>Shows everything <paramref name="report"/> holds, in its units.</summary>
+        public void SetReport(CutTimeReport report)
         {
-            int hrs = time.Days * 24 + time.Hours;
-            int min = time.Minutes;
-            int sec = time.Seconds;
-
-            string msg = string.Empty;
-
-            if (hrs > 0)
-            {
-                msg += hrs.ToString() + "h ";
-                msg += min.ToString().PadLeft(2, '0') + "m ";
-                msg += sec.ToString().PadLeft(2, '0') + "s";
-            }
-            else if (min > 0)
-            {
-                msg += min.ToString().PadLeft(2, '0') + "m ";
-                msg += sec.ToString().PadLeft(2, '0') + "s";
-            }
-            else
-                msg += time.TotalSeconds.ToString("n0").PadLeft(2, '0') + "s";
-
-            return msg;
+            Units = report.Units;
+            cutTimeLabel.Text = report.CutTimeText;
+            cutDistanceLabel.Text = report.CutDistanceText;
+            rapidDistanceLabel.Text = report.RapidDistanceText;
+            interectionsLabel.Text = report.IntersectionCountText;
+            piercesLabel.Text = report.PierceCountText;
+            feedrateLabel.Text = report.FeedrateText;
+            rapidLabel.Text = report.RapidText;
+            pierceTimeLabel.Text = report.PierceTimeText;
         }
+
+        public static string GetTimeMsg(TimeSpan time) => CutTimeReport.FormatTime(time);
     }
 }
