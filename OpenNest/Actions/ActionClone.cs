@@ -209,7 +209,9 @@ namespace OpenNest.Actions
             change.MarkChanged();
             var shift = (modifiers & Keys.Shift) == Keys.Shift;
             var boxesOnly = !shift && (modifiers & Keys.Control) == Keys.Control;
-            if (shift || boxesOnly)
+            var settles = shift || boxesOnly;
+            var home = parts.GetBoundingBox().Location;
+            if (settles)
             {
                 var movingParts = parts.Select(p => p.BasePart).ToList();
 
@@ -250,6 +252,15 @@ namespace OpenNest.Actions
             placed.ForEach(plateView.Plate.Parts.Add);
             foreach (var (members, kerf) in commonLines)
                 plateView.Plate.JoinCommonLine(members.Select(i => placed[i]), kerf);
+
+            // Put the previews back where they were clicked: left on the settled copy, the
+            // next click without moving the mouse would settle from inside it and stack on it.
+            if (settles)
+            {
+                var back = home - parts.GetBoundingBox().Location;
+                parts.ForEach(p => p.Offset(back));
+                plateView.Invalidate();
+            }
 
             if (plateView.Plate.CutOffs.Count > 0)
                 plateView.Plate.RegenerateCutOffs(plateView.CutOffSettings);
