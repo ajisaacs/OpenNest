@@ -50,6 +50,32 @@
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
       </MenuItem>
       <MenuItem Header="_Plate">
+        <!-- Plate > Arrange, as WinForms: MainWindow.Arrange.cs. -->
+        <MenuItem x:Name="ArrangeMenu" Header="_Arrange" SubmenuOpened="OnArrangeMenuOpened">
+          <MenuItem x:Name="AlignLeftMenuItem" Header="_Left" Tag="Left" Click="OnAlign" />
+          <MenuItem x:Name="AlignRightMenuItem" Header="_Right" Tag="Right" Click="OnAlign" />
+          <MenuItem x:Name="AlignTopMenuItem" Header="_Top" Tag="Top" Click="OnAlign" />
+          <MenuItem x:Name="AlignBottomMenuItem" Header="_Bottom" Tag="Bottom" Click="OnAlign" />
+          <Separator />
+          <MenuItem x:Name="AlignHorizontallyMenuItem" Header="_Horizontally" Tag="Horizontally" Click="OnAlign" />
+          <MenuItem x:Name="AlignVerticallyMenuItem" Header="_Vertically" Tag="Vertically" Click="OnAlign" />
+          <Separator />
+          <MenuItem x:Name="EvenlySpaceHorizontallyMenuItem" Header="Evenly Space Hori_zontally"
+                    Tag="EvenlySpaceHorizontally" Click="OnAlign" />
+          <MenuItem x:Name="EvenlySpaceVerticallyMenuItem" Header="Evenly Space Verti_cally"
+                    Tag="EvenlySpaceVertically" Click="OnAlign" />
+          <Separator />
+          <MenuItem x:Name="CenterPartsMenuItem" Header="Ce_nter Parts" Click="OnCenterParts" />
+          <Separator />
+          <MenuItem x:Name="ExpandSpacingMenuItem" Header="_Expand Spacing" Click="OnExpandSpacing" />
+          <MenuItem x:Name="FixSpacingMenuItem" Header="_Fix Spacing" Click="OnFixSpacing" />
+          <Separator />
+          <MenuItem x:Name="JoinCommonLineMenuItem" Header="_Join Common Line" Click="OnJoinCommonLine" />
+          <MenuItem x:Name="RemoveCommonLineMenuItem" Header="Re_move Common Line" Click="OnRemoveCommonLine" />
+          <MenuItem x:Name="CutCommonLinesTwiceMenuItem" Header="Cut Common Lines T_wice" ToggleType="CheckBox"
+                    Click="OnCutCommonLinesTwice" />
+        </MenuItem>
+        <Separator />
         <MenuItem x:Name="ViewInCadMenuItem" Header="View in _CAD" Click="OnViewInCad" />
       </MenuItem>
       <MenuItem Header="_View">

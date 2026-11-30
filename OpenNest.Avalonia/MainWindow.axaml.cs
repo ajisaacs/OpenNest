@@ -219,6 +219,7 @@ namespace OpenNest.Avalonia
             RestoreViewToggles(view);
             view.ViewChanged += (_, _) => { if (view == ActiveView) UpdateStatus(); };
             WatchLocationClicks(view);
+            WatchPartMenu(view);
             views[tab] = view;
             WatchHistory(tab);
             notice = null;

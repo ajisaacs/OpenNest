@@ -16,7 +16,7 @@ namespace OpenNest.Forms;
 internal sealed class OperationProgressForm : Form
 {
     /// <summary>Runs that finish within this delay never show the window.</summary>
-    internal static readonly TimeSpan DefaultShowDelay = TimeSpan.FromMilliseconds(300);
+    internal static readonly TimeSpan DefaultShowDelay = OperationProgress.DefaultShowDelay;
 
     private readonly Task task;
     private readonly CancellationTokenSource cts;
@@ -78,7 +78,7 @@ internal sealed class OperationProgressForm : Form
         CancelButton = cancelButton;
         cancelButton.DialogResult = DialogResult.None;
 
-        elapsedTimer = new System.Windows.Forms.Timer { Interval = 500 };
+        elapsedTimer = new System.Windows.Forms.Timer { Interval = (int)OperationProgress.StatusInterval.TotalMilliseconds };
         elapsedTimer.Tick += (_, _) => UpdateStatus();
         UpdateStatus();
 
@@ -112,8 +112,7 @@ internal sealed class OperationProgressForm : Form
         var token = cts.Token;
         var task = Task.Run(() => work(token));
 
-        // A wait handle, unlike Task.Wait, does not throw for a faulted run.
-        if (!((IAsyncResult)task).AsyncWaitHandle.WaitOne(showDelay ?? DefaultShowDelay))
+        if (!OperationProgress.FinishesWithin(task, showDelay ?? DefaultShowDelay))
         {
             using var form = new OperationProgressForm(title, message, task, cts);
             form.ShowDialog(owner);
@@ -185,10 +184,6 @@ internal sealed class OperationProgressForm : Form
 
     private void UpdateStatus()
     {
-        var elapsed = stopwatch.Elapsed;
-        var time = $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}";
-        statusLabel.Text = cts.IsCancellationRequested
-            ? $"Canceling... waiting for the current step to stop ({time})"
-            : $"Elapsed {time}";
+        statusLabel.Text = OperationProgress.StatusText(stopwatch.Elapsed, cts.IsCancellationRequested);
     }
 }
