@@ -204,6 +204,10 @@ namespace OpenNest.Avalonia
         // Keeps one empty plate at the end of the nest as edits add or remove parts on the last
         // two plates, inside the edit's own undo step, as the WinForms nest window's manager does.
         private PlateManager plates;
+
+        /// <summary>The manager keeping the nest's trailing empty plate, for edits of the plate defaults.</summary>
+        public PlateManager Plates => plates;
+
         private (IReadOnlyList<int> Indices, int PartCount) keptSelection = (Array.Empty<int>(), -1);
 
         /// <summary>Raised when the shown plate, zoom, hover or selection changes.</summary>
@@ -262,8 +266,16 @@ namespace OpenNest.Avalonia
         {
             var nest = Tab.Document.Nest;
             var counts = CountsText(nest);
-            if (counts == shownCounts)
-                return;
+            if (counts != shownCounts)
+                RefreshInPlace();
+        }
+
+        /// <summary>
+        /// Rebuilds both lists keeping the shown plate, its zoom and the selection, after an edit
+        /// that changed the nest's sheets or settings in place (Nest &gt; Machine).
+        /// </summary>
+        public void RefreshInPlace()
+        {
             var shown = Canvas.Plate;
             keptSelection = shown != null
                 ? (Canvas.Selection.PartIndices, shown.Parts.Count)

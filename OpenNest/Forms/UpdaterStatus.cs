@@ -36,8 +36,8 @@ namespace OpenNest.Forms
 
             statusStrip.Items.Add(new ToolStripStatusLabel
             {
-                Text = "v" + CurrentVersion,
-                ToolTipText = "OpenNest version",
+                Text = MainStatusText.Version(CurrentVersion),
+                ToolTipText = MainStatusText.VersionToolTip,
                 ForeColor = SystemColors.GrayText,
             });
 

@@ -219,6 +219,23 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
+    /// Nest &gt; Machine: assigns <paramref name="machine"/> with its support grid
+    /// (<see cref="AssignMachine"/>), gives each of <paramref name="cutOffSettings"/> (the nest's
+    /// views) its cut-off defaults and the nest its spacing. Plates' own cutting parameters are
+    /// kept, and of the sheets only an untouched trailing one takes the spacing. The caller
+    /// records it as one nest edit.
+    /// </summary>
+    public void ApplyMachine(Nest nest, MachineConfig machine, PlateManager plates, IEnumerable<CutOffSettings> cutOffSettings)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(plates);
+        AssignMachine(nest, machine);
+        foreach (var settings in cutOffSettings ?? Enumerable.Empty<CutOffSettings>())
+            ApplyCutOffDefaults(settings, nest);
+        plates.ChangePlateDefaults(() => MachineCuttingDefaults.ApplySpacingTo(nest, machine));
+    }
+
+    /// <summary>
     /// The cutting parameters a plate of <paramref name="nest"/> without its own starts from:
     /// the last ones applied (or the built-in defaults), with the lead-ins, lead-outs and kerf
     /// of the nest's machine for its material and thickness when the machine has them. Last

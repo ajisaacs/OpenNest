@@ -34,7 +34,7 @@ namespace OpenNest.Forms
         {
             if (!IsPlateWorkBusy(views))
                 return false;
-            MessageBox.Show(this, "Finish or cancel the current nesting or plate action first.",
+            MessageBox.Show(this, PlateWorkGuard.BusyMessage,
                 caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return true;
         }

@@ -54,6 +54,8 @@ namespace OpenNest.Avalonia
             var engineWarning = EngineSelection.LoadSavedSelection();
             if (!string.IsNullOrEmpty(engineWarning))
                 notice = engineWarning;
+            // The toolbar's engine list (with the saved engine) and the status bar labels.
+            InitializeStatusBar();
             // Post processors from Posts/ (their materials registered), then the machines,
             // reported in the status line as the WinForms app reports them in dialogs.
             if (DesktopSettings.LoadPosts(Path.Combine(AppContext.BaseDirectory, "Posts")) is { } postWarning)
@@ -216,6 +218,7 @@ namespace OpenNest.Avalonia
             view.PlateView.PlacementOrder = ReadClonePlacementOrder;
             RestoreViewToggles(view);
             view.ViewChanged += (_, _) => { if (view == ActiveView) UpdateStatus(); };
+            WatchLocationClicks(view);
             views[tab] = view;
             WatchHistory(tab);
             notice = null;
@@ -298,8 +301,8 @@ namespace OpenNest.Avalonia
                 using var bitmap = new global::Avalonia.Media.Imaging.RenderTargetBitmap(size);
                 bitmap.Render(this);
                 bitmap.Save(path);
-                // The status line beside the image, so headless checks can read it.
-                File.WriteAllText(path + ".txt", Status.Text);
+                // The status bar beside the image, so headless checks can read it.
+                File.WriteAllText(path + ".txt", StatusBarText());
                 closeConfirmed = true;
                 Close();
             };
@@ -839,6 +842,7 @@ namespace OpenNest.Avalonia
             AutoNestButton.Content = running ? "Stop" : "Auto Nest";
             AutoNestMenuItem.Header = running ? "_Stop Auto Nest" : "_Auto Nest";
             UpdateUndoMenu();
+            UpdateStatus();
         }
 
         /// <summary>Completes once the machines are read (see <see cref="DesktopSettings.LoadMachinesAsync"/>).</summary>
@@ -946,34 +950,6 @@ namespace OpenNest.Avalonia
                 ColorSchemeRegistry.RecolorDrawings(tab.Document.Nest);
                 view.PlateView.InvalidateVisual();
             }
-        }
-
-        private void UpdateStatus()
-        {
-            var view = ActiveView;
-            var canvas = view?.PlateView;
-            if (canvas?.Plate == null)
-            {
-                var empty = view == null
-                    ? "Create a new nest or open a .nest file to begin."
-                    : $"{view.Tab.Name}   No plates";
-                Status.Text = notice ?? empty;
-                return;
-            }
-
-            // The active tool's name and hint first, as the WinForms status label shows them.
-            var text = $"{canvas.Tools.Status}   {view.Tab.Name}   Plate {view.PlateIndex + 1} of {view.PlateCount}"
-                + $"   Zoom {canvas.Zoom:0.##} px/unit";
-            if (canvas.CursorWorld is { } at)
-                text += $"   X {at.X:0.000}  Y {at.Y:0.000}";
-            var selected = canvas.Selection.Parts.Where(canvas.Plate.Parts.Contains).ToList();
-            if (selected.Count > 0)
-                text += "   " + Desktop.Interaction.SelectionStatus.Text(selected);
-            if (canvas.HoveredPart is { } part)
-                text += $"   Over: {part.BaseDrawing.Name}";
-            if (notice != null)
-                text += $"   |   {notice}";
-            Status.Text = text;
         }
 
         private sealed class Command : System.Windows.Input.ICommand
