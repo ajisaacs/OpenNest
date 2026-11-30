@@ -40,16 +40,63 @@
           </Panel>
         </TabItem>
         <TabItem Header="Drawings" FontSize="14" MinHeight="34">
-          <DataGrid x:Name="DrawingGrid" x:DataType="local:DrawingRow" IsReadOnly="True"
-                    SelectionMode="Single"
-                    FontSize="13" AutoGenerateColumns="False"
-                    GridLinesVisibility="Horizontal" CanUserSortColumns="True">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Drawing" Binding="{Binding Name}" Width="*" />
-              <DataGridTextColumn Header="Nested" Binding="{Binding Nested}" />
-              <DataGridTextColumn Header="Required" Binding="{Binding Required}" />
-            </DataGrid.Columns>
-          </DataGrid>
+          <!-- As the WinForms drawing list and its toolbar (NestView.Drawings.cs): a press picks
+               a drawing up for the plate, a drag drops one part, a double-click opens Drawing
+               Properties. -->
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="4,3">
+              <!-- Its menu lists the shared sort choices (NestView.Drawings.cs). -->
+              <Button x:Name="SortDrawingsButton" Content="Sort &#x25BE;" FontSize="12" />
+              <ToggleButton x:Name="HideNestedButton" Content="Hide nested" FontSize="12"
+                            ToolTip.Tip="Hide fully nested drawings" />
+            </StackPanel>
+            <Panel>
+              <ListBox x:Name="DrawingList" SelectionMode="Single" Background="White">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                  </Style>
+                  <!-- As WinForms: the selected row is outlined in the highlight color. -->
+                  <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                    <Setter Property="BorderBrush" Value="#0078D7" />
+                  </Style>
+                </ListBox.Styles>
+                <ListBox.ContextMenu>
+                  <ContextMenu x:Name="DrawingMenu">
+                    <MenuItem x:Name="DeleteDrawingMenuItem" Header="Delete" />
+                    <Separator x:Name="DrawingMenuSeparator" />
+                    <MenuItem x:Name="RemoveUnusedDrawingsMenuItem" Header="Remove Unused Drawings..." />
+                  </ContextMenu>
+                </ListBox.ContextMenu>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:DrawingListItem">
+                    <Border Background="{Binding Background}" MinHeight="85"
+                            BorderBrush="LightGray" BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="4,Auto,*">
+                        <Border Grid.Column="0" Background="{Binding Bar}" />
+                        <Image Grid.Column="1" Source="{Binding Thumbnail}" Width="85" Height="75"
+                               Margin="1,5,10,5" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="2" Margin="0,4,4,4">
+                          <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
+                                     Foreground="Black" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Quantity}" Foreground="Gray" FontSize="12"
+                                     Margin="0,3,0,0" IsVisible="{Binding HasQuantity}" />
+                          <TextBlock Text="{Binding Size}" Foreground="Gray" FontSize="12" />
+                          <TextBlock Text="{Binding Area}" Foreground="Gray" FontSize="12" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <!-- Shown when Hide nested emptied the list; clicking it shows the drawings again. -->
+              <TextBlock x:Name="DrawingEmptyText" IsVisible="False" Foreground="Gray"
+                         TextWrapping="Wrap" TextAlignment="Center" Margin="12"
+                         HorizontalAlignment="Stretch" VerticalAlignment="Top" Cursor="Hand" />
+            </Panel>
+          </DockPanel>
         </TabItem>
       </TabControl>
     </Border>
