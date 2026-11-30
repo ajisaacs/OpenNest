@@ -215,6 +215,7 @@ namespace OpenNest.Avalonia
             view.PlateView.PlacementOrder = ReadClonePlacementOrder;
             RestoreViewToggles(view);
             view.ViewChanged += (_, _) => { if (view == ActiveView) UpdateStatus(); };
+            WatchPartMenu(view);
             views[tab] = view;
             WatchHistory(tab);
             notice = null;

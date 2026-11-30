@@ -189,6 +189,20 @@ namespace OpenNest.Avalonia.Controls
 
         void IPlateToolHost.Invalidate() => InvalidateVisual();
 
+        /// <summary>
+        /// A right click released on a selected part in Select, while the plate takes edits: the
+        /// host shows the part menu (Join and Remove Common Line), as the WinForms plate view.
+        /// </summary>
+        public event EventHandler<Part> PartMenuRequested;
+
+        private Part PartMenuAt(Point at)
+        {
+            if (plate == null || EditsLocked || tools.Current is not SelectTool)
+                return null;
+            var part = hitTester.PartAt(plate, ToWorld(at));
+            return part != null && selection.Contains(part) ? part : null;
+        }
+
         /// <summary>Edit &gt; Select All: every part on the plate, cut-off segments excepted.</summary>
         public void SelectAll() => selection.SelectAll();
 
@@ -549,6 +563,8 @@ namespace OpenNest.Avalonia.Controls
             else if (button != ToolButton.None
                 && tools.Current.PointerReleased(ToolPointerAt(e.GetPosition(this), button, e.KeyModifiers)))
                 e.Handled = true;
+            if (button == ToolButton.Right && PartMenuAt(e.GetPosition(this)) is { } part)
+                PartMenuRequested?.Invoke(this, part);
             // Kept while another button is still down: a middle click during a left drag must
             // not end the drag.
             var held = e.GetCurrentPoint(this).Properties;
