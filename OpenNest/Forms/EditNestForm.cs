@@ -950,19 +950,14 @@ namespace OpenNest.Forms
                     continue;
 
                 // The name, status, author and creation date stay as they are through undo, so
-                // an edit of only those records nothing.
-                using (var change = BeginChange("Nest Info"))
-                {
-                    var before = UndoableNestInfo();
-                    MachineSettings.SaveNestInfo(PlateManager, form, Nest);
-                    if (UndoableNestInfo() != before)
-                        change.MarkChanged();
-                    // The material, thickness or units may have changed.
-                    MachineSettings.ApplyCutOffDefaults(PlateView, Nest);
-                    change.Complete();
-                }
+                // an edit of only those records nothing. The material, thickness or units may
+                // have changed the view's cut-off defaults.
+                NestCommands.EditNestInfo(Nest, PlateManager, form.GetValues(), MachineSettings.FindMachine(Nest.Machine),
+                    label => BeginChange(label), () => MachineSettings.ApplyCutOffDefaults(PlateView, Nest));
+                form.RememberMadeBy();
                 if (form.UseForNewNests)
-                    MachineSettings.SaveNestDefaults(this, NestDefaults.FromNest(Nest), Nest.Machine);
+                    MachineSettings.SaveNestDefaults(this,
+                        NestCommands.NewNestDefaults(Nest, MachineSettings.LoadSavedNestDefaults(out _)));
                 UpdateTitle();
                 drawingListBox1.Units = Nest.Units;
                 drawingListBox1.Invalidate();
@@ -970,15 +965,6 @@ namespace OpenNest.Forms
                     _ = HoldStatus.NoteCutAsync();
                 return;
             }
-        }
-
-        // What Nest Info edits that undo puts back: everything but the identity fields.
-        private string UndoableNestInfo()
-        {
-            var defaults = Nest.PlateDefaults;
-            return string.Join("|", Nest.Units, Nest.Notes, Nest.Customer, Nest.Thickness, Nest.Material?.Name,
-                Nest.Material?.Grade, defaults.Size, defaults.PartSpacing, defaults.EdgeSpacing.Left,
-                defaults.EdgeSpacing.Bottom, defaults.EdgeSpacing.Right, defaults.EdgeSpacing.Top, defaults.Quadrant);
         }
 
         private void HoldStatus_CloseoutNoteRequested(object sender, int openHolds)
@@ -1172,14 +1158,7 @@ namespace OpenNest.Forms
 
         public void RemoveCurrentPlate() => PlateCommands.RemoveCurrentPlate(PlateManager, label => BeginChange(label));
 
-        public void ClearNest()
-        {
-            using var change = BeginChange("Clear Nest");
-            if (PlateManager.CanClearAll)
-                change.MarkChanged();
-            PlateManager.ClearAll();
-            change.Complete();
-        }
+        public void ClearNest() => NestCommands.ClearNest(PlateManager, label => BeginChange(label));
 
         // The trailing empty plate comes back as the new-plate sentinel.
         public void RemoveEmptyPlates() => PlateCommands.RemoveEmptyPlates(Nest, label => BeginChange(label));

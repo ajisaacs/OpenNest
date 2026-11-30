@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Data;
-using OpenNest.Geometry;
+using OpenNest.Desktop;
 using Timer = System.Windows.Forms.Timer;
 
 namespace OpenNest.Forms
@@ -183,13 +183,7 @@ namespace OpenNest.Forms
             materialCatalog = materials.ToList();
 
             var text = materialBox.Text;
-            var names = materialBox.Items.Cast<string>()
-                .Concat(materialCatalog.Select(m => m.Name))
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .GroupBy(SharedListNames.Key)
-                .Select(group => group.First())
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            var names = NestInfoValues.MaterialNames(materialBox.Items.Cast<string>(), materialCatalog).ToArray();
             materialBox.Items.Clear();
             materialBox.Items.AddRange(names);
             materialBox.Text = text;
@@ -202,20 +196,11 @@ namespace OpenNest.Forms
         /// </summary>
         private void RefreshGrades()
         {
-            var text = gradeBox.Text;
-            var key = SharedListNames.Key(materialBox.Text);
-            var grades = materialCatalog
-                .Where(m => SharedListNames.Key(m.Name) == key && !string.IsNullOrWhiteSpace(m.Grade))
-                .Select(m => m.Grade)
-                .GroupBy(SharedListNames.Key)
-                .Select(group => group.First())
-                .OrderBy(grade => grade, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            if (key != gradeMaterialKey && !grades.Any(grade => SharedListNames.Key(grade) == SharedListNames.Key(text)))
-                text = "";
-            gradeMaterialKey = key;
+            var grades = NestInfoValues.Grades(materialCatalog, materialBox.Text);
+            var text = NestInfoValues.GradeAfterMaterialChange(gradeMaterialKey, materialBox.Text, gradeBox.Text, grades);
+            gradeMaterialKey = SharedListNames.Key(materialBox.Text);
             gradeBox.Items.Clear();
-            gradeBox.Items.AddRange(grades);
+            gradeBox.Items.AddRange(grades.ToArray());
             gradeBox.Text = text;
         }
 
@@ -236,10 +221,9 @@ namespace OpenNest.Forms
         /// (<see cref="NewNestFactory.DefaultMadeBy"/>); clearing the box falls back to the
         /// Windows user name again.
         /// </summary>
-        private void RememberMadeBy()
+        internal void RememberMadeBy()
         {
-            var typed = MadeBy.Trim();
-            if (typed == shownMadeBy.Trim())
+            if (NestInfoValues.MadeByToRemember(shownMadeBy, MadeBy) is not { } typed)
                 return;
 
             Properties.Settings.Default.MadeBy = typed;
@@ -298,91 +282,60 @@ namespace OpenNest.Forms
             set { quadrantSelect1.Quadrant = value; }
         }
 
-        public void EnableCheck()
+        public void EnableCheck() => applyButton.Enabled = GetValues().CanApply(thicknessBox.IsValid);
+
+        /// <summary>The values shown, as Done writes them.</summary>
+        public NestInfoValues GetValues() => new()
         {
-            Size size;
-
-            if (NestName.Length == 0)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (!thicknessBox.IsValid)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (!OpenNest.Geometry.Size.TryParse(sizeBox.Text, out size))
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (LeftSpacing + RightSpacing >= size.Length)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (TopSpacing + BottomSpacing >= size.Width)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            applyButton.Enabled = true;
-        }
+            Name = NestName,
+            Units = GetUnits(),
+            Notes = Notes,
+            Customer = Customer,
+            DateCreated = DateCreated,
+            DateLastModified = DateLastModified,
+            Thickness = Thickness,
+            MaterialName = MaterialName,
+            MaterialGrade = MaterialGrade,
+            Status = Status,
+            MadeBy = MadeBy,
+            SizeText = SizeString,
+            PartSpacing = PartSpacing,
+            LeftSpacing = LeftSpacing,
+            TopSpacing = TopSpacing,
+            RightSpacing = RightSpacing,
+            BottomSpacing = BottomSpacing,
+            Quadrant = Quadrant,
+        };
 
         public void LoadNestInfo(Nest nest)
         {
-            NestName = nest.Name;
-            Notes = nest.Notes;
-            Customer = nest.Customer;
-            DateCreated = nest.DateCreated;
-            DateLastModified = nest.DateLastModified;
-            Thickness = nest.Thickness;
-            MaterialName = nest.Material?.Name ?? "";
-            MaterialGrade = nest.Material?.Grade ?? "";
-            Status = nest.Status;
-            // Shown as stored: a new nest got its author when it was made, and viewing an
-            // existing nest's info must not sign it.
-            MadeBy = nest.MadeBy ?? "";
+            var values = NestInfoValues.FromNest(nest);
+            NestName = values.Name;
+            Notes = values.Notes;
+            Customer = values.Customer;
+            DateCreated = values.DateCreated;
+            DateLastModified = values.DateLastModified;
+            Thickness = values.Thickness;
+            MaterialName = values.MaterialName;
+            MaterialGrade = values.MaterialGrade;
+            Status = values.Status;
+            MadeBy = values.MadeBy;
             shownMadeBy = MadeBy;
-            SizeString = nest.PlateDefaults.Size.ToString();
-            PartSpacing = nest.PlateDefaults.PartSpacing;
-            LeftSpacing = nest.PlateDefaults.EdgeSpacing.Left;
-            TopSpacing = nest.PlateDefaults.EdgeSpacing.Top;
-            RightSpacing = nest.PlateDefaults.EdgeSpacing.Right;
-            BottomSpacing = nest.PlateDefaults.EdgeSpacing.Bottom;
-            Quadrant = nest.PlateDefaults.Quadrant;
+            SizeString = values.SizeText;
+            PartSpacing = values.PartSpacing;
+            LeftSpacing = values.LeftSpacing;
+            TopSpacing = values.TopSpacing;
+            RightSpacing = values.RightSpacing;
+            BottomSpacing = values.BottomSpacing;
+            Quadrant = values.Quadrant;
 
-            SetUnits(nest.Units);
+            SetUnits(values.Units);
         }
 
         public void SaveNestInfo(Nest nest)
         {
-            nest.Name = NestName;
-            nest.Units = GetUnits();
-            nest.Notes = Notes;
-            nest.Customer = Customer;
-            nest.DateCreated = DateCreated;
-            nest.DateLastModified = DateLastModified;
-            nest.Thickness = Thickness;
-            nest.Material = NestMaterialSelection.Apply(nest.Material, MaterialName, MaterialGrade);
-            nest.Status = Status;
-            nest.MadeBy = MadeBy;
+            GetValues().ApplyTo(nest);
             RememberMadeBy();
-            nest.PlateDefaults.Size = OpenNest.Geometry.Size.Parse(SizeString);
-            nest.PlateDefaults.PartSpacing = PartSpacing;
-            nest.PlateDefaults.EdgeSpacing = new Spacing(
-                LeftSpacing,
-                BottomSpacing,
-                RightSpacing,
-                TopSpacing
-            );
-            nest.PlateDefaults.Quadrant = Quadrant;
         }
 
         private void sizeBox_TextChanged(object sender, System.EventArgs e)
