@@ -70,8 +70,12 @@ namespace OpenNest.Forms
             UpdateTitle();
         }
 
-        /// <summary>Shows the nest's name, marked with an asterisk while it has unsaved changes.</summary>
-        internal void UpdateTitle() => Text = HasUnsavedChanges ? $"{Nest.Name} *" : Nest.Name;
+        /// <summary>
+        /// Shows the nest's name, marked read-only once it has been cut and with an asterisk
+        /// while it has unsaved changes.
+        /// </summary>
+        internal void UpdateTitle() =>
+            Text = Nest.Name + (IsReadOnly ? " (Read-Only)" : "") + (HasUnsavedChanges ? " *" : "");
 
         private NestUndoRecorder CreateRecorder()
         {
@@ -85,6 +89,8 @@ namespace OpenNest.Forms
                 RefreshProgress();
             };
             recorder.Restored += (_, _) => NestRestored?.Invoke(this, EventArgs.Empty);
+            // An edit of a cut nest got past the disabled commands; it was rolled back.
+            recorder.EditRefused += (_, label) => ShowEditRefused(label);
             return recorder;
         }
 

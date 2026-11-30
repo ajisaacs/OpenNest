@@ -49,7 +49,9 @@ namespace OpenNest.Forms
             {
                 var partsToClone = selectedParts.Select(p => p.BasePart).ToList();
                 RememberCopiedParts(partsToClone);
-                activeForm.PlateView.SetAction(typeof(ActionClone), partsToClone);
+                // A cut nest takes no copies; the parts still paste into other nests.
+                if (!activeForm.IsReadOnly)
+                    activeForm.PlateView.SetAction(typeof(ActionClone), partsToClone);
             }
         }
 
@@ -69,8 +71,10 @@ namespace OpenNest.Forms
 
         private void UpdatePasteMenu()
         {
-            mnuEditPaste.Enabled = copiedParts != null;
-            mnuEditPasteInPlace.Enabled = copiedParts != null;
+            // A cut nest takes no pasted parts.
+            var canPaste = copiedParts != null && !ActiveIsReadOnly;
+            mnuEditPaste.Enabled = canPaste;
+            mnuEditPasteInPlace.Enabled = canPaste;
         }
 
         private void EditPaste_Click(object sender, EventArgs e) => PasteCopiedParts(inPlace: false);
@@ -91,6 +95,8 @@ namespace OpenNest.Forms
                 return false;
 
             var caption = inPlace ? "Paste in Place" : "Paste";
+            if (form.RefuseIfReadOnly(caption))
+                return false;
             if (IsNestFillBusy(form.Nest) || form.IsChangeInProgress)
             {
                 MessageBox.Show(this, "Finish or cancel the current nesting or plate action first.",

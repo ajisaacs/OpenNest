@@ -67,7 +67,9 @@ namespace OpenNest.Forms
         public async Task<bool> ConfirmAsync(IWin32Window owner, EditNestForm form, string action, bool asCopy = false)
         {
             var nest = form.Nest;
-            if (!LedgerCodeCheck.HasCodes(nest.Plates) || !ledgerConfigured())
+            // A cut nest used its sheets: their codes are a record, not a claim on free stock,
+            // and the nest cannot change them anyway.
+            if (form.IsReadOnly || !LedgerCodeCheck.HasCodes(nest.Plates) || !ledgerConfigured())
                 return true;
             var material = nest.Material?.Name?.Trim() ?? "";
             if (material.Length == 0 || !(nest.Thickness > 0))

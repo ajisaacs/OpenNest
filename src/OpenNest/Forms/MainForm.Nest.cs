@@ -44,12 +44,12 @@ namespace OpenNest.Forms
             // The drawing library lives on the nest server; File mode has nothing to browse.
             var databaseMode = NestStorage.Settings.IsDatabaseMode;
             mnuNest.DropDown.ShowItemToolTips = true;
-            mnuNestDrawingLibrary.Enabled = activeForm != null && databaseMode;
+            mnuNestDrawingLibrary.Enabled = activeForm != null && databaseMode && !ActiveIsReadOnly;
             mnuNestDrawingLibrary.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
             mnuNestUpdateDrawings.Enabled = mnuNestDrawingLibrary.Enabled;
             mnuNestUpdateDrawings.ToolTipText = mnuNestDrawingLibrary.ToolTipText;
             // Parts can be added without a plate change, so refresh the clear state on open.
-            mnuNestClear.Enabled = activeForm?.PlateManager.CanClearAll ?? false;
+            mnuNestClear.Enabled = CanClearActive;
             BuildMachineMenu();
         }
 
@@ -69,7 +69,12 @@ namespace OpenNest.Forms
             var nest = activeForm?.Nest;
             foreach (var entry in MachineMenu.Items(nest, nest == null ? null : MachineSettings.LoadMachines()))
             {
-                var item = new ToolStripMenuItem(entry.Text) { Checked = entry.Checked, Enabled = entry.Enabled };
+                // A cut nest shows its machine but keeps it.
+                var item = new ToolStripMenuItem(entry.Text)
+                {
+                    Checked = entry.Checked,
+                    Enabled = entry.Enabled && activeForm?.IsReadOnly != true,
+                };
                 if (entry.Machine is { } machine)
                     item.Click += (_, _) => AssignMachine(machine);
                 items.Add(item);
@@ -82,7 +87,7 @@ namespace OpenNest.Forms
         private void AssignMachine(MachineConfig machine)
         {
             var editForm = activeForm;
-            if (editForm == null || MachineMenu.IsAssigned(editForm.Nest, machine))
+            if (editForm == null || MachineMenu.IsAssigned(editForm.Nest, machine) || editForm.RefuseIfReadOnly("Machine"))
                 return;
 
             var nest = editForm.Nest;

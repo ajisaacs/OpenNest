@@ -67,6 +67,9 @@ namespace OpenNest.Forms
                     return;
                 target = active;
             }
+            // Keeping a result is final on the server; a cut nest would refuse it afterward.
+            if (target.RefuseIfReadOnly(caption))
+                return;
             if (nestingInProgress)
             {
                 MessageBox.Show(this, "Finish or stop the current Auto Nest first.", caption,

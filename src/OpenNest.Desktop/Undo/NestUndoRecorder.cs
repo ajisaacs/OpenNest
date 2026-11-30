@@ -40,6 +40,12 @@ namespace OpenNest.Undo
         /// <summary>Raised after <see cref="RestoreNest"/> swapped a nest in.</summary>
         public event EventHandler Restored;
 
+        /// <summary>
+        /// Raised after an edit of a read-only nest (<see cref="IsReadOnly"/>) was rolled back;
+        /// the argument is the edit's label. The view tells the user why nothing changed.
+        /// </summary>
+        public event EventHandler<string> EditRefused;
+
         public Document Document => document;
 
         public UndoHistory<NestUndoState> History => document.History;
@@ -57,10 +63,19 @@ namespace OpenNest.Undo
         /// <summary>True while a change scope is open or a nest is being swapped in.</summary>
         public bool IsChangeInProgress => openChange != null || IsRestoring;
 
-        /// <summary>Whether <see cref="Undo"/> would step back: there is a step and no edit is open.</summary>
-        public bool CanUndo => History.CanUndo && !IsChangeInProgress;
+        /// <summary>
+        /// True while the nest has been cut (<see cref="NestStatuses.IsReadOnly"/>): every edit
+        /// is rolled back and Undo and Redo do nothing until its status changes.
+        /// </summary>
+        public bool IsReadOnly => NestStatuses.IsReadOnly(document.Nest.Status);
 
-        public bool CanRedo => History.CanRedo && !IsChangeInProgress;
+        /// <summary>
+        /// Whether <see cref="Undo"/> would step back: there is a step, no edit is open and the
+        /// nest is not read-only.
+        /// </summary>
+        public bool CanUndo => History.CanUndo && !IsChangeInProgress && !IsReadOnly;
+
+        public bool CanRedo => History.CanRedo && !IsChangeInProgress && !IsReadOnly;
 
         /// <summary>"Undo Rotate", or "Undo" when there is nothing to undo.</summary>
         public string UndoText => UndoMenuText(History);
@@ -115,6 +130,8 @@ namespace OpenNest.Undo
         /// Opens a scope that records one undoable edit named <paramref name="label"/>. Mark it
         /// changed and complete it; a scope opened inside another merges into the outermost one.
         /// Repeated edits with an equal <paramref name="coalesceKey"/> within a second undo as one.
+        /// On a read-only nest the scope is refused: whatever it changes is rolled back and
+        /// <see cref="EditRefused"/> raised.
         /// </summary>
         public ChangeScope BeginChange(string label, object coalesceKey = null)
         {
@@ -126,7 +143,9 @@ namespace OpenNest.Undo
                 return ChangeScope.Detached();
 
             RecordUnrecordedChange();
-            openChange = ChangeScope.Root(label, coalesceKey, EndChange);
+            openChange = IsReadOnly
+                ? ChangeScope.Refused(label, EndChange)
+                : ChangeScope.Root(label, coalesceKey, EndChange);
             return openChange;
         }
 
@@ -140,20 +159,26 @@ namespace OpenNest.Undo
             change.Complete();
         }
 
-        /// <summary>Steps back one edit; does nothing while an edit or restore is in progress.</summary>
+        /// <summary>
+        /// Steps back one edit; does nothing while an edit or restore is in progress or the nest
+        /// is read-only.
+        /// </summary>
         public void Undo()
         {
-            if (IsChangeInProgress)
+            if (IsChangeInProgress || IsReadOnly)
                 return;
             RecordUnrecordedChange();
             if (History.CanUndo)
                 Restore(History.Undo(), History.Redo);
         }
 
-        /// <summary>Repeats the next undone edit; does nothing while an edit or restore is in progress.</summary>
+        /// <summary>
+        /// Repeats the next undone edit; does nothing while an edit or restore is in progress or
+        /// the nest is read-only.
+        /// </summary>
         public void Redo()
         {
-            if (IsChangeInProgress)
+            if (IsChangeInProgress || IsReadOnly)
                 return;
             // An edit made since the undo drops what could be redone.
             RecordUnrecordedChange();
@@ -174,13 +199,22 @@ namespace OpenNest.Undo
 
         /// <summary>
         /// Commits an edit no scope recorded as its own entry, so a rollback, Undo or Redo
-        /// does not silently discard it, and a save marks it saved. Detected by fingerprint, so
-        /// best effort.
+        /// does not silently discard it, and a save marks it saved. On a read-only nest the edit
+        /// is rolled back instead and <see cref="EditRefused"/> raised. Detected by fingerprint,
+        /// so best effort.
         /// </summary>
         public void RecordUnrecordedChange()
         {
-            if (HasUnrecordedChange)
+            if (!HasUnrecordedChange)
+                return;
+            if (!IsReadOnly)
+            {
                 Commit(UnrecordedChangeLabel, null);
+                return;
+            }
+            // A read-only nest keeps nothing, recorded or not.
+            RestoreNest(History.Current.Snapshot.Restore(document.Nest));
+            EditRefused?.Invoke(this, UnrecordedChangeLabel);
         }
 
         /// <summary>
@@ -255,10 +289,12 @@ namespace OpenNest.Undo
             openChange = null;
             if (!scope.IsChanged)
                 return;
-            if (scope.Succeeded)
+            if (scope.Succeeded && !scope.IsRefused)
                 Commit(scope.Label, scope.CoalesceKey);
             else
                 RestoreNest(History.Current.Snapshot.Restore(document.Nest));
+            if (scope.IsRefused)
+                EditRefused?.Invoke(this, scope.Label);
         }
 
         private void Commit(string label, object coalesceKey)

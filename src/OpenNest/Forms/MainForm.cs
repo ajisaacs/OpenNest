@@ -271,6 +271,7 @@ namespace OpenNest.Forms
             if (activeForm != null)
             {
                 activeForm.PlateChanged -= EditForm_PlateChanged;
+                activeForm.ReadOnlyChanged -= EditForm_ReadOnlyChanged;
                 activeForm.PlateView.OverlapStateChanged -= OverlapStateChanged;
                 activeForm.PlateView.PartAdded -= PlateView_PartAdded;
                 activeForm.PlateView.PartRemoved -= PlateView_PartRemoved;
@@ -293,6 +294,7 @@ namespace OpenNest.Forms
                 return;
 
             activeForm.PlateChanged += EditForm_PlateChanged;
+            activeForm.ReadOnlyChanged += EditForm_ReadOnlyChanged;
             activeForm.PlateView.OverlapStateChanged += OverlapStateChanged;
             activeForm.PlateView.PartAdded += PlateView_PartAdded;
             activeForm.PlateView.PartRemoved += PlateView_PartRemoved;

@@ -64,7 +64,7 @@ public class NestUndoRecorderTests
         recorder.Restored += (_, _) => restoredEvents++;
         recorder.RecordChange("Move", () => live.Plates[0].Parts[0].Offset(5, 0));
         live.Name = "renamed";
-        live.Status = NestStatus.HasBeenCut;
+        live.Status = NestStatus.ToBeCut;
 
         recorder.Undo();
 
@@ -72,11 +72,81 @@ public class NestUndoRecorderTests
         Assert.NotSame(live, document.Nest);
         Assert.Same(swapped, document.Nest);
         Assert.Equal("renamed", document.Nest.Name);
-        Assert.Equal(NestStatus.HasBeenCut, document.Nest.Status);
+        Assert.Equal(NestStatus.ToBeCut, document.Nest.Status);
         Assert.Equal(1, restoredEvents);
         Assert.False(recorder.IsRestoring);
         Assert.Equal(0, recorder.History.UndoCount);
         Assert.Equal(1, recorder.History.RedoCount);
+    }
+
+    [Fact]
+    public void AnEditOfACutNest_IsRolledBackAndRefused()
+    {
+        var recorder = Open(out var document);
+        var start = FirstPartLocation(document);
+        var refused = new List<string>();
+        recorder.EditRefused += (_, label) => refused.Add(label);
+        document.Nest.Status = NestStatus.HasBeenCut;
+
+        Assert.True(recorder.IsReadOnly);
+        recorder.RecordChange("Move", () => document.Nest.Plates[0].Parts[0].Offset(5, 0));
+
+        Assert.Equal(start, FirstPartLocation(document));
+        Assert.Equal(0, recorder.History.UndoCount);
+        Assert.Equal(new[] { "Move" }, refused);
+    }
+
+    [Fact]
+    public void AnUnscopedEditOfACutNest_IsRolledBackNotCommitted()
+    {
+        var recorder = Open(out var document);
+        var start = FirstPartLocation(document);
+        var refused = new List<string>();
+        recorder.EditRefused += (_, label) => refused.Add(label);
+        document.Nest.Status = NestStatus.HasBeenCut;
+
+        document.Nest.Plates[0].Parts[0].Offset(5, 0);
+        recorder.MarkSaved();
+
+        Assert.Equal(start, FirstPartLocation(document));
+        Assert.Equal(0, recorder.History.UndoCount);
+        Assert.Equal(new[] { NestUndoRecorder.UnrecordedChangeLabel }, refused);
+    }
+
+    [Fact]
+    public void AnUnchangedScopeOnACutNest_RefusesNothing()
+    {
+        var recorder = Open(out var document);
+        var refused = 0;
+        recorder.EditRefused += (_, _) => refused++;
+        document.Nest.Status = NestStatus.HasBeenCut;
+
+        using (var change = recorder.BeginChange("Nest Info"))
+        {
+            Assert.True(change.IsRefused);
+            change.Complete();
+        }
+
+        Assert.Equal(0, refused);
+    }
+
+    [Fact]
+    public void ACutNest_CannotUndoOrRedoUntilItsStatusChanges()
+    {
+        var recorder = Open(out var document);
+        recorder.RecordChange("Move", () => document.Nest.Plates[0].Parts[0].Offset(5, 0));
+        var moved = FirstPartLocation(document);
+        document.Nest.Status = NestStatus.HasBeenCut;
+
+        Assert.False(recorder.CanUndo);
+        recorder.Undo();
+        Assert.Equal(moved, FirstPartLocation(document));
+
+        document.Nest.Status = NestStatus.ToBeCut;
+
+        Assert.True(recorder.CanUndo);
+        recorder.Undo();
+        Assert.NotEqual(moved, FirstPartLocation(document));
     }
 
     [Fact]

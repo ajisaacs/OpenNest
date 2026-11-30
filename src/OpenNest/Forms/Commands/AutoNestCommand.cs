@@ -208,6 +208,10 @@ namespace OpenNest.Forms.Commands
                     return null;
                 }
             }
+            // Keep is final on the server, so a nest that would refuse the result never keeps it;
+            // the job stays open to review once the nest is editable.
+            if (target.RefuseIfReadOnly(Caption))
+                return null;
             if (server != null && !await server.KeepAsync(owner))
                 return null;
             if (target.IsDisposed)

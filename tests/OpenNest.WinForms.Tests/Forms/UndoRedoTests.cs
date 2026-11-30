@@ -42,13 +42,13 @@ public class UndoRedoTests
         editor.PlateView.SelectAll();
         editor.PlateView.Selection.DeleteSelected();
         editor.Nest.Name = "renamed";
-        editor.Nest.Status = NestStatus.HasBeenCut;
+        editor.Nest.Status = NestStatus.ToBeCut;
 
         Assert.True(env.Host.TryUndo(editor));
 
         Assert.Same(document, editor.Document);
         Assert.Equal("renamed", editor.Nest.Name);
-        Assert.Equal(NestStatus.HasBeenCut, editor.Nest.Status);
+        Assert.Equal(NestStatus.ToBeCut, editor.Nest.Status);
         Assert.Equal(2, editor.Nest.Plates[0].Parts.Count);
     });
 

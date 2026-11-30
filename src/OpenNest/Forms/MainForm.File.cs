@@ -34,7 +34,7 @@ namespace OpenNest.Forms
             {
                 NavigationEnableCheck();
                 statusBar.UpdatePlate();
-                mnuNestClear.Enabled = activeForm?.PlateManager.CanClearAll ?? false;
+                mnuNestClear.Enabled = CanClearActive;
             };
             editForm.WindowState = windowState;
             editForm.Show();

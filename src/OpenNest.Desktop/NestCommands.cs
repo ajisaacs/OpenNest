@@ -24,7 +24,8 @@ public static class NestCommands
     /// sheet follows the new plate defaults. The name, status, author and creation date stay as
     /// they are through undo, so an edit of only those records nothing.
     /// <paramref name="afterApply"/> runs inside the step, for the view's settings that follow
-    /// the material, thickness or units (its cut-off defaults).
+    /// the material, thickness or units (its cut-off defaults); it is skipped when the step is
+    /// refused (a read-only nest), whose edits are rolled back.
     /// </summary>
     /// <returns>Whether the step recorded a change.</returns>
     public static bool EditNestInfo(Nest nest, PlateManager plates, NestInfoValues values, MachineConfig machine,
@@ -40,7 +41,8 @@ public static class NestCommands
         var changed = NestInfoValues.UndoableKey(nest) != before;
         if (changed)
             change.MarkChanged();
-        afterApply?.Invoke();
+        if (!change.IsRefused)
+            afterApply?.Invoke();
         change.Complete();
         return changed;
     }

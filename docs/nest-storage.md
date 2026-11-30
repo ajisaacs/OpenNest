@@ -224,7 +224,8 @@ nest's material label beside it.
 **Has Been Cut.** When Nest Info changes the status to Has Been Cut, the desktop
 rereads the holds. If any are still open, it shows a non-modal note, "Close out N holds
 in MaterialLedger", with a link to `{ledgerUrl}/Nests/Details/{id}`. Closeout happens there.
-The note never blocks the dialog, save or post, and posting is not gated on holds.
+The note never blocks the dialog, save or post, and posting is not gated on holds. The nest is
+then read-only in the desktop until its status changes; see [cut nests](cut-nests.md).
 
 ### Generated nest names
 

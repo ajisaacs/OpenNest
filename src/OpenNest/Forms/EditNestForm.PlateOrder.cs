@@ -56,8 +56,8 @@ namespace OpenNest.Forms
             menu.Opening += (sender, e) =>
             {
                 var index = PlateManager.CurrentIndex;
-                duplicateItem.Enabled = !IsInspecting && PlateManager.CanDuplicatePlate(index, index + 1);
-                deleteItem.Enabled = !IsInspecting && PlateManager.CanRemoveCurrent;
+                duplicateItem.Enabled = !IsEditBlocked && PlateManager.CanDuplicatePlate(index, index + 1);
+                deleteItem.Enabled = !IsEditBlocked && PlateManager.CanRemoveCurrent;
             };
             platesListView.ContextMenuStrip = menu;
 
@@ -83,8 +83,8 @@ namespace OpenNest.Forms
             button.DropDownItems.Add(smallestItem);
             button.DropDownOpening += (sender, e) =>
             {
-                largestItem.Enabled = !IsInspecting && PlateManager.CanSortPlatesBySize(true);
-                smallestItem.Enabled = !IsInspecting && PlateManager.CanSortPlatesBySize(false);
+                largestItem.Enabled = !IsEditBlocked && PlateManager.CanSortPlatesBySize(true);
+                smallestItem.Enabled = !IsEditBlocked && PlateManager.CanSortPlatesBySize(false);
             };
             toolStrip1.Items.Add(button);
         }
@@ -96,7 +96,7 @@ namespace OpenNest.Forms
         /// <returns>Whether the order changed.</returns>
         public bool SortPlatesBySize(bool largestFirst)
         {
-            if (IsInspecting || !PlateManager.CanSortPlatesBySize(largestFirst))
+            if (IsEditBlocked || !PlateManager.CanSortPlatesBySize(largestFirst))
                 return false;
 
             using (var change = BeginChange("Sort Plates"))
@@ -117,7 +117,7 @@ namespace OpenNest.Forms
         /// <returns>Whether a plate was added.</returns>
         public bool DuplicatePlate(int fromIndex, int toIndex)
         {
-            if (IsInspecting || !PlateManager.CanDuplicatePlate(fromIndex, toIndex))
+            if (IsEditBlocked || !PlateManager.CanDuplicatePlate(fromIndex, toIndex))
                 return false;
 
             // The copy gets its own parameters, so editing one sheet's leaves the other's alone.
@@ -141,7 +141,7 @@ namespace OpenNest.Forms
         /// <returns>Whether the order changed.</returns>
         public bool MovePlate(int fromIndex, int toIndex)
         {
-            if (IsInspecting || !PlateManager.CanMovePlate(fromIndex, toIndex))
+            if (IsEditBlocked || !PlateManager.CanMovePlate(fromIndex, toIndex))
                 return false;
 
             PlateCommands.MovePlate(PlateManager, fromIndex, toIndex, label => BeginChange(label));
@@ -165,7 +165,7 @@ namespace OpenNest.Forms
 
         private void PlatesListView_RowDragStarted(object sender, int index)
         {
-            if (IsInspecting || index < 0 || index >= PlateManager.MovableCount)
+            if (IsEditBlocked || index < 0 || index >= PlateManager.MovableCount)
                 return;
 
             var effects = DragDropEffects.None;
@@ -194,7 +194,7 @@ namespace OpenNest.Forms
         private void PlatesListView_DragOver(object sender, DragEventArgs e)
         {
             var data = GetPlateDragData(e);
-            if (data == null || IsInspecting)
+            if (data == null || IsEditBlocked)
             {
                 e.Effect = DragDropEffects.None;
                 HidePlateDropIndicator();

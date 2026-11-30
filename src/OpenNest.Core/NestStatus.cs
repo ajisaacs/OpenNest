@@ -41,6 +41,12 @@ namespace OpenNest
             NestStatus.Superseded,
         };
 
+        /// <summary>
+        /// True when a nest in <paramref name="status"/> must not be edited: it has been cut, so
+        /// its layout is a record of what ran. Changing the status back unlocks it.
+        /// </summary>
+        public static bool IsReadOnly(NestStatus status) => status == NestStatus.HasBeenCut;
+
         /// <summary>The name shown to the operator, such as "To Be Cut".</summary>
         public static string DisplayName(NestStatus status) => status switch
         {

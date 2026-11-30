@@ -103,7 +103,8 @@ change.Complete();
 The window keeps a fingerprint (`NestFingerprint`: plate sizes and parts, poses, programs,
 cut-offs, drawings and required quantities, objects by reference) of the last recorded state.
 Before a scope opens and before Undo or Redo, a changed fingerprint means an edit bypassed
-recording; it is committed as an entry labeled "Change", so it is never discarded. The
+recording; it is committed as an entry labeled "Change", so it is never discarded (on a cut
+nest it is rolled back instead; see [cut nests](cut-nests.md)). The
 fingerprint is a cheap hash, so this is best effort and no excuse to skip recording. In DEBUG
 builds an `Application.Idle` check writes a `Debug.WriteLine` warning when the nest changed
 outside a scope; watch the output window when adding an edit.
@@ -160,7 +161,10 @@ Undo and Redo do nothing, and the menu items are disabled, while:
   `Action.BlocksUndo` is true. `BlocksUndo` defaults to `IsBusy()`; `ActionSelect` blocks only
   during a cut-off drag (a selection is not busy), and `ActionLeadIn` never blocks;
 - a change scope is open or a restore is running (`IsChangeInProgress`);
-- Cutting Inspection is open.
+- Cutting Inspection is open;
+- the nest has been cut (`NestUndoRecorder.IsReadOnly`): a restore carries the status over, so
+  it would edit a read-only nest. A scope opened on a cut nest is refused and rolls back
+  whatever it changed; see [cut nests](cut-nests.md).
 
 Keys are routed in `MainForm.ProcessCmdKey`; the menu items show shortcut text but have no
 `ShortcutKeys`. A focused text box, numeric box, editable combo box, grid cell in edit mode or

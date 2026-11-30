@@ -105,7 +105,8 @@ namespace OpenNest.Actions
             }
             else
             {
-                if (plateView.SelectedParts.Count == 0)
+                // A read-only view selects parts but never drags them.
+                if (plateView.SelectedParts.Count == 0 || plateView.IsReadOnly)
                     return;
 
                 Vector offset;
@@ -153,7 +154,8 @@ namespace OpenNest.Actions
                 if (SelectPartAtCurrentPoint())
                 {
                     EndDrag();
-                    drag = plateView.BeginChange("Move");
+                    if (!plateView.IsReadOnly)
+                        drag = plateView.BeginChange("Move");
                     dragStartControl = e.Location;
                     dragStartWorld = plateView.CurrentPoint;
                     dragMoved = false;
@@ -202,7 +204,7 @@ namespace OpenNest.Actions
                 plateView.Invalidate();
                 status = Status.SetFirstPoint;
             }
-            else if (dragMoved && plateView.SelectedParts.Count > 0)
+            else if (dragMoved && plateView.SelectedParts.Count > 0 && !plateView.IsReadOnly)
             {
                 // Part drag completed — regenerate cut-off programs
                 if (plateView.Plate.CutOffs.Count > 0)

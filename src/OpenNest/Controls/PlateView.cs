@@ -178,6 +178,16 @@ namespace OpenNest.Controls
         internal Func<bool> CanEditClamps { get; set; }
 
         /// <summary>
+        /// Asked before input edits the plate; true makes the view read-only (its nest has been
+        /// cut): parts still select, but nothing moves, turns, drops in or opens an edit menu.
+        /// Null allows edits.
+        /// </summary>
+        internal Func<bool> ReadOnlyCheck { get; set; }
+
+        /// <summary>True while <see cref="ReadOnlyCheck"/> makes the view read-only.</summary>
+        internal bool IsReadOnly => ReadOnlyCheck?.Invoke() == true;
+
+        /// <summary>
         /// The nest whose clamp rail Plate &gt; Edit Clamps changes; null when this view has
         /// no nest to edit (clamp edit mode then does nothing).
         /// </summary>
@@ -528,6 +538,13 @@ namespace OpenNest.Controls
         {
             if (EditsLocked)
                 return;
+            // A cut nest takes no drawings; nest files still open from a drop.
+            if (IsReadOnly)
+            {
+                if (FilesDropped != null && drgevent.Data.GetDataPresent(DataFormats.FileDrop))
+                    drgevent.Effect = DragDropEffects.Copy;
+                return;
+            }
             if (drgevent.Data.GetData(typeof(Drawing)) != null)
                 drgevent.Effect = DragDropEffects.Copy;
             else if (FilesDropped != null && drgevent.Data.GetDataPresent(DataFormats.FileDrop))
@@ -546,7 +563,7 @@ namespace OpenNest.Controls
 
             var dwg = drgevent.Data.GetData(typeof(Drawing)) as Drawing;
 
-            if (dwg == null)
+            if (dwg == null || IsReadOnly)
                 return;
 
             var pt1 = PointToClient(new Point(drgevent.X, drgevent.Y));
@@ -580,6 +597,13 @@ namespace OpenNest.Controls
 
             if (EditsLocked)
                 return;
+
+            // A read-only view still selects (the actions' own press) but starts no edit.
+            if (IsReadOnly)
+            {
+                base.OnMouseDown(e);
+                return;
+            }
 
             if (e.Button == MouseButtons.Left && CanTurnGrain && HitsGrainIndicator(e.Location))
             {
@@ -618,6 +642,11 @@ namespace OpenNest.Controls
             }
             if (EditsLocked)
                 return;
+            if (IsReadOnly)
+            {
+                base.OnMouseUp(e);
+                return;
+            }
             if (e.Button == MouseButtons.Left && grainIndicatorClicked)
             {
                 grainIndicatorClicked = false;
@@ -658,7 +687,7 @@ namespace OpenNest.Controls
 
             var multiplier = System.Math.Abs(e.Delta / 120);
 
-            if (!EditsLocked && SelectedParts.Count > 0 && ((ModifierKeys & Keys.Shift) == Keys.Shift))
+            if (!EditsLocked && !IsReadOnly && SelectedParts.Count > 0 && ((ModifierKeys & Keys.Shift) == Keys.Shift))
             {
                 var increment =
                     (ModifierKeys & Keys.Control) == Keys.Control
@@ -735,7 +764,7 @@ namespace OpenNest.Controls
             if (EditsLocked)
                 return;
 
-            if (cutOffHandler.IsDragging && e.Button == MouseButtons.Left
+            if (!IsReadOnly && cutOffHandler.IsDragging && e.Button == MouseButtons.Left
                 && selection.SelectedCutOffs.Count > 0)
             {
                 cutOffHandler.UpdateDrag(CurrentPoint, selection.SelectedCutOffs[0]);
@@ -744,7 +773,7 @@ namespace OpenNest.Controls
 
             if (e.Button == MouseButtons.None)
             {
-                var hot = CanTurnGrain && HitsGrainIndicator(e.Location);
+                var hot = CanTurnGrain && !IsReadOnly && HitsGrainIndicator(e.Location);
                 if (hot != grainIndicatorHot)
                 {
                     grainIndicatorHot = hot;
@@ -812,7 +841,7 @@ namespace OpenNest.Controls
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (EditsLocked)
+            if (EditsLocked || IsReadOnly)
             {
                 if (e.KeyData == Keys.F)
                     ZoomToFit();
@@ -856,6 +885,9 @@ namespace OpenNest.Controls
             }
             if (IsFillInProgress)
                 return true;
+            // A read-only view keeps Escape (it clears the selection) and nudges nothing.
+            if (IsReadOnly && keyData != Keys.Escape)
+                return base.ProcessDialogKey(keyData);
             // Only handle TAB, RETURN, ESC, and ARROW KEYS here.
             // All other keys can be handled in OnKeyDown method.
 
@@ -1038,6 +1070,7 @@ namespace OpenNest.Controls
                 cutOffMenu?.Dispose();
                 partMenu?.Dispose();
                 CanEditClamps = null;
+                ReadOnlyCheck = null;
                 ClampNest = null;
                 JoinCommonLineCommand = null;
                 RemoveCommonLineCommand = null;

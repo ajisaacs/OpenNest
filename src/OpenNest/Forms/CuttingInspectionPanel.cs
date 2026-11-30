@@ -205,6 +205,8 @@ internal sealed class CuttingInspectionPanel : UserControl
         modeSelector.Items.AddRange(["Plan Cutting", "Validate Nest (live programs)"]);
         Mode = mode;
         modeSelector.SelectedIndex = (int)mode;
+        // A cut nest is read-only: it can be validated, never planned.
+        modeSelector.Enabled = !editor.IsReadOnly;
         modeSelector.SelectedIndexChanged += (_, _) =>
         {
             if (!configuringMode) SwitchMode((CuttingInspectionMode)modeSelector.SelectedIndex);

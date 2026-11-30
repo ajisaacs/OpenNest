@@ -382,6 +382,8 @@ namespace OpenNest.Forms
 
         internal void OpenCuttingInspection(bool allPlates = false)
         {
+            if (RefuseIfReadOnly("Plan Cutting"))
+                return;
             if (CuttingInspection != null)
             {
                 CuttingInspection.SwitchMode(CuttingInspectionMode.Plan);
@@ -544,7 +546,9 @@ namespace OpenNest.Forms
             Activated += (_, _) => UpdateDrawingLibraryCommand();
             UpdateDrawingLibraryCommand();
             PlateView.BeginChangeHandler = BeginChange;
+            PlateView.ReadOnlyCheck = () => IsReadOnly;
             InitializeHistory();
+            UpdateReadOnly();
         }
 
         /// <summary>
@@ -758,6 +762,9 @@ namespace OpenNest.Forms
 
         public void Import()
         {
+            if (RefuseIfReadOnly("Import Drawings"))
+                return;
+
             var dlg = new OpenFileDialog();
             dlg.Multiselect = true;
             dlg.Filter = CadFormats.OpenFileFilter;
@@ -771,6 +778,9 @@ namespace OpenNest.Forms
         /// <summary>Converts <paramref name="files"/> in the CAD converter and adds the drawings it returns.</summary>
         internal void ImportFiles(string[] files)
         {
+            if (RefuseIfReadOnly("Import Drawings"))
+                return;
+
             using var converter = new CadConverterForm { DrawingUnits = Nest.Units, MaterialThickness = Nest.Thickness };
             converter.AddFiles(files);
 
@@ -1028,16 +1038,20 @@ namespace OpenNest.Forms
                 if (form.NestName != Nest.Name && !await ConfirmRenameAsync(form.NestName))
                     continue;
 
+                // Leaving Has Been Cut unlocks the nest first, so the dialog's other edits are kept.
+                if (IsReadOnly && !NestStatuses.IsReadOnly(form.Status))
+                    Nest.Status = form.Status;
+
                 // The name, status, author and creation date stay as they are through undo, so
                 // an edit of only those records nothing. The material, thickness or units may
-                // have changed the view's cut-off defaults.
+                // have changed the view's cut-off defaults; a refused edit keeps them.
                 NestCommands.EditNestInfo(Nest, PlateManager, form.GetValues(), MachineSettings.FindMachine(Nest.Machine),
                     label => BeginChange(label), () => MachineSettings.ApplyCutOffDefaults(PlateView, Nest));
                 form.RememberMadeBy();
                 if (form.UseForNewNests)
                     MachineSettings.SaveNestDefaults(this,
                         NestCommands.NewNestDefaults(Nest, MachineSettings.LoadSavedNestDefaults(out _)));
-                UpdateTitle();
+                UpdateReadOnly();
                 drawingListBox1.Units = Nest.Units;
                 drawingListBox1.Invalidate();
                 RefreshProgress();
@@ -1444,7 +1458,7 @@ namespace OpenNest.Forms
 
         private void EditSelectedPlate_Click(object sender, EventArgs e)
         {
-            if (platesListView.SelectedIndex >= 0)
+            if (platesListView.SelectedIndex >= 0 && !RefuseIfReadOnly("Edit Plate"))
                 EditPlate();
         }
 
@@ -1547,6 +1561,9 @@ namespace OpenNest.Forms
 
         private void ShapeLibrary_Click(object sender, EventArgs e)
         {
+            if (RefuseIfReadOnly("Shape Library"))
+                return;
+
             using var form = new ShapeLibraryForm(Nest.Drawings.Select(d => d.Name), ShapeLibraryInputs.Load());
             form.ShowDialog();
             form.LastInputs.Save();
@@ -1563,7 +1580,7 @@ namespace OpenNest.Forms
         public void UpdateDrawingLibraryCommand()
         {
             var enabled = NestStorage.Settings.IsDatabaseMode;
-            drawingLibraryButton.Enabled = enabled;
+            drawingLibraryButton.Enabled = enabled && !IsReadOnly;
             drawingLibraryButton.ToolTipText = enabled ? "Add from Drawing Library" : NestStorage.DatabaseModeOnly;
             drawingListBox1.SaveToLibraryUnavailableReason = enabled ? null : NestStorage.DatabaseModeOnly;
         }
@@ -1577,7 +1594,7 @@ namespace OpenNest.Forms
         /// <summary>Opens the drawing library browser and lists whatever it added.</summary>
         public void AddFromDrawingLibrary()
         {
-            if (!NestStorage.Settings.IsDatabaseMode)
+            if (!NestStorage.Settings.IsDatabaseMode || RefuseIfReadOnly("Drawing Library"))
                 return;
 
             IDrawingLibraryStore library;
@@ -1642,7 +1659,7 @@ namespace OpenNest.Forms
         /// </summary>
         public void SaveDrawingToLibrary(Drawing drawing)
         {
-            if (drawing == null || !NestStorage.Settings.IsDatabaseMode)
+            if (drawing == null || !NestStorage.Settings.IsDatabaseMode || RefuseIfReadOnly("Save to Drawing Library"))
                 return;
 
             IDrawingLibraryStore library;
@@ -1688,7 +1705,7 @@ namespace OpenNest.Forms
         public async Task UpdateLibraryDrawingsAsync(Drawing selected = null)
         {
             const string caption = "Update Drawings";
-            if (!NestStorage.Settings.IsDatabaseMode)
+            if (!NestStorage.Settings.IsDatabaseMode || RefuseIfReadOnly(caption))
                 return;
             if (IsInspecting || (MdiParent as MainForm)?.IsUndoBusy(this) == true)
             {
@@ -1780,7 +1797,7 @@ namespace OpenNest.Forms
 
         private void EditDrawingsInConverter_Click(object sender, EventArgs e)
         {
-            if (Nest.Drawings.Count == 0)
+            if (Nest.Drawings.Count == 0 || RefuseIfReadOnly("Edit Drawings"))
                 return;
 
             EditDrawingsInConverter(Nest.Drawings);
@@ -1799,6 +1816,8 @@ namespace OpenNest.Forms
 
         private void drawingListBox1_OpenInConverterRequested(object sender, Drawing drawing)
         {
+            if (RefuseIfReadOnly("Edit Drawings"))
+                return;
             EditDrawingsInConverter(new[] { drawing });
         }
 
@@ -1868,6 +1887,9 @@ namespace OpenNest.Forms
 
         private void drawingListBox1_RemoveUnusedRequested(object sender, EventArgs e)
         {
+            if (RefuseIfReadOnly("Clean Drawings"))
+                return;
+
             var result = MessageBox.Show(
                 DrawingCommands.CleanUnusedPrompt,
                 DrawingCommands.CleanUnusedTitle,
@@ -1919,7 +1941,7 @@ namespace OpenNest.Forms
 
         private void UpdateRemovePlateButton()
         {
-            toolStripLabel2.Enabled = PlateManager.CanRemoveCurrent;
+            toolStripLabel2.Enabled = PlateManager.CanRemoveCurrent && !IsReadOnly;
         }
 
         #endregion
@@ -1997,7 +2019,7 @@ namespace OpenNest.Forms
 
             var drawing = drawingListBox1.SelectedItem as Drawing;
 
-            if (drawing == null)
+            if (drawing == null || RefuseIfReadOnly("Drawing Properties"))
                 return;
 
             using var form = new EditDrawingForm();
@@ -2024,6 +2046,9 @@ namespace OpenNest.Forms
 
         private void drawingListBox1_DeleteRequested(object sender, Drawing drawing)
         {
+            if (RefuseIfReadOnly("Delete Drawing"))
+                return;
+
             var result = MessageBox.Show(
                 DrawingCommands.DeletePrompt(drawing),
                 DrawingCommands.DeleteTitle,
@@ -2050,8 +2075,8 @@ namespace OpenNest.Forms
         private void drawingListBox1_DrawingPickedUp(object sender, Drawing drawing)
         {
             // Armed on the press, so moving the mouse before release still
-            // attaches the part when the pointer reaches the plate.
-            addPart = true;
+            // attaches the part when the pointer reaches the plate. A cut nest takes no parts.
+            addPart = !IsReadOnly;
         }
 
         private void drawingListBox1_DrawingDropped(object sender, Drawing drawing)

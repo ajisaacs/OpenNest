@@ -17,7 +17,9 @@ namespace OpenNest.Forms
             btnSave.Enabled = hasValue && !storage.IsSaving;
             btnSaveAs.Enabled = hasValue && !storage.IsSaving;
             mnuFileSaveAs.Enabled = hasValue && !storage.IsSaving;
-            mnuNestClear.Enabled = activeForm?.PlateManager.CanClearAll ?? false;
+            mnuNestClear.Enabled = CanClearActive;
+            ReadOnlyEnableCheck();
+            UpdatePasteMenu();
             mnuNestServerJobs.Visible = NestStorage.Settings.IsDatabaseMode;
             exportNestMenu.Enabled = hasValue;
             mnuFileExport.Enabled = hasValue;
@@ -52,20 +54,22 @@ namespace OpenNest.Forms
 
         // The plate commands need a plate to act on and, like the Nest and Plate menus, no
         // running job. Trim/Extend works on existing cut-offs; Sequence by Path needs two parts.
+        // A cut nest keeps only the commands that do not change it.
         private void ToolbarEnableCheck()
         {
             var plate = nestingInProgress ? null : activeForm?.PlateView?.Plate;
             var hasPlate = plate != null;
             var hasCutOffs = plate?.CutOffs.Count > 0;
+            var editable = !ActiveIsReadOnly;
 
-            btnAutoNest.Enabled = hasPlate;
+            btnAutoNest.Enabled = hasPlate && editable;
             btnShowRemnants.Enabled = hasPlate;
-            btnCutOff.Enabled = hasPlate;
-            btnTrimExtendCutOff.Enabled = hasCutOffs;
-            mnuPlateTrimExtendCutOff.Enabled = hasCutOffs;
-            btnCutPlanner.Enabled = hasPlate;
+            btnCutOff.Enabled = hasPlate && editable;
+            btnTrimExtendCutOff.Enabled = hasCutOffs && editable;
+            mnuPlateTrimExtendCutOff.Enabled = hasCutOffs && editable;
+            btnCutPlanner.Enabled = hasPlate && editable;
             btnSimulateCutting.Enabled = hasPlate;
-            btnSequenceByPath.Enabled = plate?.Parts.Count >= 2;
+            btnSequenceByPath.Enabled = plate?.Parts.Count >= 2 && editable;
             postButton.Enabled = hasPlate;
         }
 
