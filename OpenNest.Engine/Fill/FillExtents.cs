@@ -52,7 +52,7 @@ namespace OpenNest.Engine.Fill
 
             reportProgress?.Invoke(adjusted, $"Extents: column {adjusted.Count} parts");
 
-            var result = RepeatColumns(adjusted, token);
+            var result = RepeatColumns(adjusted);
 
             reportProgress?.Invoke(result, $"Extents: {result.Count} parts total");
 
@@ -334,7 +334,7 @@ namespace OpenNest.Engine.Fill
 
         // --- Step 4: Horizontal Repetition ---
 
-        private List<Part> RepeatColumns(List<Part> column, CancellationToken token)
+        private List<Part> RepeatColumns(List<Part> column)
         {
             if (column.Count == 0)
                 return column;

@@ -51,10 +51,6 @@ namespace OpenNest.Engine.Fill
         /// </summary>
         private const int CandidateBatchSize = 8;
 
-        /// <summary>
-        /// Defines the plate
-        /// </summary>
-        private readonly Plate plate;
 
         /// <summary>
         /// Defines the plateSize
@@ -94,7 +90,6 @@ namespace OpenNest.Engine.Fill
         /// <param name="dedup">The dedup<see cref="GridDedup"/></param>
         public PairFiller(Plate plate, IFillComparer comparer = null, GridDedup dedup = null)
         {
-            this.plate = plate;
             this.plateSize = plate.Size;
             this.partSpacing = plate.PartSpacing;
             this.comparer = comparer ?? new DefaultFillComparer();
