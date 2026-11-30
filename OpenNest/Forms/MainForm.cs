@@ -103,6 +103,9 @@ namespace OpenNest.Forms
             }
             if (ProcessUndoKeys(keyData))
                 return true;
+            // In a text box the clipboard keys cut, copy and paste its text, not parts.
+            if (IsClipboardKey(keyData) && KeepsOwnUndo(FocusedControl()))
+                return false;
 
             return base.ProcessCmdKey(ref msg, keyData);
         }

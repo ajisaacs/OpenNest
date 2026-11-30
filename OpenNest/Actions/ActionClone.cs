@@ -25,6 +25,14 @@ namespace OpenNest.Actions
             : this(plateView, new List<Part> { new Part(drawing) }) { }
 
         public ActionClone(PlateView plateView, List<Part> partsToClone)
+            : this(plateView, partsToClone, CopiedCommonLines(plateView.Plate, partsToClone)) { }
+
+        /// <summary>
+        /// Places copies of <paramref name="partsToClone"/>, which need not be on the plate (parts
+        /// pasted from another nest), joining each copy in <paramref name="commonLines"/>, groups
+        /// given by index into <paramref name="partsToClone"/>.
+        /// </summary>
+        public ActionClone(PlateView plateView, List<Part> partsToClone, List<(int[] Members, double Kerf)> commonLines)
             : base(plateView)
         {
             plateView.KeyDown += plateView_KeyDown;
@@ -41,7 +49,7 @@ namespace OpenNest.Actions
             for (int i = 0; i < partsToClone.Count; i++)
                 parts.Add(LayoutPart.Create(partsToClone[i].Clone() as Part, plateView));
 
-            commonLines = CopiedCommonLines(plateView.Plate, partsToClone);
+            this.commonLines = commonLines;
 
             SelectPreviews();
         }

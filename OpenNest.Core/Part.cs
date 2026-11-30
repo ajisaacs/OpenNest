@@ -433,6 +433,26 @@ namespace OpenNest
         }
 
         /// <summary>
+        /// A deep copy, like <see cref="Clone"/>, that places <paramref name="drawing"/> instead of
+        /// this part's drawing. <paramref name="drawing"/> must hold the same program, such as an
+        /// exact copy of the drawing in another nest: the placed program is copied as it is.
+        /// </summary>
+        public Part CloneFor(Drawing drawing)
+        {
+            System.ArgumentNullException.ThrowIfNull(drawing);
+            var part = new Part(
+                drawing,
+                (Program)Program.Clone(),
+                Location,
+                new Box(BoundingBox.X, BoundingBox.Y, BoundingBox.Length, BoundingBox.Width)
+            );
+            part.ownsProgram = true;
+            part.CopyLeadInStateFrom(this);
+
+            return part;
+        }
+
+        /// <summary>
         /// Creates an offset copy of the part. Clones from the already-rotated
         /// program (skips re-rotation) and computes the bounding box arithmetically
         /// (skips Program.BoundingBox walk). The copy shares this part's program instance, so

@@ -62,6 +62,7 @@ namespace OpenNest.Forms
             mnuEditCut = new System.Windows.Forms.ToolStripMenuItem();
             mnuEditCopy = new System.Windows.Forms.ToolStripMenuItem();
             mnuEditPaste = new System.Windows.Forms.ToolStripMenuItem();
+            mnuEditPasteInPlace = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem4 = new System.Windows.Forms.ToolStripSeparator();
             mnuEditSelectAll = new System.Windows.Forms.ToolStripMenuItem();
             mnuView = new System.Windows.Forms.ToolStripMenuItem();
@@ -351,7 +352,7 @@ namespace OpenNest.Forms
             // 
             // mnuEdit
             // 
-            mnuEdit.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuEditUndo, mnuEditRedo, mnuEditUndoSeparator, mnuEditCut, mnuEditCopy, mnuEditPaste, toolStripMenuItem4, mnuEditSelectAll });
+            mnuEdit.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuEditUndo, mnuEditRedo, mnuEditUndoSeparator, mnuEditCut, mnuEditCopy, mnuEditPaste, mnuEditPasteInPlace, toolStripMenuItem4, mnuEditSelectAll });
             mnuEdit.Name = "mnuEdit";
             mnuEdit.Size = new System.Drawing.Size(39, 20);
             mnuEdit.Text = "&Edit";
@@ -401,9 +402,18 @@ namespace OpenNest.Forms
             mnuEditPaste.Enabled = false;
             mnuEditPaste.Name = "mnuEditPaste";
             mnuEditPaste.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.V;
-            mnuEditPaste.Size = new System.Drawing.Size(164, 22);
+            mnuEditPaste.Size = new System.Drawing.Size(212, 22);
             mnuEditPaste.Text = "Paste";
-            mnuEditPaste.Visible = false;
+            mnuEditPaste.Click += EditPaste_Click;
+            // 
+            // mnuEditPasteInPlace
+            // 
+            mnuEditPasteInPlace.Enabled = false;
+            mnuEditPasteInPlace.Name = "mnuEditPasteInPlace";
+            mnuEditPasteInPlace.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift | System.Windows.Forms.Keys.V;
+            mnuEditPasteInPlace.Size = new System.Drawing.Size(212, 22);
+            mnuEditPasteInPlace.Text = "Paste in Place";
+            mnuEditPasteInPlace.Click += EditPasteInPlace_Click;
             // 
             // toolStripMenuItem4
             // 
@@ -1462,6 +1472,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolStripMenuItem mnuEditCut;
         private System.Windows.Forms.ToolStripMenuItem mnuEditCopy;
         private System.Windows.Forms.ToolStripMenuItem mnuEditPaste;
+        private System.Windows.Forms.ToolStripMenuItem mnuEditPasteInPlace;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem4;
         private System.Windows.Forms.ToolStripMenuItem mnuEditSelectAll;
         private System.Windows.Forms.ToolStripMenuItem mnuView;
