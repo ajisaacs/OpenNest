@@ -347,7 +347,7 @@ namespace OpenNest.Avalonia.Controls
                 var color = ToSkColor(part.BaseDrawing.Color);
                 scene.Parts.Add(new PartItem(partPaths, part.Location, placed, color, palette.PartOutline(color),
                     (i + 1).ToString(), LabelPoint(part), selection.Contains(part),
-                    ReferenceEquals(part, HoveredPart), part.BaseDrawing.IsCutOff));
+                    ReferenceEquals(part, HoveredPart), part.BaseDrawing.IsCutOff, IsPartPending(i)));
             }
             // The place tool's copies, drawn selected and unnumbered over the plate, as WinForms.
             if (tools.Current is PlaceTool { Previews: var previews })
@@ -361,7 +361,7 @@ namespace OpenNest.Avalonia.Controls
                     var color = ToSkColor(preview.BaseDrawing.Color);
                     scene.Parts.Add(new PartItem(PathsFor(preview), preview.Location, placed, color,
                         palette.PartOutline(color), Label: null, preview.Location, Selected: true,
-                        Hovered: false, IsCutOff: false));
+                        Hovered: false, IsCutOff: false, Muted: false));
                 }
             }
 
@@ -387,6 +387,7 @@ namespace OpenNest.Avalonia.Controls
             BuildCommonLines(scene);
             if (options.DrawSupport)
                 BuildSupport(scene);
+            BuildSimulation(scene);
             BuildToolOverlays(scene);
         }
 
@@ -397,6 +398,8 @@ namespace OpenNest.Avalonia.Controls
             {
                 var program = cutOff.Drawing?.Program;
                 if (program == null || program.Codes.Count == 0)
+                    continue;
+                if (!selection.Contains(cutOff) && BuildSimulatedCutOff(scene, cutOff))
                     continue;
                 var strokes = selection.Contains(cutOff) ? scene.SelectedCutOffStrokes : scene.CutOffStrokes;
                 strokes.AddRange(CutOff.CutStrokes(program, Vector.Zero));
@@ -687,7 +690,7 @@ namespace OpenNest.Avalonia.Controls
         }
 
         private sealed record PartItem(PartPaths Paths, Vector Location, Box Bounds, SKColor Color, SKColor Outline,
-            string Label, Vector LabelPoint, bool Selected, bool Hovered, bool IsCutOff);
+            string Label, Vector LabelPoint, bool Selected, bool Hovered, bool IsCutOff, bool Muted);
 
         private sealed record SupportItem(IReadOnlyList<Vector> Contacts, Vector CenterOfGravity, bool Supported,
             Vector? Tab);
@@ -860,9 +863,11 @@ namespace OpenNest.Avalonia.Controls
                 DrawPiercePoints();
                 DrawCutDirection();
                 DrawClamps();
+                DrawMutedCutOffs();
                 DrawCutOffs();
                 DrawCommonLines();
                 DrawSupport();
+                DrawSimulation();
                 DrawSelectionWindow();
                 DrawToolOverlays();
             }
@@ -968,16 +973,22 @@ namespace OpenNest.Avalonia.Controls
                     canvas.Concat(ref matrix);
                     canvas.Translate((float)item.Location.X, (float)item.Location.Y);
 
-                    fill.Color = item.Selected ? palette.SelectedFill
+                    // A part the cut simulation has not reached yet is drawn muted, in grays.
+                    fill.Color = item.Muted ? MutedFill
+                        : item.Selected ? palette.SelectedFill
                         : item.Hovered ? Lighten(item.Color) : item.Color;
                     canvas.DrawPath(item.Paths.Material, fill);
+                    display.Color = item.Muted ? MutedLine : DisplayColor;
                     if (item.Paths.Display != null)
                         canvas.DrawPath(item.Paths.Display, display);
+                    etch.Color = item.Muted ? MutedLine : palette.Etch;
                     canvas.DrawPath(item.Paths.Etch, etch);
                     // Keep real cuts visible even where an etch overlaps them.
-                    cut.Color = item.Selected ? palette.SelectedOutline : item.Outline;
+                    cut.Color = item.Muted ? MutedLine
+                        : item.Selected ? palette.SelectedOutline : item.Outline;
                     canvas.DrawPath(item.Paths.Cut, cut);
                     // As on the desktop, only manually placed lead-ins are shown.
+                    lead.Color = item.Muted ? MutedLine : LeadColor;
                     canvas.DrawPath(item.Paths.Lead, lead);
                     canvas.Restore();
 
@@ -990,6 +1001,7 @@ namespace OpenNest.Avalonia.Controls
                         continue;
                     var at = Screen(item.LabelPoint);
                     var baseline = at.Y - (metrics.Ascent + metrics.Descent) / 2;
+                    text.Color = underline.Color = item.Muted ? MutedLabel : SKColors.Black;
                     canvas.DrawText(item.Label, at.X, baseline, text);
                     var lineY = baseline + System.Math.Max(1, metrics.UnderlinePosition ?? 1.5f);
                     canvas.DrawLine(at.X - width / 2, lineY, at.X + width / 2, lineY, underline);
@@ -1106,6 +1118,7 @@ namespace OpenNest.Avalonia.Controls
                     if (System.Math.Max(bounds.Width, bounds.Height) < diameter)
                         continue;
                     var at = Screen(item.LabelPoint);
+                    disc.Color = item.Muted ? MutedLine : CutOffColor;
                     canvas.DrawCircle(at, diameter / 2, disc);
                     canvas.DrawText(item.Label, at.X, at.Y - (metrics.Ascent + metrics.Descent) / 2, text);
                 }

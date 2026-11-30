@@ -49,6 +49,9 @@
         <Separator />
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
         <MenuItem x:Name="RemoveEmptyPlatesMenuItem" Header="Remove _Empty Plates" Click="OnRemoveEmptyPlates" />
+        <Separator />
+        <!-- Calculate Cut Time and Simulate Cutting: MainWindow.CutTime.cs. -->
+        <MenuItem x:Name="NestCutTimeMenuItem" Header="Calculate Cut _Time" Click="OnCalculateNestCutTime" />
       </MenuItem>
       <MenuItem Header="_Plate">
         <MenuItem x:Name="EditPlateMenuItem" Header="_Edit" Click="OnEditPlate" />
@@ -88,6 +91,8 @@
           <MenuItem x:Name="CutCommonLinesTwiceMenuItem" Header="Cut Common Lines T_wice" ToggleType="CheckBox"
                     Click="OnCutCommonLinesTwice" />
         </MenuItem>
+        <MenuItem x:Name="PlateCutTimeMenuItem" Header="Calculate Cut _Time" Click="OnCalculatePlateCutTime" />
+        <MenuItem x:Name="SimulateCuttingMenuItem" Header="_Simulate Cutting" Click="OnSimulateCutting" />
         <Separator />
         <MenuItem x:Name="ViewInCadMenuItem" Header="View in _CAD" Click="OnViewInCad" />
       </MenuItem>
@@ -140,6 +145,7 @@
         <ComboBox x:Name="EngineComboBox" Width="150" VerticalAlignment="Center"
                   SelectionChanged="OnEngineSelectionChanged" />
         <Button x:Name="AutoNestButton" Content="Auto Nest" Click="OnAutoNest" />
+        <Button x:Name="SimulateCuttingButton" Content="Simulate Cutting" Click="OnSimulateCutting" />
       </StackPanel>
     </Border>
 

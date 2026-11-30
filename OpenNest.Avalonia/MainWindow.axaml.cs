@@ -327,6 +327,7 @@ namespace OpenNest.Avalonia
             CutMenuItem.IsEnabled = view != null;
             CopyMenuItem.IsEnabled = view != null;
             UpdateExportCommands(view != null);
+            UpdateCutTimeCommands();
             Title = view == null
                 ? "OpenNest (Avalonia prototype)"
                 : $"{view.Tab.Name} - OpenNest (Avalonia prototype)";
@@ -675,6 +676,11 @@ namespace OpenNest.Avalonia
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (ProcessSimulatorKeys(e))
+            {
+                e.Handled = true;
+                return;
+            }
             if (ProcessUndoKeys(e))
             {
                 e.Handled = true;
