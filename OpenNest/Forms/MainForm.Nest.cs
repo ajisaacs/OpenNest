@@ -59,25 +59,13 @@ namespace OpenNest.Forms
         {
             items.Clear();
             var nest = activeForm?.Nest;
-            if (nest == null)
+            foreach (var entry in MachineMenu.Items(nest, nest == null ? null : MachineSettings.LoadMachines()))
             {
-                items.Add(new ToolStripMenuItem("(no nest open)") { Enabled = false });
-                return;
-            }
-
-            var machines = MachineSettings.LoadMachines()
-                .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-            foreach (var machine in machines)
-            {
-                var item = new ToolStripMenuItem(machine.Name) { Checked = machine.Id == nest.Machine?.Id };
-                item.Click += (_, _) => AssignMachine(machine);
+                var item = new ToolStripMenuItem(entry.Text) { Checked = entry.Checked, Enabled = entry.Enabled };
+                if (entry.Machine is { } machine)
+                    item.Click += (_, _) => AssignMachine(machine);
                 items.Add(item);
             }
-            if (nest.Machine is { } assigned && machines.All(m => m.Id != assigned.Id))
-                items.Add(new ToolStripMenuItem($"{assigned.Name} (not on file)") { Checked = true, Enabled = false });
-            if (items.Count == 0)
-                items.Add(new ToolStripMenuItem("(no machines; see Tools > Machine Configuration)") { Enabled = false });
         }
 
         // Assigning a machine also puts every sheet on that machine's support grid, gives the
@@ -86,7 +74,7 @@ namespace OpenNest.Forms
         private void AssignMachine(MachineConfig machine)
         {
             var editForm = activeForm;
-            if (editForm == null || editForm.Nest.Machine?.Id == machine.Id)
+            if (editForm == null || MachineMenu.IsAssigned(editForm.Nest, machine))
                 return;
 
             var nest = editForm.Nest;
@@ -96,10 +84,8 @@ namespace OpenNest.Forms
 
             editForm.RecordChange("Machine", () =>
             {
-                MachineSettings.AssignMachine(nest, machine);
-                foreach (var view in views)
-                    MachineSettings.ApplyCutOffDefaults(view, nest);
-                editForm.PlateManager.ChangePlateDefaults(() => MachineCuttingDefaults.ApplySpacingTo(nest, machine));
+                MachineSettings.Source.ApplyMachine(nest, machine, editForm.PlateManager,
+                    views.Select(view => view.CutOffSettings));
             });
             foreach (var view in views)
                 view.Invalidate();

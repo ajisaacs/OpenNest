@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Collections;
@@ -203,11 +202,7 @@ namespace OpenNest.Forms
                 return;
             }
 
-            var text = string.Format(
-                "Location: [{0}, {1}]",
-                form.PlateView.CurrentPoint.X.ToString("n4"),
-                form.PlateView.CurrentPoint.Y.ToString("n4")
-            );
+            var text = MainStatusText.Location(form.PlateView.CurrentPoint);
             if (location.Text != text)
                 location.Text = text;
         }
@@ -226,35 +221,15 @@ namespace OpenNest.Forms
             machine.Text = FormatMachine(nest.Machine);
             material.Text = FormatMaterial(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
 
-            plateUtil.Text = string.Format(
-                "Util: {0:P1}",
-                form.PlateView.Plate.Utilization()
-            );
+            plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
         }
 
-        /// <summary>Status text for the nest's machine, e.g. "Machine: Generic Laser".</summary>
-        internal static string FormatMachine(NestMachine machine)
-        {
-            if (machine == null)
-                return "Machine: (none)";
-            return "Machine: " + (string.IsNullOrWhiteSpace(machine.Name) ? "(unnamed)" : machine.Name.Trim());
-        }
+        /// <summary>Status text for the nest's machine (see <see cref="MainStatusText.Machine"/>).</summary>
+        internal static string FormatMachine(NestMachine machine) => MainStatusText.Machine(machine);
 
-        /// <summary>
-        /// Status text for the nest's material, grade and thickness, e.g. "Material: Steel A36 · 0.25 in".
-        /// </summary>
-        internal static string FormatMaterial(string name, string grade, double thickness, Units units)
-        {
-            var parts = new List<string>();
-            var description = string.Join(" ", new[] { name?.Trim(), grade?.Trim() }
-                .Where(s => !string.IsNullOrEmpty(s)));
-            if (description.Length > 0)
-                parts.Add(description);
-            if (thickness > 0)
-                parts.Add(thickness.ToString("0.####", CultureInfo.CurrentCulture) + " " + UnitsHelper.GetShortString(units));
-
-            return "Material: " + (parts.Count == 0 ? "(none)" : string.Join(" · ", parts));
-        }
+        /// <summary>Status text for the nest's material (see <see cref="MainStatusText.Material(string, string, double, Units)"/>).</summary>
+        internal static string FormatMaterial(string name, string grade, double thickness, Units units) =>
+            MainStatusText.Material(name, grade, thickness, units);
 
         public void UpdateSelection()
         {

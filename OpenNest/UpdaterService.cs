@@ -121,15 +121,7 @@ namespace OpenNest
         }
 
         /// <summary>The assembly's informational version without the "+commit" build metadata.</summary>
-        public static string DisplayVersion()
-        {
-            var assembly = typeof(UpdaterService).Assembly;
-            var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                ?? assembly.GetName().Version?.ToString()
-                ?? "unknown";
-            var metadata = version.IndexOf('+');
-            return metadata < 0 ? version : version.Substring(0, metadata);
-        }
+        public static string DisplayVersion() => Forms.MainStatusText.DisplayVersion(typeof(UpdaterService).Assembly);
 
         public void Start()
         {

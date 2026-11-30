@@ -330,4 +330,33 @@ public sealed class MachineSettingsSourceTests : IDisposable
 
         Assert.Equal(0.75, settings.PartClearance);
     }
+
+    [Fact]
+    public void ApplyMachine_AssignsItAndGivesTheViewsAndTheUntouchedSheetItsDefaults()
+    {
+        var machine = CuttingMachine();
+        var thickness = machine.Materials[0].Thicknesses[0];
+        thickness.CutOff = new CutOffConfig { PartClearance = 0.75 };
+        thickness.PartSpacing = 0.3;
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(machine);
+        var nest = NestFor(machine, 0.25);
+        nest.Machine = null;
+        var used = nest.CreatePlate();
+        used.PartSpacing = 0.1;
+        used.Parts.Add(new Part(new Drawing("square", new CNC.Program())));
+        using var plates = new PlateManager(nest);
+        plates.EnsureSentinel();
+        var sentinel = nest.Plates[^1];
+        var views = new[] { new CutOffSettings { PartClearance = 0.1 }, new CutOffSettings { PartClearance = 0.2 } };
+
+        Machines().ApplyMachine(nest, machine, plates, views);
+
+        Assert.Equal(machine.Id, nest.Machine!.Id);
+        Assert.Equal("Fiber 1", nest.Machine.Name);
+        Assert.All(views, settings => Assert.Equal(0.75, settings.PartClearance));
+        Assert.Equal(0.3, nest.PlateDefaults.PartSpacing);
+        Assert.Equal(0.3, sentinel.PartSpacing);
+        // A sheet in use keeps its own spacing.
+        Assert.Equal(0.1, used.PartSpacing);
+    }
 }
