@@ -125,6 +125,75 @@ public class ViewTransformTests
     }
 
     [Fact]
+    public void Resizing_scales_with_the_usable_size_as_the_desktop_view()
+    {
+        var view = Sized(800, 600);
+        view.ZoomToArea(new Box(0, 0, 100, 100));
+        var scale = view.Scale;
+
+        // Narrower: the width limits, (500 - 50) / (800 - 50).
+        view.Resize(500, 600);
+        Assert.Equal(scale * 450 / 750, view.Scale, 9);
+
+        // Back to the size at the last zoom: exactly the zoom the narrowing took away.
+        view.Resize(800, 600);
+        Assert.Equal(scale, view.Scale, 9);
+        var fitted = new ViewTransform();
+        fitted.Resize(800, 600);
+        fitted.ZoomToArea(new Box(0, 0, 100, 100));
+        Assert.Equal(fitted.OriginX, view.OriginX, 9);
+        Assert.Equal(fitted.OriginY, view.OriginY, 9);
+    }
+
+    [Fact]
+    public void Resizing_measures_from_the_size_at_the_last_zoom()
+    {
+        var view = Sized(800, 600);
+        view.ZoomToArea(new Box(0, 0, 100, 100));
+        view.Resize(500, 600);
+        // A zoom at the narrow size makes it the reference.
+        view.ZoomAboutCenter(2);
+        var scale = view.Scale;
+
+        view.Resize(800, 600);
+
+        Assert.Equal(scale * System.Math.Min(750.0 / 450, 550.0 / 550), view.Scale, 9);
+    }
+
+    [Fact]
+    public void Resizing_from_or_to_a_tiny_viewport_only_moves_the_origin()
+    {
+        var view = Sized(800, 600);
+        view.ZoomToArea(new Box(0, 0, 100, 100));
+        var scale = view.Scale;
+        var originX = view.OriginX;
+
+        view.Resize(40, 600);
+        Assert.Equal(scale, view.Scale, 9);
+        Assert.Equal(originX - 380, view.OriginX, 9);
+        view.Resize(800, 600);
+        Assert.Equal(scale, view.Scale, 9);
+        Assert.Equal(originX, view.OriginX, 9);
+    }
+
+    [Fact]
+    public void Command_zoom_is_half_again_about_the_center()
+    {
+        var view = Sized(800, 600);
+        view.ZoomToArea(new Box(0, 0, 100, 100));
+        var scale = view.Scale;
+        var center = view.ScreenToWorld(400, 300);
+
+        view.ZoomAboutCenter(ViewTransform.CommandZoomFactor);
+        Assert.Equal(scale * 1.5, view.Scale, 9);
+        view.ZoomAboutCenter(1 / ViewTransform.CommandZoomFactor);
+        Assert.Equal(scale, view.Scale, 9);
+        var after = view.WorldToScreen(center);
+        Assert.Equal(400, after.X, 6);
+        Assert.Equal(300, after.Y, 6);
+    }
+
+    [Fact]
     public void Panning_moves_the_origin_and_the_visible_area_follows()
     {
         var view = Sized(800, 600);

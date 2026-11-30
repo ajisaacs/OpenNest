@@ -15,8 +15,14 @@ public readonly record struct ScreenPoint(double X, double Y);
 /// </summary>
 public sealed class ViewTransform
 {
-    /// <summary>The DrawControl's zoom step for one Zoom In.</summary>
+    /// <summary>The DrawControl's zoom step for one Zoom In and one notch of the wheel.</summary>
     public const double ZoomInFactor = 1.15;
+
+    /// <summary>
+    /// The step of View &gt; Zoom In and the nest header's zoom buttons (the WinForms main form's
+    /// and nest window's factor), larger than a wheel notch.
+    /// </summary>
+    public const double CommandZoomFactor = 1.5;
 
     /// <summary>Total pixels left around a fitted area (half on each side).</summary>
     public const double FitBorder = 50;
@@ -57,19 +63,55 @@ public sealed class ViewTransform
         return new Box(bottomLeft.X, bottomLeft.Y, ViewportWidth / Scale, ViewportHeight / Scale);
     }
 
+    // The view the resize scaling is measured from: the viewport and scale when the user last
+    // zoomed. Measuring from it, not from the previous size, lets a panel that opens and closes
+    // beside the view hand back exactly the zoom it took away.
+    private double referenceWidth;
+    private double referenceHeight;
+    private double referenceScale;
+    private double appliedScale = double.NaN;
+
     /// <summary>
-    /// Sets the viewport size. After the first size, a resize keeps the view centred by moving
-    /// the origin half the change, as the WinForms view does.
+    /// Sets the viewport size, as the WinForms view resizes: while both the old and new sizes
+    /// are larger than <see cref="FitBorder"/>, the world point at the center stays at the center
+    /// and the scale follows the usable size (measured from the size at the last zoom), so a view
+    /// that fit the plate still fits it when a side panel takes part of the width. From or to a
+    /// smaller size, the origin moves half the change, keeping the view centered.
     /// </summary>
     public void Resize(double width, double height)
     {
         if (width == ViewportWidth && height == ViewportHeight)
             return;
-        OriginX += (width - ViewportWidth) * 0.5;
-        OriginY += (height - ViewportHeight) * 0.5;
+        if (CanScaleOnResize(ViewportWidth, ViewportHeight) && CanScaleOnResize(width, height))
+            ScaleToSize(width, height);
+        else
+        {
+            OriginX += (width - ViewportWidth) * 0.5;
+            OriginY += (height - ViewportHeight) * 0.5;
+        }
         ViewportWidth = width;
         ViewportHeight = height;
         OnChanged();
+    }
+
+    private static bool CanScaleOnResize(double width, double height) => width > FitBorder && height > FitBorder;
+
+    private void ScaleToSize(double width, double height)
+    {
+        if (Scale != appliedScale || !CanScaleOnResize(referenceWidth, referenceHeight))
+        {
+            referenceWidth = ViewportWidth;
+            referenceHeight = ViewportHeight;
+            referenceScale = Scale;
+        }
+        var center = ScreenToWorld(ViewportWidth / 2, ViewportHeight / 2);
+        var ratio = System.Math.Min(
+            (width - FitBorder) / (referenceWidth - FitBorder),
+            (height - FitBorder) / (referenceHeight - FitBorder));
+        Scale = System.Math.Clamp(referenceScale * ratio, MinScale, MaxScale);
+        OriginX = width * 0.5 - center.X * Scale;
+        OriginY = height * 0.5 + center.Y * Scale;
+        appliedScale = Scale;
     }
 
     /// <summary>Moves the view by a screen offset.</summary>
@@ -103,12 +145,18 @@ public sealed class ViewTransform
         OnChanged();
     }
 
-    /// <summary>Zooms in or out by one step about the viewport centre.</summary>
-    public void ZoomStep(bool zoomIn) =>
-        ZoomAt(new ScreenPoint(ViewportWidth / 2, ViewportHeight / 2), zoomIn ? ZoomInFactor : 1 / ZoomInFactor);
+    /// <summary>Zooms in or out by one step about the viewport center.</summary>
+    public void ZoomStep(bool zoomIn) => ZoomAboutCenter(zoomIn ? ZoomInFactor : 1 / ZoomInFactor);
 
     /// <summary>
-    /// Fits <paramref name="area"/> in the viewport, centred, with <see cref="FitBorder"/> pixels of
+    /// Zooms by <paramref name="factor"/> about the viewport center, as View &gt; Zoom In and Zoom
+    /// Out do with <see cref="CommandZoomFactor"/>.
+    /// </summary>
+    public void ZoomAboutCenter(double factor) =>
+        ZoomAt(new ScreenPoint(ViewportWidth / 2, ViewportHeight / 2), factor);
+
+    /// <summary>
+    /// Fits <paramref name="area"/> in the viewport, centered, with <see cref="FitBorder"/> pixels of
     /// margin in all; an empty area or viewport changes nothing. Returns whether it changed the view.
     /// </summary>
     public bool ZoomToArea(Box area)
