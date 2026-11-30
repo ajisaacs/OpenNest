@@ -36,8 +36,21 @@
       </MenuItem>
       <MenuItem Header="_Nest">
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
+        <MenuItem x:Name="RemoveEmptyPlatesMenuItem" Header="Remove _Empty Plates" Click="OnRemoveEmptyPlates" />
       </MenuItem>
       <MenuItem Header="_Plate">
+        <MenuItem x:Name="EditPlateMenuItem" Header="_Edit" Click="OnEditPlate" />
+        <MenuItem x:Name="SetPlateAsDefaultMenuItem" Header="Set as _Default" Click="OnSetPlateAsDefault" />
+        <Separator />
+        <MenuItem x:Name="RotatePlateMenuItem" Header="_Rotate">
+          <MenuItem Header="90° CW" Click="OnRotatePlateCw" />
+          <MenuItem Header="90° CCW" Click="OnRotatePlateCcw" />
+          <Separator />
+          <MenuItem Header="180°" Click="OnRotatePlate180" />
+        </MenuItem>
+        <!-- Ctrl+P is bound in MainWindow.Plates.cs. -->
+        <MenuItem x:Name="ResizeToFitMenuItem" Header="Resize to _Fit" InputGesture="Ctrl+P" Click="OnResizeToFit" />
+        <Separator />
         <MenuItem x:Name="ViewInCadMenuItem" Header="View in _CAD" Click="OnViewInCad" />
       </MenuItem>
       <MenuItem Header="_View">

@@ -2,12 +2,42 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:OpenNest.Avalonia.Controls"
              xmlns:local="using:OpenNest.Avalonia"
+             xmlns:d="using:OpenNest.Desktop"
              x:Class="OpenNest.Avalonia.NestView">
   <Grid ColumnDefinitions="290,4,*">
     <Border Grid.Column="0" Background="White">
       <TabControl x:Name="SideTabs" Padding="0">
         <TabItem Header="Plates" FontSize="14" MinHeight="34">
-          <ListBox x:Name="PlateList" SelectionChanged="OnPlateSelected" />
+          <!-- As the WinForms list: drag a row to move the plate, Ctrl+drag to copy it, Alt+Up and
+               Alt+Down to move the current plate, double-click to edit it (NestView.Plates.cs). -->
+          <Panel x:Name="PlateListHost">
+            <ListBox x:Name="PlateList" SelectionChanged="OnPlateSelected">
+              <ListBox.ContextMenu>
+                <ContextMenu x:Name="PlateMenu">
+                  <MenuItem x:Name="DuplicatePlateMenuItem" Header="Duplicate Plate" />
+                  <MenuItem x:Name="DeletePlateMenuItem" Header="Delete Plate" />
+                </ContextMenu>
+              </ListBox.ContextMenu>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="d:PlateListRow">
+                  <Grid ColumnDefinitions="*,Auto" Margin="2,4">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" />
+                      <TextBlock Text="{Binding Size}" Foreground="Gray" />
+                      <TextBlock Text="{Binding Parts}" Foreground="Gray" />
+                      <TextBlock Text="{Binding Utilization}" Foreground="Gray"
+                                 IsVisible="{Binding Utilization, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Quantity}" FontSize="20" FontWeight="Bold"
+                               Foreground="Gray" VerticalAlignment="Center" Margin="8,0" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <!-- Where a dragged plate drops. -->
+            <Border x:Name="PlateDropIndicator" Height="2" Background="#3368A0"
+                    VerticalAlignment="Top" IsHitTestVisible="False" IsVisible="False" />
+          </Panel>
         </TabItem>
         <TabItem Header="Drawings" FontSize="14" MinHeight="34">
           <DataGrid x:Name="DrawingGrid" x:DataType="local:DrawingRow" IsReadOnly="True"

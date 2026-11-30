@@ -52,6 +52,7 @@ namespace OpenNest.Avalonia
             Canvas.AddHandler(DragDrop.DragEnterEvent, OnDrawingDragOver);
             Canvas.AddHandler(DragDrop.DragOverEvent, OnDrawingDragOver);
             Canvas.AddHandler(DragDrop.DropEvent, OnDrawingDrop);
+            InitializePlateList();
         }
 
         /// <summary>The drag format carrying a <see cref="Drawing"/> from the list.</summary>
@@ -225,10 +226,7 @@ namespace OpenNest.Avalonia
             // new nest shows Plate 1. Files leave empty plates out, so saving is unchanged. The
             // tab put it there on opening and the manager keeps it, so this only reads.
             Canvas.ClearCache();
-            PlateList.ItemsSource = nest.Plates
-                .Select((plate, i) =>
-                    $"Plate {i + 1}   {SizeText(plate)}   ({plate.Parts.Count} parts)")
-                .ToList();
+            PlateList.ItemsSource = PlateListRow.For(nest.Plates);
             PlateList.SelectedIndex = nest.Plates.Count > 0
                 ? System.Math.Clamp(selectIndex, 0, nest.Plates.Count - 1)
                 : -1;
@@ -260,6 +258,9 @@ namespace OpenNest.Avalonia
         // plate, its zoom and the selection, as an Undo does.
         private void RefreshCounts()
         {
+            // A plate command shows the plate it leaves current itself.
+            if (runningPlateCommand)
+                return;
             var nest = Tab.Document.Nest;
             var counts = CountsText(nest);
             if (counts == shownCounts)
