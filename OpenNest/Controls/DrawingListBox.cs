@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 using Size = System.Drawing.Size;
 
 namespace OpenNest.Controls
@@ -204,12 +205,8 @@ namespace OpenNest.Controls
                 return;
 
             var isSelected = (e.State & DrawItemState.Selected) != 0;
-            Brush bgBrush;
-
-            if (!HideQuantity && dwg.Quantity.Nested > 0 && dwg.Quantity.Remaining == 0)
-                bgBrush = SystemBrushes.Info;
-            else
-                bgBrush = Brushes.White;
+            var row = DrawingListRow.For(dwg, Plate, Units, HideQuantity);
+            var bgBrush = row.IsHighlighted ? SystemBrushes.Info : Brushes.White;
 
             e.Graphics.FillRectangle(bgBrush, e.Bounds);
 
@@ -225,11 +222,11 @@ namespace OpenNest.Controls
                 e.Graphics.DrawRectangle(borderPen, borderRect);
             }
 
-            if (!HideQuantity && dwg.Quantity.Required > 0)
+            if (row.Bar != DrawingQuantityBar.None)
             {
                 var barWidth = 4;
                 var barColor =
-                    dwg.Quantity.Nested >= dwg.Quantity.Required
+                    row.Bar == DrawingQuantityBar.Complete
                         ? Color.FromArgb(76, 175, 80)
                         : Color.FromArgb(255, 152, 0);
                 using var barBrush = new SolidBrush(barColor);
@@ -259,42 +256,22 @@ namespace OpenNest.Controls
             var textBrush = Brushes.Black;
             var detailBrush = Brushes.Gray;
 
-            e.Graphics.DrawString(dwg.Name, nameFont, textBrush, pt);
+            e.Graphics.DrawString(row.Name, nameFont, textBrush, pt);
 
-            var bounds = dwg.Program.BoundingBox();
-            var text2 = bounds.Size.ToString(4);
-            var text3 = string.Format(
-                "{0} sq/{1}",
-                System.Math.Round(dwg.Area, 4),
-                UnitsHelper.GetShortString(Units)
-            );
-
-            if (HideQuantity)
+            if (row.Quantity != null)
             {
                 pt.Y += 22;
-                e.Graphics.DrawString(text2, Font, detailBrush, pt);
+                e.Graphics.DrawString(row.Quantity, Font, detailBrush, pt);
                 pt.Y += 18;
-                e.Graphics.DrawString(text3, Font, detailBrush, pt);
             }
             else
             {
-                var text1 = string.Format(
-                    "{0} of {1} nested",
-                    dwg.Quantity.Nested,
-                    dwg.Quantity.Required
-                );
-                var onPlate = Plate?.Parts.Count(part => part.BaseDrawing == dwg) ?? 0;
-
-                if (onPlate > 0)
-                    text1 = $"[{onPlate}] {text1}";
-
                 pt.Y += 22;
-                e.Graphics.DrawString(text1, Font, detailBrush, pt);
-                pt.Y += 18;
-                e.Graphics.DrawString(text2, Font, detailBrush, pt);
-                pt.Y += 18;
-                e.Graphics.DrawString(text3, Font, detailBrush, pt);
             }
+
+            e.Graphics.DrawString(row.Size, Font, detailBrush, pt);
+            pt.Y += 18;
+            e.Graphics.DrawString(row.Area, Font, detailBrush, pt);
 
             using var separatorPen = new Pen(Color.LightGray);
             var separatorY = e.Bounds.Bottom - 1;

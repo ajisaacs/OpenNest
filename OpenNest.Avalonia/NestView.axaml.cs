@@ -12,8 +12,6 @@ using OpenNest.Desktop.Interaction;
 
 namespace OpenNest.Avalonia
 {
-    public sealed record DrawingRow(string Name, int Nested, int Required, Drawing Drawing);
-
     /// <summary>
     /// One open nest: Plates and Drawings tabs on the left, the plate header and plate view on
     /// the right. Each tab keeps its own view, so switching nests keeps each one's plate and zoom.
@@ -38,14 +36,15 @@ namespace OpenNest.Avalonia
             plates = new PlateManager(tab.Document.Nest);
             // Starts watching the last two plates (the tab already put the empty plate there).
             plates.EnsureSentinel();
+            InitializeDrawingList();
             Refresh(0);
             // Adding parts from the drawing list, as the WinForms nest window: a press picks a
             // drawing up for the plate view, a drag drops one part on the plate.
-            DrawingGrid.AddHandler(PointerPressedEvent, OnDrawingPressed, RoutingStrategies.Tunnel,
+            DrawingList.AddHandler(PointerPressedEvent, OnDrawingPressed, RoutingStrategies.Tunnel,
                 handledEventsToo: true);
-            DrawingGrid.AddHandler(PointerMovedEvent, OnDrawingDragged, RoutingStrategies.Tunnel,
+            DrawingList.AddHandler(PointerMovedEvent, OnDrawingDragged, RoutingStrategies.Tunnel,
                 handledEventsToo: true);
-            DrawingGrid.AddHandler(PointerReleasedEvent, (_, _) => pressedDrawing = null,
+            DrawingList.AddHandler(PointerReleasedEvent, (_, _) => pressedDrawing = null,
                 RoutingStrategies.Tunnel, handledEventsToo: true);
             Canvas.GotFocus += OnCanvasFocused;
             DragDrop.SetAllowDrop(Canvas, true);
@@ -62,17 +61,13 @@ namespace OpenNest.Avalonia
         private Drawing pressedDrawing;
         private Point pressPoint;
 
-        private static Drawing DrawingUnder(PointerEventArgs e) =>
-            (e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)
-                ?.DataContext is DrawingRow row
-                ? row.Drawing
-                : null;
+        private static Drawing DrawingUnder(PointerEventArgs e) => DrawingAt(e.Source);
 
         // As the WinForms list: a single left press picks the drawing up (a drag can start from
         // it); a double-click puts it down.
         private void OnDrawingPressed(object sender, PointerPressedEventArgs e)
         {
-            var point = e.GetCurrentPoint(DrawingGrid);
+            var point = e.GetCurrentPoint(DrawingList);
             pressPoint = point.Position;
             pressedDrawing = null;
             if (!point.Properties.IsLeftButtonPressed)
@@ -91,7 +86,7 @@ namespace OpenNest.Avalonia
         private async void OnDrawingDragged(object sender, PointerEventArgs e)
         {
             var drawing = pressedDrawing;
-            var point = e.GetCurrentPoint(DrawingGrid);
+            var point = e.GetCurrentPoint(DrawingList);
             if (drawing == null || !point.Properties.IsLeftButtonPressed)
                 return;
             var dx = point.Position.X - pressPoint.X;
@@ -126,7 +121,7 @@ namespace OpenNest.Avalonia
 
         private void OnCanvasFocused(object sender, GotFocusEventArgs e)
         {
-            var selected = (DrawingGrid.SelectedItem as DrawingRow)?.Drawing;
+            var selected = SelectedDrawing;
             if (pickup.TakeOnPlateEnter(selected) is { } drawing)
                 Canvas.PlaceDrawing(drawing);
         }
@@ -245,17 +240,11 @@ namespace OpenNest.Avalonia
             {
                 rebuildingPlateList = false;
             }
-            // As the WinForms list: the selected drawing stays selected when the list is rebuilt,
-            // matched as WinForms matches it (by name), so it survives an Undo's new objects.
-            var selected = (DrawingGrid.SelectedItem as DrawingRow)?.Drawing;
-            DrawingGrid.ItemsSource = nest.Drawings
-                .Where(d => !d.IsCutOff)
-                .Select(d => new DrawingRow(d.Name, d.Quantity.Nested, d.Quantity.Required, d))
-                .ToList();
-            DrawingGrid.SelectedItem = ((IEnumerable<DrawingRow>)DrawingGrid.ItemsSource)
-                .FirstOrDefault(row => Equals(row.Drawing, selected));
             shownCounts = CountsText(nest);
             ShowPlate();
+            // After the plate: each row counts the drawing's parts on the shown plate. The
+            // selected drawing stays selected, matched by name after an Undo's new objects.
+            RefreshDrawingList();
         }
 
         // As the WinForms nest window binding a nest: the saved head-lock defaults in the nest's
@@ -335,6 +324,7 @@ namespace OpenNest.Avalonia
                     plate?.Parts.Count == keptSelection.PartCount ? keptSelection.Indices : Array.Empty<int>());
             else
                 Canvas.Plate = plate;
+            WatchShownPlate(plate);
             PlateLabel.Text = plate == null
                 ? "No plates"
                 : $"Plate {index + 1} of {nest.Plates.Count}    "
