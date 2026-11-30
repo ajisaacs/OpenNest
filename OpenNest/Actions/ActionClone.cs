@@ -25,6 +25,14 @@ namespace OpenNest.Actions
             : this(plateView, new List<Part> { new Part(drawing) }) { }
 
         public ActionClone(PlateView plateView, List<Part> partsToClone)
+            : this(plateView, partsToClone, CopiedCommonLines(plateView.Plate, partsToClone)) { }
+
+        /// <summary>
+        /// Places copies of <paramref name="partsToClone"/>, which need not be on the plate (parts
+        /// pasted from another nest), joining each copy in <paramref name="commonLines"/>, groups
+        /// given by index into <paramref name="partsToClone"/>.
+        /// </summary>
+        public ActionClone(PlateView plateView, List<Part> partsToClone, List<(int[] Members, double Kerf)> commonLines)
             : base(plateView)
         {
             plateView.KeyDown += plateView_KeyDown;
@@ -41,7 +49,7 @@ namespace OpenNest.Actions
             for (int i = 0; i < partsToClone.Count; i++)
                 parts.Add(LayoutPart.Create(partsToClone[i].Clone() as Part, plateView));
 
-            commonLines = CopiedCommonLines(plateView.Plate, partsToClone);
+            this.commonLines = commonLines;
 
             SelectPreviews();
         }
@@ -209,7 +217,9 @@ namespace OpenNest.Actions
             change.MarkChanged();
             var shift = (modifiers & Keys.Shift) == Keys.Shift;
             var boxesOnly = !shift && (modifiers & Keys.Control) == Keys.Control;
-            if (shift || boxesOnly)
+            var settles = shift || boxesOnly;
+            var home = parts.GetBoundingBox().Location;
+            if (settles)
             {
                 var movingParts = parts.Select(p => p.BasePart).ToList();
 
@@ -250,6 +260,15 @@ namespace OpenNest.Actions
             placed.ForEach(plateView.Plate.Parts.Add);
             foreach (var (members, kerf) in commonLines)
                 plateView.Plate.JoinCommonLine(members.Select(i => placed[i]), kerf);
+
+            // Put the previews back where they were clicked: left on the settled copy, the
+            // next click without moving the mouse would settle from inside it and stack on it.
+            if (settles)
+            {
+                var back = home - parts.GetBoundingBox().Location;
+                parts.ForEach(p => p.Offset(back));
+                plateView.Invalidate();
+            }
 
             if (plateView.Plate.CutOffs.Count > 0)
                 plateView.Plate.RegenerateCutOffs(plateView.CutOffSettings);

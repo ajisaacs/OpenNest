@@ -568,6 +568,94 @@ public class UndoRecordingTests
         Assert.Equal(0, env.Editor.History.UndoCount);
     });
 
+    // Copying parts between nests
+
+    [Fact]
+    public void PasteInPlaceIntoAnotherNestRecordsOneEntry() => UndoTestEnv.Run(env =>
+    {
+        CopyPlateOne(env);
+        using var target = OpenOtherNest(env);
+
+        var selected = 0;
+        target.AssertOneUndoableEdit("Paste in Place", () =>
+        {
+            Assert.True(env.Host.PasteCopiedParts(inPlace: true));
+            selected = target.View.SelectedParts.Count;
+        });
+
+        var copy = target.Nest.Drawings.Single(d => d.Name == "square");
+        Assert.NotSame(env.Nest.Drawings.Single(), copy);
+        var parts = target.Nest.Plates[0].Parts;
+        Assert.Equal(new[] { new Vector(5, 5), new Vector(25, 5) }, parts.Select(p => p.Location));
+        Assert.All(parts, p => Assert.Same(copy, p.BaseDrawing));
+        Assert.Equal(2, selected);
+        Assert.Equal(2, env.Nest.Plates[0].Parts.Count);
+    });
+
+    [Fact]
+    public void PasteIntoAnotherNestAddsTheDrawingsThenPlacesWithTheCursor() => UndoTestEnv.Run(env =>
+    {
+        CopyPlateOne(env);
+        using var target = OpenOtherNest(env);
+
+        target.AssertOneUndoableEdit("Paste", () => Assert.True(env.Host.PasteCopiedParts(inPlace: false)));
+        // Undo and Redo end the placing; pasting again finds the drawing already added.
+        var entries = target.Env.Editor.History.UndoCount;
+        Assert.True(env.Host.PasteCopiedParts(inPlace: false));
+
+        Assert.Equal(entries, target.Env.Editor.History.UndoCount);
+        var copy = target.Nest.Drawings.Single(d => d.Name == "square");
+        Assert.Empty(target.Nest.Plates[0].Parts);
+        Assert.IsType<ActionClone>(target.View.Actions.CurrentAction);
+        Assert.All(target.View.SelectedParts, p => Assert.Same(copy, p.BasePart.BaseDrawing));
+        target.AssertOneUndoableEdit("Add Parts", () => ((ActionClone)target.View.Actions.CurrentAction).Apply());
+        Assert.Equal(2, target.Nest.Plates[0].Parts.Count);
+    });
+
+    [Fact]
+    public void PasteIsOffUntilPartsAreCopied() => UndoTestEnv.Run(env =>
+    {
+        Assert.False(UndoTestEnv.MenuItem(env.Host, "mnuEditPaste").Enabled);
+        Assert.False(env.Host.PasteCopiedParts(inPlace: true));
+
+        CopyPlateOne(env);
+
+        Assert.True(UndoTestEnv.MenuItem(env.Host, "mnuEditPaste").Enabled);
+        Assert.True(UndoTestEnv.MenuItem(env.Host, "mnuEditPasteInPlace").Enabled);
+    });
+
+    private static void CopyPlateOne(UndoTestEnv env)
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.Editor.SelectAllParts();
+        env.Click("EditCopy_Click");
+        env.View.SetAction(typeof(ActionSelect));
+    }
+
+    private sealed class OtherNest(UndoTestEnv env) : IDisposable
+    {
+        public UndoTestEnv Env { get; } = env;
+        public Nest Nest => Env.Nest;
+        public PlateView View => Env.View;
+        public void AssertOneUndoableEdit(string label, System.Action edit) => Env.AssertOneUndoableEdit(label, edit);
+        public void Dispose() => Env.Editor.Dispose();
+    }
+
+    // A second nest window, active, on an empty plate of a nest with its own drawing.
+    private static OtherNest OpenOtherNest(UndoTestEnv env)
+    {
+        var nest = new Nest("other");
+        nest.Drawings.Add(new Drawing("round", UndoTestEnv.Square(4)));
+        nest.CreatePlate().Size = new Geometry.Size(100, 100);
+        var editor = new EditNestForm(nest) { MdiParent = env.Host };
+        editor.PlateView.SetOverlapAutoCheck(null);
+        editor.Show();
+        editor.Activate();
+        editor.PlateManager.LoadAt(0);
+        Assert.Same(editor, env.Host.ActiveMdiChild);
+        return new OtherNest(new UndoTestEnv(env.Host, editor));
+    }
+
     private static void Click(PlateView view, System.Drawing.Point at)
     {
         UndoTestEnv.Mouse(view, "OnMouseMove", MouseButtons.None, at);

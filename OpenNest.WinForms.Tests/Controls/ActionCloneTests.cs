@@ -114,6 +114,32 @@ public class ActionCloneTests
         Assert.Equal(0, copy.Bottom, 6);
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
+    [Theory]
+    [InlineData(Keys.Shift)]
+    [InlineData(Keys.Control)]
+    public void RepeatedModifiedClicksWithoutMovingStackNoCopies(Keys modifiers) => StaTestThread.Run(() =>
+    {
+        var plate = new Plate(48, 96) { PartSpacing = 0 };
+        using var view = new PlateView { Plate = plate, Size = new System.Drawing.Size(600, 600) };
+        view.ZoomToFit();
+        view.SetAction(typeof(ActionClone), Square("new"));
+        var action = Assert.IsType<ActionClone>(view.Actions.CurrentAction);
+        action.PlacementOrder = OpenNest.Engine.Fill.SettleOrder.VerticalFirst;
+        var preview = Assert.Single(view.SelectedParts);
+        preview.BasePart.Location = new Vector(1, 20);
+
+        action.Apply(modifiers);
+        Assert.Equal(new Vector(1, 20), preview.BasePart.BoundingBox.Location);
+        action.Apply(modifiers);
+        action.Apply(modifiers);
+
+        Assert.Equal(3, plate.Parts.Count);
+        var bottoms = plate.Parts.Select(p => p.BoundingBox.Bottom).OrderBy(y => y).ToList();
+        Assert.Equal(0, bottoms[0], 6);
+        Assert.InRange(bottoms[1], 4, 4.01);
+        Assert.InRange(bottoms[2], 8, 8.02);
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
     [Fact]
     public void ADialogsFakeMouseMoveLeavesNudgedPreviewsInPlace() => StaTestThread.Run(() =>
     {
