@@ -221,6 +221,7 @@ namespace OpenNest.Avalonia
             view.ViewChanged += (_, _) => { if (view == ActiveView) UpdateStatus(); };
             WatchLocationClicks(view);
             WatchPartMenu(view);
+            WatchCutOffMenu(view);
             views[tab] = view;
             WatchHistory(tab);
             notice = null;

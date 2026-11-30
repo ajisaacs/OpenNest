@@ -49,11 +49,18 @@
         <Separator />
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
         <MenuItem x:Name="RemoveEmptyPlatesMenuItem" Header="Remove _Empty Plates" Click="OnRemoveEmptyPlates" />
+        <!-- Cut-offs: MainWindow.CutOffs.cs. -->
+        <MenuItem x:Name="NestAutomaticCutOffMenuItem" Header="Automatic Scrap _Cutoffs (All Plates)..."
+                  Click="OnNestAutomaticCutOff" />
       </MenuItem>
       <MenuItem Header="_Plate">
         <MenuItem x:Name="EditPlateMenuItem" Header="_Edit" Click="OnEditPlate" />
         <MenuItem x:Name="SetPlateAsDefaultMenuItem" Header="Set as _Default" Click="OnSetPlateAsDefault" />
         <Separator />
+        <!-- Cut-offs: MainWindow.CutOffs.cs. -->
+        <MenuItem x:Name="SheetCutOffMenuItem" Header="Sheet _Cut-Off" Click="OnSheetCutOff" />
+        <MenuItem x:Name="TrimExtendCutOffMenuItem" Header="_Trim/Extend Cut-Off" Click="OnTrimExtendCutOff" />
+        <MenuItem x:Name="AutomaticCutOffMenuItem" Header="Automatic Scrap Cut_offs..." Click="OnAutomaticCutOff" />
         <MenuItem x:Name="RotatePlateMenuItem" Header="_Rotate">
           <MenuItem Header="90° CW" Click="OnRotatePlateCw" />
           <MenuItem Header="90° CCW" Click="OnRotatePlateCcw" />
@@ -140,6 +147,8 @@
         <ComboBox x:Name="EngineComboBox" Width="150" VerticalAlignment="Center"
                   SelectionChanged="OnEngineSelectionChanged" />
         <Button x:Name="AutoNestButton" Content="Auto Nest" Click="OnAutoNest" />
+        <Button x:Name="SheetCutOffButton" Content="Sheet Cut-Off" Margin="8,0,0,0" Click="OnSheetCutOff" />
+        <Button x:Name="TrimExtendCutOffButton" Content="Trim/Extend Cut-Off" Click="OnTrimExtendCutOff" />
       </StackPanel>
     </Border>
 
