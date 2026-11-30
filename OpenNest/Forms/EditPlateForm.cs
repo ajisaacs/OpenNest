@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 using OpenNest.IO;
 using Timer = System.Windows.Forms.Timer;
 
@@ -54,12 +55,7 @@ namespace OpenNest.Forms
         private void SetUnits(Units units)
         {
             string suffix = " " + UnitsHelper.GetShortString(units);
-            decimal increment;
-
-            if (units == Units.Inches)
-                increment = 0.25m;
-            else
-                increment = 1;
+            var increment = (decimal)PlateEditValues.SpacingIncrement(units);
 
             var controls = new[]
             {
@@ -141,71 +137,46 @@ namespace OpenNest.Forms
                 buttonClearOutline.Enabled = value != null;
                 if (value != null)
                     textBoxSize.Text = value.Size.ToString(4);
-                labelOutline.Text = value == null
-                    ? "Rectangular sheet"
-                    : $"{value.Points.Count} vertices" + (value.Obstacles.Count == 0 ? "" : $", {value.Obstacles.Count} obstacle(s)");
+                labelOutline.Text = PlateEditValues.OutlineText(value);
                 EnableCheck();
             }
         }
 
-        public void EnableCheck()
+        public void EnableCheck() => applyButton.Enabled = Values.CanApplyWithSize(SizeString, out _);
+
+        // The values but the size, which the size box holds as typed.
+        private PlateEditValues Values => new()
         {
-            OpenNest.Geometry.Size size;
-
-            if (!OpenNest.Geometry.Size.TryParse(SizeString, out size))
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (LeftSpacing + RightSpacing >= size.Length)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            if (TopSpacing + BottomSpacing >= size.Width)
-            {
-                applyButton.Enabled = false;
-                return;
-            }
-
-            applyButton.Enabled = true;
-        }
+            LeftSpacing = LeftSpacing,
+            TopSpacing = TopSpacing,
+            RightSpacing = RightSpacing,
+            BottomSpacing = BottomSpacing,
+            PartSpacing = PartSpacing,
+            Quantity = Quantity,
+            Quadrant = Quadrant,
+            Outline = Outline,
+        };
 
         private new void Load(Plate plate)
         {
-            textBoxSize.Text = plate.Size.ToString();
-            LeftSpacing = plate.EdgeSpacing.Left;
-            TopSpacing = plate.EdgeSpacing.Top;
-            RightSpacing = plate.EdgeSpacing.Right;
-            BottomSpacing = plate.EdgeSpacing.Bottom;
-            PartSpacing = plate.PartSpacing;
-            Quantity = plate.Quantity;
-            Quadrant = plate.Quadrant;
-            Outline = plate.Outline;
+            var values = PlateEditValues.FromPlate(plate);
+            textBoxSize.Text = values.Size.ToString();
+            LeftSpacing = values.LeftSpacing;
+            TopSpacing = values.TopSpacing;
+            RightSpacing = values.RightSpacing;
+            BottomSpacing = values.BottomSpacing;
+            PartSpacing = values.PartSpacing;
+            Quantity = values.Quantity;
+            Quadrant = values.Quadrant;
+            Outline = values.Outline;
         }
 
         /// <summary>Writes the dialog's values to the plate, as Done does.</summary>
         internal void Apply() => Save();
 
-        private void Save()
-        {
-            // The outline carries its own size; a parsed size would drop it.
-            if (Outline != null)
-                plate.Outline = Outline;
-            else
-                plate.Size = OpenNest.Geometry.Size.Parse(SizeString);
-            if (Outline == null)
-                plate.Outline = null;
-            plate.EdgeSpacing.Left = LeftSpacing;
-            plate.EdgeSpacing.Top = TopSpacing;
-            plate.EdgeSpacing.Right = RightSpacing;
-            plate.EdgeSpacing.Bottom = BottomSpacing;
-            plate.PartSpacing = PartSpacing;
-            plate.Quantity = Quantity;
-            plate.Quadrant = Quadrant;
-        }
+        // The outline carries its own size; a parsed size would drop it.
+        private void Save() =>
+            (Values with { Size = Outline?.Size ?? OpenNest.Geometry.Size.Parse(SizeString) }).ApplyTo(plate);
 
         private void textBox1_TextChanged(object sender, EventArgs e)
         {
@@ -241,11 +212,11 @@ namespace OpenNest.Forms
                 var options = new CadImportOptions { DrawingUnits = Units };
                 if (!SvgScaleForm.TryResolve(this, dialog.FileName, options))
                     return;
-                Outline = SheetOutline.FromGeometry(CadImporter.Import(dialog.FileName, options).Entities);
+                Outline = SheetOutlineImport.Read(dialog.FileName, Units, options.SvgUserUnitsPerInch);
             }
-            catch (Exception exception) when (exception is ArgumentException or IOException or InvalidOperationException or InvalidDataException)
+            catch (Exception exception) when (SheetOutlineImport.IsReadFailure(exception))
             {
-                MessageBox.Show(this, $"The file does not hold a sheet outline: {exception.Message}",
+                MessageBox.Show(this, SheetOutlineImport.FailureText(exception),
                     "Import Sheet Outline", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }

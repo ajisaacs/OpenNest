@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace OpenNest.Controls
@@ -12,7 +12,7 @@ namespace OpenNest.Controls
         public int Quadrant
         {
             get { return quadrant; }
-            set { quadrant = value <= 4 && value > 0 ? value : 1; }
+            set { quadrant = Desktop.QuadrantPick.Normalize(value); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -67,13 +67,8 @@ namespace OpenNest.Controls
         {
             base.OnMouseClick(e);
 
-            var midx = Width / 2;
-            var midy = Height / 2;
-
-            if (e.X < midx)
-                Quadrant = e.Y < midy ? 2 : 3;
-            else
-                Quadrant = e.Y < midy ? 1 : 4;
+            // Whole pixels, as the control has always split itself.
+            Quadrant = Desktop.QuadrantPick.At(e.X, e.Y, Width / 2 * 2, Height / 2 * 2);
 
             Invalidate();
         }

@@ -111,18 +111,13 @@ namespace OpenNest.Controls
 
             g.DrawImage(GetPreview(plate), e.Bounds.X + 5, e.Bounds.Y + 5);
 
-            var isSentinel = e.Index == Items.Count - 1 && plate.Parts.Count == 0;
+            var row = Desktop.PlateListRow.For(Items.Cast<Plate>().ToList(), e.Index);
             var pt = new PointF(e.Bounds.X + imageSize.Width + 15, e.Bounds.Y + 5);
-            g.DrawString(isSentinel ? "New plate" : $"Plate {e.Index + 1}", nameFont, Brushes.Black, pt);
+            g.DrawString(row.Name, nameFont, Brushes.Black, pt);
 
-            var partCount = plate.Parts.Count(part => !part.BaseDrawing.IsCutOff);
-            var lines = new List<string>
-            {
-                plate.Size.ToString(4),
-                isSentinel ? "Empty" : $"{partCount} {(partCount == 1 ? "part" : "parts")}",
-            };
-            if (partCount > 0)
-                lines.Add($"{plate.Utilization():P0} utilized");
+            var lines = new List<string> { row.Size, row.Parts };
+            if (row.Utilization.Length > 0)
+                lines.Add(row.Utilization);
 
             foreach (var line in lines)
             {
@@ -131,7 +126,7 @@ namespace OpenNest.Controls
             }
 
             // How many sheets are cut from this layout, large at the right edge of the row.
-            if (plate.Quantity > 1)
+            if (row.Quantity.Length > 0)
             {
                 var quantityBounds = new RectangleF(e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 12, e.Bounds.Height);
                 using var format = new StringFormat
@@ -139,7 +134,7 @@ namespace OpenNest.Controls
                     Alignment = StringAlignment.Far,
                     LineAlignment = StringAlignment.Center,
                 };
-                g.DrawString($"×{plate.Quantity}", quantityFont, Brushes.Gray, quantityBounds, format);
+                g.DrawString(row.Quantity, quantityFont, Brushes.Gray, quantityBounds, format);
             }
 
             using var separatorPen = new Pen(Color.LightGray);
