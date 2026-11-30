@@ -48,8 +48,21 @@
         <MenuItem Header="_Previous Plate" InputGesture="Ctrl+Left" Click="OnPreviousPlate" />
         <Separator />
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
+        <MenuItem x:Name="RemoveEmptyPlatesMenuItem" Header="Remove _Empty Plates" Click="OnRemoveEmptyPlates" />
       </MenuItem>
       <MenuItem Header="_Plate">
+        <MenuItem x:Name="EditPlateMenuItem" Header="_Edit" Click="OnEditPlate" />
+        <MenuItem x:Name="SetPlateAsDefaultMenuItem" Header="Set as _Default" Click="OnSetPlateAsDefault" />
+        <Separator />
+        <MenuItem x:Name="RotatePlateMenuItem" Header="_Rotate">
+          <MenuItem Header="90° CW" Click="OnRotatePlateCw" />
+          <MenuItem Header="90° CCW" Click="OnRotatePlateCcw" />
+          <Separator />
+          <MenuItem Header="180°" Click="OnRotatePlate180" />
+        </MenuItem>
+        <!-- Ctrl+P is bound in MainWindow.Plates.cs. -->
+        <MenuItem x:Name="ResizeToFitMenuItem" Header="Resize to _Fit" InputGesture="Ctrl+P" Click="OnResizeToFit" />
+        <Separator />
         <!-- Plate > Arrange, as WinForms: MainWindow.Arrange.cs. -->
         <MenuItem x:Name="ArrangeMenu" Header="_Arrange" SubmenuOpened="OnArrangeMenuOpened">
           <MenuItem x:Name="AlignLeftMenuItem" Header="_Left" Tag="Left" Click="OnAlign" />

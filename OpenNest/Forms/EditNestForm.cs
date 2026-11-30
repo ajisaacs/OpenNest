@@ -915,19 +915,19 @@ namespace OpenNest.Forms
 
         public void RotateCw()
         {
-            RecordChange("Rotate Plate", () => PlateView.Plate.Rotate90(RotationType.CW));
+            PlateCommands.Rotate(PlateView.Plate, PlateRotation.Clockwise, label => BeginChange(label));
             PlateView.ZoomToFit();
         }
 
         public void RotateCcw()
         {
-            RecordChange("Rotate Plate", () => PlateView.Plate.Rotate90(RotationType.CCW));
+            PlateCommands.Rotate(PlateView.Plate, PlateRotation.CounterClockwise, label => BeginChange(label));
             PlateView.ZoomToFit();
         }
 
         public void Rotate180()
         {
-            RecordChange("Rotate Plate", () => PlateView.Plate.Rotate180());
+            PlateCommands.Rotate(PlateView.Plate, PlateRotation.HalfTurn, label => BeginChange(label));
             PlateView.ZoomToFit();
         }
 
@@ -1040,7 +1040,7 @@ namespace OpenNest.Forms
 
         public void ResizePlateToFitParts()
         {
-            RecordChange("Resize Plate", () => PlateView.Plate.AutoSize(Settings.Default.AutoSizePlateFactor));
+            PlateCommands.ResizeToFit(PlateView.Plate, Settings.Default.AutoSizePlateFactor, label => BeginChange(label));
             PlateView.ZoomToPlate();
             PlateView.Refresh();
             UpdatePlateList();
@@ -1103,8 +1103,7 @@ namespace OpenNest.Forms
 
         // The defaults are saved with the nest and the trailing empty plate follows them.
         public void SetCurrentPlateAsNestDefault() =>
-            RecordChange("Set Nest Default Plate",
-                () => PlateManager.ChangePlateDefaults(() => Nest.PlateDefaults.SetFromExisting(PlateView.Plate)));
+            PlateCommands.SetAsNestDefault(Nest, PlateManager, PlateView.Plate, label => BeginChange(label));
 
         public void EditPlate()
         {
@@ -1121,8 +1120,7 @@ namespace OpenNest.Forms
                 UpdatePlateList();
 
                 // An empty plate's new settings become the nest's defaults.
-                if (PlateView.Plate.Parts.Count == 0)
-                    PlateManager.ChangePlateDefaults(() => Nest.PlateDefaults.SetFromExisting(PlateView.Plate));
+                PlateCommands.FollowEditedPlate(Nest, PlateManager, PlateView.Plate);
             }
 
             Nest.UpdateDrawingQuantities();
@@ -1172,14 +1170,7 @@ namespace OpenNest.Forms
             change.Complete();
         }
 
-        public void RemoveCurrentPlate()
-        {
-            using var change = BeginChange("Remove Plate");
-            if (PlateManager.Count >= 2)
-                change.MarkChanged();
-            PlateManager.RemoveCurrent();
-            change.Complete();
-        }
+        public void RemoveCurrentPlate() => PlateCommands.RemoveCurrentPlate(PlateManager, label => BeginChange(label));
 
         public void ClearNest()
         {
@@ -1190,15 +1181,8 @@ namespace OpenNest.Forms
             change.Complete();
         }
 
-        public void RemoveEmptyPlates()
-        {
-            using var change = BeginChange("Remove Empty Plates");
-            // The trailing empty plate comes back as the new-plate sentinel.
-            if (Nest.Plates.Count >= 2 && Nest.Plates.SkipLast(1).Any(plate => plate.Parts.Count == 0))
-                change.MarkChanged();
-            Nest.Plates.RemoveEmptyPlates();
-            change.Complete();
-        }
+        // The trailing empty plate comes back as the new-plate sentinel.
+        public void RemoveEmptyPlates() => PlateCommands.RemoveEmptyPlates(Nest, label => BeginChange(label));
 
         public void AutoSequenceCurrentPlate()
         {

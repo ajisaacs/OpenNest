@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 
 namespace OpenNest.Forms
 {
@@ -119,16 +120,8 @@ namespace OpenNest.Forms
             if (IsInspecting || !PlateManager.CanDuplicatePlate(fromIndex, toIndex))
                 return false;
 
-            using (var change = BeginChange("Duplicate Plate"))
-            {
-                change.MarkChanged();
-                var copy = PlateManager.DuplicatePlate(fromIndex, toIndex);
-                // The copy gets its own parameters, so editing one sheet's leaves the other's alone.
-                if (copy.CuttingParameters != null)
-                    copy.CuttingParameters = IO.CuttingParametersSerializer.FromDto(
-                        IO.CuttingParametersSerializer.ToDto(copy.CuttingParameters));
-                change.Complete();
-            }
+            // The copy gets its own parameters, so editing one sheet's leaves the other's alone.
+            PlateCommands.DuplicatePlate(PlateManager, fromIndex, toIndex, label => BeginChange(label));
 
             FirePlateChanged();
             return true;
@@ -151,12 +144,7 @@ namespace OpenNest.Forms
             if (IsInspecting || !PlateManager.CanMovePlate(fromIndex, toIndex))
                 return false;
 
-            using (var change = BeginChange("Move Plate"))
-            {
-                change.MarkChanged();
-                PlateManager.MovePlate(fromIndex, toIndex);
-                change.Complete();
-            }
+            PlateCommands.MovePlate(PlateManager, fromIndex, toIndex, label => BeginChange(label));
 
             // Navigation and the status bar read the current plate's index.
             FirePlateChanged();
@@ -169,7 +157,7 @@ namespace OpenNest.Forms
                 return;
 
             var from = PlateManager.CurrentIndex;
-            var to = e.KeyCode == Keys.Up ? from - 1 : from + 1;
+            var to = PlateCommands.StepTarget(from, e.KeyCode == Keys.Up);
             MovePlate(from, to);
             e.Handled = true;
             e.SuppressKeyPress = true;
@@ -269,12 +257,11 @@ namespace OpenNest.Forms
             }
 
             var bounds = platesListView.GetItemRectangle(index);
-            var slot = client.Y < bounds.Top + bounds.Height / 2 ? index : index + 1;
-            return System.Math.Min(slot, movable);
+            return PlateListRow.DropSlot(index, client.Y < bounds.Top + bounds.Height / 2, movable);
         }
 
         /// <summary>The index a plate dragged from <paramref name="from"/> lands at when dropped in <paramref name="slot"/>.</summary>
-        internal static int PlateDropTarget(int from, int slot) => slot > from ? slot - 1 : slot;
+        internal static int PlateDropTarget(int from, int slot) => PlateListRow.DropTarget(from, slot);
 
         private void ShowPlateDropIndicator(int slot)
         {

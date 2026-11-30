@@ -26,7 +26,7 @@ namespace OpenNest.Forms
             fileWidth = width;
             fileHeight = height;
             this.units = units;
-            labelMessage.Text = $"\"{fileName}\" does not state its real-world size. What is one of its units?";
+            labelMessage.Text = Desktop.SvgScale.Question(fileName);
             UpdateSize(this, EventArgs.Empty);
         }
 
@@ -82,12 +82,7 @@ namespace OpenNest.Forms
 
         private void UpdateSize(object sender, EventArgs e)
         {
-            var perInch = units == Units.Millimeters ? 25.4 : 1;
-            var scale = perInch / UserUnitsPerInch;
-            var format = units == Units.Millimeters ? "F1" : "F3";
-            var unit = UnitsHelper.GetShortString(units);
-            labelSize.Text =
-                $"Imported size: {(fileWidth * scale).ToString(format)} x {(fileHeight * scale).ToString(format)} {unit}";
+            labelSize.Text = Desktop.SvgScale.ImportedSizeText(fileWidth, fileHeight, UserUnitsPerInch, units);
         }
     }
 }

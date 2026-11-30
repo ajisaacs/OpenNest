@@ -266,8 +266,8 @@ namespace OpenNest.Forms
                 return;
 
             // A plate holds no common-line usage, so the saved defaults keep theirs.
-            MachineSettings.SaveNestDefaults(this, NestDefaults.FromPlate(activeForm.Nest.Units, activeForm.PlateView.Plate,
-                MachineSettings.LoadSavedNestDefaults(out _)), activeForm.Nest.Machine);
+            MachineSettings.SaveNestDefaults(this, Desktop.PlateCommands.NewNestDefaults(activeForm.Nest,
+                activeForm.PlateView.Plate, MachineSettings.LoadSavedNestDefaults(out _)));
         }
 
         private void MachineConfig_Click(object sender, EventArgs e) => ShowMachineConfig(null);

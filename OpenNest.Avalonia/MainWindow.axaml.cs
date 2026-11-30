@@ -118,6 +118,7 @@ namespace OpenNest.Avalonia
                 Command = new Command(() => OnSetRotationIncrement(null, null)),
             });
             AddViewKeyBindings();
+            InitializePlateCommands();
             // Ctrl+Tab before focus navigation takes the Tab key.
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             // .nest files dropped anywhere on the window, the nest view included, open in tabs.
