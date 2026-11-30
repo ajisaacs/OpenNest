@@ -35,6 +35,8 @@
         <MenuItem x:Name="SelectAllMenuItem" Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
       </MenuItem>
       <MenuItem Header="_Nest">
+        <!-- Nest > Edit, Clear Nest and the Tools menu's nest defaults: MainWindow.Nest.cs. -->
+        <MenuItem x:Name="EditNestMenuItem" Header="_Edit" Click="OnEditNest" />
         <!-- Rebuilt each time it opens (MainWindow.StatusBar.cs), as the status bar's machine label lists it. -->
         <MenuItem x:Name="NestMachineMenuItem" Header="_Machine" SubmenuOpened="OnNestMachineMenuOpened">
           <MenuItem Header="(no nest open)" IsEnabled="False" />
@@ -49,6 +51,7 @@
         <Separator />
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
         <MenuItem x:Name="RemoveEmptyPlatesMenuItem" Header="Remove _Empty Plates" Click="OnRemoveEmptyPlates" />
+        <MenuItem x:Name="ClearNestMenuItem" Header="_Clear Nest..." Click="OnClearNest" />
       </MenuItem>
       <MenuItem Header="_Plate">
         <MenuItem x:Name="EditPlateMenuItem" Header="_Edit" Click="OnEditPlate" />
@@ -119,6 +122,9 @@
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Measure Area" Click="OnMeasureArea" />
+        <MenuItem x:Name="NestDefaultsMenuItem" Header="Nest _Defaults..." Click="OnNestDefaults" />
+        <MenuItem x:Name="SaveCurrentPlateAsDefaultsMenuItem" Header="Save Current _Plate as Defaults"
+                  Click="OnSaveCurrentPlateAsDefaults" />
         <MenuItem x:Name="OptionsMenuItem" Header="_Options..." Click="OnOptions" />
         <Separator />
         <MenuItem x:Name="SetOffsetIncrementMenuItem" Header="Set Offset Increment" InputGesture="F5" Click="OnSetOffsetIncrement" />
@@ -171,7 +177,8 @@
                 PointerReleased="OnMachineStatusReleased">
           <TextBlock x:Name="MachineStatusText" />
         </Border>
-        <Border Grid.Column="5" Classes="status">
+        <Border Grid.Column="5" x:Name="MaterialStatus" Classes="status" Cursor="Hand"
+                PointerReleased="OnMaterialStatusReleased">
           <TextBlock x:Name="MaterialStatusText" />
         </Border>
         <Border Grid.Column="6" Classes="status">
