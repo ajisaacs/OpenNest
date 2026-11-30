@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Actions;
+using OpenNest.Desktop.Interaction;
 
 namespace OpenNest.Controls
 {
@@ -54,19 +55,16 @@ namespace OpenNest.Controls
             if (part == null || !view.SelectedParts.Contains(part))
                 return null;
 
-            var selected = view.SelectedParts.Select(p => p.BasePart).ToList();
-            var groups = selected.Select(plate.CommonLineGroupOf).ToList();
-            // Join needs two units to bring together: two loose parts, or a group and anything outside it.
-            var units = groups.Where(g => g != null).Distinct().Count() + groups.Count(g => g == null);
-            var anyGrouped = groups.Any(g => g != null);
+            var (canJoin, canRemove) = PlateArrange.CommonLineCommands(plate,
+                view.SelectedParts.Select(p => p.BasePart).ToList());
 
             menu ??= new ContextMenuStrip();
             while (menu.Items.Count > 0)
                 menu.Items[0].Dispose();
             if (view.JoinCommonLineCommand is { } join)
-                menu.Items.Add("Join Common Line", null, (_, _) => join()).Enabled = units >= 2;
+                menu.Items.Add("Join Common Line", null, (_, _) => join()).Enabled = canJoin;
             if (view.RemoveCommonLineCommand is { } remove)
-                menu.Items.Add("Remove Common Line", null, (_, _) => remove()).Enabled = anyGrouped;
+                menu.Items.Add("Remove Common Line", null, (_, _) => remove()).Enabled = canRemove;
             return menu;
         }
 

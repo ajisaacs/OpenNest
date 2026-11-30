@@ -2,6 +2,7 @@ using System;
 using System.Windows.Forms;
 using OpenNest.Actions;
 using OpenNest.Data;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 
 namespace OpenNest.Forms
@@ -53,9 +54,7 @@ namespace OpenNest.Forms
             // add parts must finish first.
             if (IsExpandSpacingBusy(editForm))
             {
-                ShowExpandSpacingNotice(
-                    "Finish or cancel the current nesting or fill before Expand Spacing."
-                );
+                ShowExpandSpacingNotice(PlateArrange.BusyNotice("Expand Spacing"));
                 return;
             }
 
@@ -70,7 +69,7 @@ namespace OpenNest.Forms
             );
 
             if (!expanded)
-                ShowExpandSpacingNotice("Select at least two parts on the plate to expand.");
+                ShowExpandSpacingNotice(PlateArrange.ExpandNeedsTwoPartsNotice);
         }
 
         private void FixSpacing_Click(object sender, EventArgs e)
@@ -82,7 +81,7 @@ namespace OpenNest.Forms
             // The search reads the plate on a worker, like Expand Spacing.
             if (IsExpandSpacingBusy(editForm))
             {
-                ShowExpandSpacingNotice("Finish or cancel the current nesting or fill before Fix Spacing.", "Fix Spacing");
+                ShowExpandSpacingNotice(PlateArrange.BusyNotice("Fix Spacing"), "Fix Spacing");
                 return;
             }
 
@@ -129,7 +128,7 @@ namespace OpenNest.Forms
             if (activeForm?.PlateView?.Plate == null)
                 return;
             if (!activeForm.PlateView.RemoveSelectedCommonLines())
-                ShowCommonLineNotice("None of the selected parts share a common line.");
+                ShowCommonLineNotice(PlateArrange.NoCommonLineNotice);
         }
 
         private void CutCommonLinesTwice_Click(object sender, EventArgs e)

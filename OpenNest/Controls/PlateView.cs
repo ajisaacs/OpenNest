@@ -985,33 +985,22 @@ namespace OpenNest.Controls
         public CommonLineJoinResult JoinSelectedCommonLine(double kerf)
         {
             var parts = SelectedParts.Select(p => p.BasePart).ToList();
-            // Facing edges up to a few part spacings apart (and at least an inch) are joined.
-            var maxGap = System.Math.Max(1.0, 4 * Plate.PartSpacing);
-            using var change = BeginChange("Join Common Line");
-            var result = CommonLineJoiner.Join(Plate, parts, kerf, maxGap);
+            var result = Desktop.Interaction.PlateArrange.JoinCommonLine(Plate, parts, kerf, label => BeginChange(label));
             if (!result.Succeeded)
                 return result;
-            change.MarkChanged();
             foreach (var layout in this.parts.Where(p => result.Group.Contains(p.BasePart)))
                 layout.IsDirty = true;
             Invalidate();
-            change.Complete();
             return result;
         }
 
         /// <summary>Removes the common-line groups of the selected parts; the parts stay where they are.</summary>
         public bool RemoveSelectedCommonLines()
         {
-            var groups = SelectedParts.Select(p => Plate.CommonLineGroupOf(p.BasePart))
-                .Where(group => group != null).Distinct().ToList();
-            if (groups.Count == 0)
+            if (!Desktop.Interaction.PlateArrange.RemoveCommonLines(Plate, SelectedParts.Select(p => p.BasePart).ToList(),
+                    label => BeginChange(label)))
                 return false;
-            using var change = BeginChange("Remove Common Line");
-            change.MarkChanged();
-            foreach (var group in groups)
-                Plate.CommonLines.Remove(group);
             Invalidate();
-            change.Complete();
             return true;
         }
 
@@ -1021,13 +1010,9 @@ namespace OpenNest.Controls
         /// </summary>
         public bool SetCutCommonLinesTwice(bool twice)
         {
-            if (Plate == null || Plate.CutCommonLinesTwice == twice)
+            if (!Desktop.Interaction.PlateArrange.SetCutCommonLinesTwice(Plate, twice, label => BeginChange(label)))
                 return false;
-            using var change = BeginChange(twice ? "Cut Common Lines Twice" : "Cut Common Lines Once");
-            change.MarkChanged();
-            Plate.CutCommonLinesTwice = twice;
             Invalidate();
-            change.Complete();
             return true;
         }
 

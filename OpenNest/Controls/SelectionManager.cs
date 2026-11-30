@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using OpenNest.CNC;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Interaction;
 using OpenNest.Engine.Fill;
 using OpenNest.Geometry;
 
@@ -170,56 +171,12 @@ namespace OpenNest.Controls
             if (selectedParts.Count == 0)
                 return;
 
-            using var change = view.BeginChange("Align");
-            change.MarkChanged();
-            switch (alignType)
-            {
-                case AlignType.Bottom:
-                    Align.Bottom(
-                        fixedPart.BasePart,
-                        selectedParts.Select(p => p.BasePart).ToList()
-                    );
-                    break;
-                case AlignType.Horizontally:
-                    Align.Horizontally(
-                        fixedPart.BasePart,
-                        selectedParts.Select(p => p.BasePart).ToList()
-                    );
-                    break;
-                case AlignType.Left:
-                    Align.Left(fixedPart.BasePart, selectedParts.Select(p => p.BasePart).ToList());
-                    break;
-                case AlignType.Right:
-                    Align.Right(fixedPart.BasePart, selectedParts.Select(p => p.BasePart).ToList());
-                    break;
-                case AlignType.Top:
-                    Align.Top(fixedPart.BasePart, selectedParts.Select(p => p.BasePart).ToList());
-                    break;
-                case AlignType.Vertically:
-                    Align.Vertically(
-                        fixedPart.BasePart,
-                        selectedParts.Select(p => p.BasePart).ToList()
-                    );
-                    break;
-                case AlignType.EvenlySpaceHorizontally:
-                    Align.EvenlyDistributeHorizontally(
-                        selectedParts.Select(p => p.BasePart).ToList()
-                    );
-                    break;
-                case AlignType.EvenlySpaceVertically:
-                    Align.EvenlyDistributeVertically(
-                        selectedParts.Select(p => p.BasePart).ToList()
-                    );
-                    break;
-                default:
-                    // An unknown alignment moves nothing; completing records nothing either.
-                    change.Complete();
-                    return;
-            }
+            var parts = selectedParts.Select(p => p.BasePart).ToList();
+            if (!PlateArrange.Align(parts, fixedPart.BasePart, alignType, label => view.BeginChange(label)))
+                return;
 
             selectedParts.ForEach(p => p.IsDirty = true);
             view.Invalidate();
-            change.Complete();
         }
 
         /// <summary>
@@ -277,41 +234,18 @@ namespace OpenNest.Controls
             Func<Func<CancellationToken, Expander.Result>, Expander.Result> run = null
         )
         {
-            var movingParts = selectedParts.Select(p => p.BasePart).ToList();
-
-            if (movingParts.Count < 2)
+            var outcome = PlateArrange.ExpandSpacingAsync(view.Plate, selectedParts.Select(p => p.BasePart).ToList(),
+                view.CutOffSettings, label => view.BeginChange(label), PlateArrange.Synchronous(run))
+                .GetAwaiter().GetResult();
+            if (outcome == null)
                 return false;
 
-            var plate = view.Plate;
-            Expander.Result Work(CancellationToken token) =>
-                Expander.Expand(movingParts, plate, null, token);
-
-            using var change = view.BeginChange("Expand Spacing");
-            var result = run != null ? run(Work) : Work(CancellationToken.None);
-
-            if (result.Canceled)
+            if (outcome.MovedParts.Count > 0)
             {
-                view.Status = "Expand Spacing canceled - no parts were moved";
-                change.Complete();
-                return true;
+                selectedParts.ForEach(p => p.IsDirty = true);
+                view.Invalidate();
             }
-
-            change.MarkChanged();
-            selectedParts.ForEach(p => p.IsDirty = true);
-
-            if (view.Plate.CutOffs.Count > 0)
-                view.Plate.RegenerateCutOffs(view.CutOffSettings);
-
-            view.Invalidate();
-
-            view.Status = result.KeptPattern
-                ? (result.PatternMoved
-                    ? $"Spread the repeating pattern - smallest gap {result.AchievedSpacing:0.###}"
-                    : $"The repeating pattern has no room to spread - smallest gap {result.AchievedSpacing:0.###}")
-                : $"Expanded spacing to {result.AchievedSpacing:0.###}"
-                    + (result.Violations.Count > 0 ? $" - {result.Violations.Count} blocked pairs" : "");
-
-            change.Complete();
+            view.Status = outcome.Status;
             return true;
         }
 
@@ -325,42 +259,21 @@ namespace OpenNest.Controls
             Func<Func<CancellationToken, SpacingFixer.Result>, SpacingFixer.Result> run = null
         )
         {
-            var plate = view.Plate;
-            var scope = selectedParts.Select(p => p.BasePart).ToList();
-            SpacingFixer.Result Work(CancellationToken token) => SpacingFixer.Fix(plate, scope, token);
-
-            using var change = view.BeginChange("Fix Spacing");
-            var result = run != null ? run(Work) : Work(CancellationToken.None);
-            var where = scope.Count > 0 ? " among the selected parts" : "";
-
-            if (result.Canceled)
-                view.Status = "Fix Spacing canceled - no parts were moved";
-            else if (result.FlaggedPairs == 0)
-                view.Status = $"No overlapping or too-close parts{where} to fix";
-            else if (result.MovedParts.Count == 0)
-                view.Status = $"Fix Spacing found no room to clear the {Pairs(result.FlaggedPairs)}{where}";
-            else
+            var outcome = PlateArrange.FixSpacingAsync(view.Plate, selectedParts.Select(p => p.BasePart).ToList(),
+                view.CutOffSettings, label => view.BeginChange(label), PlateArrange.Synchronous(run))
+                .GetAwaiter().GetResult();
+            if (outcome == null)
+                return null;
+            if (outcome.MovedParts.Count > 0)
             {
-                change.MarkChanged();
+                var moved = new HashSet<Part>(outcome.MovedParts);
                 foreach (var part in view.LayoutParts)
-                    if (result.MovedParts.Contains(part.BasePart))
+                    if (moved.Contains(part.BasePart))
                         part.IsDirty = true;
-                if (plate.CutOffs.Count > 0)
-                    plate.RegenerateCutOffs(view.CutOffSettings);
                 view.Invalidate();
-                var fixedPairs = result.FlaggedPairs - result.RemainingPairs;
-                view.Status = $"Fixed {fixedPairs} of {Pairs(result.FlaggedPairs)} - moved {result.MovedParts.Count} "
-                    + $"part{(result.MovedParts.Count == 1 ? "" : "s")}, largest move {result.LargestMove:0.####}"
-                    + (result.TurnedParts.Count > 0
-                        ? $", {result.TurnedParts.Count} tilted up to {OpenNest.Math.Angle.ToDegrees(result.LargestTurn):0.##} deg"
-                        : "")
-                    + (result.RemainingPairs > 0 ? $" - {Pairs(result.RemainingPairs)} left" : "");
             }
-
-            change.Complete();
-            return result;
-
-            static string Pairs(int count) => $"{count} flagged pair{(count == 1 ? "" : "s")}";
+            view.Status = outcome.Status;
+            return outcome.Result;
         }
 
         public LayoutPart GetPartAtControlPoint(Point pt)
