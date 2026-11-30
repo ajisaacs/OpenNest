@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.Diagnostics;
@@ -31,7 +32,10 @@ public class DisplayPerimeterPostTests
                 poly.Layer + ":" + string.Join(";", poly.Points.Select(v => FormattableString.Invariant($"{v.X:R},{v.Y:R}")))));
         using var stream = new MemoryStream();
         Post(post).Post(nest, stream);
-        return Encoding.UTF8.GetString(stream.ToArray());
+        // Posts stamp the wall clock (Cincinnati to the second, CI Fiber to the minute), so two
+        // posts of the same nest can straddle a boundary.
+        return Regex.Replace(Encoding.UTF8.GetString(stream.ToArray()),
+            @"(\d{2}-\d{2}-\d{4}|[A-Z][a-z]+ \d{1,2}, \d{4}) +\d{2}:\d{2}(:\d{2})? [AP]M", "<posted-at>");
     }
 
     private static (Nest Nest, Part Part) DoorNest()
