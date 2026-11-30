@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenNest.CommonLines;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Geometry;
 
 namespace OpenNest.Forms
@@ -29,7 +30,7 @@ namespace OpenNest.Forms
             InitializeComponent();
 
             savedMachineId = defaults.MachineId;
-            var sorted = machines.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var sorted = NestDefaultsChoices.SortedMachines(machines);
             foreach (var machine in sorted)
                 machineCombo.Items.Add(new MachineChoice(machine));
             var selected = MachineSettings.DefaultMachine(defaults, sorted);
@@ -55,18 +56,8 @@ namespace OpenNest.Forms
         /// <summary>The common-line usage new nests start with.</summary>
         public CommonLineUsage CommonLineUsage
         {
-            get => commonLineCombo.SelectedIndex switch
-            {
-                1 => CommonLineUsage.WhenItAddsParts,
-                2 => CommonLineUsage.Whenever,
-                _ => CommonLineUsage.Off,
-            };
-            set => commonLineCombo.SelectedIndex = value switch
-            {
-                CommonLineUsage.WhenItAddsParts => 1,
-                CommonLineUsage.Whenever => 2,
-                _ => 0,
-            };
+            get => NestDefaultsChoices.CommonLineAt(commonLineCombo.SelectedIndex);
+            set => commonLineCombo.SelectedIndex = NestDefaultsChoices.CommonLineIndex(value);
         }
 
         public NestDefaults GetDefaults() => ReadValues(Units);
@@ -86,7 +77,7 @@ namespace OpenNest.Forms
                     (double)edgeTopBox.Value
                 ),
                 // With no machines on file there is nothing to choose, so keep the saved choice.
-                MachineId = (machineCombo.SelectedItem as MachineChoice)?.Machine.Id ?? savedMachineId,
+                MachineId = NestDefaultsChoices.MachineIdToSave((machineCombo.SelectedItem as MachineChoice)?.Machine, savedMachineId),
                 CommonLineUsage = CommonLineUsage,
             };
         }
@@ -118,18 +109,7 @@ namespace OpenNest.Forms
             shownUnits = Units;
         }
 
-        private static decimal Clamp(NumericUpDown box, double value)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value))
-                return box.Minimum;
-
-            if (value < (double)box.Minimum)
-                return box.Minimum;
-
-            if (value > (double)box.Maximum)
-                return box.Maximum;
-
-            return (decimal)value;
-        }
+        private static decimal Clamp(NumericUpDown box, double value) =>
+            (decimal)NestDefaultsChoices.Clamp(value, (double)box.Minimum, (double)box.Maximum);
     }
 }
