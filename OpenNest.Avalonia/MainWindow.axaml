@@ -35,6 +35,13 @@
         <MenuItem x:Name="SelectAllMenuItem" Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
       </MenuItem>
       <MenuItem Header="_Nest">
+        <MenuItem Header="_First Plate" Click="OnFirstPlate" />
+        <MenuItem Header="_Last Plate" Click="OnLastPlate" />
+        <Separator />
+        <!-- Page Down and Page Up also step plates, as the nest header's buttons say. -->
+        <MenuItem Header="_Next Plate" InputGesture="Ctrl+Right" Click="OnNextPlate" />
+        <MenuItem Header="_Previous Plate" InputGesture="Ctrl+Left" Click="OnPreviousPlate" />
+        <Separator />
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
       </MenuItem>
       <MenuItem Header="_Plate">
@@ -54,14 +61,20 @@
         <MenuItem x:Name="DrawSupportMenuItem" Header="Draw _Support" ToggleType="CheckBox"
                   Click="OnToggleDrawSupport" />
         <Separator />
-        <MenuItem Header="Zoom to _Fit" InputGesture="F" Click="OnFit" />
-        <MenuItem Header="_Previous Plate" InputGesture="PageUp" Click="OnPreviousPlate" />
-        <MenuItem Header="_Next Plate" InputGesture="PageDown" Click="OnNextPlate" />
+        <MenuItem Header="_Zoom To">
+          <MenuItem Header="_Area" Click="OnZoomToArea" />
+          <MenuItem Header="_Fit" InputGesture="F" Click="OnFit" />
+          <MenuItem Header="_Plate" Click="OnZoomToPlate" />
+          <MenuItem Header="_Selected" Click="OnZoomToSelected" />
+        </MenuItem>
+        <MenuItem Header="Zoom _In" InputGesture="Ctrl+OemPlus" Click="OnZoomIn" />
+        <MenuItem Header="Zoom _Out" InputGesture="Ctrl+OemMinus" Click="OnZoomOut" />
         <Separator />
         <MenuItem Header="Next N_est" InputGesture="Ctrl+Tab" Click="OnNextNest" />
         <MenuItem Header="Previous Ne_st" InputGesture="Ctrl+Shift+Tab" Click="OnPreviousNest" />
       </MenuItem>
       <MenuItem Header="_Tools">
+        <MenuItem Header="_Measure Area" Click="OnMeasureArea" />
         <MenuItem x:Name="OptionsMenuItem" Header="_Options..." Click="OnOptions" />
         <Separator />
         <MenuItem x:Name="SetOffsetIncrementMenuItem" Header="Set Offset Increment" InputGesture="F5" Click="OnSetOffsetIncrement" />

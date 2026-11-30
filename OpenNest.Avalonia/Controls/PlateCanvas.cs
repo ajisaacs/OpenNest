@@ -31,7 +31,7 @@ namespace OpenNest.Avalonia.Controls
     /// highlights the part under the cursor. Left and right clicks go to the active plate tool
     /// (<see cref="Tools"/>, Select by default); Escape steps out of it.
     /// </summary>
-    public sealed class PlateCanvas : Control, IPlateToolHost
+    public sealed partial class PlateCanvas : Control, IPlateToolHost
     {
         // Paths are built once per part pose and only read afterwards, so the render thread may draw
         // them while the UI thread builds others.
@@ -63,6 +63,7 @@ namespace OpenNest.Avalonia.Controls
                 var changed = !ReferenceEquals(plate, value);
                 plate = value;
                 HoveredPart = null;
+                ClearHoverTip();
                 if (changed)
                 {
                     selection.Plate = value;
@@ -172,6 +173,7 @@ namespace OpenNest.Avalonia.Controls
             Focusable = true;
             hitTester = new PlateHitTester(part => PathsFor(part).Geometry);
             tools = new PlateToolManager(this);
+            InitializeHoverTip();
             // While the place tool is active, edits move its copies.
             Edits = new PlateEdits(this) { Tools = tools };
             selection.Changed += (_, _) =>
@@ -371,6 +373,7 @@ namespace OpenNest.Avalonia.Controls
             BuildCommonLines(scene);
             if (options.DrawSupport)
                 BuildSupport(scene);
+            BuildToolOverlays(scene);
         }
 
         // A selected cut-off is drawn solid blue in place of its dashes, as in WinForms.
@@ -461,7 +464,8 @@ namespace OpenNest.Avalonia.Controls
                 return;
             }
             var at = e.GetPosition(this);
-            view.ZoomAt(new ScreenPoint(at.X, at.Y), System.Math.Pow(1.2, e.Delta.Y));
+            // The WinForms step per wheel notch.
+            view.ZoomAt(new ScreenPoint(at.X, at.Y), System.Math.Pow(ViewTransform.ZoomInFactor, e.Delta.Y));
             InvalidateVisual();
             ViewChanged?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
@@ -505,6 +509,8 @@ namespace OpenNest.Avalonia.Controls
             CursorWorld = ToWorld(at);
             if (panStart is { } start)
             {
+                // As WinForms: moving with a button held hides the hover highlight and tip.
+                ClearHover();
                 view.Pan(at.X - start.X, at.Y - start.Y);
                 panStart = at;
                 InvalidateVisual();
@@ -523,6 +529,7 @@ namespace OpenNest.Avalonia.Controls
                     HoveredPart = hovered;
                     InvalidateVisual();
                 }
+                UpdateHoverTip(at, button);
             }
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -585,10 +592,10 @@ namespace OpenNest.Avalonia.Controls
 
         private void ClearHover()
         {
-            if (HoveredPart == null)
-                return;
+            var shown = ClearHoverTip() | HoveredPart != null;
             HoveredPart = null;
-            InvalidateVisual();
+            if (shown)
+                InvalidateVisual();
         }
 
         private ToolPointer ToolPointerAt(Point at, ToolButton button, KeyModifiers keys) =>
@@ -670,7 +677,7 @@ namespace OpenNest.Avalonia.Controls
             Vector? Tab);
 
         /// <summary>Everything one frame draws, built on the UI thread and only read on the render thread.</summary>
-        private sealed class Scene
+        private sealed partial class Scene
         {
             public Rect Bounds;
             public SkiaSchemePalette Palette;
@@ -738,7 +745,7 @@ namespace OpenNest.Avalonia.Controls
         /// Paints a scene in the WinForms view's order and pen sizes: widths and dashes are screen
         /// pixels, so parts drawn in world units scale them by the zoom.
         /// </summary>
-        private sealed class PlatePainter
+        private sealed partial class PlatePainter
         {
             private static readonly SKColor LeadColor = new(255, 69, 0); // OrangeRed
             private static readonly SKColor DisplayColor = new(70, 110, 140);
@@ -841,6 +848,7 @@ namespace OpenNest.Avalonia.Controls
                 DrawCommonLines();
                 DrawSupport();
                 DrawSelectionWindow();
+                DrawToolOverlays();
             }
 
             private void DrawSheet()
