@@ -119,7 +119,7 @@ Default compares the built-in Irregular, Rectangles, Circles and Raster engines 
 2. Open the SVG in the CAD Converter. The file states its size in millimeters, so there is no scale prompt.
 3. Click **Separate** to split the sheet into one drawing per piece (named from the design's labels where it has them), then delete the 100 mm burn-test strip.
 
-A burn above 0 enlarges every part and leaves loops at inside corners; import drops the loops and warns.
+A burn above 0 enlarges every part, leaves loops at inside corners and stops some outlines just short of closing; import drops the loops, closes those outlines and warns.
 
 ## Keyboard Shortcuts
 

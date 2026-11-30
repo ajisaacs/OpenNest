@@ -152,6 +152,34 @@ namespace OpenNest.Tests.IO
         }
 
         [Fact]
+        public void ClosesAnOutlineThatStopsJustShortOfItsStart()
+        {
+            // Boxes.py with burn 0.1 leaves out the last corner: the outline ends 0.14 mm short.
+            var mm = "width='100mm' height='100mm' viewBox='0 0 100 100'";
+            var result = Import(
+                Svg("<path d='M0.1 0H10V10H0V0.1'/><path d='M4 4H6V6H4Z'/>", mm),
+                new CadImportOptions { DrawingUnits = Units.Millimeters });
+
+            Assert.All(ShapeBuilder.GetShapes(result.Entities), s => Assert.True(s.IsClosed()));
+            Assert.Equal(1, PartBodies.Find(result.Entities).Count);
+            Assert.Contains(result.Warnings, w => w.StartsWith("Closed 1 outline"));
+        }
+
+        [Theory]
+        // A gap wider than 0.5 mm is drawn that way on purpose.
+        [InlineData("M1 0H10V10H0V1")]
+        // Too few segments to be an outline.
+        [InlineData("M0 0H10V0.1")]
+        public void LeavesOtherOpenPathsOpen(string path)
+        {
+            var mm = "width='100mm' height='100mm' viewBox='0 0 100 100'";
+            var result = Import(Svg($"<path d='{path}'/>", mm), new CadImportOptions { DrawingUnits = Units.Millimeters });
+
+            Assert.False(Assert.Single(ShapeBuilder.GetShapes(result.Entities)).IsClosed());
+            Assert.Empty(result.Warnings);
+        }
+
+        [Fact]
         public void ConvertsToMillimeterDrawings()
         {
             var result = Import(Svg(SquarePath), new CadImportOptions { DrawingUnits = Units.Millimeters });
