@@ -167,7 +167,8 @@ namespace OpenNest.Avalonia
             }
             catch (Exception ex)
             {
-                // The open step rolls back whatever the failed run changed.
+                // The searches move the live parts only as their last step, so a failed run leaves
+                // them as they were and its unmarked step records nothing.
                 ShowNotice($"{title} failed: {ex.Message}");
             }
             finally

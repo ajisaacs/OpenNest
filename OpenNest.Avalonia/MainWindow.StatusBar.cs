@@ -35,8 +35,9 @@ namespace OpenNest.Avalonia
         private readonly ConditionalWeakTable<PlateCanvas, StrongBox<Vector>> locations = new();
         private bool locationFollowsMouse = true;
         private bool loadingEngines;
-        // Utilization changes only when parts are added or removed: computed once per plate and count.
-        private (Plate Plate, int Parts, string Text) utilization;
+        // Utilization changes only when parts are added or removed or the plate's area changes
+        // (Resize to Fit, Edit Plate): computed once per plate, count and area.
+        private (Plate Plate, int Parts, double Area, string Text) utilization;
 
         private void InitializeStatusBar()
         {
@@ -182,8 +183,10 @@ namespace OpenNest.Avalonia
         {
             if (plate == null)
                 return "";
-            if (!ReferenceEquals(utilization.Plate, plate) || utilization.Parts != plate.Parts.Count)
-                utilization = (plate, plate.Parts.Count, MainStatusText.Utilization(plate.Utilization()));
+            var area = plate.Area();
+            if (!ReferenceEquals(utilization.Plate, plate) || utilization.Parts != plate.Parts.Count
+                || utilization.Area != area)
+                utilization = (plate, plate.Parts.Count, area, MainStatusText.Utilization(plate.Utilization()));
             return utilization.Text;
         }
 
