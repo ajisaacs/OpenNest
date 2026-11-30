@@ -35,6 +35,10 @@
         <MenuItem x:Name="SelectAllMenuItem" Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
       </MenuItem>
       <MenuItem Header="_Nest">
+        <!-- Rebuilt each time it opens (MainWindow.StatusBar.cs), as the status bar's machine label lists it. -->
+        <MenuItem x:Name="NestMachineMenuItem" Header="_Machine" SubmenuOpened="OnNestMachineMenuOpened">
+          <MenuItem Header="(no nest open)" IsEnabled="False" />
+        </MenuItem>
         <MenuItem x:Name="AutoNestMenuItem" Header="_Auto Nest" Click="OnAutoNest" />
       </MenuItem>
       <MenuItem Header="_Plate">
@@ -78,12 +82,52 @@
         <Button Content="Fit" Click="OnFit" />
         <Button Content="Previous" Click="OnPreviousPlate" />
         <Button Content="Next" Click="OnNextPlate" />
+        <TextBlock Text="Engine:" VerticalAlignment="Center" Margin="8,0,0,0" />
+        <!-- Items, templates and the saved selection are set in MainWindow.StatusBar.cs. -->
+        <ComboBox x:Name="EngineComboBox" Width="150" VerticalAlignment="Center"
+                  SelectionChanged="OnEngineSelectionChanged" />
         <Button x:Name="AutoNestButton" Content="Auto Nest" Click="OnAutoNest" />
       </StackPanel>
     </Border>
 
-    <Border DockPanel.Dock="Bottom" Padding="6,3" Background="#F0F0F0">
-      <TextBlock x:Name="Status" Text="Create a new nest or open a .nest file to begin." />
+    <!-- As the WinForms status strip: message, location (click: follow the mouse or only clicks)
+         and selection, then machine (click or right-click: assign one), material, utilization
+         and the version. Texts and handlers are in MainWindow.StatusBar.cs. -->
+    <Border DockPanel.Dock="Bottom" Padding="2,1" Background="#F0F0F0">
+      <Border.Styles>
+        <Style Selector="Border.status">
+          <Setter Property="Padding" Value="6,2" />
+          <Setter Property="BorderBrush" Value="#C8C8C8" />
+          <Setter Property="BorderThickness" Value="1,0,0,0" />
+          <Setter Property="Background" Value="Transparent" />
+        </Style>
+      </Border.Styles>
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+        <Border Grid.Column="0" Padding="6,2">
+          <TextBlock x:Name="Status" Text="Create a new nest or open a .nest file to begin."
+                     MaxWidth="640" TextTrimming="CharacterEllipsis" />
+        </Border>
+        <Border Grid.Column="1" Classes="status" Cursor="Hand"
+                PointerReleased="OnLocationStatusReleased">
+          <TextBlock x:Name="LocationStatusText" />
+        </Border>
+        <Border Grid.Column="2" Classes="status">
+          <TextBlock x:Name="SelectionStatusText" />
+        </Border>
+        <Border Grid.Column="4" x:Name="MachineStatus" Classes="status" Cursor="Hand"
+                PointerReleased="OnMachineStatusReleased">
+          <TextBlock x:Name="MachineStatusText" />
+        </Border>
+        <Border Grid.Column="5" Classes="status">
+          <TextBlock x:Name="MaterialStatusText" />
+        </Border>
+        <Border Grid.Column="6" Classes="status">
+          <TextBlock x:Name="UtilizationStatusText" />
+        </Border>
+        <Border Grid.Column="7" Classes="status">
+          <TextBlock x:Name="VersionStatusText" Foreground="#6D6D6D" />
+        </Border>
+      </Grid>
     </Border>
 
     <!-- One tab per open nest, along the bottom of the window. -->

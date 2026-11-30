@@ -97,6 +97,23 @@ namespace OpenNest.Avalonia
             return notices.Count == 0 ? null : string.Join("   ", notices);
         });
 
+        /// <summary>
+        /// Reads the machines again off the UI thread, as the WinForms machine lists read them
+        /// each time they open; a failed read keeps the last list. Returns the list.
+        /// </summary>
+        public static Task<IReadOnlyList<MachineConfig>> RefreshMachinesAsync() => Task.Run(() =>
+        {
+            try
+            {
+                MachineConfigs = Machines.LoadMachines();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The list read at startup (or last time) stays.
+            }
+            return MachineConfigs;
+        });
+
         private static string OneLine(string text) =>
             string.Join(" ", text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
