@@ -16,9 +16,8 @@ namespace OpenNest
                 Properties.Settings.Default.CutOffHeadLockOvercutInches)
                 .ApplyTo(settings, units);
 
-        internal static void Save(bool lockHeadHeight, double overcut, Units units)
+        internal static void Save(SavedCutOffHeadLock saved)
         {
-            var saved = SavedCutOffHeadLock.From(lockHeadHeight, overcut, units);
             Properties.Settings.Default.CutOffLockHeadHeight = saved.LockHeadHeight;
             Properties.Settings.Default.CutOffHeadLockOvercutInches = saved.OvercutInches;
             Properties.Settings.Default.Save();

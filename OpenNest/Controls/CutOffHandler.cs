@@ -1,11 +1,6 @@
-using System.Collections.Generic;
-using System.Linq;
-using OpenNest.CNC;
 using OpenNest.CutOffs;
 using OpenNest.Desktop.Interaction;
-using OpenNest.Engine.Sequencing;
 using OpenNest.Geometry;
-using OpenNest.Undo;
 
 namespace OpenNest.Controls
 {
@@ -13,14 +8,9 @@ namespace OpenNest.Controls
     {
         private readonly PlateView view;
         private readonly PlateHitTester hitTester = new();
-        private Dictionary<Part, Geometry.Entity> dragPerimeterCache;
 
         // Open from the press on a cut-off to the release: a drag undoes as one move.
-        private ChangeScope drag;
-
-        // The lines that meet the dragged cut-off and follow it.
-        private CutOffJoints joints;
-        private bool moved;
+        private CutOffDrag drag;
 
         public CutOffHandler(PlateView view)
         {
@@ -38,30 +28,17 @@ namespace OpenNest.Controls
             if (hitCutOff == null)
                 return null;
 
+            drag = CutOffDrag.Start(view.Plate, hitCutOff, view.CutOffSettings, label => view.BeginChange(label));
             IsDragging = true;
-            dragPerimeterCache = Plate.BuildPerimeterCache(view.Plate);
-            joints = CutOffTrim.Joints(view.Plate, hitCutOff, view.CutOffSettings);
-            moved = false;
-            drag = view.BeginChange("Move Cut-Off");
             return hitCutOff;
         }
 
         public void UpdateDrag(Vector currentPoint, CutOff cutOff)
         {
-            if (!IsDragging || cutOff == null)
+            if (!IsDragging || cutOff == null || !ReferenceEquals(cutOff, drag?.CutOff))
                 return;
 
-            drag?.MarkChanged();
-            if (cutOff.Axis == CutOffAxis.Vertical)
-                cutOff.Position = new Vector(currentPoint.X, cutOff.Position.Y);
-            else
-                cutOff.Position = new Vector(cutOff.Position.X, currentPoint.Y);
-
-            cutOff.Regenerate(view.Plate, view.CutOffSettings, dragPerimeterCache);
-            moved = true;
-            joints?.MoveTo(cutOff.Axis == CutOffAxis.Vertical ? cutOff.Position.X : cutOff.Position.Y);
-            foreach (var line in joints?.Lines ?? new List<CutOff>())
-                line.Regenerate(view.Plate, view.CutOffSettings, dragPerimeterCache);
+            drag.MoveTo(currentPoint);
             view.Invalidate();
         }
 
@@ -71,17 +48,16 @@ namespace OpenNest.Controls
                 return;
 
             IsDragging = false;
-            dragPerimeterCache = null;
-            view.Plate.RegenerateCutOffs(view.CutOffSettings);
-            if (moved && joints != null)
-                PlateSequencing.PlaceCutOffs(view.Plate, joints.Lines);
-            joints = null;
-            view.Invalidate();
-
-            var scope = drag;
+            var ending = drag;
             drag = null;
-            scope?.Complete();
-            scope?.Dispose();
+            try
+            {
+                ending?.End();
+            }
+            finally
+            {
+                view.Invalidate();
+            }
         }
 
         /// <summary>
@@ -91,16 +67,9 @@ namespace OpenNest.Controls
         /// </summary>
         public bool Apply(CutOffEdit edit, string label)
         {
-            if (edit == null || !edit.Succeeded)
+            if (!CutOffEdits.Apply(view.Plate, edit, label, view.CutOffSettings, l => view.BeginChange(l)))
                 return false;
-
-            using var change = view.BeginChange(label);
-            change.MarkChanged();
-            edit.Apply();
-            view.Plate.RegenerateCutOffs(view.CutOffSettings);
-            PlateSequencing.PlaceCutOffs(view.Plate, edit.Changes.Select(c => c.CutOff));
             view.Invalidate();
-            change.Complete();
             return true;
         }
 
