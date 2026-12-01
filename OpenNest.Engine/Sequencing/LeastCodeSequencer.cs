@@ -74,9 +74,9 @@ namespace OpenNest.Engine.Sequencing
                 {
                     for (var j = i + 1; j < n; j++)
                     {
-                        var before = RouteDistance(ordered, exit, i, j);
+                        var before = RouteDistance(ordered, exit);
                         Reverse(ordered, i, j);
-                        var after = RouteDistance(ordered, exit, i, j);
+                        var after = RouteDistance(ordered, exit);
 
                         if (after < before - Tolerance.Epsilon)
                         {
@@ -97,14 +97,10 @@ namespace OpenNest.Engine.Sequencing
 
         /// <summary>
         /// Computes the total distance of the route starting from exit through all parts.
-        /// Only the segment around the reversed segment [i..j] needs to be checked,
-        /// but here we compute the full route cost for correctness.
         /// </summary>
         private static double RouteDistance(
             List<Part> ordered,
-            OpenNest.Geometry.Vector exit,
-            int i,
-            int j
+            OpenNest.Geometry.Vector exit
         )
         {
             // Full route distance: exit -> ordered[0] -> ... -> ordered[n-1]

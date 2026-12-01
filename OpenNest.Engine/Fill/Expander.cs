@@ -1619,8 +1619,6 @@ namespace OpenNest.Engine.Fill
                 clone.Offset(offset);
                 return clone;
             }
-
-            private static bool BoxOverlap(Box a, Box b, double slack) => Clearance.BoxesWithin(a, b, slack);
         }
     }
 }

@@ -83,7 +83,7 @@ namespace OpenNest.Engine.BestFit
         private List<BestFitResult> Evaluate(Drawing drawing, double spacing, double stepSize)
         {
             PerfCounters.CountFindBestFits();
-            var strategies = BuildStrategies(drawing, spacing);
+            var strategies = BuildStrategies(drawing);
 
             // Slots in strategy (angle) order, so candidates keep generation order however the
             // workers finish: the stable area sort then breaks ties the same way on every run.
@@ -127,7 +127,7 @@ namespace OpenNest.Engine.BestFit
                 .ToList();
         }
 
-        private List<IBestFitStrategy> BuildStrategies(Drawing drawing, double spacing)
+        private List<IBestFitStrategy> BuildStrategies(Drawing drawing)
         {
             var angles = GetRotationAngles(drawing);
             var strategies = new List<IBestFitStrategy>();

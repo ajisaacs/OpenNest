@@ -1366,7 +1366,6 @@ internal static class JointCuttingPlanSearch
         private IReadOnlyList<ContourChoice> AutomaticEntries(Node node, int[] sequence,
             FixedProgramPlacement source, int contour)
         {
-            var prepared = source.Prepared!;
             var arrival = node.RoutePosition - source.Location;
             // One global->local conversion of target and arrival; geometry is already rotated.
             Vector? local = LookAheadCenter(node, sequence, source) is { } target
