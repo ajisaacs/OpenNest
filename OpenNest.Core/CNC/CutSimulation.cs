@@ -129,6 +129,33 @@ namespace OpenNest.CNC
             return Length > 0 ? new Vector((End.X - Start.X) / Length, (End.Y - Start.Y) / Length) : Vector.Zero;
         }
 
+        /// <summary>The fraction (0..1) of this step at which the tool passes nearest <paramref name="point"/>.</summary>
+        internal double FractionNearest(Vector point)
+        {
+            if (Kind == CutSimulationStepKind.Pierce || Length <= 0)
+                return 0;
+
+            if (IsArc)
+            {
+                var span = System.Math.Abs(Sweep);
+                if (point.DistanceTo(Center) > Tolerance.Epsilon)
+                {
+                    var angle = Center.AngleTo(point);
+                    var along = Sweep > 0
+                        ? Angle.NormalizeRad(angle - StartAngle)
+                        : Angle.NormalizeRad(StartAngle - angle);
+                    if (along <= span)
+                        return along / span;
+                }
+                return point.DistanceTo(Start) <= point.DistanceTo(End) ? 0 : 1;
+            }
+
+            var dx = End.X - Start.X;
+            var dy = End.Y - Start.Y;
+            var t = ((point.X - Start.X) * dx + (point.Y - Start.Y) * dy) / (dx * dx + dy * dy);
+            return System.Math.Clamp(t, 0, 1);
+        }
+
         /// <summary>The tool position after <paramref name="fraction"/> (0..1) of this step.</summary>
         public Vector PointAt(double fraction)
         {
@@ -306,6 +333,54 @@ namespace OpenNest.CNC
                     hi = mid;
             }
             return step.StartTime + TimeSpan.FromTicks(lo);
+        }
+
+        /// <summary>
+        /// When the tool passes nearest <paramref name="point"/>, or null when no move comes within
+        /// <paramref name="tolerance"/>. Cuts, scribes and pierces win over travel, so a rapid
+        /// crossing a cut never takes the click. Among passes about as near as the nearest (common
+        /// lines, overcuts, a lead-out over its lead-in), the one closest to <paramref name="current"/>
+        /// wins.
+        /// </summary>
+        public TimeSpan? TimeNearest(Vector point, double tolerance, TimeSpan current)
+        {
+            var hit = Nearest(point, tolerance, current, travel: false)
+                ?? Nearest(point, tolerance, current, travel: true);
+            return hit is { } h ? TimeAt(h.Index, h.Fraction) : null;
+        }
+
+        private (int Index, double Fraction)? Nearest(Vector point, double tolerance, TimeSpan current, bool travel)
+        {
+            var hits = new List<(int Index, double Fraction, double Distance)>();
+            var best = double.MaxValue;
+            for (var i = 0; i < steps.Count; i++)
+            {
+                if ((steps[i].Kind == CutSimulationStepKind.Rapid) != travel)
+                    continue;
+                var fraction = steps[i].FractionNearest(point);
+                var distance = steps[i].PointAt(fraction).DistanceTo(point);
+                if (distance > tolerance)
+                    continue;
+                hits.Add((i, fraction, distance));
+                best = System.Math.Min(best, distance);
+            }
+
+            // Passes this close are indistinguishable on screen; take the one nearest the playhead.
+            var band = best + tolerance / 2;
+            (int Index, double Fraction)? chosen = null;
+            var chosenGap = TimeSpan.MaxValue;
+            foreach (var (index, fraction, distance) in hits)
+            {
+                if (distance > band)
+                    continue;
+                var gap = (TimeAt(index, fraction) - current).Duration();
+                if (gap < chosenGap)
+                {
+                    chosen = (index, fraction);
+                    chosenGap = gap;
+                }
+            }
+            return chosen;
         }
 
         public Vector ToolPositionAt(TimeSpan time)

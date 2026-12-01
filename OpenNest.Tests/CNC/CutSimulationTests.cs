@@ -357,4 +357,74 @@ public class CutSimulationTests
         Assert.Equal(TimeSpan.Zero, sim.TotalTime);
         Assert.Equal(-1, sim.IndexAt(TimeSpan.Zero));
     }
+
+    private static readonly CutParameters Accelerated = new()
+    {
+        Feedrate = 100,
+        RapidTravelRate = 600,
+        PierceTime = TimeSpan.FromSeconds(1),
+        Units = Units.Inches,
+        Motion = new MotionProfile { CutAcceleration = 2, RapidAcceleration = 4, CornerDeviation = 0.001 },
+    };
+
+    private static void AssertNear(Vector expected, Vector actual) =>
+        Assert.True(expected.DistanceTo(actual) < 1e-4, $"expected {expected}, got {actual}");
+
+    [Fact]
+    public void TimeNearest_FindsThePointAlongALineUnderAcceleration()
+    {
+        var sim = CutSimulation.Build(PlateWith((Square(10), new Vector(30, 40))), Accelerated);
+
+        var time = sim.TimeNearest(new Vector(33, 40.2), 0.5, TimeSpan.Zero);
+
+        Assert.NotNull(time);
+        AssertNear(new Vector(33, 40), sim.ToolPositionAt(time.Value));
+    }
+
+    [Fact]
+    public void TimeNearest_FindsThePointAlongAnArc()
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(10, 5));
+        program.Codes.Add(new ArcMove(new Vector(10, 5), new Vector(5, 5), RotationType.CCW));
+        var sim = CutSimulation.Build(PlateWith((program, new Vector(20, 20))), Accelerated);
+
+        var time = sim.TimeNearest(new Vector(25, 30.3), 0.5, TimeSpan.Zero);
+
+        Assert.NotNull(time);
+        AssertNear(new Vector(25, 30), sim.ToolPositionAt(time.Value));
+    }
+
+    [Fact]
+    public void TimeNearest_PrefersACutOverACloserRapid()
+    {
+        var sim = CutSimulation.Build(PlateWith((Square(10), new Vector(30, 40))), Parameters);
+
+        // On the rapid in from the origin, half a unit short of the square's corner.
+        var time = sim.TimeNearest(new Vector(29.7, 39.6), 1, TimeSpan.Zero);
+
+        Assert.NotNull(time);
+        Assert.NotEqual(CutSimulationStepKind.Rapid, sim.Steps[sim.IndexAt(time.Value)].Kind);
+        AssertNear(new Vector(30, 40), sim.ToolPositionAt(time.Value));
+    }
+
+    [Fact]
+    public void TimeNearest_TakesThePassNearestThePlayhead()
+    {
+        var sim = CutSimulation.Build(PlateWith((Square(10), new Vector(30, 40))), Parameters);
+        var corner = new Vector(30, 40);
+        var pierce = sim.Steps.First(s => s.Kind == CutSimulationStepKind.Pierce);
+
+        // The square starts and closes at the same corner.
+        Assert.Equal(pierce.StartTime, sim.TimeNearest(corner, 0.5, TimeSpan.Zero));
+        Assert.Equal(sim.TotalTime, sim.TimeNearest(corner, 0.5, sim.TotalTime));
+    }
+
+    [Fact]
+    public void TimeNearest_IsNullAwayFromTheToolpath()
+    {
+        var sim = CutSimulation.Build(PlateWith((Square(10), new Vector(30, 40))), Parameters);
+
+        Assert.Null(sim.TimeNearest(new Vector(35, 45), 0.5, TimeSpan.Zero));
+    }
 }

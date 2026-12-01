@@ -222,7 +222,7 @@ namespace OpenNest.Forms
             tips.SetToolTip(machineLabel, "The nest's machine, whose acceleration limits time the moves (Nest > Machine)");
             tips.SetToolTip(heatBox, "Estimated heat in the sheet: now, or the hottest each area has been so far");
             tips.SetToolTip(heatPowerBox, "Torch power that stays in the sheet as heat (an estimate; most of the beam leaves with the melt)");
-            tips.SetToolTip(trackBar, "Drag to scrub through the cut (Left/Right step one move)");
+            tips.SetToolTip(trackBar, "Drag to scrub through the cut (Left/Right step one move), or click the plate to jump to when the torch passes there");
 
             overlay.Speed = Speeds[speedBox.SelectedIndex];
             overlay.Changed += Overlay_Changed;

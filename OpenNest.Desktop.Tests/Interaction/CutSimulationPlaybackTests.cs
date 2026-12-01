@@ -351,4 +351,31 @@ public sealed class CutSimulationPlaybackTests : IDisposable
         Assert.Equal("25 mm/sec", CutSimulationStatus.FeedText(25, Units.Millimeters));
 
     private static string CutTimeFormat(TimeSpan time) => OpenNest.Forms.CutTimeReport.FormatTime(time);
+
+    [Fact]
+    public void SeekTo_PausesWhereTheToolPassesTheClick()
+    {
+        var playback = Loaded(TwoSquares());
+        playback.Play();
+
+        Assert.True(playback.SeekTo(new Vector(25, 10.1), 0.5));
+
+        Assert.False(playback.IsPlaying);
+        var position = playback.Simulation.ToolPositionAt(playback.Time);
+        Assert.Equal(25, position.X, 4);
+        Assert.Equal(10, position.Y, 4);
+    }
+
+    [Fact]
+    public void SeekTo_OffTheToolpath_ChangesNothing()
+    {
+        var playback = Loaded(TwoSquares());
+        playback.Time = TimeSpan.FromSeconds(3);
+        playback.Play();
+
+        Assert.False(playback.SeekTo(new Vector(15, 50), 0.5));
+
+        Assert.True(playback.IsPlaying);
+        Assert.Equal(TimeSpan.FromSeconds(3), playback.Time);
+    }
 }

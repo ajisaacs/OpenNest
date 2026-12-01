@@ -2,6 +2,7 @@ using System.Drawing;
 using OpenNest.CNC;
 using OpenNest.Controls;
 using OpenNest.Geometry;
+using static OpenNest.WinForms.Tests.FormTesting;
 
 namespace OpenNest.WinForms.Tests.Controls;
 
@@ -125,6 +126,39 @@ public class CutSimulationOverlayTests
 
         Assert.False(view.CutSimulation.IsActive);
         Assert.False(view.CutSimulation.IsPlaying);
+    });
+
+    [Fact]
+    public void ClickingThePlate_SeeksThereInsteadOfSelecting() => RunSta(() =>
+    {
+        using var view = new PlateView { Plate = TwoSquares(), Size = new System.Drawing.Size(800, 600) };
+        view.ZoomToFit();
+        var sim = CutSimulation.Build(view.Plate, Parameters);
+        view.CutSimulation.Load(sim);
+
+        // The second square's bottom edge, partway along.
+        var at = view.PointWorldToControl(new Vector(30, 5));
+        Mouse(view, "OnMouseDown", at);
+        Mouse(view, "OnMouseUp", at);
+
+        Assert.Empty(view.SelectedParts);
+        Assert.Equal(1, sim.Steps[sim.IndexAt(view.CutSimulation.Time)].PartIndex);
+        Assert.True(sim.ToolPositionAt(view.CutSimulation.Time).DistanceTo(new Vector(30, 5)) < 6 / view.ViewScale);
+    });
+
+    [Fact]
+    public void ClickingThePlate_SelectsOnceTheSimulatorCloses() => RunSta(() =>
+    {
+        using var view = new PlateView { Plate = TwoSquares(), Size = new System.Drawing.Size(800, 600) };
+        view.ZoomToFit();
+        view.CutSimulation.Load(CutSimulation.Build(view.Plate, Parameters));
+        view.CutSimulation.Clear();
+
+        var at = view.PointWorldToControl(new Vector(30, 10));
+        Mouse(view, "OnMouseDown", at);
+        Mouse(view, "OnMouseUp", at);
+
+        Assert.Single(view.SelectedParts);
     });
 
     private static Color Pixel(PlateView view, Bitmap bitmap, Vector world)

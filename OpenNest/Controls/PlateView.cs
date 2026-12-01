@@ -240,6 +240,17 @@ namespace OpenNest.Controls
             ShowBendLines && plate != null && !HasProposalDisplay && !EditsLocked
             && actionManager.CurrentAction is ActionSelect;
 
+        // Pixels within which a click on the plate picks the cut simulator's time.
+        private const double SimulationPickPixels = 6;
+        private bool simulationClicked;
+
+        /// <summary>
+        /// While the cut simulator is open, a left click sets its time to where the tool passes
+        /// nearest the click, in place of selecting parts.
+        /// </summary>
+        private bool PicksSimulationTime =>
+            cutSimulation.IsActive && !HasProposalDisplay && actionManager.CurrentAction is ActionSelect;
+
         private bool HitsGrainIndicator(Point controlPoint) =>
             plate != null
             && GrainIndicator.Bounds(this, plate).Contains(controlPoint.X - origin.X, controlPoint.Y - origin.Y);
@@ -530,6 +541,15 @@ namespace OpenNest.Controls
             if (e.Button == MouseButtons.Middle)
                 middleMouseDownPoint = e.Location;
 
+            if (e.Button == MouseButtons.Left && PicksSimulationTime)
+            {
+                // The click is the simulator's; selection never sees it, down, up or double.
+                simulationClicked = true;
+                var point = CurrentPoint;
+                cutSimulation.Step(p => p.SeekTo(point, SimulationPickPixels / ViewScale));
+                return;
+            }
+
             if (EditsLocked)
                 return;
 
@@ -563,6 +583,11 @@ namespace OpenNest.Controls
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left && simulationClicked)
+            {
+                simulationClicked = false;
+                return;
+            }
             if (EditsLocked)
                 return;
             if (e.Button == MouseButtons.Left && grainIndicatorClicked)
@@ -718,6 +743,8 @@ namespace OpenNest.Controls
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left && simulationClicked)
+                return;
             if (!EditsLocked)
                 base.OnMouseDoubleClick(e);
 

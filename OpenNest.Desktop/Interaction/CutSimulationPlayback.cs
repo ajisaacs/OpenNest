@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using OpenNest.CNC;
+using OpenNest.Geometry;
 
 namespace OpenNest.Desktop.Interaction;
 
@@ -202,6 +203,20 @@ public sealed class CutSimulationPlayback
     {
         if (simulation != null)
             Time = simulation.TotalTime * fraction;
+    }
+
+    /// <summary>
+    /// Pauses with the playhead where the tool passes nearest <paramref name="point"/> (plate
+    /// coordinates), as <see cref="CutSimulation.TimeNearest"/> picks it; false, changing nothing,
+    /// when no move comes within <paramref name="tolerance"/>.
+    /// </summary>
+    public bool SeekTo(Vector point, double tolerance)
+    {
+        if (simulation?.TimeNearest(point, tolerance, time) is not { } target)
+            return false;
+        Pause();
+        Time = target;
+        return true;
     }
 
     /// <summary>True for a part the torch has not started yet.</summary>

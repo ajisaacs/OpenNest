@@ -6,6 +6,12 @@ and the last-used settings are shared through `SavedCutTimeSettings` (`OpenNest.
 both desktop apps read and write in the user settings. Both apps word the timing through
 `CutTimeReport` and play the simulator through `CutSimulationPlayback`.
 
+While the simulator is open, a left click on the plate (with the Select tool, in place of
+selecting parts) pauses at the time the tool passes nearest the click (`CutSimulation.TimeNearest`,
+within 6 pixels). Cuts, scribes and pierces win over travel; where passes overlap (common lines,
+overcuts, a lead-out over its lead-in) the one nearest the current time wins.
+A click off the toolpath does nothing.
+
 ## Inputs
 
 - **Outside feed, hole feed, rapid and pierce** from the dialog or simulator. Inch rates are per
