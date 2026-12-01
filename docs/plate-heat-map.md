@@ -9,7 +9,7 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
 
 - A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
   halve, down to 1/16 in (1.5 mm), while the whole run (cells times time steps) stays within
-  20 million cell updates, about a quarter second to replay. Halving costs up to sixteen times
+  60 million cell updates, about a tenth of a second. Halving costs up to sixteen times
   the work, since diffusion shortens the time step with the cell's area, so small plates and short
   cuts get fine cells and full sheets keep 0.5 in. Any size is made coarser on sheets that would
   need more than 400,000 cells. Each cell holds its temperature rise above ambient. Finer cells
@@ -18,7 +18,10 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the cell under
   the torch, in proportion to the time spent there. Scribes add nothing.
 - Conduction: explicit finite differences between the four neighbors of the same piece, with the
-  time step kept below the stability limit and at most 1 s. Sheet edges are insulated.
+  time step kept below the stability limit and at most 1 s. Sheet edges are insulated. A rise
+  below 1e-30 °C is set to zero: the front of the spreading heat would otherwise pass through
+  subnormal floats, which make each step several times slower. It changes no cell above about
+  1e-18 °C.
 - Loss: convection from both faces at `SurfaceCoefficient` (W/m²·K), plus, when
   `ThermalParameters.SupportBed` is given, contact with the bed through the bottom face at
   `ContactCoefficient` (W/m²·K) times each cell's share of area over the bed. The share is the
@@ -47,6 +50,22 @@ an effective coefficient), less air loss from the bottom face where slats cover 
 heat carried off by the melt beyond `AbsorbedPower`, kerf width and warping. The absorbed power
 (1000 W by default) is an uncalibrated guess, so the temperatures are relative; use them to
 compare cut orders of one plate, not as real values.
+
+## Playback and seeking
+
+Each step runs a vector of cells at a time, with the links between neighbors of one piece
+precomputed as 1 or 0 whenever the pieces change; grids of 65,536 cells or more split each
+step across processors. Neither changes a result bit.
+
+A straight run from the start (one never stopped short of a full step) keeps checkpoints of the
+temperatures, peaks and event cursors, about every 500,000 cell updates and within 32 MB, more
+widely spaced on large grids. The simulator's first run to the end, made to set the color
+scale, lays them down. Going back in time, or more than eight steps ahead, resumes from the
+latest checkpoint that a straight run to the target passes, so a seek steps through at most one
+checkpoint's interval (about a millisecond on a small plate) instead of the whole run, and gives
+exactly the state a straight run from the start gives. The pieces are rebuilt from the event
+cursor rather than stored. Playing forward frame by frame continues from the current state, as
+before.
 
 ## Display
 

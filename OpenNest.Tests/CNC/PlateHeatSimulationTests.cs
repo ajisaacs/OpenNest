@@ -246,6 +246,45 @@ public class PlateHeatSimulationTests
         Assert.Equal(first, heat.Temperatures.ToArray());
     }
 
+    [Fact]
+    public void SeekingAcrossCheckpointsGivesAStraightRunsState()
+    {
+        // Fine cells make a run long enough to pass several checkpoints.
+        var plate = new Plate(12, 12);
+        plate.Parts.Add(new Part(new Drawing("part", Frame(10, 6)), new Vector(1, 1)));
+        var simulation = CutSimulation.Build(plate, Cutting);
+        var p = new ThermalParameters
+        {
+            Material = ThermalMaterial.MildSteel,
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = 0.125,
+            SupportBed = Slats,
+        };
+        TimeSpan At(double fraction) => TimeSpan.FromTicks((long)(simulation.TotalTime.Ticks * fraction));
+
+        (float[] Temperatures, float[] Peaks) Straight(double fraction)
+        {
+            var fresh = new PlateHeatSimulation(plate, simulation, p);
+            fresh.AdvanceTo(At(fraction));
+            return (fresh.Temperatures.ToArray(), fresh.Peaks.ToArray());
+        }
+
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+        heat.RunToEnd();
+        // Playback frames leave the model between full steps before each seek.
+        foreach (var fraction in new[] { 0.9, 0.6, 0.35, 0.1, 0.95 })
+        {
+            for (var frame = 1; frame <= 3; frame++)
+                heat.AdvanceTo(heat.Time + TimeSpan.FromSeconds(0.04));
+            heat.AdvanceTo(At(fraction));
+
+            var (temperatures, peaks) = Straight(fraction);
+            Assert.Equal(temperatures, heat.Temperatures.ToArray());
+            Assert.Equal(peaks, heat.Peaks.ToArray());
+        }
+    }
+
     // Slats along X, one every 4 in, 1 in wide, centered at 2, 6, 10... in from the origin.
     private static readonly SupportSlats Slats = new(SlatAxis.X, pitch: 4, thickness: 1, offset: 2);
 
