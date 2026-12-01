@@ -36,7 +36,7 @@ builds up. Cells whose slug fell away are transparent.
 ## Sequencing
 
 `SequenceMethod.HeatAware` (100, outside PEP's 1-8 numbering) is a heat-aware part sequencer,
-parked until thermal-camera readings calibrate the model. It is available to
+parked until FLIR thermal-camera readings calibrate the model. It is available to
 `PlateSequencing.Apply(plate, parameters, thermal)` only: Plan Cutting does not use it, and no UI
 offers it. The method and `SequenceParameters.HeatWeight` (seconds per °C, 0.15 by default) are
 saved with the cutting settings.
@@ -72,4 +72,4 @@ The zone metric is the hottest average over each 4 in square during the cut, as 
 zones; pierces and hole clusters inside one part set the hottest cell whatever the order. The head
 raises are the safest-route fallback's last-resort markers, which the strict search never adds, so
 a heat order that spreads heat would need designed head raises (or rapids routed around cut parts).
-Revisit once the absorbed power and feeds are calibrated.
+Revisit once FLIR readings calibrate the absorbed power and the feeds.
