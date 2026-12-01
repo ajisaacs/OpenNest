@@ -128,6 +128,6 @@ public sealed class NestSaveSession
     private static bool SameEditableMetadata(NestRecord a, NestRecord b) =>
         a.Name == b.Name && a.Customer == b.Customer && a.DateCreated == b.DateCreated
         && a.DateModified == b.DateModified && a.Material == b.Material && a.MaterialGrade == b.MaterialGrade
-        && a.Thickness == b.Thickness && a.Status == b.Status && a.PlateCount == b.PlateCount && a.PartCount == b.PartCount
+        && a.Thickness == b.Thickness && a.ThicknessName == b.ThicknessName && a.Status == b.Status && a.PlateCount == b.PlateCount && a.PartCount == b.PartCount
         && a.Comments == b.Comments && a.MadeBy == b.MadeBy;
 }

@@ -37,7 +37,7 @@ public static class NestReportExport
     /// The report of <paramref name="nest"/>, captured synchronously while the caller keeps the
     /// nest stable. The nest material's density comes from <paramref name="machine"/> (the nest's
     /// machine, may be null) and the <paramref name="materials"/> catalog when the material has
-    /// none, and the thickness's name ("16 ga") from the machine's cutting defaults; with
+    /// none, and the thickness's name ("16 ga", see <see cref="ThicknessName"/>); with
     /// <paramref name="cutParameters"/> each plate gets an estimated cut time.
     /// Capturing reads the nest only: no quantity, selection or dirty-state change.
     /// </summary>
@@ -53,13 +53,21 @@ public static class NestReportExport
         var catalogDensity = MaterialDensityLookup.Resolve(material?.Name, material?.Grade, machine, materials);
         return NestReportBuilder.Capture(nest, generatedAt, cutParameters, catalogDensity) with
         {
-            ThicknessName = MachineThicknessName(machine, nest),
+            ThicknessName = ThicknessName(machine, nest),
         };
     }
 
-    /// <summary>The name the machine config gives the nest's thickness ("16 ga"), or empty.</summary>
-    public static string MachineThicknessName(MachineConfig machine, Nest nest) =>
-        MachineCuttingDefaults.Find(machine, nest)?.Name?.Trim() ?? "";
+    /// <summary>
+    /// The nest's thickness name ("16 ga"): its own <see cref="Nest.ThicknessName"/>, else the
+    /// machine's, else the nearest standard gauge or fraction (<see cref="ThicknessNames"/>), or empty.
+    /// </summary>
+    public static string ThicknessName(MachineConfig machine, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return string.IsNullOrWhiteSpace(nest.ThicknessName)
+            ? ThicknessNames.For(new[] { machine }, nest)
+            : nest.ThicknessName.Trim();
+    }
 
     /// <summary>
     /// The report captured as the desktop apps do, from machines already read: the nest's

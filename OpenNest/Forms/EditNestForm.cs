@@ -895,7 +895,7 @@ namespace OpenNest.Forms
             );
             var snapshot = PartPrintoutBuilder.Capture(Nest, drawings, DateTimeOffset.Now, catalogDensity) with
             {
-                ThicknessName = NestReportExport.MachineThicknessName(machine, Nest),
+                ThicknessName = NestReportExport.ThicknessName(machine, Nest),
             };
             PartPrintoutWriter.Write(snapshot, destination);
         }
@@ -936,6 +936,7 @@ namespace OpenNest.Forms
                 OfferNewNestDefaults = true,
             };
             form.SetMaterialCatalog(MachineSettings.LoadMaterials());
+            form.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(Nest));
             form.LoadNestInfo(Nest);
             _ = ShowReleaseOriginAsync(form);
             var statusBefore = Nest.Status;

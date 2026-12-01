@@ -53,19 +53,37 @@ namespace OpenNest
 
         public string MadeBy { get; set; } = "";
 
-        /// <summary>The stock thickness. A different value clears every plate's <see cref="Plate.StockItemCodes"/>.</summary>
+        /// <summary>
+        /// The stock thickness. A different value clears every plate's <see cref="Plate.StockItemCodes"/>
+        /// and the <see cref="ThicknessName"/>, which named the old value.
+        /// </summary>
         public double Thickness
         {
             get { return thickness; }
             set
             {
                 if (value != thickness)
+                {
                     ClearStockItemCodes();
+                    ThicknessName = "";
+                }
                 thickness = value;
             }
         }
 
         private double thickness;
+
+        /// <summary>
+        /// The name the shop calls <see cref="Thickness"/>, such as a gauge ("10 ga") or a fraction
+        /// ("1/4\""); blank when it has none. Set it after the thickness: a new thickness clears it.
+        /// </summary>
+        public string ThicknessName
+        {
+            get { return thicknessName; }
+            set { thicknessName = value?.Trim() ?? ""; }
+        }
+
+        private string thicknessName = "";
 
         /// <summary>
         /// The stock material. A different name or grade (ignoring case and spacing) clears every

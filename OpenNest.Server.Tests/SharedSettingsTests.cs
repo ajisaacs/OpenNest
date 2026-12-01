@@ -101,7 +101,7 @@ public sealed class SharedSettingsTests
 
         using var upgraded = new NestDatabase(factory.DatabasePath, pooling: false);
 
-        Assert.Equal(19L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
+        Assert.Equal(20L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
         Assert.Empty(upgraded.ListSharedSettings());
     }
 

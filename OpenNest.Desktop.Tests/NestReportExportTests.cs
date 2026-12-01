@@ -97,10 +97,16 @@ public sealed class NestReportExportTests : IDisposable
         nest.Machine = new NestMachine(own.Id, own.Name);
 
         var named = NestReportExport.Capture(nest, At, new[] { own }, new Dictionary<string, string>());
+        nest.ThicknessName = "Sixteen";
+        var stored = NestReportExport.Capture(nest, At, new[] { own }, new Dictionary<string, string>());
         nest.Thickness = 0.25;
+        var standard = NestReportExport.Capture(nest, At, new[] { own }, new Dictionary<string, string>());
+        nest.Thickness = 0.3;
         var unnamed = NestReportExport.Capture(nest, At, new[] { own }, new Dictionary<string, string>());
 
         Assert.Equal("16 ga", named.ThicknessName);
+        Assert.Equal("Sixteen", stored.ThicknessName);
+        Assert.Equal("1/4\"", standard.ThicknessName);
         Assert.Equal("", unnamed.ThicknessName);
     }
 

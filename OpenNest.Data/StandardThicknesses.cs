@@ -62,6 +62,22 @@ public static partial class StandardThicknesses
     }
 
     /// <summary>
+    /// The entry nearest <paramref name="value"/> (in <paramref name="units"/>) within
+    /// <paramref name="toleranceInches"/>, or null. A loose tolerance names the rounded decimals
+    /// shops type, such as 0.135 for 10 ga or 0.188 for 3/16".
+    /// </summary>
+    public static Entry? FindNearest(double value, Units units, double toleranceInches)
+    {
+        if (!double.IsFinite(value) || value <= 0)
+            return null;
+        var inches = units == Units.Millimeters ? value / MillimetersPerInch : value;
+        return Entries
+            .Where(e => System.Math.Abs(e.Inches - inches) <= toleranceInches)
+            .OrderBy(e => System.Math.Abs(e.Inches - inches))
+            .FirstOrDefault();
+    }
+
+    /// <summary>
     /// Reads a thickness box: a list label, a gauge ("16 ga", "16ga", "#16"), a fraction of
     /// an inch ("3/32", "1-1/4", "1 1/4\"") or a non-negative number. Blank text reads as 0.
     /// </summary>

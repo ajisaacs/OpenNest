@@ -17,6 +17,9 @@ namespace OpenNest.Forms
         private string gradeMaterialKey = "";
         private bool offerNewNestDefaults;
         private string shownMadeBy = "";
+        private List<MachineConfig> thicknessMachines = new();
+        private string suggestedThicknessName = "";
+        private double? namedThickness;
 
         public EditNestInfoForm()
         {
@@ -40,8 +43,17 @@ namespace OpenNest.Forms
             };
             Disposed += (sender, e) => timer.Dispose();
             nameBox.TextChanged += (sender, e) => EnableCheck();
-            thicknessBox.TextChanged += (sender, e) => EnableCheck();
-            materialBox.TextChanged += (sender, e) => RefreshGrades();
+            thicknessBox.TextChanged += (sender, e) =>
+            {
+                EnableCheck();
+                RefreshThicknessName();
+            };
+            materialBox.TextChanged += (sender, e) =>
+            {
+                RefreshGrades();
+                RefreshThicknessName();
+            };
+            gradeBox.TextChanged += (sender, e) => RefreshThicknessName();
             EnableCheck();
         }
 
@@ -160,6 +172,46 @@ namespace OpenNest.Forms
         {
             get { return thicknessBox.Value; }
             set { thicknessBox.Value = value; }
+        }
+
+        /// <summary>
+        /// The shop's name for the thickness, such as "10 ga". It follows the thickness: a new
+        /// thickness, or a new material while the name is blank or the one suggested, takes the
+        /// machines' name for it (<see cref="SetThicknessMachines"/>) or the nearest standard gauge.
+        /// </summary>
+        public string ThicknessName
+        {
+            get { return thicknessNameBox.Text.Trim(); }
+            set { thicknessNameBox.Text = value ?? ""; }
+        }
+
+        /// <summary>
+        /// The machines whose thickness names the dialog suggests, the nest's own first. Set it
+        /// before <see cref="LoadNestInfo"/>.
+        /// </summary>
+        public void SetThicknessMachines(IEnumerable<MachineConfig> machines)
+        {
+            thicknessMachines = (machines ?? Enumerable.Empty<MachineConfig>()).Where(m => m != null).ToList();
+            RefreshThicknessName();
+        }
+
+        private void RefreshThicknessName()
+        {
+            if (!thicknessBox.TryGetValue(out var value))
+                return;
+
+            // A picked list entry ("16 ga - 0.0598") names itself.
+            var text = thicknessBox.Text.Trim();
+            var picked = StandardThicknesses.Entries.FirstOrDefault(entry =>
+                string.Equals(StandardThicknesses.Label(entry, GetUnits()), text, StringComparison.OrdinalIgnoreCase));
+            var suggested = picked?.Name
+                ?? ThicknessNames.For(thicknessMachines, MaterialName, MaterialGrade, value, GetUnits());
+            var current = ThicknessName;
+            // A new thickness replaces any name; a new material only a blank or suggested one.
+            if (namedThickness != value || current.Length == 0 || current == suggestedThicknessName)
+                ThicknessName = suggested;
+            suggestedThicknessName = suggested;
+            namedThickness = value;
         }
 
         public string MaterialName
@@ -294,6 +346,7 @@ namespace OpenNest.Forms
             DateCreated = DateCreated,
             DateLastModified = DateLastModified,
             Thickness = Thickness,
+            ThicknessName = ThicknessName,
             MaterialName = MaterialName,
             MaterialGrade = MaterialGrade,
             Status = Status,
@@ -318,6 +371,9 @@ namespace OpenNest.Forms
             Thickness = values.Thickness;
             MaterialName = values.MaterialName;
             MaterialGrade = values.MaterialGrade;
+            // A stored name stands; a nest without one shows the suggested name.
+            if (!string.IsNullOrWhiteSpace(values.ThicknessName))
+                ThicknessName = values.ThicknessName;
             Status = values.Status;
             MadeBy = values.MadeBy;
             shownMadeBy = MadeBy;

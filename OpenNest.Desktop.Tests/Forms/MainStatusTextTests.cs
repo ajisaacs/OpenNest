@@ -37,7 +37,14 @@ public sealed class MainStatusTextTests : IDisposable
     {
         var nest = new Nest { Thickness = 0.5, Units = Units.Inches, Material = new Material("Mild Steel", "A36", 0.2836) };
 
-        Assert.Equal("Material: Mild Steel A36 · 0.5 in", MainStatusText.Material(nest));
+        Assert.Equal("Material: Mild Steel A36 · 1/2\" (0.5 in)", MainStatusText.Material(nest));
+
+        nest.Thickness = 0.135;
+        nest.ThicknessName = "Ten";
+        Assert.Equal("Material: Mild Steel A36 · Ten (0.135 in)", MainStatusText.Material(nest));
+
+        nest.Thickness = 0.3;
+        Assert.Equal("Material: Mild Steel A36 · 0.3 in", MainStatusText.Material(nest));
     }
 
     [Fact]

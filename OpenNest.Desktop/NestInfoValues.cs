@@ -7,7 +7,7 @@ using OpenNest.Geometry;
 namespace OpenNest.Desktop;
 
 /// <summary>
-/// What Nest &gt; Edit (the Edit Nest dialog) edits: the nest's name, dates, thickness,
+/// What Nest &gt; Edit (the Edit Nest dialog) edits: the nest's name, dates, thickness and its name,
 /// material and grade, customer, status, author, units, notes and its plate defaults (size,
 /// part and edge spacing, quadrant). <see cref="FromNest"/> reads a nest, <see cref="CanApply"/>
 /// is when the dialog's Done button is enabled and <see cref="ApplyTo"/> writes the nest as
@@ -34,6 +34,9 @@ public sealed record NestInfoValues
 
     /// <summary>The thickness in <see cref="Units"/>.</summary>
     public double Thickness { get; init; }
+
+    /// <summary>The shop's name for the thickness, such as "10 ga"; blank when it has none.</summary>
+    public string ThicknessName { get; init; } = "";
 
     public string MaterialName { get; init; } = "";
 
@@ -78,6 +81,7 @@ public sealed record NestInfoValues
             DateCreated = nest.DateCreated,
             DateLastModified = nest.DateLastModified,
             Thickness = nest.Thickness,
+            ThicknessName = nest.ThicknessName ?? "",
             MaterialName = nest.Material?.Name ?? "",
             MaterialGrade = nest.Material?.Grade ?? "",
             Status = nest.Status,
@@ -123,6 +127,7 @@ public sealed record NestInfoValues
         nest.DateCreated = DateCreated;
         nest.DateLastModified = DateLastModified;
         nest.Thickness = Thickness;
+        nest.ThicknessName = ThicknessName;
         nest.Material = NestMaterialSelection.Apply(nest.Material, MaterialName, MaterialGrade);
         nest.Status = Status;
         nest.MadeBy = MadeBy;
@@ -151,7 +156,7 @@ public sealed record NestInfoValues
     {
         ArgumentNullException.ThrowIfNull(nest);
         var defaults = nest.PlateDefaults;
-        return string.Join("|", nest.Units, nest.Notes, nest.Customer, nest.Thickness, nest.Material?.Name,
+        return string.Join("|", nest.Units, nest.Notes, nest.Customer, nest.Thickness, nest.ThicknessName, nest.Material?.Name,
             nest.Material?.Grade, defaults.Size, defaults.PartSpacing, defaults.EdgeSpacing.Left,
             defaults.EdgeSpacing.Bottom, defaults.EdgeSpacing.Right, defaults.EdgeSpacing.Top, defaults.Quadrant);
     }

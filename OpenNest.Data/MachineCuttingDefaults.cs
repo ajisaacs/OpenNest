@@ -28,16 +28,24 @@ public static class MachineCuttingDefaults
     public static ThicknessConfig? Find(MachineConfig? machine, Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
-        var name = nest.Material?.Name;
-        if (machine == null || string.IsNullOrWhiteSpace(name) || !double.IsFinite(nest.Thickness) || nest.Thickness <= 0)
+        return Find(machine, nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
+    }
+
+    /// <summary>
+    /// The thickness settings of <paramref name="machine"/> for <paramref name="materialName"/>
+    /// (<paramref name="grade"/> when set, otherwise the first grade on file) and
+    /// <paramref name="value"/> in <paramref name="units"/>, or null when the machine has none.
+    /// </summary>
+    public static ThicknessConfig? Find(MachineConfig? machine, string? materialName, string? grade, double value, Units units)
+    {
+        if (machine == null || string.IsNullOrWhiteSpace(materialName) || !double.IsFinite(value) || value <= 0)
             return null;
 
-        var grade = nest.Material.Grade;
-        var material = string.IsNullOrWhiteSpace(grade) ? machine.GetMaterial(name) : machine.GetMaterial(name, grade);
+        var material = string.IsNullOrWhiteSpace(grade) ? machine.GetMaterial(materialName) : machine.GetMaterial(materialName, grade);
         if (material == null)
             return null;
 
-        var thickness = nest.Thickness * Scale(nest.Units, machine.Units);
+        var thickness = value * Scale(units, machine.Units);
         var tolerance = ThicknessToleranceInches * Scale(Units.Inches, machine.Units);
         return material.Thicknesses
             .Where(t => System.Math.Abs(t.Value - thickness) <= tolerance)

@@ -12,6 +12,7 @@ public class NestInfoValuesTests
         nest.Customer = "Acme";
         nest.Notes = "rush";
         nest.Thickness = 0.25;
+        nest.ThicknessName = "1/4\"";
         nest.Material = new Material("Steel", "A36");
         nest.Status = NestStatus.ToBeCut;
         nest.MadeBy = "someone";
@@ -42,6 +43,7 @@ public class NestInfoValuesTests
         Assert.Equal("Acme", target.Customer);
         Assert.Equal("rush", target.Notes);
         Assert.Equal(0.25, target.Thickness);
+        Assert.Equal("1/4\"", target.ThicknessName);
         Assert.Equal("Steel", target.Material.Name);
         Assert.Equal("A36", target.Material.Grade);
         Assert.Equal(NestStatus.ToBeCut, target.Status);
@@ -100,6 +102,17 @@ public class NestInfoValuesTests
         Assert.Equal(before, NestInfoValues.UndoableKey(nest));
 
         nest.Customer = "Other";
+        Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
+    }
+
+    [Fact]
+    public void UndoableKey_RecordsAThicknessNameEdit()
+    {
+        var nest = InfoNest();
+        var before = NestInfoValues.UndoableKey(nest);
+
+        nest.ThicknessName = "3 ga";
+
         Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
     }
 

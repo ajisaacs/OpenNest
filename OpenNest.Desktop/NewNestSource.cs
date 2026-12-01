@@ -102,6 +102,7 @@ public sealed class NewNestSource
         {
             nest.Material = new Material(release.MaterialName, release.MaterialGrade);
             nest.Thickness = release.Thickness;
+            nest.ThicknessName = ThicknessNames.For(new[] { machine }, nest);
             MachineCuttingDefaults.ApplySpacingTo(nest, machine);
         }
         return nest;

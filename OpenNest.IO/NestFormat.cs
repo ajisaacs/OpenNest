@@ -38,6 +38,11 @@ namespace OpenNest.IO
             public MachineDto Machine { get; init; }
 
             public double Thickness { get; init; }
+
+            /// <summary><c>Nest.ThicknessName</c>; omitted when blank, and older files have none.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string ThicknessName { get; init; }
+
             public MaterialDto Material { get; init; } = new();
             public PlateDefaultsDto PlateDefaults { get; init; } = new();
             public List<DrawingDto> Drawings { get; init; } = new();

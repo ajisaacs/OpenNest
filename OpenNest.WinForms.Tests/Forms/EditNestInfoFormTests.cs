@@ -75,6 +75,70 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
+    public void ThicknessName_FollowsTheThickness_AndKeepsATypedName()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            form.SetThicknessMachines(new[]
+            {
+                new Data.MachineConfig
+                {
+                    Materials =
+                    {
+                        new Data.MaterialConfig
+                        {
+                            Name = "Stainless",
+                            Grade = "304",
+                            Thicknesses = { new Data.ThicknessConfig { Value = 0.06, Name = "16 ga SS" } },
+                        },
+                    },
+                },
+            });
+            var nest = AcceptanceNest();
+            form.LoadNestInfo(nest);
+            var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
+
+            // A nest without a stored name shows the suggestion.
+            Assert.Equal("1/4\"", form.ThicknessName);
+
+            thickness.Text = "0.06";
+            Assert.Equal("16 ga SS", form.ThicknessName);
+
+            thickness.SelectedItem = "16 ga - 0.0598";
+            Assert.Equal("16 ga", form.ThicknessName);
+
+            // A typed name stays through a material change, not through a new thickness.
+            thickness.Text = "0.135";
+            form.ThicknessName = "Ten";
+            form.MaterialName = "Aluminum";
+            Assert.Equal("Ten", form.ThicknessName);
+            thickness.Text = "0.5";
+            Assert.Equal("1/2\"", form.ThicknessName);
+
+            form.ThicknessName = "Half";
+            form.SaveNestInfo(nest);
+            Assert.Equal(0.5, nest.Thickness);
+            Assert.Equal("Half", nest.ThicknessName);
+        });
+    }
+
+    [Fact]
+    public void ThicknessName_ShowsTheStoredName()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            var nest = AcceptanceNest();
+            nest.ThicknessName = "Quarter";
+
+            form.LoadNestInfo(nest);
+
+            Assert.Equal("Quarter", form.ThicknessName);
+        });
+    }
+
+    [Fact]
     public void NewNestDefaultsChoice_NeedsTheOfferAndTheCheck()
     {
         RunSta(() =>

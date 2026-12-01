@@ -143,6 +143,7 @@ namespace OpenNest.IO
                     ? new MachineDto { Id = machine.Id, Name = machine.Name }
                     : null,
                 Thickness = nest.Thickness,
+                ThicknessName = string.IsNullOrEmpty(nest.ThicknessName) ? null : nest.ThicknessName,
                 Material = new MaterialDto
                 {
                     Name = nest.Material.Name ?? "",

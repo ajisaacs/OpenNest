@@ -5,7 +5,7 @@ The desktop app can save nests two ways:
 - **File mode** (default, unchanged behavior): Save/Save As write a `.nest` ZIP
   archive to disk via the normal file dialog. See [nest-file-format.md](nest-file-format.md).
 - **Database mode**: Open browses server records 100 at a time. The Find box
-  searches name, customer, material, grade, made by, comments and status on the server
+  searches name, customer, material, grade, thickness name, made by, comments and status on the server
   after a short typing pause (Enter in the box searches at once); clicking a
   column header sorts every match on the server (click again to reverse); the
   arrow buttons move between pages and the title and find bar show the range and
@@ -89,6 +89,7 @@ entry, never programs or geometry, and takes the archive-derived fields below fr
 | `material` | string | Material name (type), e.g. `Stainless`. Read from the uploaded archive (nest material, else plate defaults' on an explicit null); a metadata-only PUT may change it, and the desktop applies the record's value when opening the nest. |
 | `materialGrade` | string | Optional; default blank. Older servers drop it. A blank grade on a record saved before schema v8 is treated as unrecorded: opening keeps the archive's grade while the material name matches. |
 | `thickness` | number | Read from the uploaded archive (nest thickness, else plate defaults' when not positive); editable like `material`. |
+| `thicknessName` | string | Optional; default blank. The shop's name for the thickness ("10 ga"), from the client like `materialGrade`. Older servers drop it. A blank name is filled in for display only (see [Thickness names](#thickness-names)). |
 | `units` | `"inches"` \| `"millimeters"` | The nest's units, which `thickness` is in. Server-computed from the uploaded archive (absent or unknown values are inches, as `NestReader` reads them); ignored on upload and kept by a metadata-only PUT. Schema v12 read every stored archive, current and historical, to fill it. Older servers omit it, which readers take as inches. |
 | `status` | `"draft"` \| `"quote"` \| `"toBeCut"` \| `"hasBeenCut"` | Default `quote`. |
 | `plateCount` / `partCount` | integer | Server-computed from the uploaded archive (non-cutoff parts only; a trailing plate with no parts or cut-offs is not counted); ignored on upload and kept by a metadata-only PUT. |
@@ -270,7 +271,7 @@ only the requested page of metadata (never archive bytes):
 - `search` (optional): trimmed, at most 200 characters, no NUL characters;
   blank means no filter.
   Case-insensitive substring of the whole text in `name`, `customer`, `material`,
-  `materialGrade`, `madeBy`, `comments` or the status (`ToBeCut` or the display name `To Be Cut`).
+  `materialGrade`, `thicknessName`, `madeBy`, `comments` or the status (`ToBeCut` or the display name `To Be Cut`).
   `%`, `_` and `\` are literal. Dates and numbers are not matched as text.
   Case folding is ASCII-only (SQLite `LIKE`).
 - Exact filters (optional, all must match; used to find draft nests a release
@@ -1121,6 +1122,22 @@ Schema v8 adds a `materialGrade` text column (default blank) to `nests` and
 `nest_revisions`; existing records keep a blank grade until they are next saved.
 A server older than v8 refuses to open a v8 database, so rolling back needs the
 pre-upgrade backup.
+
+### Thickness names
+
+Schema v20 adds a `thicknessName` text column (default blank) to `nests` and
+`nest_revisions`; existing records keep a blank name until they are next saved.
+A server older than v20 refuses to open a v20 database, so rolling back needs the
+pre-upgrade backup.
+
+The Open list's Thickness column shows the name with the decimal in parentheses,
+"10 ga (0.135)", still sorting by the decimal. A record without a name is named for
+display only (`ThicknessNames`): the first machine configuration that names its
+material and thickness, otherwise the nearest standard steel gauge or plate fraction
+within 0.001 in, so 0.135 reads as 10 ga and 0.188 as 3/16". Nest Information has a
+**Thickness name** box that fills in the same way (a picked list entry names itself,
+the nest's own machine is asked first); a new thickness replaces the name, a new
+material only a blank or suggested one, and a typed name is kept.
 
 ## Material list endpoints
 

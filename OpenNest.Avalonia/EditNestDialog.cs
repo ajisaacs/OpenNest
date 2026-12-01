@@ -353,6 +353,8 @@ namespace OpenNest.Avalonia
             {
                 Name = (name.Text ?? "").Trim(),
                 Thickness = thicknessValue,
+                // No box edits the name here yet: it stays with its thickness and goes with it.
+                ThicknessName = thicknessValue == shown.Thickness ? shown.ThicknessName : "",
                 MaterialName = material.Text,
                 MaterialGrade = grade.Text,
                 Customer = customer.Text ?? "",

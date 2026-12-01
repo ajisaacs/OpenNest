@@ -219,7 +219,7 @@ namespace OpenNest.Forms
 
             var nest = form.Nest;
             machine.Text = FormatMachine(nest.Machine);
-            material.Text = FormatMaterial(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
+            material.Text = MainStatusText.Material(nest);
 
             plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
         }

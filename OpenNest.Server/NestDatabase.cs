@@ -154,10 +154,10 @@ public sealed partial class NestDatabase : IDisposable
             command.Transaction = transaction;
             command.CommandText = """
                 INSERT INTO nests (id, name, customer, dateCreated, dateModified, material,
-                    materialGrade, thickness, units, status, plateCount, partCount, comments, madeBy,
+                    materialGrade, thickness, thicknessName, units, status, plateCount, partCount, comments, madeBy,
                     fileSize, savedAt, file)
                 VALUES ($id, $name, $customer, $dateCreated, $dateModified, $material,
-                    $materialGrade, $thickness, $units, $status, $plateCount, $partCount, $comments,
+                    $materialGrade, $thickness, $thicknessName, $units, $status, $plateCount, $partCount, $comments,
                     $madeBy, $fileSize, $savedAt, $file)
                 """;
             AddRecordParameters(command, id, record, file, updateFile: true);
@@ -212,7 +212,7 @@ public sealed partial class NestDatabase : IDisposable
                 UPDATE nests SET
                     name = $name, customer = $customer, dateCreated = $dateCreated,
                     dateModified = $dateModified, material = $material,
-                    materialGrade = $materialGrade, thickness = $thickness, units = $units, status = $status, plateCount = $plateCount,
+                    materialGrade = $materialGrade, thickness = $thickness, thicknessName = $thicknessName, units = $units, status = $status, plateCount = $plateCount,
                     partCount = $partCount, comments = $comments, madeBy = $madeBy,
                     savedAt = $savedAt, revision = $revision, restoredFromRevision=$source{fileClause}
                 WHERE id = $id
@@ -319,7 +319,7 @@ public sealed partial class NestDatabase : IDisposable
     private static bool SameMetadata(NestRecord a, NestRecord b) =>
         a.Name == b.Name && a.Customer == b.Customer && a.DateCreated == b.DateCreated &&
         a.DateModified == b.DateModified && a.Material == b.Material && a.MaterialGrade == b.MaterialGrade &&
-        a.Thickness == b.Thickness && a.Units == b.Units && a.Status == b.Status && a.PlateCount == b.PlateCount && a.PartCount == b.PartCount &&
+        a.Thickness == b.Thickness && a.ThicknessName == b.ThicknessName && a.Units == b.Units && a.Status == b.Status && a.PlateCount == b.PlateCount && a.PartCount == b.PartCount &&
         a.Comments == b.Comments && a.MadeBy == b.MadeBy;
 
     private void Snapshot(Guid id, SqliteTransaction transaction)
@@ -352,7 +352,7 @@ public sealed partial class NestDatabase : IDisposable
             command.Transaction = transaction;
             command.CommandText = "PRAGMA user_version";
             var version = (long)command.ExecuteScalar()!;
-            if (version > 19) throw new InvalidOperationException("Database schema is newer than this server.");
+            if (version > 20) throw new InvalidOperationException("Database schema is newer than this server.");
             if (version == 0)
             {
                 command.CommandText = """
@@ -469,6 +469,22 @@ public sealed partial class NestDatabase : IDisposable
                 command.CommandText = DrawingGeometrySchema;
                 command.ExecuteNonQuery();
             }
+            if (version < 20)
+            {
+                // Thickness names ("10 ga"); existing records stay blank until saved again, and
+                // clients name their thickness from the machines meanwhile.
+                foreach (var table in new[] { "nests", "nest_revisions" })
+                {
+                    command.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name='thicknessName'";
+                    if ((long)command.ExecuteScalar()! == 0)
+                    {
+                        command.CommandText = $"ALTER TABLE {table} ADD COLUMN thicknessName TEXT NOT NULL DEFAULT ''";
+                        command.ExecuteNonQuery();
+                    }
+                }
+                command.CommandText = "PRAGMA user_version=20";
+                command.ExecuteNonQuery();
+            }
             transaction.Commit();
         }
     }
@@ -542,7 +558,7 @@ public sealed partial class NestDatabase : IDisposable
     private const string RecordColumns = """
         id, name, customer, dateCreated, dateModified, material, thickness,
         status, plateCount, partCount, comments, madeBy, fileSize, savedAt, revision, deleted, restoredFromRevision,
-        materialGrade, units
+        materialGrade, units, thicknessName
         """;
 
     // Case-insensitive (ASCII) substring over the text columns and the status's stored
@@ -552,6 +568,7 @@ public sealed partial class NestDatabase : IDisposable
             OR customer LIKE $pattern ESCAPE '\'
             OR material LIKE $pattern ESCAPE '\'
             OR materialGrade LIKE $pattern ESCAPE '\'
+            OR thicknessName LIKE $pattern ESCAPE '\'
             OR madeBy LIKE $pattern ESCAPE '\'
             OR comments LIKE $pattern ESCAPE '\'
             OR status LIKE $pattern ESCAPE '\'
@@ -650,6 +667,7 @@ public sealed partial class NestDatabase : IDisposable
         command.Parameters.AddWithValue("$material", record.Material);
         command.Parameters.AddWithValue("$materialGrade", record.MaterialGrade);
         command.Parameters.AddWithValue("$thickness", record.Thickness);
+        command.Parameters.AddWithValue("$thicknessName", record.ThicknessName ?? "");
         command.Parameters.AddWithValue("$units", record.Units.ToString());
         command.Parameters.AddWithValue("$status", record.Status.ToString());
         command.Parameters.AddWithValue("$plateCount", record.PlateCount);
@@ -689,6 +707,7 @@ public sealed partial class NestDatabase : IDisposable
             RestoredFromRevision = reader.IsDBNull(first + 16) ? null : reader.GetInt32(first + 16),
             MaterialGrade = reader.GetString(first + 17),
             Units = Enum.TryParse<Units>(reader.GetString(first + 18), true, out var units) ? units : Units.Inches,
+            ThicknessName = reader.GetString(first + 19),
         };
     }
 }

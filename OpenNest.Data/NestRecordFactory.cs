@@ -23,6 +23,7 @@ public static class NestRecordFactory
         nest.DateCreated = record.DateCreated;
         nest.Material = NestMaterialSelection.ApplyRecorded(nest.Material, record.Material, record.MaterialGrade);
         nest.Thickness = record.Thickness;
+        nest.ThicknessName = record.ThicknessName;
     }
 
     /// <summary>
@@ -46,6 +47,7 @@ public static class NestRecordFactory
             Material = nest.Material?.Name ?? "",
             MaterialGrade = nest.Material?.Grade ?? "",
             Thickness = nest.Thickness,
+            ThicknessName = nest.ThicknessName ?? "",
             Units = nest.Units,
             Status = nest.Status,
             // The trailing empty plate is the editor's new-plate slot, not a plate of the nest.

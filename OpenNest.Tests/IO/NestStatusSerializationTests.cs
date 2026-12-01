@@ -24,6 +24,20 @@ public class NestStatusSerializationTests
     }
 
     [Fact]
+    public void RoundTrip_ThicknessName_Preserved()
+    {
+        var nest = CreateMinimalNest();
+        nest.Thickness = 0.135;
+        nest.ThicknessName = "10 ga";
+
+        var loaded = RoundTrip(nest);
+
+        Assert.Equal(0.135, loaded.Thickness);
+        Assert.Equal("10 ga", loaded.ThicknessName);
+        Assert.Equal("", RoundTrip(CreateMinimalNest()).ThicknessName);
+    }
+
+    [Fact]
     public void RoundTrip_DefaultStatus_IsQuote()
     {
         var loaded = RoundTrip(CreateMinimalNest());

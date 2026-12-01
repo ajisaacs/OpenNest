@@ -35,6 +35,12 @@ public sealed class NestRecord
     public double Thickness { get; set; }
 
     /// <summary>
+    /// The shop's name for <see cref="Thickness"/>, such as "10 ga"; blank when the nest names
+    /// none or the server predates thickness names.
+    /// </summary>
+    public string ThicknessName { get; set; } = "";
+
+    /// <summary>
     /// The nest's units, which <see cref="Thickness"/> is in. The server reads them from the
     /// archive like the counts; inches when the archive has none or the server predates them.
     /// </summary>

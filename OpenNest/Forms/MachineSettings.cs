@@ -28,6 +28,22 @@ namespace OpenNest.Forms
         /// <summary>Every readable machine configuration, for choosing acceleration limits.</summary>
         public static List<MachineConfig> LoadMachines() => Source.LoadMachines();
 
+        /// <summary>
+        /// The machines whose names for thicknesses <paramref name="nest"/> takes: its own first,
+        /// then every other readable one.
+        /// </summary>
+        public static List<MachineConfig> LoadThicknessNameMachines(Nest nest)
+        {
+            var machines = LoadMachines();
+            var own = nest?.Machine is { } assigned ? machines.FirstOrDefault(m => m.Id == assigned.Id) : null;
+            if (own != null)
+            {
+                machines.Remove(own);
+                machines.Insert(0, own);
+            }
+            return machines;
+        }
+
         /// <summary>Every readable machine configuration on this PC, shared or not, for uploading.</summary>
         public static List<MachineConfig> LoadLocalMachines() => Source.LoadLocalMachines();
 

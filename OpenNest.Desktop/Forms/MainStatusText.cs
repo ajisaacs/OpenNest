@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
 
@@ -56,17 +57,31 @@ namespace OpenNest.Forms
             return "Machine: " + (string.IsNullOrWhiteSpace(machine.Name) ? "(unnamed)" : machine.Name.Trim());
         }
 
-        /// <summary>The material text for <paramref name="nest"/> (see <see cref="Material(string, string, double, Units)"/>).</summary>
+        /// <summary>
+        /// The material text for <paramref name="nest"/> (see
+        /// <see cref="Material(string, string, double, Units, string)"/>), its thickness named by
+        /// <see cref="Nest.ThicknessName"/> or, without one, the nearest standard gauge or fraction.
+        /// </summary>
         public static string Material(Nest nest)
         {
             ArgumentNullException.ThrowIfNull(nest);
-            return Material(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
+            var thicknessName = string.IsNullOrWhiteSpace(nest.ThicknessName)
+                ? ThicknessNames.For(Array.Empty<MachineConfig>(), nest)
+                : nest.ThicknessName;
+            return Material(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units, thicknessName);
         }
 
         /// <summary>
         /// Status text for the nest's material, grade and thickness, e.g. "Material: Steel A36 · 0.25 in".
         /// </summary>
-        public static string Material(string name, string grade, double thickness, Units units)
+        public static string Material(string name, string grade, double thickness, Units units) =>
+            Material(name, grade, thickness, units, null);
+
+        /// <summary>
+        /// Status text for the nest's material, grade and thickness, the thickness after its name
+        /// when it has one, e.g. "Material: Steel A36 · 10 ga (0.135 in)".
+        /// </summary>
+        public static string Material(string name, string grade, double thickness, Units units, string thicknessName)
         {
             var parts = new List<string>();
             var description = string.Join(" ", new[] { name?.Trim(), grade?.Trim() }
@@ -74,7 +89,10 @@ namespace OpenNest.Forms
             if (description.Length > 0)
                 parts.Add(description);
             if (thickness > 0)
-                parts.Add(thickness.ToString("0.####", CultureInfo.CurrentCulture) + " " + UnitsHelper.GetShortString(units));
+            {
+                var value = thickness.ToString("0.####", CultureInfo.CurrentCulture) + " " + UnitsHelper.GetShortString(units);
+                parts.Add(string.IsNullOrWhiteSpace(thicknessName) ? value : $"{thicknessName.Trim()} ({value})");
+            }
 
             return "Material: " + (parts.Count == 0 ? "(none)" : string.Join(" · ", parts));
         }

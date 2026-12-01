@@ -54,7 +54,10 @@ namespace OpenNest.Forms.Commands
             {
                 var repository = NestStorage.CreateRepository();
                 var serverUrl = NestStorage.Settings.ServerUrl;
-                using var dlg = new SavedNestsForm(repository, serverUrl);
+                using var dlg = new SavedNestsForm(repository, serverUrl)
+                {
+                    ThicknessMachines = MachineSettings.LoadMachines(),
+                };
                 if (dlg.ShowDialog(owner) != DialogResult.OK)
                     return;
 

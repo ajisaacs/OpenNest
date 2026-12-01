@@ -15,8 +15,9 @@ decimals (PEP stores 3/16 as 0.188) finds the machine's 0.1875; the nearest one 
 file, nothing changes and the previous behavior applies. Lengths are converted from the
 machine's units to the nest's.
 
-A thickness's **Name / Gauge** ("16 ga") is display only: the tree shows it and nest reports
-put it before the decimal. In Machine Configuration a blank name, or one still the standard
+A thickness's **Name / Gauge** ("16 ga") is display only: the tree shows it, Nest Information
+suggests it as the nest's thickness name, and the Open list and nest reports show a nest
+without its own name by it, before the decimal. In Machine Configuration a blank name, or one still the standard
 name of the old value, follows the thickness value to its standard steel gauge or plate
 fraction (`StandardThicknesses`, matched to the displayed precision); a typed name is kept.
 A new thickness starts with the name of its default value. Opening Machine Configuration
