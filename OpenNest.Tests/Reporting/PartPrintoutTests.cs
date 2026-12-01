@@ -135,7 +135,7 @@ public sealed class PartPrintoutTests : IDisposable
             with
         { ThicknessName = "11 ga" }, path);
 
-        Assert.Matches(@"THICKNESS\s+11 ga - 0\.125""\s+CUT LENGTH", ReportPdf.Text(path, 1));
+        Assert.Matches(@"THICKNESS\s+11 ga \(0\.125""\)\s+CUT LENGTH", ReportPdf.Text(path, 1));
     }
 
     [Fact]

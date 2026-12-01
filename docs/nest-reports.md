@@ -54,7 +54,7 @@ to its right, each line at least 18 pt out with arrows and a boxed label kept
 itself (not its bounding box). The part and its dimensions are scaled and
 centered together 28 pt inside the drawing border. The table shows the
 bounding box (Y extent x X extent), nest material and thickness (led by the
-machine config's thickness name, as in the nest report), cut length and
+thickness name, as in the nest report), cut length and
 pierce count, net area, weight
 (the nest report's density rules) and required quantity. Cut length sums the moves the head cuts (cut, break, common-line and lead layers); each run of
 them is one pierce, so scribe marks, tab spans, display moves and a display
@@ -142,11 +142,15 @@ short enough (50 pt) that a full page holds five rows of typical cards. Each
 row being its own table keeps MigraDoc from drawing the next row's top edges
 under the last row on a page.
 
-The summary's header lists the job and material on the left and the totals on
-the right, to leave room for part cards on the first page. When the nest
-machine's config names the thickness (its **Name / Gauge**, matched as the
-[machine cutting defaults](machine-cutting-defaults.md) match it), the name
-leads the decimal: "16 ga - 0.0598 in". The desktop supplies it, since
+The summary and every plate page open with a bordered, shaded band holding the
+material and thickness in larger bold type, so neither is mistaken for another
+number (part spacing was read as the thickness). Below it the summary lists the
+job on the left and the totals on the right, to leave room for part cards on the
+first page; a plate page lists part spacing in the left column, away from the
+band. The thickness's name leads its decimal: "16 ga (0.0598 in)". The name is
+the nest's own (`Nest.ThicknessName`), else the nest machine's **Name / Gauge**
+(matched as the [machine cutting defaults](machine-cutting-defaults.md) match
+it), else the nearest standard gauge or fraction. The desktop supplies it, since
 Reporting does not read machine configs.
 
 Stock sizes read **width x length** in job units. Plate tables use **Quantity**

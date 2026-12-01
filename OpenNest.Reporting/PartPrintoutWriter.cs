@@ -208,13 +208,13 @@ public static class PartPrintoutWriter
     private static string Length(double value, string units, string format = "0.00") =>
         units == "mm" ? $"{value.ToString(format, Invariant)} mm" : $"{value.ToString(format, Invariant)}\"";
 
-    /// <summary>The machine config's name for the thickness leads: 16 ga - 0.0598".</summary>
+    /// <summary>The thickness's name leads, its decimal in parentheses: 16 ga (0.0598").</summary>
     private static string Thickness(PartPrintoutSnapshot snapshot)
     {
         if (snapshot.Thickness <= 0)
             return "-";
         var value = Length(snapshot.Thickness, snapshot.Units, "0.####");
-        return snapshot.ThicknessName.Length > 0 ? $"{snapshot.ThicknessName} - {value}" : value;
+        return snapshot.ThicknessName.Length > 0 ? $"{snapshot.ThicknessName} ({value})" : value;
     }
 
     private static string Number(double value) => value.ToString("0.00", Invariant);

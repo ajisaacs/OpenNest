@@ -19,6 +19,8 @@ public static class NestPdfWriter
     private const double HeaderFontSize = 7.5;
     private const int MaxHeaderLines = 3;
     private const double BodyFontSize = 9;
+    // The material and thickness band: larger than every other fact on the page.
+    private const double StockFontSize = 12;
     private const double CellPadding = 3;
     private const int CardsPerRow = 4;
     private const double CardGap = 8;
@@ -187,15 +189,14 @@ public static class NestPdfWriter
         title.Format.Font.Size = 14;
         title.Format.Font.Bold = true;
         title.Format.SpaceAfter = Unit.FromPoint(6);
+        AddStock(section, snapshot, PortraitWidth);
 
         // Two key/value columns keep the header short so more part cards fit on the first page:
-        // the job and material on the left, the report's totals on the right.
+        // the job on the left, the report's totals on the right. No units row: every size,
+        // thickness and weight carries its own unit.
         var left = new List<(string Key, string Value)> { ("Nest:", snapshot.Name) };
         if (snapshot.Customer.Length > 0)
             left.Add(("Customer:", snapshot.Customer));
-        left.Add(("Material:", Material(snapshot)));
-        // No units row: every size, thickness and weight carries its own unit.
-        left.Add(("Thickness:", Thickness(snapshot)));
         var right = new List<(string Key, string Value)>
         {
             ("Distinct layouts:", snapshot.Plates.Length.ToString(Invariant)),
@@ -206,12 +207,12 @@ public static class NestPdfWriter
 
         var info = AddTable(section, 72, 182, 136, 150);
         info.Borders.Visible = false;
-        // The left column always has at least as many rows as the right.
-        for (var index = 0; index < left.Count; index++)
+        for (var index = 0; index < System.Math.Max(left.Count, right.Count); index++)
         {
+            var (leftKey, leftValue) = index < left.Count ? left[index] : ("", "");
             string[] cells = index < right.Count
-                ? [left[index].Key, left[index].Value, right[index].Key, right[index].Value]
-                : [left[index].Key, left[index].Value];
+                ? [leftKey, leftValue, right[index].Key, right[index].Value]
+                : [leftKey, leftValue];
             AddInfoRow(info, cells);
         }
         if (snapshot.Notes.Length > 0)
@@ -418,14 +419,16 @@ public static class NestPdfWriter
         var title = section.AddParagraph(heading);
         title.Format.Font.Size = 13;
         title.Format.Font.Bold = true;
+        title.Format.SpaceAfter = Unit.FromPoint(3);
+        AddStock(section, snapshot, LandscapeWidth);
 
+        // Part spacing sits away from the thickness band: it was read as the thickness.
         var info = AddTable(section, 100, 260, 90, 270);
         info.Borders.Visible = false;
         AddInfoRow(info, "Nest:", snapshot.Name, "Sheet size:", SheetSize(snapshot, plate));
-        AddInfoRow(info, "Material:", Material(snapshot), "Quantity:", plate.Copies.ToString(Invariant));
-        AddInfoRow(info, "Thickness:", Thickness(snapshot), "Part spacing:",
-            $"{Number(plate.PartSpacing)} {snapshot.Units}");
-        AddInfoRow(info, "Parts per plate:", plate.Parts.Length.ToString(Invariant), "Utilization:",
+        AddInfoRow(info, "Quantity:", plate.Copies.ToString(Invariant), "Parts per plate:",
+            plate.Parts.Length.ToString(Invariant));
+        AddInfoRow(info, "Part spacing:", $"{Number(plate.PartSpacing)} {snapshot.Units}", "Utilization:",
             Percent(plate.Utilization) + " (net part area / full sheet)");
         if (plate.CutTime is { } cutTime)
             AddInfoRow(info, "Est. cut time:", Duration(cutTime) + " per plate", "Total cut time:",
@@ -954,6 +957,36 @@ public static class NestPdfWriter
         AddLines(row.Cells[index].AddParagraph(), ReportText.Cell(text, BodyFont(bold), width, context));
     }
 
+    /// <summary>
+    /// The material and thickness in a bordered, shaded band across the page, in a larger bold
+    /// font than the other facts, so neither is mistaken for another number on the page.
+    /// </summary>
+    private static void AddStock(Section section, NestReportSnapshot snapshot, double width)
+    {
+        var table = AddTable(section, width / 2, width / 2);
+        table.Borders.Width = 1;
+        table.Borders.Color = Colors.Black;
+        table.TopPadding = table.BottomPadding = Unit.FromPoint(3);
+        var row = table.AddRow();
+        row.VerticalAlignment = VerticalAlignment.Center;
+        row.Shading.Color = new Color(Fill.R, Fill.G, Fill.B);
+        AddStockCell(table, row, 0, "Material", Material(snapshot));
+        AddStockCell(table, row, 1, "Thickness", Thickness(snapshot));
+        var gap = section.AddParagraph();
+        gap.Format.Font.Size = 1;
+        gap.Format.SpaceAfter = Unit.FromPoint(4);
+    }
+
+    private static void AddStockCell(Table table, Row row, int index, string key, string value)
+    {
+        var width = table.Columns[index].Width.Point - table.LeftPadding.Point - table.RightPadding.Point;
+        var paragraph = row.Cells[index].AddParagraph();
+        paragraph.Format.Font.Size = StockFontSize;
+        paragraph.Format.Font.Bold = true;
+        var font = new XFont(ReportFonts.Family, StockFontSize, XFontStyleEx.Bold);
+        AddLines(paragraph, ReportText.Cell($"{key}: {value}", font, width, $"{key} field"));
+    }
+
     private static void AddLines(Paragraph paragraph, IReadOnlyList<string> lines)
     {
         for (var line = 0; line < lines.Count; line++)
@@ -971,10 +1004,10 @@ public static class NestPdfWriter
     }
 
     // Zero thickness means "unset" in a new nest; never present it as a genuine value.
-    // The machine config's name for the thickness leads: "16 ga - 0.0598 in".
+    // The thickness's name leads, its decimal in parentheses: "16 ga (0.0598 in)".
     private static string Thickness(NestReportSnapshot snapshot) =>
         snapshot.Thickness <= 0 ? "Not specified"
-        : snapshot.ThicknessName.Length > 0 ? $"{snapshot.ThicknessName} - {Number(snapshot.Thickness)} {snapshot.Units}"
+        : snapshot.ThicknessName.Length > 0 ? $"{snapshot.ThicknessName} ({Number(snapshot.Thickness)} {snapshot.Units})"
         : $"{Number(snapshot.Thickness)} {snapshot.Units}";
 
     private static string SheetSize(NestReportSnapshot snapshot, ReportPlate plate) =>

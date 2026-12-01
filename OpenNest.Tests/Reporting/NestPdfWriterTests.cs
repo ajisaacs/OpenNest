@@ -96,8 +96,8 @@ public sealed class NestPdfWriterTests : IDisposable
         { ThicknessName = "1/8\"" };
         NestPdfWriter.Write(snapshot, path);
 
-        Assert.Contains("1/8\" - 0.125 in", ReportPdf.Text(path, 1));
-        Assert.Contains("1/8\" - 0.125 in", ReportPdf.Text(path, 2));
+        Assert.Contains("1/8\" (0.125 in)", ReportPdf.Text(path, 1));
+        Assert.Contains("1/8\" (0.125 in)", ReportPdf.Text(path, 2));
     }
 
     [SkippableFact]
