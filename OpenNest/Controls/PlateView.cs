@@ -448,6 +448,11 @@ namespace OpenNest.Controls
         protected override void OnMouseLeave(EventArgs e)
         {
             ClearHover();
+            if (heatCursor != null)
+            {
+                heatCursor = null;
+                Invalidate();
+            }
             base.OnMouseLeave(e);
         }
 
@@ -632,10 +637,24 @@ namespace OpenNest.Controls
             Invalidate();
         }
 
+        // Where the cut simulator's heat reading follows the mouse, in control pixels.
+        private Point? heatCursor;
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.None)
                 ClearHover();
+            if (cutSimulation.ShowsHeat)
+            {
+                heatCursor = e.Location;
+                // Playback repaints on its own timer.
+                if (!cutSimulation.IsPlaying)
+                    Invalidate();
+            }
+            else
+            {
+                heatCursor = null;
+            }
             if (e.Button == MouseButtons.Middle)
             {
                 if (AllowPan)
@@ -884,6 +903,9 @@ namespace OpenNest.Controls
             }
 
             base.OnPaint(e);
+
+            if (heatCursor != null && !HasProposalDisplay)
+                cutSimulation.DrawHeatReading(e.Graphics, heatCursor.Value, Font);
 
             if (!InspectionOnly && !overlapOverlay.DrawHover(e.Graphics) && hoveredPart != null && showTooltip)
             {
