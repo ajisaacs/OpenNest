@@ -6,11 +6,24 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenNest.CNC;
+using OpenNest.CNC.Thermal;
 using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
 namespace OpenNest.Controls;
+
+/// <summary>What the cut simulator's heat layer shows.</summary>
+internal enum HeatView
+{
+    Off,
+
+    /// <summary>The estimated temperature rise at the playhead.</summary>
+    Now,
+
+    /// <summary>The hottest each area has been up to the playhead.</summary>
+    Peak,
+}
 
 /// <summary>
 /// Plays a <see cref="CutSimulation"/> over the plate: the cut trail grows behind the torch,
@@ -29,6 +42,11 @@ internal sealed class CutSimulationOverlay : IDisposable
     private readonly Timer settleTimer;
     private readonly Stopwatch sinceZoom = new();
     private readonly CutSimulationPlayback playback = new();
+
+    private PlateHeatSimulation heat;
+    private HeatView heatMode;
+    private float heatScale = 1;
+    private Bitmap heatImage;
 
     // The finished trail, rendered once at the scale it was built for, so panning and playback
     // only blit it and draw the moves since. Null when the whole timeline would be too large an
@@ -98,7 +116,32 @@ internal sealed class CutSimulationOverlay : IDisposable
     public void Load(CutSimulation value)
     {
         ResetTrail();
+        heat = null;
         playback.Load(value);
+        view.Invalidate();
+    }
+
+    /// <summary>The heat model shown under the trail, run along with the playhead; null for none.</summary>
+    public PlateHeatSimulation Heat => heat;
+
+    public HeatView HeatMode
+    {
+        get => heatMode;
+        set
+        {
+            heatMode = value;
+            view.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="value"/> (built on the loaded timeline) colored against
+    /// <paramref name="scale"/> kelvin, normally the hottest any cell gets over the whole cut.
+    /// </summary>
+    public void LoadHeat(PlateHeatSimulation value, float scale)
+    {
+        heat = value;
+        heatScale = System.Math.Max(1f, scale);
         view.Invalidate();
     }
 
@@ -121,6 +164,7 @@ internal sealed class CutSimulationOverlay : IDisposable
     {
         playback.Clear();
         ResetTrail();
+        heat = null;
         view.Invalidate();
     }
 
@@ -152,6 +196,7 @@ internal sealed class CutSimulationOverlay : IDisposable
             var finished = System.Math.Clamp(index, 0, Simulation.Steps.Count);
             using var pens = new TrailPens(dpi);
 
+            DrawHeat(graphics, time);
             DrawTrail(graphics, pens, finished);
 
             if (index >= Simulation.Steps.Count)
@@ -244,6 +289,94 @@ internal sealed class CutSimulationOverlay : IDisposable
     }
 
     private static float Fraction(float value) => value - (float)System.Math.Floor(value);
+
+    // One image pixel per model cell, stretched over the plate with smoothing.
+    private void DrawHeat(Graphics graphics, TimeSpan time)
+    {
+        if (heat == null || heatMode == HeatView.Off)
+            return;
+
+        heat.AdvanceTo(time);
+        var values = heatMode == HeatView.Peak ? heat.Peaks : heat.Temperatures;
+        var columns = heat.Columns;
+        var rows = heat.Rows;
+        if (heatImage == null || heatImage.Width != columns || heatImage.Height != rows)
+        {
+            heatImage?.Dispose();
+            heatImage = new Bitmap(columns, rows, PixelFormat.Format32bppArgb);
+        }
+
+        var pixels = new int[columns * rows];
+        for (var row = 0; row < rows; row++)
+        {
+            // Image rows run down the screen; model rows run up the plate.
+            var line = (rows - 1 - row) * columns;
+            for (var column = 0; column < columns; column++)
+            {
+                var cell = row * columns + column;
+                pixels[line + column] = heat.IsRemoved(cell) ? 0 : HeatColor(values[cell] / heatScale);
+            }
+        }
+        var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+        }
+        finally
+        {
+            heatImage.UnlockBits(data);
+        }
+
+        var topLeft = view.PointWorldToGraph(new Vector(heat.OriginX, heat.OriginY + rows * heat.CellSize));
+        var bottomRight = view.PointWorldToGraph(new Vector(heat.OriginX + columns * heat.CellSize, heat.OriginY));
+        var destination = RectangleF.FromLTRB(
+            System.Math.Min(topLeft.X, bottomRight.X), System.Math.Min(topLeft.Y, bottomRight.Y),
+            System.Math.Max(topLeft.X, bottomRight.X), System.Math.Max(topLeft.Y, bottomRight.Y));
+
+        var state = graphics.Save();
+        try
+        {
+            graphics.InterpolationMode = InterpolationMode.Bilinear;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            using var attributes = new ImageAttributes();
+            attributes.SetWrapMode(WrapMode.TileFlipXY);
+            graphics.DrawImage(heatImage,
+                new[] { destination.Location, new PointF(destination.Right, destination.Top), new PointF(destination.Left, destination.Bottom) },
+                new RectangleF(0, 0, columns, rows), GraphicsUnit.Pixel, attributes);
+        }
+        finally
+        {
+            graphics.Restore(state);
+        }
+    }
+
+    private static readonly (float At, Color Color)[] HeatStops =
+    {
+        (0f, Color.FromArgb(40, 60, 200)),
+        (0.3f, Color.FromArgb(0, 190, 200)),
+        (0.55f, Color.FromArgb(240, 220, 0)),
+        (0.8f, Color.FromArgb(255, 110, 0)),
+        (1f, Color.FromArgb(220, 0, 0)),
+    };
+
+    // Cool cells fade out so the plate shows through; hotter ones turn opaque and red.
+    internal static int HeatColor(float fraction)
+    {
+        if (!(fraction > 0.03f))
+            return 0;
+        var t = System.Math.Min(1f, fraction);
+        var i = 1;
+        while (i < HeatStops.Length - 1 && t > HeatStops[i].At)
+            i++;
+        var (fromAt, from) = HeatStops[i - 1];
+        var (toAt, to) = HeatStops[i];
+        var k = (t - fromAt) / (toAt - fromAt);
+        var alpha = (int)(255 * System.Math.Min(0.8f, 0.2f + t));
+        return Color.FromArgb(alpha,
+            (int)(from.R + (to.R - from.R) * k),
+            (int)(from.G + (to.G - from.G) * k),
+            (int)(from.B + (to.B - from.B) * k)).ToArgb();
+    }
 
     private void RebuildTrail(float scale, PointF phase)
     {
@@ -472,6 +605,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         timer.Dispose();
         settleTimer.Dispose();
         ResetTrail();
+        heatImage?.Dispose();
     }
 
     private sealed class TrailPens(float dpi) : IDisposable

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenNest.CNC;
+using OpenNest.CNC.Thermal;
 using OpenNest.Controls;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
@@ -31,6 +32,9 @@ namespace OpenNest.Forms
         private readonly NumericUpDown feedBox, holeFeedBox, rapidBox, pierceBox;
         private readonly CheckBox skipEtchBox;
         private readonly CutTimeMachineBox machineBox;
+        private readonly ComboBox heatBox;
+        private readonly NumericUpDown heatPowerBox;
+        private readonly Label heatLabel;
         private readonly ValidationInspectionScope scope;
         private Plate plate;
         private bool updatingTrack;
@@ -134,6 +138,15 @@ namespace OpenNest.Forms
             var motion = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             motion.Controls.AddRange(new Control[] { RateLabel("Acceleration"), machineBox, skipEtchBox });
 
+            heatBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Anchor = AnchorStyles.Left };
+            heatBox.Items.AddRange(new object[] { "Off", "Now", "Peak so far" });
+            heatBox.SelectedIndex = 0;
+            heatPowerBox = NewNumber(1000, 50, 20000, 0, " W");
+            heatPowerBox.Increment = 100;
+            var heatRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            heatRow.Controls.AddRange(new Control[] { RateLabel("Heat"), heatBox, RateLabel("Into plate"), heatPowerBox });
+            heatLabel = StatusValue(2);
+
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -148,6 +161,8 @@ namespace OpenNest.Forms
             layout.Controls.Add(status);
             layout.Controls.Add(rates);
             layout.Controls.Add(motion);
+            layout.Controls.Add(heatRow);
+            layout.Controls.Add(heatLabel);
             Controls.Add(layout);
 
             restartButton.Click += (_, _) => overlay.Step(p => p.Restart());
@@ -165,6 +180,12 @@ namespace OpenNest.Forms
             rapidBox.ValueChanged += (_, _) => Rebuild();
             pierceBox.ValueChanged += (_, _) => Rebuild();
             machineBox.SelectedIndexChanged += (_, _) => Rebuild();
+            heatBox.SelectedIndexChanged += (_, _) =>
+            {
+                overlay.HeatMode = (HeatView)heatBox.SelectedIndex;
+                Rebuild();
+            };
+            heatPowerBox.ValueChanged += (_, _) => Rebuild();
 
             var tips = new ToolTip();
             tips.SetToolTip(restartButton, "Restart");
@@ -178,6 +199,8 @@ namespace OpenNest.Forms
             tips.SetToolTip(holeFeedBox, "Feed for holes and other interior contours (the CI Fiber post's interior, L2)");
             tips.SetToolTip(skipEtchBox, "Leave out contours that only etch, as the CI Fiber post does by default");
             tips.SetToolTip(machineBox, "Machine whose acceleration limits time the moves (Tools > Machine Configuration)");
+            tips.SetToolTip(heatBox, "Estimated heat in the sheet: now, or the hottest each area has been so far");
+            tips.SetToolTip(heatPowerBox, "Torch power that stays in the sheet as heat (an estimate; most of the beam leaves with the melt)");
             tips.SetToolTip(trackBar, "Drag to scrub through the cut (Left/Right step one move)");
 
             overlay.Speed = Speeds[speedBox.SelectedIndex];
@@ -246,6 +269,60 @@ namespace OpenNest.Forms
                 return;
             }
             overlay.Load(CutSimulation.Build(plate, GetCutParameters()));
+            LoadHeat();
+        }
+
+        // The colors are scaled to the hottest any cell gets over the whole cut.
+        private void LoadHeat()
+        {
+            heatLabel.Text = "";
+            if (heatBox.SelectedIndex == 0 || overlay.Simulation == null)
+                return;
+
+            var nest = nestForm.Nest;
+            if (!(nest.Thickness > 0))
+            {
+                heatLabel.Text = "Set the nest's thickness to estimate heat.";
+                return;
+            }
+
+            var material = ThermalMaterial.ForName($"{nest.Material?.Name} {nest.Material?.Grade}");
+            var heat = new PlateHeatSimulation(plate, overlay.Simulation, new ThermalParameters
+            {
+                Material = material,
+                Thickness = nest.Thickness,
+                Units = nest.Units,
+                AbsorbedPower = (double)heatPowerBox.Value,
+            });
+            heat.RunToEnd();
+            // Pierces leave single very hot cells; scaling to them would wash out the areas
+            // where heat builds up, so red is the hottest half percent of the sheet instead.
+            var peaks = new List<float>();
+            for (var i = 0; i < heat.Peaks.Length; i++)
+            {
+                if (!heat.IsRemoved(i) && heat.Peaks[i] > 0)
+                    peaks.Add(heat.Peaks[i]);
+            }
+            peaks.Sort();
+            var scale = peaks.Count == 0 ? 1f : peaks[(int)(0.995 * (peaks.Count - 1))];
+            heat.Reset();
+            overlay.LoadHeat(heat, scale);
+            heatScaleText = $"{material.Name}; red is {scale:0} °C above ambient";
+            UpdateHeatLabel();
+        }
+
+        private string heatScaleText = "";
+
+        private void UpdateHeatLabel()
+        {
+            var heat = overlay.Heat;
+            if (heat == null || heatBox.SelectedIndex == 0)
+                return;
+            heat.AdvanceTo(overlay.Time);
+            var values = heatBox.SelectedIndex == 2 ? heat.Peaks : heat.Temperatures;
+            var hottest = PlateHeatSimulation.IndexOfMax(values);
+            var now = hottest < 0 ? 0 : values[hottest];
+            heatLabel.Text = $"Hottest {now:0} °C (estimated)\n{heatScaleText}";
         }
 
         private void AttachPlate(Plate value)
@@ -356,6 +433,7 @@ namespace OpenNest.Forms
             partLabel.Text = status.Part;
             drawingLabel.Text = status.Drawing;
             stateLabel.Text = status.Motion;
+            UpdateHeatLabel();
             SetTrack(sim is { Steps.Count: > 0 } && sim.TotalTime > TimeSpan.Zero
                 ? (int)System.Math.Round(TrackResolution * (overlay.Time / sim.TotalTime))
                 : 0);

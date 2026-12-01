@@ -1,0 +1,387 @@
+using System;
+using System.Collections.Generic;
+using OpenNest.Geometry;
+
+namespace OpenNest.CNC.Thermal
+{
+    /// <summary>
+    /// Estimates how heat builds up and spreads in the sheet while a <see cref="CutSimulation"/>
+    /// plays: a grid of cells over the plate, each holding its temperature rise above ambient in
+    /// kelvin. Cutting and piercing add the absorbed power along the torch's path, heat conducts
+    /// to neighboring cells of the same piece and is lost to the air from both faces.
+    /// <para>
+    /// The pieces change as contours close: a cutout's slug falls away with its heat, and a
+    /// part's perimeter separates the part from the skeleton so no heat crosses the kerf. That is
+    /// what traps heat in narrow skeleton webs. Edges are insulated. Values are relative
+    /// estimates for comparing cut orders, not calibrated temperatures; see
+    /// docs/plate-heat-map.md.
+    /// </para>
+    /// </summary>
+    public sealed class PlateHeatSimulation
+    {
+        private const int Removed = -1;
+        private const double ArcStepRadians = System.Math.PI / 18;
+        private const int MaxCells = 400_000;
+        private const int MaxSamplesPerStep = 10_000;
+
+        // Explicit diffusion is stable below a quarter on a square grid; the cap keeps timing
+        // fine enough that playback shows heat arrive with the torch.
+        private const double StabilityFactor = 0.2;
+        private const double MaxStepSeconds = 1.0;
+
+        private readonly List<Deposit> deposits = new();
+        private readonly List<PieceEvent> events = new();
+        private readonly int[] region;
+        private float[] temperature;
+        private float[] next;
+        private readonly float[] peak;
+        private readonly double diffusionRate;
+        private readonly double lossRate;
+        private readonly double maxStep;
+        private int depositCursor;
+        private int eventCursor;
+        private int nextRegion;
+        private double time;
+
+        public PlateHeatSimulation(Plate plate, CutSimulation simulation, ThermalParameters parameters)
+        {
+            ArgumentNullException.ThrowIfNull(plate);
+            ArgumentNullException.ThrowIfNull(simulation);
+            ArgumentNullException.ThrowIfNull(parameters);
+            if (!(parameters.Thickness > 0))
+                throw new ArgumentOutOfRangeException(nameof(parameters), "The sheet thickness must be positive.");
+
+            Simulation = simulation;
+            Parameters = parameters;
+
+            var bounds = plate.BoundingBox(includeParts: false);
+            var cell = parameters.EffectiveCellSize;
+            while (CellCount(bounds, cell) > MaxCells)
+                cell *= 1.25;
+            CellSize = cell;
+            OriginX = bounds.X;
+            OriginY = bounds.Y;
+            Columns = System.Math.Max(1, (int)System.Math.Ceiling(bounds.Length / cell));
+            Rows = System.Math.Max(1, (int)System.Math.Ceiling(bounds.Width / cell));
+
+            var count = Columns * Rows;
+            region = new int[count];
+            temperature = new float[count];
+            next = new float[count];
+            peak = new float[count];
+
+            var metersPerUnit = parameters.MetersPerUnit;
+            var dx = cell * metersPerUnit;
+            var thickness = parameters.Thickness * metersPerUnit;
+            var material = parameters.Material;
+            var volumetricHeat = material.Density * material.SpecificHeat;
+            diffusionRate = material.Diffusivity / (dx * dx);
+            lossRate = 2 * parameters.SurfaceCoefficient / (volumetricHeat * thickness);
+            maxStep = System.Math.Min(MaxStepSeconds, StabilityFactor / diffusionRate);
+
+            BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
+            BuildPieceEvents();
+            Reset();
+        }
+
+        public CutSimulation Simulation { get; }
+        public ThermalParameters Parameters { get; }
+
+        public int Columns { get; }
+        public int Rows { get; }
+
+        /// <summary>Lower-left corner of cell (0, 0) in plate coordinates.</summary>
+        public double OriginX { get; }
+        public double OriginY { get; }
+
+        /// <summary>Cell edge in the plate's units (larger than asked for on very large sheets).</summary>
+        public double CellSize { get; }
+
+        /// <summary>How far the model has run.</summary>
+        public TimeSpan Time => TimeSpan.FromSeconds(time);
+
+        /// <summary>Temperature rise of each cell now, row by row from the bottom; zero where material fell away.</summary>
+        public ReadOnlySpan<float> Temperatures => temperature;
+
+        /// <summary>The highest rise each cell has reached so far.</summary>
+        public ReadOnlySpan<float> Peaks => peak;
+
+        /// <summary>True for a cell whose material fell away as a slug.</summary>
+        public bool IsRemoved(int index) => region[index] == Removed;
+
+        /// <summary>The cell holding <paramref name="point"/>, or -1 off the grid.</summary>
+        public int CellAt(Vector point)
+        {
+            var column = (int)System.Math.Floor((point.X - OriginX) / CellSize);
+            var row = (int)System.Math.Floor((point.Y - OriginY) / CellSize);
+            if (column < 0 || row < 0 || column >= Columns || row >= Rows)
+                return -1;
+            return row * Columns + column;
+        }
+
+        public Vector CellCenter(int index) =>
+            new(OriginX + (index % Columns + 0.5) * CellSize, OriginY + (index / Columns + 0.5) * CellSize);
+
+        /// <summary>Runs the model to <paramref name="target"/>, restarting first to go back in time.</summary>
+        public void AdvanceTo(TimeSpan target)
+        {
+            var seconds = target.TotalSeconds;
+            if (seconds < time)
+                Reset();
+            while (time < seconds)
+                Step(System.Math.Min(maxStep, seconds - time));
+        }
+
+        /// <summary>Runs the whole cut, then <paramref name="cooling"/> more.</summary>
+        public void RunToEnd(TimeSpan cooling = default) => AdvanceTo(Simulation.TotalTime + cooling);
+
+        public void Reset()
+        {
+            Array.Clear(temperature);
+            Array.Clear(peak);
+            Array.Clear(region);
+            depositCursor = 0;
+            eventCursor = 0;
+            nextRegion = 0;
+            time = 0;
+        }
+
+        /// <summary>Index of the largest value, or -1 when every value is zero or less.</summary>
+        public static int IndexOfMax(ReadOnlySpan<float> values)
+        {
+            var best = -1;
+            var max = 0f;
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (values[i] > max)
+                {
+                    max = values[i];
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        private static long CellCount(Box bounds, double cell) =>
+            (long)System.Math.Max(1, System.Math.Ceiling(bounds.Length / cell))
+            * (long)System.Math.Max(1, System.Math.Ceiling(bounds.Width / cell));
+
+        private void Step(double seconds)
+        {
+            var end = time + seconds;
+            while (depositCursor < deposits.Count && deposits[depositCursor].Time <= end)
+            {
+                var deposit = deposits[depositCursor++];
+                if (region[deposit.Cell] != Removed)
+                    temperature[deposit.Cell] += deposit.Rise;
+            }
+            while (eventCursor < events.Count && events[eventCursor].Time <= end)
+                Apply(events[eventCursor++]);
+
+            Diffuse(seconds);
+            time = end;
+        }
+
+        private void Diffuse(double seconds)
+        {
+            var share = (float)(diffusionRate * seconds);
+            var keep = (float)System.Math.Exp(-lossRate * seconds);
+            var columns = Columns;
+            var current = temperature;
+            for (var row = 0; row < Rows; row++)
+            {
+                var rowStart = row * columns;
+                for (var column = 0; column < columns; column++)
+                {
+                    var i = rowStart + column;
+                    var piece = region[i];
+                    if (piece == Removed)
+                    {
+                        next[i] = 0;
+                        continue;
+                    }
+
+                    var t = current[i];
+                    var flow = 0f;
+                    if (column > 0 && region[i - 1] == piece)
+                        flow += current[i - 1] - t;
+                    if (column < columns - 1 && region[i + 1] == piece)
+                        flow += current[i + 1] - t;
+                    if (row > 0 && region[i - columns] == piece)
+                        flow += current[i - columns] - t;
+                    if (row < Rows - 1 && region[i + columns] == piece)
+                        flow += current[i + columns] - t;
+
+                    var value = (t + share * flow) * keep;
+                    next[i] = value;
+                    if (value > peak[i])
+                        peak[i] = value;
+                }
+            }
+            (temperature, next) = (next, temperature);
+        }
+
+        private void Apply(PieceEvent piece)
+        {
+            // Only skeleton cells change: a part cut free earlier (one nested in this cutout)
+            // stays its own piece.
+            if (piece.IsCutout)
+            {
+                foreach (var cell in piece.Cells)
+                {
+                    if (region[cell] == 0)
+                    {
+                        region[cell] = Removed;
+                        temperature[cell] = 0;
+                    }
+                }
+                return;
+            }
+
+            var id = ++nextRegion;
+            foreach (var cell in piece.Cells)
+            {
+                if (region[cell] == 0)
+                    region[cell] = id;
+            }
+        }
+
+        // Heat goes in where the torch is, in proportion to the time it spends there.
+        private void BuildDeposits(double risePerSecond)
+        {
+            var spacing = CellSize / 2;
+            foreach (var step in Simulation.Steps)
+            {
+                var seconds = step.Duration.TotalSeconds;
+                if (seconds <= 0)
+                    continue;
+                var start = step.StartTime.TotalSeconds;
+
+                if (step.Kind == CutSimulationStepKind.Pierce)
+                {
+                    AddDeposit(start + seconds / 2, step.Start, risePerSecond * seconds);
+                    continue;
+                }
+                if (step.Kind != CutSimulationStepKind.Cut)
+                    continue;
+
+                var samples = (int)System.Math.Clamp(System.Math.Ceiling(step.Length / spacing), 1, MaxSamplesPerStep);
+                var rise = risePerSecond * seconds / samples;
+                for (var k = 0; k < samples; k++)
+                {
+                    var fraction = (k + 0.5) / samples;
+                    var position = step.PointAt(step.ProgressAt(TimeSpan.FromSeconds(seconds * fraction)));
+                    AddDeposit(start + seconds * fraction, position, rise);
+                }
+            }
+            deposits.Sort((a, b) => a.Time.CompareTo(b.Time));
+        }
+
+        private void AddDeposit(double at, Vector point, double rise)
+        {
+            var cell = CellAt(point);
+            if (cell >= 0)
+                deposits.Add(new Deposit(at, cell, (float)rise));
+        }
+
+        // Each closed contour changes the pieces when it finishes: a cutout drops its slug, an
+        // outside contour (a part's perimeter) cuts the part free of the skeleton.
+        private void BuildPieceEvents()
+        {
+            var steps = Simulation.Steps;
+            var i = 0;
+            while (i < steps.Count)
+            {
+                var contour = steps[i].ContourIndex;
+                if (contour < 0)
+                {
+                    i++;
+                    continue;
+                }
+
+                var points = new List<Vector>();
+                var isCutout = false;
+                var end = TimeSpan.Zero;
+                for (; i < steps.Count && steps[i].ContourIndex == contour; i++)
+                {
+                    var step = steps[i];
+                    end = step.EndTime;
+                    if (step.Kind != CutSimulationStepKind.Cut
+                        || step.Layer is not (LayerType.Cut or LayerType.Display))
+                        continue;
+                    isCutout |= step.IsHole;
+                    AddPoints(points, step);
+                }
+
+                if (points.Count < 3 || points[0].DistanceTo(points[^1]) > CellSize / 2)
+                    continue;
+                var cells = CellsInside(points);
+                if (cells.Length > 0)
+                    events.Add(new PieceEvent(end.TotalSeconds, cells, isCutout));
+            }
+            events.Sort((a, b) => a.Time.CompareTo(b.Time));
+        }
+
+        private static void AddPoints(List<Vector> points, CutSimulationStep step)
+        {
+            if (points.Count == 0)
+                points.Add(step.Start);
+            if (!step.IsArc)
+            {
+                points.Add(step.End);
+                return;
+            }
+            var segments = System.Math.Max(1, (int)System.Math.Ceiling(System.Math.Abs(step.Sweep) / ArcStepRadians));
+            for (var k = 1; k <= segments; k++)
+                points.Add(step.PointAt((double)k / segments));
+        }
+
+        private int[] CellsInside(List<Vector> polygon)
+        {
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            foreach (var p in polygon)
+            {
+                minX = System.Math.Min(minX, p.X);
+                minY = System.Math.Min(minY, p.Y);
+                maxX = System.Math.Max(maxX, p.X);
+                maxY = System.Math.Max(maxY, p.Y);
+            }
+
+            var firstColumn = System.Math.Max(0, (int)System.Math.Floor((minX - OriginX) / CellSize));
+            var lastColumn = System.Math.Min(Columns - 1, (int)System.Math.Floor((maxX - OriginX) / CellSize));
+            var firstRow = System.Math.Max(0, (int)System.Math.Floor((minY - OriginY) / CellSize));
+            var lastRow = System.Math.Min(Rows - 1, (int)System.Math.Floor((maxY - OriginY) / CellSize));
+
+            var cells = new List<int>();
+            for (var row = firstRow; row <= lastRow; row++)
+            {
+                for (var column = firstColumn; column <= lastColumn; column++)
+                {
+                    var index = row * Columns + column;
+                    if (Contains(polygon, CellCenter(index)))
+                        cells.Add(index);
+                }
+            }
+            return cells.ToArray();
+        }
+
+        // Even-odd ray test; the polygon need not repeat its first point.
+        private static bool Contains(List<Vector> polygon, Vector point)
+        {
+            var inside = false;
+            for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+            {
+                var a = polygon[i];
+                var b = polygon[j];
+                if ((a.Y > point.Y) != (b.Y > point.Y)
+                    && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        private readonly record struct Deposit(double Time, int Cell, float Rise);
+
+        private sealed record PieceEvent(double Time, int[] Cells, bool IsCutout);
+    }
+}
