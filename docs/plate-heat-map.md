@@ -77,7 +77,7 @@ bed, and its heat label says whether the sheet is cooled by air only or by air a
 
 ## Sequencing
 
-`SequenceMethod.HeatAware` (100, outside PEP's 1-8 numbering) is a heat-aware part sequencer,
+`SequenceMethod.HeatAware` is a heat-aware part sequencer,
 parked until FLIR thermal-camera readings calibrate the model. It is available to
 `PlateSequencing.Apply(plate, parameters, thermal)` only: Plan Cutting does not use it, and no UI
 offers it. The method and `SequenceParameters.HeatWeight` (seconds per °C, 0.15 by default) are
