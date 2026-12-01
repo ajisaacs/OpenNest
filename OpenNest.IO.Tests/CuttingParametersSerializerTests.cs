@@ -95,7 +95,7 @@ public class CuttingParametersSerializerTests
         var json = CuttingParametersSerializer.Serialize(original);
         var restored = CuttingParametersSerializer.Deserialize(json);
 
-        // Written as PEP-style numbers; OpenNest's own methods are numbered outside PEP's range.
+        // Written as numbers, not names.
         Assert.Contains("\"method\":100", json);
         Assert.Contains("\"heatWeight\":0.4", json);
         Assert.Equal(SequenceMethod.HeatAware, restored.Sequencing.Method);

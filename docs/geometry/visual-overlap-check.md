@@ -303,7 +303,7 @@ whose ordered input slots changed; this display-only path does not renumber them
 Explicit geometry invalidation, plate switch, handle loss, cancellation and
 failure clear all retained highlights.
 
-Measured on 389 real PEP-converted plates (252 nests), a from-scratch check takes
+Measured on 389 real production plates (252 nests), a from-scratch check takes
 median 0.8 ms, p99 97 ms and max 3.2 s. Nearly all of the slow cases are first-time
 material preparation for a hole-heavy drawing. With material prepared, clipping every
 candidate pair and placing markers takes median 0.05 ms, p99 34 ms and max 76 ms
