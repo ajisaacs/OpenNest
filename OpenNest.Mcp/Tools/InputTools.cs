@@ -70,30 +70,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Name for the nest (optional)")] string name = null
         )
         {
-            var source = _session.Nest;
-            var nest = new Nest
-            {
-                Name = name ?? (string.IsNullOrWhiteSpace(source?.Name) ? Path.GetFileNameWithoutExtension(path) : source.Name),
-                Customer = source?.Customer ?? "",
-                Notes = source?.Notes ?? "",
-                AssistGas = source?.AssistGas ?? "",
-                Status = source?.Status ?? NestStatus.Quote,
-                MadeBy = source?.MadeBy ?? "",
-                Thickness = source?.Thickness ?? 0,
-                Material = source?.Material ?? new Material(),
-                Units = source?.Units ?? default,
-                DateCreated = source?.DateCreated ?? default,
-                DateLastModified = source?.DateLastModified ?? default,
-                PlateDefaults = source?.PlateDefaults ?? new Nest.PlateSettings(),
-                PlateOptions = source?.PlateOptions ?? new(),
-                SalvageRate = source?.SalvageRate ?? 0.5,
-            };
-
-            foreach (var drawing in _session.AllDrawings())
-                nest.Drawings.Add(drawing);
-
-            foreach (var plate in _session.AllPlates())
-                nest.Plates.Add(plate);
+            var nest = _session.Snapshot(name ?? DefaultName(path));
 
             if (nest.Drawings.Count == 0)
                 return "Error: no drawings in session to save";
@@ -108,6 +85,9 @@ namespace OpenNest.Mcp.Tools
 
             return $"Saved nest to {path}\n  Drawings: {nest.Drawings.Count}\n  Plates: {nest.Plates.Count}";
         }
+
+        private string DefaultName(string path) =>
+            string.IsNullOrWhiteSpace(_session.Nest?.Name) ? Path.GetFileNameWithoutExtension(path) : _session.Nest.Name;
 
         [McpServerTool(Name = "import_dxf")]
         [Description("Import a DXF, DWG or SVG file as a new drawing. Returns drawing name and bounding box.")]

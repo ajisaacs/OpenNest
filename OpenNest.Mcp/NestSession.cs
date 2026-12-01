@@ -154,6 +154,47 @@ namespace OpenNest.Mcp
             return all;
         }
 
+        /// <summary>
+        /// A nest holding every drawing and plate in the session, with the loaded nest's header
+        /// (material, thickness, units, defaults) or defaults when none is loaded. The drawings and
+        /// plates are the session's own objects, not copies.
+        /// </summary>
+        public Nest Snapshot(string name)
+        {
+            name ??= Nest?.Name ?? "";
+            var source = Nest;
+            var nest = new Nest
+            {
+                Name = name,
+                Customer = source?.Customer ?? "",
+                Notes = source?.Notes ?? "",
+                AssistGas = source?.AssistGas ?? "",
+                Status = source?.Status ?? NestStatus.Quote,
+                MadeBy = source?.MadeBy ?? "",
+                Thickness = source?.Thickness ?? 0,
+                Material = source?.Material ?? new Material(),
+                Units = source?.Units ?? default,
+                DateCreated = source?.DateCreated ?? default,
+                DateLastModified = source?.DateLastModified ?? default,
+                PlateDefaults = source?.PlateDefaults ?? new Nest.PlateSettings(),
+                PlateOptions = source?.PlateOptions ?? new(),
+                SalvageRate = source?.SalvageRate ?? 0.5,
+                Machine = source?.Machine,
+                CommonLineUsage = source?.CommonLineUsage ?? default,
+                MinimumRemnantDimension = source?.MinimumRemnantDimension ?? Nest.DefaultMinimumRemnantDimension,
+            };
+            // Before the plates: adding a plate gives it the nest's bed, which must stay the loaded one.
+            nest.SetSupportBed(source?.SupportBed);
+
+            foreach (var drawing in AllDrawings())
+                nest.Drawings.Add(drawing);
+
+            foreach (var plate in AllPlates())
+                nest.Plates.Add(plate);
+
+            return nest;
+        }
+
         public List<Drawing> AllDrawings()
         {
             var all = new List<Drawing>();
