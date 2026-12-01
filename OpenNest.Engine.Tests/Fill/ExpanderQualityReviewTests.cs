@@ -44,21 +44,22 @@ public class ExpanderQualityReviewTests
     [Fact]
     public void TinyZoneInsideCutoutIsNotReportedAsMaterialOverlap()
     {
-        var plate = MakePlate(30);
-        plate.ClampZones.Add(new ClampZone("tiny", new Box(5, 5, 1e-5, 1e-5)));
+        // An edge spacing of half the target holds the frame's edge strips as is.
+        var plate = new Plate(new Size(12.5, 30.5)) { EdgeSpacing = new Spacing(0.25, 0.25) };
+        plate.ClampZones.Add(new ClampZone("tiny", new Box(5.25, 5.25, 1e-5, 1e-5)));
         var frameProgram = TestDrawingFactory.Rectangle(10, 10);
         frameProgram.MoveTo(4, 4);
         frameProgram.LineTo(6, 4);
         frameProgram.LineTo(6, 6);
         frameProgram.LineTo(4, 6);
         frameProgram.LineTo(4, 4);
-        var frame = new Part(new Drawing("neutral-frame", frameProgram), Vector.Zero);
+        var frame = new Part(new Drawing("neutral-frame", frameProgram), new Vector(0.25, 0.25));
         plate.Parts.Add(frame);
 
         var result = Expander.Separate(new List<Part> { frame }, plate, spacing: 0.5);
         Assert.True(result.Converged, $"zone inside cutout reported as material: {result.Violations.Count}");
         Assert.Empty(result.Violations);
-        Assert.Equal(0, frame.Location.X);
+        Assert.Equal(0.25, frame.Location.X);
     }
 
     [Fact]

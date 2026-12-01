@@ -78,7 +78,7 @@ public class ExpanderTests
     }
 
     [Fact]
-    public void Expand_TwoSquares_BothMoveToTheEdgeFloors()
+    public void Expand_TwoSquares_BothMoveOutToHalfSpacingEdgeStrips()
     {
         var plate = MakePlate(24, 24);
         var a = AddSquare(plate, 6, 10);
@@ -86,17 +86,88 @@ public class ExpanderTests
 
         var result = Expander.Expand(new List<Part> { a, b }, plate);
 
-        // Neither part is an anchor: A slides to the left edge floor (0.5) and
-        // B to the right one (23.5 - 4 = 19.5), so the gap is 15.
-        Assert.Equal(0.5, a.Location.X, 1);
+        // Neither part is an anchor, and each edge strip grows to half the gap:
+        // 24 = 4 + 4 + s + 2 * (s / 2), so the gap is 8 and each strip is 4.
+        Assert.Equal(4, a.Location.X, 1);
         Assert.Equal(10, a.Location.Y, 6);
-        Assert.Equal(19.5, b.Location.X, 1);
+        Assert.Equal(16, b.Location.X, 1);
         Assert.Equal(10, b.Location.Y, 6);
-        Assert.True(result.AchievedSpacing >= 14.9, $"achieved {result.AchievedSpacing}");
-        Assert.True(result.AchievedSpacing <= 15.1, $"achieved {result.AchievedSpacing}");
+        Assert.True(result.AchievedSpacing >= 7.98, $"achieved {result.AchievedSpacing}");
+        Assert.True(result.AchievedSpacing <= 8.01, $"achieved {result.AchievedSpacing}");
         AssertNoOverlaps(plate);
-        Assert.True(a.BoundingBox.Left >= 0.5 - 1e-6);
-        Assert.True(b.BoundingBox.Right <= 23.5 + 1e-6);
+        Assert.True(a.BoundingBox.Left >= result.AchievedSpacing / 2 - 1e-6);
+        Assert.True(b.BoundingBox.Right <= 24 - result.AchievedSpacing / 2 + 1e-6);
+    }
+
+    [Fact]
+    public void Expand_RowFlushOnTheEdgeSpacing_MovesInwardToHalfSpacingStrips()
+    {
+        // A fill-like row placed on the plate's edge spacing (0.25) at a 0.25 gap.
+        var plate = MakePlate(30, 10, edge: 0.25);
+        var parts = new List<Part>
+        {
+            AddSquare(plate, 0.25, 0.25),
+            AddSquare(plate, 4.5, 0.25),
+            AddSquare(plate, 8.75, 0.25),
+        };
+
+        var result = Expander.Expand(parts, plate);
+
+        // 30 = 3 * 4 + 2 * s + 2 * (s / 2) across X, so s = 6 and each X strip is 3.
+        Assert.Empty(result.Violations);
+        Assert.True(result.AchievedSpacing >= 5.98 && result.AchievedSpacing <= 6.01,
+            $"achieved {result.AchievedSpacing}");
+        var half = result.AchievedSpacing / 2;
+        foreach (var part in parts)
+        {
+            var box = part.BoundingBox;
+            Assert.True(box.Left >= half - 1e-6, $"{part.BaseDrawing.Name} left strip {box.Left}");
+            Assert.True(30 - box.Right >= half - 1e-6, $"{part.BaseDrawing.Name} right strip {30 - box.Right}");
+            Assert.True(box.Bottom >= half - 1e-6, $"{part.BaseDrawing.Name} bottom strip {box.Bottom}");
+            Assert.True(10 - box.Top >= half - 1e-6, $"{part.BaseDrawing.Name} top strip {10 - box.Top}");
+        }
+        AssertNoOverlaps(plate);
+    }
+
+    [Fact]
+    public void Expand_SpacingWithinTwiceTheEdgeSpacing_LeavesEdgePartsOnTheEdgeSpacing()
+    {
+        // Half the spacing never exceeds the 0.5 edge spacing, so the strips keep it.
+        var plate = MakePlate(30, 10, edge: 0.5);
+        var a = AddSquare(plate, 0.5, 0.5);
+        var b = AddSquare(plate, 4.75, 0.5);
+
+        var result = Expander.Expand(new List<Part> { a, b }, plate, new Expander.Options { MaxSpacing = 1 });
+
+        Assert.Empty(result.Violations);
+        Assert.True(result.AchievedSpacing >= 0.99, $"achieved {result.AchievedSpacing}");
+        Assert.Equal(0.5, a.BoundingBox.Bottom, 6);
+        Assert.Equal(0.5, b.BoundingBox.Bottom, 6);
+        Assert.True(a.BoundingBox.Left >= 0.5 - 1e-9);
+    }
+
+    [Fact]
+    public void Expand_EdgePartBoxedInByAFixedPart_StopsWhereItsStripHoldsHalfTheSpacing()
+    {
+        // The selected part sits on the left edge with a fixed part 2 to its right:
+        // its strip s / 2 and its gap s share those 2 units, so s tops out at 4 / 3.
+        // The other selected part starts 0.25 from the fixed part, so the spacing
+        // has room to grow before the edge strip stops it.
+        var plate = MakePlate(40, 10, edge: 0);
+        var edgePart = AddSquare(plate, 0, 3, 2);
+        var other = AddSquare(plate, 6.25, 3, 2);
+        var wall = AddSquare(plate, 4, 0, 2);
+        wall.Offset(new Vector(0, 3));
+
+        var result = Expander.Expand(new List<Part> { edgePart, other }, plate);
+
+        Assert.Empty(result.Violations);
+        Assert.True(result.AchievedSpacing >= 1.32 && result.AchievedSpacing <= 1.34,
+            $"achieved {result.AchievedSpacing}");
+        Assert.True(edgePart.BoundingBox.Left >= result.AchievedSpacing / 2 - 1e-6,
+            $"edge strip {edgePart.BoundingBox.Left}");
+        Assert.Equal(new Vector(4, 3), wall.Location);
+        AssertNoOverlaps(plate);
     }
 
     [Fact]
@@ -382,8 +453,10 @@ public class ExpanderTests
 
         var result = Expander.Expand(new List<Part> { anchor, mover }, plate);
 
-        // Seven units of free travel divide evenly across both sides of the mover.
-        Assert.True(result.AchievedSpacing >= 3.4, $"achieved {result.AchievedSpacing}");
+        // Eight units of free travel hold the left edge strip and two gaps:
+        // s / 2 + s + s = 8, so the spacing settles at 3.2.
+        Assert.True(result.AchievedSpacing >= 3.19, $"achieved {result.AchievedSpacing}");
+        Assert.True(anchor.Location.X >= result.AchievedSpacing / 2 - 1e-6, $"anchor at {anchor.Location.X}");
         Assert.Equal(new Vector(12, 4), wall.Location);
     }
 
@@ -476,18 +549,20 @@ public class ExpanderTests
     [Fact]
     public void Separate_TinyClampZone_IsNotAnInvisibleWall()
     {
-        var plate = MakePlate(30, 12, edge: 0);
-        plate.ClampZones.Add(new ClampZone("tiny", new Box(6.5, 0, 1e-5, 1e-5)));
-        var anchor = AddSquare(plate, 1, 0, 2);
-        var moving = AddSquare(plate, 4, 0, 2);
+        // An edge spacing of half the target keeps the parts on the low edge,
+        // where the clamp blocks their row.
+        var plate = MakePlate(36, 18, edge: 3);
+        plate.ClampZones.Add(new ClampZone("tiny", new Box(9.5, 3, 1e-5, 1e-5)));
+        var anchor = AddSquare(plate, 4, 3, 2);
+        var moving = AddSquare(plate, 7, 3, 2);
 
         var (converged, poses, _) = Expander.Separate(
             new List<Part> { anchor, moving }, plate, spacing: 6
         );
         Assert.False(converged);
-        Assert.True(poses[1].X + 2 <= 6.5 + 1e-6,
-            $"crossed tiny clamp at x=6.5: right={poses[1].X + 2}");
-        Assert.Equal(4, moving.Location.X);
+        Assert.True(poses[1].X + 2 <= 9.5 + 1e-6,
+            $"crossed tiny clamp at x=9.5: right={poses[1].X + 2}");
+        Assert.Equal(7, moving.Location.X);
     }
 
     [Fact]
@@ -745,17 +820,19 @@ public class ExpanderTests
     {
         // The clamp keep-out is a hard boundary: B may slide right up to it
         // (its entry gap is not a floor), and the gap to it is not a part gap.
-        var plate = MakePlate(30, 12, edge: 0);
-        plate.ClampZones.Add(new ClampZone("clamp", new Box(20, 0, 1, 1)));
-        var a = AddSquare(plate, 1, 0, 2);
-        var b = AddSquare(plate, 4, 0, 2);
+        // The plate's edge spacing covers half the spacing, so no edge strip grows.
+        var plate = MakePlate(46, 28, edge: 8);
+        // The clamp clearance is the bottom edge spacing, so its keep-out starts at 28.
+        plate.ClampZones.Add(new ClampZone("clamp", new Box(36, 8, 1, 1)));
+        var a = AddSquare(plate, 9, 8, 2);
+        var b = AddSquare(plate, 12, 8, 2);
 
         var result = Expander.Expand(new List<Part> { a, b }, plate);
 
         Assert.Empty(result.Violations);
-        Assert.True(a.Location.X <= 1e-3, $"a at {a.Location.X:R}");
-        Assert.True(b.BoundingBox.Right <= 20 + 1e-6, $"b entered the clamp: right={b.BoundingBox.Right:R}");
-        Assert.True(b.BoundingBox.Right >= 20 - 0.01, $"b stopped short of the clamp: right={b.BoundingBox.Right:R}");
+        Assert.True(a.Location.X <= 8 + 1e-3, $"a at {a.Location.X:R}");
+        Assert.True(b.BoundingBox.Right <= 28 + 1e-6, $"b entered the clamp: right={b.BoundingBox.Right:R}");
+        Assert.True(b.BoundingBox.Right >= 28 - 0.01, $"b stopped short of the clamp: right={b.BoundingBox.Right:R}");
         Assert.True(result.AchievedSpacing >= 15.9, $"achieved {result.AchievedSpacing:R}");
         AssertNoOverlaps(plate);
     }
