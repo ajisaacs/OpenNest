@@ -74,6 +74,7 @@ public class CuttingParametersSerializerTests
     [InlineData(SequenceMethod.EdgeStart)]
     [InlineData(SequenceMethod.LeftSide)]
     [InlineData(SequenceMethod.RightSideAlt)]
+    [InlineData(SequenceMethod.HeatAware)]
     public void SettingsRoundTrip_PreservesAllFieldsAndSequenceMethods(SequenceMethod method)
     {
         var original = CreateParameters();
@@ -81,6 +82,43 @@ public class CuttingParametersSerializerTests
         original.Sequencing.Method = method;
 
         AssertEquivalent(original, RoundTrip(original));
+    }
+
+    [Fact]
+    public void HeatAwareOrder_RoundTripsAsItsNumberWithItsWeight()
+    {
+        var original = new CuttingParameters
+        {
+            Sequencing = new SequenceParameters { Method = SequenceMethod.HeatAware, HeatWeight = 0.4 },
+        };
+
+        var json = CuttingParametersSerializer.Serialize(original);
+        var restored = CuttingParametersSerializer.Deserialize(json);
+
+        // Written as PEP-style numbers; OpenNest's own methods are numbered outside PEP's range.
+        Assert.Contains("\"method\":100", json);
+        Assert.Contains("\"heatWeight\":0.4", json);
+        Assert.Equal(SequenceMethod.HeatAware, restored.Sequencing.Method);
+        Assert.Equal(0.4, restored.Sequencing.HeatWeight);
+    }
+
+    [Fact]
+    public void Deserialize_SequencingWithoutHeatWeight_UsesTheDefaultWeight()
+    {
+        var restored = CuttingParametersSerializer.Deserialize("""{ "sequencing": { "method": 3 } }""");
+
+        Assert.Equal(SequenceMethod.Advanced, restored.Sequencing.Method);
+        Assert.Equal(SequenceParameters.DefaultHeatWeight, restored.Sequencing.HeatWeight);
+    }
+
+    [Fact]
+    public void Deserialize_NegativeHeatWeight_UsesTheDefaultWeight()
+    {
+        var restored = CuttingParametersSerializer.Deserialize(
+            """{ "sequencing": { "method": 100, "heatWeight": -2 } }""");
+
+        Assert.Equal(SequenceMethod.HeatAware, restored.Sequencing.Method);
+        Assert.Equal(SequenceParameters.DefaultHeatWeight, restored.Sequencing.HeatWeight);
     }
 
     [Fact]
@@ -341,6 +379,7 @@ public class CuttingParametersSerializerTests
             AlternateRowsColumns = false,
             AlternateCutoutsWithinRowColumn = false,
             MinDistanceBetweenRowsColumns = 0.8,
+            HeatWeight = 0.35,
         },
     };
 

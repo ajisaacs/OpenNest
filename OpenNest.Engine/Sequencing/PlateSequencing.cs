@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Engine.CuttingPlanning;
 
@@ -10,18 +11,22 @@ namespace OpenNest.Engine.Sequencing
     public static class PlateSequencing
     {
         /// <summary>Sequences the plates present when the operation starts.</summary>
-        public static void ApplyAll(IEnumerable<Plate> plates, SequenceParameters parameters)
+        /// <param name="thermal">The sheets' material and thickness, for
+        /// <see cref="SequenceMethod.HeatAware"/>; see <see cref="PartSequencerFactory.Create"/>.</param>
+        public static void ApplyAll(IEnumerable<Plate> plates, SequenceParameters parameters, ThermalParameters thermal = null)
         {
             // Reordering parts can make PlateManager replace the trailing empty
             // plate. Snapshot before applying so those events cannot invalidate
             // enumeration of the nest's live plate collection.
             foreach (var plate in plates.ToArray())
-                Apply(plate, parameters);
+                Apply(plate, parameters, thermal);
         }
 
-        public static void Apply(Plate plate, SequenceParameters parameters)
+        /// <param name="thermal">The sheet's material and thickness, for
+        /// <see cref="SequenceMethod.HeatAware"/>; see <see cref="PartSequencerFactory.Create"/>.</param>
+        public static void Apply(Plate plate, SequenceParameters parameters, ThermalParameters thermal = null)
         {
-            var sequencer = PartSequencerFactory.Create(parameters);
+            var sequencer = PartSequencerFactory.Create(parameters, thermal);
 
             // Cut-first parts (test coupons) get their own route ahead of the rest,
             // so they stay grouped instead of interleaving with the main route.

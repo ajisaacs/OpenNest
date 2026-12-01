@@ -150,6 +150,9 @@ preserving the old default selection behavior. `OpenNest.IO.CuttingParametersSer
 cross-platform DTO mapping; the desktop settings serializer delegates to it so
 existing saved settings keep their JSON contract. Settings are independent of
 the saved part programs: restoring settings never regenerates those programs.
+`sequencing.method` is written as its number (PEP's 1-8, or 100 for OpenNest's
+[heat-aware order](plate-heat-map.md#sequencing)) with `sequencing.heatWeight`
+(seconds per °C); a file without the weight, or with a negative one, reads 0.15.
 
 Lead settings are external (the perimeter) and internal (every cutout, full
 circles included). Older files and desktop settings also stored

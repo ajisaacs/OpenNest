@@ -57,7 +57,8 @@ internal static class OwnedCuttingParameters
                 DistanceMediumSmall = Dimension(sequence.DistanceMediumSmall),
                 AlternateRowsColumns = sequence.AlternateRowsColumns,
                 AlternateCutoutsWithinRowColumn = sequence.AlternateCutoutsWithinRowColumn,
-                MinDistanceBetweenRowsColumns = Dimension(sequence.MinDistanceBetweenRowsColumns)
+                MinDistanceBetweenRowsColumns = Dimension(sequence.MinDistanceBetweenRowsColumns),
+                HeatWeight = Dimension(sequence.HeatWeight)
             },
             Assignment = new AssignmentParameters
             {

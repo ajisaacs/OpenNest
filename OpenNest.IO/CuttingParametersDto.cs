@@ -113,6 +113,7 @@ public class CuttingParametersDto
         public bool AlternateRowsColumns { get; set; } = true;
         public bool AlternateCutoutsWithinRowColumn { get; set; } = true;
         public double MinDistanceBetweenRowsColumns { get; set; } = 0.25;
+        public double HeatWeight { get; set; } = SequenceParameters.DefaultHeatWeight;
     }
 
     public class AssignmentDto

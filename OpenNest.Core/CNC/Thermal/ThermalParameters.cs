@@ -3,6 +3,18 @@ namespace OpenNest.CNC.Thermal
     /// <summary>Inputs to <see cref="PlateHeatSimulation"/>. Lengths are in the plate's units.</summary>
     public sealed class ThermalParameters
     {
+        /// <summary>
+        /// Parameters for a sheet of this stock material name and grade
+        /// (<see cref="ThermalMaterial.ForName"/>) and thickness, with the default power and loss.
+        /// </summary>
+        public static ThermalParameters For(string materialName, string grade, double thickness, Units units) =>
+            new()
+            {
+                Material = ThermalMaterial.ForName($"{materialName} {grade}"),
+                Thickness = thickness,
+                Units = units,
+            };
+
         public ThermalMaterial Material { get; init; } = ThermalMaterial.MildSteel;
 
         /// <summary>Sheet thickness in <see cref="Units"/>.</summary>

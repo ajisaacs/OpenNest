@@ -122,6 +122,22 @@ public class SupportGridPersistenceTests
     }
 
     [Fact]
+    public void HeatAwarePartOrderRoundTripsInAPlatesCuttingParameters()
+    {
+        var nest = NestWith(null);
+        nest.Plates[0].CuttingParameters = new CuttingParameters
+        {
+            Sequencing = new SequenceParameters { Method = SequenceMethod.HeatAware, HeatWeight = 0.25 },
+        };
+
+        var (restored, _) = RoundTrip(ArchiveBytes(nest));
+
+        var sequencing = restored.Plates[0].CuttingParameters.Sequencing;
+        Assert.Equal(SequenceMethod.HeatAware, sequencing.Method);
+        Assert.Equal(0.25, sequencing.HeatWeight);
+    }
+
+    [Fact]
     public void SettingsSavedWithTheRetiredTabHeldLengthStillRead()
     {
         var restored = CuttingParametersSerializer.Deserialize("""{"supportTabs":true,"tabHeldMaxLength":2}""");

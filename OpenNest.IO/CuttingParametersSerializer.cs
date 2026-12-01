@@ -290,6 +290,7 @@ public static class CuttingParametersSerializer
             AlternateRowsColumns = parameters.AlternateRowsColumns,
             AlternateCutoutsWithinRowColumn = parameters.AlternateCutoutsWithinRowColumn,
             MinDistanceBetweenRowsColumns = parameters.MinDistanceBetweenRowsColumns,
+            HeatWeight = parameters.HeatWeight,
         };
 
     private static SequenceParameters FromSequenceDto(SequenceDto dto) => dto == null
@@ -305,6 +306,9 @@ public static class CuttingParametersSerializer
             AlternateRowsColumns = dto.AlternateRowsColumns,
             AlternateCutoutsWithinRowColumn = dto.AlternateCutoutsWithinRowColumn,
             MinDistanceBetweenRowsColumns = dto.MinDistanceBetweenRowsColumns,
+            // A negative or nonfinite weight cannot be meant; it reads as the default.
+            HeatWeight = double.IsFinite(dto.HeatWeight) && dto.HeatWeight >= 0
+                ? dto.HeatWeight : SequenceParameters.DefaultHeatWeight,
         };
 
     private static AssignmentDto ToAssignmentDto(AssignmentParameters parameters) => parameters == null

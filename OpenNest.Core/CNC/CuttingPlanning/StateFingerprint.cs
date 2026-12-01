@@ -120,6 +120,7 @@ internal static class StateFingerprint
             Flag(s.AlternateRowsColumns);
             Flag(s.AlternateCutoutsWithinRowColumn);
             Number(s.MinDistanceBetweenRowsColumns);
+            Number(s.HeatWeight);
             text.Append('}');
         }
 
