@@ -255,7 +255,7 @@ namespace OpenNest.CNC
             {
                 case Mode.Absolute:
                     {
-                        for (int i = Codes.Count; i >= 0; --i)
+                        for (int i = Codes.Count - 1; i >= 0; --i)
                         {
                             var code = Codes[i];
                             var motion = code as Motion;
