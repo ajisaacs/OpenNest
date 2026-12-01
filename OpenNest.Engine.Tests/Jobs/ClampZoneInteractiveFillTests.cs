@@ -450,6 +450,36 @@ public class ClampZoneInteractiveFillTests
     }
 
     [Fact]
+    public void GroupFillTakesTheGapsItsDroppedCopiesLeave()
+    {
+        // A copy of the two-part group that straddles a clamp is dropped whole; the room that
+        // leaves beside the clamps must take whole copies again.
+        var plate = RailPlate(out var zones);
+        var group = new List<Part>
+        {
+            new(RectDrawing(7, 7)),
+            new(RectDrawing(7, 7), new Vector(7 + PartSpacing, 0)),
+        };
+        var footprint = group.Select(part => part.BoundingBox).ToList().GetBoundingBox();
+
+        var parts = PlateFillService.FillGroup("Fill", plate, group, plate.WorkArea(),
+            null, CancellationToken.None);
+
+        // The service holds parts off a clamp by the validator's keep-out, which the fillers'
+        // edge tolerance may reach into by less than the spacing slack.
+        var keepOuts = zones.Select(zone => Inflated(zone, Edge - NestTolerances.SpacingSlack));
+        Assert.DoesNotContain(parts, part =>
+            keepOuts.Any(keepOut => Overlaps(part.BoundingBox, keepOut)));
+        Assert.Equal(0, parts.Count % group.Count);
+        var obstacles = zones.Select(zone => Inflated(zone, Edge))
+            .Concat(parts.Select(part => part.BoundingBox.Offset(PartSpacing))).ToList();
+        var gaps = new RemnantFinder(plate.WorkArea(), obstacles).FindRemnants();
+        Assert.DoesNotContain(gaps, gap =>
+            (gap.Length >= footprint.Length - 1e-6 && gap.Width >= footprint.Width - 1e-6)
+            || (gap.Length >= footprint.Width - 1e-6 && gap.Width >= footprint.Length - 1e-6));
+    }
+
+    [Fact]
     public void TheClampedRowLinesUpBetweenTheClamps()
     {
         // 8-wide parts on the clamp-blind grid straddle the clamps, and the gaps dropping them
