@@ -12,8 +12,6 @@ namespace OpenNest.CNC
     /// </summary>
     internal static class ContourTiming
     {
-        private const double ClosedTolerance = 1e-4;
-
         public static List<CutSimulationStep> Finish(List<CutSimulationStep> steps, Plate plate, CutParameters parameters)
         {
             NumberContours(steps);
@@ -145,27 +143,45 @@ namespace OpenNest.CNC
             };
 
         /// <summary>
-        /// Matches the CI Fiber post's interior/exterior choice (L2/L4): a cut-off, or a closed
-        /// contour wound clockwise, is exterior; everything else is a hole. Lead moves are
-        /// left out of the winding, as the post samples from the lead-in's end.
+        /// Matches the posts' perimeter choice (<see cref="Posting.ContourWinding.PerimeterIndex"/>,
+        /// which sets L4 or L2 on the CI Fiber): in each part, the contour enclosing the largest
+        /// bounding box is the outside, whichever way it is wound and even when it stops short of
+        /// its start (a tab). Every other contour is a hole, open pieces included; a cut-off's
+        /// lines are outsides. Lead moves are left out, as the post samples from the lead-in's end.
         /// </summary>
         private static void ClassifyHoles(List<CutSimulationStep> steps, Plate plate)
         {
-            foreach (var contour in steps.Where(s => s.ContourIndex >= 0).GroupBy(s => s.ContourIndex))
-            {
-                var moves = contour.Where(s => s.Kind == CutSimulationStepKind.Cut).ToList();
-                if (moves.Count == 0)
-                    continue;
+            var contours = steps
+                .Where(s => s.ContourIndex >= 0)
+                .GroupBy(s => s.ContourIndex)
+                .Select(g => (Index: g.Key, Steps: g.ToList(), Moves: g.Where(s => s.Kind == CutSimulationStepKind.Cut).ToList()))
+                .Where(c => c.Moves.Count > 0)
+                .ToList();
 
-                var partIndex = moves[0].PartIndex;
+            var perimeters = new Dictionary<int, (int Contour, double Area)>();
+            foreach (var contour in contours)
+            {
+                var points = SamplePoints(contour.Moves);
+                if (!EnclosesArea(points))
+                    continue;
+                var area = BoundingBoxArea(points);
+                var part = contour.Moves[0].PartIndex;
+                if (!perimeters.TryGetValue(part, out var best) || area > best.Area)
+                    perimeters[part] = (contour.Index, area);
+            }
+
+            foreach (var contour in contours)
+            {
+                var partIndex = contour.Moves[0].PartIndex;
                 var isCutOff = partIndex < plate.Parts.Count && plate.Parts[partIndex].BaseDrawing?.IsCutOff == true;
-                var isHole = !isCutOff && !IsClosedClockwise(moves);
-                foreach (var step in contour)
+                var isPerimeter = perimeters.TryGetValue(partIndex, out var perimeter) && perimeter.Contour == contour.Index;
+                var isHole = !isCutOff && !isPerimeter;
+                foreach (var step in contour.Steps)
                     step.IsHole = isHole && step.Kind != CutSimulationStepKind.Scribe;
             }
         }
 
-        private static bool IsClosedClockwise(List<CutSimulationStep> moves)
+        private static List<Vector> SamplePoints(List<CutSimulationStep> moves)
         {
             var points = new List<Vector>();
             foreach (var move in moves.Where(m => m.Layer is not (LayerType.Leadin or LayerType.Leadout)))
@@ -180,14 +196,35 @@ namespace OpenNest.CNC
                 }
                 points.Add(move.End);
             }
+            return points;
+        }
 
-            if (points.Count < 3 || points[0].DistanceTo(points[^1]) > ClosedTolerance)
+        // The shoelace closes the path back to its start, as the post's does.
+        private static bool EnclosesArea(List<Vector> points)
+        {
+            if (points.Count < 3)
                 return false;
-
             var area = 0.0;
-            for (var i = 0; i < points.Count - 1; i++)
-                area += points[i].X * points[i + 1].Y - points[i + 1].X * points[i].Y;
-            return area < 0;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var a = points[i];
+                var b = points[(i + 1) % points.Count];
+                area += a.X * b.Y - b.X * a.Y;
+            }
+            return System.Math.Abs(area / 2) > 1e-9;
+        }
+
+        private static double BoundingBoxArea(List<Vector> points)
+        {
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            foreach (var p in points)
+            {
+                minX = System.Math.Min(minX, p.X);
+                minY = System.Math.Min(minY, p.Y);
+                maxX = System.Math.Max(maxX, p.X);
+                maxY = System.Math.Max(maxY, p.Y);
+            }
+            return (maxX - minX) * (maxY - minY);
         }
     }
 }

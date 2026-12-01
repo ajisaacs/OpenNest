@@ -58,8 +58,9 @@ public sealed class CutTimeReportTests : IDisposable
             report.CutTime);
     }
 
-    // Full speed: each square's 40 in of hole contour at 60 in/min is 40 s, plus a 1 s pierce;
-    // two squares, two sheets, and the rapid between them at 600 in/min.
+    // Full speed: each square is its part's perimeter, so its 40 in run at the 120 in/min outside
+    // feed, 20 s, plus a 1 s pierce; two squares, two sheets, and the rapid between them at 600
+    // in/min.
     [Fact]
     public void ForPlate_FullSpeed_TheHandWorkedTime()
     {
@@ -67,9 +68,9 @@ public sealed class CutTimeReportTests : IDisposable
         var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches);
 
         var rapid = TimeSpan.FromMinutes(20.0 / 600);
-        var sheet = 2 * (TimeSpan.FromSeconds(40) + TimeSpan.FromSeconds(1)) + rapid;
+        var sheet = 2 * (TimeSpan.FromSeconds(20) + TimeSpan.FromSeconds(1)) + rapid;
         Assert.Equal(sheet.TotalSeconds * 2, report.CutTime.TotalSeconds, 6);
-        Assert.Equal("02m 48s", report.CutTimeText);
+        Assert.Equal("01m 28s", report.CutTimeText);
     }
 
     [Fact]

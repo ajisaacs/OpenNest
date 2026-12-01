@@ -26,10 +26,12 @@ both desktop apps read and write in the user settings. Both apps word the timing
   strategies emit contour moves on Display, and the posts cut them. Rapids and Tab spans are
   head-up travel, and suppressed moves are left out. A cut that follows travel gets a pierce
   dwell. Scribes are not pierced.
-- Contours follow the CI Fiber post's interior/exterior (`L2`/`L4`) rule: a cut-off, or a
-  closed contour wound clockwise (sampled without its lead moves), takes the outside feed.
-  Everything else, including open pieces, takes the hole feed. The CI Fiber post writes no feeds,
-  so these are stand-ins for the controller's process tables until calibrated.
+- Contours follow the posts' perimeter rule (`ContourWinding.PerimeterIndex`, the CI Fiber's
+  `L4`/`L2`): a cut-off, or each part's contour enclosing the largest bounding box (sampled
+  without its lead moves), takes the outside feed, whichever way it is wound and even when it
+  stops short of its start at a tab. Everything else, including open pieces, takes the hole feed.
+  The CI Fiber post writes no feeds, so these are stand-ins for the controller's process tables
+  until calibrated.
 - Each cutting run (between a pierce and the next travel) starts and ends at rest. Travel moves
   are planned separately and also go from rest to rest.
 - Each move follows a trapezoidal profile: it accelerates, cruises at the feed and decelerates. A

@@ -292,6 +292,40 @@ public class CutSimulationTests
         Assert.Equal(TimeSpan.FromMinutes(40.0 / 100).TotalSeconds, cuts.Skip(4).Sum(s => s.Duration.TotalSeconds), 6);
     }
 
+    [Theory]
+    [InlineData(0.03, false)] // stops short of its start, as a tab leaves it
+    [InlineData(0, true)] // wound counterclockwise
+    public void ThePerimeterIsTheOutsideClosedOrNotWhicheverWayItRuns(double gap, bool counterclockwise)
+    {
+        // The posts take each part's largest contour as its perimeter (L4 on the CI Fiber).
+        var program = new Program();
+        program.Codes.Add(new RapidMove(4, 5));
+        program.Codes.Add(new LinearMove(6, 5));
+        program.Codes.Add(new LinearMove(6, 7));
+        program.Codes.Add(new LinearMove(4, 7));
+        program.Codes.Add(new LinearMove(4, 5));
+        program.Codes.Add(new RapidMove(0, 0));
+        if (counterclockwise)
+        {
+            program.Codes.Add(new LinearMove(10, 0));
+            program.Codes.Add(new LinearMove(10, 10));
+            program.Codes.Add(new LinearMove(0, 10));
+        }
+        else
+        {
+            program.Codes.Add(new LinearMove(0, 10));
+            program.Codes.Add(new LinearMove(10, 10));
+            program.Codes.Add(new LinearMove(10, 0));
+        }
+        program.Codes.Add(new LinearMove(gap, 0));
+
+        var sim = CutSimulation.Build(PlateWith((program, Vector.Zero)), Parameters);
+
+        var cuts = sim.Steps.Where(s => s.Kind == CutSimulationStepKind.Cut).ToList();
+        Assert.All(cuts.Take(4), s => Assert.True(s.IsHole));
+        Assert.All(cuts.Skip(4), s => Assert.False(s.IsHole));
+    }
+
     [Fact]
     public void SkippedEtchContoursLeaveNoTimeAndRejoinTravel()
     {

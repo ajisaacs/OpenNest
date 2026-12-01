@@ -47,7 +47,8 @@ namespace OpenNest.CNC
 
         /// <summary>
         /// True when the move is part of an interior contour, timed at the hole feed. Follows the
-        /// CI Fiber post's rule: only a closed clockwise contour (or a cut-off) is exterior.
+        /// posts' rule: each part's perimeter (the contour enclosing the largest bounding box,
+        /// closed or not) and a cut-off are exterior.
         /// </summary>
         public bool IsHole { get; internal set; }
 

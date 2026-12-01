@@ -28,11 +28,11 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
   (a few hundred W/m²·K when the slat is cold), and the slats warm up under a long cut. The slats
   are not given a temperature of their own; the default is a lower effective value standing in
   for that. An estimate to calibrate, like `AbsorbedPower`.
-- Pieces: when a closed contour finishes, a cutout (an interior contour by the CI Fiber rule the
-  timeline already uses) removes its slug's cells and their heat; a part's outside contour
-  separates its cells from the skeleton, so no heat crosses the kerf. Only skeleton cells change,
-  so a part nested in a cutout stays its own piece. Open contours (cut-offs, breaks) change
-  nothing.
+- Pieces: when a closed contour finishes (within half a cell, so a tab's gap counts as closed), a
+  cutout (an interior contour by the posts' perimeter rule the timeline already uses) removes its
+  slug's cells and their heat; a part's perimeter separates its cells from the skeleton, so no
+  heat crosses the kerf. Only skeleton cells change, so a part nested in a cutout stays its own
+  piece. Open contours (cut-offs, breaks) change nothing.
 - Material from the nest's material name and grade (`ThermalMaterial.ForName`: stainless,
   aluminum, otherwise mild steel); thickness from the nest.
 

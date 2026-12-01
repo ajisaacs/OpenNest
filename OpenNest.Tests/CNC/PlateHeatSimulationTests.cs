@@ -35,24 +35,35 @@ public class PlateHeatSimulationTests
         return p.Material.Density * p.Material.SpecificHeat * p.Thickness * 0.0254 * dx * dx;
     }
 
-    // Counterclockwise: a cutout under the CI Fiber rule. Clockwise: a part's outside.
-    private static Program Square(double size, bool clockwise)
+    // A part with one contour, its perimeter.
+    private static Program Square(double size)
     {
         var program = new Program();
         program.Codes.Add(new RapidMove(0, 0));
-        if (clockwise)
-        {
-            program.Codes.Add(new LinearMove(0, size));
-            program.Codes.Add(new LinearMove(size, size));
-            program.Codes.Add(new LinearMove(size, 0));
-        }
-        else
-        {
-            program.Codes.Add(new LinearMove(size, 0));
-            program.Codes.Add(new LinearMove(size, size));
-            program.Codes.Add(new LinearMove(0, size));
-        }
+        program.Codes.Add(new LinearMove(0, size));
+        program.Codes.Add(new LinearMove(size, size));
+        program.Codes.Add(new LinearMove(size, 0));
         program.Codes.Add(new LinearMove(0, 0));
+        return program;
+    }
+
+    // A square part with a square cutout in its middle: the hole counterclockwise, then the
+    // perimeter clockwise. A gap leaves the perimeter that far short of its start, as a tab does.
+    private static Program Frame(double size, double hole, double gap = 0)
+    {
+        var a = (size - hole) / 2;
+        var b = a + hole;
+        var program = new Program();
+        program.Codes.Add(new RapidMove(a, a));
+        program.Codes.Add(new LinearMove(b, a));
+        program.Codes.Add(new LinearMove(b, b));
+        program.Codes.Add(new LinearMove(a, b));
+        program.Codes.Add(new LinearMove(a, a));
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.Add(new LinearMove(0, size));
+        program.Codes.Add(new LinearMove(size, size));
+        program.Codes.Add(new LinearMove(size, 0));
+        program.Codes.Add(new LinearMove(gap, 0));
         return program;
     }
 
@@ -134,7 +145,8 @@ public class PlateHeatSimulationTests
     [Fact]
     public void CutoutSlugFallsAwayWithItsHeat()
     {
-        var (plate, simulation) = Cut(Square(6, clockwise: false), new Vector(10, 10));
+        // A 10 in part at (8, 8) with a 6 in hole from 10 to 16.
+        var (plate, simulation) = Cut(Frame(10, 6), new Vector(8, 8));
         var heat = new PlateHeatSimulation(plate, simulation, Thermal());
 
         heat.RunToEnd();
@@ -142,13 +154,31 @@ public class PlateHeatSimulationTests
         var inside = heat.CellAt(new Vector(13, 13));
         Assert.True(heat.IsRemoved(inside));
         Assert.Equal(0f, heat.Temperatures[inside]);
+        Assert.False(heat.IsRemoved(heat.CellAt(new Vector(9.25, 13))));
         Assert.False(heat.IsRemoved(heat.CellAt(new Vector(5, 5))));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.03)] // a tab leaves the perimeter open
+    public void PartAroundACutoutKeepsItsHeat(double gap)
+    {
+        var (plate, simulation) = Cut(Frame(10, 6, gap), new Vector(8, 8));
+        var heat = new PlateHeatSimulation(plate, simulation, Thermal());
+
+        heat.RunToEnd();
+
+        // The ring between the hole and the perimeter is the part, not a slug.
+        var ring = heat.CellAt(new Vector(9.25, 13.25));
+        Assert.False(heat.IsRemoved(ring));
+        Assert.True(heat.Temperatures[ring] > 0);
+        Assert.True(heat.IsRemoved(heat.CellAt(new Vector(13, 13))));
     }
 
     [Fact]
     public void CutFreePartKeepsItsHeatAcrossTheKerf()
     {
-        var (plate, simulation) = Cut(Square(6, clockwise: true), new Vector(10, 10));
+        var (plate, simulation) = Cut(Square(6), new Vector(10, 10));
         var heat = new PlateHeatSimulation(plate, simulation, Thermal());
         heat.RunToEnd();
 
@@ -175,7 +205,7 @@ public class PlateHeatSimulationTests
     [Fact]
     public void GoingBackInTimeReplaysTheSameState()
     {
-        var (plate, simulation) = Cut(Square(6, clockwise: false), new Vector(10, 10));
+        var (plate, simulation) = Cut(Frame(10, 6), new Vector(8, 8));
         var heat = new PlateHeatSimulation(plate, simulation, Thermal(20));
         var middle = TimeSpan.FromTicks(simulation.TotalTime.Ticks / 2);
 
@@ -215,7 +245,7 @@ public class PlateHeatSimulationTests
     [Fact]
     public void WithoutABedTheModelIsUnchanged()
     {
-        var (plate, simulation) = Cut(Square(6, clockwise: true), new Vector(10, 10));
+        var (plate, simulation) = Cut(Square(6), new Vector(10, 10));
         var before = new PlateHeatSimulation(plate, simulation, Thermal(20));
         before.RunToEnd(TimeSpan.FromSeconds(60));
 
