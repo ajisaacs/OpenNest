@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.CNC.Thermal;
 using OpenNest.Controls;
+using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
 using OpenNest.Support;
@@ -32,10 +33,13 @@ namespace OpenNest.Forms
         private readonly Label timeLabel, partLabel, drawingLabel, stateLabel;
         private readonly NumericUpDown feedBox, holeFeedBox, rapidBox, pierceBox;
         private readonly CheckBox skipEtchBox;
-        private readonly CutTimeMachineBox machineBox;
+        private readonly MachineConfig machine;
+        private readonly Label machineLabel;
         private readonly ComboBox heatBox;
         private readonly NumericUpDown heatPowerBox;
         private readonly Label heatLabel;
+        private readonly TabControl tabs;
+        private readonly TableLayoutPanel jumps;
         private readonly ValidationInspectionScope scope;
         private Plate plate;
         private bool updatingTrack;
@@ -70,7 +74,10 @@ namespace OpenNest.Forms
             previousContourButton = JumpButton("◀ Cutout");
             nextContourButton = JumpButton("Cutout ▶");
             nextPartButton = JumpButton("Part ▶▶");
-            var jumps = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+            // Four equal columns, inset in OnLoad so the row spans exactly the slider's track.
+            jumps = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 4 };
+            for (var i = 0; i < 4; i++)
+                jumps.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             jumps.Controls.AddRange(new Control[] { previousPartButton, previousContourButton, nextContourButton, nextPartButton });
 
             var transport = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
@@ -101,52 +108,68 @@ namespace OpenNest.Forms
             partLabel = StatusValue(1);
             drawingLabel = StatusValue(2);
             stateLabel = StatusValue(1);
-            var status = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
-            status.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            heatBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Anchor = AnchorStyles.Left };
+            heatBox.Items.AddRange(new object[] { "Off", "Now", "Peak so far" });
+            heatBox.SelectedIndex = 0;
+            heatLabel = StatusValue(2);
+            var status = StatusTable();
             status.Controls.AddRange(new Control[]
             {
-                StatusCaption("Time"), timeLabel,
                 StatusCaption("Part"), partLabel,
                 StatusCaption("Drawing"), drawingLabel,
                 StatusCaption("Motion"), stateLabel,
+                StatusCaption("Heat"), heatBox,
             });
+            status.Controls.Add(heatLabel);
+            status.SetColumnSpan(heatLabel, 2);
 
+            // The time stays in view on both tabs, so a new feed's effect shows as it is typed.
+            var timeRow = StatusTable();
+            timeRow.Controls.AddRange(new Control[] { StatusCaption("Time"), timeLabel });
+
+            // The inputs live on their own tab; the machine is the nest's (Nest > Machine).
             var units = nestForm.Nest.Units;
             var rateSuffix = " " + UnitsHelper.GetShortTimeUnitPair(units);
             var saved = SavedCutParameters.Load(units);
+            machine = MachineSettings.FindMachine(nestForm.Nest.Machine);
+            machineLabel = new Label
+            {
+                Text = machine?.Name ?? "None (full speed)",
+                AutoSize = true,
+                Margin = new Padding(3, 7, 3, 3),
+                Anchor = AnchorStyles.Left,
+            };
             feedBox = NewNumber((decimal)saved.Feedrate, 1, 9999, 0, rateSuffix);
             holeFeedBox = NewNumber((decimal)(saved.HoleFeedrate ?? saved.Feedrate), 1, 9999, 0, rateSuffix);
             rapidBox = NewNumber((decimal)saved.RapidTravelRate, 1, 9999, 0, rateSuffix);
             pierceBox = NewNumber((decimal)saved.PierceTime.TotalSeconds, 0, 999, 1, " s");
-            var rates = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 4 };
-            rates.Controls.AddRange(new Control[]
-            {
-                RateLabel("Outside feed"), feedBox,
-                RateLabel("Hole feed"), holeFeedBox,
-                RateLabel("Rapid"), rapidBox,
-                RateLabel("Pierce"), pierceBox,
-            });
-
-            machineBox = new CutTimeMachineBox();
+            heatPowerBox = NewNumber(1000, 50, 20000, 0, " W");
+            heatPowerBox.Increment = 100;
             skipEtchBox = new CheckBox
             {
                 Text = "Skip etch-only contours",
                 Checked = saved.SkipScribe,
                 AutoSize = true,
-                Margin = new Padding(12, 6, 3, 3),
+                Margin = new Padding(3, 6, 3, 3),
             };
-            var motion = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-            motion.Controls.AddRange(new Control[] { RateLabel("Acceleration"), machineBox, skipEtchBox });
+            var settings = new TableLayoutPanel { AutoSize = true, ColumnCount = 4, Padding = new Padding(3, 6, 3, 3) };
+            settings.Controls.Add(RateLabel("Machine"));
+            settings.Controls.Add(machineLabel);
+            settings.SetColumnSpan(machineLabel, 3);
+            settings.Controls.AddRange(new Control[]
+            {
+                RateLabel("Outside feed"), feedBox,
+                RateLabel("Hole feed"), holeFeedBox,
+                RateLabel("Rapid"), rapidBox,
+                RateLabel("Pierce"), pierceBox,
+                RateLabel("Heat input"), heatPowerBox,
+            });
+            settings.Controls.Add(skipEtchBox);
+            settings.SetColumnSpan(skipEtchBox, 2);
 
-            heatBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Anchor = AnchorStyles.Left };
-            heatBox.Items.AddRange(new object[] { "Off", "Now", "Peak so far" });
-            heatBox.SelectedIndex = 0;
-            heatPowerBox = NewNumber(1000, 50, 20000, 0, " W");
-            heatPowerBox.Increment = 100;
-            var heatRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-            heatRow.Controls.AddRange(new Control[] { RateLabel("Heat"), heatBox, RateLabel("Into plate"), heatPowerBox });
-            heatLabel = StatusValue(2);
+            status.Padding = new Padding(3, 6, 3, 3);
+            tabs = new TabControl { Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 3) };
+            tabs.TabPages.AddRange(new[] { NewTabPage("Status", status), NewTabPage("Settings", settings) });
 
             var layout = new TableLayoutPanel
             {
@@ -156,14 +179,12 @@ namespace OpenNest.Forms
                 Padding = new Padding(6),
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            // The timeline leads, as in a media player; the buttons that drive it sit below.
+            layout.Controls.Add(trackBar);
+            layout.Controls.Add(timeRow);
             layout.Controls.Add(transport);
             layout.Controls.Add(jumps);
-            layout.Controls.Add(trackBar);
-            layout.Controls.Add(status);
-            layout.Controls.Add(rates);
-            layout.Controls.Add(motion);
-            layout.Controls.Add(heatRow);
-            layout.Controls.Add(heatLabel);
+            layout.Controls.Add(tabs);
             Controls.Add(layout);
 
             restartButton.Click += (_, _) => overlay.Step(p => p.Restart());
@@ -180,7 +201,6 @@ namespace OpenNest.Forms
             skipEtchBox.CheckedChanged += (_, _) => Rebuild();
             rapidBox.ValueChanged += (_, _) => Rebuild();
             pierceBox.ValueChanged += (_, _) => Rebuild();
-            machineBox.SelectedIndexChanged += (_, _) => Rebuild();
             heatBox.SelectedIndexChanged += (_, _) =>
             {
                 overlay.HeatMode = (HeatView)heatBox.SelectedIndex;
@@ -199,7 +219,7 @@ namespace OpenNest.Forms
             tips.SetToolTip(feedBox, "Feed for outside contours and cut-offs (the CI Fiber post's exterior, L4)");
             tips.SetToolTip(holeFeedBox, "Feed for holes and other interior contours (the CI Fiber post's interior, L2)");
             tips.SetToolTip(skipEtchBox, "Leave out contours that only etch, as the CI Fiber post does by default");
-            tips.SetToolTip(machineBox, "Machine whose acceleration limits time the moves (Tools > Machine Configuration)");
+            tips.SetToolTip(machineLabel, "The nest's machine, whose acceleration limits time the moves (Nest > Machine)");
             tips.SetToolTip(heatBox, "Estimated heat in the sheet: now, or the hottest each area has been so far");
             tips.SetToolTip(heatPowerBox, "Torch power that stays in the sheet as heat (an estimate; most of the beam leaves with the melt)");
             tips.SetToolTip(trackBar, "Drag to scrub through the cut (Left/Right step one move)");
@@ -237,8 +257,79 @@ namespace OpenNest.Forms
                 Anchor = AnchorStyles.Left,
             };
 
-        private static Button JumpButton(string text) =>
-            new() { Text = text, AutoSize = true, MinimumSize = new Size(80, 0) };
+        // Stretched across an equal column; a fixed height so the row never grows to fill.
+        private static Button JumpButton(string text)
+        {
+            var button = new Button { Text = text, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Right };
+            button.Size = new Size(80, button.GetPreferredSize(Size.Empty).Height);
+            return button;
+        }
+
+        private static TableLayoutPanel StatusTable()
+        {
+            var table = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2 };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return table;
+        }
+
+        private static TabPage NewTabPage(string text, Control content)
+        {
+            var page = new TabPage(text) { UseVisualStyleBackColor = true };
+            content.Dock = DockStyle.Top;
+            page.Controls.Add(content);
+            return page;
+        }
+
+        // A tab control never sizes to its pages, so once the handle exists (and DPI scaling is
+        // done) it is given room for the larger page. Fixed after that: switching tabs or new
+        // status text never resizes the window.
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            var inner = tabs.DisplayRectangle.Size;
+            var chrome = tabs.Size - inner;
+            var width = 0;
+            var height = 0;
+            foreach (TabPage page in tabs.TabPages)
+            {
+                var size = page.Controls[0].GetPreferredSize(new Size(inner.Width, 0));
+                width = System.Math.Max(width, size.Width);
+                height = System.Math.Max(height, size.Height);
+            }
+            tabs.MinimumSize = new Size(width + chrome.Width, height + chrome.Height);
+            tabs.Height = tabs.MinimumSize.Height;
+            AlignJumpsToTrack();
+            trackBar.SizeChanged += (_, _) => AlignJumpsToTrack();
+        }
+
+        // Insets the jump row so its outer button edges meet the ends of the slider's track line.
+        private void AlignJumpsToTrack()
+        {
+            if (!trackBar.IsHandleCreated)
+                return;
+            var channel = new NativeRect();
+            SendMessage(trackBar.Handle, TbmGetChannelRect, IntPtr.Zero, ref channel);
+            var start = trackBar.PointToScreen(new Point(channel.Left, 0)).X;
+            var end = trackBar.PointToScreen(new Point(channel.Right, 0)).X;
+            var row = jumps.RectangleToScreen(jumps.ClientRectangle);
+            var margin = previousPartButton.Margin.Left;
+            var left = System.Math.Max(0, start - row.Left - margin);
+            var right = System.Math.Max(0, row.Right - end - margin);
+            if (jumps.Padding.Left != left || jumps.Padding.Right != right)
+                jumps.Padding = new Padding(left, 0, right, 0);
+        }
+
+        private const int TbmGetChannelRect = 0x0400 + 26;
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref NativeRect lParam);
 
         private static Label StatusCaption(string text) =>
             new() { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 2, 8, 2) };
@@ -260,7 +351,7 @@ namespace OpenNest.Forms
 
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value,
-                skipEtchBox.Checked, nestForm.Nest.Units, machineBox.Machine);
+                skipEtchBox.Checked, nestForm.Nest.Units, machine);
 
         private void Rebuild()
         {
@@ -453,7 +544,6 @@ namespace OpenNest.Forms
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             SavedCutParameters.Save(GetCutParameters());
-            machineBox.SaveChoice();
 
             overlay.Changed -= Overlay_Changed;
             nestForm.PlateChanged -= NestForm_PlateChanged;

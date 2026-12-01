@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -79,7 +80,9 @@ namespace OpenNest.Avalonia
                     inspection = null;
                 return;
             }
-            simulator = new CutSimulatorWindow(view, machines);
+            var nestMachine = view.Tab.Document.Nest.Machine;
+            var machine = nestMachine == null ? null : machines.FirstOrDefault(m => m.Id == nestMachine.Id);
+            simulator = new CutSimulatorWindow(view, machine);
             simulator.Closed += (_, _) =>
             {
                 inspection?.Dispose();

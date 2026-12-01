@@ -36,16 +36,18 @@ namespace OpenNest.Avalonia
         private readonly Slider track;
         private readonly TextBlock timeText, partText, drawingText, motionText;
         private readonly NumberField feed, holeFeed, rapid, pierce;
-        private readonly ComboBox machineBox;
+        private readonly MachineConfig machine;
         private readonly CheckBox skipEtch;
         private readonly Units units;
         private Plate plate;
         private bool updatingTrack;
         private bool rebuildQueued;
 
-        public CutSimulatorWindow(NestView view, IReadOnlyList<MachineConfig> machines)
+        /// <param name="machine">The nest's machine, whose acceleration times the moves, or null for full speed.</param>
+        public CutSimulatorWindow(NestView view, MachineConfig machine)
         {
             this.view = view;
+            this.machine = machine;
             units = view.Tab.Document.Nest.Units;
             Title = "Cut Simulator";
             SizeToContent = SizeToContent.WidthAndHeight;
@@ -95,7 +97,7 @@ namespace OpenNest.Avalonia
             status.HorizontalAlignment = HorizontalAlignment.Left;
 
             var saved = CutTimeSettingsFile.Read();
-            var loaded = saved.ToCutParameters(units, SavedCutTimeSettings.ChooseMachine(machines, saved.Machine));
+            var loaded = saved.ToCutParameters(units, machine);
             var rate = UnitsHelper.GetShortTimeUnitPair(units);
             feed = new NumberField("Feed", loaded.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate, 130);
             holeFeed = new NumberField("HoleFeed", loaded.HoleFeedrate ?? loaded.Feedrate, CutTimeEntry.MinimumRate,
@@ -116,16 +118,13 @@ namespace OpenNest.Avalonia
             AddRate(rates, 1, 0, "Rapid", rapid);
             AddRate(rates, 1, 2, "Pierce", pierce);
 
-            var choices = CutTimeMachineChoice.For(machines);
-            machineBox = new ComboBox
+            var machineText = new TextBlock
             {
                 Name = "Machine",
-                ItemsSource = choices,
-                SelectedIndex = CutTimeMachineChoice.SavedIndex(choices, saved.Machine),
-                MinWidth = 200,
+                Text = machine?.Name ?? "None (full speed)",
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(machineBox, "Machine whose acceleration limits time the moves (Tools > Machine Configuration)");
+            ToolTip.SetTip(machineText, "The nest's machine, whose acceleration limits time the moves (Nest > Machine)");
             skipEtch = new CheckBox
             {
                 Name = "SkipEtch",
@@ -134,8 +133,8 @@ namespace OpenNest.Avalonia
                 Margin = new Thickness(12, 0, 0, 0),
             };
             ToolTip.SetTip(skipEtch, "Leave out contours that only etch, as the CI Fiber post does by default");
-            var motion = Row(new TextBlock { Text = "Acceleration", VerticalAlignment = VerticalAlignment.Center },
-                machineBox, skipEtch);
+            var motion = Row(new TextBlock { Text = "Machine", VerticalAlignment = VerticalAlignment.Center },
+                machineText, skipEtch);
 
             var layout = new StackPanel { Margin = new Thickness(10), Spacing = 8 };
             foreach (var part in new Control[] { transport, jumps, track, status, rates, motion })
@@ -157,7 +156,6 @@ namespace OpenNest.Avalonia
             };
             foreach (var field in new[] { feed, holeFeed, rapid, pierce })
                 field.Changed += (_, _) => Rebuild();
-            machineBox.SelectionChanged += (_, _) => Rebuild();
             skipEtch.IsCheckedChanged += (_, _) => Rebuild();
 
             timer.Tick += (_, _) => playback.Advance();
@@ -177,7 +175,7 @@ namespace OpenNest.Avalonia
         /// <summary>The parameters the boxes time the cut with.</summary>
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feed.Value, holeFeed.Value, rapid.Value, pierce.Value, skipEtch.IsChecked == true,
-                units, (machineBox.SelectedItem as CutTimeMachineChoice)?.Machine);
+                units, machine);
 
         private void ApplySpeed()
         {
@@ -310,7 +308,7 @@ namespace OpenNest.Avalonia
 
         private void OnClosed(object sender, EventArgs e)
         {
-            CutTimeSettingsFile.Save(GetCutParameters(), (machineBox.SelectedItem as CutTimeMachineChoice)?.Machine);
+            CutTimeSettingsFile.Save(GetCutParameters());
             timer.Stop();
             playback.Changed -= OnPlaybackChanged;
             playback.Clear();

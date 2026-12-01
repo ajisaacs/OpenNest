@@ -193,6 +193,14 @@ namespace OpenNest.Avalonia
         public static SavedCutTimeSettings Read() =>
             SavedCutTimeSettings.Read(UserSettingsFile.Read(UserSettingsFile.DefaultPath));
 
+        /// <summary>
+        /// Remembers the feeds, pierce and etch choice, leaving the remembered machine alone (the
+        /// simulator times with the nest's machine, not a choice of its own).
+        /// </summary>
+        public static void Save(CutParameters parameters) =>
+            UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>
+                SavedCutTimeSettings.Read(settings).With(parameters).WriteTo(settings));
+
         /// <summary>Remembers the feeds, pierce, etch choice and machine (null for full speed).</summary>
         public static void Save(CutParameters parameters, MachineConfig machine) =>
             UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>

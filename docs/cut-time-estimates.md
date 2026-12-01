@@ -13,9 +13,12 @@ both desktop apps read and write in the user settings. Both apps word the timing
 - **Skip etch-only contours** (on by default) leaves out contours that only scribe, as the
   CI Fiber post's `SkipScribe` does, and joins the travel around them.
 - **Acceleration** from a machine in Tools > Machine Configuration (`MachineConfig.Motion`,
-  in the machine's units and converted to the nest's). The choice is remembered in the
-  `CutTimeMachine` user setting. Until any machine is chosen, the first machine is used.
-  "None (full speed)" gives the old constant-speed estimate.
+  in the machine's units and converted to the nest's). The simulator always uses the nest's
+  machine (Nest > Machine) and shows its name on the Settings tab; a nest with no machine, or
+  one no longer on file, simulates at full speed. Calculate Cut Time picks a machine,
+  remembered in the `CutTimeMachine` user setting that the nest report also uses (the
+  simulator leaves it alone); until any machine is chosen, the first machine is used. "None (full speed)" gives the old
+  constant-speed estimate.
 - A machine with no saved motion values uses `MotionConfig.Placeholder`: about 0.5 G cutting,
   1 G travel and a 0.001 in (0.025 mm) corner deviation. These are stand-ins, not measured
   values, and the picker labels such machines "(placeholder)".
