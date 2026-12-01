@@ -13,7 +13,21 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
   the torch, in proportion to the time spent there. Scribes add nothing.
 - Conduction: explicit finite differences between the four neighbors of the same piece, with the
   time step kept below the stability limit and at most 1 s. Sheet edges are insulated.
-- Loss: convection from both faces at `SurfaceCoefficient` (W/m²·K).
+- Loss: convection from both faces at `SurfaceCoefficient` (W/m²·K), plus, when
+  `ThermalParameters.SupportBed` is given, contact with the bed through the bottom face at
+  `ContactCoefficient` (W/m²·K) times each cell's share of area over the bed. The share is the
+  overlap of the cell with each slat's top (`SupportSlats.SlatsIn`) or with a square pad
+  `GridContactSize` wide (0.125 in / 3 mm by default) around each grid point
+  (`SupportGrid.PointsIn`), placed for the plate's quadrant as the beds mirror themselves; it
+  is not snapped to cells, so slats narrower or wider than a cell count their true area. The
+  nominal bed is used, without registration shifts. Each cell decays by an exponential factor
+  per step, which stays stable however strong the contact. A part cut free still rests on the
+  bed and keeps losing heat to it; a dropped slug has no heat left. Without a bed (or with a zero
+  `ContactCoefficient`) the model is exactly the air-only model.
+- Contact default: 200 W/m²·K. A sheet resting dry on slats, often over slag, conducts poorly
+  (a few hundred W/m²·K when the slat is cold), and the slats warm up under a long cut. The slats
+  are not given a temperature of their own; the default is a lower effective value standing in
+  for that. An estimate to calibrate, like `AbsorbedPower`.
 - Pieces: when a closed contour finishes, a cutout (an interior contour by the CI Fiber rule the
   timeline already uses) removes its slug's cells and their heat; a part's outside contour
   separates its cells from the skeleton, so no heat crosses the kerf. Only skeleton cells change,
@@ -22,7 +36,8 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
 - Material from the nest's material name and grade (`ThermalMaterial.ForName`: stainless,
   aluminum, otherwise mild steel); thickness from the nest.
 
-Not modeled: radiation, heat into the slats, pierce power differing from cutting power, the
+Not modeled: radiation, the slats' own temperature (they are an infinite sink at ambient behind
+an effective coefficient), less air loss from the bottom face where slats cover it, pierce power differing from cutting power, the
 heat carried off by the melt beyond `AbsorbedPower`, kerf width and warping. The absorbed power
 (1000 W by default) is an uncalibrated guess, so the temperatures are relative; use them to
 compare cut orders of one plate, not as real values.
@@ -31,7 +46,9 @@ compare cut orders of one plate, not as real values.
 
 The simulator colors the field against the 99.5th percentile of the whole cut's peaks: a pierce
 puts its energy into a single cell, and scaling to that cell would hide the areas where heat
-builds up. Cells whose slug fell away are transparent.
+builds up. Cells whose slug fell away are transparent. The simulator passes the plate's support
+bed, and its heat label says whether the sheet is cooled by air only or by air and the slats
+(or support grid).
 
 ## Sequencing
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenNest.Geometry;
+using OpenNest.Support;
 
 namespace OpenNest.CNC.Thermal
 {
@@ -8,7 +9,8 @@ namespace OpenNest.CNC.Thermal
     /// Estimates how heat builds up and spreads in the sheet while a <see cref="CutSimulation"/>
     /// plays: a grid of cells over the plate, each holding its temperature rise above ambient in
     /// kelvin. Cutting and piercing add the absorbed power along the torch's path, heat conducts
-    /// to neighboring cells of the same piece and is lost to the air from both faces.
+    /// to neighboring cells of the same piece and is lost to the air from both faces and, given a
+    /// <see cref="ThermalParameters.SupportBed"/>, into the slats or grid points under each cell.
     /// <para>
     /// The pieces change as contours close: a cutout's slug falls away with its heat, and a
     /// part's perimeter separates the part from the skeleton so no heat crosses the kerf. That is
@@ -37,6 +39,11 @@ namespace OpenNest.CNC.Thermal
         private readonly float[] peak;
         private readonly double diffusionRate;
         private readonly double lossRate;
+        private readonly float[] contactFraction;
+        private readonly double contactRate;
+        private readonly float[] fullStepKeep;
+        private readonly float[] partialStepKeep;
+        private double partialStepSeconds = -1;
         private readonly double maxStep;
         private int depositCursor;
         private int eventCursor;
@@ -79,6 +86,19 @@ namespace OpenNest.CNC.Thermal
             lossRate = 2 * parameters.SurfaceCoefficient / (volumetricHeat * thickness);
             maxStep = System.Math.Min(MaxStepSeconds, StabilityFactor / diffusionRate);
 
+            if (parameters.SupportBed != null && parameters.ContactCoefficient > 0)
+            {
+                contactFraction = ContactFractions(parameters.SupportBed, plate.Quadrant,
+                    parameters.EffectiveGridContactSize);
+                if (contactFraction != null)
+                {
+                    // Through the bottom face only.
+                    contactRate = parameters.ContactCoefficient / (volumetricHeat * thickness);
+                    fullStepKeep = ContactKeep(maxStep, new float[count]);
+                    partialStepKeep = new float[count];
+                }
+            }
+
             BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
             BuildPieceEvents();
             Reset();
@@ -105,6 +125,15 @@ namespace OpenNest.CNC.Thermal
 
         /// <summary>The highest rise each cell has reached so far.</summary>
         public ReadOnlySpan<float> Peaks => peak;
+
+        /// <summary>True when heat is also lost into the support bed (<see cref="ThermalParameters.SupportBed"/>).</summary>
+        public bool UsesSupportBed => contactFraction != null;
+
+        /// <summary>
+        /// The share of each cell's area that rests on a slat or grid point, 0 to 1, row by row
+        /// from the bottom; empty when <see cref="UsesSupportBed"/> is false.
+        /// </summary>
+        public ReadOnlySpan<float> SupportFractions => contactFraction;
 
         /// <summary>True for a cell whose material fell away as a slug.</summary>
         public bool IsRemoved(int index) => region[index] == Removed;
@@ -186,6 +215,9 @@ namespace OpenNest.CNC.Thermal
         {
             var share = (float)(diffusionRate * seconds);
             var keep = (float)System.Math.Exp(-lossRate * seconds);
+            var cellKeep = contactFraction == null ? null
+                : seconds == maxStep ? fullStepKeep
+                : PartialStepKeep(seconds);
             var columns = Columns;
             var current = temperature;
             for (var row = 0; row < Rows; row++)
@@ -212,13 +244,95 @@ namespace OpenNest.CNC.Thermal
                     if (row < Rows - 1 && region[i + columns] == piece)
                         flow += current[i + columns] - t;
 
-                    var value = (t + share * flow) * keep;
+                    var value = (t + share * flow) * (cellKeep == null ? keep : cellKeep[i]);
                     next[i] = value;
                     if (value > peak[i])
                         peak[i] = value;
                 }
             }
             (temperature, next) = (next, temperature);
+        }
+
+        // Each cell's decay over one step: the air from both faces plus the bed under it. An
+        // exponential factor stays stable however strong the contact. Most steps are full
+        // length; playback ends each frame on a shorter one, kept until its length changes.
+        private float[] PartialStepKeep(double seconds)
+        {
+            if (seconds != partialStepSeconds)
+            {
+                ContactKeep(seconds, partialStepKeep);
+                partialStepSeconds = seconds;
+            }
+            return partialStepKeep;
+        }
+
+        private float[] ContactKeep(double seconds, float[] keep)
+        {
+            for (var i = 0; i < keep.Length; i++)
+                keep[i] = (float)System.Math.Exp(-(lossRate + contactRate * contactFraction[i]) * seconds);
+            return keep;
+        }
+
+        // The share of every cell over the bed: the overlap of each slat's top, or each grid
+        // point's square pad, with the cell, so slats narrower or wider than a cell both count.
+        // Null for a bed this model does not know.
+        private float[] ContactFractions(SupportBed bed, int quadrant, double padSize)
+        {
+            var area = new double[Columns * Rows];
+            var extent = new Box(OriginX, OriginY, Columns * CellSize, Rows * CellSize);
+            switch (bed)
+            {
+                case SupportSlats slats:
+                    foreach (var slat in slats.SlatsIn(extent, quadrant, int.MaxValue))
+                        AddOverlap(area, slat.Left, slat.Bottom, slat.Right, slat.Top, 0, Rows - 1);
+                    break;
+                case SupportGrid grid:
+                    // One row of cells at a time, so a fine grid on a large sheet never lists
+                    // every point at once.
+                    var half = padSize / 2;
+                    for (var row = 0; row < Rows; row++)
+                    {
+                        var strip = new Box(extent.Left - half, OriginY + row * CellSize - half,
+                            extent.Length + padSize, CellSize + padSize);
+                        foreach (var point in grid.PointsIn(strip, quadrant, int.MaxValue))
+                            AddOverlap(area, point.X - half, point.Y - half, point.X + half, point.Y + half, row, row);
+                    }
+                    break;
+                default:
+                    return null;
+            }
+
+            var cellArea = CellSize * CellSize;
+            var fractions = new float[area.Length];
+            for (var i = 0; i < area.Length; i++)
+                fractions[i] = (float)System.Math.Min(1, area[i] / cellArea);
+            return fractions;
+        }
+
+        // Adds the area of the rectangle over each cell in rows firstRow to lastRow.
+        private void AddOverlap(double[] area, double left, double bottom, double right, double top,
+            int firstRow, int lastRow)
+        {
+            if (!(right > left) || !(top > bottom))
+                return;
+            var columnStart = System.Math.Max(0, (int)System.Math.Floor((left - OriginX) / CellSize));
+            var columnEnd = System.Math.Min(Columns - 1, (int)System.Math.Floor((right - OriginX) / CellSize));
+            var rowStart = System.Math.Max(firstRow, (int)System.Math.Floor((bottom - OriginY) / CellSize));
+            var rowEnd = System.Math.Min(lastRow, (int)System.Math.Floor((top - OriginY) / CellSize));
+            for (var row = rowStart; row <= rowEnd; row++)
+            {
+                var cellBottom = OriginY + row * CellSize;
+                var height = System.Math.Min(top, cellBottom + CellSize) - System.Math.Max(bottom, cellBottom);
+                if (height <= 0)
+                    continue;
+                for (var column = columnStart; column <= columnEnd; column++)
+                {
+                    var cellLeft = OriginX + column * CellSize;
+                    var width = System.Math.Min(right, cellLeft + CellSize) - System.Math.Max(left, cellLeft);
+                    if (width > 0)
+                        area[row * Columns + column] += width * height;
+                }
+            }
         }
 
         private void Apply(PieceEvent piece)

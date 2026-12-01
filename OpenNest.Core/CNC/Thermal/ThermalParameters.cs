@@ -1,3 +1,5 @@
+using OpenNest.Support;
+
 namespace OpenNest.CNC.Thermal
 {
     /// <summary>Inputs to <see cref="PlateHeatSimulation"/>. Lengths are in the plate's units.</summary>
@@ -34,9 +36,35 @@ namespace OpenNest.CNC.Thermal
         /// <summary>Grid cell edge in <see cref="Units"/>; zero picks 0.5 in (12 mm).</summary>
         public double CellSize { get; init; }
 
+        /// <summary>
+        /// The bed the sheet rests on (usually the plate's <c>SupportBed</c>), in
+        /// <see cref="Units"/>; null loses heat to the air alone. The sheet loses heat through its
+        /// bottom face into the bed wherever it lies over a slat or a grid point's pad.
+        /// </summary>
+        public SupportBed SupportBed { get; init; }
+
+        /// <summary>
+        /// Heat loss from the sheet into the bed where they touch, in W/m²·K through the bottom
+        /// face. Contact between a sheet and slats is poor (dry, rough, often slagged, a few
+        /// hundred W/m²·K), and the slats warm up themselves, which the model does not track, so
+        /// the default of 200 is an effective value below a cold contact's. An estimate to
+        /// calibrate.
+        /// </summary>
+        public double ContactCoefficient { get; init; } = 200;
+
+        /// <summary>
+        /// The square pad each point of a <c>SupportGrid</c> touches the sheet with, edge in
+        /// <see cref="Units"/>; zero picks 0.125 in (3 mm). A grid point has no area of its own,
+        /// so this is an estimate of the worn tip it rests on.
+        /// </summary>
+        public double GridContactSize { get; init; }
+
         internal double MetersPerUnit => Units == Units.Millimeters ? 0.001 : 0.0254;
 
         internal double EffectiveCellSize =>
             CellSize > 0 ? CellSize : Units == Units.Millimeters ? 12 : 0.5;
+
+        internal double EffectiveGridContactSize =>
+            GridContactSize > 0 ? GridContactSize : Units == Units.Millimeters ? 3 : 0.125;
     }
 }

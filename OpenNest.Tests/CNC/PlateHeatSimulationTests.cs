@@ -1,6 +1,7 @@
 using OpenNest.CNC;
 using OpenNest.CNC.Thermal;
 using OpenNest.Geometry;
+using OpenNest.Support;
 
 namespace OpenNest.Tests.CNC;
 
@@ -14,15 +15,18 @@ public class PlateHeatSimulationTests
         Units = Units.Inches,
     };
 
-    private static ThermalParameters Thermal(double surfaceCoefficient = 0) => new()
-    {
-        Material = ThermalMaterial.MildSteel,
-        Thickness = 0.25,
-        Units = Units.Inches,
-        AbsorbedPower = 1000,
-        SurfaceCoefficient = surfaceCoefficient,
-        CellSize = 0.5,
-    };
+    private static ThermalParameters Thermal(double surfaceCoefficient = 0, SupportBed? bed = null,
+        double contactCoefficient = 200) => new()
+        {
+            Material = ThermalMaterial.MildSteel,
+            Thickness = 0.25,
+            Units = Units.Inches,
+            AbsorbedPower = 1000,
+            SurfaceCoefficient = surfaceCoefficient,
+            CellSize = 0.5,
+            SupportBed = bed,
+            ContactCoefficient = contactCoefficient,
+        };
 
     // Joules per kelvin held by one cell of the grid above.
     private static double CellCapacity(ThermalParameters p)
@@ -181,6 +185,112 @@ public class PlateHeatSimulationTests
         heat.AdvanceTo(middle);
 
         Assert.Equal(first, heat.Temperatures.ToArray());
+    }
+
+    // Slats along X, one every 4 in, 1 in wide, centered at 2, 6, 10... in from the origin.
+    private static readonly SupportSlats Slats = new(SlatAxis.X, pitch: 4, thickness: 1, offset: 2);
+
+    [Fact]
+    public void CellOverASlatCoolsFasterThanOneBetweenSlats()
+    {
+        // The same cut on a slat's center line and midway between two slats.
+        double Retained(double y)
+        {
+            var (plate, simulation) = Cut(Line(4), new Vector(20, y));
+            var bare = new PlateHeatSimulation(plate, simulation, Thermal(20));
+            var onSlats = new PlateHeatSimulation(plate, simulation, Thermal(20, Slats));
+            bare.RunToEnd(TimeSpan.FromSeconds(60));
+            onSlats.RunToEnd(TimeSpan.FromSeconds(60));
+            var cell = onSlats.CellAt(new Vector(22, y));
+            return onSlats.Temperatures[cell] / bare.Temperatures[cell];
+        }
+
+        var over = Retained(10.25);
+        var between = Retained(12.25);
+
+        Assert.True(over < between, $"over a slat {over}, between slats {between}");
+        Assert.True(between < 1);
+    }
+
+    [Fact]
+    public void WithoutABedTheModelIsUnchanged()
+    {
+        var (plate, simulation) = Cut(Square(6, clockwise: true), new Vector(10, 10));
+        var before = new PlateHeatSimulation(plate, simulation, Thermal(20));
+        before.RunToEnd(TimeSpan.FromSeconds(60));
+
+        // The plate's own bed is used only when passed in.
+        plate.SupportBed = Slats;
+        var after = new PlateHeatSimulation(plate, simulation, Thermal(20));
+        after.RunToEnd(TimeSpan.FromSeconds(60));
+        var noContact = new PlateHeatSimulation(plate, simulation, Thermal(20, Slats, contactCoefficient: 0));
+        noContact.RunToEnd(TimeSpan.FromSeconds(60));
+
+        Assert.False(after.UsesSupportBed);
+        Assert.True(after.SupportFractions.IsEmpty);
+        Assert.Equal(before.Temperatures.ToArray(), after.Temperatures.ToArray());
+        Assert.Equal(before.Peaks.ToArray(), after.Peaks.ToArray());
+        Assert.Equal(before.Temperatures.ToArray(), noContact.Temperatures.ToArray());
+    }
+
+    [Fact]
+    public void FullSlatContactDecaysHeatThroughBothPaths()
+    {
+        // Slats as wide as their pitch cover the whole sheet.
+        var (plate, simulation) = Cut(Line(20), new Vector(10, 10));
+        var p = Thermal(20, new SupportSlats(SlatAxis.Y, pitch: 1, thickness: 1, offset: 0.5), contactCoefficient: 300);
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+        Assert.All(heat.SupportFractions.ToArray(), f => Assert.Equal(1f, f, 5));
+
+        heat.RunToEnd();
+        var atEnd = TotalHeat(heat, p);
+        heat.RunToEnd(TimeSpan.FromSeconds(60));
+
+        var thickness = p.Thickness * 0.0254;
+        var capacity = p.Material.Density * p.Material.SpecificHeat * thickness;
+        var rate = (2 * p.SurfaceCoefficient + p.ContactCoefficient) / capacity;
+        Assert.Equal(System.Math.Exp(-rate * 60), TotalHeat(heat, p) / atEnd, 3);
+    }
+
+    [Fact]
+    public void SlatFractionsFollowTheSlatsOverlapNotTheCells()
+    {
+        // 0.75 in slats centered on 2, 6, 10...: a half-inch cell from 9.5 to 10 is 3/4 on one.
+        var (plate, simulation) = Cut(Line(4), new Vector(20, 20));
+        var heat = new PlateHeatSimulation(plate, simulation,
+            Thermal(bed: new SupportSlats(SlatAxis.X, pitch: 4, thickness: 0.75, offset: 2)));
+
+        Assert.True(heat.UsesSupportBed);
+        Assert.Equal(0.75f, heat.SupportFractions[heat.CellAt(new Vector(30, 9.75))], 5);
+        Assert.Equal(0.75f, heat.SupportFractions[heat.CellAt(new Vector(30, 10.25))], 5);
+        Assert.Equal(0f, heat.SupportFractions[heat.CellAt(new Vector(30, 12.25))]);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1)]
+    [InlineData(2, -1, 1)]
+    [InlineData(3, -1, -1)]
+    [InlineData(4, 1, -1)]
+    public void SlatsAndGridPointsMirrorWithThePlateQuadrant(int quadrant, int signX, int signY)
+    {
+        var plate = new Plate(48, 96) { Quadrant = quadrant };
+        var simulation = CutSimulation.Build(plate, Cutting);
+
+        // Slats along X sit at Y = ±2, ±6...; slats along Y at X = ±2, ±6....
+        var alongX = new PlateHeatSimulation(plate, simulation, Thermal(bed: Slats));
+        Assert.Equal(1f, alongX.SupportFractions[alongX.CellAt(new Vector(signX * 30.25, signY * 2.25))]);
+        Assert.Equal(0f, alongX.SupportFractions[alongX.CellAt(new Vector(signX * 30.25, signY * 4.25))]);
+
+        var alongY = new PlateHeatSimulation(plate, simulation,
+            Thermal(bed: new SupportSlats(SlatAxis.Y, pitch: 4, thickness: 1, offset: 2)));
+        Assert.Equal(1f, alongY.SupportFractions[alongY.CellAt(new Vector(signX * 6.25, signY * 30.25))]);
+        Assert.Equal(0f, alongY.SupportFractions[alongY.CellAt(new Vector(signX * 4.25, signY * 30.25))]);
+
+        // Grid points at (±1.25, ±1.25) + 3 in steps, each on a 1/8 in pad in the middle of a cell.
+        var grid = new PlateHeatSimulation(plate, simulation, Thermal(bed: new SupportGrid(3, 3, 1.25, 1.25)));
+        var pad = 0.125 * 0.125 / (0.5 * 0.5);
+        Assert.Equal((float)pad, grid.SupportFractions[grid.CellAt(new Vector(signX * 4.25, signY * 7.25))], 5);
+        Assert.Equal(0f, grid.SupportFractions[grid.CellAt(new Vector(signX * 4.75, signY * 7.25))]);
     }
 
     [Theory]

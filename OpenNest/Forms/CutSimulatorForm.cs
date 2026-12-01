@@ -7,6 +7,7 @@ using OpenNest.CNC.Thermal;
 using OpenNest.Controls;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
+using OpenNest.Support;
 using NumericUpDown = OpenNest.Controls.NumericUpDown;
 
 namespace OpenNest.Forms
@@ -293,6 +294,7 @@ namespace OpenNest.Forms
                 Thickness = nest.Thickness,
                 Units = nest.Units,
                 AbsorbedPower = (double)heatPowerBox.Value,
+                SupportBed = plate.SupportBed,
             });
             heat.RunToEnd();
             // Pierces leave single very hot cells; scaling to them would wash out the areas
@@ -307,7 +309,9 @@ namespace OpenNest.Forms
             var scale = peaks.Count == 0 ? 1f : peaks[(int)(0.995 * (peaks.Count - 1))];
             heat.Reset();
             overlay.LoadHeat(heat, scale);
-            heatScaleText = $"{material.Name}; red is {scale:0} °C above ambient";
+            var cooling = !heat.UsesSupportBed ? "cooled by air only (no support bed)"
+                : plate.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
+            heatScaleText = $"{material.Name}, {cooling}; red is {scale:0} °C above ambient";
             UpdateHeatLabel();
         }
 
