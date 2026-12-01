@@ -82,10 +82,18 @@ namespace OpenNest.Avalonia.Controls
         /// </summary>
         public void ReplacePlate(Plate value, IEnumerable<int> selectedIndices)
         {
+            // Cut-offs are kept by reference while the plate stays the same: an edit that
+            // re-trims them (a cut-off drag) changes the segment parts, so the part-index
+            // selection would otherwise drop the selected line.
+            var keptCutOffs = ReferenceEquals(plate, value)
+                ? selection.CutOffs.Where(c => value.CutOffs.Any(d => ReferenceEquals(c, d))).ToList()
+                : new List<CutOff>();
             var fit = fitPending;
             Plate = value;
             fitPending = fit;
             selection.SelectIndices(selectedIndices);
+            if (keptCutOffs.Count > 0)
+                selection.Select(keptCutOffs);
         }
 
         /// <summary>The colours drawn with: the application's active scheme unless set.</summary>

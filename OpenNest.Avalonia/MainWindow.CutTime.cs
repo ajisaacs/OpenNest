@@ -63,15 +63,22 @@ namespace OpenNest.Avalonia
             var view = ActiveView;
             if (view?.PlateView.Plate == null || IsNesting(view.Tab, "simulating its cutting"))
                 return;
-            var machines = await DesktopSettings.RefreshMachinesAsync();
-            // The nest may have changed or closed, or the simulator opened, while the machines were read.
-            if (closed || simulator != null || ActiveView != view || view.PlateView.Plate == null)
-                return;
-
             // As WinForms: the plate tool ends and the nest is view-only until the simulator closes.
+            // The lock is taken before the machines are read, so Auto Nest, Nest > Edit or
+            // another edit cannot start while they load and then run under the simulator.
             view.PlateView.Tools.EndTool();
             view.CancelPickup();
-            inspection = new InspectionLock(this, view.PlateView, view.InspectionControls);
+            var opening = new InspectionLock(this, view.PlateView, view.InspectionControls);
+            inspection = opening;
+            var machines = await DesktopSettings.RefreshMachinesAsync();
+            // The window may have closed, or the user switched tabs, while the machines were read.
+            if (closed || ActiveView != view || view.PlateView.Plate == null)
+            {
+                opening.Dispose();
+                if (ReferenceEquals(inspection, opening))
+                    inspection = null;
+                return;
+            }
             simulator = new CutSimulatorWindow(view, machines);
             simulator.Closed += (_, _) =>
             {
@@ -83,18 +90,19 @@ namespace OpenNest.Avalonia
         }
 
         /// <summary>
-        /// While the simulator is open, as the WinForms main window while inspecting: Escape
+        /// While the simulator is open (or opening), as the WinForms main window while inspecting: Escape
         /// closes it, the zoom keys zoom, and other Ctrl, Alt and command shortcuts (which could
         /// change the nest) are swallowed. True when the key was taken.
         /// </summary>
         private bool ProcessSimulatorKeys(KeyEventArgs e)
         {
-            if (simulator == null)
+            // Also while the simulator is opening: the lock is already held then.
+            if (inspection == null)
                 return false;
             var modifiers = e.KeyModifiers;
             if (e.Key == Key.Escape && modifiers == KeyModifiers.None)
             {
-                simulator.Close();
+                simulator?.Close();
                 return true;
             }
             if (modifiers == KeyModifiers.Control && e.Key is Key.OemPlus or Key.Add)
