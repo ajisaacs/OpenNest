@@ -225,9 +225,16 @@ must pass or be acknowledged before either nest saving or CNC writing. Nest-save
 and CNC destinations must differ; collisions are refused even with acknowledgment.
 Without `--post`, ordinary nest saving is unchanged; `--no-save` skips that save.
 
+MCP's `post_nest` runs the same gate on every call: `PrepareForNest` (as the desktop does),
+the common-line check, then `AnalyzeForPost`. With any finding it writes nothing unless that
+call passes `acknowledgeRisks=true`; the next call is checked again. It refuses to replace an
+existing output file unless asked (`overwrite=true`). Posts load from `Posts/` beside the
+server (the build and publish copy the shipped posts there) or a `postsDir` argument, and use
+their saved settings on that PC; there is no configuration dialog.
+
 The raw `IPostProcessor` plugin interface remains a low-level writer. Third-party
 callers must apply their own review/consent flow using `PostVerificationAnalyzer`;
-the gate is installed at OpenNest's desktop and console posting entry points.
+the gate is installed at OpenNest's desktop, console and MCP posting entry points.
 
 ## Selected post and cut order
 

@@ -61,7 +61,8 @@ snapshots go through the same writer and reader, so a restore rebuilds the outli
   rectangle to Default may well land on the rectangle: Default keeps the cheaper valid layout.
 - Auto Nest's stock-options grid offers rectangles only; an outlined sheet is nested through
   the target plate (no options), or through `NestPlateStock` directly: the console's `--outline`,
-  or API callers that set `NestPlateStock.Outline`. MCP has no outline input. With **Plates:
+  or API callers that set `NestPlateStock.Outline`. MCP's `set_plate_outline` gives an empty
+  plate an outline from a DXF, DWG or SVG file (or removes it), as `--outline` reads one. With **Plates:
   Current plates**, an empty outlined plate is offered as itself (only Irregular places on it);
   an outlined plate that already holds parts is skipped, since leftover fill needs a rectangle.
 - The stored polygon is inside the true material by up to the chord tolerance (0.001) on

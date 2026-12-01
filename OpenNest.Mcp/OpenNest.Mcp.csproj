@@ -19,4 +19,36 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.21" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The posts the desktop ships, so list_posts and post_nest find them beside the server. -->
+    <ProjectReference Include="..\Posts\OpenNest.Posts.Cincinnati\OpenNest.Posts.Cincinnati.csproj" ReferenceOutputAssembly="false" IsPost="true" />
+    <ProjectReference Include="..\Posts\OpenNest.Posts.CincinnatiCIFiber\OpenNest.Posts.CincinnatiCIFiber.csproj" ReferenceOutputAssembly="false" IsPost="true" />
+  </ItemGroup>
+  <!-- As for the desktop apps: each post DLL, and its shipped settings JSON unless one is already
+       deployed (an edited copy is kept), go to Posts/ beside the server, on build and on publish. -->
+  <Target Name="ResolvePostFiles">
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.IsPost)' == 'true'" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="PostAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <PostConfig Include="@(PostAssembly->'%(RootDir)%(Directory)%(Filename).json')" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyPostsToOutput" AfterTargets="Build" DependsOnTargets="ResolvePostFiles">
+    <ItemGroup>
+      <PostConfigToCopy Include="@(PostConfig)" Condition="Exists('%(FullPath)') and !Exists('$(OutDir)Posts\%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <MakeDir Directories="$(OutDir)Posts" />
+    <Copy SourceFiles="@(PostAssembly)" DestinationFolder="$(OutDir)Posts" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PostConfigToCopy)" DestinationFolder="$(OutDir)Posts" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyPostsToPublish" AfterTargets="Publish" DependsOnTargets="ResolvePostFiles">
+    <ItemGroup>
+      <PublishedPostConfigToCopy Include="@(PostConfig)" Condition="Exists('%(FullPath)') and !Exists('$(PublishDir)Posts\%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <MakeDir Directories="$(PublishDir)Posts" />
+    <Copy SourceFiles="@(PostAssembly)" DestinationFolder="$(PublishDir)Posts" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PublishedPostConfigToCopy)" DestinationFolder="$(PublishDir)Posts" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
