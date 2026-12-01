@@ -336,6 +336,12 @@ public static partial class PlateFillService
         if (!InteractiveClamps.HasZones(plate))
             return filler.Fill(groupParts, workArea, progress, token);
 
+        // One part fills as its drawing (PlateFiller.Fill does the same), so it also gets
+        // FillItem's refill of the gaps the dropped clamp hits leave.
+        if (groupParts.Count == 1)
+            return FillItem(strategy, plate, new NestItem { Drawing = groupParts[0].BaseDrawing },
+                workArea, progress, token);
+
         // As FillItem; a copy is dropped whole when any member hits a clamp.
         var groupSize = groupParts.Count;
         return FillBesideClamps(filler, plate, workArea, progress, token, (area, sink) =>

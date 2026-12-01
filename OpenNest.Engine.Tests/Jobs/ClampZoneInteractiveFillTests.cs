@@ -435,6 +435,21 @@ public class ClampZoneInteractiveFillTests
     }
 
     [Fact]
+    public void SinglePartGroupFillTakesTheGapBesideTheClamps()
+    {
+        // The desktop's Ctrl+F fill passes the copied part as a group of one; it must refill
+        // the gap the dropped clamp hits leave, as the item fill does.
+        var plate = RailPlate(out var zones);
+        var group = new List<Part> { new(RectDrawing(15, 7)) };
+
+        var parts = PlateFillService.FillGroup("Fill", plate, group, plate.WorkArea(),
+            null, CancellationToken.None);
+
+        AssertClearOfClamps(parts, zones);
+        Assert.Equal(58, parts.Count);
+    }
+
+    [Fact]
     public void TheClampedRowLinesUpBetweenTheClamps()
     {
         // 8-wide parts on the clamp-blind grid straddle the clamps, and the gaps dropping them
