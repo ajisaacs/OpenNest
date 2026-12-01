@@ -7,8 +7,14 @@ a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same
 
 ## Model
 
-- A grid over the plate's bounds, 0.5 in (12 mm) cells by default, made coarser on sheets that
-  would need more than 400,000 cells. Each cell holds its temperature rise above ambient.
+- A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
+  halve, down to 1/16 in (1.5 mm), while the whole run (cells times time steps) stays within
+  20 million cell updates, about a quarter second to replay. Halving costs up to sixteen times
+  the work, since diffusion shortens the time step with the cell's area, so small plates and short
+  cuts get fine cells and full sheets keep 0.5 in. Any size is made coarser on sheets that would
+  need more than 400,000 cells. Each cell holds its temperature rise above ambient. Finer cells
+  hold the torch's heat in less metal, so cells along the cut read hotter; compare cut orders at
+  one cell size.
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the cell under
   the torch, in proportion to the time spent there. Scribes add nothing.
 - Conduction: explicit finite differences between the four neighbors of the same piece, with the

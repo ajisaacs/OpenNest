@@ -26,6 +26,10 @@ namespace OpenNest.CNC.Thermal
         private const int MaxCells = 400_000;
         private const int MaxSamplesPerStep = 10_000;
 
+        // Cell updates for a whole run when the cell size is automatic: about a quarter second.
+        private const double WorkBudget = 20_000_000;
+        private const int MaxHalvings = 3;
+
         // Explicit diffusion is stable below a quarter on a square grid; the cap keeps timing
         // fine enough that playback shows heat arrive with the torch.
         private const double StabilityFactor = 0.2;
@@ -62,7 +66,9 @@ namespace OpenNest.CNC.Thermal
             Parameters = parameters;
 
             var bounds = plate.BoundingBox(includeParts: false);
-            var cell = parameters.EffectiveCellSize;
+            var cell = parameters.CellSize > 0
+                ? parameters.CellSize
+                : AutomaticCellSize(bounds, simulation.TotalTime.TotalSeconds, parameters);
             while (CellCount(bounds, cell) > MaxCells)
                 cell *= 1.25;
             CellSize = cell;
@@ -114,7 +120,10 @@ namespace OpenNest.CNC.Thermal
         public double OriginX { get; }
         public double OriginY { get; }
 
-        /// <summary>Cell edge in the plate's units (larger than asked for on very large sheets).</summary>
+        /// <summary>
+        /// Cell edge in the plate's units: the one asked for (larger on very large sheets), or one
+        /// picked for the plate (<see cref="ThermalParameters.CellSize"/>).
+        /// </summary>
         public double CellSize { get; }
 
         /// <summary>How far the model has run.</summary>
@@ -189,6 +198,32 @@ namespace OpenNest.CNC.Thermal
                 }
             }
             return best;
+        }
+
+        // The finest cell, from the coarsest default halved down to the finest, whose whole run
+        // (every cell, every time step) stays within the work budget. Halving the cell costs up
+        // to sixteen times the work: four times the cells and, once diffusion limits the step,
+        // four times the steps. Going back in time replays from the start, so the budget keeps a
+        // replay to a fraction of a second; large sheets stay at the coarsest.
+        internal static double AutomaticCellSize(Box bounds, double seconds, ThermalParameters parameters)
+        {
+            var coarsest = parameters.Units == Units.Millimeters ? 12 : 0.5;
+            var cell = coarsest;
+            for (var halvings = 0; halvings < MaxHalvings; halvings++)
+            {
+                var finer = cell / 2;
+                if (RunWork(bounds, seconds, finer, parameters) > WorkBudget)
+                    break;
+                cell = finer;
+            }
+            return cell;
+        }
+
+        private static double RunWork(Box bounds, double seconds, double cell, ThermalParameters parameters)
+        {
+            var dx = cell * parameters.MetersPerUnit;
+            var step = System.Math.Min(MaxStepSeconds, StabilityFactor * dx * dx / parameters.Material.Diffusivity);
+            return CellCount(bounds, cell) * System.Math.Ceiling(System.Math.Max(seconds, step) / step);
         }
 
         private static long CellCount(Box bounds, double cell) =>

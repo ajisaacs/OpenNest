@@ -33,7 +33,11 @@ namespace OpenNest.CNC.Thermal
         /// <summary>Heat loss to the air from both faces, in W/m²·K (still air is about 10-25).</summary>
         public double SurfaceCoefficient { get; init; } = 20;
 
-        /// <summary>Grid cell edge in <see cref="Units"/>; zero picks 0.5 in (12 mm).</summary>
+        /// <summary>
+        /// Grid cell edge in <see cref="Units"/>. Zero picks one for the plate: 0.5 in (12 mm),
+        /// halved down to 1/16 in (1.5 mm) while the whole run stays quick to replay, so small
+        /// plates and short cuts get finer cells.
+        /// </summary>
         public double CellSize { get; init; }
 
         /// <summary>
@@ -60,9 +64,6 @@ namespace OpenNest.CNC.Thermal
         public double GridContactSize { get; init; }
 
         internal double MetersPerUnit => Units == Units.Millimeters ? 0.001 : 0.0254;
-
-        internal double EffectiveCellSize =>
-            CellSize > 0 ? CellSize : Units == Units.Millimeters ? 12 : 0.5;
 
         internal double EffectiveGridContactSize =>
             GridContactSize > 0 ? GridContactSize : Units == Units.Millimeters ? 3 : 0.125;

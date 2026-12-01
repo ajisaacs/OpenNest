@@ -123,6 +123,35 @@ public class PlateHeatSimulationTests
         Assert.Equal(System.Math.Exp(-rate * 120), TotalHeat(heat, p) / atEnd, 3);
     }
 
+    private static PlateHeatSimulation Automatic(Plate plate) =>
+        new(plate, CutSimulation.Build(plate, Cutting), new ThermalParameters
+        {
+            Material = ThermalMaterial.MildSteel,
+            Thickness = 0.25,
+            Units = Units.Inches,
+        });
+
+    [Fact]
+    public void SmallPlateGetsFinerCells()
+    {
+        var plate = new Plate(6, 16);
+        plate.Parts.Add(new Part(new Drawing("part", Frame(4, 2)), new Vector(1, 1)));
+
+        Assert.Equal(0.5 / 8, Automatic(plate).CellSize);
+    }
+
+    [Fact]
+    public void LargePlateWithALongCutKeepsHalfInchCells()
+    {
+        var plate = new Plate(60, 120);
+        var drawing = new Drawing("part", Square(25));
+        for (var x = 0; x < 2; x++)
+            for (var y = 0; y < 4; y++)
+                plate.Parts.Add(new Part(drawing, new Vector(2 + x * 28, 2 + y * 28)));
+
+        Assert.Equal(0.5, Automatic(plate).CellSize);
+    }
+
     [Fact]
     public void HeatSpreadsFromTheCut()
     {
