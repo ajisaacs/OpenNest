@@ -138,7 +138,7 @@ internal static class JointCuttingPlanSearch
             var sequence = (prerequisites.All(p => p.Count == 0) && extents.All(e => e != null)
                     && !snapshot.Placements.Any(p => p.IsCutOff)
                     ? CuttingGridOrder.Plan(extents, snapshot.StartPoint, token) : null)
-                ?? CuttingNestedOrder.Plan(planned, snapshot.StartPoint, nesting);
+                ?? Tour(snapshot, planned, snapshot.StartPoint, nesting);
             Node resume = null;
             // Swaps learned so far, newest last, and swaps taken back: a swap is a guess, and a
             // stall after it can mean the swapped pair is what blocks now.
@@ -241,7 +241,7 @@ internal static class JointCuttingPlanSearch
                 // order; when another part follows it now, it is planned again, in the same
                 // place, facing that one.
                 var back = attempt.Crossed.Min(part => Array.IndexOf(sequence, part));
-                var rest = CuttingNestedOrder.Plan(sequence[back..], attempt.BoundaryAt(back).Position, nesting);
+                var rest = Tour(snapshot, sequence[back..], attempt.BoundaryAt(back).Position, nesting);
                 var replan = back > 0 && rest.Length != 0 && rest[0] != sequence[back] ? back - 1 : back;
                 resume = attempt.BoundaryAt(replan);
                 sequence = [.. sequence.Take(back), .. rest];
@@ -307,6 +307,48 @@ internal static class JointCuttingPlanSearch
                 return null;
             }
         }
+    }
+
+    // The proposed order of these parts. A head-locked far-edge cut-off may be cut from either end,
+    // and the walk tries the nearer end first, so the tour may reach it at either: each such
+    // cut-off in turn is costed from its other end too, and keeps that end when the tour is
+    // shorter. The parts before a sheet separator then finish beside the end it can be cut from,
+    // rather than beside its origin-side start when that start lies beyond parts already cut.
+    private static int[] Tour(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
+        CuttingNestedOrder.Context nesting)
+    {
+        var order = CuttingNestedOrder.Plan(parts, start, nesting);
+        if (nesting.Exits == null)
+            return order;
+        var length = Length(order, start, nesting);
+        foreach (var cut in parts.Where(part => snapshot.Placements[part].Reversed != null).Order())
+        {
+            var reversed = snapshot.Placements[cut].Reversed;
+            var arrivals = nesting.Centers.ToArray();
+            var exits = nesting.Exits.ToArray();
+            arrivals[cut] = Arrival(reversed);
+            exits[cut] = Exit(reversed);
+            var flipped = nesting with { Centers = arrivals, Exits = exits };
+            var candidate = CuttingNestedOrder.Plan(parts, start, flipped);
+            var candidateLength = Length(candidate, start, flipped);
+            if (candidateLength >= length - 1e-9)
+                continue;
+            (order, length, nesting) = (candidate, candidateLength, flipped);
+        }
+        return order;
+    }
+
+    // The tour's modeled travel: from the start to each part's arrival, then from its exit onward.
+    private static double Length(IReadOnlyList<int> order, Vector start, CuttingNestedOrder.Context nesting)
+    {
+        var length = 0.0;
+        var position = start;
+        foreach (var part in order)
+        {
+            length += position.DistanceTo(nesting.Centers[part]);
+            position = (nesting.Exits ?? nesting.Centers)[part];
+        }
+        return length;
     }
 
     // Captured containment (never learned rules) and each host's placed cut contours.

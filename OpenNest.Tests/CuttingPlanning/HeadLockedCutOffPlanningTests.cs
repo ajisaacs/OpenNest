@@ -118,6 +118,44 @@ public class HeadLockedCutOffPlanningTests
     [Fact]
     public void Plan_PartBeforeAHeadLockedSeparator_FacesTheFarEdgeEndItIsCutFrom()
     {
+        var plate = FlangeRingsBesideASeparator();
+
+        var result = CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(plate, confirmedParameters: FlangeParameters(),
+            preservePartOrder: true));
+
+        Assert.True(result.Status == CuttingPlanStatus.Ready && result.IndependentlyReplayed, Describe(result));
+        var last = result.ProposedOrder[^1];
+        Assert.True(last.IsCutOff && last.ReversesCutOff);
+        Assert.Same(plate.Parts[3], result.ProposedOrder[^2].SourcePart);
+    }
+
+    // The same plate with a free order. Costed from the separator's origin-side start, the tour
+    // ended on the bottom rings, whose rapid to either start crosses rings already cut; the search
+    // ran out and kept the current order. Costed from its far-edge end too, which the head lock
+    // lets it be cut from, the tour finishes on the top right ring and the new order plans Ready.
+    [Fact]
+    public void Plan_FreeOrder_EndsBesideTheEndAHeadLockedSeparatorIsCutFrom()
+    {
+        var plate = FlangeRingsBesideASeparator();
+
+        var plan = Assert.Single(CuttingPlanBatch.Capture([plate], FlangeParameters(), preservePartOrder: false)
+            .Plan().Plates);
+
+        Assert.True(plan.IsRouteReady, Describe(plan.Result));
+        Assert.False(plan.KeptCurrentOrder);
+        var last = plan.Result.ProposedOrder[^1];
+        Assert.True(last.IsCutOff && last.ReversesCutOff);
+        Assert.Same(plate.Parts[3], plan.Result.ProposedOrder[^2].SourcePart);
+
+        // The full search alone, without the batch's short first pass, finds it too.
+        var full = CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(plate, confirmedParameters: FlangeParameters(),
+            expansionBudget: CuttingPlanBatch.PlateBudget(plate.Parts.Count)));
+        Assert.True(full.Status == CuttingPlanStatus.Ready && full.IndependentlyReplayed, Describe(full));
+        Assert.True(full.ProposedOrder[^1].ReversesCutOff);
+    }
+
+    private static Plate FlangeRingsBesideASeparator()
+    {
         var plate = new Plate(new Size(48, 96))
         {
             PartSpacing = 0.25,
@@ -140,14 +178,7 @@ public class HeadLockedCutOffPlanningTests
         }, settings);
         var cutOff = Assert.Single(Assert.Single(staged.Plans).Definitions);
         Assert.Equal(CutOffAxis.Vertical, cutOff.Axis);
-
-        var result = CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(plate, confirmedParameters: FlangeParameters(),
-            preservePartOrder: true));
-
-        Assert.True(result.Status == CuttingPlanStatus.Ready && result.IndependentlyReplayed, Describe(result));
-        var last = result.ProposedOrder[^1];
-        Assert.True(last.IsCutOff && last.ReversesCutOff);
-        Assert.Same(plate.Parts[3], result.ProposedOrder[^2].SourcePart);
+        return plate;
     }
 
     // Six bolt holes on a 6.125 circle, the bore, then the 13.5 OD: the drawing as saved.
