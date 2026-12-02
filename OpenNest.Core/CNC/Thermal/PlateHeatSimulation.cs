@@ -31,7 +31,8 @@ namespace OpenNest.CNC.Thermal
         private const int MaxCells = 400_000;
         private const int MaxSamplesPerStep = 10_000;
 
-        // Cell updates for a whole run when the cell size is automatic: about a tenth of a second.
+        // Cell updates for a whole run, counting diffusion-limited steps, when the cell size is
+        // automatic. The torch travel limit below can multiply the actual steps a few times.
         private const double WorkBudget = 60_000_000;
         private const int MaxHalvings = 3;
 
@@ -39,6 +40,16 @@ namespace OpenNest.CNC.Thermal
         // fine enough that playback shows heat arrive with the torch.
         private const double StabilityFactor = 0.2;
         private const double MaxStepSeconds = 1.0;
+
+        // A step adds all its heat at once, so one in which the torch crosses several cells
+        // lays it down in lumps that show as stripes along a straight cut. A step is therefore
+        // no longer than the torch takes to cross this many cells at its fastest, though never
+        // shortened below the floor (a very high feed over fine cells).
+        private const double MaxTravelCells = 1.0;
+        private const double MinStepSeconds = 0.005;
+
+        // Samples of the torch's path per cell; fewer leave some cells with more than others.
+        private const int SamplesPerCell = 4;
 
         // Checkpoints come every this many cell updates of a run (about a millisecond), so going
         // back costs at most that much stepping, and share at most this much memory (temperature
@@ -126,6 +137,9 @@ namespace OpenNest.CNC.Thermal
             diffusionRate = material.Diffusivity / (dx * dx);
             lossRate = 2 * parameters.SurfaceCoefficient / (volumetricHeat * thickness);
             maxStep = System.Math.Min(MaxStepSeconds, StabilityFactor / diffusionRate);
+            var fastest = FastestCut(simulation);
+            if (fastest > 0)
+                maxStep = System.Math.Min(maxStep, System.Math.Max(MinStepSeconds, MaxTravelCells * cell / fastest));
 
             if (parameters.SupportBed != null && parameters.ContactCoefficient > 0)
             {
@@ -268,11 +282,11 @@ namespace OpenNest.CNC.Thermal
         }
 
         // The finest cell, from the coarsest default halved down to the finest, whose whole run
-        // (every cell, every time step) stays within the work budget. Halving the cell costs up
+        // (every cell, every diffusion-limited step) stays within the work budget. Halving the cell costs up
         // to sixteen times the work: four times the cells and, once diffusion limits the step,
-        // four times the steps. The budget keeps the first run, which also sets the color scale, to
-        // about a tenth of a second (going back resumes from a checkpoint); large sheets stay at
-        // the coarsest.
+        // four times the steps. The budget keeps the first run, which also sets the color scale,
+        // short (going back resumes from a checkpoint); large sheets stay at the coarsest. The
+        // torch travel limit is left out so that feed does not change the picture's resolution.
         internal static double AutomaticCellSize(Box bounds, double seconds, ThermalParameters parameters)
         {
             var coarsest = parameters.Units == Units.Millimeters ? 12 : 0.5;
@@ -303,9 +317,7 @@ namespace OpenNest.CNC.Thermal
             var end = time + seconds;
             while (depositCursor < deposits.Count && deposits[depositCursor].Time <= end)
             {
-                var deposit = deposits[depositCursor++];
-                if (region[deposit.Cell] != Removed)
-                    temperature[deposit.Cell] += deposit.Rise;
+                Add(deposits[depositCursor++]);
             }
             while (eventCursor < events.Count && events[eventCursor].Time <= end)
                 Apply(events[eventCursor]);
@@ -313,6 +325,34 @@ namespace OpenNest.CNC.Thermal
             Diffuse(seconds);
             time = end;
         }
+
+        // Shares a sample between the four cells whose centers surround the torch, by how close
+        // it is to each, so heat moves smoothly across the grid with the torch. Only cells of
+        // the piece under the torch take a share, which keeps heat from crossing a kerf.
+        private void Add(Deposit deposit)
+        {
+            var piece = region[deposit.Cell];
+            if (piece == Removed)
+                return;
+
+            var left = deposit.Left;
+            var right = System.Math.Min(left + 1, Columns - 1);
+            var lower = deposit.Lower * Columns;
+            var upper = System.Math.Min(deposit.Lower + 1, Rows - 1) * Columns;
+            var lowerLeft = Share(lower + left, piece, (1 - deposit.X) * (1 - deposit.Y));
+            var lowerRight = Share(lower + right, piece, deposit.X * (1 - deposit.Y));
+            var upperLeft = Share(upper + left, piece, (1 - deposit.X) * deposit.Y);
+            var upperRight = Share(upper + right, piece, deposit.X * deposit.Y);
+
+            // The cell under the torch always has a share, so the total is never zero.
+            var rise = deposit.Rise / (lowerLeft + lowerRight + upperLeft + upperRight);
+            temperature[lower + left] += rise * lowerLeft;
+            temperature[lower + right] += rise * lowerRight;
+            temperature[upper + left] += rise * upperLeft;
+            temperature[upper + right] += rise * upperRight;
+        }
+
+        private float Share(int cell, int piece, float weight) => region[cell] == piece ? weight : 0f;
 
         // One explicit step: each cell takes share times the difference to each neighbor of its
         // own piece, then decays. A link weight is 1 between cells of one piece and 0 otherwise
@@ -626,7 +666,7 @@ namespace OpenNest.CNC.Thermal
         // Heat goes in where the torch is, in proportion to the time it spends there.
         private void BuildDeposits(double risePerSecond)
         {
-            var spacing = CellSize / 2;
+            var spacing = CellSize / SamplesPerCell;
             foreach (var step in Simulation.Steps)
             {
                 var seconds = step.Duration.TotalSeconds;
@@ -657,8 +697,28 @@ namespace OpenNest.CNC.Thermal
         private void AddDeposit(double at, Vector point, double rise)
         {
             var cell = CellAt(point);
-            if (cell >= 0)
-                deposits.Add(new Deposit(at, cell, (float)rise));
+            if (cell < 0)
+                return;
+
+            // Beyond the outermost cell centers the edge cell takes both shares.
+            var x = System.Math.Clamp((point.X - OriginX) / CellSize - 0.5, 0, Columns - 1);
+            var y = System.Math.Clamp((point.Y - OriginY) / CellSize - 0.5, 0, Rows - 1);
+            var left = (int)x;
+            var lower = (int)y;
+            deposits.Add(new Deposit(at, cell, left, lower, (float)(x - left), (float)(y - lower), (float)rise));
+        }
+
+        // The highest average speed of any cutting move, in plate units per second.
+        private static double FastestCut(CutSimulation simulation)
+        {
+            var fastest = 0.0;
+            foreach (var step in simulation.Steps)
+            {
+                var seconds = step.Duration.TotalSeconds;
+                if (step.Kind == CutSimulationStepKind.Cut && seconds > 0)
+                    fastest = System.Math.Max(fastest, step.Length / seconds);
+            }
+            return fastest;
         }
 
         // Each closed contour changes the pieces when it finishes: a cutout drops its slug, an
@@ -757,7 +817,10 @@ namespace OpenNest.CNC.Thermal
             return inside;
         }
 
-        private readonly record struct Deposit(double Time, int Cell, float Rise);
+        // A sample of the torch's heat: the cell it is over, and its position between cell
+        // centers (X and Y, 0 to 1, from column Left and row Lower).
+        private readonly record struct Deposit(double Time, int Cell, int Left, int Lower,
+            float X, float Y, float Rise);
 
         private sealed record Checkpoint(double Time, double PreviousTime, int StraightSteps,
             int DepositCursor, int EventCursor, float[] Temperature, float[] Peak);

@@ -8,17 +8,23 @@ a removed heat-aware sequencer used a cheaper estimate of the same physics ([Seq
 ## Model
 
 - A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
-  halve, down to 1/16 in (1.5 mm), while the whole run (cells times time steps) stays within
-  60 million cell updates, about a tenth of a second. Halving costs up to sixteen times
+  halve, down to 1/16 in (1.5 mm), while the whole run (cells times diffusion-limited time steps)
+  stays within 60 million cell updates. Halving costs up to sixteen times
   the work, since diffusion shortens the time step with the cell's area, so small plates and short
   cuts get fine cells and full sheets keep 0.5 in. Any size is made coarser on sheets that would
   need more than 400,000 cells. Each cell holds its temperature rise above ambient. Finer cells
   hold the torch's heat in less metal, so cells along the cut read hotter; compare cut orders at
   one cell size.
-- Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the cell under
-  the torch, in proportion to the time spent there. Scribes add nothing.
+- Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
+  the torch, in proportion to the time spent there. The path is sampled four times per cell, and
+  each sample is shared between the four cells whose centers surround it, by closeness, among
+  those in the same piece as the cell under the torch. Scribes add nothing.
 - Conduction: explicit finite differences between the four neighbors of the same piece, with the
-  time step kept below the stability limit and at most 1 s. Sheet edges are insulated. A rise
+  time step kept below the stability limit and at most 1 s, and no longer than the torch takes to
+  cross one cell at its fastest cutting move (but not below 5 ms for that). A step adds its heat
+  all at once, so a longer one shows stripes along a straight cut. This limit does not enter the
+  choice of cell size, so a fast feed can take a few times longer to run (about 0.3 s in the
+  worst case measured). Sheet edges are insulated. A rise
   below 1e-30 °C is set to zero: the front of the spreading heat would otherwise pass through
   subnormal floats, which make each step several times slower. It changes no cell above about
   1e-18 °C.

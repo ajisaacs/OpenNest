@@ -171,6 +171,39 @@ public class PlateHeatSimulationTests
         Assert.True(heat.Peaks[near] > heat.Peaks[away]);
     }
 
+    // Feeds that cross a whole and a fractional number of cells per diffusion-limited step.
+    [Theory]
+    [InlineData(47)]
+    [InlineData(97)]
+    [InlineData(283)]
+    public void AStraightCutPeaksEvenlyAlongItsLength(double feedrate)
+    {
+        var plate = new Plate(48, 96);
+        plate.Parts.Add(new Part(new Drawing("part", Line(23.7)), new Vector(10.03, 10.31)));
+        var simulation = CutSimulation.Build(plate, new CutParameters
+        {
+            Feedrate = feedrate,
+            RapidTravelRate = 600,
+            Units = Units.Inches,
+        });
+        var heat = new PlateHeatSimulation(plate, simulation, new ThermalParameters
+        {
+            Material = ThermalMaterial.MildSteel,
+            Thickness = 0.135,
+            Units = Units.Inches,
+            CellSize = 0.25,
+        });
+
+        heat.RunToEnd(TimeSpan.FromSeconds(10));
+
+        // The middle of the cut, clear of the warm-up and the end.
+        var peaks = new List<float>();
+        for (var x = 18.125; x < 28; x += 0.25)
+            peaks.Add(heat.Peaks[heat.CellAt(new Vector(x, 10.31))]);
+        var ripple = (peaks.Max() - peaks.Min()) / peaks.Average();
+        Assert.True(ripple < 0.1, $"peaks vary {ripple:P0} along the cut");
+    }
+
     [Fact]
     public void CutoutSlugFallsAwayWithItsHeat()
     {
