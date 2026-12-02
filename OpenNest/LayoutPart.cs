@@ -132,12 +132,14 @@ namespace OpenNest
 
         public void Draw(Graphics g) => Draw(g, false);
 
-        internal void Draw(Graphics g, bool muted)
+        /// <param name="fill">Fills the part in place of its drawing color, unless it is muted or
+        /// selected; null for its own color.</param>
+        internal void Draw(Graphics g, bool muted, Brush fill = null)
         {
             RefreshColors();
             using var schemeSelectionBrush = IsSelected && !colorScheme.SelectedPartColor.IsEmpty
                 ? new SolidBrush(colorScheme.SelectedPartColor) : null;
-            g.FillPath(muted ? Brushes.Gainsboro : schemeSelectionBrush ?? (IsSelected ? SelectedBrush : brush),
+            g.FillPath(muted ? Brushes.Gainsboro : schemeSelectionBrush ?? (IsSelected ? SelectedBrush : fill ?? brush),
                 MaterialPath);
             DrawDisplay(g, muted);
             DrawEtch(g, muted);
@@ -167,9 +169,9 @@ namespace OpenNest
 
         public void Draw(Graphics g, string id) => Draw(g, id, false);
 
-        internal void Draw(Graphics g, string id, bool muted)
+        internal void Draw(Graphics g, string id, bool muted, Brush fill = null)
         {
-            Draw(g, muted);
+            Draw(g, muted, fill);
             if (LabelFits(MeasureLabel(g, id)))
                 DrawLabel(g, id, muted);
         }

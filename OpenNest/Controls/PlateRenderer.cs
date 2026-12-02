@@ -139,6 +139,10 @@ namespace OpenNest.Controls
             var viewBounds = view.GetViewBounds();
             var layoutParts = view.DisplayLayoutParts;
             cutOffLabels.Clear();
+            // Under the heat layer every part shares one gray, so its hues mean only temperature.
+            using var heatFill = !view.HasProposalDisplay && view.CutSimulation.ShowsHeat
+                ? new SolidBrush(CutSimulationOverlay.HeatPartFill(view.ColorScheme.LayoutFillColor))
+                : null;
 
             for (var i = 0; i < layoutParts.Count; ++i)
             {
@@ -158,11 +162,11 @@ namespace OpenNest.Controls
                     && view.PreviewSequence.TryGetValue(part.BasePart, out var preview) ? preview : i + 1;
                 if (part.BasePart.BaseDrawing.IsCutOff)
                 {
-                    part.Draw(g, muted);
+                    part.Draw(g, muted, heatFill);
                     cutOffLabels.Add((part, number.ToString(), muted));
                 }
                 else
-                    part.Draw(g, number.ToString(), muted);
+                    part.Draw(g, number.ToString(), muted, heatFill);
                 DrawBendLines(g, part.BasePart, muted);
                 DrawEtchMarks(g, part.BasePart, muted);
             }

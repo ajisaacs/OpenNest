@@ -353,6 +353,19 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// <summary>True while the heat layer is drawn, so the cursor reading applies.</summary>
     public bool ShowsHeat => heat != null && heatMode != HeatView.Off && Simulation is { Steps.Count: > 0 };
 
+    /// <summary>
+    /// The one gray every part is filled with while the heat layer shows. The layer is translucent
+    /// where it is cool, so drawing colors under it would shift its hues (a green part under cool
+    /// cyan reads as the scale's warm middle). The gray stands apart from the sheet in
+    /// <paramref name="layoutFill"/>, so holes and dropped slugs still show.
+    /// </summary>
+    internal static Color HeatPartFill(Color layoutFill)
+    {
+        var luma = (int)(0.299f * layoutFill.R + 0.587f * layoutFill.G + 0.114f * layoutFill.B);
+        var gray = luma >= 128 ? luma - 60 : luma + 60;
+        return Color.FromArgb(gray, gray, gray);
+    }
+
     // While playing, the reading would change every frame, too fast to read; it refreshes at
     // most this often unless the cursor moves to another cell.
     private const long ReadingIntervalMs = 1000;

@@ -1,5 +1,6 @@
 using System.Drawing;
 using OpenNest.CNC;
+using OpenNest.CNC.Thermal;
 using OpenNest.Controls;
 using OpenNest.Geometry;
 using static OpenNest.WinForms.Tests.FormTesting;
@@ -160,6 +161,53 @@ public class CutSimulationOverlayTests
 
         Assert.Single(view.SelectedParts);
     });
+
+    [Fact]
+    public void PartsShareOneGrayUnderTheHeatLayer() => RunSta(() =>
+    {
+        var plate = TwoSquares();
+        plate.Parts[0].BaseDrawing.Color = Color.FromArgb(60, 200, 60);
+        using var view = new PlateView { Plate = plate, Size = new System.Drawing.Size(400, 400) };
+        view.ZoomToFit();
+        var sim = CutSimulation.Build(plate, Parameters);
+        view.CutSimulation.Load(sim);
+        view.CutSimulation.Time = sim.TotalTime; // both parts cut, so neither is muted
+        var heat = new PlateHeatSimulation(plate, sim, new ThermalParameters
+        {
+            Thickness = 0.25,
+            Units = Units.Inches,
+        });
+        // A scale no cell comes near keeps the layer clear, leaving the part fill to read.
+        view.CutSimulation.LoadHeat(heat, 1e9f);
+        var center = view.PointWorldToControl(new Vector(7, 7)); // clear of the number label
+
+        view.CutSimulation.HeatMode = HeatView.Now;
+        var gray = CutSimulationOverlay.HeatPartFill(view.ColorScheme.LayoutFillColor);
+        Assert.Equal(gray.ToArgb(), PaintedPixel(view, center).ToArgb());
+
+        view.CutSimulation.HeatMode = HeatView.Off;
+        Assert.Equal(Color.FromArgb(60, 200, 60).ToArgb(), PaintedPixel(view, center).ToArgb());
+    });
+
+    [Theory]
+    [InlineData(242, 242, 242)]
+    [InlineData(52, 48, 58)]
+    public void HeatPartFillIsANeutralGrayApartFromTheSheet(int r, int g, int b)
+    {
+        var sheet = Color.FromArgb(r, g, b);
+        var fill = CutSimulationOverlay.HeatPartFill(sheet);
+
+        Assert.True(fill.R == fill.G && fill.G == fill.B);
+        Assert.True(System.Math.Abs(fill.R - sheet.G) >= 50);
+    }
+
+    private static Color PaintedPixel(PlateView view, System.Drawing.Point at)
+    {
+        using var bitmap = new Bitmap(view.Width, view.Height);
+        using (var graphics = Graphics.FromImage(bitmap))
+            Raise(view, "OnPaint", new System.Windows.Forms.PaintEventArgs(graphics, view.ClientRectangle));
+        return bitmap.GetPixel(at.X, at.Y);
+    }
 
     private static Color Pixel(PlateView view, Bitmap bitmap, Vector world)
     {
