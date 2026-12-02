@@ -46,14 +46,14 @@ namespace OpenNest.Forms
             thicknessBox.TextChanged += (sender, e) =>
             {
                 EnableCheck();
-                RefreshThicknessName();
+                RefreshThicknessName(thicknessEdited: true);
             };
             materialBox.TextChanged += (sender, e) =>
             {
                 RefreshGrades();
-                RefreshThicknessName();
+                RefreshThicknessName(thicknessEdited: false);
             };
-            gradeBox.TextChanged += (sender, e) => RefreshThicknessName();
+            gradeBox.TextChanged += (sender, e) => RefreshThicknessName(thicknessEdited: false);
             EnableCheck();
         }
 
@@ -114,8 +114,8 @@ namespace OpenNest.Forms
 
         public string SizeString
         {
-            get { return sizeBox.Text; }
-            set { sizeBox.Text = value; }
+            get { return plateSettings.SizeText; }
+            set { plateSettings.SizeText = value; }
         }
 
         public DateTime DateCreated
@@ -124,7 +124,7 @@ namespace OpenNest.Forms
             set
             {
                 dateCreated = value;
-                textBox1.Text = dateCreated.ToShortDateString();
+                UpdateDates();
             }
         }
 
@@ -134,38 +134,41 @@ namespace OpenNest.Forms
             set
             {
                 dateLastModified = value;
-                textBox2.Text = dateLastModified.ToShortDateString();
+                UpdateDates();
             }
         }
 
+        private void UpdateDates() =>
+            datesLabel.Text = $"Created {dateCreated.ToShortDateString()}     Last modified {dateLastModified.ToShortDateString()}";
+
         public double LeftSpacing
         {
-            get { return (double)leftSpacingBox.Value; }
-            set { leftSpacingBox.Value = (decimal)value; }
+            get { return plateSettings.LeftSpacing; }
+            set { plateSettings.LeftSpacing = value; }
         }
 
         public double TopSpacing
         {
-            get { return (double)topSpacingBox.Value; }
-            set { topSpacingBox.Value = (decimal)value; }
+            get { return plateSettings.TopSpacing; }
+            set { plateSettings.TopSpacing = value; }
         }
 
         public double RightSpacing
         {
-            get { return (double)rightSpacingBox.Value; }
-            set { rightSpacingBox.Value = (decimal)value; }
+            get { return plateSettings.RightSpacing; }
+            set { plateSettings.RightSpacing = value; }
         }
 
         public double BottomSpacing
         {
-            get { return (double)bottomSpacingBox.Value; }
-            set { bottomSpacingBox.Value = (decimal)value; }
+            get { return plateSettings.BottomSpacing; }
+            set { plateSettings.BottomSpacing = value; }
         }
 
         public double PartSpacing
         {
-            get { return (double)partSpacingBox.Value; }
-            set { partSpacingBox.Value = (decimal)value; }
+            get { return plateSettings.PartSpacing; }
+            set { plateSettings.PartSpacing = value; }
         }
 
         public double Thickness
@@ -192,10 +195,10 @@ namespace OpenNest.Forms
         public void SetThicknessMachines(IEnumerable<MachineConfig> machines)
         {
             thicknessMachines = (machines ?? Enumerable.Empty<MachineConfig>()).Where(m => m != null).ToList();
-            RefreshThicknessName();
+            RefreshThicknessName(thicknessEdited: false);
         }
 
-        private void RefreshThicknessName()
+        private void RefreshThicknessName(bool thicknessEdited)
         {
             if (!thicknessBox.TryGetValue(out var value))
                 return;
@@ -204,6 +207,9 @@ namespace OpenNest.Forms
             var text = thicknessBox.Text.Trim();
             var picked = StandardThicknesses.Entries.FirstOrDefault(entry =>
                 string.Equals(StandardThicknesses.Label(entry, GetUnits()), text, StringComparison.OrdinalIgnoreCase));
+            // The box then shows a picked entry as its bare number: the same thickness keeps its name.
+            if (thicknessEdited && picked == null && namedThickness == value)
+                return;
             var suggested = picked?.Name
                 ?? ThicknessNames.For(thicknessMachines, MaterialName, MaterialGrade, value, GetUnits());
             var current = ThicknessName;
@@ -287,11 +293,11 @@ namespace OpenNest.Forms
             switch (units)
             {
                 case OpenNest.Units.Inches:
-                    radioButton1.Checked = true;
+                    inchesButton.Checked = true;
                     break;
 
                 case OpenNest.Units.Millimeters:
-                    radioButton2.Checked = true;
+                    millimetersButton.Checked = true;
                     break;
             }
 
@@ -300,10 +306,10 @@ namespace OpenNest.Forms
 
         public Units GetUnits()
         {
-            if (radioButton1.Checked)
+            if (inchesButton.Checked)
                 return Units.Inches;
 
-            if (radioButton2.Checked)
+            if (millimetersButton.Checked)
                 return Units.Millimeters;
 
             return OpenNest.Units.Inches;
@@ -311,27 +317,14 @@ namespace OpenNest.Forms
 
         private void UpdateUnitSuffix()
         {
-            var unitBoxes = new Controls.NumericUpDown[]
-            {
-                partSpacingBox,
-                leftSpacingBox,
-                topSpacingBox,
-                rightSpacingBox,
-                bottomSpacingBox,
-            };
-
-            var unitString = " " + UnitsHelper.GetShortString(GetUnits());
-
-            foreach (var box in unitBoxes)
-                box.Suffix = unitString;
-
+            plateSettings.Units = GetUnits();
             thicknessBox.Units = GetUnits();
         }
 
         public int Quadrant
         {
-            get { return quadrantSelect1.Quadrant; }
-            set { quadrantSelect1.Quadrant = value; }
+            get { return plateSettings.Quadrant; }
+            set { plateSettings.Quadrant = value; }
         }
 
         public void EnableCheck() => applyButton.Enabled = GetValues().CanApply(thicknessBox.IsValid);

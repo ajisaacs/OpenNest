@@ -18,7 +18,7 @@ public class EditPlateFormOutlineTests
     {
         var plate = new Plate(60, 120);
         using var form = new EditPlateForm(plate);
-        var size = (TextBox)form.Controls.Find("textBoxSize", true)[0];
+        var size = (TextBox)form.Controls.Find("sizeBox", true)[0];
         var clear = (Button)form.Controls.Find("buttonClearOutline", true)[0];
         Assert.False(size.ReadOnly);
         Assert.False(clear.Enabled);
@@ -42,7 +42,7 @@ public class EditPlateFormOutlineTests
     {
         var plate = new Plate { Outline = Ell(), Quadrant = 2 };
         using var form = new EditPlateForm(plate);
-        var size = (TextBox)form.Controls.Find("textBoxSize", true)[0];
+        var size = (TextBox)form.Controls.Find("sizeBox", true)[0];
         Assert.True(size.ReadOnly);
 
         form.Outline = null; // what Clear does

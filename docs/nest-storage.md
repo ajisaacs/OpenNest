@@ -1134,10 +1134,11 @@ The Open list's Thickness column shows the name with the decimal in parentheses,
 "10 ga (0.135)", still sorting by the decimal. A record without a name is named for
 display only (`ThicknessNames`): the first machine configuration that names its
 material and thickness, otherwise the nearest standard steel gauge or plate fraction
-within 0.001 in, so 0.135 reads as 10 ga and 0.188 as 3/16". Nest Information has a
-**Thickness name** box that fills in the same way (a picked list entry names itself,
-the nest's own machine is asked first); a new thickness replaces the name, a new
-material only a blank or suggested one, and a typed name is kept.
+within 0.001 in, so 0.135 reads as 10 ga and 0.188 as 3/16". Edit Nest shows the
+thickness as its bare decimal with a **Name** box beside it that fills in the same way
+(a picked list entry names itself, the nest's own machine is asked first); a new
+thickness replaces the name, a new material only a blank or suggested one, and a typed
+name is kept.
 
 ## Material list endpoints
 

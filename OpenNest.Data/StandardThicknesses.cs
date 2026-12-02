@@ -117,7 +117,8 @@ public static partial class StandardThicknesses
             && double.IsFinite(value) && value >= 0;
     }
 
-    private static string FormatNumber(double value, Units units) =>
+    /// <summary>The bare number for <paramref name="value"/>, without a listed name.</summary>
+    public static string FormatNumber(double value, Units units) =>
         value.ToString(units == Units.Millimeters ? "0.###" : "0.####", CultureInfo.CurrentCulture);
 
     /// <summary>Reads "3/16", "1-1/4" or "1 1/4\"" as inches; null when not a fraction.</summary>

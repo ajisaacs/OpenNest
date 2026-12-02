@@ -48,12 +48,19 @@ namespace OpenNest.Controls
         public bool IsValid => TryGetValue(out _);
 
         /// <summary>The thickness in <see cref="Units"/>; 0 when blank or unreadable.</summary>
+        /// <summary>
+        /// False shows a thickness as its bare number ("0.25") once picked or left, for a box
+        /// with its own name field beside it; the list still names each entry.
+        /// </summary>
+        [DefaultValue(true)]
+        public bool ShowNames { get; set; } = true;
+
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public double Value
         {
             get { return TryGetValue(out var value) ? value : 0; }
-            set { Text = StandardThicknesses.Format(value, units); }
+            set { Text = ShowNames ? StandardThicknesses.Format(value, units) : StandardThicknesses.FormatNumber(value, units); }
         }
 
         public bool TryGetValue(out double value) => StandardThicknesses.TryParse(Text, units, out value);
@@ -83,6 +90,18 @@ namespace OpenNest.Controls
             if (TryGetValue(out var value) && Text.Trim().Length > 0)
                 Value = value;
             base.OnLeave(e);
+        }
+
+        protected override void OnDropDownClosed(EventArgs e)
+        {
+            base.OnDropDownClosed(e);
+            // The edit text takes the picked label after this event, so show the number after it.
+            if (!ShowNames && IsHandleCreated)
+                BeginInvoke(() =>
+                {
+                    if (!IsDisposed && TryGetValue(out var value) && Text.Trim().Length > 0)
+                        Value = value;
+                });
         }
 
         private void FillItems()

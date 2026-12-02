@@ -52,62 +52,42 @@ namespace OpenNest.Forms
             }
         }
 
-        private void SetUnits(Units units)
-        {
-            string suffix = " " + UnitsHelper.GetShortString(units);
-            var increment = (decimal)PlateEditValues.SpacingIncrement(units);
-
-            var controls = new[]
-            {
-                numericUpDownPartSpacing,
-                numericUpDownEdgeSpacingBottom,
-                numericUpDownEdgeSpacingLeft,
-                numericUpDownEdgeSpacingRight,
-                numericUpDownEdgeSpacingTop,
-            };
-
-            foreach (var control in controls)
-            {
-                control.Suffix = suffix;
-                control.Increment = increment;
-                control.Invalidate(true);
-            }
-        }
+        private void SetUnits(Units units) => plateSettings.Units = units;
 
         public string SizeString
         {
-            get { return textBoxSize.Text; }
-            set { textBoxSize.Text = value; }
+            get { return plateSettings.SizeText; }
+            set { plateSettings.SizeText = value; }
         }
 
         public double LeftSpacing
         {
-            get { return (double)numericUpDownEdgeSpacingLeft.Value; }
-            set { numericUpDownEdgeSpacingLeft.Value = (decimal)value; }
+            get { return plateSettings.LeftSpacing; }
+            set { plateSettings.LeftSpacing = value; }
         }
 
         public double TopSpacing
         {
-            get { return (double)numericUpDownEdgeSpacingTop.Value; }
-            set { numericUpDownEdgeSpacingTop.Value = (decimal)value; }
+            get { return plateSettings.TopSpacing; }
+            set { plateSettings.TopSpacing = value; }
         }
 
         public double RightSpacing
         {
-            get { return (double)numericUpDownEdgeSpacingRight.Value; }
-            set { numericUpDownEdgeSpacingRight.Value = (decimal)value; }
+            get { return plateSettings.RightSpacing; }
+            set { plateSettings.RightSpacing = value; }
         }
 
         public double BottomSpacing
         {
-            get { return (double)numericUpDownEdgeSpacingBottom.Value; }
-            set { numericUpDownEdgeSpacingBottom.Value = (decimal)value; }
+            get { return plateSettings.BottomSpacing; }
+            set { plateSettings.BottomSpacing = value; }
         }
 
         public double PartSpacing
         {
-            get { return (double)numericUpDownPartSpacing.Value; }
-            set { numericUpDownPartSpacing.Value = (decimal)value; }
+            get { return plateSettings.PartSpacing; }
+            set { plateSettings.PartSpacing = value; }
         }
 
         public int Quantity
@@ -118,8 +98,8 @@ namespace OpenNest.Forms
 
         public int Quadrant
         {
-            get { return quadrantSelect1.Quadrant; }
-            set { quadrantSelect1.Quadrant = value; }
+            get { return plateSettings.Quadrant; }
+            set { plateSettings.Quadrant = value; }
         }
 
         /// <summary>
@@ -133,10 +113,10 @@ namespace OpenNest.Forms
             set
             {
                 outline = value;
-                textBoxSize.ReadOnly = value != null;
+                plateSettings.SizeReadOnly = value != null;
                 buttonClearOutline.Enabled = value != null;
                 if (value != null)
-                    textBoxSize.Text = value.Size.ToString(4);
+                    plateSettings.SizeText = value.Size.ToString(4);
                 labelOutline.Text = PlateEditValues.OutlineText(value);
                 EnableCheck();
             }
@@ -160,7 +140,7 @@ namespace OpenNest.Forms
         private new void Load(Plate plate)
         {
             var values = PlateEditValues.FromPlate(plate);
-            textBoxSize.Text = values.Size.ToString();
+            plateSettings.SizeText = values.Size.ToString();
             LeftSpacing = values.LeftSpacing;
             TopSpacing = values.TopSpacing;
             RightSpacing = values.RightSpacing;
@@ -178,7 +158,7 @@ namespace OpenNest.Forms
         private void Save() =>
             (Values with { Size = Outline?.Size ?? OpenNest.Geometry.Size.Parse(SizeString) }).ApplyTo(plate);
 
-        private void textBox1_TextChanged(object sender, EventArgs e)
+        private void plateSettings_SizeTextChanged(object sender, EventArgs e)
         {
             timer.Stop();
             timer.Start();

@@ -60,7 +60,7 @@ public class EditNestInfoFormTests
             var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
             var apply = form.Controls.Find("applyButton", true).Single();
 
-            Assert.Equal("1/4\" - 0.25", thickness.Text);
+            Assert.Equal("0.25", thickness.Text);
             thickness.SelectedItem = "16 ga - 0.0598";
             Assert.Equal(0.0598, form.Thickness);
             Assert.True(apply.Enabled);
@@ -106,6 +106,10 @@ public class EditNestInfoFormTests
             Assert.Equal("16 ga SS", form.ThicknessName);
 
             thickness.SelectedItem = "16 ga - 0.0598";
+            Assert.Equal("16 ga", form.ThicknessName);
+
+            // The box then shows the pick as its bare number, beside the name, which stays.
+            thickness.Text = "0.0598";
             Assert.Equal("16 ga", form.ThicknessName);
 
             // A typed name stays through a material change, not through a new thickness.
