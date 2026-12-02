@@ -11,11 +11,10 @@ to check the rapids.
 
 ## Sequence parts {#sequence-parts}
 
-**Plate > Sequence Parts** has three ways to set the order:
+**Plate > Sequence Parts** has two ways to set the order yourself:
 
 | Command | What it does |
 | --- | --- |
-| **Auto Sequence** | Orders the current plate's parts for a short route. **Nest > Auto Sequence All Plates** does every plate. |
 | **Manual Sequence** | You click the parts one at a time. |
 | **Sequence by Path** | You draw lines over the plate, and parts are cut in the order the lines pass them. |
 
