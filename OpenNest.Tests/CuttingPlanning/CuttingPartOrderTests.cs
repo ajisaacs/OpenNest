@@ -148,6 +148,37 @@ public class CuttingPartOrderTests
             NoPrerequisites(5), CancellationToken.None, visits: new IReadOnlyList<Vector>[5]));
     }
 
+    [Theory]
+    [InlineData(1, false, false, false)]
+    [InlineData(2, true, false, false)]
+    [InlineData(3, true, true, false)]
+    [InlineData(4, true, true, true)]
+    [InlineData(5, false, true, true)]
+    public void Plan_IndexedOrOpt_GivesTheFullScansTour(int seed, bool scattered, bool constrained, bool farExits)
+    {
+        // Rows of parts like a filled plate, or parts scattered at random, some left from a far
+        // point as cut-offs are, some only after others, toward an endpoint or an open end.
+        var random = new Random(seed);
+        const int count = 300;
+        var centers = Enumerable.Range(0, count).Select(k => scattered
+            ? new Vector(random.NextDouble() * 60, random.NextDouble() * 40)
+            : new Vector(k % 20 * 3 + random.NextDouble() * 0.2, k / 20 * 3 + random.NextDouble() * 0.2)).ToArray();
+        var exits = centers.Select(c => farExits && random.Next(10) == 0
+            ? new Vector(c.X + random.NextDouble() * 20 - 10, c.Y + random.NextDouble() * 20 - 10) : c).ToArray();
+        var prerequisites = NoPrerequisites(count);
+        if (constrained)
+            for (var k = 1; k < count; k += 7)
+                prerequisites[k] = [random.Next(k)];
+        Vector? endpoint = seed % 2 == 0 ? new Vector(30, -5) : null;
+
+        var full = CuttingPartOrder.Plan(centers, new Vector(-1, -1), prerequisites, CancellationToken.None, endpoint,
+            exits, indexedParts: int.MaxValue);
+        var indexed = CuttingPartOrder.Plan(centers, new Vector(-1, -1), prerequisites, CancellationToken.None, endpoint,
+            exits, indexedParts: 2);
+
+        Assert.Equal(full, indexed);
+    }
+
     private static int[] Plan(Vector[] centers, IReadOnlyCollection<int>[] prerequisites) =>
         CuttingPartOrder.Plan(centers, Vector.Zero, prerequisites, CancellationToken.None);
 

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using OpenNest.Diagnostics;
 using OpenNest.Geometry;
+using Extent = OpenNest.Diagnostics.PostVerificationGeometry.Extent;
 
 namespace OpenNest.Engine.CuttingPlanning;
 
@@ -26,6 +28,15 @@ internal static class CuttingPartOrder
 
     /// <summary>Upper bound on rounds of placing slender parts at their visit points.</summary>
     internal const int MaxVisitRounds = 8;
+
+    /// <summary>Routes at least this long index their parts for Or-opt, which then skips far gaps.</summary>
+    internal const int IndexedParts = 64;
+
+    // The share of legs short enough to be found through the index; the rest are always tried.
+    private const double ReachQuantile = 0.95;
+
+    // Widens the Or-opt search radius past any rounding in the distances it is derived from.
+    private const double IndexSlack = 1e-6;
 
     /// <param name="parts">The part ordinals to order; prerequisites outside this set count as done.</param>
     /// <param name="centers">One representative point per part ordinal.</param>
@@ -71,14 +82,17 @@ internal static class CuttingPartOrder
     /// moved to the gap where that detour is shortest, and the tour is improved again with those
     /// points. Null keeps the center tour exactly.
     /// </param>
+    /// <param name="indexedParts">Tours of at least this many parts skip Or-opt gaps too far to
+    /// help; the tour is the same either way.</param>
     internal static int[] Plan(IReadOnlyList<Vector> centers, Vector start,
         IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CancellationToken token, Vector? endpoint = null,
-        IReadOnlyList<Vector> exits = null, IReadOnlyList<IReadOnlyList<Vector>> visits = null)
+        IReadOnlyList<Vector> exits = null, IReadOnlyList<IReadOnlyList<Vector>> visits = null,
+        int indexedParts = IndexedParts)
     {
         var count = centers.Count;
         var order = NearestNeighbor(centers, exits ?? centers, start, prerequisites, token);
         var position = new int[count];
-        Improve(order, centers, exits, start, prerequisites, position, token, endpoint);
+        Improve(order, centers, exits, start, prerequisites, position, token, endpoint, indexedParts);
         if (visits == null || !visits.Any(points => points is { Count: > 0 }))
             return order;
 
@@ -91,19 +105,20 @@ internal static class CuttingPartOrder
             changed |= Relocate(order, arrive, leave, visits, start, prerequisites, position, token, endpoint);
             if (!changed)
                 break;
-            Improve(order, arrive, leave, start, prerequisites, position, token, endpoint);
+            Improve(order, arrive, leave, start, prerequisites, position, token, endpoint, indexedParts);
         }
         return order;
     }
 
     private static void Improve(int[] order, IReadOnlyList<Vector> centers, IReadOnlyList<Vector> exits, Vector start,
-        IReadOnlyList<IReadOnlyCollection<int>> prerequisites, int[] position, CancellationToken token, Vector? endpoint)
+        IReadOnlyList<IReadOnlyCollection<int>> prerequisites, int[] position, CancellationToken token, Vector? endpoint,
+        int indexedParts)
     {
         for (var pass = 0; pass < MaxPasses; pass++)
         {
             token.ThrowIfCancellationRequested();
             var improved = TwoOpt(order, centers, exits, start, prerequisites, position, token, endpoint);
-            improved |= OrOpt(order, centers, exits ?? centers, start, prerequisites, position, token, endpoint);
+            improved |= OrOpt(order, centers, exits ?? centers, start, prerequisites, position, token, endpoint, indexedParts);
             if (!improved)
                 break;
         }
@@ -234,10 +249,14 @@ internal static class CuttingPartOrder
     {
         var improved = false;
         var count = order.Length;
+        if (count < 2)
+            return false;
         var leave = exits ?? centers;
-        // The terminal edge belongs to every delta: reversing the route's tail swaps which
-        // endpoint-side center faces the fixed final position.
-        double Tail(Vector from) => endpoint is { } e ? from.DistanceTo(e) : 0;
+        // The route's legs, forward and backward, measured once per order rather than for every
+        // run they belong to; each is the very value the run would measure itself.
+        var legs = new double[count + 1];
+        var backs = new double[count];
+        Measure(0, count);
         for (var i = 0; i < count - 1; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -247,29 +266,48 @@ internal static class CuttingPartOrder
             {
                 if (exits != null)
                 {
-                    forward += leave[order[j - 1]].DistanceTo(centers[order[j]]);
-                    reversed += leave[order[j]].DistanceTo(centers[order[j - 1]]);
+                    forward += legs[j];
+                    reversed += backs[j];
                 }
-                var before = Point(i - 1).DistanceTo(centers[order[i]]) + forward
-                    + (j + 1 < count ? leave[order[j]].DistanceTo(centers[order[j + 1]]) : Tail(leave[order[j]]));
+                var before = legs[i] + forward + legs[j + 1];
                 var after = Point(i - 1).DistanceTo(centers[order[j]]) + reversed
                     + (j + 1 < count ? leave[order[i]].DistanceTo(centers[order[j + 1]]) : Tail(leave[order[i]]));
                 if (after >= before - Epsilon || !CanReverse(order, i, j, prerequisites, position))
                     continue;
                 Array.Reverse(order, i, j - i + 1);
                 improved = true;
+                Measure(i, j + 1);
                 // The run is reversed now; its legs are re-measured from scratch.
                 forward = reversed = 0;
                 for (var k = i + 1; k <= j && exits != null; k++)
                 {
-                    forward += leave[order[k - 1]].DistanceTo(centers[order[k]]);
-                    reversed += leave[order[k]].DistanceTo(centers[order[k - 1]]);
+                    forward += legs[k];
+                    reversed += backs[k];
                 }
             }
         }
         return improved;
 
         Vector Point(int index) => index < 0 ? start : leave[order[index]];
+
+        // The terminal edge belongs to every delta: reversing the route's tail swaps which
+        // endpoint-side center faces the fixed final position.
+        double Tail(Vector from) => endpoint is { } e ? from.DistanceTo(e) : 0;
+
+        // legs[k] runs into order[k] (legs[count] to the open end); backs[k] from order[k] back to
+        // order[k - 1], as the run would travel it reversed. Only those touching order[from..to]
+        // are measured.
+        void Measure(int from, int to)
+        {
+            for (var k = from; k <= to && k < count; k++)
+            {
+                legs[k] = Point(k - 1).DistanceTo(centers[order[k]]);
+                if (k > 0)
+                    backs[k] = leave[order[k]].DistanceTo(centers[order[k - 1]]);
+            }
+            if (to >= count)
+                legs[count] = Tail(leave[order[count - 1]]);
+        }
     }
 
     // A reversal breaks a prerequisite only when both parts lie inside the reversed span.
@@ -288,22 +326,30 @@ internal static class CuttingPartOrder
     // Moves a run of one to three parts to a later or earlier gap when that shortens the path.
     private static bool OrOpt(int[] order, IReadOnlyList<Vector> centers, IReadOnlyList<Vector> exits, Vector start,
         IReadOnlyList<IReadOnlyCollection<int>> prerequisites, int[] position, CancellationToken token,
-        Vector? endpoint = null)
+        Vector? endpoint, int indexedParts)
     {
         var improved = false;
         var count = order.Length;
+        // legs[gap] is the route's leg across that gap, Gap(gap - 1, gap); at[part] is its position.
+        var legs = new double[count + 1];
+        var at = new int[count];
+        var gaps = new List<int>(count + 1);
+        var near = count < System.Math.Max(2, indexedParts) ? null : Index(exits, count);
+        var reach = near == null ? 0 : Reach();
+        var far = new List<int>();
+        Measure();
         for (var length = 1; length <= 3; length++)
             for (var i = 0; i + length <= count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var last = i + length - 1;
-                var removal = Gap(i - 1, i) + Gap(last, last + 1) - Gap(i - 1, last + 1);
+                var removal = legs[i] + legs[last + 1] - Gap(i - 1, last + 1);
                 // Insert between order[gap - 1] and order[gap], outside the run.
-                for (var gap = 0; gap <= count; gap++)
+                foreach (var gap in Gaps(i, last, removal))
                 {
                     if (gap >= i && gap <= last + 1)
                         continue;
-                    var insertion = Gap(gap - 1, i) + Gap(last, gap) - Gap(gap - 1, gap);
+                    var insertion = Gap(gap - 1, i) + Gap(last, gap) - legs[gap];
                     if (insertion >= removal - Epsilon)
                         continue;
                     var candidate = Move(order, i, length, gap);
@@ -311,10 +357,66 @@ internal static class CuttingPartOrder
                         continue;
                     Array.Copy(candidate, order, count);
                     improved = true;
+                    Measure();
                     break;
                 }
             }
         return improved;
+
+        void Measure()
+        {
+            for (var gap = 0; gap <= count; gap++)
+                legs[gap] = Gap(gap - 1, gap);
+            for (var k = 0; k < count; k++)
+                at[order[k]] = k;
+            far.Clear();
+            for (var gap = 1; gap < count && near != null; gap++)
+                if (!(legs[gap] <= reach))
+                    far.Add(gap);
+        }
+
+        // Every gap, ascending, where moving order[i..last] could shorten the route by more than
+        // Epsilon. On a large route that skips each gap whose leg is at most `reach` and whose
+        // first point lies too far from the run: from a, through the run's first point f and last
+        // point l, to b, the triangle inequality gives insertion >= 2|af| - 2|ab| - |fl|, so
+        // insertion < removal needs |af| < |ab| + (removal + |fl|) / 2. The start and end gaps and
+        // every longer leg are always tried; the order and the first gap taken are unchanged.
+        List<int> Gaps(int i, int last, double removal)
+        {
+            gaps.Clear();
+            var f = centers[order[i]];
+            var radius = reach + (removal + f.DistanceTo(exits[order[last]])) / 2 + IndexSlack;
+            var query = new Extent(f.X, f.Y, f.X, f.Y);
+            if (near == null || !query.IsWellConditioned || !double.IsFinite(radius))
+            {
+                for (var gap = 0; gap <= count; gap++)
+                    gaps.Add(gap);
+                return gaps;
+            }
+            gaps.Add(0);
+            gaps.Add(count);
+            gaps.AddRange(far);
+            foreach (var part in near.Near(query, System.Math.Max(0, radius)))
+                gaps.Add(at[part] + 1);
+            gaps.Sort();
+            var unique = 0;
+            for (var k = 0; k < gaps.Count; k++)
+                if (k == 0 || gaps[k] != gaps[k - 1])
+                    gaps[unique++] = gaps[k];
+            gaps.RemoveRange(unique, gaps.Count - unique);
+            return gaps;
+        }
+
+        // A leg length most legs are within, so few gaps are always tried yet the search radius
+        // stays small.
+        double Reach()
+        {
+            var lengths = new double[count - 1];
+            for (var gap = 1; gap < count; gap++)
+                lengths[gap - 1] = Gap(gap - 1, gap);
+            Array.Sort(lengths);
+            return lengths[(int)(lengths.Length * ReachQuantile)];
+        }
 
         // Path length between order[a] and order[b] (a == -1 is the start; b == count is the open
         // end — the fixed endpoint when one was supplied, so the terminal edge is in every delta).
@@ -328,6 +430,10 @@ internal static class CuttingPartOrder
             return from.DistanceTo(centers[order[b]]);
         }
     }
+
+    // The parts' exits in a grid, for finding the gaps that start near a point.
+    private static ExtentGrid Index(IReadOnlyList<Vector> exits, int count) =>
+        new ExtentGrid(Enumerable.Range(0, count).Select(p => new Extent(exits[p].X, exits[p].Y, exits[p].X, exits[p].Y)).ToArray());
 
     private static int[] Move(int[] order, int start, int length, int gap)
     {
