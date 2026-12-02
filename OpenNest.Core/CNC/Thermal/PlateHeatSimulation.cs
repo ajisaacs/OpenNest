@@ -37,11 +37,13 @@ namespace OpenNest.CNC.Thermal
         private const int MaxSamplesPerStep = 10_000;
 
         // Cell updates for a whole run, counting diffusion-limited steps, when the cell size is
-        // automatic: on the processor about a second, so a full sheet gets quarter-inch cells; on
-        // an accelerator a couple of seconds, for eighth-inch cells. The torch travel limit can
-        // multiply the actual steps a few times.
+        // automatic. The first halving may take about a second on the processor, so a full sheet
+        // gets quarter-inch cells, and a couple of seconds on an accelerator, for longer cuts.
+        // Finer cells have to be quick: on a full sheet their hot lines are too thin to see and
+        // stretch the color scale. The torch travel limit can multiply the steps a few times.
         private const double WorkBudget = 800_000_000;
         private const double AcceleratedWorkBudget = 20_000_000_000;
+        private const double FinerWorkBudget = 60_000_000;
 
         // Below this an accelerator spends longer starting each step than the step takes.
         private const int AcceleratedCells = 100_000;
@@ -350,7 +352,7 @@ namespace OpenNest.CNC.Thermal
         }
 
         // The finest cell, from the coarsest default halved down to the finest, whose whole run
-        // (every cell, every diffusion-limited step) stays within the work budget. Halving the cell
+        // (every cell, every diffusion-limited step) stays within its work budget. Halving the cell
         // costs up to sixteen times the work: four times the cells and, once diffusion limits the
         // step, four times the steps. The budget keeps the first run, which also sets the color
         // scale, short (going back resumes from a checkpoint). The torch travel limit is left out
@@ -358,11 +360,12 @@ namespace OpenNest.CNC.Thermal
         internal static double AutomaticCellSize(Box bounds, double seconds, ThermalParameters parameters)
         {
             var coarsest = parameters.Units == Units.Millimeters ? 12 : 0.5;
-            var budget = parameters.Accelerator == null ? WorkBudget : AcceleratedWorkBudget;
+            var firstBudget = parameters.Accelerator == null ? WorkBudget : AcceleratedWorkBudget;
             var cell = coarsest;
             for (var halvings = 0; halvings < MaxHalvings; halvings++)
             {
                 var finer = cell / 2;
+                var budget = halvings == 0 ? firstBudget : FinerWorkBudget;
                 // Twelve millimeter halves to 3 mm, a little under an eighth inch.
                 if (CellCount(bounds, finer) > MaxCells || RunWork(bounds, seconds, finer, parameters) > budget)
                     break;

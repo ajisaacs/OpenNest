@@ -36,7 +36,8 @@ namespace OpenNest.CNC.Thermal
         /// <summary>
         /// Grid cell edge in <see cref="Units"/>. Zero picks one for the plate: 0.5 in (12 mm),
         /// halved down to 1/16 in (1.5 mm) while the whole run stays quick to replay, so small
-        /// plates, short cuts and an <see cref="Accelerator"/> get finer cells.
+        /// plates and short cuts get finer cells. An <see cref="Accelerator"/> keeps the first
+        /// halving on longer cuts.
         /// </summary>
         public double CellSize { get; init; }
 

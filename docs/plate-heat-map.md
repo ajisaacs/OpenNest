@@ -9,14 +9,16 @@ a removed heat-aware sequencer used a cheaper estimate of the same physics ([Seq
 
 - A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
   halve, down to 1/16 in (1.5 mm), while the whole run (cells times diffusion-limited time steps)
-  stays within a work budget: 800 million cell updates on the processor, about a second, which
-  gives a 5×10 ft sheet 0.25 in cells; 20 billion with an [accelerator](#graphics-card), which
-  gives it 0.125 in cells. Halving costs up to sixteen times the work, since diffusion shortens the
-  time step with the cell's area, so small plates and short cuts get finer cells and long cuts
-  coarser ones. Automatic grids have at most 700,000 cells, and any size asked for is made coarser
-  past that. Each cell holds its temperature rise above ambient. Finer cells hold the torch's heat
-  in less metal, so cells along the cut read hotter; compare cut orders at one cell size, so on one
-  kind of hardware.
+  stays within a work budget. The first halving has 800 million cell updates on the processor,
+  about a second, which gives a 5×10 ft sheet 0.25 in cells, and 20 billion with an
+  [accelerator](#graphics-card), which keeps 0.25 in on longer cuts. Finer halvings have 60
+  million with either, so only small plates and short cuts get them: on a full sheet 0.125 in
+  cells leave hot lines too thin to see and stretch the color scale. Halving costs up to sixteen
+  times the work, since diffusion shortens the time step with the cell's area. Automatic grids
+  have at most 700,000 cells, and any size asked for is made coarser past that. Each cell holds
+  its temperature rise above ambient. Finer cells hold the torch's heat in less metal, so cells
+  along the cut read hotter; compare cut orders at one cell size (a long cut can get a finer one
+  with a card than without).
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
   the torch, in proportion to the time spent there. The path is sampled four times per cell, and
   each sample is shared between the four cells whose centers surround it, by closeness, among

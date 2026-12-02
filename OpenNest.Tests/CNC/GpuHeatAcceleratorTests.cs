@@ -94,19 +94,24 @@ public class GpuHeatAcceleratorTests
         AssertMatchesTheProcessor(accelerator!, new SupportSlats(SlatAxis.X, pitch: 4, thickness: 1, offset: 2));
     }
 
-    [Fact]
-    public void AcceleratorAllowsEighthInchCellsOnAFullSheet()
+    [Theory]
+    [InlineData(3600, 0.25, 0.25)]
+    [InlineData(40_000, 0.5, 0.25)]
+    public void AcceleratorKeepsQuarterInchCellsForLongerCutsOnAFullSheet(
+        double seconds, double processor, double accelerated)
     {
         using var accelerator = GpuHeatAccelerator.Emulated();
-        var p = new ThermalParameters
+        ThermalParameters Parameters(IHeatAccelerator? hardware) => new()
         {
             Material = ThermalMaterial.MildSteel,
             Thickness = 0.25,
             Units = Units.Inches,
-            Accelerator = accelerator,
+            Accelerator = hardware,
         };
+        var sheet = new Box(0, 0, 120, 60);
 
-        Assert.Equal(0.125, PlateHeatSimulation.AutomaticCellSize(new Box(0, 0, 120, 60), 3600, p));
+        Assert.Equal(processor, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(null)));
+        Assert.Equal(accelerated, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(accelerator)));
     }
 
     [Fact]
