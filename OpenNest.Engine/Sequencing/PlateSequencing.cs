@@ -1,47 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using OpenNest.CNC.CuttingStrategy;
-using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Engine.CuttingPlanning;
 
 namespace OpenNest.Engine.Sequencing
 {
-    /// <summary>Applies a sequencer's exit-first route as the plate's cutting order.</summary>
+    /// <summary>
+    /// The cutoff rules every cutting order keeps: each cutoff segment before the parts its line
+    /// passes through, and sheet separators last. The order itself comes from Plan Cutting or
+    /// the user (Set Sequence, Sequence by Path).
+    /// </summary>
     public static class PlateSequencing
     {
-        /// <summary>Sequences the plates present when the operation starts.</summary>
-        /// <param name="thermal">The sheets' material and thickness, for
-        /// <see cref="SequenceMethod.HeatAware"/>; see <see cref="PartSequencerFactory.Create"/>.</param>
-        public static void ApplyAll(IEnumerable<Plate> plates, SequenceParameters parameters, ThermalParameters thermal = null)
-        {
-            // Reordering parts can make PlateManager replace the trailing empty
-            // plate. Snapshot before applying so those events cannot invalidate
-            // enumeration of the nest's live plate collection.
-            foreach (var plate in plates.ToArray())
-                Apply(plate, parameters, thermal);
-        }
-
-        /// <param name="thermal">The sheet's material and thickness, for
-        /// <see cref="SequenceMethod.HeatAware"/>; see <see cref="PartSequencerFactory.Create"/>.</param>
-        public static void Apply(Plate plate, SequenceParameters parameters, ThermalParameters thermal = null)
-        {
-            var sequencer = PartSequencerFactory.Create(parameters, thermal);
-
-            // Cut-first parts (test coupons) get their own route ahead of the rest,
-            // so they stay grouped instead of interleaving with the main route.
-            var first = plate.Parts.Where(p => p.BaseDrawing.CutFirst).ToList();
-            var rest = plate.Parts.Where(p => !p.BaseDrawing.CutFirst).ToList();
-            var ordered = CutOrder(sequencer, first, plate).Concat(CutOrder(sequencer, rest, plate)).ToList();
-
-            // Enforce dependencies AFTER reversing the exit-first route. Checking
-            // the sequencer's output itself would invert the safety rule on apply.
-            var cutOrder = OrderCutOffsFirst(ordered, plate);
-            plate.Parts.Clear();
-            foreach (var part in cutOrder)
-                plate.Parts.Add(part);
-        }
-
         /// <summary>
         /// Moves the given cutoffs' segment parts to where the cutoff rules need them while every
         /// other part and cutoff keeps its position: each segment just before the first part in
@@ -99,13 +69,6 @@ namespace OpenNest.Engine.Sequencing
                 if (movingParts.Contains(order[index]))
                     plate.Parts.Insert(index, order[index]);
             }
-        }
-
-        private static IEnumerable<Part> CutOrder(IPartSequencer sequencer, List<Part> parts, Plate plate)
-        {
-            if (parts.Count == 0)
-                return Enumerable.Empty<Part>();
-            return sequencer.Sequence(parts, plate).Select(p => p.Part).Reverse();
         }
 
         internal static List<Part> OrderCutOffsFirst(List<Part> ordered, Plate plate)

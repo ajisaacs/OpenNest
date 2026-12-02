@@ -1,4 +1,3 @@
-using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CutOffs;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Engine.Sequencing;
@@ -7,146 +6,16 @@ using OpenNest.IO;
 
 namespace OpenNest.Tests.Sequencing;
 
+// The cutoff rules applied to a cutting order the user gives: each test hands OrderCutOffsFirst
+// a route, as Sequence by Path does.
 public class PlateSequencingTests
 {
-    [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    public void ApplyAll_WithManagedNest_SequencesEveryPlateAndPreservesParts(int plateCount)
-    {
-        var nest = new Nest("sequence-all");
-        var drawing = TestHelpers.MakeSquareDrawing();
-        nest.Drawings.Add(drawing);
-        for (var i = 0; i < plateCount; i++)
-        {
-            var plate = TestHelpers.MakePlate(60, 120,
-                new Part(drawing, new Vector(10, 5)),
-                new Part(drawing, new Vector(30, 20)),
-                new Part(drawing, new Vector(20, 10)));
-            plate.Quantity = i + 1;
-            nest.Plates.Add(plate);
-        }
-
-        using var manager = new PlateManager(nest);
-        manager.EnsureSentinel();
-        manager.LoadFirst();
-        var plates = nest.Plates.Take(plateCount).ToArray();
-        var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-        var expected = plates.Select(plate => Baseline(plate, parameters)).ToArray();
-        var parts = plates.SelectMany(plate => plate.Parts)
-            .Select(part => (Part: part, part.Program, part.Location, part.Rotation)).ToArray();
-        var nested = drawing.Quantity.Nested;
-        var added = new int[plateCount];
-        for (var i = 0; i < plateCount; i++)
-        {
-            var index = i;
-            plates[i].PartAdded += (_, _) => added[index]++;
-        }
-
-        PlateSequencing.ApplyAll(nest.Plates, parameters);
-
-        Assert.Equal(plateCount + 1, nest.Plates.Count);
-        Assert.Equal(plates, nest.Plates.Take(plateCount));
-        Assert.Empty(nest.Plates[^1].Parts);
-        Assert.Same(plates[0], manager.CurrentPlate);
-        for (var i = 0; i < plateCount; i++)
-        {
-            Assert.Equal(expected[i], plates[i].Parts);
-            Assert.Equal(expected[i].Length, added[i]);
-            Assert.Equal(i + 1, plates[i].Quantity);
-        }
-        Assert.Equal(nested, drawing.Quantity.Nested);
-        foreach (var item in parts)
-        {
-            Assert.Same(item.Program, item.Part.Program);
-            Assert.Equal(item.Location, item.Part.Location);
-            Assert.Equal(item.Rotation, item.Part.Rotation);
-        }
-    }
-
-    [Fact]
-    public void ApplyAll_EmptyNestAndSentinelOnly_AreUnchanged()
-    {
-        var nest = new Nest("empty");
-        var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-        PlateSequencing.ApplyAll(nest.Plates, parameters);
-        Assert.Empty(nest.Plates);
-
-        using var manager = new PlateManager(nest);
-        manager.EnsureSentinel();
-        var sentinel = Assert.Single(nest.Plates);
-
-        PlateSequencing.ApplyAll(nest.Plates, parameters);
-
-        Assert.Same(sentinel, Assert.Single(nest.Plates));
-        Assert.Empty(sentinel.Parts);
-    }
-
-    [Fact]
-    public void ApplyAll_InvalidSequenceMethod_LeavesAllPlatesUntouched()
-    {
-        var nest = new Nest("invalid-sequence");
-        nest.Plates.Add(TestHelpers.MakePlate(60, 120, TestHelpers.MakePartAt(10, 5)));
-        nest.Plates.Add(TestHelpers.MakePlate(60, 120, TestHelpers.MakePartAt(30, 20)));
-        using var manager = new PlateManager(nest);
-        manager.EnsureSentinel();
-        var plates = nest.Plates.ToArray();
-        var parts = plates.Select(plate => plate.Parts.ToArray()).ToArray();
-
-        Assert.Throws<NotSupportedException>(() => PlateSequencing.ApplyAll(nest.Plates,
-            new SequenceParameters { Method = (SequenceMethod)999 }));
-
-        Assert.Equal(plates, nest.Plates);
-        for (var i = 0; i < plates.Length; i++)
-            Assert.Equal(parts[i], plates[i].Parts);
-    }
-
-    [Fact]
-    public void ApplyAll_WithManagedNest_PreservesCutOffDependenciesOnEveryPlate()
-    {
-        var nest = new Nest("sequence-all-cutoffs");
-        var plates = new[]
-        {
-            TestHelpers.MakePlate(60, 120, TestHelpers.MakePartAt(10, 10, 10)),
-            TestHelpers.MakePlate(60, 120, TestHelpers.MakePartAt(10, 30, 10)),
-        };
-        var parts = plates.Select(plate => Assert.Single(plate.Parts)).ToArray();
-        foreach (var plate in plates)
-        {
-            plate.CutOffs.Add(new CutOff(new Vector(15, 0), CutOffAxis.Vertical));
-            plate.RegenerateCutOffs(new CutOffSettings());
-            nest.Plates.Add(plate);
-        }
-        using var manager = new PlateManager(nest);
-        manager.EnsureSentinel();
-
-        PlateSequencing.ApplyAll(nest.Plates,
-            new SequenceParameters { Method = SequenceMethod.LeastCode });
-
-        for (var i = 0; i < plates.Length; i++)
-            AssertPrecedes(plates[i], Assert.Single(plates[i].CutOffs), parts[i]);
-    }
-
-    [Fact]
-    public void Apply_WithoutCutOffs_PreservesExistingReversedSequencerOrder()
-    {
-        var plate = TestHelpers.MakePlate(60, 120,
-            TestHelpers.MakePartAt(10, 5), TestHelpers.MakePartAt(30, 20),
-            TestHelpers.MakePartAt(20, 10));
-        var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-        var expected = Baseline(plate, parameters);
-
-        PlateSequencing.Apply(plate, parameters);
-
-        Assert.Equal(expected, plate.Parts);
-    }
-
     [Theory]
     [InlineData(CutOffAxis.Vertical, CutDirection.AwayFromOrigin)]
     [InlineData(CutOffAxis.Vertical, CutDirection.TowardOrigin)]
     [InlineData(CutOffAxis.Horizontal, CutDirection.AwayFromOrigin)]
     [InlineData(CutOffAxis.Horizontal, CutDirection.TowardOrigin)]
-    public void Apply_MovesEveryCrossingCutOffBeforeEveryCrossedPart(
+    public void OrderCutOffsFirst_MovesEveryCrossingCutOffBeforeEveryCrossedPart(
         CutOffAxis axis, CutDirection direction)
     {
         var drawing = TestHelpers.MakeSquareDrawing();
@@ -162,16 +31,15 @@ public class PlateSequencingTests
         plate.CutOffs.Add(cutB);
         var settings = new CutOffSettings { CutDirection = direction };
         plate.RegenerateCutOffs(settings);
-        var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-        var baseline = Baseline(plate, parameters);
+        var route = plate.Parts.Reverse().ToList();
         var programs = plate.Parts.Select(p => (Part: p, p.Program, p.Location, p.Rotation)).ToArray();
         var nested = drawing.Quantity.Nested;
 
-        PlateSequencing.Apply(plate, parameters);
+        Order(plate, route);
 
         AssertPrecedes(plate, cutA, first, second);
         AssertPrecedes(plate, cutB, first, second);
-        Assert.Equal(baseline.Where(p => !p.BaseDrawing.IsCutOff),
+        Assert.Equal(route.Where(p => !p.BaseDrawing.IsCutOff),
             plate.Parts.Where(p => !p.BaseDrawing.IsCutOff));
         Assert.Equal(programs.Length, plate.Parts.Count);
         Assert.Equal(nested, drawing.Quantity.Nested);
@@ -192,10 +60,9 @@ public class PlateSequencingTests
 
     // The remnant's lines go last: the strip line stopping on the separator, then the separator.
     [Theory]
-    [InlineData(SequenceMethod.RightSide)]
-    [InlineData(SequenceMethod.LeftSide)]
-    [InlineData(SequenceMethod.LeastCode)]
-    public void Apply_RemnantLines_AreCutLastInnerFirst(SequenceMethod method)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrderCutOffsFirst_RemnantLines_AreCutLastInnerFirst(bool reversed)
     {
         var plate = new Plate(60, 120);
         plate.Parts.Add(TestHelpers.MakePartAt(10, 10, 10));
@@ -205,9 +72,11 @@ public class PlateSequencingTests
         plate.CutOffs.Add(horizontal);
         plate.CutOffs.Add(vertical);
         plate.RegenerateCutOffs(new CutOffSettings());
-        plate.Parts.Reorder([.. plate.Parts.Where(p => p.BaseDrawing.IsCutOff), .. plate.Parts.Where(p => !p.BaseDrawing.IsCutOff)]);
+        List<Part> route = [.. plate.Parts.Where(p => p.BaseDrawing.IsCutOff), .. plate.Parts.Where(p => !p.BaseDrawing.IsCutOff)];
+        if (reversed)
+            route.Reverse();
 
-        PlateSequencing.Apply(plate, new SequenceParameters { Method = method });
+        Order(plate, route);
 
         Assert.Same(vertical.Drawing, plate.Parts[^2].BaseDrawing);
         Assert.Same(horizontal.Drawing, plate.Parts[^1].BaseDrawing);
@@ -220,13 +89,9 @@ public class PlateSequencingTests
     }
 
     [Theory]
-    [InlineData(SequenceMethod.RightSide)]
-    [InlineData(SequenceMethod.LeftSide)]
-    [InlineData(SequenceMethod.BottomSide)]
-    [InlineData(SequenceMethod.EdgeStart)]
-    [InlineData(SequenceMethod.LeastCode)]
-    [InlineData(SequenceMethod.Advanced)]
-    public void Apply_AllMethodsAndQuadrants_RespectCutOffDependencies(SequenceMethod method)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrderCutOffsFirst_AllQuadrants_RespectCutOffDependencies(bool reversed)
     {
         foreach (var quadrant in new[] { 1, 2, 3, 4 })
         {
@@ -242,8 +107,11 @@ public class PlateSequencingTests
             plate.CutOffs.Add(vertical);
             plate.CutOffs.Add(horizontal);
             plate.RegenerateCutOffs(new CutOffSettings());
+            var route = plate.Parts.ToList();
+            if (reversed)
+                route.Reverse();
 
-            PlateSequencing.Apply(plate, new SequenceParameters { Method = method });
+            Order(plate, route);
 
             AssertPrecedes(plate, vertical, part);
             AssertPrecedes(plate, horizontal, part);
@@ -251,10 +119,9 @@ public class PlateSequencingTests
     }
 
     [Theory]
-    [InlineData(CutOffAxis.Vertical, SequenceMethod.LeftSide)]
-    [InlineData(CutOffAxis.Horizontal, SequenceMethod.BottomSide)]
-    public void Apply_LimitedSameNamedCutOffs_OnlyMoveBeforePartsWithinTheirSpans(
-        CutOffAxis axis, SequenceMethod method)
+    [InlineData(CutOffAxis.Vertical)]
+    [InlineData(CutOffAxis.Horizontal)]
+    public void OrderCutOffsFirst_LimitedSameNamedCutOffs_OnlyMoveBeforePartsWithinTheirSpans(CutOffAxis axis)
     {
         var first = TestHelpers.MakePartAt(10, 10, 10);
         var second = axis == CutOffAxis.Vertical
@@ -272,85 +139,68 @@ public class PlateSequencingTests
         Assert.Equal(2, lowerParts.Length);
         Assert.Equal(2, upperParts.Length);
 
-        PlateSequencing.Apply(plate, new SequenceParameters { Method = method });
+        Order(plate, [second, first, .. lowerParts, .. upperParts]);
 
         Assert.Equal(upperParts.Append(second).Concat(lowerParts).Append(first), plate.Parts);
         Assert.Equal(new[] { lower, upper }, plate.CutOffs);
     }
 
-    [Fact]
-    public void Apply_SheetSeparatingCutOff_GoesAfterEveryPartAndCrossingCutOff()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrderCutOffsFirst_SheetSeparatingCutOff_GoesAfterEveryPartAndCrossingCutOff(bool reversed)
     {
-        var hazards = 0;
-        foreach (var method in Enum.GetValues<SequenceMethod>())
-        {
-            var left = TestHelpers.MakePartAt(10, 10, 10);
-            var right = TestHelpers.MakePartAt(80, 10, 10);
-            var plate = TestHelpers.MakePlate(60, 120, left, right);
-            var separator = new CutOff(new Vector(40, 0), CutOffAxis.Vertical);
-            var crossing = new CutOff(new Vector(85, 0), CutOffAxis.Vertical);
-            plate.CutOffs.Add(separator);
-            plate.CutOffs.Add(crossing);
-            plate.RegenerateCutOffs(new CutOffSettings());
-            var parameters = new SequenceParameters { Method = method };
-            var separatorPart = plate.Parts.Single(p => ReferenceEquals(p.BaseDrawing, separator.Drawing));
-            List<Part> baseline;
-            try
-            {
-                baseline = Baseline(plate, parameters).ToList();
-            }
-            catch (NotSupportedException)
-            {
-                continue;
-            }
-            if (baseline.IndexOf(separatorPart) < baseline.IndexOf(right)
-                || baseline.IndexOf(separatorPart) < baseline.IndexOf(left))
-                hazards++;
+        var left = TestHelpers.MakePartAt(10, 10, 10);
+        var right = TestHelpers.MakePartAt(80, 10, 10);
+        var plate = TestHelpers.MakePlate(60, 120, left, right);
+        var separator = new CutOff(new Vector(40, 0), CutOffAxis.Vertical);
+        var crossing = new CutOff(new Vector(85, 0), CutOffAxis.Vertical);
+        plate.CutOffs.Add(separator);
+        plate.CutOffs.Add(crossing);
+        plate.RegenerateCutOffs(new CutOffSettings());
+        var separatorPart = plate.Parts.Single(p => ReferenceEquals(p.BaseDrawing, separator.Drawing));
+        // Without the rule, this route cuts the separator before the parts.
+        var cuts = plate.Parts.Where(p => p.BaseDrawing.IsCutOff).ToList();
+        if (reversed)
+            cuts.Reverse();
+        List<Part> route = [.. cuts, .. reversed ? new[] { right, left } : new[] { left, right }];
 
-            PlateSequencing.Apply(plate, parameters);
+        Order(plate, route);
 
-            Assert.Same(separatorPart, plate.Parts[^1]);
-            AssertPrecedes(plate, crossing, right);
-            Assert.Equal(5, plate.Parts.Count); // The crossing line is two segment parts.
-        }
-        // Without the rule, at least one route cuts the separator before a part.
-        Assert.True(hazards > 0);
+        Assert.Same(separatorPart, plate.Parts[^1]);
+        AssertPrecedes(plate, crossing, right);
+        Assert.Equal(5, plate.Parts.Count); // The crossing line is two segment parts.
     }
 
     [Fact]
-    public void Apply_OrphanedCutOff_ConservativelyPrecedesAllParts()
+    public void OrderCutOffsFirst_OrphanedCutOff_ConservativelyPrecedesAllParts()
     {
         var part = TestHelpers.MakePartAt(10, 10, 10);
         var orphan = TestHelpers.MakePartAt(0, 0);
         orphan.BaseDrawing.IsCutOff = true;
         var plate = TestHelpers.MakePlate(60, 120, part, orphan);
 
-        PlateSequencing.Apply(plate,
-            new SequenceParameters { Method = SequenceMethod.LeftSide });
+        Order(plate, [part, orphan]);
 
         Assert.Equal(new[] { orphan, part }, plate.Parts);
     }
 
     [Fact]
-    public void Apply_EmptyAndCutOffOnlyPlates_PreserveAllEntries()
+    public void OrderCutOffsFirst_EmptyAndCutOffOnlyRoutes_KeepTheirOrder()
     {
         var plate = new Plate(60, 120);
-        var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-        PlateSequencing.Apply(plate, parameters);
-        Assert.Empty(plate.Parts);
+        Assert.Empty(PlateSequencing.OrderCutOffsFirst([], plate));
 
-        plate.CutOffs.Add(new CutOff(new Vector(10, 0), CutOffAxis.Vertical));
-        plate.CutOffs.Add(new CutOff(new Vector(20, 0), CutOffAxis.Vertical));
+        plate.CutOffs.Add(new CutOff(new Vector(10, 0), CutOffAxis.Vertical) { EndLimit = 30 });
+        plate.CutOffs.Add(new CutOff(new Vector(20, 0), CutOffAxis.Vertical) { EndLimit = 30 });
         plate.RegenerateCutOffs(new CutOffSettings());
-        var expected = Baseline(plate, parameters);
+        var route = plate.Parts.Reverse().ToList();
 
-        PlateSequencing.Apply(plate, parameters);
-
-        Assert.Equal(expected, plate.Parts);
+        Assert.Equal(route, PlateSequencing.OrderCutOffsFirst(route, plate));
     }
 
     [Fact]
-    public void Apply_SaveAndReload_PreservesCorrectedMixedSequence()
+    public void OrderCutOffsFirst_SaveAndReload_PreservesCorrectedMixedSequence()
     {
         var nest = new Nest("sequenced-cutoffs");
         var drawing = TestHelpers.MakeSquareDrawing();
@@ -363,8 +213,7 @@ public class PlateSequencingTests
         plate.CutOffs.Add(crossing);
         plate.CutOffs.Add(tail);
         plate.RegenerateCutOffs(new CutOffSettings());
-        PlateSequencing.Apply(plate,
-            new SequenceParameters { Method = SequenceMethod.LeftSide });
+        Order(plate, plate.Parts.Reverse().ToList());
         AssertPrecedes(plate, crossing, part);
         Assert.Equal(2, TestHelpers.CutOffParts(plate, crossing).Length); // Trimmed around the part.
         Assert.Same(part, plate.Parts[2]);
@@ -379,47 +228,7 @@ public class PlateSequencingTests
     }
 
     [Fact]
-    public void Apply_InvalidSequenceMethod_LeavesPlateUntouched()
-    {
-        var plate = TestHelpers.MakePlate(60, 120, TestHelpers.MakePartAt(10, 5));
-        var before = plate.Parts.ToArray();
-
-        Assert.Throws<NotSupportedException>(() => PlateSequencing.Apply(plate,
-            new SequenceParameters { Method = (SequenceMethod)999 }));
-
-        Assert.Equal(before, plate.Parts);
-    }
-
-    [Theory]
-    [InlineData(SequenceMethod.RightSide)]
-    [InlineData(SequenceMethod.LeftSide)]
-    [InlineData(SequenceMethod.BottomSide)]
-    [InlineData(SequenceMethod.EdgeStart)]
-    [InlineData(SequenceMethod.LeastCode)]
-    [InlineData(SequenceMethod.Advanced)]
-    public void Apply_CutFirstDrawing_SequencesItsPartsBeforeEveryOtherPart(SequenceMethod method)
-    {
-        var squares = TestHelpers.MakeSquareDrawing(1.5);
-        squares.CutFirst = true;
-        var parts = TestHelpers.MakeSquareDrawing();
-        var plate = new Plate(60, 120);
-        for (var i = 0; i < 10; i++)
-            plate.Parts.Add(new Part(squares, new Vector(2 + i * 5, 50 + (i % 2) * 4)));
-        for (var i = 0; i < 6; i++)
-            plate.Parts.Add(new Part(parts, new Vector(5 + (i % 3) * 15, 5 + (i / 3) * 15)));
-        var parameters = new SequenceParameters { Method = method };
-        var others = plate.Parts.Where(p => !p.BaseDrawing.CutFirst).ToList();
-        var expectedRest = PartSequencerFactory.Create(parameters).Sequence(others, plate)
-            .Select(p => p.Part).Reverse().ToArray();
-
-        PlateSequencing.Apply(plate, parameters);
-
-        Assert.All(plate.Parts.Take(10), p => Assert.Same(squares, p.BaseDrawing));
-        Assert.Equal(expectedRest, plate.Parts.Skip(10));
-    }
-
-    [Fact]
-    public void Apply_CutFirstDrawing_StillFollowsCutOffsThatCrossIt()
+    public void OrderCutOffsFirst_CutFirstPart_StillFollowsCutOffsThatCrossIt()
     {
         var square = TestHelpers.MakePartAt(10, 10, 1.5);
         square.BaseDrawing.CutFirst = true;
@@ -430,7 +239,7 @@ public class PlateSequencingTests
         plate.CutOffs.Add(crossing);
         plate.RegenerateCutOffs(new CutOffSettings());
 
-        PlateSequencing.Apply(plate, new SequenceParameters { Method = SequenceMethod.LeftSide });
+        Order(plate, [square, other, .. plate.Parts.Where(p => p.BaseDrawing.IsCutOff)]);
 
         AssertPrecedes(plate, crossing, square);
         Assert.Same(square, plate.Parts.First(p => !p.BaseDrawing.IsCutOff));
@@ -486,9 +295,8 @@ public class PlateSequencingTests
         Assert.Equal(4, removed);
     }
 
-    private static Part[] Baseline(Plate plate, SequenceParameters parameters) =>
-        PartSequencerFactory.Create(parameters).Sequence(plate.Parts.ToList(), plate)
-            .Select(p => p.Part).Reverse().ToArray();
+    private static void Order(Plate plate, List<Part> route) =>
+        plate.Parts.Reorder(PlateSequencing.OrderCutOffsFirst(route, plate));
 
     // Each of the cut-off's segment parts precedes the crossed parts in its span of the line,
     // and every crossed part follows at least one segment.

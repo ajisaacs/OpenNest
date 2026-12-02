@@ -278,14 +278,6 @@ public class UndoRecordingTests
     });
 
     [Fact]
-    public void AutoSequencingRecordsOneEntry() => UndoTestEnv.Run(env =>
-    {
-        env.Editor.PlateManager.LoadAt(0);
-        env.AssertOneUndoableEdit("Auto Sequence", env.Editor.AutoSequenceCurrentPlate);
-        env.AssertOneUndoableEdit("Auto Sequence All Plates", env.Editor.AutoSequenceAllPlates);
-    }, NestOutOfOrder);
-
-    [Fact]
     public void SetSequenceRecordsOneEntryPerClick() => UndoTestEnv.Run(env =>
     {
         env.Editor.PlateManager.LoadAt(0);
@@ -679,20 +671,6 @@ public class UndoRecordingTests
         var nest = UndoTestEnv.BuildNest();
         nest.Plates[0].CutOffs.Add(new CutOff(new Vector(70, 0), CutOffAxis.Vertical));
         nest.Plates[0].RegenerateCutOffs(new CutOffSettings());
-        return nest;
-    }
-
-    // Three squares in a row, cut middle, far, near: any sequencer reorders them.
-    private static Nest NestOutOfOrder()
-    {
-        var nest = UndoTestEnv.BuildNest();
-        var square = nest.Drawings.Single();
-        foreach (var plate in nest.Plates.Take(2))
-        {
-            plate.Parts.Clear();
-            foreach (var x in new[] { 35.0, 65.0, 5.0 })
-                plate.Parts.Add(new Part(square, new Vector(x, 5)));
-        }
         return nest;
     }
 

@@ -1,7 +1,9 @@
 namespace OpenNest.CNC.CuttingStrategy
 {
     // Values 1-8 match PEP Technology's numbering scheme (value 6 intentionally skipped);
-    // OpenNest's own methods start at 100, outside PEP's range.
+    // OpenNest's own methods start at 100, outside PEP's range. Saved cutting settings still
+    // carry these values, but nothing orders parts by them: the cut order comes from Plan Cutting
+    // or the user (see docs/plate-heat-map.md#sequencing).
     public enum SequenceMethod
     {
         RightSide = 1,
@@ -14,8 +16,7 @@ namespace OpenNest.CNC.CuttingStrategy
 
         /// <summary>
         /// Travel time plus <see cref="SequenceParameters.HeatWeight"/> times the estimated heat
-        /// where each candidate part starts: it leaves the hot zone, but goes no further than that.
-        /// See docs/plate-heat-map.md.
+        /// where each candidate part starts. Its sequencer was removed; see docs/plate-heat-map.md.
         /// </summary>
         HeatAware = 100,
     }

@@ -17,7 +17,6 @@ using OpenNest.Data.MaterialLedger;
 using OpenNest.Desktop;
 using OpenNest.Diagnostics;
 using OpenNest.Engine;
-using OpenNest.Engine.Sequencing;
 using OpenNest.IO;
 using OpenNest.Math;
 using OpenNest.Properties;
@@ -1160,40 +1159,6 @@ namespace OpenNest.Forms
 
         // The trailing empty plate comes back as the new-plate sentinel.
         public void RemoveEmptyPlates() => PlateCommands.RemoveEmptyPlates(Nest, label => BeginChange(label));
-
-        public void AutoSequenceCurrentPlate()
-        {
-            var plate = PlateView.Plate;
-            using var change = BeginChange("Auto Sequence");
-            var before = CutOrder(plate).ToList();
-            SequencePlate(plate);
-            if (!CutOrder(plate).SequenceEqual(before))
-                change.MarkChanged();
-            change.Complete();
-            PlateView.Invalidate();
-        }
-
-        public void AutoSequenceAllPlates()
-        {
-            using var change = BeginChange("Auto Sequence All Plates");
-            var before = Nest.Plates.SelectMany(CutOrder).ToList();
-            var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-            PlateSequencing.ApplyAll(Nest.Plates, parameters);
-            if (!Nest.Plates.SelectMany(CutOrder).SequenceEqual(before))
-                change.MarkChanged();
-            change.Complete();
-            PlateView.Invalidate();
-        }
-
-        // Sequencing reorders parts and cut-offs; a plate already in order is left as it was.
-        private static IEnumerable<object> CutOrder(Plate plate) =>
-            plate.Parts.Cast<object>().Concat(plate.CutOffs);
-
-        private static void SequencePlate(Plate plate)
-        {
-            var parameters = new SequenceParameters { Method = SequenceMethod.LeastCode };
-            PlateSequencing.Apply(plate, parameters);
-        }
 
         public void CalculateCurrentPlateCutTime() =>
             ShowCutTime(cutparams => CutTimeReport.ForPlate(PlateView.Plate, cutparams, Nest.Units));

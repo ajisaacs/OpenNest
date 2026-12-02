@@ -40,7 +40,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Motion endpoints are sheet-absolute XY. Arc `I`/`J` are offsets from the arc
   start, matching the G162 convention; the post does not explicitly emit G162.
 - Parts and sheet cut-offs post in the plate's cut sequence (`Plate.Parts`
-  order, as set by Set Sequence or a sequencer). A cut-off is not moved after
+  order, as set by Plan Cutting or Set Sequence). A cut-off is not moved after
   the parts. Each segment is an open
   line with no lead-in: rapid to its start, `/L "L4"`, `/L "L6"`, the `G1`,
   and `/L "ZHSOFF"`. No `G41`/`G42` is selected, because the line is the beam

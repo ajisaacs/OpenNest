@@ -28,7 +28,7 @@ Everything stored in the nest:
   list or its right-click menu), Move Plate (dragging a row in the Plates list or
   Alt+Up/Alt+Down), Edit Plate (its sheet outline included), rotate,
   resize, cutting parameters, clamps and clamp rail, the support grid, the nest's default plate;
-- cutting: manual and automatic cut-offs and their drags, Auto Sequence, Set Sequence,
+- cutting: manual and automatic cut-offs and their drags, Set Sequence,
   Sequence by Path, placing and removing lead-ins, Plan Cutting's Apply, clearing lead-ins and
   cut-offs;
 - drawings: import, Shape Library, edit in the converter, drawing properties and quantities, delete, clean

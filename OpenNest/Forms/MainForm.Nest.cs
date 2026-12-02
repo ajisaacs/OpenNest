@@ -253,7 +253,6 @@ namespace OpenNest.Forms
             }
         }
 
-        private void SequenceAllPlates_Click(object sender, EventArgs e) => WithActive(f => f.AutoSequenceAllPlates());
 
         private void ValidateNest_Click(object sender, EventArgs e)
         {

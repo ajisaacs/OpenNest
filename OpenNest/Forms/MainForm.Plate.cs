@@ -38,7 +38,6 @@ namespace OpenNest.Forms
 
         private void SimulateCutting_Click(object sender, EventArgs e) => WithActive(f => f.SimulateCutting());
 
-        private void AutoSequenceCurrentPlate_Click(object sender, EventArgs e) => WithActive(f => f.AutoSequenceCurrentPlate());
 
         private void ManualSequenceParts_Click(object sender, EventArgs e)
         {

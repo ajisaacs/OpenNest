@@ -3,7 +3,7 @@
 `OpenNest.Core/CNC/Thermal/PlateHeatSimulation.cs` estimates how heat builds up in the sheet
 while a [cut simulation](cut-time-estimates.md) plays. The Cut Simulator shows it under the cut
 trail (Heat: Now or Peak so far). It is a display and analysis aid and never changes the plate;
-a parked [heat-aware sequencer](#sequencing) uses a cheaper estimate of the same physics.
+a removed heat-aware sequencer used a cheaper estimate of the same physics ([Sequencing](#sequencing)).
 
 ## Model
 
@@ -77,26 +77,26 @@ bed, and its heat label says whether the sheet is cooled by air only or by air a
 
 ## Sequencing
 
-`SequenceMethod.HeatAware` is a heat-aware part sequencer,
-parked until FLIR thermal-camera readings calibrate the model. It is available to
-`PlateSequencing.Apply(plate, parameters, thermal)` only: Plan Cutting does not use it, and no UI
-offers it. The method and `SequenceParameters.HeatWeight` (seconds per °C, 0.15 by default) are
-saved with the cutting settings.
+A heat-aware part sequencer was tried and removed: the cut order comes from Plan Cutting or the
+user, and OpenNest keeps no automatic part sequencers (the code is in git history before the
+commit that removed them). A heat-aware order belongs in Plan Cutting's search once FLIR
+thermal-camera readings calibrate the model. `SequenceMethod.HeatAware` and
+`SequenceParameters.HeatWeight` are still read and written with the cutting settings, but nothing
+orders parts by them. What was tried:
 
-- Order (`OpenNest.Engine/Sequencing/HeatAwareOrder.cs`): a forward greedy from the plate's origin
-  corner. The next part is the one with the least travel seconds plus `HeatWeight` times the
-  estimated temperature at its center when the tool gets there. Cut-offs go last in its route, and
-  `OrderCutOffsFirst` places them as for every method. Without a thickness it is nearest neighbor.
-- Estimate (`HeatSpreadEstimate`): each finished part leaves a Gaussian blob of its energy
+- Order: a forward greedy from the plate's origin corner. The next part was the one with the least
+  travel seconds plus `HeatWeight` (seconds per °C, 0.15 by default) times the estimated
+  temperature at its center when the tool got there. Without a thickness it was nearest neighbor.
+- Estimate: each finished part left a Gaussian blob of its energy
   (`AbsorbedPower` times its torch-on time), as wide as the part to begin with (a quarter of its
   squared diagonal), widening by 4αΔt and fading with the surface loss; only the latest 200 parts
   count. Torch-on time comes from each part's cut length and pierces at stand-in feeds by
   thickness: 400 in/min up to 0.135 in, 150 up to 0.26 in, 80 above, a 0.5 s pierce up to 0.26 in
   and 1.5 s above, and 3000 in/min travel.
 
-Why it is parked: Plan Cutting does not follow `SequenceMethod`. It plans its own shortest tour
-(nearest neighbor, 2-opt, Or-opt), which already travels a fraction of the row-based `Advanced`
-sequencer's distance, so the heat order's travel savings over `Advanced` do not carry over. And its
+Why it did not help: Plan Cutting plans its own shortest tour (nearest neighbor, 2-opt, Or-opt),
+which already traveled a fraction of the removed row-based `Advanced` sequencer's distance, so the
+heat order's travel savings over `Advanced` did not carry over. And its
 strict search refuses head-down rapids over parts already cut free. A heat-spreading order skips
 neighbors and comes back to them across cut parts, so the search stalls, learns rules, and ends on
 its shortest tour or the safest-route fallback; a heat order used only where it does not stall

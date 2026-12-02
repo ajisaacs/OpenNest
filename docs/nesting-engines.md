@@ -906,7 +906,7 @@ one, exactly as before. Expanded sheets list each frame's inserts immediately be
 at every level (innermost first), so the committed part order cuts every insert before the cutout
 that would release its slug.
 Leads are not changed: pre-post verification still warns when a host's hole lead or an insert's
-lead meets the other part, or when a later reorder (by hand or Auto Sequence) puts the host
+lead meets the other part, or when a later reorder (by hand) puts the host
 first (see [pre-post verification](post-verification.md)); Plan Cutting cuts each insert before
 its frame and refuses a kept order that does not. Engine benchmarks call engines directly and do
 not run this pre-pass; internal `NestPipeline.RunWithoutCutouts` is the ordinary-solve baseline

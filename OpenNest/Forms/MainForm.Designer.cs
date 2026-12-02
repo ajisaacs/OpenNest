@@ -114,7 +114,6 @@ namespace OpenNest.Forms
             toolStripMenuItem12 = new System.Windows.Forms.ToolStripSeparator();
             runAutoNestToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestServerJobs = new System.Windows.Forms.ToolStripMenuItem();
-            autoSequenceAllPlatesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestRemoveEmptyPlates = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestClear = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestValidate = new System.Windows.Forms.ToolStripMenuItem();
@@ -158,7 +157,6 @@ namespace OpenNest.Forms
             mnuPlateRemoveCommonLine = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateCutCommonLinesTwice = new System.Windows.Forms.ToolStripMenuItem();
             mnuSequenceParts = new System.Windows.Forms.ToolStripMenuItem();
-            autoSequenceCurrentPlateToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             manualSequenceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             sequenceByPathToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             calculateCutTimeToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
@@ -660,7 +658,7 @@ namespace OpenNest.Forms
             // 
             // mnuNest
             // 
-            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, autoSequenceAllPlatesToolStripMenuItem, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns });
+            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns });
             mnuNest.Name = "mnuNest";
             mnuNest.Size = new System.Drawing.Size(43, 20);
             mnuNest.Text = "&Nest";
@@ -777,13 +775,6 @@ namespace OpenNest.Forms
             mnuNestServerJobs.Size = new System.Drawing.Size(205, 22);
             mnuNestServerJobs.Text = "My Server Jobs...";
             mnuNestServerJobs.Click += ServerJobs_Click;
-            // 
-            // autoSequenceAllPlatesToolStripMenuItem
-            // 
-            autoSequenceAllPlatesToolStripMenuItem.Name = "autoSequenceAllPlatesToolStripMenuItem";
-            autoSequenceAllPlatesToolStripMenuItem.Size = new System.Drawing.Size(205, 22);
-            autoSequenceAllPlatesToolStripMenuItem.Text = "Auto Sequence All Plates";
-            autoSequenceAllPlatesToolStripMenuItem.Click += SequenceAllPlates_Click;
             // 
             // mnuNestRemoveEmptyPlates
             // 
@@ -1095,17 +1086,10 @@ namespace OpenNest.Forms
             //
             // mnuSequenceParts
             //
-            mnuSequenceParts.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { autoSequenceCurrentPlateToolStripMenuItem, manualSequenceToolStripMenuItem, sequenceByPathToolStripMenuItem });
+            mnuSequenceParts.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { manualSequenceToolStripMenuItem, sequenceByPathToolStripMenuItem });
             mnuSequenceParts.Name = "mnuSequenceParts";
             mnuSequenceParts.Size = new System.Drawing.Size(177, 22);
             mnuSequenceParts.Text = "Sequence Parts";
-            //
-            // autoSequenceCurrentPlateToolStripMenuItem
-            //
-            autoSequenceCurrentPlateToolStripMenuItem.Name = "autoSequenceCurrentPlateToolStripMenuItem";
-            autoSequenceCurrentPlateToolStripMenuItem.Size = new System.Drawing.Size(168, 22);
-            autoSequenceCurrentPlateToolStripMenuItem.Text = "Auto Sequence";
-            autoSequenceCurrentPlateToolStripMenuItem.Click += AutoSequenceCurrentPlate_Click;
             //
             // manualSequenceToolStripMenuItem
             //
@@ -1583,10 +1567,8 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolStripMenuItem closeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem runAutoNestToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mnuNestServerJobs;
-        private System.Windows.Forms.ToolStripMenuItem autoSequenceCurrentPlateToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem manualSequenceToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem sequenceByPathToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem autoSequenceAllPlatesToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsMeasureArea;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsBestFitViewer;
         private System.Windows.Forms.ToolStripMenuItem mnuPlatePatternTile;
