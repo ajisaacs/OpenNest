@@ -507,8 +507,8 @@ internal static class JointCuttingPlanSearch
         private readonly List<CuttingPlanFinding> rejected = [];
         // Placements this walk never cuts and counts as cut from the start (attached cut-offs).
         private readonly HashSet<int> excluded = [.. excluded];
-        private readonly LeadMaterialSnapshot[] materials =
-            snapshot.Placements.Where(p => !p.IsCutOff).Select(p => p.Material).ToArray();
+        private readonly LeadMaterialSet materials =
+            new(snapshot.Placements.Where(p => !p.IsCutOff).Select(p => p.Material));
         // One feasibility adapter per source part per captured planning attempt: verdicts
         // memoize per owned choice for the attempt, never statically or across attempts.
         private readonly Dictionary<int, ContourEntryFeasibility> feasibility = [];
@@ -516,6 +516,9 @@ internal static class JointCuttingPlanSearch
         // walk: each prefix repeats its earlier contours' leads. Replay never uses it.
         private readonly LeadContactMemo leadContacts = new();
         private readonly HashSet<int> reportedNoFit = [];
+        // Finished's last order and its flags.
+        private FixedProgramPlacement[] finishedOrder;
+        private bool[] finishedFlags;
         private readonly HashSet<int> reportedNoScrap = [];
         // The perimeter pierce-zone fallback's scrap geometry, built on first use.
         private ScrapPierceSearch scrapPierces;
@@ -641,18 +644,18 @@ internal static class JointCuttingPlanSearch
 
         private FixedProgramPlacement NextCut(Node node, int[] sequence, FixedProgramPlacement source)
         {
-            var finished = Finished(node);
-            finished.Add(source.SourceOrdinal);
+            var cut = Finished(node);
+            bool Done(int ordinal) => ordinal == source.SourceOrdinal || Cut(node, cut, ordinal);
             if (sequence != null)
                 for (var i = node.Order.Length + 1; i < sequence.Length; i++)
-                    if (!finished.Contains(sequence[i]) && !IsSegment(snapshot.Placements[sequence[i]]))
+                    if (!Done(sequence[i]) && !IsSegment(snapshot.Placements[sequence[i]]))
                         return snapshot.Placements[sequence[i]];
             var from = Exit(source);
             FixedProgramPlacement best = null;
             var bestDistance = double.PositiveInfinity;
             foreach (var candidate in snapshot.Placements
-                         .Where(p => !finished.Contains(p.SourceOrdinal) && !IsSegment(p)
-                             && snapshot.Dependencies.IsReady(p.SourceOrdinal, finished))
+                         .Where(p => !Done(p.SourceOrdinal) && !IsSegment(p)
+                             && snapshot.Dependencies.IsReady(p.SourceOrdinal, Done))
                          .OrderBy(p => p.SourceOrdinal))
             {
                 var distance = Center(candidate).DistanceTo(from);
@@ -758,11 +761,12 @@ internal static class JointCuttingPlanSearch
                 sources = [active.Source];
             else
             {
-                var finished = Finished(node);
+                var cut = Finished(node);
+                bool Done(int ordinal) => Cut(node, cut, ordinal);
                 sources = sequence == null
-                    ? snapshot.Placements.Where(p => !finished.Contains(p.SourceOrdinal)
-                        && snapshot.Dependencies.IsReady(p.SourceOrdinal, finished))
-                    : snapshot.Dependencies.IsReady(sequence[node.Order.Length], finished)
+                    ? snapshot.Placements.Where(p => !Done(p.SourceOrdinal)
+                        && snapshot.Dependencies.IsReady(p.SourceOrdinal, Done))
+                    : snapshot.Dependencies.IsReady(sequence[node.Order.Length], Done)
                         ? [snapshot.Placements[sequence[node.Order.Length]]] : [];
             }
             if (contourRecovery)
@@ -1723,13 +1727,30 @@ internal static class JointCuttingPlanSearch
                 ? source.Propose(program, execution, choices, token) : null;
         }
 
-        // The placements cut at a node, and the excluded ones, which count as cut throughout.
-        private HashSet<int> Finished(Node node)
+        // The placements cut at a node, and the excluded ones, which count as cut throughout, by
+        // ordinal (see Cut). Nodes share their order array while a part is cut, and each child of a
+        // node asks again, so the last order's flags are kept; no caller may change them.
+        private bool[] Finished(Node node)
         {
-            var finished = node.Order.Select(o => o.SourceOrdinal).ToHashSet();
-            finished.UnionWith(excluded);
-            return finished;
+            if (!ReferenceEquals(finishedOrder, node.Order))
+            {
+                var cut = new bool[snapshot.Placements.Count];
+                foreach (var placement in node.Order)
+                    if ((uint)placement.SourceOrdinal < (uint)cut.Length)
+                        cut[placement.SourceOrdinal] = true;
+                foreach (var ordinal in excluded)
+                    if ((uint)ordinal < (uint)cut.Length)
+                        cut[ordinal] = true;
+                (finishedOrder, finishedFlags) = (node.Order, cut);
+            }
+            return finishedFlags;
         }
+
+        // Whether a node's Finished flags hold an ordinal, as a set of them would; an ordinal past
+        // the placements (none is expected) is looked up directly.
+        private bool Cut(Node node, bool[] cut, int ordinal) =>
+            (uint)ordinal < (uint)cut.Length ? cut[ordinal]
+                : excluded.Contains(ordinal) || node.Order.Any(o => o.SourceOrdinal == ordinal);
 
         internal void CountExpansion(FixedProgramPlacement source)
         {

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CutOffs;
+using OpenNest.Diagnostics;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -45,6 +46,9 @@ internal sealed class CuttingDependencyGraph
         var finished = done as ICollection<int> ?? done.ToHashSet();
         return prerequisites[ordinal].All(finished.Contains);
     }
+
+    /// <summary>As <see cref="IsReady(int, IEnumerable{int})"/>, asking <paramref name="done"/> of each prerequisite.</summary>
+    internal bool IsReady(int ordinal, Func<int, bool> done) => prerequisites[ordinal].All(done);
 
     /// <summary>First (part, missing prerequisite) in a proposed complete order, or null.</summary>
     internal (int Part, int Prerequisite)? FirstViolation(IReadOnlyList<int> order)
@@ -111,8 +115,12 @@ internal sealed class CuttingDependencyGraph
                     edges[part].Add(cut);
             }
         }
+        // Each part tests, in ordinal order, only the hosts whose bounds the grid cannot show to
+        // be too far from its own to hold it, so a plate of thousands of parts is not squared.
+        var hosts = Enumerable.Range(0, nodes.Count).Where(i => !nodes[i].IsCutOff).ToArray();
+        var hostGrid = new ExtentGrid(hosts.Select(i => ExtentOf(nodes[i].HostBounds)).ToArray());
         for (var inner = 0; inner < nodes.Count; inner++)
-            for (var host = 0; host < nodes.Count; host++)
+            foreach (var host in Hosts(inner))
             {
                 token.ThrowIfCancellationRequested();
                 // Bounds only select candidates; containment itself is proven on native material.
@@ -136,6 +144,18 @@ internal sealed class CuttingDependencyGraph
                     }
                 }
             }
+
+        // A box within another, as IsWithin allows, lies within its extent widened by Epsilon; a
+        // part without usable bounds tests every host, as IsWithin then decides (or throws).
+        IEnumerable<int> Hosts(int inner)
+        {
+            if (nodes[inner].IsCutOff)
+                return [];
+            if (nodes[inner].CleanBounds is not { } bounds || ExtentOf(bounds) is not { IsWellConditioned: true } extent)
+                return Enumerable.Range(0, nodes.Count);
+            return hostGrid.Near(extent, 2 * Tolerance.Epsilon).Select(k => hosts[k]);
+        }
+
         // Cut-first parts (test coupons) precede every other part, except one that must already
         // precede the coupon (nested in its cutout): containment wins over the preference.
         for (var first = 0; first < nodes.Count; first++)
@@ -153,6 +173,10 @@ internal sealed class CuttingDependencyGraph
                 $"Part {cyclic + 1} is on a cutting dependency cycle.");
         return graph;
     }
+
+    private static PostVerificationGeometry.Extent ExtentOf(Box box) => new(
+        System.Math.Min(box.Left, box.Right), System.Math.Min(box.Bottom, box.Top),
+        System.Math.Max(box.Left, box.Right), System.Math.Max(box.Bottom, box.Top));
 
     // Every ordinal that must come before the given one, directly or transitively.
     private static HashSet<int> Ancestors(IReadOnlyList<SortedSet<int>> edges, int ordinal)

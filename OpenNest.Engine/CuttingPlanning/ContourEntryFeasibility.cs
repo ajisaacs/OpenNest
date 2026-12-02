@@ -46,7 +46,7 @@ public sealed class ContourEntryFeasibility
     private readonly PreparedContours prepared;
     private readonly Vector location;
     private readonly LeadMaterialSnapshot ownMaterial;
-    private readonly LeadMaterialSnapshot[] materials;
+    private readonly IReadOnlyList<LeadMaterialSnapshot> materials;
     private readonly Dictionary<Key, ContourFeasibilityVerdict> cache = new();
     private readonly LeadContactMemo? leadContacts;
 
@@ -67,6 +67,15 @@ public sealed class ContourEntryFeasibility
         if (otherMaterials == null)
             throw new ArgumentException("Placed-material snapshots are required.", nameof(otherMaterials));
         this.location = location;
+        if (otherMaterials is LeadMaterialSet set)
+        {
+            if (set.HasNull)
+                throw new ArgumentException("Placed-material snapshots must not be null.", nameof(otherMaterials));
+            // Already immutable and shared by the search's adapters. The validator passes over the
+            // own material by reference and visits the others in their order, as in the copy below.
+            materials = set;
+            return;
+        }
         // Immutable copy; the validator's own-material-first convention is preserved.
         var all = new List<LeadMaterialSnapshot> { this.ownMaterial };
         foreach (var material in otherMaterials)

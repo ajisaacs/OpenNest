@@ -57,7 +57,8 @@ public static class LeadPathValidator
             return new(false, false, "Missing execution or material snapshots.");
         if (!double.IsFinite(pierceRadius) || pierceRadius < 0)
             return new(false, false, "Pierce zone radius must be finite and nonnegative.");
-        if (!target.IsComplete || otherMaterials.Any(m => m == null || !m.IsComplete))
+        if (!target.IsComplete || (otherMaterials is LeadMaterialSet set ? !set.AllComplete
+            : otherMaterials.Any(m => m == null || !m.IsComplete)))
             return new(false, false, "Material snapshot is incomplete.");
         try
         {
@@ -217,9 +218,12 @@ public static class LeadPathValidator
                             ? $"Common-line lead motion {i} contacts its part's material ({failure}). The lead runs along the shared line: shorten the lead-in or lead-out, or cut the common lines twice."
                             : $"Lead motion {i} contacts or enters target material outside its adjacent contour joint ({failure})."), null);
                 var reach = move.Curve.Extent;
-                for (var other = 0; other < otherMaterials.Count; other++)
+                var midpoint = move.Curve.Midpoint;
+                var visited = Visited(otherMaterials, reach, 0, midpoint.Y);
+                for (var k = 0; k < (visited?.Count ?? otherMaterials.Count); k++)
                 {
                     token.ThrowIfCancellationRequested();
+                    var other = visited?[k] ?? k;
                     var material = otherMaterials[other];
                     if (ReferenceEquals(material, target))
                         continue;
@@ -239,15 +243,17 @@ public static class LeadPathValidator
                         return (null, null);
                     if (!breakLead && Clearance(target) is { } own)
                         return (Short(own, "its own part's material"), null);
-                    for (var other = 0; other < otherMaterials.Count; other++)
+                    var pierce = new PostVerificationGeometry.Extent(start.X, start.Y, start.X, start.Y);
+                    var visitedNear = Visited(otherMaterials, pierce, pierceRadius, null);
+                    for (var k = 0; k < (visitedNear?.Count ?? otherMaterials.Count); k++)
                     {
                         token.ThrowIfCancellationRequested();
+                        var other = visitedNear?[k] ?? k;
                         var material = otherMaterials[other];
                         if (ReferenceEquals(material, target))
                             continue;
                         // Every boundary of material this far away is farther than the zone.
-                        if (new PostVerificationGeometry.Extent(start.X, start.Y, start.X, start.Y)
-                            .IsClearOfQueriesFrom(material.Extent, pierceRadius))
+                        if (pierce.IsClearOfQueriesFrom(material.Extent, pierceRadius))
                             continue;
                         if (Clearance(material) is { } distance)
                             return (Short(distance, "another placed part"), other);
@@ -292,7 +298,6 @@ public static class LeadPathValidator
                 // still asked natively unless the lead lies beside the material's rows.
                 bool FarInside(LeadMaterialSnapshot material)
                 {
-                    var midpoint = move.Curve.Midpoint;
                     return !material.Extent.IsClearOfRow(midpoint.Y) && material.ContainsMaterial(midpoint, token);
                 }
 
@@ -308,6 +313,34 @@ public static class LeadPathValidator
         {
             return new(false, false, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// The indices, ascending, of the other materials a lead scan must visit, or null for all of
+    /// them. With a <see cref="LeadMaterialSet"/>, its grid leaves out only materials the scan
+    /// would pass over unqueried: clear of every native query from <paramref name="query"/>
+    /// (<see cref="PostVerificationGeometry.Extent.IsClearOfQueriesFrom"/> with
+    /// <paramref name="reach"/>) and, when <paramref name="row"/> is given, clear of that row
+    /// (<see cref="PostVerificationGeometry.Extent.IsClearOfRow"/>). Visiting the rest in order
+    /// gives the full scan's result.
+    /// </summary>
+    private static List<int> Visited(IReadOnlyList<LeadMaterialSnapshot> materials,
+        PostVerificationGeometry.Extent query, double reach, double? row)
+    {
+        if (materials is not LeadMaterialSet { Grid: { } grid } || !query.IsWellConditioned
+            || row is { } y && !(System.Math.Abs(y) <= PostVerificationGeometry.Extent.WellConditionedLimit))
+            return null;
+        // Each material's test widens its gap by its span with the query; the whole set's span
+        // bounds them all, and doubling the margin covers rounding.
+        var union = grid.Whole.Union(query);
+        var span = System.Math.Max(union.MaxX - union.MinX, union.MaxY - union.MinY);
+        var margin = 2 * (PostVerificationGeometry.Extent.ClearMargin + reach
+            + PostVerificationGeometry.Extent.SpanRounding * span);
+        if (!double.IsFinite(margin))
+            return null;
+        return row is { } rowY
+            ? grid.InRows(System.Math.Min(query.MinY, rowY), System.Math.Max(query.MaxY, rowY), margin)
+            : grid.Near(query, margin);
     }
 
     private const string OffSheetPhrase = " past the plate's ";

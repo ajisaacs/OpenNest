@@ -578,7 +578,7 @@ public static class CuttingPlanService
         var raises = new List<CuttingPlanFinding>();
         var raisedRapids = 0;
         var materialOwners = snapshot.Placements.Where(p => !p.IsCutOff).ToArray();
-        var materials = materialOwners.Select(p => p.Material).ToArray();
+        var materials = new LeadMaterialSet(materialOwners.Select(p => p.Material));
         foreach (var proposal in order)
         {
             token.ThrowIfCancellationRequested();

@@ -10,6 +10,12 @@ namespace OpenNest.CNC.CuttingPlanning;
 /// <summary>Direct XY completed-contour checker. This is not physical machine safety.</summary>
 public sealed class ReleasedContourState
 {
+    // Completed contours in the order they closed: a read-only prefix with a grid over it, both
+    // shared with copies, then the ones added since. Obstacles are only ever appended, so copying
+    // a state copies only the recent ones, and a rapid tests the prefix obstacles the grid finds
+    // it may reach and every recent one.
+    private Obstacle[] shared = [];
+    private ExtentGrid sharedGrid;
     private readonly List<Obstacle> obstacles = new();
     private readonly bool reportMissingLeadIns;
     // Parts (by caller part number) whose single tab may not hold them level: once cut, their
@@ -80,6 +86,8 @@ public sealed class ReleasedContourState
             AvoidTabbedPart = AvoidTabbedPart,
             partContours = partContours,
             partClosed = partClosed,
+            shared = shared,
+            sharedGrid = sharedGrid,
         };
         copy.obstacles.AddRange(obstacles);
         return copy;
@@ -395,9 +403,21 @@ public sealed class ReleasedContourState
         var reach = new PostVerificationGeometry.Extent(System.Math.Min(start.X, move.End.X),
             System.Math.Min(start.Y, move.End.Y), System.Math.Max(start.X, move.End.X),
             System.Math.Max(start.Y, move.End.Y));
-        foreach (var obstacle in obstacles)
+        if (obstacles.Count > UnindexedObstacles)
+        {
+            shared = [.. shared, .. obstacles];
+            sharedGrid = new ExtentGrid(shared.Select(o => o.Extent).ToArray());
+            obstacles.Clear();
+        }
+        // The grid leaves out only obstacles well clear of the rapid, which the scan would skip
+        // below; the rest are tested in obstacle order, as without it.
+        var near = sharedGrid != null && reach.IsWellConditioned
+            ? sharedGrid.Near(reach, 2 * PostVerificationGeometry.Extent.ClearMargin) : null;
+        var fromShared = near?.Count ?? shared.Length;
+        for (var k = 0; k < fromShared + obstacles.Count; k++)
         {
             token.ThrowIfCancellationRequested();
+            var obstacle = k < fromShared ? shared[near?[k] ?? k] : obstacles[k - fromShared];
             // A rapid well clear of a contour's extent can neither cross nor touch it.
             if (reach.IsClearOf(obstacle.Extent))
                 continue;
@@ -732,6 +752,9 @@ public sealed class ReleasedContourState
 
         internal void Union(int a, int b) => parents[Find(a)] = Find(b);
     }
+
+    // The most recent obstacles a rapid scans in full: past this, they join the shared prefix.
+    private const int UnindexedObstacles = 128;
 
     private sealed record Obstacle(int Part, int Contour, IReadOnlyList<PostVerificationGeometry.Curve> Curves,
         Vector? OvercutEnd)
