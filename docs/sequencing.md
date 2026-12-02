@@ -75,6 +75,30 @@ the nest closes it too.
 The time uses the same settings as Calculate Cut Time (below): the outside and hole
 feeds, the machine whose acceleration times the moves, and **Skip etch-only contours**.
 
+### Heat map {#simulate-heat}
+
+**Heat** on the simulator's **Status** tab colors the sheet by how hot the cut has made
+it, so you can see where heat builds up and compare cut orders. It needs the nest's
+thickness.
+
+- **Now** shows the heat in the sheet at the current moment. Heat spreads out and fades
+  as the cut moves on, and slugs that drop out take their heat with them.
+- **Peak so far** shows the hottest each spot has been up to this point, so areas the
+  cut has kept coming back to stand out.
+- **Off** hides the map.
+
+![Cut Simulator heat map, Peak so far](images/simulate-heat-peak.png)
+
+![Cut Simulator heat map, Now](images/simulate-heat-now.png)
+
+Red is the hottest half percent of the whole cut, blue is barely warm. Under the list,
+the simulator shows the hottest temperature, the material, and whether the sheet is
+cooled by air alone or also by the support bed. **Heat input** on the **Settings** tab
+is the torch power that stays in the sheet (1000 W unless changed).
+
+The temperatures are estimates, not measurements: use them to compare cut orders of one
+plate, not as real readings.
+
 ## Calculate cut time {#cut-time}
 
 **Plate > Calculate Cut Time** estimates the current plate; **Nest > Calculate Cut Time**

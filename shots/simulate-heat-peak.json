@@ -1,0 +1,8 @@
+{
+  "source": "raw/simulate-heat-peak.png",
+  "crop": [240, 140, 1760, 910],
+  "max_width": 1100,
+  "annotations": [
+    {"type": "box", "rect": [1668, 978, 300, 58]}
+  ]
+}
