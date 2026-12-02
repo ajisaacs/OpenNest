@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.CNC.Thermal;
@@ -8,6 +10,7 @@ using OpenNest.Controls;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
+using OpenNest.Gpu;
 using OpenNest.Support;
 using NumericUpDown = OpenNest.Controls.NumericUpDown;
 
@@ -44,6 +47,12 @@ namespace OpenNest.Forms
         private Plate plate;
         private bool updatingTrack;
         private bool rebuildQueued;
+        private readonly ToolTip tips;
+        // The heat model shown, kept to show again when a rebuilt timeline has the same moves.
+        private HeatEstimate heatEstimate;
+        private HeatInput heatInput;
+        private CancellationTokenSource heatRun;
+        private bool acceleratorFailed;
 
         public CutSimulatorForm(EditNestForm nestForm)
         {
@@ -208,7 +217,7 @@ namespace OpenNest.Forms
             };
             heatPowerBox.ValueChanged += (_, _) => Rebuild();
 
-            var tips = new ToolTip();
+            tips = new ToolTip();
             tips.SetToolTip(restartButton, "Restart");
             tips.SetToolTip(playButton, "Play / pause (Space)");
             tips.SetToolTip(endButton, "Jump to end");
@@ -226,6 +235,7 @@ namespace OpenNest.Forms
 
             overlay.Speed = Speeds[speedBox.SelectedIndex];
             overlay.Changed += Overlay_Changed;
+            overlay.HeatFailed += Overlay_HeatFailed;
             nestForm.PlateChanged += NestForm_PlateChanged;
             nestForm.FormClosed += NestForm_FormClosed;
             AttachPlate(nestForm.PlateView.Plate);
@@ -364,10 +374,17 @@ namespace OpenNest.Forms
             LoadHeat();
         }
 
-        // The colors are scaled to the hottest any cell gets over the whole cut.
+        // Everything the model is built from, apart from the timeline.
+        private sealed record HeatInput(double Length, double Width, int Quadrant, ThermalMaterial Material,
+            double Thickness, Units Units, double Power, SupportBed SupportBed);
+
+        // Runs the whole cut off the UI thread to color the layer, then shows it.
         private void LoadHeat()
         {
+            heatRun?.Cancel();
+            heatRun = null;
             heatLabel.Text = "";
+            tips.SetToolTip(heatLabel, null);
             if (heatBox.SelectedIndex == 0 || overlay.Simulation == null)
                 return;
 
@@ -378,33 +395,92 @@ namespace OpenNest.Forms
                 return;
             }
 
-            var material = ThermalMaterial.ForName($"{nest.Material?.Name} {nest.Material?.Grade}");
-            var heat = new PlateHeatSimulation(plate, overlay.Simulation, new ThermalParameters
+            var bounds = plate.BoundingBox(includeParts: false);
+            var input = new HeatInput(bounds.Length, bounds.Width, plate.Quadrant,
+                ThermalMaterial.ForName($"{nest.Material?.Name} {nest.Material?.Grade}"),
+                nest.Thickness, nest.Units, (double)heatPowerBox.Value, plate.SupportBed);
+            if (input == heatInput && HeatEstimate.SameMoves(heatEstimate.Heat.Simulation, overlay.Simulation))
             {
-                Material = material,
-                Thickness = nest.Thickness,
-                Units = nest.Units,
-                AbsorbedPower = (double)heatPowerBox.Value,
-                SupportBed = plate.SupportBed,
-            });
-            heat.RunToEnd();
-            // Pierces leave single very hot cells; scaling to them would wash out the areas
-            // where heat builds up, so red is the hottest half percent of the sheet instead.
-            var peaks = new List<float>();
-            for (var i = 0; i < heat.Peaks.Length; i++)
-            {
-                if (!heat.IsRemoved(i) && heat.Peaks[i] > 0)
-                    peaks.Add(heat.Peaks[i]);
+                ShowHeat();
+                return;
             }
-            peaks.Sort();
-            var scale = peaks.Count == 0 ? 1f : peaks[(int)(0.995 * (peaks.Count - 1))];
-            heat.Reset();
-            overlay.LoadHeat(heat, scale);
+
+            ReleaseHeat();
+            heatLabel.Text = "Estimating heat…";
+            heatRun = new CancellationTokenSource();
+            EstimateHeat(plate, overlay.Simulation, input, !acceleratorFailed, heatRun.Token);
+        }
+
+        private async void EstimateHeat(Plate subject, CutSimulation simulation, HeatInput input,
+            bool accelerate, CancellationToken cancellationToken)
+        {
+            HeatEstimate estimate;
+            try
+            {
+                // Finding the graphics card takes a moment the first time, so that waits here too.
+                estimate = await Task.Run(() => HeatEstimate.Run(subject, simulation,
+                    accelerator => new ThermalParameters
+                    {
+                        Material = input.Material,
+                        Thickness = input.Thickness,
+                        Units = input.Units,
+                        AbsorbedPower = input.Power,
+                        SupportBed = input.SupportBed,
+                        Accelerator = accelerator,
+                    },
+                    accelerate ? GpuHeatAccelerator.Default : null, cancellationToken), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (!cancellationToken.IsCancellationRequested && !IsDisposed)
+                    heatLabel.Text = $"Could not estimate heat: {ex.Message}";
+                return;
+            }
+
+            // A newer run, or a closed window, makes this one worthless.
+            if (cancellationToken.IsCancellationRequested || IsDisposed)
+            {
+                estimate.Dispose();
+                return;
+            }
+            heatEstimate = estimate;
+            heatInput = input;
+            ShowHeat();
+        }
+
+        private void ShowHeat()
+        {
+            var heat = heatEstimate.Heat;
+            overlay.LoadHeat(heat, heatEstimate.Scale);
             var cooling = !heat.UsesSupportBed ? "cooled by air only (no support bed)"
-                : plate.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
-            heatScaleText = $"{material.Name}, {cooling}; red is {scale:0} °C above ambient";
+                : heatInput.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
+            heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {heatEstimate.Scale:0} °C above ambient";
+            var units = heatInput.Units == Units.Millimeters ? "mm" : "in";
+            tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells, computed on "
+                + (heatEstimate.Device ?? "the processor"));
             UpdateHeatLabel(force: true);
         }
+
+        private void ReleaseHeat()
+        {
+            heatEstimate?.Dispose();
+            heatEstimate = null;
+            heatInput = null;
+        }
+
+        // The graphics card gave out during playback: estimate again on the processor.
+        private void Overlay_HeatFailed(object sender, EventArgs e) => BeginInvoke(() =>
+        {
+            if (IsDisposed)
+                return;
+            acceleratorFailed = true;
+            ReleaseHeat();
+            LoadHeat();
+        });
 
         private string heatScaleText = "";
 
@@ -414,14 +490,15 @@ namespace OpenNest.Forms
 
         private void UpdateHeatLabel(bool force = false)
         {
-            var heat = overlay.Heat;
-            if (heat == null || heatBox.SelectedIndex == 0)
+            if (overlay.Heat == null || heatBox.SelectedIndex == 0)
                 return;
             var now = Environment.TickCount64;
             if (!force && overlay.IsPlaying && now - heatLabelUpdatedAt < HeatLabelIntervalMs)
                 return;
             heatLabelUpdatedAt = now;
-            heat.AdvanceTo(overlay.Time);
+            if (!overlay.AdvanceHeat(overlay.Time))
+                return;
+            var heat = overlay.Heat;
             var values = heatBox.SelectedIndex == 2 ? heat.Peaks : heat.Temperatures;
             var hottest = PlateHeatSimulation.IndexOfMax(values);
             var hottestNow = hottest < 0 ? 0 : values[hottest];
@@ -554,6 +631,8 @@ namespace OpenNest.Forms
             SavedCutParameters.Save(GetCutParameters());
 
             overlay.Changed -= Overlay_Changed;
+            overlay.HeatFailed -= Overlay_HeatFailed;
+            heatRun?.Cancel();
             nestForm.PlateChanged -= NestForm_PlateChanged;
             nestForm.FormClosed -= NestForm_FormClosed;
             AttachPlate(null);
@@ -562,6 +641,7 @@ namespace OpenNest.Forms
                 overlay.Clear();
                 nestForm.PlateView.InspectionCloseRequested = null;
             }
+            ReleaseHeat();
 
             base.OnFormClosed(e);
 

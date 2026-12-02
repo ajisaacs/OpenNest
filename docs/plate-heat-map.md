@@ -9,25 +9,29 @@ a removed heat-aware sequencer used a cheaper estimate of the same physics ([Seq
 
 - A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
   halve, down to 1/16 in (1.5 mm), while the whole run (cells times diffusion-limited time steps)
-  stays within 60 million cell updates. Halving costs up to sixteen times
-  the work, since diffusion shortens the time step with the cell's area, so small plates and short
-  cuts get fine cells and full sheets keep 0.5 in. Any size is made coarser on sheets that would
-  need more than 400,000 cells. Each cell holds its temperature rise above ambient. Finer cells
-  hold the torch's heat in less metal, so cells along the cut read hotter; compare cut orders at
-  one cell size.
+  stays within a work budget: 800 million cell updates on the processor, about a second, which
+  gives a 5×10 ft sheet 0.25 in cells; 20 billion with an [accelerator](#graphics-card), which
+  gives it 0.125 in cells. Halving costs up to sixteen times the work, since diffusion shortens the
+  time step with the cell's area, so small plates and short cuts get finer cells and long cuts
+  coarser ones. Automatic grids have at most 700,000 cells, and any size asked for is made coarser
+  past that. Each cell holds its temperature rise above ambient. Finer cells hold the torch's heat
+  in less metal, so cells along the cut read hotter; compare cut orders at one cell size, so on one
+  kind of hardware.
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
   the torch, in proportion to the time spent there. The path is sampled four times per cell, and
   each sample is shared between the four cells whose centers surround it, by closeness, among
   those in the same piece as the cell under the torch. Scribes add nothing.
-- Conduction: explicit finite differences between the four neighbors of the same piece, with the
-  time step kept below the stability limit and at most 1 s, and no longer than the torch takes to
-  cross one cell at its fastest cutting move (but not below 5 ms for that). A step adds its heat
-  all at once, so a longer one shows stripes along a straight cut. This limit does not enter the
-  choice of cell size, so a fast feed can take a few times longer to run (about 0.3 s in the
-  worst case measured). Sheet edges are insulated. A rise
-  below 1e-30 °C is set to zero: the front of the spreading heat would otherwise pass through
-  subnormal floats, which make each step several times slower. It changes no cell above about
-  1e-18 °C.
+- Conduction: explicit finite differences between the four neighbors of the same piece. Time is
+  divided into slots as long as the stability limit allows (at most 1 s). A slot in which the torch
+  cuts is split into equal steps, so that none is longer than the torch takes to cross one cell at
+  that move's speed (half a cell where cells are under 4 mm), but not shorter than 5 ms for that.
+  A step adds its heat all at once, so a longer one shows stripes along a straight cut; rapids and
+  pierces keep the long steps (`HeatStepSchedule`). Splits come from a short list of counts, and
+  the boundaries depend on the timeline alone, so a replay takes the same steps. This limit does
+  not enter the choice of cell size, so a fast feed can take a few times longer to run. Sheet edges
+  are insulated. A rise below 1e-30 °C is set to zero: the front of the spreading heat would
+  otherwise pass through subnormal floats, which make each step several times slower. It changes
+  no cell above about 1e-18 °C.
 - Loss: convection from both faces at `SurfaceCoefficient` (W/m²·K), plus, when
   `ThermalParameters.SupportBed` is given, contact with the bed through the bottom face at
   `ContactCoefficient` (W/m²·K) times each cell's share of area over the bed. The share is the
@@ -63,19 +67,42 @@ Each step runs a vector of cells at a time, with the links between neighbors of 
 precomputed as 1 or 0 whenever the pieces change; grids of 65,536 cells or more split each
 step across processors. Neither changes a result bit.
 
-A straight run from the start (one never stopped short of a full step) keeps checkpoints of the
-temperatures, peaks and event cursors, about every 500,000 cell updates and within 32 MB, more
-widely spaced on large grids. The simulator's first run to the end, made to set the color
+A straight run from the start (one never stopped short of a scheduled step) keeps checkpoints of
+the temperatures, peaks and event cursors, about every 500,000 cell updates and within 128 MB,
+more widely spaced on large grids. The simulator's first run to the end, made to set the color
 scale, lays them down. Going back in time, or more than eight steps ahead, resumes from the
 latest checkpoint that a straight run to the target passes, so a seek steps through at most one
-checkpoint's interval (about a millisecond on a small plate) instead of the whole run, and gives
-exactly the state a straight run from the start gives. The pieces are rebuilt from the event
-cursor rather than stored. Playing forward frame by frame continues from the current state, as
-before.
+checkpoint's interval instead of the whole run, and gives exactly the state a straight run from
+the start gives. The pieces are rebuilt from the event cursor rather than stored. Playing forward
+frame by frame continues from the current state.
+
+The simulator builds and runs the model off the UI thread (`HeatEstimate`) and shows
+"Estimating heat…" meanwhile. A changed setting cancels the run in progress; a rebuilt timeline
+with the same moves and settings keeps the model it has.
+
+## Graphics card
+
+`ThermalParameters.Accelerator` runs grids of 100,000 cells or more elsewhere; smaller ones stay
+on the processor, as a card takes longer to start each step than such a step takes. `OpenNest.Gpu`
+is the one implementation: ILGPU, using CUDA on an NVIDIA card, otherwise OpenCL where ILGPU
+accepts the driver (not verified on AMD or Intel cards; Apple graphics are not supported). Without
+a usable card, or when it fails while building or playing (out of memory, driver fault), the model
+runs on the processor with the cell size that suits it.
+
+The simulation keeps the pieces, timeline and checkpoints and the card keeps the temperatures.
+Its results are not bit for bit the processor's (devices may fuse a multiply and an add): measured
+within one part in a million. The processor stays the reference. `GpuHeatAcceleratorTests`
+compares the two within a tolerance, running the card's programs on ILGPU's processor emulation
+everywhere and on a real card where there is one (skipped otherwise, as on build agents). A
+change to `DiffuseCells` or `Add` needs the same change in `OpenNest.Gpu/HeatKernels.cs`.
+
+Measured on a Ryzen 7 3700X and an RTX 4060, two 5×10 ft nests, 100 and 400 in/min: 0.125 in
+cells took 9-23 s on the processor and 0.8-1.6 s on the card with the previous step schedule,
+which took more steps than this one.
 
 ## Display
 
-The simulator colors the field against the 99.5th percentile of the whole cut's peaks: a pierce
+The tooltip on the heat label names the cell size and the hardware. The simulator colors the field against the 99.5th percentile of the whole cut's peaks: a pierce
 puts its energy into a single cell, and scaling to that cell would hide the areas where heat
 builds up. Cells whose slug fell away are transparent. Cool cells are translucent, so while the
 layer shows, every cut or cutting part is filled with one neutral gray set apart from the sheet

@@ -58,6 +58,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenNest.Avalonia", "OpenNe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenNest.Server.Worker", "OpenNest.Server.Worker\OpenNest.Server.Worker.csproj", "{DFE6F33C-4BB7-4F6A-8062-6D5521423B74}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenNest.Gpu", "OpenNest.Gpu\OpenNest.Gpu.csproj", "{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -368,6 +370,18 @@ Global
 		{DFE6F33C-4BB7-4F6A-8062-6D5521423B74}.Release|x64.Build.0 = Release|Any CPU
 		{DFE6F33C-4BB7-4F6A-8062-6D5521423B74}.Release|x86.ActiveCfg = Release|Any CPU
 		{DFE6F33C-4BB7-4F6A-8062-6D5521423B74}.Release|x86.Build.0 = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|x64.Build.0 = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Debug|x86.Build.0 = Debug|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|x64.ActiveCfg = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|x64.Build.0 = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|x86.ActiveCfg = Release|Any CPU
+		{3FCAADA5-C98D-4DEC-8C81-F0E489EA1977}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

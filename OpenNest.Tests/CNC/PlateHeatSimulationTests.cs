@@ -140,16 +140,50 @@ public class PlateHeatSimulationTests
         Assert.Equal(0.5 / 8, Automatic(plate).CellSize);
     }
 
-    [Fact]
-    public void LargePlateWithALongCutKeepsHalfInchCells()
+    // A 5x10 sheet of eight 25 in squares: about half an hour of cutting.
+    private static Plate FullSheet()
     {
         var plate = new Plate(60, 120);
         var drawing = new Drawing("part", Square(25));
         for (var x = 0; x < 2; x++)
             for (var y = 0; y < 4; y++)
                 plate.Parts.Add(new Part(drawing, new Vector(2 + x * 28, 2 + y * 28)));
+        return plate;
+    }
 
-        Assert.Equal(0.5, Automatic(plate).CellSize);
+    [Fact]
+    public void FullSheetGetsQuarterInchCells() => Assert.Equal(0.25, Automatic(FullSheet()).CellSize);
+
+    [Fact]
+    public void FullSheetWithAVeryLongCutKeepsHalfInchCells()
+    {
+        var p = new ThermalParameters { Material = ThermalMaterial.Aluminum, Thickness = 0.25, Units = Units.Inches };
+
+        Assert.Equal(0.5, PlateHeatSimulation.AutomaticCellSize(new Box(0, 0, 120, 60), 40_000, p));
+    }
+
+    // Half an inch past the budget, a run is cut into longer steps than the torch needs.
+    [Fact]
+    public void OnlyCuttingTimeTakesShortSteps()
+    {
+        var (_, simulation) = Cut(Line(20), new Vector(10, 80));
+        var cut = simulation.Steps.Where(s => s.Kind == CutSimulationStepKind.Cut).ToArray();
+        var from = cut[0].StartTime.TotalSeconds;
+        var to = cut[^1].EndTime.TotalSeconds;
+        // 100 in/min crosses 0.25 in cells in 0.15 s.
+        var schedule = new HeatStepSchedule(simulation, 0.6, 0.25, 1, 0.005);
+
+        var time = 0.0;
+        while (time < simulation.TotalTime.TotalSeconds)
+        {
+            var (next, split) = schedule.Next(time);
+            Assert.True(next > time);
+            if (time >= from && next <= to)
+                Assert.True(next - time <= 0.15 + 1e-9, $"{next - time} s step while cutting");
+            if (next <= from - 0.6 || time >= to + 0.6)
+                Assert.Equal(1, split);
+            time = next;
+        }
     }
 
     [Fact]
@@ -173,10 +207,13 @@ public class PlateHeatSimulationTests
 
     // Feeds that cross a whole and a fractional number of cells per diffusion-limited step.
     [Theory]
-    [InlineData(47)]
-    [InlineData(97)]
-    [InlineData(283)]
-    public void AStraightCutPeaksEvenlyAlongItsLength(double feedrate)
+    [InlineData(47, 0.25)]
+    [InlineData(97, 0.25)]
+    [InlineData(283, 0.25)]
+    [InlineData(47, 0.125)]
+    [InlineData(97, 0.125)]
+    [InlineData(283, 0.125)]
+    public void AStraightCutPeaksEvenlyAlongItsLength(double feedrate, double cell)
     {
         var plate = new Plate(48, 96);
         plate.Parts.Add(new Part(new Drawing("part", Line(23.7)), new Vector(10.03, 10.31)));
@@ -191,14 +228,14 @@ public class PlateHeatSimulationTests
             Material = ThermalMaterial.MildSteel,
             Thickness = 0.135,
             Units = Units.Inches,
-            CellSize = 0.25,
+            CellSize = cell,
         });
 
         heat.RunToEnd(TimeSpan.FromSeconds(10));
 
         // The middle of the cut, clear of the warm-up and the end.
         var peaks = new List<float>();
-        for (var x = 18.125; x < 28; x += 0.25)
+        for (var x = 18 + cell / 2; x < 28; x += cell)
             peaks.Add(heat.Peaks[heat.CellAt(new Vector(x, 10.31))]);
         var ripple = (peaks.Max() - peaks.Min()) / peaks.Average();
         Assert.True(ripple < 0.1, $"peaks vary {ripple:P0} along the cut");

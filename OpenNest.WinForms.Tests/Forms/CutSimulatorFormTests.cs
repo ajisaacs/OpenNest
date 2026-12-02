@@ -102,6 +102,44 @@ public class CutSimulatorFormTests
         }
     });
 
+    [Fact]
+    public void TheHeatLayerAppearsOnceItsBackgroundRunFinishes() => RunSta(() =>
+    {
+        using var editor = Editor();
+        editor.Nest.Thickness = 0.135;
+        editor.Show();
+        editor.PlateManager.LoadAt(0);
+        editor.SimulateCutting();
+        var simulator = (CutSimulatorForm)typeof(EditNestForm)
+            .GetField("cutSimulatorForm", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(editor)!;
+        try
+        {
+            Field<ComboBox>(simulator, "heatBox").SelectedIndex = 1;
+            var overlay = editor.PlateView.CutSimulation;
+            var label = Field<Label>(simulator, "heatLabel");
+            var wait = System.Diagnostics.Stopwatch.StartNew();
+            while (overlay.Heat == null && wait.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
+            Assert.NotNull(overlay.Heat);
+            Assert.StartsWith("Hottest", label.Text);
+
+            // A rebuilt timeline with the same moves shows the same model at once.
+            var shown = overlay.Heat;
+            typeof(CutSimulatorForm).GetMethod("Rebuild", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(simulator, null);
+            Assert.Same(shown, overlay.Heat);
+        }
+        finally
+        {
+            simulator.Close();
+        }
+    });
+
     // Everything needed to tell which column grew, and whether the measurement or the layout moved.
     private static string DescribeLayout(TabControl tabs, TabPage page)
     {

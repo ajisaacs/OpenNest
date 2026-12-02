@@ -124,6 +124,35 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// <summary>The heat model shown under the trail, run along with the playhead; null for none.</summary>
     public PlateHeatSimulation Heat => heat;
 
+    /// <summary>
+    /// Raised when the heat model could not run on (its graphics card failed); it is no longer
+    /// shown.
+    /// </summary>
+    public event EventHandler HeatFailed;
+
+    /// <summary>
+    /// Brings the heat model to <paramref name="time"/>, with its values ready to read. False
+    /// when there is none or it failed.
+    /// </summary>
+    public bool AdvanceHeat(TimeSpan time)
+    {
+        if (heat == null)
+            return false;
+        try
+        {
+            heat.AdvanceTo(time);
+            // Reading fetches them from an accelerator, so that fails here too, if it will.
+            _ = heat.Temperatures;
+            return true;
+        }
+        catch (Exception) when (heat.IsAccelerated)
+        {
+            heat = null;
+            HeatFailed?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
+    }
+
     public HeatView HeatMode
     {
         get => heatMode;
@@ -293,17 +322,17 @@ internal sealed class CutSimulationOverlay : IDisposable
     // One image pixel per model cell, stretched over the plate with smoothing.
     private void DrawHeat(Graphics graphics, TimeSpan time)
     {
-        if (heat == null || heatMode == HeatView.Off)
+        if (heat == null || heatMode == HeatView.Off || !AdvanceHeat(time))
             return;
 
-        heat.AdvanceTo(time);
         var values = heatMode == HeatView.Peak ? heat.Peaks : heat.Temperatures;
         var columns = heat.Columns;
         var rows = heat.Rows;
+        // Premultiplied pixels draw several times faster, which a fine grid needs.
         if (heatImage == null || heatImage.Width != columns || heatImage.Height != rows)
         {
             heatImage?.Dispose();
-            heatImage = new Bitmap(columns, rows, PixelFormat.Format32bppArgb);
+            heatImage = new Bitmap(columns, rows, PixelFormat.Format32bppPArgb);
         }
 
         var pixels = new int[columns * rows];
@@ -314,10 +343,10 @@ internal sealed class CutSimulationOverlay : IDisposable
             for (var column = 0; column < columns; column++)
             {
                 var cell = row * columns + column;
-                pixels[line + column] = heat.IsRemoved(cell) ? 0 : HeatColor(values[cell] / heatScale);
+                pixels[line + column] = heat.IsRemoved(cell) ? 0 : PremultipliedHeatColor(values[cell] / heatScale);
             }
         }
-        var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
         try
         {
             System.Runtime.InteropServices.Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
@@ -431,6 +460,27 @@ internal sealed class CutSimulationOverlay : IDisposable
         (0.8f, Color.FromArgb(255, 110, 0)),
         (1f, Color.FromArgb(220, 0, 0)),
     };
+
+    // HeatColor premultiplied, in steps too fine to see: working it out per cell is too slow
+    // for a fine grid redrawn every frame.
+    private const int HeatShades = 1024;
+
+    private static readonly int[] Shades = BuildShades();
+
+    private static int PremultipliedHeatColor(float fraction) =>
+        fraction > 0 ? Shades[(int)(System.Math.Min(1f, fraction) * (HeatShades - 1))] : 0;
+
+    private static int[] BuildShades()
+    {
+        var shades = new int[HeatShades];
+        for (var i = 0; i < HeatShades; i++)
+        {
+            var color = Color.FromArgb(HeatColor((float)i / (HeatShades - 1)));
+            shades[i] = Color.FromArgb(color.A, color.R * color.A / 255, color.G * color.A / 255,
+                color.B * color.A / 255).ToArgb();
+        }
+        return shades;
+    }
 
     // Cool cells fade out so the plate shows through; hotter ones turn opaque and red.
     internal static int HeatColor(float fraction)
