@@ -691,6 +691,8 @@ internal static class JointCuttingPlanSearch
         // nearest of the host's own contours instead.
         private Vector Facing(FixedProgramPlacement source, FixedProgramPlacement next)
         {
+            if (next.IsCutOff && !source.IsCutOff)
+                return CutOffArrival(source, next);
             if (source.IsCutOff || next.IsCutOff
                 || !snapshot.Dependencies.PrerequisitesOf(next.SourceOrdinal).Contains(source.SourceOrdinal))
                 return Center(next);
@@ -701,6 +703,20 @@ internal static class JointCuttingPlanSearch
             var from = Center(source);
             return contours.Length == 0 ? Center(next)
                 : contours.Select(c => c.ClosestPointTo(from)).MinBy(point => point.DistanceTo(from));
+        }
+
+        // A cut-off is entered at its start. A head-locked far-edge segment may be cut from either
+        // end and the search tries the nearer first, so the part before it faces that end: facing
+        // the origin-side start from beside the far edge leaves the part on the wrong side, and
+        // the rapid back to the far edge then runs over the part just cut.
+        private static Vector CutOffArrival(FixedProgramPlacement source, FixedProgramPlacement cutOff)
+        {
+            var start = Center(cutOff);
+            if (cutOff.Reversed is not { } reversed)
+                return start;
+            var from = Center(source);
+            var reversedStart = Center(reversed);
+            return reversedStart.DistanceTo(from) < start.DistanceTo(from) ? reversedStart : start;
         }
 
         /// <summary>
