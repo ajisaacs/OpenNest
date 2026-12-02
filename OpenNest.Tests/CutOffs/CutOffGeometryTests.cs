@@ -290,6 +290,64 @@ public class CutOffGeometryTests
         Assert.Equal(6, cutoff.Drawing.Program.Codes.Count);
     }
 
+    // A 4 x 5 outline left open by a 0.06 tab, its bottom a shallow arc (radius about 15)
+    // bowing up into the part, like a lifting lug with a tab in its perimeter.
+    private static Program MakeTabbedShallowArcPart()
+    {
+        var pgm = new Program();
+        pgm.Codes.Add(new RapidMove(new Vector(4, 0.06)));
+        pgm.Codes.Add(new LinearMove(new Vector(4, 5)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 5)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 0)));
+        pgm.Codes.Add(new ArcMove(new Vector(4, 0), new Vector(2, -15), RotationType.CW));
+        return pgm;
+    }
+
+    [Fact]
+    public void OpenOutline_HullStaysWithinTheShallowArc()
+    {
+        var part = new Part(new Drawing("lug", MakeTabbedShallowArcPart()));
+
+        var hull = Plate.BuildPartPerimeter(part);
+
+        // An arc's hull reaches only as far as the arc does, not its whole circle's quadrants.
+        Assert.IsType<Polygon>(hull);
+        Assert.Equal(0, hull.BoundingBox.Left, 3);
+        Assert.Equal(4, hull.BoundingBox.Right, 3);
+        Assert.Equal(0, hull.BoundingBox.Bottom, 3);
+        Assert.Equal(5, hull.BoundingBox.Top, 3);
+    }
+
+    [Fact]
+    public void OpenOutline_CircumscribesItsArcs()
+    {
+        // An open half circle bulging past its endpoints: the hull holds the whole arc.
+        var pgm = new Program();
+        pgm.Codes.Add(new RapidMove(new Vector(0, 0)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, -1)));
+        pgm.Codes.Add(new ArcMove(new Vector(0, 1), new Vector(0, 0)));
+        var part = new Part(new Drawing("d", pgm));
+
+        var hull = Plate.BuildPartPerimeter(part);
+
+        Assert.True(hull.BoundingBox.Right >= 1 - OpenNest.Math.Tolerance.Epsilon);
+        Assert.True(hull.BoundingBox.Right < 1.01);
+    }
+
+    [Fact]
+    public void Regenerate_BesideOpenShallowArcPart_CutsFullLength()
+    {
+        var plate = new Plate(100, 100);
+        plate.Parts.Add(new Part(new Drawing("lug", MakeTabbedShallowArcPart())));
+        var cutoff = new CutOff(new Vector(5, 0), CutOffAxis.Vertical);
+        plate.CutOffs.Add(cutoff);
+
+        plate.RegenerateCutOffs(new CutOffSettings { PartClearance = 0.02 });
+
+        var segment = Assert.Single(plate.Parts, p => p.BaseDrawing.IsCutOff);
+        Assert.Equal((0.0, 100.0), CutOffSegments.Extent(segment, vertical: true));
+    }
+
     [Fact]
     public void CollectPoints_LinesAndArcs_ReturnsAllPoints()
     {

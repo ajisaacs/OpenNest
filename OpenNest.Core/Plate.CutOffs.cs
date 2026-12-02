@@ -266,7 +266,7 @@ namespace OpenNest
                     return perimeter;
                 }
 
-                var points = outline.CollectPoints();
+                var points = HullPoints(outline);
                 if (points.Count < 3)
                     return null;
 
@@ -278,6 +278,43 @@ namespace OpenNest
             {
                 return null;
             }
+        }
+
+        // How far an open outline's hull may stand off its arcs.
+        private const double HullArcTolerance = 0.001;
+
+        /// <summary>
+        /// Points whose convex hull holds every entity and stays within
+        /// <see cref="HullArcTolerance"/> of its arcs. <c>CollectPoints</c> adds each arc's
+        /// whole-circle quadrant points, which a shallow arc never reaches: a radius-15 arc
+        /// on a 4-wide part would stretch the hull 15 past the part and trim every cut-off
+        /// beside it. Each arc gives its points on the arc and the circumscribed ones just
+        /// outside, so every piece between them lies inside the hull.
+        /// </summary>
+        private static List<Vector> HullPoints(IEnumerable<Entity> entities)
+        {
+            var points = new List<Vector>();
+            foreach (var entity in entities)
+            {
+                switch (entity)
+                {
+                    case Arc arc:
+                        var segments = arc.SegmentsForTolerance(HullArcTolerance);
+                        points.AddRange(arc.ToPoints(segments));
+                        points.AddRange(arc.ToPoints(segments, circumscribe: true));
+                        break;
+                    case Circle circle:
+                        points.AddRange(circle.ToPoints(circle.SegmentsForTolerance(HullArcTolerance), circumscribe: true));
+                        break;
+                    case Shape shape:
+                        points.AddRange(HullPoints(shape.Entities));
+                        break;
+                    default:
+                        points.AddRange(new[] { entity }.CollectPoints());
+                        break;
+                }
+            }
+            return points;
         }
     }
 }
