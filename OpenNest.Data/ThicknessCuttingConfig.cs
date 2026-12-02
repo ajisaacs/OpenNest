@@ -53,6 +53,13 @@ public class ThicknessCuttingConfig
         : EtchPartLabels ? PartLabelMode.PartNumberAndBendGroups
         : PartLabelMode.Off;
 
+    /// <summary>
+    /// Travel seconds Plan Cutting may spend to cut a part one degree cooler (docs/plate-heat-map.md);
+    /// 0 orders by travel alone. Written only when set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double HeatWeight { get; set; }
+
     public double PierceClearance { get; set; } = 0.0625;
 
     /// <summary>The pierce zone's diameter; 0 turns it off.</summary>

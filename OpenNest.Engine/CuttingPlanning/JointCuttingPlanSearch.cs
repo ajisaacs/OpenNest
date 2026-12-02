@@ -315,6 +315,52 @@ internal static class JointCuttingPlanSearch
     // shorter. The parts before a sheet separator then finish beside the end it can be cut from,
     // rather than beside its origin-side start when that start lies beyond parts already cut.
     private static int[] Tour(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
+        CuttingNestedOrder.Context nesting) =>
+        Heated(snapshot, parts, start, nesting, TravelTour(snapshot, parts, start, nesting));
+
+    // With a heat weight, the order may instead move between blocks of parts (CuttingHeatOrder)
+    // when that spreads the heat for less than the weight is worth; the parts it jumps to across
+    // cut parts are reached with the head raised. Parts nested in other parts keep the travel
+    // tour, which keeps each host's group together.
+    private static int[] Heated(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
+        CuttingNestedOrder.Context nesting, int[] order)
+    {
+        if (snapshot.Heat == null || parts.Any(part => nesting.Inside[part].Count != 0))
+            return order;
+        var items = snapshot.HeatItems ??= snapshot.Placements.Select((placement, part) =>
+            HeatItem(placement, nesting.Centers[part], (nesting.Exits ?? nesting.Centers)[part])).ToArray();
+        var (heated, jumps) = CuttingHeatOrder.Plan(order, parts, start, items, nesting.Prerequisites, snapshot.Heat,
+            (block, from, toward) => CuttingPartOrder.Plan(block, nesting.Centers, from, nesting.Prerequisites,
+                nesting.Token, toward, nesting.Exits, nesting.Visits), nesting.Token);
+        // A replan keeps the jumps of the parts already cut and decides those of the rest anew.
+        snapshot.HeatJumps.ExceptWith(parts);
+        snapshot.HeatJumps.UnionWith(jumps);
+        return heated;
+    }
+
+    // A part's cut extent, cut length and pierces as its program stands, for the heat estimate.
+    private static CuttingHeatItem HeatItem(FixedProgramPlacement placement, Vector arrival, Vector exit)
+    {
+        var length = 0.0;
+        var pierces = 0;
+        var torchOn = false;
+        foreach (var motion in placement.Execution.Motions)
+        {
+            var cuts = !motion.Rapid && motion.Layer is LayerType.Cut or LayerType.Display or LayerType.Leadin
+                or LayerType.Leadout or LayerType.Break;
+            if (cuts)
+            {
+                length += motion.Length;
+                if (!torchOn)
+                    pierces++;
+            }
+            torchOn = cuts;
+        }
+        var extent = CutExtent(placement) ?? new Box(arrival.X, arrival.Y, 0, 0);
+        return new(arrival, exit, extent, length, pierces, placement.Prepared != null && !placement.IsCutOff);
+    }
+
+    private static int[] TravelTour(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
         CuttingNestedOrder.Context nesting)
     {
         var order = CuttingNestedOrder.Plan(parts, start, nesting);
@@ -598,7 +644,7 @@ internal static class JointCuttingPlanSearch
         internal Attempt Follow(int[] sequence, int? stall, Node resume, bool preferredOnly = false, bool contourRecovery = false,
             HashSet<int>[] prerequisites = null, int? expansionLimit = null)
         {
-            var root = resume ?? new Node([], snapshot.StartPoint, snapshot.NewReleasedState(), null, null);
+            var root = resume ?? new Node([], snapshot.StartPoint, snapshot.NewReleasedState(planning: true), null, null);
             var attempt = new Attempt(sequence);
             var progressExpansions = Expansions;
             var stack = new Stack<Frame>();
@@ -1715,7 +1761,7 @@ internal static class JointCuttingPlanSearch
         internal IReadOnlyList<FixedProgramPlacement> FollowSegments(IReadOnlyList<FixedProgramPlacement> order)
         {
             var followed = order.ToArray();
-            var checker = snapshot.NewReleasedState();
+            var checker = snapshot.NewReleasedState(planning: true);
             var position = snapshot.StartPoint;
             try
             {

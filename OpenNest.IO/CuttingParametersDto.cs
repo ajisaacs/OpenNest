@@ -43,6 +43,9 @@ public class CuttingParametersDto
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public PartLabelMode LabelMode { get; set; }
+    // Written only when set, so files and settings saved without it are unchanged.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double HeatWeight { get; set; }
     // Read only: the old on/off part label option, which meant the number with its bend groups.
     // Never written; files saved with it load as PartNumberAndBendGroups.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]

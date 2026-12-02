@@ -5,6 +5,7 @@ using System.Threading;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Diagnostics;
 using OpenNest.Geometry;
@@ -248,6 +249,7 @@ public static class CuttingPlanService
                 SupportTabsSkipped = SupportTabSettings.SkipsForNoRange(request.ConfirmedParameters, request.SupportBed),
                 CommonLineMembers = commonLines?.MemberNumbers(request.Parts) ?? new HashSet<int>(),
                 CommonLineOrder = commonLineOrder.ToHashSet(),
+                Heat = Heat(request),
             };
         }
         catch (OperationCanceledException)
@@ -452,7 +454,16 @@ public static class CuttingPlanService
                 // Capture warnings (drawing pins that could not be honored) stay visible on a refusal.
                 if (joint.Status != CuttingPlanStatus.Ready)
                     return new(joint.Status, findings: snapshot.Findings.Concat(joint.Findings), expansions: joint.Expansions);
-                return ReplayPrograms(snapshot, joint.Order, joint.Expansions, token);
+                var order = joint.Order;
+                try
+                {
+                    order = RaisedRapids.MarkHeatJumps(snapshot, order, token);
+                }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+                {
+                    // A route that cannot be read for marking keeps its crossings, and replay refuses them.
+                }
+                return ReplayPrograms(snapshot, order, joint.Expansions, token);
             }
             var search = FixedProgramSearch.Run(snapshot, token);
             if (search.Status != CuttingPlanStatus.Ready)
@@ -577,6 +588,7 @@ public static class CuttingPlanService
         // Rapids that raise the head over cut parts are listed, never refused.
         var raises = new List<CuttingPlanFinding>();
         var raisedRapids = 0;
+        var heatRaises = 0;
         var materialOwners = snapshot.Placements.Where(p => !p.IsCutOff).ToArray();
         var materials = new LeadMaterialSet(materialOwners.Select(p => p.Material));
         foreach (var proposal in order)
@@ -615,8 +627,17 @@ public static class CuttingPlanService
             var isFixed = proposal.FixedMotions(execution);
             var (strict, fixedFindings, raised, tabLeadOuts) = checker.Check(execution, position,
                 source.SourceOrdinal + 1, source.IsCutOff, isFixed, token, snapshot.WarnsTabLeadOuts(source));
-            raises.AddRange(RaisedRapids.Notes(snapshot, source, raised));
-            raisedRapids += RaisedRapids.Count(raised);
+            // A rapid the heat-aware order raised to jump to this part is designed, not a last resort.
+            if (!safestRoute && snapshot.HeatJumps.Contains(source.SourceOrdinal))
+            {
+                raises.AddRange(RaisedRapids.HeatNotes(snapshot, source, raised));
+                heatRaises += RaisedRapids.Count(raised);
+            }
+            else
+            {
+                raises.AddRange(RaisedRapids.Notes(snapshot, source, raised));
+                raisedRapids += RaisedRapids.Count(raised);
+            }
             findings.AddRange(JointCuttingPlanSearch.Map(snapshot, strict));
             warnings.AddRange(fixedFindings.Select(f => FixedLeadWarnings.FromChecker(snapshot, source, f)));
             // A configured lead-out that cuts its tab free is kept and reported, never refused.
@@ -666,10 +687,10 @@ public static class CuttingPlanService
         if (warnings.Count != 0)
             return new(CuttingPlanStatus.BestEffort, order, warnings.Concat(notes).Distinct(), expansions,
                 distance, independentlyReplayed: true)
-            { HeadRaises = raisedRapids };
+            { HeadRaises = raisedRapids, HeatRaises = heatRaises };
         return new(CuttingPlanStatus.Ready, order, notes, expansions: expansions,
             rapidDistance: distance, independentlyReplayed: true)
-        { HeadRaises = raisedRapids };
+        { HeadRaises = raisedRapids, HeatRaises = heatRaises };
     }
 
     private static CuttingPlanFinding DependencyFinding(CuttingPlanSnapshot snapshot,
@@ -692,4 +713,21 @@ public static class CuttingPlanService
 
     private static bool SameBits(double source, double proposed) =>
         BitConverter.DoubleToInt64Bits(source) == BitConverter.DoubleToInt64Bits(proposed);
+    // The heat a heat-aware part order weighs, from the confirmed parameters' weight, material and
+    // thickness and the request's feeds; null when the weight is zero or nothing to estimate with.
+    private static CuttingHeat Heat(CuttingPlanRequest request)
+    {
+        var parameters = request.ConfirmedParameters;
+        if (parameters == null || !(parameters.HeatWeight > 0))
+            return null;
+        var times = request.CutTimes ?? CutParameters.Default;
+        var thermal = ThermalParameters.For(parameters.MaterialName, parameters.Grade, parameters.Thickness, request.Units);
+        return CuttingHeat.For(parameters.HeatWeight, thermal, new CutParameters
+        {
+            Feedrate = times.Feedrate,
+            RapidTravelRate = times.RapidTravelRate,
+            PierceTime = times.PierceTime,
+            Units = request.Units,
+        });
+    }
 }

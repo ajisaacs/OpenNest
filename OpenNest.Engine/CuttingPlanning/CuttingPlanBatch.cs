@@ -84,15 +84,17 @@ public sealed class CuttingPlanBatch
     /// worker never reads it.
     /// </param>
     /// <param name="units">The nest's units, which size etched bend letters (docs/label-box.md).</param>
+    /// <param name="cutTimes">The feeds and pierce time a heat-aware part order times the cut with
+    /// (<see cref="CuttingPlanRequest.CutTimes"/>); null takes <see cref="CutParameters.Default"/>.</param>
     public static CuttingPlanBatch Capture(IReadOnlyList<Plate> plates, CuttingParameters confirmedParameters,
         bool preservePartOrder, IReadOnlyList<int> plateNumbers = null, CancellationToken token = default,
-        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches) =>
-        Capture(plates, confirmedParameters, preservePartOrder, plateNumbers, null, token, budgetMultiplier, units);
+        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null) =>
+        Capture(plates, confirmedParameters, preservePartOrder, plateNumbers, null, token, budgetMultiplier, units, cutTimes);
 
     /// <param name="reorderBudget">Overrides the new-order budget (tests); null gives <see cref="PlateBudget"/>.</param>
     internal static CuttingPlanBatch Capture(IReadOnlyList<Plate> plates, CuttingParameters confirmedParameters,
         bool preservePartOrder, IReadOnlyList<int> plateNumbers, int? reorderBudget, CancellationToken token,
-        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches)
+        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null)
     {
         ArgumentNullException.ThrowIfNull(plates);
         ArgumentNullException.ThrowIfNull(confirmedParameters);
@@ -126,7 +128,7 @@ public sealed class CuttingPlanBatch
             // over the same owned geometry, programs and freshness record.
             var captured = CuttingPlanService.Capture(CuttingPlanRequest.ForPlate(plate,
                 expansionBudget: budget, confirmedParameters: confirmedParameters,
-                preservePartOrder: preservePartOrder, units: units), token);
+                preservePartOrder: preservePartOrder, units: units, cutTimes: cutTimes), token);
             var keepOrder = preservePartOrder ? captured : captured.WithPreservedOrder();
             var reorder = preservePartOrder ? null
                 : reorderBudget is { } reorderLimit ? captured.WithSearchLimits(reorderLimit, captured.MaxEntries) : captured;
@@ -560,7 +562,10 @@ public sealed class CuttingPlanProposal
                     : $" {Count(plate.ReversedCutOffCount, "cutoff segment")} at the far edge change direction.")
                 + (result.HeadRaises == 0 ? ""
                     : $" No route found keeps the head down over every cut part, so {Count(result.HeadRaises, "rapid")} "
-                        + $"{(result.HeadRaises == 1 ? "raises" : "raise")} the head; each is listed below.");
+                        + $"{(result.HeadRaises == 1 ? "raises" : "raise")} the head; each is listed below.")
+                + (result.HeatRaises == 0 ? ""
+                    : $" To spread the heat, {Count(result.HeatRaises, "rapid")} {(result.HeatRaises == 1 ? "raises" : "raise")} "
+                        + "the head to jump to a cooler area; each is listed below.");
             // A ready plan's findings are advisory notes (head raises, support tabs that may not hold a part level).
             foreach (var line in Limit(result.Findings.Select(DescribeFinding)))
                 yield return line;

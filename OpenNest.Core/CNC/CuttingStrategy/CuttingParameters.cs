@@ -117,5 +117,12 @@ namespace OpenNest.CNC.CuttingStrategy
         /// default; a drawing with no label box gets no number, and common-line members get nothing.
         /// </summary>
         public PartLabelMode LabelMode { get; set; }
+
+        /// <summary>
+        /// Seconds of travel Plan Cutting's part order may spend to cut a part one degree Celsius
+        /// cooler, by an estimate of the heat the parts cut before it left (see
+        /// docs/plate-heat-map.md#sequencing). Zero, the default, orders by travel alone.
+        /// </summary>
+        public double HeatWeight { get; set; }
     }
 }

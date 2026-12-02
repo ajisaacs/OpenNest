@@ -140,6 +140,7 @@ public static class MachineCuttingDefaults
             TabSizeMaxWidth = parameters.TabSizeMaxWidth * scale,
             SliceTippingSlugs = parameters.SliceTippingSlugs,
             LabelMode = parameters.LabelMode,
+            HeatWeight = parameters.HeatWeight,
             PierceClearance = parameters.PierceClearance * scale,
             PierceDiameter = parameters.PierceDiameter * scale,
             Unknown = previous?.Unknown,
@@ -158,6 +159,7 @@ public static class MachineCuttingDefaults
         parameters.TabSizeMaxWidth = cutting.TabSizeMaxWidth * scale;
         parameters.SliceTippingSlugs = cutting.SliceTippingSlugs;
         parameters.LabelMode = cutting.ResolvedLabelMode;
+        parameters.HeatWeight = double.IsFinite(cutting.HeatWeight) && cutting.HeatWeight > 0 ? cutting.HeatWeight : 0;
         parameters.PierceClearance = cutting.PierceClearance * scale;
         parameters.PierceDiameter = cutting.PierceDiameter * scale;
     }

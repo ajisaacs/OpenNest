@@ -39,6 +39,7 @@ namespace OpenNest.Controls
         private readonly ComboBox cboLabelMode;
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
+        private readonly NumericUpDown nudHeatWeight;
 
         private CuttingParameters loaded;
 
@@ -319,6 +320,20 @@ namespace OpenNest.Controls
             nudPierceClearance.ValueChanged += (s, e) => OnParametersChanged();
             nudPierceDiameter.ValueChanged += (s, e) => OnParametersChanged();
 
+            // Heat: the part order spreads the cut's heat; see docs/plate-heat-map.md.
+            AddSection("Heat");
+
+            var heatGrid = ControlFactory.SettingsGrid(0);
+            nudHeatWeight = CreateNumeric(0, 0.01);
+            nudHeatWeight.Maximum = 100;
+            AddRow(heatGrid, "Spread heat (s per °C):", nudHeatWeight, 0, "0 = off");
+            toolTip.SetToolTip(nudHeatWeight,
+                "Plan Cutting cuts the parts in blocks and moves to a cooler block when the heat estimated where "
+                + "the next part is cut, times this many seconds per degree, outweighs the extra travel. A move "
+                + "across parts already cut raises the head. 0 orders the parts by travel alone.");
+            column.Controls.Add(heatGrid);
+            nudHeatWeight.ValueChanged += (s, e) => OnParametersChanged();
+
             Controls.Add(layout);
 
             // Sized for the type with the most fields, so picking one never moves the sections below;
@@ -391,6 +406,7 @@ namespace OpenNest.Controls
             parameters.TabSizeMaxWidth = (double)nudTabSizeMax.Value;
             parameters.SliceTippingSlugs = chkSliceSlugs.Checked;
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
+            parameters.HeatWeight = (double)nudHeatWeight.Value;
             return parameters;
         }
 
@@ -420,6 +436,7 @@ namespace OpenNest.Controls
             cboLabelMode.SelectedIndex = System.Enum.IsDefined(p.LabelMode) ? (int)p.LabelMode : (int)PartLabelMode.Off;
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
+            nudHeatWeight.Value = Clamp(nudHeatWeight, p.HeatWeight);
             chkRoundLeadInAngles.Checked = p.RoundLeadInAngles;
             nudLeadInAngleIncrement.Value = Clamp(nudLeadInAngleIncrement, p.LeadInAngleIncrement);
             nudLeadInAngleIncrement.Enabled = p.RoundLeadInAngles;

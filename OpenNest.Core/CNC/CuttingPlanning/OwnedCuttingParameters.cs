@@ -38,7 +38,8 @@ internal static class OwnedCuttingParameters
             TabSizeMinWidth = Dimension(source.TabSizeMinWidth),
             TabSizeMaxWidth = Dimension(source.TabSizeMaxWidth),
             SliceTippingSlugs = source.SliceTippingSlugs,
-            LabelMode = source.LabelMode
+            LabelMode = source.LabelMode,
+            HeatWeight = Dimension(source.HeatWeight)
         };
     }
 

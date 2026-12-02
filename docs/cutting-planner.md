@@ -260,7 +260,7 @@ wider than that, no two parts in one cell, at least a quarter of the cells fille
 as interleaved rows fill half), is toured as a serpentine: line by line, alternating
 direction, along whichever axis and from whichever corner gives the shortest route
 from the start point. Its 2-opt and Or-opt passes would grow with the square of the
-part count. Replans after a learned rule use the plain tour. If a part on that order cannot be
+part count. Replans after a learned rule use the plain tour (or its heat blocks, below). If a part on that order cannot be
 reached without crossing parts already cut, the search learns "cut this part
 before those", backs up to just before the earliest of them and re-plans the rest
 from the tool position there; parts cut before that point are kept. The last of them was
@@ -913,6 +913,32 @@ overlap check may likewise be accepted with warnings. `CanApply` and parameterle
 explicit review path. `CuttingPlanService.Apply` still rejects best-effort results directly.
 Acceptance never skips the separate pre-post checks or grants posting consent.
 
+### Heat blocks
+
+With `CuttingParameters.HeatWeight` above 0 (seconds of travel per °C, off by default; saved per
+material and thickness, see [machine cutting defaults](machine-cutting-defaults.md)), `Tour` may
+replace the plain tour of a plate without nested parts by an order that spreads the cut's heat
+(`CuttingHeatOrder`). Large grids keep their serpentine. Candidates are the plain tour, two
+cutting fronts (the plate split where half the cut length lies on each side, along its long and
+its short axis, each half toured toward the split) and blocks on 2x2, 3x3, 4x4 and 6x6 grids,
+each block toured with the plain tour from its corner nearest the start. Blocks are interleaved
+greedily: each step takes the ready block head with the least cost, the current block first on
+ties. A move to another block whose straight rapid crosses the box of a part already cut is a
+heat jump. Each order is scored as travel seconds, plus 2 s per jump, plus the weight times the
+temperature estimated at each part when the tool reaches it, and the cheapest wins; ties keep the
+plain tour. The estimate is the removed sequencer's
+([plate heat map](plate-heat-map.md#sequencing)): a Gaussian per finished part, spreading and
+fading with time, fed by the Cut Simulator's feeds and pierce (`CuttingPlanRequest.CutTimes`,
+`CutParameters.Default` when not given).
+
+The arrival rapid of a part the order reaches by a heat jump is raised in the strict search
+(`ReleasedContourState.RaisesArrival`), so its crossings are not findings, and marked `HEAD RAISE`
+before replay (`RaisedRapids.MarkHeatJumps`). Such a jump is designed: it is counted in
+`CuttingPlanResult.HeatRaises`, not `HeadRaises`, and each is listed as a note. A part with a
+locked program or a cut-off cannot carry the mark, so a move to one that crosses cut parts costs so
+much it is taken only when nothing else is ready, and then is checked head-down as before. With the
+weight at 0 nothing here runs, and plans are byte-identical to the plain tour's.
+
 ### Safest-route fallback when the search runs out
 
 Planning ranks routes safest first, then fastest. The strict search only accepts a route that
@@ -942,8 +968,9 @@ before the rapid in the part's program, which saves with the nest. A sub-program
 so it is never marked: when the rapid arrives at a hole sub-program (a round hole is cut as one),
 the comment goes directly before the part's own call, and the call's arrival rapid is the raised
 one (`ExecutionMotion.CallCode` names the call a sub-program's motions run in). Apart from the
-slug exits below, this is the only place a raise is added, so a plate the strict search can plan
-never gets one: it is the last resort for a route no search kept head-down, not a shortcut.
+slug exits below and the heat jumps of an opt-in heat weight ([Heat blocks](#heat-blocks)), this is
+the only place a raise is added, so a plate the strict search can plan never gets one: it is the
+last resort for a route no search kept head-down, not a shortcut.
 
 A cutout's lead-out ends in its slug, which is cut free and may drop or tip, so the rapid after
 it always leaves over the cutout just cut. Emission therefore marks that rapid to raise the head
