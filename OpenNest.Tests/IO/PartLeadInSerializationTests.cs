@@ -214,8 +214,6 @@ public class PartLeadInSerializationTests
         var first = nest.Plates[0];
         first.CuttingParameters = Parameters();
         first.CuttingParameters.MachineName = "Saved machine";
-        first.CuttingParameters.Assignment.Preference = "TAIL";
-        first.CuttingParameters.Sequencing.SmallCutoutWidth = 2.75;
         first.CuttingParameters.TabConfig = new BreakerTab
         {
             Size = 0.3,
@@ -234,8 +232,6 @@ public class PartLeadInSerializationTests
         var parameters = loaded.Plates[0].CuttingParameters;
         Assert.NotNull(parameters);
         Assert.Equal("Saved machine", parameters.MachineName);
-        Assert.Equal("TAIL", parameters.Assignment.Preference);
-        Assert.Equal(2.75, parameters.Sequencing.SmallCutoutWidth);
         Assert.Equal(0.5, Assert.IsType<LineLeadIn>(parameters.ExternalLeadIn).Length);
         Assert.Equal(0.25, Assert.IsType<LineLeadOut>(parameters.ExternalLeadOut).Length);
         var tab = Assert.IsType<BreakerTab>(parameters.TabConfig);

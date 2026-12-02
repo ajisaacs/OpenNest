@@ -57,8 +57,6 @@ public class CuttingParametersDto
         LabelMode != PartLabelMode.Off && System.Enum.IsDefined(LabelMode) ? LabelMode
         : EtchPartLabels ? PartLabelMode.PartNumberAndBendGroups
         : PartLabelMode.Off;
-    public SequenceDto Sequencing { get; set; } = new();
-    public AssignmentDto Assignment { get; set; } = new();
 
     public class LeadInDto
     {
@@ -100,26 +98,5 @@ public class CuttingParametersDto
         public double BreakerDepth { get; set; }
         public double BreakerLeadInLength { get; set; }
         public double BreakerAngle { get; set; }
-    }
-
-    public class SequenceDto
-    {
-        public SequenceMethod Method { get; set; } = SequenceMethod.Advanced;
-        public double SmallCutoutWidth { get; set; } = 1.5;
-        public double SmallCutoutHeight { get; set; } = 1.5;
-        public double MediumCutoutWidth { get; set; } = 8.0;
-        public double MediumCutoutHeight { get; set; } = 8.0;
-        public double DistanceMediumSmall { get; set; }
-        public bool AlternateRowsColumns { get; set; } = true;
-        public bool AlternateCutoutsWithinRowColumn { get; set; } = true;
-        public double MinDistanceBetweenRowsColumns { get; set; } = 0.25;
-        public double HeatWeight { get; set; } = SequenceParameters.DefaultHeatWeight;
-    }
-
-    public class AssignmentDto
-    {
-        public SequenceMethod Method { get; set; } = SequenceMethod.Advanced;
-        public string Preference { get; set; } = "ILAT";
-        public double MinGeometryLength { get; set; } = 0.01;
     }
 }

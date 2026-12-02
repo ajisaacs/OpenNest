@@ -117,8 +117,5 @@ namespace OpenNest.CNC.CuttingStrategy
         /// default; a drawing with no label box gets no number, and common-line members get nothing.
         /// </summary>
         public PartLabelMode LabelMode { get; set; }
-
-        public SequenceParameters Sequencing { get; set; } = new SequenceParameters();
-        public AssignmentParameters Assignment { get; set; } = new AssignmentParameters();
     }
 }

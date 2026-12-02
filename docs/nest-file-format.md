@@ -150,9 +150,8 @@ preserving the old default selection behavior. `OpenNest.IO.CuttingParametersSer
 cross-platform DTO mapping; the desktop settings serializer delegates to it so
 existing saved settings keep their JSON contract. Settings are independent of
 the saved part programs: restoring settings never regenerates those programs.
-`sequencing.method` is written as its number (100 for the
-[heat-aware order](plate-heat-map.md#sequencing)) with `sequencing.heatWeight`
-(seconds per °C); a file without the weight, or with a negative one, reads 0.15.
+Older files and desktop settings also stored `sequencing` and `assignment` objects for
+the removed automatic part sequencers; these are ignored on read and no longer written.
 
 Lead settings are external (the perimeter) and internal (every cutout, full
 circles included). Older files and desktop settings also stored
@@ -392,7 +391,7 @@ files written before the change open in the order they were saved with.
 
 ## Drawing cut-first flag
 
-A drawing may write `cutFirst: true` to have automatic part sequencing cut its parts
+A drawing may write `cutFirst: true` to have Plan Cutting and Sequence by Path cut its parts
 before every other part (see [part sequencing](automatic-scrap-cutoffs.md#part-sequencing));
 it is omitted when false, so older readers ignore it. Split pieces keep the flag.
 

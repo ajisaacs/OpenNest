@@ -131,7 +131,7 @@ public class CuttingPlanCommitTests
             case "cutoff-classification": parts[0].BaseDrawing.IsCutOff = true; break;
             // A regenerated part would otherwise overwrite an edit made after capture.
             case "part-settings-in-place": parts[0].CuttingParameters.Kerf = 0.125; break;
-            case "part-settings-nested": parts[0].CuttingParameters.Assignment.Preference = "LIAT"; break;
+            case "part-settings-nested": ((LineLeadIn)parts[0].CuttingParameters.InternalLeadIn).Length = 0.2; break;
             case "plate-settings-in-place": plate.CuttingParameters.PierceClearance = 0.25; break;
             case "plate-settings-replaced": plate.CuttingParameters = new CuttingParameters(); break;
         }

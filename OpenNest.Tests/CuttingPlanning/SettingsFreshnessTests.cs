@@ -18,7 +18,7 @@ public class SettingsFreshnessTests
 {
     private static readonly Type[] SupportedTypes =
     [
-        typeof(CuttingParameters), typeof(SequenceParameters), typeof(AssignmentParameters),
+        typeof(CuttingParameters),
         typeof(NoLeadIn), typeof(LineLeadIn), typeof(ArcLeadIn), typeof(LineArcLeadIn),
         typeof(LineLineLeadIn), typeof(CleanHoleLeadIn),
         typeof(NoLeadOut), typeof(LineLeadOut), typeof(ArcLeadOut),
@@ -61,8 +61,6 @@ public class SettingsFreshnessTests
     [InlineData("lead-out")]
     [InlineData("tab")]
     [InlineData("tab-lead-in")]
-    [InlineData("sequence")]
-    [InlineData("assignment")]
     [InlineData("plate")]
     public void Plan_CustomNestedOrPlateSettingsType_IsUnsupported(string slot)
     {
@@ -74,8 +72,6 @@ public class SettingsFreshnessTests
             case "lead-out": settings.InternalLeadOut = new CustomLeadOut(); break;
             case "tab": settings.TabConfig = new CustomTab(); break;
             case "tab-lead-in": settings.TabConfig = new NormalTab { TabLeadIn = new CustomLeadIn() }; break;
-            case "sequence": settings.Sequencing = new CustomSequence(); break;
-            case "assignment": settings.Assignment = new CustomAssignment(); break;
             case "plate": plate.CuttingParameters = new MutatingSettings(); break;
         }
 
@@ -98,7 +94,7 @@ public class SettingsFreshnessTests
         {
             case "lead-in": settings.ExternalLeadIn = new CustomLeadIn(); break;
             case "tab": settings.TabConfig = new CustomTab(); break;
-            case "plate": plate.CuttingParameters.Sequencing = new CustomSequence(); break;
+            case "plate": plate.CuttingParameters.InternalLeadIn = new CustomLeadIn(); break;
         }
 
         CuttingCommitResult? commit = null;
@@ -239,8 +235,6 @@ public class SettingsFreshnessTests
     private static CuttingParameters Graph(object instance) => instance switch
     {
         CuttingParameters p => p,
-        SequenceParameters s => new CuttingParameters { Sequencing = s },
-        AssignmentParameters a => new CuttingParameters { Assignment = a },
         LeadIn l => new CuttingParameters { ExternalLeadIn = l },
         LeadOut l => new CuttingParameters { ExternalLeadOut = l },
         Tab t => new CuttingParameters { TabConfig = t },
@@ -265,10 +259,6 @@ public class SettingsFreshnessTests
             return new ArcLeadOut { Radius = 7.77 };
         if (type == typeof(Tab))
             return new MachineTab { MachineTabId = 77 };
-        if (type == typeof(SequenceParameters))
-            return new SequenceParameters { SmallCutoutWidth = 7.77 };
-        if (type == typeof(AssignmentParameters))
-            return new AssignmentParameters { MinGeometryLength = 7.77 };
         Assert.Fail($"{member}: type {type.Name} is not fingerprinted; extend StateFingerprint.");
         return null;
     }
@@ -350,6 +340,4 @@ public class SettingsFreshnessTests
     private sealed class CustomLeadIn : LineLeadIn { }
     private sealed class CustomLeadOut : ArcLeadOut { }
     private sealed class CustomTab : NormalTab { }
-    private sealed class CustomSequence : SequenceParameters { }
-    private sealed class CustomAssignment : AssignmentParameters { }
 }

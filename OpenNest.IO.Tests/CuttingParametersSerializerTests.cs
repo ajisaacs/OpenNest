@@ -66,59 +66,29 @@ public class CuttingParametersSerializerTests
         AssertEquivalent(original, RoundTrip(original));
     }
 
-    [Theory]
-    [InlineData(SequenceMethod.RightSide)]
-    [InlineData(SequenceMethod.LeastCode)]
-    [InlineData(SequenceMethod.Advanced)]
-    [InlineData(SequenceMethod.BottomSide)]
-    [InlineData(SequenceMethod.EdgeStart)]
-    [InlineData(SequenceMethod.LeftSide)]
-    [InlineData(SequenceMethod.RightSideAlt)]
-    [InlineData(SequenceMethod.HeatAware)]
-    public void SettingsRoundTrip_PreservesAllFieldsAndSequenceMethods(SequenceMethod method)
+    [Fact]
+    public void SettingsRoundTrip_PreservesAllFields()
     {
         var original = CreateParameters();
-        original.Assignment.Method = method;
-        original.Sequencing.Method = method;
 
         AssertEquivalent(original, RoundTrip(original));
     }
 
+    // Settings saved before the sequencing and assignment options were removed still read,
+    // and those options are not written back.
     [Fact]
-    public void HeatAwareOrder_RoundTripsAsItsNumberWithItsWeight()
+    public void Deserialize_RetiredSequencingAndAssignment_AreIgnored()
     {
-        var original = new CuttingParameters
-        {
-            Sequencing = new SequenceParameters { Method = SequenceMethod.HeatAware, HeatWeight = 0.4 },
-        };
+        var restored = CuttingParametersSerializer.Deserialize("""
+            { "kerf": 0.01,
+              "sequencing": { "method": 100, "heatWeight": 0.4, "smallCutoutWidth": 2 },
+              "assignment": { "method": 3, "preference": "ILAT", "minGeometryLength": 0.01 } }
+            """);
 
-        var json = CuttingParametersSerializer.Serialize(original);
-        var restored = CuttingParametersSerializer.Deserialize(json);
-
-        // Written as numbers, not names.
-        Assert.Contains("\"method\":100", json);
-        Assert.Contains("\"heatWeight\":0.4", json);
-        Assert.Equal(SequenceMethod.HeatAware, restored.Sequencing.Method);
-        Assert.Equal(0.4, restored.Sequencing.HeatWeight);
-    }
-
-    [Fact]
-    public void Deserialize_SequencingWithoutHeatWeight_UsesTheDefaultWeight()
-    {
-        var restored = CuttingParametersSerializer.Deserialize("""{ "sequencing": { "method": 3 } }""");
-
-        Assert.Equal(SequenceMethod.Advanced, restored.Sequencing.Method);
-        Assert.Equal(SequenceParameters.DefaultHeatWeight, restored.Sequencing.HeatWeight);
-    }
-
-    [Fact]
-    public void Deserialize_NegativeHeatWeight_UsesTheDefaultWeight()
-    {
-        var restored = CuttingParametersSerializer.Deserialize(
-            """{ "sequencing": { "method": 100, "heatWeight": -2 } }""");
-
-        Assert.Equal(SequenceMethod.HeatAware, restored.Sequencing.Method);
-        Assert.Equal(SequenceParameters.DefaultHeatWeight, restored.Sequencing.HeatWeight);
+        Assert.Equal(0.01, restored.Kerf);
+        var json = CuttingParametersSerializer.Serialize(restored);
+        Assert.DoesNotContain("sequencing", json);
+        Assert.DoesNotContain("assignment", json);
     }
 
     [Fact]
@@ -158,8 +128,6 @@ public class CuttingParametersSerializerTests
         Assert.False(restored.RoundLeadInAngles);
         Assert.Equal(5, restored.LeadInAngleIncrement);
         Assert.False(restored.SupportTabs);
-        AssertEquivalent(new AssignmentParameters(), restored.Assignment);
-        AssertEquivalent(new SequenceParameters(), restored.Sequencing);
     }
 
     [Fact]
@@ -293,15 +261,15 @@ public class CuttingParametersSerializerTests
         AssertEquivalent(original, CuttingParametersSerializer.FromDto(parsed));
     }
 
+    // Nest files read the same DTO with the nest format's options.
     [Fact]
-    public void DtoRoundTrip_NullAssignmentAndSequencing_RemainNull()
+    public void NestFormat_RetiredSequencingAndAssignment_AreIgnored()
     {
-        var original = new CuttingParameters { Assignment = null, Sequencing = null };
-        var dto = CuttingParametersSerializer.ToDto(original);
-        var json = JsonSerializer.Serialize(dto, NestFormat.JsonOptions);
+        const string json = """{ "kerf": 0.01, "sequencing": { "method": 3 }, "assignment": { "preference": "ILAT" } }""";
+
         var parsed = JsonSerializer.Deserialize<CuttingParametersDto>(json, NestFormat.JsonOptions);
 
-        AssertEquivalent(original, CuttingParametersSerializer.FromDto(parsed));
+        Assert.Equal(0.01, CuttingParametersSerializer.FromDto(parsed).Kerf);
     }
 
     [Fact]
@@ -312,16 +280,12 @@ public class CuttingParametersSerializerTests
         var restored = CuttingParametersSerializer.FromDto(dto);
         AssertEquivalent(original, restored);
 
-        original.Assignment.Preference = "changed source";
-        original.Sequencing.SmallCutoutWidth = 101;
         ((LineLineLeadIn)original.ExternalLeadIn).Length1 = 102;
         ((BreakerTab)original.TabConfig).BreakerDepth = 103;
         ((LineArcLeadIn)original.TabConfig.TabLeadIn).ArcRadius = 104;
         ((ArcLeadOut)original.TabConfig.TabLeadOut).Radius = 105;
         AssertEquivalent(CreateParameters(), CuttingParametersSerializer.FromDto(dto));
 
-        dto.Assignment.Preference = "changed snapshot";
-        dto.Sequencing.SmallCutoutWidth = 201;
         dto.ExternalLeadIn.Length1 = 202;
         dto.TabConfig.BreakerDepth = 203;
         dto.TabConfig.TabLeadIn.ArcRadius = 204;
@@ -362,25 +326,6 @@ public class CuttingParametersSerializerTests
         SupportTabs = true,
         TabConfig = CreateTab("Breaker"),
         TabsEnabled = true,
-        Assignment = new AssignmentParameters
-        {
-            Method = SequenceMethod.EdgeStart,
-            Preference = "TAIL",
-            MinGeometryLength = 0.37,
-        },
-        Sequencing = new SequenceParameters
-        {
-            Method = SequenceMethod.LeftSide,
-            SmallCutoutWidth = 2.3,
-            SmallCutoutHeight = 3.4,
-            MediumCutoutWidth = 9.5,
-            MediumCutoutHeight = 10.6,
-            DistanceMediumSmall = 1.7,
-            AlternateRowsColumns = false,
-            AlternateCutoutsWithinRowColumn = false,
-            MinDistanceBetweenRowsColumns = 0.8,
-            HeatWeight = 0.35,
-        },
     };
 
     private static LeadIn CreateLeadIn(string type) => type switch

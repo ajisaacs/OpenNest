@@ -9,14 +9,6 @@ internal static class OwnedCuttingParameters
     internal static CuttingParameters Copy(CuttingParameters source)
     {
         Exact<CuttingParameters>(source);
-        Exact<SequenceParameters>(source.Sequencing);
-        Exact<AssignmentParameters>(source.Assignment);
-        var sequence = source.Sequencing;
-        var assignment = source.Assignment;
-        if (!Enum.IsDefined(sequence.Method) || !Enum.IsDefined(assignment.Method))
-            throw new ArgumentException("Unsupported sequence method.");
-        if (assignment.Preference == null)
-            throw new ArgumentException("Missing assignment preference.");
         if (!double.IsFinite(source.LeadInAngleIncrement) || source.LeadInAngleIncrement <= 0
             || source.LeadInAngleIncrement > 360)
             throw new ArgumentException("Angle increment must be in (0, 360] degrees.");
@@ -46,26 +38,7 @@ internal static class OwnedCuttingParameters
             TabSizeMinWidth = Dimension(source.TabSizeMinWidth),
             TabSizeMaxWidth = Dimension(source.TabSizeMaxWidth),
             SliceTippingSlugs = source.SliceTippingSlugs,
-            LabelMode = source.LabelMode,
-            Sequencing = new SequenceParameters
-            {
-                Method = sequence.Method,
-                SmallCutoutWidth = Dimension(sequence.SmallCutoutWidth),
-                SmallCutoutHeight = Dimension(sequence.SmallCutoutHeight),
-                MediumCutoutWidth = Dimension(sequence.MediumCutoutWidth),
-                MediumCutoutHeight = Dimension(sequence.MediumCutoutHeight),
-                DistanceMediumSmall = Dimension(sequence.DistanceMediumSmall),
-                AlternateRowsColumns = sequence.AlternateRowsColumns,
-                AlternateCutoutsWithinRowColumn = sequence.AlternateCutoutsWithinRowColumn,
-                MinDistanceBetweenRowsColumns = Dimension(sequence.MinDistanceBetweenRowsColumns),
-                HeatWeight = Dimension(sequence.HeatWeight)
-            },
-            Assignment = new AssignmentParameters
-            {
-                Method = assignment.Method,
-                Preference = assignment.Preference,
-                MinGeometryLength = Dimension(assignment.MinGeometryLength)
-            }
+            LabelMode = source.LabelMode
         };
     }
 

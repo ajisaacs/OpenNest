@@ -95,8 +95,6 @@ public static class CuttingParametersSerializer
             NoBedTabMaxWidth = parameters.TabSizeMaxWidth,
             SliceTippingSlugs = parameters.SliceTippingSlugs,
             LabelMode = parameters.LabelMode,
-            Sequencing = ToSequenceDto(parameters.Sequencing),
-            Assignment = ToAssignmentDto(parameters.Assignment),
         };
     }
 
@@ -133,8 +131,6 @@ public static class CuttingParametersSerializer
             TabSizeMaxWidth = dto.NoBedTabMaxWidth,
             SliceTippingSlugs = dto.SliceTippingSlugs,
             LabelMode = dto.ResolvedLabelMode,
-            Sequencing = FromSequenceDto(dto.Sequencing),
-            Assignment = FromAssignmentDto(dto.Assignment),
         };
     }
 
@@ -277,55 +273,4 @@ public static class CuttingParametersSerializer
         return tab;
     }
 
-    private static SequenceDto ToSequenceDto(SequenceParameters parameters) => parameters == null
-        ? null
-        : new SequenceDto
-        {
-            Method = parameters.Method,
-            SmallCutoutWidth = parameters.SmallCutoutWidth,
-            SmallCutoutHeight = parameters.SmallCutoutHeight,
-            MediumCutoutWidth = parameters.MediumCutoutWidth,
-            MediumCutoutHeight = parameters.MediumCutoutHeight,
-            DistanceMediumSmall = parameters.DistanceMediumSmall,
-            AlternateRowsColumns = parameters.AlternateRowsColumns,
-            AlternateCutoutsWithinRowColumn = parameters.AlternateCutoutsWithinRowColumn,
-            MinDistanceBetweenRowsColumns = parameters.MinDistanceBetweenRowsColumns,
-            HeatWeight = parameters.HeatWeight,
-        };
-
-    private static SequenceParameters FromSequenceDto(SequenceDto dto) => dto == null
-        ? null
-        : new SequenceParameters
-        {
-            Method = dto.Method,
-            SmallCutoutWidth = dto.SmallCutoutWidth,
-            SmallCutoutHeight = dto.SmallCutoutHeight,
-            MediumCutoutWidth = dto.MediumCutoutWidth,
-            MediumCutoutHeight = dto.MediumCutoutHeight,
-            DistanceMediumSmall = dto.DistanceMediumSmall,
-            AlternateRowsColumns = dto.AlternateRowsColumns,
-            AlternateCutoutsWithinRowColumn = dto.AlternateCutoutsWithinRowColumn,
-            MinDistanceBetweenRowsColumns = dto.MinDistanceBetweenRowsColumns,
-            // A negative or nonfinite weight cannot be meant; it reads as the default.
-            HeatWeight = double.IsFinite(dto.HeatWeight) && dto.HeatWeight >= 0
-                ? dto.HeatWeight : SequenceParameters.DefaultHeatWeight,
-        };
-
-    private static AssignmentDto ToAssignmentDto(AssignmentParameters parameters) => parameters == null
-        ? null
-        : new AssignmentDto
-        {
-            Method = parameters.Method,
-            Preference = parameters.Preference,
-            MinGeometryLength = parameters.MinGeometryLength,
-        };
-
-    private static AssignmentParameters FromAssignmentDto(AssignmentDto dto) => dto == null
-        ? null
-        : new AssignmentParameters
-        {
-            Method = dto.Method,
-            Preference = dto.Preference,
-            MinGeometryLength = dto.MinGeometryLength,
-        };
 }

@@ -45,20 +45,7 @@ public class OwnedCuttingParameterTests
             TabSizeMinWidth = 0.5,
             TabSizeMaxWidth = 4,
             RoundLeadInAngles = true,
-            LeadInAngleIncrement = 30,
-            Sequencing = new SequenceParameters
-            {
-                Method = SequenceMethod.LeftSide,
-                SmallCutoutWidth = 2,
-                SmallCutoutHeight = 3,
-                MediumCutoutWidth = 9,
-                MediumCutoutHeight = 10,
-                DistanceMediumSmall = 4,
-                AlternateRowsColumns = false,
-                AlternateCutoutsWithinRowColumn = false,
-                MinDistanceBetweenRowsColumns = 0.3
-            },
-            Assignment = new AssignmentParameters { Method = SequenceMethod.EdgeStart, Preference = "test", MinGeometryLength = 0.04 }
+            LeadInAngleIncrement = 30
         };
         var copy = OwnedCuttingParameters.Copy(source);
         AssertOwnedEqual(source, copy);
@@ -99,8 +86,6 @@ public class OwnedCuttingParameterTests
 
     [Theory]
     [InlineData("null-settings")]
-    [InlineData("null-sequence")]
-    [InlineData("null-assignment")]
     [InlineData("null-lead")]
     [InlineData("null-leadout")]
     [InlineData("null-tab")]
@@ -109,22 +94,17 @@ public class OwnedCuttingParameterTests
     [InlineData("sweep-zero")]
     [InlineData("sweep-over")]
     [InlineData("increment")]
-    [InlineData("enum")]
     [InlineData("tab-lead")]
     [InlineData("custom-in")]
     [InlineData("custom-out")]
     [InlineData("custom-tab")]
     [InlineData("custom-settings")]
-    [InlineData("custom-sequence")]
-    [InlineData("custom-assignment")]
     public void Copy_RejectsInvalidOrUnsupportedSettings(string fault)
     {
         var source = new CuttingParameters();
         switch (fault)
         {
             case "null-settings": source = null; break;
-            case "null-sequence": source.Sequencing = null; break;
-            case "null-assignment": source.Assignment = null; break;
             case "null-lead": source.InternalLeadIn = null; break;
             case "null-leadout": source.InternalLeadOut = null; break;
             case "null-tab": source.TabsEnabled = true; break;
@@ -133,14 +113,11 @@ public class OwnedCuttingParameterTests
             case "sweep-zero": source.ExternalLeadIn = new ArcLeadIn { Radius = 0.2, SweepAngle = 0 }; break;
             case "sweep-over": source.ExternalLeadIn = new ArcLeadIn { Radius = 0.2, SweepAngle = 181 }; break;
             case "increment": source.LeadInAngleIncrement = 0; break;
-            case "enum": source.Assignment.Method = (SequenceMethod)6; break;
             case "tab-lead": source.TabConfig = new NormalTab { TabLeadIn = new ArcLeadIn { Radius = double.PositiveInfinity } }; break;
             case "custom-in": source.InternalLeadIn = new CustomLeadIn(); break;
             case "custom-out": source.InternalLeadOut = new CustomLeadOut(); break;
             case "custom-tab": source.TabConfig = new CustomTab(); break;
             case "custom-settings": source = new CustomParameters(); break;
-            case "custom-sequence": source.Sequencing = new CustomSequence(); break;
-            case "custom-assignment": source.Assignment = new CustomAssignment(); break;
         }
         Assert.ThrowsAny<Exception>(() => OwnedCuttingParameters.Copy(source));
         Assert.ThrowsAny<Exception>(() => PreparedContours.Capture(ExplicitContourTests.Square(false), source));
@@ -155,7 +132,7 @@ public class OwnedCuttingParameterTests
         foreach (var sample in Styles())
         {
             var source = new CuttingParameters { ExternalLeadIn = (LeadIn)sample[0], ExternalLeadOut = (LeadOut)sample[1], TabConfig = (Tab)sample[2] };
-            foreach (var owner in new object[] { source, source.Sequencing, source.Assignment, source.ExternalLeadIn, source.ExternalLeadOut, source.TabConfig })
+            foreach (var owner in new object[] { source, source.ExternalLeadIn, source.ExternalLeadOut, source.TabConfig })
                 foreach (var property in owner.GetType().GetProperties().Where(p => p.PropertyType == typeof(double) && !p.Name.Contains("Angle")))
                 {
                     var original = property.GetValue(owner);
@@ -170,6 +147,4 @@ public class OwnedCuttingParameterTests
     private sealed class CustomLeadOut : ArcLeadOut { }
     private sealed class CustomTab : NormalTab { }
     private sealed class CustomParameters : CuttingParameters { }
-    private sealed class CustomSequence : SequenceParameters { }
-    private sealed class CustomAssignment : AssignmentParameters { }
 }

@@ -80,9 +80,7 @@ bed, and its heat label says whether the sheet is cooled by air only or by air a
 A heat-aware part sequencer was tried and removed: the cut order comes from Plan Cutting or the
 user, and OpenNest keeps no automatic part sequencers (the code is in git history before the
 commit that removed them). A heat-aware order belongs in Plan Cutting's search once FLIR
-thermal-camera readings calibrate the model. `SequenceMethod.HeatAware` and
-`SequenceParameters.HeatWeight` are still read and written with the cutting settings, but nothing
-orders parts by them. What was tried:
+thermal-camera readings calibrate the model. What was tried:
 
 - Order: a forward greedy from the plate's origin corner. The next part was the one with the least
   travel seconds plus `HeatWeight` (seconds per °C, 0.15 by default) times the estimated

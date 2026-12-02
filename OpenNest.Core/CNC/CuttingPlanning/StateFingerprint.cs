@@ -10,8 +10,7 @@ namespace OpenNest.CNC.CuttingPlanning;
 /// Exact text record of cutting settings for detecting in-place edits after capture. It is a
 /// freshness fingerprint, not a serializer.
 /// Only the exact built-in settings types are supported — the same set
-/// <see cref="OwnedCuttingParameters"/> copies: <see cref="CuttingParameters"/>,
-/// <see cref="SequenceParameters"/>, <see cref="AssignmentParameters"/> and the built-in
+/// <see cref="OwnedCuttingParameters"/> copies: <see cref="CuttingParameters"/> and the built-in
 /// lead-in, lead-out and tab types. Every member is written explicitly by type, so nothing is
 /// discovered reflectively and no code of another type ever runs: each object's runtime type
 /// is checked before any of its members is read, and any other runtime type (a subclass
@@ -102,35 +101,6 @@ internal static class StateFingerprint
                 text.Append("partLabels;");
             else if (p.LabelMode == PartLabelMode.PartNumber)
                 text.Append("partLabelNumber;");
-            Sequence(p.Sequencing);
-            Assignment(p.Assignment);
-            text.Append('}');
-        }
-
-        private void Sequence(SequenceParameters s)
-        {
-            if (!Begin(s, typeof(SequenceParameters)))
-                return;
-            Int((int)s.Method);
-            Number(s.SmallCutoutWidth);
-            Number(s.SmallCutoutHeight);
-            Number(s.MediumCutoutWidth);
-            Number(s.MediumCutoutHeight);
-            Number(s.DistanceMediumSmall);
-            Flag(s.AlternateRowsColumns);
-            Flag(s.AlternateCutoutsWithinRowColumn);
-            Number(s.MinDistanceBetweenRowsColumns);
-            Number(s.HeatWeight);
-            text.Append('}');
-        }
-
-        private void Assignment(AssignmentParameters a)
-        {
-            if (!Begin(a, typeof(AssignmentParameters)))
-                return;
-            Int((int)a.Method);
-            Text(a.Preference);
-            Number(a.MinGeometryLength);
             text.Append('}');
         }
 
