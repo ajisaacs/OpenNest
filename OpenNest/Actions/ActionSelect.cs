@@ -26,6 +26,14 @@ namespace OpenNest.Actions
         // Open from the press on a selected part to the release: a drag undoes as one move.
         private ChangeScope drag;
 
+        // A press on a part moves it only once the cursor travels this far (control pixels),
+        // so a click to select or find a part never nudges it by a stray pixel.
+        public const int DragThreshold = 3;
+
+        private Point dragStartControl;
+        private Vector dragStartWorld;
+        private bool dragMoved;
+
         public ActionSelect(PlateView plateView)
             : base(plateView)
         {
@@ -78,6 +86,7 @@ namespace OpenNest.Actions
         {
             var scope = drag;
             drag = null;
+            dragMoved = false;
             if (scope == null)
                 return;
             scope.Complete();
@@ -99,7 +108,22 @@ namespace OpenNest.Actions
                 if (plateView.SelectedParts.Count == 0)
                     return;
 
-                var offset = plateView.CurrentPoint - plateView.LastPoint;
+                Vector offset;
+                if (dragMoved || drag == null)
+                {
+                    offset = plateView.CurrentPoint - plateView.LastPoint;
+                }
+                else
+                {
+                    var dx = e.X - dragStartControl.X;
+                    var dy = e.Y - dragStartControl.Y;
+                    if (dx * dx + dy * dy < DragThreshold * DragThreshold)
+                        return;
+
+                    // Catch up to the cursor so the grab point stays under it.
+                    dragMoved = true;
+                    offset = plateView.CurrentPoint - dragStartWorld;
+                }
 
                 drag?.MarkChanged();
                 foreach (var part in plateView.SelectedParts)
@@ -130,6 +154,9 @@ namespace OpenNest.Actions
                 {
                     EndDrag();
                     drag = plateView.BeginChange("Move");
+                    dragStartControl = e.Location;
+                    dragStartWorld = plateView.CurrentPoint;
+                    dragMoved = false;
                     return;
                 }
 
@@ -175,7 +202,7 @@ namespace OpenNest.Actions
                 plateView.Invalidate();
                 status = Status.SetFirstPoint;
             }
-            else if (plateView.SelectedParts.Count > 0)
+            else if (dragMoved && plateView.SelectedParts.Count > 0)
             {
                 // Part drag completed — regenerate cut-off programs
                 if (plateView.Plate.CutOffs.Count > 0)

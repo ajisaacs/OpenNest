@@ -150,6 +150,53 @@ public class UndoRedoTests
     });
 
     [Fact]
+    public void AJitterBelowTheDragThresholdLeavesThePartInPlace() => Run(env =>
+    {
+        var editor = env.Editor;
+        var view = editor.PlateView;
+        editor.PlateManager.LoadAt(0);
+        view.ZoomToFit();
+        var part = view.Plate.Parts[0];
+        var start = part.Location;
+        var grab = view.PointWorldToControl(part.BoundingBox.Center);
+
+        Mouse(view, "OnMouseMove", MouseButtons.None, grab);
+        Mouse(view, "OnMouseDown", MouseButtons.Left, grab);
+        Mouse(view, "OnMouseMove", MouseButtons.Left, new Point(grab.X + 1, grab.Y + 1));
+        Mouse(view, "OnMouseMove", MouseButtons.Left, new Point(grab.X + 2, grab.Y));
+        Mouse(view, "OnMouseUp", MouseButtons.Left, new Point(grab.X + 2, grab.Y));
+
+        Assert.Equal(start, part.Location);
+        Assert.Single(view.SelectedParts);
+        Assert.Equal(0, editor.History.UndoCount);
+    });
+
+    [Fact]
+    public void ADragPastTheThresholdKeepsTheGrabPointUnderTheCursor() => Run(env =>
+    {
+        var editor = env.Editor;
+        var view = editor.PlateView;
+        editor.PlateManager.LoadAt(0);
+        view.ZoomToFit();
+        var part = view.Plate.Parts[0];
+        var start = part.Location;
+        var grab = view.PointWorldToControl(part.BoundingBox.Center);
+        var release = new Point(grab.X + 10, grab.Y);
+
+        Mouse(view, "OnMouseMove", MouseButtons.None, grab);
+        Mouse(view, "OnMouseDown", MouseButtons.Left, grab);
+        Mouse(view, "OnMouseMove", MouseButtons.Left, new Point(grab.X + 2, grab.Y));
+        Mouse(view, "OnMouseMove", MouseButtons.Left, release);
+        Mouse(view, "OnMouseUp", MouseButtons.Left, release);
+
+        var expected = view.PointControlToWorld(release) - view.PointControlToWorld(grab);
+        var moved = part.Location - start;
+        Assert.Equal(expected.X, moved.X, 6);
+        Assert.Equal(expected.Y, moved.Y, 6);
+        Assert.Equal(1, editor.History.UndoCount);
+    });
+
+    [Fact]
     public void AScopeLeftIncompleteRollsBack() => Run(env =>
     {
         var editor = env.Editor;
