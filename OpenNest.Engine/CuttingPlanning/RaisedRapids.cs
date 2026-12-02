@@ -52,6 +52,41 @@ internal static class RaisedRapids
     }
 
     /// <summary>
+    /// <paramref name="order"/> with the arrival rapid of each part the heat-aware order jumps to
+    /// (<see cref="CuttingPlanSnapshot.HeatJumps"/>) marked to raise the head where it crosses parts
+    /// already cut, as the search judged it. Every other rapid was kept head-down by the search.
+    /// </summary>
+    internal static IReadOnlyList<FixedProgramPlacement> MarkHeatJumps(CuttingPlanSnapshot snapshot,
+        IReadOnlyList<FixedProgramPlacement> order, CancellationToken token)
+    {
+        if (snapshot.HeatJumps.Count == 0)
+            return order;
+        var checker = snapshot.NewReleasedState();
+        var position = snapshot.StartPoint;
+        var marked = new List<FixedProgramPlacement>(order.Count);
+        foreach (var proposal in order)
+        {
+            token.ThrowIfCancellationRequested();
+            var program = proposal.CopyProgram();
+            var execution = ExecutionMotionReader.Read(program, proposal.Location, position, token);
+            var placement = proposal;
+            if (snapshot.HeatJumps.Contains(proposal.SourceOrdinal) && proposal.Prepared != null && !proposal.IsCutOff
+                && Crossing(checker.Copy(), proposal, execution, position, snapshot.WarnsTabLeadOuts(proposal), token).Codes
+                    is { Count: > 0 } rapids)
+            {
+                var raised = HeadRaise.Mark(program, rapids);
+                execution = ExecutionMotionReader.Read(raised, proposal.Location, position, token);
+                placement = proposal.Propose(raised, execution, proposal.ContourChoices, token);
+            }
+            checker.Check(execution, position, proposal.SourceOrdinal + 1, proposal.IsCutOff,
+                proposal.FixedMotions(execution), token, snapshot.WarnsTabLeadOuts(proposal));
+            marked.Add(placement);
+            position = execution.DeparturePoint;
+        }
+        return marked;
+    }
+
+    /// <summary>
     /// The places along an unmarked <paramref name="order"/> whose planner-chosen rapids cross parts
     /// already cut, each with the source ordinals of the parts crossed, walked as replay walks it.
     /// </summary>
@@ -125,6 +160,19 @@ internal static class RaisedRapids
             var over = other != null ? "a part already cut" : $"parts {string.Join(", ", parts)}, already cut,";
             return new CuttingPlanFinding(source.SourceOrdinal, source.SourcePart, other?.SourceOrdinal,
                 other?.SourcePart, null, $"A rapid raises the head over {over} because no route found keeps the head down.")
+            { Witness = rapid.First() };
+        });
+
+    /// <summary>One advisory note per rapid of <paramref name="source"/> a heat-aware order raised to jump to it.</summary>
+    internal static IEnumerable<CuttingPlanFinding> HeatNotes(CuttingPlanSnapshot snapshot,
+        FixedProgramPlacement source, IReadOnlyList<PostVerificationFinding> raised) =>
+        raised.GroupBy(f => (f.RapidStart, f.RapidEnd)).Select(rapid =>
+        {
+            var parts = rapid.Select(f => f.OtherPartNumber).OfType<int>().Distinct().Order().ToArray();
+            var other = parts.Length == 1 ? snapshot.Placements[parts[0] - 1] : null;
+            var over = other != null ? "a part already cut" : $"parts {string.Join(", ", parts)}, already cut,";
+            return new CuttingPlanFinding(source.SourceOrdinal, source.SourcePart, other?.SourceOrdinal,
+                other?.SourcePart, null, $"A rapid raises the head over {over} to cut a cooler area of the sheet next.")
             { Witness = rapid.First() };
         });
 

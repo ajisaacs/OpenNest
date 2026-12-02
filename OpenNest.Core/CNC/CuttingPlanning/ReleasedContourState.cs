@@ -40,6 +40,18 @@ public sealed class ReleasedContourState
     internal Func<int, bool> AvoidTabbedPart { get; init; }
 
     /// <summary>
+    /// Parts (by caller part number) a heat-aware order reaches with the head raised: the rapid that
+    /// arrives at such a part from another part is judged as if marked to raise the head, so its
+    /// crossings are the raise's reason, not a fault. Planning only; the plan's programs are marked
+    /// before replay, which reads the marks. Null raises none.
+    /// </summary>
+    internal Func<int, bool> RaisesArrival { get; init; }
+
+    // The part the last check or continuation was for, so a continuation's opening rapid is known
+    // to arrive from another part or not. Zero before any.
+    private int lastPart;
+
+    /// <summary>
     /// The part whose tabbed outside <paramref name="finding"/>'s rapid crosses, when that outside is
     /// an obstacle only because tabbed parts are avoided (<see cref="AvoidTabbedPart"/>); null otherwise.
     /// </summary>
@@ -84,6 +96,8 @@ public sealed class ReleasedContourState
         var copy = new ReleasedContourState(reportMissingLeadIns, tabMayNotHold, commonLineMember)
         {
             AvoidTabbedPart = AvoidTabbedPart,
+            RaisesArrival = RaisesArrival,
+            lastPart = lastPart,
             partContours = partContours,
             partClosed = partClosed,
             shared = shared,
@@ -107,10 +121,10 @@ public sealed class ReleasedContourState
         ArgumentNullException.ThrowIfNull(execution);
         if (arrival is { } point)
             PostVerificationGeometry.Validate(point);
-        var moves = execution.Motions.ToArray();
-        moves[0] = moves[0].WithStart(arrival);
+        var moves = Arriving(execution, arrival, partNumber);
         var findings = new List<PostVerificationFinding>();
         AnalyzeMoves(moves, cutoff, new(findings, fixedFindings: new(), raised: new()), 1, partNumber, token);
+        lastPart = partNumber;
         return findings.AsReadOnly();
     }
 
@@ -133,14 +147,14 @@ public sealed class ReleasedContourState
         ArgumentNullException.ThrowIfNull(execution);
         if (arrival is { } point)
             PostVerificationGeometry.Validate(point);
-        var moves = execution.Motions.ToArray();
-        moves[0] = moves[0].WithStart(arrival);
+        var moves = Arriving(execution, arrival, partNumber);
         var findings = new List<PostVerificationFinding>();
         var fixedFindings = new List<PostVerificationFinding>();
         var raisedFindings = new List<PostVerificationFinding>();
         var warnings = new List<PostVerificationFinding>();
         AnalyzeMoves(moves, cutoff, new(findings, fixedFindings, raisedFindings, settingsLeadOuts ? warnings : null),
             1, partNumber, token, isFixed);
+        lastPart = partNumber;
         return (findings.AsReadOnly(), fixedFindings.AsReadOnly(), raisedFindings.AsReadOnly(), warnings.AsReadOnly());
     }
 
@@ -160,11 +174,22 @@ public sealed class ReleasedContourState
         PostVerificationGeometry.Validate(arrival);
         if (!partClosed || execution.Motions.Count == 0 || !execution.Motions[0].Rapid)
             return null;
-        var moves = execution.Motions.ToArray();
-        moves[0] = moves[0].WithStart(arrival);
+        var moves = Arriving(execution, arrival, partNumber);
         var findings = new List<PostVerificationFinding>();
         AnalyzeMoves(moves, false, new(findings), 1, partNumber, token, contoursBefore: partContours);
+        lastPart = partNumber;
         return partClosed ? findings.AsReadOnly() : null;
+    }
+
+    // The motions with the first starting at the arrival, raised when it arrives from another part
+    // at one reached with the head raised (RaisesArrival).
+    private ExecutionMotion[] Arriving(OwnedExecution execution, Vector? arrival, int partNumber)
+    {
+        var moves = execution.Motions.ToArray();
+        moves[0] = moves[0].WithStart(arrival);
+        if (moves[0] is { Rapid: true, HeadRaised: false } && partNumber != lastPart && RaisesArrival?.Invoke(partNumber) == true)
+            moves[0] = moves[0].WithHeadRaised();
+        return moves;
     }
 
     // findings.Warnings: where a configured lead-out that may cut its tabbed outside free is reported

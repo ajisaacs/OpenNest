@@ -838,7 +838,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             // Capture on the owner thread; no worker recapture of the live plate or settings.
             var batch = CuttingPlanBatch.Capture(plates, parameters, keepOrderCheckBox.Checked, plateNumbers,
                 budgetMultiplier: CuttingPlanBatch.ClampBudgetMultiplier(Properties.Settings.Default.CuttingPlanEffort),
-                units: units);
+                units: units, cutTimes: SavedCutParameters.Load(units));
             var run = ++generation;
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             PlanningTask = completion.Task;
@@ -1006,6 +1006,9 @@ internal sealed class CuttingInspectionPanel : UserControl
             var rapid = planned.Result.RapidDistance.ToString("0.#", CultureInfo.CurrentCulture);
             var raises = planned.Result.HeadRaises == 0 ? ""
                 : $" {Count(planned.Result.HeadRaises, "rapid")} must raise the head over cut parts (listed below).";
+            if (planned.Result.HeatRaises != 0)
+                raises += $" {Count(planned.Result.HeatRaises, "rapid")} {(planned.Result.HeatRaises == 1 ? "raises" : "raise")} "
+                    + "the head to jump to a cooler area (listed below).";
             return $"{name}: {Count(planned.PartCount, "part")}, {order}, {rapid} {UnitsHelper.GetShortString(units)} of rapids."
                 + raises;
         }

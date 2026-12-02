@@ -3,7 +3,7 @@
 `OpenNest.Core/CNC/Thermal/PlateHeatSimulation.cs` estimates how heat builds up in the sheet
 while a [cut simulation](cut-time-estimates.md) plays. The Cut Simulator shows it under the cut
 trail (Heat: Now or Peak so far). It is a display and analysis aid and never changes the plate;
-a removed heat-aware sequencer used a cheaper estimate of the same physics ([Sequencing](#sequencing)).
+Plan Cutting's opt-in heat weight orders parts with a cheaper estimate of the same physics ([Sequencing](#sequencing)).
 
 ## Model
 
@@ -80,39 +80,37 @@ bed, and its heat label says whether the sheet is cooled by air only or by air a
 
 ## Sequencing
 
-A heat-aware part sequencer was tried and removed: the cut order comes from Plan Cutting or the
-user, and OpenNest keeps no automatic part sequencers (the code is in git history before the
-commit that removed them). A heat-aware order belongs in Plan Cutting's search once FLIR
-thermal-camera readings calibrate the model. What was tried:
+Plan Cutting's part order spreads the heat when the cutting parameters set `HeatWeight` (seconds
+of travel per °C, 0 = off, saved per material and thickness on the Tabs & Pierce tab). The order
+is still Plan Cutting's: it cuts the parts in blocks or from two fronts and moves to a cooler block
+when the estimated heat outweighs the travel; a move across parts already cut raises the head
+(`HEAD RAISE`, counted as heat raises). See [heat blocks](cutting-planner.md#heat-blocks). This
+simulation only scores finished plans; the order uses a cheaper estimate, ported from the
+sequencer removed earlier:
 
-- Order: a forward greedy from the plate's origin corner. The next part was the one with the least
-  travel seconds plus `HeatWeight` (seconds per °C, 0.15 by default) times the estimated
-  temperature at its center when the tool got there. Without a thickness it was nearest neighbor.
-- Estimate: each finished part left a Gaussian blob of its energy
-  (`AbsorbedPower` times its torch-on time), as wide as the part to begin with (a quarter of its
-  squared diagonal), widening by 4αΔt and fading with the surface loss; only the latest 200 parts
-  count. Torch-on time comes from each part's cut length and pierces at stand-in feeds by
-  thickness: 400 in/min up to 0.135 in, 150 up to 0.26 in, 80 above, a 0.5 s pierce up to 0.26 in
-  and 1.5 s above, and 3000 in/min travel.
+- Each finished part leaves a Gaussian blob of its energy (`AbsorbedPower` times its torch-on
+  time), as wide as the part to begin with (a quarter of its squared diagonal), widening by 4αΔt
+  and fading with the surface loss; only the latest 200 parts count.
+- Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
+  pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
+  elsewhere), and travel time at its rapid rate.
 
-Why it did not help: Plan Cutting plans its own shortest tour (nearest neighbor, 2-opt, Or-opt),
-which already traveled a fraction of the removed row-based `Advanced` sequencer's distance, so the
-heat order's travel savings over `Advanced` did not carry over. And its
-strict search refuses head-down rapids over parts already cut free. A heat-spreading order skips
-neighbors and comes back to them across cut parts, so the search stalls, learns rules, and ends on
-its shortest tour or the safest-route fallback; a heat order used only where it does not stall
-moved the zone metric by noise (±3-5%). Kept as given through Plan Cutting, the heat order does
-spread the heat, at this cost against the planned shortest tour (2ER and N26-2GT, weights 0.1-0.4,
-stand-in feeds):
+Measured with `HeatOrderMeasurementTests` (opt-in, `OPENNEST_HEAT_PLATES`), default timing
+(100 in/min cut, 300 in/min rapid, 0.5 s pierce), against the plan with the weight off. The zone
+metric is the hottest average over each 4 in square during the cut, as a percentile over zones:
 
-| Plate | Travel | Cut time | Head raises (tour: 0) | Zone P95 | Zone P75 |
-|-------|--------|----------|-----------------------|----------|----------|
-| 2ER plate 1 (130 parts, 0.25 in) | +52 to +82% | +0.8 to +1.2% | 59-78 | −14 to −18% | −18 to −23% |
-| N26-2GT plate 1 (112 parts, 0.09 in) | +50 to +65% | +2.3 to +3.1% | 54-62 | −24 to −25% | −26 to −28% |
-| N26-2GT plate 2 (148 parts, 0.09 in) | +64 to +102% | +1.8 to +2.8% | 53-75 | −12 to −20% | −18 to −24% |
+| Plate | Weight | Travel | Cut time | Heat raises | Zone P95 | Zone P75 |
+|-------|--------|--------|----------|-------------|----------|----------|
+| Dense small parts (121 parts, 0.12 in) | 0.03 | +162% | +7.8% | 25 | −30% | −30% |
+| | 0.1 | +237% | +11.4% | 37 | −37% | −37% |
+| | 0.3 | +338% | +16.2% | 57 | −34% | −34% |
+| 130 parts, 0.25 in | 0.1 | 0 | 0 | 0 | 0 | 0 |
+| | 1 | +51% | +5.1% | 41 | −10% | −11% |
+| 110 parts, 0.12 in, locked programs | 0.03 | +98% | +1.4% | 0 | −23% | −13% |
+| | 0.1 | +303% | +4.4% | 0 | −29% | −24% |
 
-The zone metric is the hottest average over each 4 in square during the cut, as a percentile over
-zones; pierces and hole clusters inside one part set the hottest cell whatever the order. The head
-raises are the safest-route fallback's last-resort markers, which the strict search never adds, so
-a heat order that spreads heat would need designed head raises (or rapids routed around cut parts).
-Revisit once FLIR readings calibrate the absorbed power and the feeds.
+No plan gained a fallback head raise. Thin sheets of dense small parts gain most; thick sheets,
+where the sheet carries the heat away faster than the order moves, barely change below a weight of
+1. Parts with locked programs cannot carry a raise, so the order reaches them head-down. Above
+about 0.3 the extra jumps stop helping. Calibrate the absorbed power and feeds against FLIR
+thermal-camera readings before tuning further.

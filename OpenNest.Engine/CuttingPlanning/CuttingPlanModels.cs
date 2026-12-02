@@ -38,10 +38,16 @@ public sealed class CuttingPlanRequest
     /// </summary>
     public static CuttingPlanRequest ForPlate(Plate plate, Vector startPoint = default, int expansionBudget = 20000,
         CuttingParameters confirmedParameters = null, IEnumerable<Part> eligibleParts = null,
-        bool preservePartOrder = false, int maxEntries = 16, Units units = Units.Inches) =>
+        bool preservePartOrder = false, int maxEntries = 16, Units units = Units.Inches, CutParameters cutTimes = null) =>
         new(plate?.Parts, startPoint, expansionBudget, confirmedParameters, eligibleParts,
             preservePartOrder, maxEntries)
-        { Plate = plate, SupportBed = plate?.SupportBed, SupportQuadrant = plate?.Quadrant ?? 1, Units = units };
+        {
+            Plate = plate,
+            SupportBed = plate?.SupportBed,
+            SupportQuadrant = plate?.Quadrant ?? 1,
+            Units = units,
+            CutTimes = cutTimes,
+        };
 
     /// <summary>The plate scope, or null for a detached part list that cannot be applied.</summary>
     public Plate Plate { get; private init; }
@@ -61,6 +67,13 @@ public sealed class CuttingPlanRequest
     /// bend lines (docs/label-box.md).
     /// </summary>
     public Units Units { get; init; } = Units.Inches;
+
+    /// <summary>
+    /// The feeds, rapid rate and pierce time the cut is timed with, in <see cref="Units"/>, for a
+    /// heat-aware part order (<see cref="CuttingParameters.HeatWeight"/>); null takes
+    /// <see cref="CutParameters.Default"/>.
+    /// </summary>
+    public CutParameters CutTimes { get; init; }
     public CuttingParameters ConfirmedParameters { get; }
     public IReadOnlyList<Part> EligibleParts { get; }
     public bool PreservePartOrder { get; }
@@ -100,10 +113,14 @@ public sealed class CuttingPlanSnapshot
     /// rapids may cross it as its retained material allows; with <see cref="AvoidsTabbedParts"/>
     /// its outside is an obstacle all the same.
     /// </summary>
-    internal ReleasedContourState NewReleasedState() =>
+    /// <param name="planning">For the search and what places cut-offs in its plan: the parts in
+    /// <see cref="HeatJumps"/> are then reached with the head raised. Replay leaves it off and reads
+    /// the marks the plan's programs carry instead.</param>
+    internal ReleasedContourState NewReleasedState(bool planning = false) =>
         new(reportMissingLeadIns: false, null, CommonLineMembers.Count == 0 ? null : CommonLineMembers.Contains)
         {
             AvoidTabbedPart = AvoidsTabbedParts ? part => !CrossableTabbedParts.Contains(part) : null,
+            RaisesArrival = planning && Heat != null ? part => HeatJumps.Contains(part - 1) : null,
         };
 
     /// <summary>
@@ -173,6 +190,19 @@ public sealed class CuttingPlanSnapshot
     /// </summary>
     internal bool SupportTabsSkipped { get; init; }
 
+    /// <summary>What a heat-aware part order weighs; null orders by travel alone.</summary>
+    internal CuttingHeat Heat { get; init; }
+
+    /// <summary>Each placement as the heat-aware order sees it, built once by the search that needs it.</summary>
+    internal CuttingHeatItem[] HeatItems { get; set; }
+
+    /// <summary>
+    /// The parts (source ordinals) the heat-aware order jumps to across parts already cut: the
+    /// search reaches each with the head raised, and the plan marks that rapid (docs/plate-heat-map.md).
+    /// Owned by the one search planning this capture; a copy starts empty.
+    /// </summary>
+    internal HashSet<int> HeatJumps { get; } = [];
+
     // A worker-only search variant over the same owned capture. Never recapture the live plate:
     // both proposals retain the identical freshness record and confirmed settings.
     internal CuttingPlanSnapshot WithSearchLimits(int expansionBudget, int maxEntries) =>
@@ -208,6 +238,7 @@ public sealed class CuttingPlanSnapshot
             Dependencies, BestEffort)
         {
             SupportTabsSkipped = SupportTabsSkipped,
+            Heat = Heat,
             CommonLineMembers = CommonLineMembers,
             CommonLineOrder = CommonLineOrder,
             AcceptsTabLeadOuts = acceptsTabLeadOuts,
@@ -471,6 +502,12 @@ public sealed class CuttingPlanResult
     /// Only a safest-route fallback marks them, when no search kept every rapid head-down.
     /// </summary>
     public int HeadRaises { get; init; }
+
+    /// <summary>
+    /// Rapids a heat-aware order (<see cref="CuttingParameters.HeatWeight"/>) raises the head on to
+    /// jump across cut parts to a cooler area; designed, not a fallback, and not in <see cref="HeadRaises"/>.
+    /// </summary>
+    public int HeatRaises { get; init; }
 
     /// <summary>The captured input this result was planned from; binds Apply to its freshness record.</summary>
     internal CuttingPlanSnapshot Snapshot { get; set; }

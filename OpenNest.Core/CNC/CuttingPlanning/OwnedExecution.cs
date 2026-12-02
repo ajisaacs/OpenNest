@@ -72,4 +72,7 @@ public sealed class ExecutionMotion
     public double Length => Curve?.Length ?? 0;
     internal PostVerificationGeometry.Curve Curve { get; }
     internal ExecutionMotion WithStart(Vector? start) => new(start, End, Rapid, Layer, Curve, HeadRaised, Code, CallCode);
+
+    /// <summary>This rapid made with the head raised, as if marked (<see cref="HeadRaise"/>).</summary>
+    internal ExecutionMotion WithHeadRaised() => new(Start, End, Rapid, Layer, Curve, headRaised: true, Code, CallCode);
 }

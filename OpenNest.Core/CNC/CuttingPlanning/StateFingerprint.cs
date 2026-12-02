@@ -101,6 +101,12 @@ internal static class StateFingerprint
                 text.Append("partLabels;");
             else if (p.LabelMode == PartLabelMode.PartNumber)
                 text.Append("partLabelNumber;");
+            // Only when set, so fingerprints taken before the setting existed still match.
+            if (p.HeatWeight != 0)
+            {
+                text.Append("heatWeight;");
+                Number(p.HeatWeight);
+            }
             text.Append('}');
         }
 
