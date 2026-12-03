@@ -58,7 +58,7 @@ public sealed class NestThicknessNameTests
         Assert.Equal(0.135, record.Thickness);
         Assert.Equal("", record.ThicknessName);
         Assert.Equal("", Assert.Single(upgraded.History(id, 0, 10)!.Items).ThicknessName);
-        Assert.Equal(20L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
+        Assert.Equal(21L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
     }
 
     private static NestRecord Record(string name, string thicknessName) => new()

@@ -23,6 +23,12 @@ public sealed class NestRecord
 
     public string Customer { get; set; } = "";
 
+    /// <summary>
+    /// The nest's job number or comma-separated job numbers (<see cref="Nest.JobNumber"/>);
+    /// blank when the nest has none or the server predates job numbers.
+    /// </summary>
+    public string JobNumber { get; set; } = "";
+
     public DateTime DateCreated { get; set; }
 
     public DateTime DateModified { get; set; }

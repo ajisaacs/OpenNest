@@ -29,6 +29,10 @@ namespace OpenNest.IO
             public string Status { get; init; } = "Quote";
             public string MadeBy { get; init; } = "";
 
+            /// <summary><c>Nest.JobNumber</c>; omitted when blank, and older files have none.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string JobNumber { get; init; }
+
             /// <summary>
             /// The machine the nest is cut on. Omitted when none is assigned; older files and
             /// older readers simply have none.

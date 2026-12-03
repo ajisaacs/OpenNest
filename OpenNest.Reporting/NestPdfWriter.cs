@@ -174,6 +174,7 @@ public static class NestPdfWriter
     {
         ReportFonts.ValidateText(snapshot.Name, "Nest name");
         ReportFonts.ValidateText(snapshot.Customer, "Customer");
+        ReportFonts.ValidateText(snapshot.JobNumber, "Job number");
         ReportFonts.ValidateText(snapshot.Notes, "Notes");
         ReportFonts.ValidateText(snapshot.Material, "Material");
         ReportFonts.ValidateText(snapshot.Grade, "Material grade");
@@ -197,6 +198,8 @@ public static class NestPdfWriter
         var left = new List<(string Key, string Value)> { ("Nest:", snapshot.Name) };
         if (snapshot.Customer.Length > 0)
             left.Add(("Customer:", snapshot.Customer));
+        if (snapshot.JobNumber.Length > 0)
+            left.Add(("Job #:", snapshot.JobNumber));
         var right = new List<(string Key, string Value)>
         {
             ("Distinct layouts:", snapshot.Plates.Length.ToString(Invariant)),

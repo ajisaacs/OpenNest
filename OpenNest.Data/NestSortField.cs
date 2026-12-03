@@ -17,4 +17,5 @@ public enum NestSortField
     Comments,
     FileSize,
     MaterialGrade,
+    JobNumber,
 }

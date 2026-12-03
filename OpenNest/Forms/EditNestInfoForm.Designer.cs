@@ -37,6 +37,8 @@
             this.nameBox = new System.Windows.Forms.TextBox();
             this.labelCustomer = new System.Windows.Forms.Label();
             this.customerBox = new System.Windows.Forms.TextBox();
+            this.labelJobNumber = new System.Windows.Forms.Label();
+            this.jobNumberBox = new System.Windows.Forms.TextBox();
             this.labelStatus = new System.Windows.Forms.Label();
             this.statusBox = new System.Windows.Forms.ComboBox();
             this.labelMadeBy = new System.Windows.Forms.Label();
@@ -112,7 +114,7 @@
             this.nestGroup.Location = new System.Drawing.Point(9, 9);
             this.nestGroup.Name = "nestGroup";
             this.nestGroup.Padding = new System.Windows.Forms.Padding(8, 4, 8, 6);
-            this.nestGroup.Size = new System.Drawing.Size(550, 128);
+            this.nestGroup.Size = new System.Drawing.Size(550, 160);
             this.nestGroup.TabIndex = 0;
             this.nestGroup.TabStop = false;
             this.nestGroup.Text = "Nest";
@@ -128,15 +130,18 @@
             this.nestTable.Controls.Add(this.nameBox, 1, 0);
             this.nestTable.Controls.Add(this.labelCustomer, 0, 1);
             this.nestTable.Controls.Add(this.customerBox, 1, 1);
-            this.nestTable.Controls.Add(this.labelStatus, 2, 1);
-            this.nestTable.Controls.Add(this.statusBox, 3, 1);
+            this.nestTable.Controls.Add(this.labelJobNumber, 2, 1);
+            this.nestTable.Controls.Add(this.jobNumberBox, 3, 1);
             this.nestTable.Controls.Add(this.labelMadeBy, 0, 2);
             this.nestTable.Controls.Add(this.madeByBox, 1, 2);
-            this.nestTable.Controls.Add(this.labelUnits, 2, 2);
-            this.nestTable.Controls.Add(this.unitsPanel, 3, 2);
+            this.nestTable.Controls.Add(this.labelStatus, 2, 2);
+            this.nestTable.Controls.Add(this.statusBox, 3, 2);
+            this.nestTable.Controls.Add(this.labelUnits, 0, 3);
+            this.nestTable.Controls.Add(this.unitsPanel, 1, 3);
             this.nestTable.Dock = System.Windows.Forms.DockStyle.Fill;
             this.nestTable.Name = "nestTable";
-            this.nestTable.RowCount = 3;
+            this.nestTable.RowCount = 4;
+            this.nestTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.nestTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.nestTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.nestTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
@@ -174,13 +179,31 @@
             this.customerBox.Size = new System.Drawing.Size(170, 22);
             this.customerBox.TabIndex = 3;
             //
+            // labelJobNumber
+            //
+            this.labelJobNumber.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.labelJobNumber.AutoSize = true;
+            this.labelJobNumber.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
+            this.labelJobNumber.Name = "labelJobNumber";
+            this.labelJobNumber.TabIndex = 4;
+            this.labelJobNumber.Text = "Job # :";
+            this.toolTip.SetToolTip(this.labelJobNumber, "The job this nest cuts parts for. Separate several with commas, such as 4980-88R, 4981-02.");
+            //
+            // jobNumberBox
+            //
+            this.jobNumberBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.jobNumberBox.Name = "jobNumberBox";
+            this.jobNumberBox.Size = new System.Drawing.Size(170, 22);
+            this.jobNumberBox.TabIndex = 5;
+            this.toolTip.SetToolTip(this.jobNumberBox, "The job this nest cuts parts for. Separate several with commas, such as 4980-88R, 4981-02.");
+            //
             // labelStatus
             //
             this.labelStatus.Anchor = System.Windows.Forms.AnchorStyles.Left;
             this.labelStatus.AutoSize = true;
             this.labelStatus.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
             this.labelStatus.Name = "labelStatus";
-            this.labelStatus.TabIndex = 4;
+            this.labelStatus.TabIndex = 8;
             this.labelStatus.Text = "Status :";
             //
             // statusBox
@@ -190,7 +213,7 @@
             this.statusBox.FormattingEnabled = true;
             this.statusBox.Name = "statusBox";
             this.statusBox.Size = new System.Drawing.Size(170, 24);
-            this.statusBox.TabIndex = 5;
+            this.statusBox.TabIndex = 9;
             //
             // labelMadeBy
             //
@@ -211,9 +234,8 @@
             //
             this.labelUnits.Anchor = System.Windows.Forms.AnchorStyles.Left;
             this.labelUnits.AutoSize = true;
-            this.labelUnits.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
             this.labelUnits.Name = "labelUnits";
-            this.labelUnits.TabIndex = 8;
+            this.labelUnits.TabIndex = 10;
             this.labelUnits.Text = "Units :";
             //
             // unitsPanel
@@ -223,7 +245,7 @@
             this.unitsPanel.Controls.Add(this.millimetersButton);
             this.unitsPanel.Name = "unitsPanel";
             this.unitsPanel.Size = new System.Drawing.Size(170, 26);
-            this.unitsPanel.TabIndex = 9;
+            this.unitsPanel.TabIndex = 11;
             this.unitsPanel.WrapContents = false;
             //
             // inchesButton
@@ -251,7 +273,7 @@
             // materialGroup
             //
             this.materialGroup.Controls.Add(this.materialTable);
-            this.materialGroup.Location = new System.Drawing.Point(9, 147);
+            this.materialGroup.Location = new System.Drawing.Point(9, 179);
             this.materialGroup.Name = "materialGroup";
             this.materialGroup.Padding = new System.Windows.Forms.Padding(8, 4, 8, 6);
             this.materialGroup.Size = new System.Drawing.Size(550, 96);
@@ -353,7 +375,7 @@
             //
             this.datesLabel.AutoSize = true;
             this.datesLabel.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.datesLabel.Location = new System.Drawing.Point(12, 254);
+            this.datesLabel.Location = new System.Drawing.Point(12, 286);
             this.datesLabel.Name = "datesLabel";
             this.datesLabel.TabIndex = 2;
             //
@@ -504,6 +526,8 @@
         private System.Windows.Forms.TextBox nameBox;
         private System.Windows.Forms.Label labelCustomer;
         private System.Windows.Forms.TextBox customerBox;
+        private System.Windows.Forms.Label labelJobNumber;
+        private System.Windows.Forms.TextBox jobNumberBox;
         private System.Windows.Forms.Label labelStatus;
         private System.Windows.Forms.ComboBox statusBox;
         private System.Windows.Forms.Label labelMadeBy;

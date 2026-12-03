@@ -139,6 +139,7 @@ namespace OpenNest.IO
                 AssistGas = nest.AssistGas ?? "",
                 Status = nest.Status.ToString(),
                 MadeBy = nest.MadeBy ?? "",
+                JobNumber = string.IsNullOrEmpty(nest.JobNumber) ? null : nest.JobNumber,
                 Machine = nest.Machine is { } machine
                     ? new MachineDto { Id = machine.Id, Name = machine.Name }
                     : null,

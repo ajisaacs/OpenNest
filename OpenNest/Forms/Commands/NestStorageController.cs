@@ -70,6 +70,7 @@ namespace OpenNest.Forms.Commands
                 // current editable fields rather than silently reverting them on the next save.
                 nest.Name = snapshot.Metadata.Name;
                 nest.Customer = snapshot.Metadata.Customer;
+                nest.JobNumber = snapshot.Metadata.JobNumber;
                 nest.Notes = snapshot.Metadata.Comments;
                 nest.Status = snapshot.Metadata.Status;
                 nest.MadeBy = snapshot.Metadata.MadeBy;

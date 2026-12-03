@@ -12,6 +12,9 @@ opening and saving with an older application loses that state.
 `thicknessName` is the shop's name for the thickness ("10 ga", `Nest.ThicknessName`); it
 is omitted when blank, older files have none, and older readers ignore it. A new
 thickness value clears it, so a reader sets it after the thickness.
+`jobNumber` is the job the nest cuts parts for (`Nest.JobNumber`), several separated by
+commas and stored as `"4980-88R, 4981-02"`; it is omitted when blank, older files have
+none, and older readers ignore it.
 Status and made-by are additive: files written before them load as Quote with an
 empty maker, and an unrecognized status value likewise falls back to Quote. Builds
 before `Draft` therefore open a Draft nest as Quote, and saving it there keeps Quote.

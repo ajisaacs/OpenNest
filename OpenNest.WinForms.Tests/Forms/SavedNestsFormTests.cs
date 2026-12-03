@@ -454,6 +454,7 @@ public class SavedNestsFormTests
             current.Revision++;
             current.Name = metadata.Name;
             current.Customer = metadata.Customer;
+            current.JobNumber = metadata.JobNumber;
             current.Comments = metadata.Comments;
             current.Material = metadata.Material;
             current.Thickness = metadata.Thickness;

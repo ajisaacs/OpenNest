@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Clamps;
 using OpenNest.Collections;
 using OpenNest.CommonLines;
@@ -44,6 +45,33 @@ namespace OpenNest
         public string Name { get; set; }
 
         public string Customer { get; set; }
+
+        /// <summary>
+        /// The job (or jobs) this nest cuts parts for, such as "4980-88R"; several are separated
+        /// by commas ("4980-88R, 4981-02"). Setting it trims each number, drops empty ones and
+        /// joins them with ", "; blank when the nest has none.
+        /// </summary>
+        public string JobNumber
+        {
+            get { return jobNumber; }
+            set { jobNumber = NormalizeJobNumbers(value); }
+        }
+
+        private string jobNumber = "";
+
+        /// <summary>
+        /// <paramref name="text"/> as <see cref="JobNumber"/> stores it: each comma-separated
+        /// number trimmed, empty ones dropped, joined with ", ".
+        /// </summary>
+        public static string NormalizeJobNumbers(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return "";
+            var numbers = text.Split(',')
+                .Select(n => n.Trim())
+                .Where(n => n.Length > 0);
+            return string.Join(", ", numbers);
+        }
 
         public string Notes { get; set; }
 

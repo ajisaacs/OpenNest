@@ -37,7 +37,7 @@ public sealed class NestRevisionPreviewForm : Form
         {
             Dock = DockStyle.Top,
             Height = 60,
-            Text = $"Read-only archive: {metadata.Id}, version {metadata.Revision}. No remote document is bound; this window cannot Save, Restore or Post.\nCustomer: {metadata.Customer}; Status: {metadata.Status}; Made by: {metadata.MadeBy}\nComments: {metadata.Comments}",
+            Text = $"Read-only archive: {metadata.Id}, version {metadata.Revision}. No remote document is bound; this window cannot Save, Restore or Post.\nCustomer: {metadata.Customer}; Job #: {metadata.JobNumber}; Status: {metadata.Status}; Made by: {metadata.MadeBy}\nComments: {metadata.Comments}",
             AutoEllipsis = true
         };
         previous.Click += (_, _) => ShowPlate(index - 1);

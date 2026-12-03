@@ -75,6 +75,27 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
+    public void JobNumber_LoadsAndSavesSeveralJobs()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            var nest = AcceptanceNest();
+            nest.Customer = "GM";
+            nest.JobNumber = "4980-88R";
+            form.LoadNestInfo(nest);
+            Assert.Equal("GM", form.Customer);
+            Assert.Equal("4980-88R", form.JobNumber);
+
+            form.JobNumber = "4980-88R,4981-02 ";
+            form.SaveNestInfo(nest);
+
+            Assert.Equal("GM", nest.Customer);
+            Assert.Equal("4980-88R, 4981-02", nest.JobNumber);
+        });
+    }
+
+    [Fact]
     public void ThicknessName_FollowsTheThickness_AndKeepsATypedName()
     {
         RunSta(() =>

@@ -16,6 +16,7 @@ public static class NestRecordFactory
         ArgumentNullException.ThrowIfNull(record);
         nest.Name = record.Name;
         nest.Customer = record.Customer;
+        nest.JobNumber = record.JobNumber;
         nest.Notes = record.Comments;
         nest.Status = record.Status;
         nest.MadeBy = record.MadeBy;
@@ -42,6 +43,7 @@ public static class NestRecordFactory
             Id = id,
             Name = nest.Name ?? "",
             Customer = nest.Customer ?? "",
+            JobNumber = nest.JobNumber ?? "",
             DateCreated = nest.DateCreated,
             DateModified = nest.DateLastModified,
             Material = nest.Material?.Name ?? "",

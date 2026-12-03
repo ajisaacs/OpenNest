@@ -19,7 +19,7 @@ namespace OpenNest.Avalonia
 
     /// <summary>
     /// Nest &gt; Edit, as the WinForms Edit Nest dialog: the Info tab (name, dates, thickness,
-    /// material and grade, customer, units, status and author), the Defaults tab (the plate
+    /// material and grade, customer, job number, units, status and author), the Defaults tab (the plate
     /// size, part and edge spacing and quadrant new plates start from, and whether new nests
     /// start from them too) and the Notes tab. The name is read-only unless renaming is
     /// allowed (in File mode the name is the file's, set by Save As). Done is enabled while
@@ -35,6 +35,7 @@ namespace OpenNest.Avalonia
         private readonly EditableCombo material = new() { Name = "Material" };
         private readonly EditableCombo grade = new() { Name = "Grade" };
         private readonly TextBox customer = new() { Name = "Customer" };
+        private readonly TextBox jobNumber = new() { Name = "JobNumber", Watermark = "Separate several with commas" };
         private readonly RadioButton inches = new() { Name = "Inches", Content = "Inches", GroupName = "NestUnits" };
         private readonly RadioButton millimeters = new() { Name = "Millimeters", Content = "Millimeters", GroupName = "NestUnits" };
         private readonly ComboBox status = new() { Name = "Status", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -85,6 +86,7 @@ namespace OpenNest.Avalonia
             created.Text = values.DateCreated.ToShortDateString();
             modified.Text = values.DateLastModified.ToShortDateString();
             customer.Text = values.Customer;
+            jobNumber.Text = values.JobNumber;
             madeBy.Text = values.MadeBy;
             notes.Text = values.Notes;
             size.Text = values.SizeText;
@@ -189,6 +191,7 @@ namespace OpenNest.Avalonia
                 ("Material :", material),
                 ("Grade :", grade),
                 ("Customer :", customer),
+                ("Job # :", jobNumber),
                 ("Units :", unitsRow),
                 ("Status :", status),
                 ("Made By :", madeBy));
@@ -358,6 +361,7 @@ namespace OpenNest.Avalonia
                 MaterialName = material.Text,
                 MaterialGrade = grade.Text,
                 Customer = customer.Text ?? "",
+                JobNumber = jobNumber.Text ?? "",
                 Units = SelectedUnits,
                 Status = status.SelectedItem is NestStatus value ? value : NestStatus.Quote,
                 MadeBy = madeBy.Text ?? "",

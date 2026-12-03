@@ -106,6 +106,13 @@ namespace OpenNest.Forms
             set { customerBox.Text = value; }
         }
 
+        /// <summary>The job number, or several separated by commas.</summary>
+        public string JobNumber
+        {
+            get { return jobNumberBox.Text; }
+            set { jobNumberBox.Text = value; }
+        }
+
         public string Notes
         {
             get { return notesBox.Text; }
@@ -336,6 +343,7 @@ namespace OpenNest.Forms
             Units = GetUnits(),
             Notes = Notes,
             Customer = Customer,
+            JobNumber = JobNumber,
             DateCreated = DateCreated,
             DateLastModified = DateLastModified,
             Thickness = Thickness,
@@ -359,6 +367,7 @@ namespace OpenNest.Forms
             NestName = values.Name;
             Notes = values.Notes;
             Customer = values.Customer;
+            JobNumber = values.JobNumber;
             DateCreated = values.DateCreated;
             DateLastModified = values.DateLastModified;
             Thickness = values.Thickness;

@@ -50,6 +50,7 @@ internal static class NestMetadata
     {
         if (record.Name is null) return "name must be a string.";
         if (record.Customer is null) return "customer must be a string.";
+        if (record.JobNumber is null) return "jobNumber must be a string.";
         if (record.Material is null) return "material must be a string.";
         if (record.MaterialGrade is null) return "materialGrade must be a string.";
         if (record.ThicknessName is null) return "thicknessName must be a string.";

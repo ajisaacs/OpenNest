@@ -46,6 +46,7 @@ public static class NestReportBuilder
             drawings.ToImmutable(), plates.ToImmutable())
         {
             HasCutTimes = cutParameters != null,
+            JobNumber = nest.JobNumber ?? "",
         };
     }
 

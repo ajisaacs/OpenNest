@@ -24,6 +24,7 @@ public class NestRecordFactoryTests
         {
             Name = "Current name",
             Customer = "Current customer",
+            JobNumber = "4980-88R",
             Comments = "Current notes",
             Material = currentMaterial,
             Thickness = 0.375,
@@ -41,6 +42,7 @@ public class NestRecordFactoryTests
         Assert.Equal(current.DateModified, roundTrip.DateModified);
         Assert.Equal(current.Name, roundTrip.Name);
         Assert.Equal(current.Customer, roundTrip.Customer);
+        Assert.Equal(current.JobNumber, roundTrip.JobNumber);
         Assert.Equal(current.Comments, roundTrip.Comments);
         Assert.Equal(current.Status, roundTrip.Status);
         Assert.Equal(current.MadeBy, roundTrip.MadeBy);
@@ -60,6 +62,7 @@ public class NestRecordFactoryTests
         var nest = new Nest("Job 42")
         {
             Customer = "Cozy Cat",
+            JobNumber = "4156",
             Material = new Material("Aluminum", "5052"),
             Thickness = 0.125,
             Status = NestStatus.ToBeCut,
@@ -90,6 +93,7 @@ public class NestRecordFactoryTests
         Assert.Equal(Guid.Empty, record.Id);
         Assert.Equal("Job 42", record.Name);
         Assert.Equal("Cozy Cat", record.Customer);
+        Assert.Equal("4156", record.JobNumber);
         Assert.Equal("Aluminum", record.Material);
         Assert.Equal("5052", record.MaterialGrade);
         Assert.Equal(0.125, record.Thickness);

@@ -76,6 +76,9 @@ public sealed record NestReportSnapshot(string Name, string Customer, string Not
     /// </summary>
     public string ThicknessName { get; init; } = "";
 
+    /// <summary>The nest's job number or comma-separated job numbers; empty when it has none.</summary>
+    public string JobNumber { get; init; } = "";
+
     /// <summary>"lb" for inch jobs, "kg" for millimeter jobs.</summary>
     public string WeightUnits => Units == "mm" ? "kg" : "lb";
 

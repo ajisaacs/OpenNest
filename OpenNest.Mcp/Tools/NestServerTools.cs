@@ -405,7 +405,7 @@ namespace OpenNest.Mcp.Tools
                 var read = SheetSizeTrials.Read(archive);
                 var sb = new StringBuilder();
                 sb.AppendLine($"{record.Name} | id {record.Id} | revision {record.Revision} | {record.Status}");
-                sb.AppendLine($"Material: {Material(record.Material, record.MaterialGrade, record.Thickness, read.Units)} | customer {Blank(record.Customer)} | made by {Blank(record.MadeBy)}");
+                sb.AppendLine($"Material: {Material(record.Material, record.MaterialGrade, record.Thickness, read.Units)} | customer {Blank(record.Customer)} | job {Blank(record.JobNumber)} | made by {Blank(record.MadeBy)}");
                 if (record.Comments.Length > 0)
                     sb.AppendLine($"Comments: {record.Comments}");
                 sb.AppendLine($"Plate defaults: {SheetSizes.Format(read.PlateDefaults.Size)}"

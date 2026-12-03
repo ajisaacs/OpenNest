@@ -125,6 +125,7 @@ public sealed class SavedNestsForm : Form
         AddNestColumn("Parts", NestSortField.PartCount, 60, alignRight: true);
         AddNestColumn("Comment", NestSortField.Comments, 260);
         AddNestColumn("Customer", NestSortField.Customer, 160);
+        AddNestColumn("Job #", NestSortField.JobNumber, 110);
         AddNestColumn("Made by", NestSortField.MadeBy, 90);
         AddNestColumn("Material", NestSortField.Material, 150);
         AddNestColumn("Grade", NestSortField.MaterialGrade, 80);
@@ -298,9 +299,9 @@ public sealed class SavedNestsForm : Form
         // Find bar and paging.
         searchBox = new TextBox
         {
-            Width = 320,
+            Width = 360,
             MaxLength = NestQuery.MaxSearchLength,
-            PlaceholderText = "Name, customer, material, made by, comment or status",
+            PlaceholderText = "Name, customer, job #, material, made by, comment or status",
         };
         searchTimer = new Timer { Interval = 300 };
         searchTimer.Tick += async (_, _) =>
@@ -490,6 +491,7 @@ public sealed class SavedNestsForm : Form
                 record.PartCount.ToString("N0", CultureInfo.CurrentCulture),
                 record.Comments,
                 record.Customer,
+                record.JobNumber,
                 record.MadeBy,
                 record.Material,
                 record.MaterialGrade,
