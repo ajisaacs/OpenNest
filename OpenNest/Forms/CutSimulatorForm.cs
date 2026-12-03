@@ -450,7 +450,7 @@ namespace OpenNest.Forms
             overlay.LoadHeat(heat, heatEstimate.Scale);
             var cooling = !heat.UsesSupportBed ? "cooled by air only (no support bed)"
                 : heatInput.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
-            heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {heatEstimate.Scale:0} °C above ambient";
+            heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {heatEstimate.Scale:0} °C or more above ambient";
             var units = heatInput.Units == Units.Millimeters ? "mm" : "in";
             tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells");
             UpdateHeatLabel(force: true);

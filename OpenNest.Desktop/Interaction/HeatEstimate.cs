@@ -23,8 +23,9 @@ public sealed class HeatEstimate
     public PlateHeatSimulation Heat { get; }
 
     /// <summary>
-    /// The rise to color as hottest. Pierces leave single very hot cells, and scaling to them
-    /// would wash out the areas where heat builds up, so this is the hottest half percent.
+    /// The rise to color as hottest, the top of the <see cref="HeatColorScale"/>. Pierces leave
+    /// single very hot cells, so this is where the hottest half percent begins, held within the
+    /// scale's limits.
     /// </summary>
     public float Scale { get; }
 
@@ -35,7 +36,7 @@ public sealed class HeatEstimate
         cancellationToken.ThrowIfCancellationRequested();
         var heat = new PlateHeatSimulation(plate, simulation, parameters);
         heat.RunToEnd(cancellationToken: cancellationToken);
-        var scale = ColorScale(heat);
+        var scale = HeatColorScale.Top(HotRise(heat));
         heat.Reset();
         return new HeatEstimate(heat, scale);
     }
@@ -48,7 +49,7 @@ public sealed class HeatEstimate
     private static object Move(CutSimulationStep s) =>
         (s.Kind, s.Start, s.End, s.IsArc, s.Center, s.Sweep, s.StartTime, s.Duration, (s.Layer, s.IsHole, s.ContourIndex));
 
-    private static float ColorScale(PlateHeatSimulation heat)
+    private static float HotRise(PlateHeatSimulation heat)
     {
         var all = heat.Peaks;
         var peaks = new List<float>();
@@ -58,6 +59,6 @@ public sealed class HeatEstimate
                 peaks.Add(all[i]);
         }
         peaks.Sort();
-        return peaks.Count == 0 ? 1f : peaks[(int)(0.995 * (peaks.Count - 1))];
+        return peaks.Count == 0 ? 0 : peaks[(int)(0.995 * (peaks.Count - 1))];
     }
 }

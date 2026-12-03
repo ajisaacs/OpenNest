@@ -106,9 +106,12 @@ cell size full sheets do not use.
 
 ## Display
 
-The tooltip on the heat label names the cell size and the hardware. The simulator colors the field against the 99.5th percentile of the whole cut's peaks: a pierce
-puts its energy into a single cell, and scaling to that cell would hide the areas where heat
-builds up. Cells whose slug fell away are transparent. Cool cells are translucent, so while the
+The tooltip on the heat label names the cell size and the hardware. The colors follow a logarithmic scale (`HeatColorScale`), since most of a sheet sits tens
+to a few hundred degrees above ambient while cells at the torch reach thousands. It starts at a
+10 °C rise (cooler cells are not colored) and tops out at the 99.5th percentile of the whole cut's
+peaks, held between 100 and 1000 °C; hotter cells take the top color. A pierce puts its energy into
+a single cell, so the percentile keeps one such cell from setting the top. A scale bar down the plate
+view's right edge labels the colors. Cells whose slug fell away are transparent. Cool cells are translucent, so while the
 layer shows, every cut or cutting part is filled with one neutral gray set apart from the sheet
 color instead of its drawing color, which would shift the scale's hues; outlines, numbers, pending
 parts and selection keep their usual look. The simulator passes the plate's support

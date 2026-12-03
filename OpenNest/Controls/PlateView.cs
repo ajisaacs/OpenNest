@@ -931,8 +931,12 @@ namespace OpenNest.Controls
 
             base.OnPaint(e);
 
-            if (heatCursor != null && !HasProposalDisplay)
-                cutSimulation.DrawHeatReading(e.Graphics, heatCursor.Value, Font);
+            if (!HasProposalDisplay)
+            {
+                cutSimulation.DrawHeatScale(e.Graphics, Font);
+                if (heatCursor != null)
+                    cutSimulation.DrawHeatReading(e.Graphics, heatCursor.Value, Font);
+            }
 
             if (!InspectionOnly && !overlapOverlay.DrawHover(e.Graphics) && hoveredPart != null && showTooltip)
             {

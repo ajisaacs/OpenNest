@@ -144,13 +144,13 @@ internal sealed class CutSimulationOverlay : IDisposable
     }
 
     /// <summary>
-    /// Shows <paramref name="value"/> (built on the loaded timeline) colored against
-    /// <paramref name="scale"/> kelvin, normally the hottest any cell gets over the whole cut.
+    /// Shows <paramref name="value"/> (built on the loaded timeline) on a
+    /// <see cref="HeatColorScale"/> reaching <paramref name="scale"/> kelvin.
     /// </summary>
     public void LoadHeat(PlateHeatSimulation value, float scale)
     {
         heat = value;
-        heatScale = System.Math.Max(1f, scale);
+        heatScale = System.Math.Max(HeatColorScale.MinTop, scale);
         view.Invalidate();
     }
 
@@ -323,7 +323,7 @@ internal sealed class CutSimulationOverlay : IDisposable
             for (var column = 0; column < columns; column++)
             {
                 var cell = row * columns + column;
-                pixels[line + column] = heat.IsRemoved(cell) ? 0 : PremultipliedHeatColor(values[cell] / heatScale);
+                pixels[line + column] = heat.IsRemoved(cell) ? 0 : PremultipliedHeatColor(HeatColorScale.Fraction(values[cell], heatScale));
             }
         }
         var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
@@ -425,6 +425,74 @@ internal sealed class CutSimulationOverlay : IDisposable
                 graphics.FillRectangle(background, rect);
             graphics.DrawRectangle(Pens.DimGray, rect.X, rect.Y, rect.Width, rect.Height);
             graphics.DrawString(readingText, font, Brushes.Black, x + 3, y + 2);
+        }
+        finally
+        {
+            graphics.Restore(state);
+        }
+    }
+
+    /// <summary>
+    /// Draws the color scale down the view's right edge, labeled in degrees above ambient;
+    /// nothing in a view too small to hold it. Call after <see cref="Draw"/>.
+    /// </summary>
+    public void DrawHeatScale(Graphics graphics, Font font)
+    {
+        if (!ShowsHeat)
+            return;
+
+        var dpi = view.DeviceDpi / 96f;
+        var margin = 8 * dpi;
+        var pad = 6 * dpi;
+        var barWidth = 14 * dpi;
+        var tick = 4 * dpi;
+        var line = font.GetHeight(graphics);
+        var title = heatMode == HeatView.Peak ? "Peak rise" : "Rise";
+        var ticks = HeatColorScale.Ticks(heatScale);
+        string Label(float rise) => rise >= heatScale ? $"{rise:0}+ °C" : $"{rise:0} °C";
+
+        var state = graphics.Save();
+        try
+        {
+            graphics.ResetTransform();
+            graphics.SmoothingMode = SmoothingMode.HighSpeed;
+
+            var labelWidth = 0f;
+            foreach (var rise in ticks)
+                labelWidth = System.Math.Max(labelWidth, graphics.MeasureString(Label(rise), font).Width);
+            var width = System.Math.Max(graphics.MeasureString(title, font).Width, barWidth + tick + labelWidth) + 2 * pad;
+            var client = view.ClientSize;
+            // Half a line above and below the bar holds the end labels.
+            var barHeight = System.Math.Min(260 * dpi, client.Height - 2 * (margin + pad) - 2 * line);
+            if (barHeight < 80 * dpi || width + 2 * margin > client.Width)
+                return;
+
+            var panel = new RectangleF(client.Width - margin - width, margin, width, barHeight + 2 * line + 2 * pad);
+            using (var background = new SolidBrush(Color.FromArgb(230, Color.White)))
+                graphics.FillRectangle(background, panel);
+            graphics.DrawRectangle(Pens.DimGray, panel.X, panel.Y, panel.Width, panel.Height);
+            graphics.DrawString(title, font, Brushes.Black, panel.X + pad, panel.Y + pad);
+
+            var left = panel.X + pad;
+            var top = panel.Y + pad + 1.5f * line;
+            var rows = (int)barHeight;
+            using (var brush = new SolidBrush(Color.Black))
+            {
+                for (var row = 0; row < rows; row++)
+                {
+                    // The same translucent colors as the map, over the panel's white.
+                    brush.Color = Color.FromArgb(HeatColor(1 - (float)row / (rows - 1)));
+                    graphics.FillRectangle(brush, left, top + row, barWidth, 1);
+                }
+            }
+            graphics.DrawRectangle(Pens.DimGray, left, top, barWidth, rows);
+
+            foreach (var rise in ticks)
+            {
+                var y = top + rows * (1 - HeatColorScale.Fraction(rise, heatScale));
+                graphics.DrawLine(Pens.DimGray, left + barWidth, y, left + barWidth + tick, y);
+                graphics.DrawString(Label(rise), font, Brushes.Black, left + barWidth + tick, y - line / 2);
+            }
         }
         finally
         {
