@@ -9,8 +9,9 @@ namespace OpenNest.Tests.CNC;
 public class GpuHeatAcceleratorTests
 {
     // A framed part on slats: shared samples, a dropped slug, a part cut free and contact decay.
+    // The kernels take every step over the whole plate, so that is what they are compared with.
     private static (Plate Plate, CutSimulation Simulation, Func<IHeatAccelerator?, ThermalParameters> Thermal) Job(
-        SupportBed? bed)
+        SupportBed? bed, bool wholePlateSteps = false)
     {
         var program = new Program();
         foreach (var (x, y, size) in new[] { (3.0, 3.0, 4.0), (0.0, 0.0, 10.0) })
@@ -39,6 +40,7 @@ public class GpuHeatAcceleratorTests
             CellSize = 0.25,
             SupportBed = bed,
             Accelerator = accelerator,
+            WholePlateSteps = wholePlateSteps,
         });
     }
 
@@ -56,7 +58,7 @@ public class GpuHeatAcceleratorTests
 
     private static void AssertMatchesTheProcessor(IHeatAccelerator accelerator, SupportBed? bed)
     {
-        var (plate, simulation, thermal) = Job(bed);
+        var (plate, simulation, thermal) = Job(bed, wholePlateSteps: true);
         var processor = new PlateHeatSimulation(plate, simulation, thermal(null));
         using var heat = new PlateHeatSimulation(plate, simulation, thermal(accelerator));
         Assert.True(heat.IsAccelerated);

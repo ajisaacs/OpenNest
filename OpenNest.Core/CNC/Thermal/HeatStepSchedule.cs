@@ -66,6 +66,16 @@ namespace OpenNest.CNC.Thermal
         /// </summary>
         public (double Time, int Split) Next(double time)
         {
+            var (slot, index, split) = StepAfter(time);
+            return (End(slot, index, split), split);
+        }
+
+        /// <summary>
+        /// The step that ends first after <paramref name="time"/>: its slot, its place in the
+        /// slot (1 to the split) and the count the slot is split into.
+        /// </summary>
+        public (long Slot, int Index, int Split) StepAfter(double time)
+        {
             var slot = (long)System.Math.Floor(time / SlotSeconds + Tolerance);
             while (true)
             {
@@ -73,13 +83,14 @@ namespace OpenNest.CNC.Thermal
                 var start = slot * SlotSeconds;
                 var index = System.Math.Max(1, (long)System.Math.Floor((time - start) / SlotSeconds * split + Tolerance) + 1);
                 if (index <= split)
-                {
-                    var boundary = index == split ? (slot + 1) * SlotSeconds : start + SlotSeconds * index / split;
-                    return (boundary, split);
-                }
+                    return (slot, (int)index, split);
                 slot++;
             }
         }
+
+        /// <summary>When step <paramref name="index"/> (1 to <paramref name="split"/>) of a slot ends.</summary>
+        public double End(long slot, int index, int split) =>
+            index == split ? (slot + 1) * SlotSeconds : slot * SlotSeconds + SlotSeconds * index / split;
 
         private static int SplitFor(double needed)
         {

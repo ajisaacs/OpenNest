@@ -70,6 +70,12 @@ namespace OpenNest.CNC.Thermal
         /// </summary>
         public IHeatAccelerator Accelerator { get; init; }
 
+        /// <summary>
+        /// Takes the short steps of cutting over the whole plate instead of only around the torch,
+        /// as an <see cref="Accelerator"/> does. Slower; for comparing the two.
+        /// </summary>
+        internal bool WholePlateSteps { get; init; }
+
         internal double MetersPerUnit => Units == Units.Millimeters ? 0.001 : 0.0254;
 
         internal double EffectiveGridContactSize =>

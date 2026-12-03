@@ -241,6 +241,98 @@ public class PlateHeatSimulationTests
         Assert.True(ripple < 0.1, $"peaks vary {ripple:P0} along the cut");
     }
 
+    // Only the cells around the torch take the short steps of cutting. The picture has to stay
+    // close to the one from every cell taking them, at a slow feed and at one that crosses many
+    // cells in a step the rest of the plate takes.
+    [Theory]
+    [InlineData(100, 600)]
+    [InlineData(1600, 2000)]
+    public void ShortStepsAroundTheTorchGiveNearlyTheWholePlatesPicture(double feedrate, double rapid)
+    {
+        var plate = new Plate(48, 96);
+        plate.Parts.Add(new Part(new Drawing("frame", Frame(10, 6)), new Vector(4, 4)));
+        plate.Parts.Add(new Part(new Drawing("far", Frame(8, 3)), new Vector(60, 30)));
+        plate.Parts.Add(new Part(new Drawing("line", Line(20)), new Vector(20, 20.1)));
+        var simulation = CutSimulation.Build(plate, new CutParameters
+        {
+            Feedrate = feedrate,
+            RapidTravelRate = rapid,
+            PierceTime = TimeSpan.FromSeconds(0.2),
+            Units = Units.Inches,
+        });
+        PlateHeatSimulation Run(bool wholePlateSteps)
+        {
+            var heat = new PlateHeatSimulation(plate, simulation, new ThermalParameters
+            {
+                Material = ThermalMaterial.MildSteel,
+                Thickness = 0.0598,
+                Units = Units.Inches,
+                CellSize = 0.25,
+                SupportBed = Slats,
+                WholePlateSteps = wholePlateSteps,
+            });
+            heat.RunToEnd(TimeSpan.FromSeconds(5));
+            return heat;
+        }
+
+        var whole = Run(wholePlateSteps: true);
+        var around = Run(wholePlateSteps: false);
+
+        // As the simulator colors it: the hottest half percent of peaks is full scale.
+        var hot = whole.Peaks.ToArray().Where(v => v > 0).Order().ToArray();
+        var scale = hot[(int)(0.995 * (hot.Length - 1))];
+        double[] Differences(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
+        {
+            var differences = new double[a.Length];
+            for (var i = 0; i < a.Length; i++)
+                differences[i] = System.Math.Abs(System.Math.Min(a[i], scale) - System.Math.Min(b[i], scale)) / scale;
+            Array.Sort(differences);
+            return differences;
+        }
+
+        var peaks = Differences(whole.Peaks, around.Peaks);
+        var now = Differences(whole.Temperatures, around.Temperatures);
+        Assert.True(peaks[(int)(0.999 * (peaks.Length - 1))] < 0.03, $"peaks differ {peaks[(int)(0.999 * (peaks.Length - 1))]:P1} at the 99.9th percentile");
+        Assert.True(peaks[^1] < 0.15, $"a peak differs {peaks[^1]:P1}");
+        Assert.True(now[^1] < 0.03, $"a temperature differs {now[^1]:P1}");
+
+        double Sum(ReadOnlySpan<float> values)
+        {
+            var sum = 0.0;
+            foreach (var value in values)
+                sum += value;
+            return sum;
+        }
+        Assert.Equal(Sum(whole.Temperatures), Sum(around.Temperatures), Sum(whole.Temperatures) * 1e-3);
+    }
+
+    // A run stopped exactly on a step in the middle of a slot and carried on takes that slot's
+    // short steps in two lots, so it is no longer a straight run's: it may not leave checkpoints
+    // for a later seek to resume from.
+    [Fact]
+    public void StoppingOnAStepInsideASlotLeavesLaterSeeksExact()
+    {
+        var (plate, simulation) = Cut(Frame(10, 6), new Vector(8, 8));
+        // Half-inch cells have one-second slots, cut into four at 100 in/min, so step ends are
+        // times a TimeSpan holds exactly.
+        var p = Thermal(20, Slats);
+        var schedule = new HeatStepSchedule(simulation, 1, 0.5, 1, 0.005);
+        var (slot, _, split) = schedule.StepAfter(simulation.TotalTime.TotalSeconds * 0.35);
+        Assert.Equal(4, split);
+        var stop = TimeSpan.FromSeconds(schedule.End(slot, 2, split));
+        var later = TimeSpan.FromTicks((long)(simulation.TotalTime.Ticks * 0.8));
+
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+        heat.AdvanceTo(stop);
+        heat.RunToEnd();
+        heat.AdvanceTo(later);
+
+        var straight = new PlateHeatSimulation(plate, simulation, p);
+        straight.AdvanceTo(later);
+        Assert.Equal(straight.Temperatures.ToArray(), heat.Temperatures.ToArray());
+        Assert.Equal(straight.Peaks.ToArray(), heat.Peaks.ToArray());
+    }
+
     [Fact]
     public void CutoutSlugFallsAwayWithItsHeat()
     {
