@@ -521,15 +521,26 @@ internal sealed class CutSimulationOverlay : IDisposable
         }
 
         graphics.SmoothingMode = smoothing;
-        if (travel.PointCount > 0)
-            graphics.DrawPath(pens.Rapid, travel);
-        if (cuts.PointCount > 0)
+        Stroke(graphics, pens.Rapid, travel);
+        Stroke(graphics, pens.Glow, cuts);
+        Stroke(graphics, pens.Cut, cuts);
+        Stroke(graphics, pens.Scribe, scribes);
+    }
+
+    // GDI+ reports a figure it cannot stroke as "Out of memory". AddStep keeps out the one kind
+    // known to do that; anything else it rejects is left undrawn rather than failing the paint.
+    private static void Stroke(Graphics graphics, Pen pen, GraphicsPath path)
+    {
+        if (path.PointCount == 0)
+            return;
+        try
         {
-            graphics.DrawPath(pens.Glow, cuts);
-            graphics.DrawPath(pens.Cut, cuts);
+            graphics.DrawPath(pen, path);
         }
-        if (scribes.PointCount > 0)
-            graphics.DrawPath(pens.Scribe, scribes);
+        catch (Exception e) when (e is OutOfMemoryException or ArgumentException or OverflowException)
+        {
+            Debug.WriteLine($"Cut simulation trail not drawn: {e.Message}");
+        }
     }
 
     // A dashed pen's cost grows with the length it strokes, so a rapid is trimmed to the clip:
@@ -545,6 +556,15 @@ internal sealed class CutSimulationOverlay : IDisposable
         pen.DashOffset = 0;
     }
 
+    // An arc bulging less than this many pixels from its chord is drawn as the chord. It looks the
+    // same, and GDI+ fails ("Out of memory") stroking a figure that is only an arc a few
+    // hundredths of a pixel long: small text zoomed out, drawn a step at a time during playback.
+    internal const float MinArcSag = 0.1f;
+
+    // How far the arc bulges from its chord; always less than its length.
+    private static double ArcSag(float radius, double sweep) =>
+        radius * (1 - System.Math.Cos(System.Math.Min(System.Math.Abs(sweep), System.Math.Tau) / 2));
+
     // Consecutive moves join into one figure; arcs go in as GDI+ arcs, which flatten to the size
     // they are drawn at.
     private void AddStep(GraphicsPath path, CutSimulationStep step, int index, ref int last)
@@ -557,7 +577,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         {
             var center = view.PointWorldToGraph(step.Center);
             var radius = view.LengthWorldToGui(step.Radius);
-            if (radius > 0.01f)
+            if (ArcSag(radius, step.Sweep) >= MinArcSag)
             {
                 // Graph y points down, so world angles flip sign.
                 path.AddArc(center.X - radius, center.Y - radius, radius * 2, radius * 2,

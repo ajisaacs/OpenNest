@@ -89,6 +89,50 @@ public class CutSimulationOverlayTests
         }
     });
 
+    // Small etched text zoomed out: each arc is a few hundredths of a pixel long, and playback
+    // adds them to the trail one at a time. GDI+ throws "Out of memory" stroking such an arc
+    // on its own.
+    [Theory]
+    [InlineData(0.3f)]
+    [InlineData(1f)]
+    [InlineData(3f)]
+    public void SubPixelArcsDrawnOneAtATimeDoNotFailThePaint(float scale) => RunSta(() =>
+    {
+        var plate = new Plate(48, 96);
+        plate.Parts.Add(new Part(new Drawing("dot", TinyArcs(0.03)), new Vector(5, 5)));
+        plate.Parts.Add(new Part(new Drawing("wide", TinyArcs(1)), new Vector(8, 5)));
+        using var view = new PlateView { Plate = plate };
+        view.ZoomToPoint(new Vector(0, 0), scale / view.ViewScale, false);
+        var sim = CutSimulation.Build(plate, Parameters);
+        view.CutSimulation.Load(sim);
+        Assert.Contains(sim.Steps, s => s.IsArc);
+
+        using var bitmap = new Bitmap(400, 400);
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.TranslateTransform(20.4f, 380.2f);
+        foreach (var step in sim.Steps)
+        {
+            view.CutSimulation.Time = step.StartTime + step.Duration;
+            view.CutSimulation.Draw(graphics);
+        }
+    });
+
+    // A closed loop of arcs of mixed sweeps, 1 to 20 degrees, on one circle.
+    private static Program TinyArcs(double radius)
+    {
+        var program = new Program();
+        program.MoveTo(radius, 0);
+        var angle = 0.0;
+        var sweeps = new[] { 1.0, 3.0, 20.0 };
+        for (var i = 0; angle < 360; i++)
+        {
+            angle = System.Math.Min(360, angle + sweeps[i % sweeps.Length]);
+            var radians = angle * System.Math.PI / 180;
+            program.ArcTo(radius * System.Math.Cos(radians), radius * System.Math.Sin(radians), 0, 0, RotationType.CCW);
+        }
+        return program;
+    }
+
     [Fact]
     public void RetimingKeepsTheTorchWhereItWas() => RunSta(() =>
     {
