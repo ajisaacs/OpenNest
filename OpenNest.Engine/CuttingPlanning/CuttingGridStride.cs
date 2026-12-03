@@ -17,29 +17,43 @@ internal readonly record struct GridStride(int Lines, int Parts)
 }
 
 /// <summary>
-/// Prototype: a large grid's lines cut in strided passes so the sheet's heat is spread before
-/// any line is cut beside a hot one. The passes become the plain order the heat start limit walks
-/// (<see cref="CuttingHeatOrder.PlanLines"/>), which keeps the next pass piece when it starts under
-/// the limit, raising the head over parts already cut. Measured only: <see cref="Override"/> is set
-/// by a measurement harness; unset, the serpentine stands.
+/// With a heat start limit, a large grid's lines are cut in strided passes so the sheet's heat is
+/// spread before any line is cut beside a hot one, and a plate's lattice is cut apart from its
+/// other parts. The passes become the plain order the limit walks
+/// (<see cref="CuttingHeatOrder.PlanLines"/>, <see cref="CuttingHeatOrder.PlanPieces"/>), which
+/// keeps the next pass piece when it starts under the limit, raising the head over parts already
+/// cut. Without a limit the serpentine stands. See docs/plate-heat-map.md#grid-strides-and-clusters.
 /// </summary>
 internal static class CuttingGridStride
 {
+    /// <summary>
+    /// Every third line per pass: on a 0.12 in washer grid it cut the hottest part start by about a
+    /// third for about 1% more cut time; every other part as well cooled more but multiplied travel.
+    /// </summary>
+    internal static readonly GridStride Default = new(3, 1);
+
     private static readonly System.Threading.AsyncLocal<GridStride?> stride = new();
-    private static readonly System.Threading.AsyncLocal<bool> clusters = new();
+    private static readonly System.Threading.AsyncLocal<bool?> clusters = new();
 
     /// <summary>
-    /// The stride a measurement harness asks for, for its own flow of work only; null keeps the
-    /// serpentine.
+    /// A stride a measurement harness asks for in place of <see cref="Default"/>, for its own flow
+    /// of work only; (1, 1) is the serpentine.
     /// </summary>
     internal static GridStride? Override { get => stride.Value; set => stride.Value = value; }
 
+    /// <summary>The stride a heat-aware grid order cuts with.</summary>
+    internal static GridStride Current => Override ?? Default;
+
     /// <summary>
-    /// Set by a measurement harness: with a heat start limit, split a plate into its lattice (the
-    /// parts of its most common size, when they form a grid) and the rest, cut as single parts, in
-    /// one heat walk (<see cref="CuttingHeatOrder.PlanPieces"/>).
+    /// Whether, with a heat start limit, a plate is split into its lattice (the parts of its most
+    /// common size, when they form a grid) and the rest, cut as single parts, in one heat walk
+    /// (<see cref="CuttingHeatOrder.PlanPieces"/>). On unless a measurement harness turns it off
+    /// for its own flow of work.
     /// </summary>
-    internal static bool Clusters { get => clusters.Value; set => clusters.Value = value; }
+    internal static bool Clusters => ClustersOverride ?? true;
+
+    /// <summary>Set by a measurement harness to compare with the clusters on or off.</summary>
+    internal static bool? ClustersOverride { get => clusters.Value; set => clusters.Value = value; }
 
     /// <summary>
     /// The serpentine's <paramref name="lines"/> (neighbors on the plate next to each other in the

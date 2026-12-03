@@ -329,11 +329,11 @@ internal static class JointCuttingPlanSearch
             return null;
         if (snapshot.Heat == null)
             return lines.SelectMany(line => line).ToArray();
-        // Prototype: a measured stride spreads the lines in passes (CuttingGridStride).
-        var stride = CuttingGridStride.Override;
-        var planned = stride is { IsPlain: false };
+        // The stride spreads the lines in passes (CuttingGridStride).
+        var stride = CuttingGridStride.Current;
+        var planned = !stride.IsPlain;
         if (planned)
-            lines = CuttingGridStride.Pieces(lines, stride.Value);
+            lines = CuttingGridStride.Pieces(lines, stride);
         var (order, jumps, moved) = CuttingHeatOrder.PlanLines(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
             snapshot.Heat, token, planned);
         snapshot.HeatMoved = moved;
@@ -342,10 +342,10 @@ internal static class JointCuttingPlanSearch
         return order;
     }
 
-    // Prototype (CuttingGridStride.Clusters): with a heat start limit, the parts of the plate's most
-    // common size, when they form a grid and other parts remain, are cut as lattice lines (strided
-    // by CuttingGridStride.Override) and the rest as single parts along their travel tour, all in
-    // one heat walk. Null when the plate has no such lattice, has cut-offs or nested parts outside
+    // With a heat start limit (CuttingGridStride.Clusters), the parts of the plate's most common
+    // size, when they form a grid and other parts remain, are cut as lattice lines (strided by
+    // CuttingGridStride.Current) and the rest as single parts along their travel tour, all in one
+    // heat walk, so odd parts do not decide whether the lattice gets the line order. Null when the plate has no such lattice, has cut-offs or nested parts outside
     // it, or a lattice part takes part in a required order.
     private static int[] ClusterOrder(CuttingPlanSnapshot snapshot, Box[] extents, HashSet<int>[] prerequisites,
         CuttingNestedOrder.Context nesting, CancellationToken token)
@@ -368,10 +368,10 @@ internal static class JointCuttingPlanSearch
             is not { } local)
             return null;
         var lines = local.Select(line => line.Select(index => lattice[index]).ToArray()).ToArray();
-        var stride = CuttingGridStride.Override;
-        var planned = stride is { IsPlain: false };
+        var stride = CuttingGridStride.Current;
+        var planned = !stride.IsPlain;
         if (planned)
-            lines = CuttingGridStride.Pieces(lines, stride.Value);
+            lines = CuttingGridStride.Pieces(lines, stride);
         var singles = TravelTour(snapshot, rest, snapshot.StartPoint, nesting).Select(part => new[] { part });
         var (order, jumps, moved) = CuttingHeatOrder.PlanPieces([.. singles, .. lines], snapshot.StartPoint,
             HeatItems(snapshot, nesting), nesting.Prerequisites, snapshot.Heat, token, planned);

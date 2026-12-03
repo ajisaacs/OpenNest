@@ -933,8 +933,16 @@ ready.
   after a learned order rule, the parts already cut count for the heat and for crossings.
 - Grids: the pieces are the serpentine's lines (`CuttingGridOrder.Lines`). Each keeps its parts
   in order and is cut from whichever end lies nearer the tool; only which line comes next
-  changes. The estimate keeps every part's heat. On a plate of washers this is every other line
-  out and the rest back, without being told.
+  changes. The estimate keeps every part's heat. The plain order is strided
+  (`CuttingGridStride.Default`): every third line per pass, the lines skipped filled on later
+  passes, passes alternating direction; its next line is taken across parts already cut, with a
+  heat jump, when it starts under the limit, since the stride itself is what spreads the heat.
+- Lattices: on a plate whose most common part size forms a grid of at least 200 parts beside
+  other parts, the lattice's strided lines and the other parts, as single parts along their
+  travel tour, are pieces of one walk (`CuttingHeatOrder.PlanPieces`), so a few odd parts no
+  longer decide whether the lattice gets the line order. A plate whose lattice parts take part in
+  a required order, or whose other parts are nested in one another or are cut-offs, keeps the
+  rules above. See [grid strides and clusters](plate-heat-map.md#grid-strides-and-clusters).
 
 A leg of the plain order is checked for crossings only against parts the rule cut ahead of it
 and parts cut before a re-plan; the plain order's own legs over parts it cut in order are the

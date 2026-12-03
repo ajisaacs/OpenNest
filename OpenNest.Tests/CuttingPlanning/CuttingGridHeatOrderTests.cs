@@ -151,18 +151,16 @@ public class CuttingGridHeatOrderTests
         CuttingPlanResult Plan() =>
             CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(MixedGrid(), Vector.Zero, confirmedParameters: parameters));
 
-        var single = Plan();
-        CuttingPlanResult clustered;
-        CuttingGridStride.Clusters = true;
-        CuttingGridStride.Override = new GridStride(3, 1);
+        var clustered = Plan();
+        CuttingPlanResult single;
+        CuttingGridStride.ClustersOverride = false;
         try
         {
-            clustered = Plan();
+            single = Plan();
         }
         finally
         {
-            CuttingGridStride.Clusters = false;
-            CuttingGridStride.Override = null;
+            CuttingGridStride.ClustersOverride = null;
         }
 
         Assert.Equal(CuttingPlanStatus.Ready, clustered.Status);

@@ -15,8 +15,8 @@ namespace OpenNest.Tests.CuttingPlanning;
 /// travel, cut time and head raises. Opt-in: set OPENNEST_HEAT_PLATES to "path.nest:2;other.nest:1"
 /// (1-based plate numbers) and optionally OPENNEST_HEAT_LIMITS to "0,15,30" (°C, 0 = off). On a grid,
 /// OPENNEST_HEAT_STRIDES "1x1,3x1,3x2" compares strided orders (lines x parts, <see cref="GridStride"/>;
-/// 1x1 is the serpentine) and OPENNEST_HEAT_GRID_ONLY=1 keeps only the parts of the plate's most
-/// common size. OPENNEST_HEAT_CLUSTERS "0,1" compares cutting the lattice apart from the other parts
+/// 1x1 is the serpentine; default <see cref="CuttingGridStride.Default"/>) and OPENNEST_HEAT_GRID_ONLY=1 keeps only the parts of the plate's most
+/// common size. OPENNEST_HEAT_CLUSTERS "0,1" compares cutting the lattice apart from the other parts (default 1)
 /// (<see cref="CuttingGridStride.Clusters"/>). See docs/plate-heat-map.md#sequencing.
 /// </summary>
 [Trait("Category", "HeatOrder")]
@@ -28,10 +28,10 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
         var plates = Environment.GetEnvironmentVariable("OPENNEST_HEAT_PLATES");
         Skip.If(string.IsNullOrWhiteSpace(plates), "Set OPENNEST_HEAT_PLATES to measure heat-aware plans.");
         var limits = Numbers("OPENNEST_HEAT_LIMITS", "0,15,20,30,45");
-        var strides = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_STRIDES") ?? "1x1")
+        var strides = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_STRIDES") ?? CuttingGridStride.Default.ToString())
             .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Stride).ToArray();
         var gridOnly = Environment.GetEnvironmentVariable("OPENNEST_HEAT_GRID_ONLY") == "1";
-        var clusterModes = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_CLUSTERS") ?? "0")
+        var clusterModes = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_CLUSTERS") ?? "1")
             .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(v => v.Trim() == "1").ToArray();
         foreach (var item in plates!.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -42,10 +42,10 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
                 foreach (var stride in strides)
                     foreach (var limit in limits)
                     {
-                        if ((clusters || !stride.IsPlain) && limit == 0)
-                            continue; // Both walk the heat rule; with the limit off the serpentine stands.
-                        CuttingGridStride.Override = stride.IsPlain ? null : stride;
-                        CuttingGridStride.Clusters = clusters;
+                        if (limit == 0 && (clusters != clusterModes[0] || stride != strides[0]))
+                            continue; // With the limit off the serpentine stands: measure it once.
+                        CuttingGridStride.Override = stride;
+                        CuttingGridStride.ClustersOverride = clusters;
                         try
                         {
                             var line = $"[{(clusters ? "clusters " : "")}{stride}] " + Measure(path, number, limit, gridOnly);
@@ -55,7 +55,7 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
                         finally
                         {
                             CuttingGridStride.Override = null;
-                            CuttingGridStride.Clusters = false;
+                            CuttingGridStride.ClustersOverride = null;
                         }
                     }
         }

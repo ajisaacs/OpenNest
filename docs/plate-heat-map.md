@@ -188,7 +188,8 @@ when the cut reaches it, median / P90 in °C:
 
 Second sheets of the thin and 30-part nests matched their first. No plan gained a fallback head
 raise. On the grid the limit lowers every line's start from about 63 °C to 6 °C for about 1.5%
-more travel: every other line out and the rest back fell out of the rule. The hottest zones fall
+more travel: every other line out and the rest back fell out of the rule (measured before grids
+were strided; see [grid strides and clusters](#grid-strides-and-clusters)). The hottest zones fall
 less (−6%), since the heat right behind the torch cannot be fixed by order. Thin sheets gain
 most; on them every neighbor of a part just cut is over a low limit, so the rule leaves the tour
 for about every other part, and higher limits do not always take fewer raises, since the parts
@@ -197,20 +198,22 @@ the limit off. Leaving the part just cut out of the estimate (the heat right beh
 was tried for single parts and dropped: it halved the raises on the thin sheet but left the
 starts' P90 at 32–36 °C, where counting it brings them to about 3 °C.
 
-### Grid strides and clusters (prototype)
+### Grid strides and clusters
 
 The line rule tests only where a line starts. On N26-2F2 (666 parts, 659 of them 1.15 x 0.75 in
-washers, 0.12 in mild steel, 20 °C limit) its line starts measure 7 °C but the median part starts
-at 87 °C: the line runs into heat its neighbors left. Two measured-only switches try to fix it,
-both off outside the harness, so plans are unchanged:
+washers, 0.12 in mild steel, 20 °C limit) the rule alone, cutting the nearest line under the limit,
+measured line starts of 7 °C but a median part start of 87 °C: each line ran into heat its
+neighbors left. With a limit on, the planner now cuts:
 
-- `CuttingGridStride.Override` (`OPENNEST_HEAT_STRIDES`, lines x parts) cuts every Nth line per
-  pass and fills the rest on later passes, passes alternating direction; with parts above 1, each
-  line's parts are split the same way. The strided order becomes the plain order the limit walks,
-  and its next piece is taken with a head raise across cut parts when it starts under the limit.
-- `CuttingGridStride.Clusters` (`OPENNEST_HEAT_CLUSTERS=1`) cuts the parts of the plate's most
-  common size as lattice lines and every other part as single parts in the same heat walk, so a
+- strided lines (`CuttingGridStride.Default`, every third line per pass, the rest filled on later
+  passes, passes alternating direction). The strided order is the plain order the limit walks;
+  its next piece is taken with a head raise across cut parts when it starts under the limit.
+  `OPENNEST_HEAT_STRIDES` (lines x parts; 1x1 is the serpentine, x2 also splits each line's
+  parts) compares others.
+- the plate's lattice apart from its other parts (`CuttingGridStride.Clusters`): the parts of its
+  most common size as lattice lines, every other part as a single part, in one heat walk, so a
   plate whose odd parts break the whole-plate grid check still gets the line order.
+  `OPENNEST_HEAT_CLUSTERS=0` measures without it.
 
 `HeatOrderMeasurementTests` also reports every part's mean temperature when its cut starts
 (median / P90 / max, °C). Default timing as above:
@@ -224,10 +227,13 @@ both off outside the harness, so plans are unchanged:
 | Every 3rd line | 20 °C | 73 / 86 / 102 | 185 | 888 | 2,734 s | 26 |
 | Every 4th line | 20 °C | 73 / 92 / 102 | 146 | 971 | 2,750 s | 31 |
 | Every 4th line, clusters | 20 °C | 71 / 86 / 104 | 160 | 958 | 2,748 s | 30 |
+| Every 3rd line, clusters (the default) | 10 °C | 73 / 87 / 124 | 185 | 927 | 2,741 s | 29 |
+| Every 3rd line, clusters (the default) | 20 °C | 74 / 89 / 102 | 185 | 891 | 2,734 s | 28 |
 | Every 3rd line, every other part | 20 °C | 19 / 39 / 169 | 142 | 3,987 | 3,353 s | 280 |
 
 Line strides of 3 or 4 cut the hottest part start by about a third for 1–2% more cut time; the
-median stays near 73 °C because the parts of one line still heat each other. Splitting the lines
+median stays near 73 °C because the parts of one line still heat each other. Every 3rd line is
+the default for its smaller travel; every 4th cools the hottest zones more for about 8% more. Splitting the lines
 brings the median to 19 °C, but in the fill passes every part sits between parts already cut, so
 the search routes around them: travel rises almost fivefold (+24% cut time at the default 300
 in/min rapid) and the jumps raise the head 280 times. Clusters match the whole-plate grid on this
