@@ -54,11 +54,12 @@ public class ThicknessCuttingConfig
         : PartLabelMode.Off;
 
     /// <summary>
-    /// Travel seconds Plan Cutting may spend to cut a part one degree cooler (docs/plate-heat-map.md);
-    /// 0 orders by travel alone. Written only when set.
+    /// The estimated temperature rise, in °C, above which Plan Cutting's order does not start the
+    /// next part or grid line (docs/plate-heat-map.md#sequencing); 0 orders by travel alone.
+    /// Written only when set.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public double HeatWeight { get; set; }
+    public double HeatStartLimit { get; set; }
 
     public double PierceClearance { get; set; } = 0.0625;
 

@@ -713,16 +713,16 @@ public static class CuttingPlanService
 
     private static bool SameBits(double source, double proposed) =>
         BitConverter.DoubleToInt64Bits(source) == BitConverter.DoubleToInt64Bits(proposed);
-    // The heat a heat-aware part order weighs, from the confirmed parameters' weight, material and
-    // thickness and the request's feeds; null when the weight is zero or nothing to estimate with.
+    // The heat a heat-aware part order limits, from the confirmed parameters' start limit, material
+    // and thickness and the request's feeds; null when the limit is zero or nothing to estimate with.
     private static CuttingHeat Heat(CuttingPlanRequest request)
     {
         var parameters = request.ConfirmedParameters;
-        if (parameters == null || !(parameters.HeatWeight > 0))
+        if (parameters == null || !(parameters.HeatStartLimit > 0))
             return null;
         var times = request.CutTimes ?? CutParameters.Default;
         var thermal = ThermalParameters.For(parameters.MaterialName, parameters.Grade, parameters.Thickness, request.Units);
-        return CuttingHeat.For(parameters.HeatWeight, thermal, new CutParameters
+        return CuttingHeat.For(parameters.HeatStartLimit, thermal, new CutParameters
         {
             Feedrate = times.Feedrate,
             RapidTravelRate = times.RapidTravelRate,

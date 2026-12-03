@@ -6,11 +6,9 @@ using OpenNest.Geometry;
 
 namespace OpenNest.Tests.CuttingPlanning;
 
-// CuttingGridHeatOrder.Setting is static: tests that set it share one collection, so they never overlap.
-[Collection(nameof(CuttingGridHeatOrder))]
 public class CuttingGridHeatOrderTests
 {
-    private static CuttingHeat Heat() => CuttingHeat.For(0.03,
+    private static CuttingHeat Heat(double limit) => CuttingHeat.For(limit,
         ThermalParameters.For("Mild Steel", null, 0.125, Units.Inches), CutParameters.Default);
 
     // Lines of parts one inch apart, the lines along Y, in serpentine order and direction.
@@ -32,32 +30,38 @@ public class CuttingGridHeatOrderTests
         return (lines, items.ToArray());
     }
 
-    [Fact]
-    public void Alternate_CutsEveryOtherLineThenTheRestBack()
-    {
-        var (lines, items) = Lines(5, 3);
-
-        var (order, jumps) = CuttingGridHeatOrder.Plan(lines, new Vector(0, -1), items, Heat(),
-            new GridHeatSetting(GridHeatMode.Alternate), CancellationToken.None);
-
-        var lineOrder = order.Select(part => part / 3).Distinct().ToArray();
-        Assert.Equal([0, 2, 4, 3, 1], lineOrder);
-        Assert.Equal(15, order.Distinct().Count());
-        // Line 3 sits beside line 4, the last cut; line 1 is reached across line 2.
-        Assert.Single(jumps);
-        Assert.Contains(jumps[0], lines[1]);
-    }
+    private static int[] LineOrder(int[] order, int length) => order.Select(part => part / length).Distinct().ToArray();
 
     [Fact]
-    public void NoLimit_KeepsTheSerpentine()
+    public void HighLimit_KeepsTheSerpentine()
     {
         var (lines, items) = Lines(6, 4);
 
-        var (order, jumps) = CuttingGridHeatOrder.Plan(lines, new Vector(0, -1), items, Heat(),
-            new GridHeatSetting(GridHeatMode.Limit, double.PositiveInfinity), CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.PlanLines(lines, new Vector(0, -1), items, Heat(1e6), CancellationToken.None);
 
         Assert.Equal(lines.SelectMany(line => line), order);
         Assert.Empty(jumps);
+    }
+
+    [Fact]
+    public void Limit_SkipsTheLineBesideTheOneJustCut()
+    {
+        var (lines, items) = Lines(8, 20);
+
+        var (order, jumps, _) = CuttingHeatOrder.PlanLines(lines, new Vector(0, -1), items, Heat(1), CancellationToken.None);
+
+        Assert.Equal(items.Length, order.Distinct().Count());
+        var lineOrder = LineOrder(order, 20);
+        Assert.NotEqual(Enumerable.Range(0, 8), lineOrder);
+        // The second line is not the neighbor of the first: its start is hot.
+        Assert.True(System.Math.Abs(lineOrder[1] - lineOrder[0]) > 1);
+        // Every line keeps its parts in order, cut from one end or the other.
+        foreach (var line in lines)
+        {
+            var cut = order.Where(line.Contains).ToArray();
+            Assert.True(cut.SequenceEqual(line) || cut.SequenceEqual(line.Reverse()));
+        }
+        Assert.All(jumps, jump => Assert.Contains(lines, line => line[0] == jump || line[^1] == jump));
     }
 
     private static Plate Grid()
@@ -70,46 +74,27 @@ public class CuttingGridHeatOrderTests
         return plate;
     }
 
-    private static CuttingPlanResult Plan(double weight)
+    private static CuttingPlanResult Plan(double limit)
     {
         var parameters = ExplicitContourTests.Parameters();
         parameters.MaterialName = "Mild Steel";
         parameters.Thickness = 0.125;
-        parameters.HeatWeight = weight;
+        parameters.HeatStartLimit = limit;
         return CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(Grid(), Vector.Zero, confirmedParameters: parameters));
     }
 
-    private static string[] Order(CuttingPlanResult result) =>
-        result.ProposedOrder.Select(p => $"{p.SourceOrdinal}:{ExplicitContourTests.Fingerprint(p.CopyProgram())}").ToArray();
-
     [Fact]
-    public void WithoutSetting_GridKeepsTheSerpentineWhateverTheWeight()
-    {
-        Assert.Null(CuttingGridHeatOrder.Setting);
-
-        Assert.Equal(Order(Plan(0)), Order(Plan(0.5)));
-    }
-
-    [Fact]
-    public void Alternate_PlansReadyWithMarkedHeatRaises()
+    public void Limit_GridPlansReadyWithMarkedHeatRaises()
     {
         var serpentine = Plan(0);
-        CuttingGridHeatOrder.Setting = new GridHeatSetting(GridHeatMode.Alternate);
-        try
-        {
-            var heated = Plan(0.03);
+        var heated = Plan(1);
 
-            Assert.Equal(CuttingPlanStatus.Ready, heated.Status);
-            Assert.False(heated.IsSafestRouteFallback);
-            Assert.Equal(0, heated.HeadRaises);
-            Assert.True(heated.HeatRaises > 0);
-            Assert.Equal(heated.HeatRaises, heated.ProposedOrder.Count(p => HeadRaise.IsMarked(p.CopyProgram())));
-            Assert.NotEqual(serpentine.ProposedOrder.Select(p => p.SourceOrdinal),
-                heated.ProposedOrder.Select(p => p.SourceOrdinal));
-        }
-        finally
-        {
-            CuttingGridHeatOrder.Setting = null;
-        }
+        Assert.Equal(CuttingPlanStatus.Ready, heated.Status);
+        Assert.False(heated.IsSafestRouteFallback);
+        Assert.Equal(0, heated.HeadRaises);
+        Assert.True(heated.HeatRaises > 0);
+        Assert.Equal(heated.HeatRaises, heated.ProposedOrder.Count(p => HeadRaise.IsMarked(p.CopyProgram())));
+        Assert.NotEqual(serpentine.ProposedOrder.Select(p => p.SourceOrdinal),
+            heated.ProposedOrder.Select(p => p.SourceOrdinal));
     }
 }

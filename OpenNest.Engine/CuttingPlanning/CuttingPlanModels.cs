@@ -70,7 +70,7 @@ public sealed class CuttingPlanRequest
 
     /// <summary>
     /// The feeds, rapid rate and pierce time the cut is timed with, in <see cref="Units"/>, for a
-    /// heat-aware part order (<see cref="CuttingParameters.HeatWeight"/>); null takes
+    /// heat-aware part order (<see cref="CuttingParameters.HeatStartLimit"/>); null takes
     /// <see cref="CutParameters.Default"/>.
     /// </summary>
     public CutParameters CutTimes { get; init; }
@@ -202,6 +202,9 @@ public sealed class CuttingPlanSnapshot
     /// Owned by the one search planning this capture; a copy starts empty.
     /// </summary>
     internal HashSet<int> HeatJumps { get; } = [];
+
+    /// <summary>Whether the heat start limit has moved the part order of this search's plan so far.</summary>
+    internal bool HeatMoved { get; set; }
 
     // A worker-only search variant over the same owned capture. Never recapture the live plate:
     // both proposals retain the identical freshness record and confirmed settings.
@@ -504,7 +507,7 @@ public sealed class CuttingPlanResult
     public int HeadRaises { get; init; }
 
     /// <summary>
-    /// Rapids a heat-aware order (<see cref="CuttingParameters.HeatWeight"/>) raises the head on to
+    /// Rapids a heat-aware order (<see cref="CuttingParameters.HeatStartLimit"/>) raises the head on to
     /// jump across cut parts to a cooler area; designed, not a fallback, and not in <see cref="HeadRaises"/>.
     /// </summary>
     public int HeatRaises { get; init; }

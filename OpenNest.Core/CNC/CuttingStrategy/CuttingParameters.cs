@@ -119,10 +119,11 @@ namespace OpenNest.CNC.CuttingStrategy
         public PartLabelMode LabelMode { get; set; }
 
         /// <summary>
-        /// Seconds of travel Plan Cutting's part order may spend to cut a part one degree Celsius
-        /// cooler, by an estimate of the heat the parts cut before it left (see
-        /// docs/plate-heat-map.md#sequencing). Zero, the default, orders by travel alone.
+        /// The temperature rise, in °C, above which Plan Cutting's order does not start the next part
+        /// (or line of a large grid), by an estimate of the heat the parts cut before it left; it
+        /// goes to the nearest part under the limit instead (see docs/plate-heat-map.md#sequencing).
+        /// Zero, the default, orders by travel alone.
         /// </summary>
-        public double HeatWeight { get; set; }
+        public double HeatStartLimit { get; set; }
     }
 }

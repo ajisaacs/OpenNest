@@ -3,7 +3,7 @@
 `OpenNest.Core/CNC/Thermal/PlateHeatSimulation.cs` estimates how heat builds up in the sheet
 while a [cut simulation](cut-time-estimates.md) plays. The Cut Simulator shows it under the cut
 trail (Heat: Now or Peak so far). It is a display and analysis aid and never changes the plate;
-Plan Cutting's opt-in heat weight orders parts with a cheaper estimate of the same physics ([Sequencing](#sequencing)).
+Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of the same physics ([Sequencing](#sequencing)).
 
 ## Model
 
@@ -120,37 +120,71 @@ bed, and its heat label says whether the sheet is cooled by air only or by air a
 
 ## Sequencing
 
-Plan Cutting's part order spreads the heat when the cutting parameters set `HeatWeight` (seconds
-of travel per °C, 0 = off, saved per material and thickness on the Tabs & Pierce tab). The order
-is still Plan Cutting's: it cuts the parts in blocks or from two fronts and moves to a cooler block
-when the estimated heat outweighs the travel; a move across parts already cut raises the head
-(`HEAD RAISE`, counted as heat raises). See [heat blocks](cutting-planner.md#heat-blocks). This
-simulation only scores finished plans; the order uses a cheaper estimate, ported from the
-sequencer removed earlier:
+Plan Cutting's part order keeps work from starting where the sheet is hot when the cutting
+parameters set `HeatStartLimit` (an estimated temperature rise in °C, 0 = off, saved per material
+and thickness on the Tabs & Pierce tab as "Don't start above (°C rise)"). Before each part, or
+each line of a large grid, the order estimates the temperature where it starts: the tour's next
+piece when that is at or under the limit, else the nearest under it, else the coolest. A move
+across parts already cut raises the head (`HEAD RAISE`, counted as heat raises). See
+[heat start limit](cutting-planner.md#heat-start-limit). This simulation only scores finished
+plans; the order uses a cheaper estimate, ported from the sequencer removed earlier:
 
 - Each finished part leaves a Gaussian blob of its energy (`AbsorbedPower` times its torch-on
   time), as wide as the part to begin with (a quarter of its squared diagonal), widening by 4αΔt
-  and fading with the surface loss; only the latest 200 parts count.
+  and fading with the surface loss; for single parts only the latest 200 parts count, for grid
+  lines every part does. It is read at the next piece's arrival.
 - Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
   pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
   elsewhere), and travel time at its rapid rate.
 
-Measured with `HeatOrderMeasurementTests` (opt-in, `OPENNEST_HEAT_PLATES`), default timing
-(100 in/min cut, 300 in/min rapid, 0.5 s pierce), against the plan with the weight off. The zone
-metric is the hottest average over each 4 in square during the cut, as a percentile over zones:
+Neither model is calibrated, so a limit compares orders rather than promising a temperature (the
+estimate runs hotter than this simulation right beside a part just cut). Once the model is
+calibrated against FLIR readings, the planner could insert a dwell (delay) before a start when no
+order keeps it under the limit; that is future work.
 
-| Plate | Weight | Travel | Cut time | Heat raises | Zone P95 | Zone P75 |
-|-------|--------|--------|----------|-------------|----------|----------|
-| Dense small parts (121 parts, 0.12 in) | 0.03 | +162% | +7.8% | 25 | −30% | −30% |
-| | 0.1 | +237% | +11.4% | 37 | −37% | −37% |
-| | 0.3 | +338% | +16.2% | 57 | −34% | −34% |
-| 130 parts, 0.25 in | 0.1 | 0 | 0 | 0 | 0 | 0 |
-| | 1 | +51% | +5.1% | 41 | −10% | −11% |
-| 110 parts, 0.12 in, locked programs | 0.03 | +98% | +1.4% | 0 | −23% | −13% |
-| | 0.1 | +303% | +4.4% | 0 | −29% | −24% |
+Measured with `HeatOrderMeasurementTests` (opt-in, `OPENNEST_HEAT_PLATES`, `OPENNEST_HEAT_LIMITS`),
+default timing (100 in/min cut, 300 in/min rapid, 0.5 s pierce), against the plan with the limit
+off. Zone is the hottest average over each 4 in square during the cut, as a percentile over zones;
+starts are this simulation's mean temperature over each part (on the grid, each line's first part)
+when the cut reaches it, median / P90 in °C:
 
-No plan gained a fallback head raise. Thin sheets of dense small parts gain most; thick sheets,
-where the sheet carries the heat away faster than the order moves, barely change below a weight of
-1. Parts with locked programs cannot carry a raise, so the order reaches them head-down. Above
-about 0.3 the extra jumps stop helping. Calibrate the absorbed power and feeds against FLIR
-thermal-camera readings before tuning further.
+| Plate | Limit | Travel | Cut time | Heat raises | Zone P95 | Zone P75 | Starts |
+|-------|-------|--------|----------|-------------|----------|----------|--------|
+| Washers, 5,742 parts in a grid, 0.179 in | off | | | | | | 63 / 106 |
+| | 15 °C | +1.5% | +0.1% | 2 | −6% | −12% | 6.3 / 9.0 |
+| | 20–30 °C | +1.4% | +0.1% | 1 | −6% | −13% | 6.1 / 8.9 |
+| | 45 °C | +1.4% | +0.1% | 1 | −7% | −12% | 6.8 / 8.8 |
+| Thin parts, 132 parts, 0.06 in | off | | | | | | 13.2 / 37.5 |
+| | 10 °C | +17% | +2.7% | 40 | −24% | −28% | 1.8 / 2.8 |
+| | 15 °C | +15% | +2.3% | 37 | −25% | −26% | 1.8 / 3.3 |
+| | 20 °C | +10% | +1.6% | 56 | −26% | −29% | 0.8 / 2.5 |
+| | 30 °C | +10% | +1.6% | 60 | −25% | −28% | 0.8 / 5.7 |
+| | 45 °C | +9% | +1.4% | 55 | −20% | −27% | 0.8 / 7.9 |
+| 30 parts, 0.12 in | off | | | | | | 4.9 / 24.0 |
+| | 10 °C | +1.6% | +0.4% | 14 | −16% | −8% | 1.1 / 4.0 |
+| | 15 °C | +3.6% | +0.8% | 11 | −15% | −11% | 0.6 / 2.2 |
+| | 20 °C | +4.5% | +1.1% | 8 | −12% | −6% | 1.0 / 16.1 |
+| | 30–45 °C | 0 | 0 | 0 | 0 | 0 | unchanged |
+| 33 parts, 0.12 in (off has one fallback raise) | 10 °C | +30% | +5.9% | 17 | −10% | −13% | 1.0 / 3.5 |
+| | 15 °C | +28% | +5.5% | 14 | −8% | −13% | 0.8 / 4.0 |
+| | 20 °C | +26% | +5.1% | 9 | −2% | −8% | 1.3 / 7.2 |
+| | 30–45 °C | 0 | 0 | 0 | 0 | 0 | unchanged |
+| 130 parts, 0.25 in | 10 °C | +15% | +1.5% | 28 | −18% | −12% | 1.8 / 4.5 |
+| | 15 °C | +9% | +0.9% | 18 | −12% | −6% | 1.9 / 8.6 |
+| | 20 °C | +3.3% | +0.3% | 8 | −8% | −3% | 2.5 / 8.9 |
+| | 30–45 °C | 0 | 0 | 0 | 0 | 0 | unchanged |
+
+Second sheets of the thin and 30-part nests matched their first. No plan gained a fallback head
+raise. On the grid the limit lowers every line's start from about 63 °C to 6 °C for about 1.5%
+more travel: every other line out and the rest back fell out of the rule. The hottest zones fall
+less (−6%), since the heat right behind the torch cannot be fixed by order. Thin sheets gain
+most; on them every neighbor of a part just cut is over a low limit, so the rule leaves the tour
+for about every other part, and higher limits do not always take fewer raises, since the parts
+they skip are left scattered. A limit the estimate never reaches leaves the plan exactly as with
+the limit off. Leaving the part just cut out of the estimate (the heat right behind the torch)
+was tried for single parts and dropped: it halved the raises on the thin sheet but left the
+starts' P90 at 32–36 °C, where counting it brings them to about 3 °C.
+
+The weighted block order this replaced (a travel-seconds-per-°C weight choosing among two cutting
+fronts and 2x2-6x6 blocks) cut the 0.25 in sheet's zone P95 by 10% for 51% more travel, 5.1%
+more cut time and 41 raises; the 10 °C limit cuts it by 18% for 15%, 1.5% and 28.

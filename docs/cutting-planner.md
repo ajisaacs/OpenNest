@@ -913,31 +913,49 @@ overlap check may likewise be accepted with warnings. `CanApply` and parameterle
 explicit review path. `CuttingPlanService.Apply` still rejects best-effort results directly.
 Acceptance never skips the separate pre-post checks or grants posting consent.
 
-### Heat blocks
+### Heat start limit
 
-With `CuttingParameters.HeatWeight` above 0 (seconds of travel per °C, off by default; saved per
-material and thickness, see [machine cutting defaults](machine-cutting-defaults.md)), `Tour` may
-replace the plain tour of a plate without nested parts by an order that spreads the cut's heat
-(`CuttingHeatOrder`). Large grids keep their serpentine. Candidates are the plain tour, two
-cutting fronts (the plate split where half the cut length lies on each side, along its long and
-its short axis, each half toured toward the split) and blocks on 2x2, 3x3, 4x4 and 6x6 grids,
-each block toured with the plain tour from its corner nearest the start. Blocks are interleaved
-greedily: each step takes the ready block head with the least cost, the current block first on
-ties. A move to another block whose straight rapid crosses the box of a part already cut is a
-heat jump. Each order is scored as travel seconds, plus 2 s per jump, plus the weight times the
-temperature estimated at each part when the tool reaches it, and the cheapest wins; ties keep the
-plain tour. The estimate is the removed sequencer's
-([plate heat map](plate-heat-map.md#sequencing)): a Gaussian per finished part, spreading and
-fading with time, fed by the Cut Simulator's feeds and pierce (`CuttingPlanRequest.CutTimes`,
-`CutParameters.Default` when not given).
+With `CuttingParameters.HeatStartLimit` above 0 (an estimated temperature rise in °C, off by
+default; saved per material and thickness, see [machine cutting defaults](machine-cutting-defaults.md)),
+the order does not start work where the cut so far left the sheet hot (`CuttingHeatOrder`). The
+rule is the same for single parts and for the lines of a large grid: before each next piece of
+work it estimates the temperature where the piece starts when the tool gets there. The plain
+order's next piece is cut when it is at or under the limit and reached without crossing a part
+already cut; otherwise the nearest ready piece under the limit (travel seconds, plus 2 s for a
+move across cut parts); otherwise the coolest. Prerequisites are respected, and a piece whose
+first part cannot take a raise (below) is reached across cut parts only when no other piece is
+ready.
 
-The arrival rapid of a part the order reaches by a heat jump is raised in the strict search
+- Parts: the pieces are the plain tour's parts, on plates without parts nested in others. The
+  heat of every part counts, the one just cut included; leaving the latest part out (the heat
+  right behind the torch) made the rule fire far less without spreading the heat (see
+  [sequencing](plate-heat-map.md#sequencing)). When the search re-plans the rest of a plate
+  after a learned order rule, the parts already cut count for the heat and for crossings.
+- Grids: the pieces are the serpentine's lines (`CuttingGridOrder.Lines`). Each keeps its parts
+  in order and is cut from whichever end lies nearer the tool; only which line comes next
+  changes. The estimate keeps every part's heat. On a plate of washers this is every other line
+  out and the rest back, without being told.
+
+A leg of the plain order is checked for crossings only against parts the rule cut ahead of it
+and parts cut before a re-plan; the plain order's own legs over parts it cut in order are the
+search's to judge, as without the limit. So a limit the estimate never reaches leaves the plain
+order unchanged. The estimate is the removed sequencer's ([plate heat map](plate-heat-map.md#sequencing)):
+a Gaussian per finished part, spreading and fading with time, fed by the Cut Simulator's feeds and
+pierce (`CuttingPlanRequest.CutTimes`, `CutParameters.Default` when not given), and taken at the
+next piece's arrival. It is uncalibrated, so the limit compares orders rather than promising a
+temperature.
+
+A move to a piece whose straight rapid crosses the box of a part already cut is a heat jump. The
+arrival rapid of a part the order reaches by a heat jump is raised in the strict search
 (`ReleasedContourState.RaisesArrival`), so its crossings are not findings, and marked `HEAD RAISE`
 before replay (`RaisedRapids.MarkHeatJumps`). Such a jump is designed: it is counted in
 `CuttingPlanResult.HeatRaises`, not `HeadRaises`, and each is listed as a note. A part with a
-locked program or a cut-off cannot carry the mark, so a move to one that crosses cut parts costs so
-much it is taken only when nothing else is ready, and then is checked head-down as before. With the
-weight at 0 nothing here runs, and plans are byte-identical to the plain tour's.
+locked program or a cut-off cannot carry the mark (`CuttingHeatItem.CanRaise`), so it is reached
+head-down as before. With the limit at 0 nothing here runs, and plans are byte-identical to the
+plain tour's and the plain serpentine's.
+
+Once the estimate is calibrated against FLIR readings, the rule could insert a dwell before a
+start when no order keeps it under the limit; that is future work.
 
 ### Safest-route fallback when the search runs out
 
@@ -968,7 +986,7 @@ before the rapid in the part's program, which saves with the nest. A sub-program
 so it is never marked: when the rapid arrives at a hole sub-program (a round hole is cut as one),
 the comment goes directly before the part's own call, and the call's arrival rapid is the raised
 one (`ExecutionMotion.CallCode` names the call a sub-program's motions run in). Apart from the
-slug exits below and the heat jumps of an opt-in heat weight ([Heat blocks](#heat-blocks)), this is
+slug exits below and the heat jumps of an opt-in heat start limit ([Heat start limit](#heat-start-limit)), this is
 the only place a raise is added, so a plate the strict search can plan never gets one: it is the
 last resort for a route no search kept head-down, not a shortcut.
 

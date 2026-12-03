@@ -39,7 +39,7 @@ namespace OpenNest.Controls
         private readonly ComboBox cboLabelMode;
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
-        private readonly NumericUpDown nudHeatWeight;
+        private readonly NumericUpDown nudHeatStartLimit;
 
         private CuttingParameters loaded;
 
@@ -324,15 +324,18 @@ namespace OpenNest.Controls
             AddSection("Heat");
 
             var heatGrid = ControlFactory.SettingsGrid(0);
-            nudHeatWeight = CreateNumeric(0, 0.01);
-            nudHeatWeight.Maximum = 100;
-            AddRow(heatGrid, "Spread heat (s per °C):", nudHeatWeight, 0, "0 = off");
-            toolTip.SetToolTip(nudHeatWeight,
-                "Plan Cutting cuts the parts in blocks and moves to a cooler block when the heat estimated where "
-                + "the next part is cut, times this many seconds per degree, outweighs the extra travel. A move "
-                + "across parts already cut raises the head. 0 orders the parts by travel alone.");
+            nudHeatStartLimit = CreateNumeric(0, 5);
+            nudHeatStartLimit.DecimalPlaces = 0;
+            nudHeatStartLimit.Maximum = 1000;
+            AddRow(heatGrid, "Don't start above (°C rise):", nudHeatStartLimit, 0, "0 = off");
+            toolTip.SetToolTip(nudHeatStartLimit,
+                "Before each part (or each line of a large grid), Plan Cutting estimates how far the sheet where it "
+                + "starts has warmed from the parts already cut. Above this rise it goes to the nearest part that is "
+                + "cooler, or the coolest when none is. A move across parts already cut raises the head. The "
+                + "estimate is uncalibrated: compare settings rather than trusting the degrees. 0 orders the parts by "
+                + "travel alone.");
             column.Controls.Add(heatGrid);
-            nudHeatWeight.ValueChanged += (s, e) => OnParametersChanged();
+            nudHeatStartLimit.ValueChanged += (s, e) => OnParametersChanged();
 
             Controls.Add(layout);
 
@@ -406,7 +409,7 @@ namespace OpenNest.Controls
             parameters.TabSizeMaxWidth = (double)nudTabSizeMax.Value;
             parameters.SliceTippingSlugs = chkSliceSlugs.Checked;
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
-            parameters.HeatWeight = (double)nudHeatWeight.Value;
+            parameters.HeatStartLimit = (double)nudHeatStartLimit.Value;
             return parameters;
         }
 
@@ -436,7 +439,7 @@ namespace OpenNest.Controls
             cboLabelMode.SelectedIndex = System.Enum.IsDefined(p.LabelMode) ? (int)p.LabelMode : (int)PartLabelMode.Off;
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
-            nudHeatWeight.Value = Clamp(nudHeatWeight, p.HeatWeight);
+            nudHeatStartLimit.Value = Clamp(nudHeatStartLimit, p.HeatStartLimit);
             chkRoundLeadInAngles.Checked = p.RoundLeadInAngles;
             nudLeadInAngleIncrement.Value = Clamp(nudLeadInAngleIncrement, p.LeadInAngleIncrement);
             nudLeadInAngleIncrement.Enabled = p.RoundLeadInAngles;

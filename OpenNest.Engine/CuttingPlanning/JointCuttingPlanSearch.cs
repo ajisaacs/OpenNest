@@ -241,7 +241,7 @@ internal static class JointCuttingPlanSearch
                 // order; when another part follows it now, it is planned again, in the same
                 // place, facing that one.
                 var back = attempt.Crossed.Min(part => Array.IndexOf(sequence, part));
-                var rest = Tour(snapshot, sequence[back..], attempt.BoundaryAt(back).Position, nesting);
+                var rest = Tour(snapshot, sequence[back..], attempt.BoundaryAt(back).Position, nesting, sequence[..back]);
                 var replan = back > 0 && rest.Length != 0 && rest[0] != sequence[back] ? back - 1 : back;
                 resume = attempt.BoundaryAt(replan);
                 sequence = [.. sequence.Take(back), .. rest];
@@ -314,21 +314,23 @@ internal static class JointCuttingPlanSearch
     // cut-off in turn is costed from its other end too, and keeps that end when the tour is
     // shorter. The parts before a sheet separator then finish beside the end it can be cut from,
     // rather than beside its origin-side start when that start lies beyond parts already cut.
+    // When the rest of the plate is planned again, the parts cut before it count for the heat order.
     private static int[] Tour(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
-        CuttingNestedOrder.Context nesting) =>
-        Heated(snapshot, parts, start, nesting, TravelTour(snapshot, parts, start, nesting));
+        CuttingNestedOrder.Context nesting, IReadOnlyList<int> cutBefore = null) =>
+        Heated(snapshot, parts, start, nesting, TravelTour(snapshot, parts, start, nesting), cutBefore);
 
-    // A large aligned grid's serpentine; with a heat weight and the prototype's setting, its lines
-    // reordered so none starts where the sheet is hot (CuttingGridHeatOrder).
+    // A large aligned grid's serpentine; with a heat start limit, its lines reordered so none
+    // starts where the sheet is hot (CuttingHeatOrder.PlanLines).
     private static int[] GridOrder(CuttingPlanSnapshot snapshot, Box[] extents, CuttingNestedOrder.Context nesting,
         CancellationToken token)
     {
-        if (snapshot.Heat == null || CuttingGridHeatOrder.Setting is not { } setting)
-            return CuttingGridOrder.Plan(extents, snapshot.StartPoint, token);
         if (CuttingGridOrder.Lines(extents, snapshot.StartPoint, token) is not { } lines)
             return null;
-        var (order, jumps) = CuttingGridHeatOrder.Plan(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
-            snapshot.Heat, setting, token);
+        if (snapshot.Heat == null)
+            return lines.SelectMany(line => line).ToArray();
+        var (order, jumps, moved) = CuttingHeatOrder.PlanLines(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
+            snapshot.Heat, token);
+        snapshot.HeatMoved = moved;
         snapshot.HeatJumps.Clear();
         snapshot.HeatJumps.UnionWith(jumps);
         return order;
@@ -338,19 +340,19 @@ internal static class JointCuttingPlanSearch
         snapshot.HeatItems ??= snapshot.Placements.Select((placement, part) =>
             HeatItem(placement, nesting.Centers[part], (nesting.Exits ?? nesting.Centers)[part])).ToArray();
 
-    // With a heat weight, the order may instead move between blocks of parts (CuttingHeatOrder)
-    // when that spreads the heat for less than the weight is worth; the parts it jumps to across
-    // cut parts are reached with the head raised. Parts nested in other parts keep the travel
+    // With a heat start limit, the order leaves the tour for the nearest part the heat estimate
+    // puts under the limit whenever the tour's next part is hotter (CuttingHeatOrder); the parts
+    // it jumps to across cut parts are reached with the head raised. Parts nested in other parts keep the travel
     // tour, which keeps each host's group together.
     private static int[] Heated(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
-        CuttingNestedOrder.Context nesting, int[] order)
+        CuttingNestedOrder.Context nesting, int[] order, IReadOnlyList<int> cutBefore)
     {
         if (snapshot.Heat == null || parts.Any(part => nesting.Inside[part].Count != 0))
             return order;
         var items = HeatItems(snapshot, nesting);
-        var (heated, jumps) = CuttingHeatOrder.Plan(order, parts, start, items, nesting.Prerequisites, snapshot.Heat,
-            (block, from, toward) => CuttingPartOrder.Plan(block, nesting.Centers, from, nesting.Prerequisites,
-                nesting.Token, toward, nesting.Exits, nesting.Visits), nesting.Token);
+        var (heated, jumps, moved) = CuttingHeatOrder.Plan(order, start, items, nesting.Prerequisites, snapshot.Heat,
+            nesting.Token, cutBefore, snapshot.StartPoint, cutBefore != null && snapshot.HeatMoved);
+        snapshot.HeatMoved = moved || cutBefore != null && snapshot.HeatMoved;
         // A replan keeps the jumps of the parts already cut and decides those of the rest anew.
         snapshot.HeatJumps.ExceptWith(parts);
         snapshot.HeatJumps.UnionWith(jumps);
