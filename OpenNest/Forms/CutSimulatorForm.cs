@@ -10,7 +10,6 @@ using OpenNest.Controls;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
-using OpenNest.Gpu;
 using OpenNest.Support;
 using NumericUpDown = OpenNest.Controls.NumericUpDown;
 
@@ -52,7 +51,6 @@ namespace OpenNest.Forms
         private HeatEstimate heatEstimate;
         private HeatInput heatInput;
         private CancellationTokenSource heatRun;
-        private bool acceleratorFailed;
 
         public CutSimulatorForm(EditNestForm nestForm)
         {
@@ -235,7 +233,6 @@ namespace OpenNest.Forms
 
             overlay.Speed = Speeds[speedBox.SelectedIndex];
             overlay.Changed += Overlay_Changed;
-            overlay.HeatFailed += Overlay_HeatFailed;
             nestForm.PlateChanged += NestForm_PlateChanged;
             nestForm.FormClosed += NestForm_FormClosed;
             AttachPlate(nestForm.PlateView.Plate);
@@ -408,27 +405,25 @@ namespace OpenNest.Forms
             ReleaseHeat();
             heatLabel.Text = "Estimating heat…";
             heatRun = new CancellationTokenSource();
-            EstimateHeat(plate, overlay.Simulation, input, !acceleratorFailed, heatRun.Token);
+            EstimateHeat(plate, overlay.Simulation, input, heatRun.Token);
         }
 
         private async void EstimateHeat(Plate subject, CutSimulation simulation, HeatInput input,
-            bool accelerate, CancellationToken cancellationToken)
+            CancellationToken cancellationToken)
         {
             HeatEstimate estimate;
             try
             {
-                // The graphics card starts inside the run, and only for a grid fine enough to use it.
                 estimate = await Task.Run(() => HeatEstimate.Run(subject, simulation,
-                    accelerator => new ThermalParameters
+                    new ThermalParameters
                     {
                         Material = input.Material,
                         Thickness = input.Thickness,
                         Units = input.Units,
                         AbsorbedPower = input.Power,
                         SupportBed = input.SupportBed,
-                        Accelerator = accelerator,
                     },
-                    accelerate ? GpuHeatAccelerator.OnDemand : null, cancellationToken), cancellationToken);
+                    cancellationToken), cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -443,10 +438,7 @@ namespace OpenNest.Forms
 
             // A newer run, or a closed window, makes this one worthless.
             if (cancellationToken.IsCancellationRequested || IsDisposed)
-            {
-                estimate.Dispose();
                 return;
-            }
             heatEstimate = estimate;
             heatInput = input;
             ShowHeat();
@@ -460,27 +452,15 @@ namespace OpenNest.Forms
                 : heatInput.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
             heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {heatEstimate.Scale:0} °C above ambient";
             var units = heatInput.Units == Units.Millimeters ? "mm" : "in";
-            tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells, computed on "
-                + (heatEstimate.Device ?? "the processor"));
+            tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells");
             UpdateHeatLabel(force: true);
         }
 
         private void ReleaseHeat()
         {
-            heatEstimate?.Dispose();
             heatEstimate = null;
             heatInput = null;
         }
-
-        // The graphics card gave out during playback: estimate again on the processor.
-        private void Overlay_HeatFailed(object sender, EventArgs e) => BeginInvoke(() =>
-        {
-            if (IsDisposed)
-                return;
-            acceleratorFailed = true;
-            ReleaseHeat();
-            LoadHeat();
-        });
 
         private string heatScaleText = "";
 
@@ -631,7 +611,6 @@ namespace OpenNest.Forms
             SavedCutParameters.Save(GetCutParameters());
 
             overlay.Changed -= Overlay_Changed;
-            overlay.HeatFailed -= Overlay_HeatFailed;
             heatRun?.Cancel();
             nestForm.PlateChanged -= NestForm_PlateChanged;
             nestForm.FormClosed -= NestForm_FormClosed;

@@ -124,33 +124,13 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// <summary>The heat model shown under the trail, run along with the playhead; null for none.</summary>
     public PlateHeatSimulation Heat => heat;
 
-    /// <summary>
-    /// Raised when the heat model could not run on (its graphics card failed); it is no longer
-    /// shown.
-    /// </summary>
-    public event EventHandler HeatFailed;
-
-    /// <summary>
-    /// Brings the heat model to <paramref name="time"/>, with its values ready to read. False
-    /// when there is none or it failed.
-    /// </summary>
+    /// <summary>Brings the heat model to <paramref name="time"/>. False when there is none.</summary>
     public bool AdvanceHeat(TimeSpan time)
     {
         if (heat == null)
             return false;
-        try
-        {
-            heat.AdvanceTo(time);
-            // Reading fetches them from an accelerator, so that fails here too, if it will.
-            _ = heat.Temperatures;
-            return true;
-        }
-        catch (Exception) when (heat.IsAccelerated)
-        {
-            heat = null;
-            HeatFailed?.Invoke(this, EventArgs.Empty);
-            return false;
-        }
+        heat.AdvanceTo(time);
+        return true;
     }
 
     public HeatView HeatMode

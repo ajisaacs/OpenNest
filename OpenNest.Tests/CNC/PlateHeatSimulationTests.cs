@@ -162,6 +162,43 @@ public class PlateHeatSimulationTests
         Assert.Equal(0.5, PlateHeatSimulation.AutomaticCellSize(new Box(0, 0, 120, 60), 40_000, p));
     }
 
+    // Quarter-inch cells hold for cuts of hours, so every full sheet compares at one cell size.
+    [Theory]
+    [InlineData(3600, 0.25)]
+    [InlineData(20_000, 0.25)]
+    [InlineData(80_000, 0.5)]
+    public void FullSheetKeepsQuarterInchCellsForCutsOfHours(double seconds, double expected)
+    {
+        var p = new ThermalParameters { Material = ThermalMaterial.MildSteel, Thickness = 0.25, Units = Units.Inches };
+
+        Assert.Equal(expected, PlateHeatSimulation.AutomaticCellSize(new Box(0, 0, 120, 60), seconds, p));
+    }
+
+    [Fact]
+    public void ACancelledRunStopsAndFinishesExactlyLater()
+    {
+        var plate = FullSheet();
+        var simulation = CutSimulation.Build(plate, new CutParameters { Feedrate = 100, Units = Units.Inches });
+        PlateHeatSimulation Heat() => new(plate, simulation, new ThermalParameters
+        {
+            Material = ThermalMaterial.MildSteel,
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = 0.5,
+        });
+        var heat = Heat();
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => heat.RunToEnd(cancellationToken: cancel.Token));
+        Assert.True(heat.Time < simulation.TotalTime);
+        heat.RunToEnd();
+
+        var straight = Heat();
+        straight.RunToEnd();
+        Assert.Equal(straight.Temperatures.ToArray(), heat.Temperatures.ToArray());
+    }
+
     // Half an inch past the budget, a run is cut into longer steps than the torch needs.
     [Fact]
     public void OnlyCuttingTimeTakesShortSteps()
