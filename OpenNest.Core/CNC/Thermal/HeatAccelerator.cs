@@ -15,8 +15,8 @@ namespace OpenNest.CNC.Thermal
 
         /// <summary>
         /// A grid of <paramref name="columns"/> by <paramref name="rows"/> cells heated by
-        /// <paramref name="samples"/>, which are given in time order. Throws when the hardware
-        /// cannot hold it.
+        /// <paramref name="samples"/>, which are given in time order. Null when there is no
+        /// hardware, which leaves the grid on the processor; throws when the hardware cannot hold it.
         /// </summary>
         IHeatKernel Create(int columns, int rows, ReadOnlySpan<HeatSample> samples);
     }

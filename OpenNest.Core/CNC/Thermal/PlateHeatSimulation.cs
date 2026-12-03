@@ -27,9 +27,10 @@ namespace OpenNest.CNC.Thermal
     /// <para>
     /// While the torch cuts, steps are short enough to follow it, but only the cells around the
     /// torch take them; the rest of the plate takes one step as long as diffusion allows.
-    /// With <see cref="ThermalParameters.Accelerator"/> large grids run on it, every cell taking
-    /// the short steps, so its picture is close to the CPU's (peaks within a few percent of the
-    /// color scale) but not the same. Use one thread at a time, and dispose to release it.
+    /// With <see cref="ThermalParameters.Accelerator"/> grids too fine for a full sheet's automatic
+    /// cells run on it, every cell taking the short steps, so its picture is close to the CPU's
+    /// (peaks within a few percent of the color scale) but not the same. Use one thread at a
+    /// time, and dispose to release it.
     /// </para>
     /// </summary>
     public sealed class PlateHeatSimulation : IDisposable
@@ -40,17 +41,18 @@ namespace OpenNest.CNC.Thermal
         private const int MaxSamplesPerStep = 10_000;
 
         // Cell updates for a whole run, counting diffusion-limited steps, when the cell size is
-        // automatic. The first halving may take about a second on the processor, so a full sheet
-        // gets quarter-inch cells, and a couple of seconds on an accelerator, for longer cuts.
-        // Finer cells have to be quick: on a full sheet their hot lines are too thin to see and
-        // stretch the color scale. On an accelerator the torch travel limit can multiply the
-        // steps a few times.
-        private const double WorkBudget = 800_000_000;
-        private const double AcceleratedWorkBudget = 20_000_000_000;
+        // automatic. The first halving may take a few seconds for the longest cuts, so a full
+        // sheet gets quarter-inch cells for cuts of several hours. Finer cells have to be quick:
+        // on a full sheet their hot lines are too thin to see and stretch the color scale. The
+        // budgets are the same with or without an accelerator, so every computer draws the same
+        // picture.
+        private const double WorkBudget = 4_000_000_000;
         private const double FinerWorkBudget = 60_000_000;
 
-        // Below this an accelerator spends longer starting each step than the step takes.
-        private const int AcceleratedCells = 100_000;
+        // Below this the processor is the faster: an accelerator spends longer starting each
+        // short step than the processor takes over the cells around the torch. A full sheet's
+        // quarter-inch cells (115,200) stay on the processor.
+        private const int AcceleratedCells = 250_000;
         private const int MaxHalvings = 3;
 
         // Explicit diffusion is stable below a quarter on a square grid; the cap keeps timing
@@ -401,12 +403,11 @@ namespace OpenNest.CNC.Thermal
         internal static double AutomaticCellSize(Box bounds, double seconds, ThermalParameters parameters)
         {
             var coarsest = parameters.Units == Units.Millimeters ? 12 : 0.5;
-            var firstBudget = parameters.Accelerator == null ? WorkBudget : AcceleratedWorkBudget;
             var cell = coarsest;
             for (var halvings = 0; halvings < MaxHalvings; halvings++)
             {
                 var finer = cell / 2;
-                var budget = halvings == 0 ? firstBudget : FinerWorkBudget;
+                var budget = halvings == 0 ? WorkBudget : FinerWorkBudget;
                 // Twelve millimeter halves to 3 mm, a little under an eighth inch.
                 if (CellCount(bounds, finer) > MaxCells || RunWork(bounds, seconds, finer, parameters) > budget)
                     break;

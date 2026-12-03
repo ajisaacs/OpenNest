@@ -22,7 +22,7 @@ public class GpuHeatAcceleratorTests
             program.Codes.Add(new LinearMove(x, y + size));
             program.Codes.Add(new LinearMove(x, y));
         }
-        var plate = new Plate(80, 80);
+        var plate = new Plate(130, 130);
         plate.Parts.Add(new Part(new Drawing("part", program), new Vector(8, 8)));
         var simulation = CutSimulation.Build(plate, new CutParameters
         {
@@ -31,7 +31,7 @@ public class GpuHeatAcceleratorTests
             PierceTime = TimeSpan.FromSeconds(1),
             Units = Units.Inches,
         });
-        // 0.25 in cells on 80 in square are 102,400 cells, just enough to be accelerated.
+        // 0.25 in cells on 130 in square are 270,400 cells, enough to be accelerated.
         return (plate, simulation, accelerator => new ThermalParameters
         {
             Material = ThermalMaterial.MildSteel,
@@ -96,11 +96,12 @@ public class GpuHeatAcceleratorTests
         AssertMatchesTheProcessor(accelerator!, new SupportSlats(SlatAxis.X, pitch: 4, thickness: 1, offset: 2));
     }
 
+    // Every computer draws the same picture, so a card must not change the cells.
     [Theory]
-    [InlineData(3600, 0.25, 0.25)]
-    [InlineData(40_000, 0.5, 0.25)]
-    public void AcceleratorKeepsQuarterInchCellsForLongerCutsOnAFullSheet(
-        double seconds, double processor, double accelerated)
+    [InlineData(3600, 0.25)]
+    [InlineData(20_000, 0.25)]
+    [InlineData(80_000, 0.5)]
+    public void AnAcceleratorDoesNotChangeTheAutomaticCellSize(double seconds, double expected)
     {
         using var accelerator = GpuHeatAccelerator.Emulated();
         ThermalParameters Parameters(IHeatAccelerator? hardware) => new()
@@ -112,24 +113,57 @@ public class GpuHeatAcceleratorTests
         };
         var sheet = new Box(0, 0, 120, 60);
 
-        Assert.Equal(processor, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(null)));
-        Assert.Equal(accelerated, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(accelerator)));
+        Assert.Equal(expected, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(null)));
+        Assert.Equal(expected, PlateHeatSimulation.AutomaticCellSize(sheet, seconds, Parameters(accelerator)));
     }
 
-    [Fact]
-    public void SmallGridsStayOnTheProcessor()
+    private sealed class CountingAccelerator : IHeatAccelerator
     {
-        using var accelerator = GpuHeatAccelerator.Emulated();
-        var (plate, simulation, _) = Job(null);
+        public int Asked { get; private set; }
+        public string Name => "counting";
+
+        public IHeatKernel Create(int columns, int rows, ReadOnlySpan<HeatSample> samples)
+        {
+            Asked++;
+            return null!;
+        }
+    }
+
+    // The processor is the faster for a full sheet's quarter-inch cells, so the card is not
+    // even asked: asking is what starts it.
+    [Fact]
+    public void AFullSheetsQuarterInchCellsStayOnTheProcessor()
+    {
+        var accelerator = new CountingAccelerator();
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(Job(null).Plate.Parts[0].BaseDrawing, new Vector(8, 8)));
+        var simulation = CutSimulation.Build(plate, new CutParameters { Feedrate = 100, Units = Units.Inches });
         using var heat = new PlateHeatSimulation(plate, simulation, new ThermalParameters
         {
             Thickness = 0.25,
             Units = Units.Inches,
-            CellSize = 0.5,
+            CellSize = 0.25,
             Accelerator = accelerator,
         });
 
         Assert.False(heat.IsAccelerated);
+        Assert.Equal(0, accelerator.Asked);
+    }
+
+    [Fact]
+    public void AnAcceleratorWithNoHardwareLeavesTheGridOnTheProcessor()
+    {
+        var accelerator = new CountingAccelerator();
+        var (plate, simulation, thermal) = Job(null);
+        using var heat = new PlateHeatSimulation(plate, simulation, thermal(accelerator));
+        var processor = new PlateHeatSimulation(plate, simulation, thermal(null));
+
+        heat.RunToEnd();
+        processor.RunToEnd();
+
+        Assert.Equal(1, accelerator.Asked);
+        Assert.False(heat.IsAccelerated);
+        Assert.Equal(processor.Temperatures.ToArray(), heat.Temperatures.ToArray());
     }
 
     [Fact]

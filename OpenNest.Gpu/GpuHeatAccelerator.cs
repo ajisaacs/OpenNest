@@ -32,6 +32,12 @@ public sealed class GpuHeatAccelerator : IHeatAccelerator, IDisposable
     /// </summary>
     public static GpuHeatAccelerator Default => Shared.Value;
 
+    /// <summary>
+    /// <see cref="Default"/>, started by the first grid that asks for it, so a simulation whose
+    /// grids all stay on the processor never waits for the card.
+    /// </summary>
+    public static IHeatAccelerator OnDemand { get; } = new Deferred();
+
     public string Name => Accelerator.Name;
 
     internal Accelerator Accelerator { get; }
@@ -60,6 +66,14 @@ public sealed class GpuHeatAccelerator : IHeatAccelerator, IDisposable
     {
         Accelerator.Dispose();
         context.Dispose();
+    }
+
+    private sealed class Deferred : IHeatAccelerator
+    {
+        public string Name => Default?.Name;
+
+        public IHeatKernel Create(int columns, int rows, ReadOnlySpan<HeatSample> samples) =>
+            Default?.Create(columns, rows, samples);
     }
 
     private static GpuHeatAccelerator Create()

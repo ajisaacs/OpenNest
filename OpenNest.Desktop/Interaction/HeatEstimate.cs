@@ -33,8 +33,8 @@ public sealed class HeatEstimate : IDisposable
     public string Device { get; }
 
     /// <summary>
-    /// Builds and runs the model, on <paramref name="accelerator"/> when there is one and on the
-    /// processor (with the coarser cells that suit it) when that fails.
+    /// Builds and runs the model, on <paramref name="accelerator"/> when there is one and the
+    /// grid is large enough to gain from it, and on the processor when that fails.
     /// </summary>
     /// <param name="parameters">The model's inputs for the given accelerator, or none.</param>
     public static HeatEstimate Run(Plate plate, CutSimulation simulation,
@@ -45,7 +45,7 @@ public sealed class HeatEstimate : IDisposable
         {
             try
             {
-                return Run(plate, simulation, parameters(accelerator), accelerator.Name, cancellationToken);
+                return Run(plate, simulation, parameters(accelerator), accelerator, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -66,7 +66,7 @@ public sealed class HeatEstimate : IDisposable
         (s.Kind, s.Start, s.End, s.IsArc, s.Center, s.Sweep, s.StartTime, s.Duration, (s.Layer, s.IsHole, s.ContourIndex));
 
     private static HeatEstimate Run(Plate plate, CutSimulation simulation, ThermalParameters parameters,
-        string device, CancellationToken cancellationToken)
+        IHeatAccelerator accelerator, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var heat = new PlateHeatSimulation(plate, simulation, parameters);
@@ -75,7 +75,8 @@ public sealed class HeatEstimate : IDisposable
             heat.RunToEnd(cancellationToken: cancellationToken);
             var scale = ColorScale(heat);
             heat.Reset();
-            return new HeatEstimate(heat, scale, heat.IsAccelerated ? device : null);
+            // Asked only of an accelerator that ran, so one started on demand stays unstarted.
+            return new HeatEstimate(heat, scale, heat.IsAccelerated ? accelerator.Name : null);
         }
         catch
         {

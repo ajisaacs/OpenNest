@@ -9,16 +9,16 @@ a removed heat-aware sequencer used a cheaper estimate of the same physics ([Seq
 
 - A grid over the plate's bounds. Unless `CellSize` is set, cells start at 0.5 in (12 mm) and
   halve, down to 1/16 in (1.5 mm), while the whole run (cells times diffusion-limited time steps)
-  stays within a work budget. The first halving has 800 million cell updates on the processor,
-  about a second, which gives a 5×10 ft sheet 0.25 in cells, and 20 billion with an
-  [accelerator](#graphics-card), which keeps 0.25 in on longer cuts. Finer halvings have 60
-  million with either, so only small plates and short cuts get them: on a full sheet 0.125 in
-  cells leave hot lines too thin to see and stretch the color scale. Halving costs up to sixteen
-  times the work, since diffusion shortens the time step with the cell's area. Automatic grids
-  have at most 700,000 cells, and any size asked for is made coarser past that. Each cell holds
-  its temperature rise above ambient. Finer cells hold the torch's heat in less metal, so cells
-  along the cut read hotter; compare cut orders at one cell size (a long cut can get a finer one
-  with a card than without).
+  stays within a work budget. The first halving has 4 billion cell updates, a few seconds at
+  most, which gives a 5×10 ft sheet 0.25 in cells for cuts of up to about six hours in mild
+  steel. Finer halvings have 60 million, so only small plates and short cuts get them: on a
+  full sheet 0.125 in cells leave hot lines too thin to see and stretch the color scale. Halving
+  costs up to sixteen times the work, since diffusion shortens the time step with the cell's
+  area. Automatic grids have at most 700,000 cells, and any size asked for is made coarser past
+  that. Each cell holds its temperature rise above ambient. Finer cells hold the torch's heat in
+  less metal, so cells along the cut read hotter; compare cut orders at one cell size. An
+  [accelerator](#graphics-card) does not change the cell size, so every computer draws the same
+  picture.
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
   the torch, in proportion to the time spent there. The path is sampled four times per cell, and
   each sample is shared between the four cells whose centers surround it, by closeness, among
@@ -97,12 +97,17 @@ with the same moves and settings keeps the model it has.
 
 ## Graphics card
 
-`ThermalParameters.Accelerator` runs grids of 100,000 cells or more elsewhere; smaller ones stay
-on the processor, as a card takes longer to start each step than such a step takes. `OpenNest.Gpu`
+`ThermalParameters.Accelerator` runs grids of 250,000 cells or more elsewhere; smaller ones stay
+on the processor, which is the faster for them: a card takes longer to start each short step than
+the processor takes over the cells around the torch. A 5×10 ft sheet's 0.25 in cells (115,200)
+therefore run on the processor on every computer, and the card serves only finer grids, which
+automatic cell sizes seldom reach (a `CellSize` of 0.125 in on a full sheet does). The cut
+simulator passes `GpuHeatAccelerator.OnDemand`, which starts the card (about half a second, once)
+only when a grid first asks for it. `OpenNest.Gpu`
 is the one implementation: ILGPU, using CUDA on an NVIDIA card, otherwise OpenCL where ILGPU
 accepts the driver (not verified on AMD or Intel cards; Apple graphics are not supported). Without
 a usable card, or when it fails while building or playing (out of memory, driver fault), the model
-runs on the processor with the cell size that suits it.
+runs on the processor.
 
 The simulation keeps the pieces, timeline and checkpoints and the card keeps the temperatures.
 On the card every cell takes the short steps, so its picture differs from the processor's by what
@@ -116,7 +121,7 @@ change to `DiffuseCells` or `Add` needs the same change in `OpenNest.Gpu/HeatKer
 Measured on a Ryzen 7 3700X and an RTX 4060, 5×10 ft nests, 0.25 in and 16 gauge mild steel at
 100 to 1600 in/min, whole run: 0.25 in cells took 0.9-2.9 s on the processor before the window
 and take 0.23-0.45 s with it; the card takes 0.45-1.0 s, most of it the fixed cost of starting
-two programs per step, so at this cell size the processor is now the faster of the two. 0.125 in
+two programs per step, which is why this cell size stays on the processor. 0.125 in
 cells take 1.3-6.2 s on the processor (11-22 s before) and 1.1-2.7 s on the card.
 
 ## Display

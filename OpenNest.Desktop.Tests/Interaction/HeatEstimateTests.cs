@@ -24,13 +24,13 @@ public class HeatEstimateTests
         var program = new OpenNest.CNC.Program();
         program.Codes.Add(new RapidMove(0, 0));
         program.Codes.Add(new LinearMove(20, 0));
-        var plate = new Plate(80, 80);
+        var plate = new Plate(130, 130);
         plate.Parts.Add(new Part(new Drawing("part", program), new Vector(x, 5)));
         return (plate, CutSimulation.Build(plate,
             new CutParameters { Feedrate = 100, RapidTravelRate = 600, Units = Units.Inches }));
     }
 
-    // 0.25 in cells on 80 in square: large enough to be accelerated.
+    // 0.25 in cells on 130 in square: large enough to be accelerated.
     private static ThermalParameters Parameters(IHeatAccelerator? accelerator) => new()
     {
         Thickness = 0.25,

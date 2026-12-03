@@ -417,7 +417,7 @@ namespace OpenNest.Forms
             HeatEstimate estimate;
             try
             {
-                // Finding the graphics card takes a moment the first time, so that waits here too.
+                // The graphics card starts inside the run, and only for a grid fine enough to use it.
                 estimate = await Task.Run(() => HeatEstimate.Run(subject, simulation,
                     accelerator => new ThermalParameters
                     {
@@ -428,7 +428,7 @@ namespace OpenNest.Forms
                         SupportBed = input.SupportBed,
                         Accelerator = accelerator,
                     },
-                    accelerate ? GpuHeatAccelerator.Default : null, cancellationToken), cancellationToken);
+                    accelerate ? GpuHeatAccelerator.OnDemand : null, cancellationToken), cancellationToken);
             }
             catch (OperationCanceledException)
             {
