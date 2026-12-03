@@ -31,4 +31,9 @@
     <ProjectReference Include="..\OpenNest.Mcp\OpenNest.Mcp.csproj" Aliases="mcp" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- LegacyFixtureTests reads the container smoke's expected legacy metadata. -->
+    <None Include="..\scripts\Server.Tests\legacy_fixture.py" Link="legacy_fixture.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
