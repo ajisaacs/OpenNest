@@ -135,7 +135,8 @@ internal static class JointCuttingPlanSearch
             // A large aligned grid with no required order is toured row by row; anything else,
             // and every replan after a learned rule, gets the general order.
             var extents = snapshot.Placements.Select(CutExtent).ToArray();
-            var sequence = (prerequisites.All(p => p.Count == 0) && extents.All(e => e != null)
+            var sequence = ClusterOrder(snapshot, extents, prerequisites, nesting, token)
+                ?? (prerequisites.All(p => p.Count == 0) && extents.All(e => e != null)
                     && !snapshot.Placements.Any(p => p.IsCutOff)
                     ? GridOrder(snapshot, extents, nesting, token) : null)
                 ?? Tour(snapshot, planned, snapshot.StartPoint, nesting);
@@ -328,8 +329,52 @@ internal static class JointCuttingPlanSearch
             return null;
         if (snapshot.Heat == null)
             return lines.SelectMany(line => line).ToArray();
+        // Prototype: a measured stride spreads the lines in passes (CuttingGridStride).
+        var stride = CuttingGridStride.Override;
+        var planned = stride is { IsPlain: false };
+        if (planned)
+            lines = CuttingGridStride.Pieces(lines, stride.Value);
         var (order, jumps, moved) = CuttingHeatOrder.PlanLines(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
-            snapshot.Heat, token);
+            snapshot.Heat, token, planned);
+        snapshot.HeatMoved = moved;
+        snapshot.HeatJumps.Clear();
+        snapshot.HeatJumps.UnionWith(jumps);
+        return order;
+    }
+
+    // Prototype (CuttingGridStride.Clusters): with a heat start limit, the parts of the plate's most
+    // common size, when they form a grid and other parts remain, are cut as lattice lines (strided
+    // by CuttingGridStride.Override) and the rest as single parts along their travel tour, all in
+    // one heat walk. Null when the plate has no such lattice, has cut-offs or nested parts outside
+    // it, or a lattice part takes part in a required order.
+    private static int[] ClusterOrder(CuttingPlanSnapshot snapshot, Box[] extents, HashSet<int>[] prerequisites,
+        CuttingNestedOrder.Context nesting, CancellationToken token)
+    {
+        if (!CuttingGridStride.Clusters || snapshot.Heat == null || extents.Any(e => e == null)
+            || snapshot.Placements.Any(p => p.IsCutOff))
+            return null;
+        var count = extents.Length;
+        var lattice = Enumerable.Range(0, count)
+            .GroupBy(part => (System.Math.Round(extents[part].Width, 2), System.Math.Round(extents[part].Length, 2)))
+            .MaxBy(group => group.Count())?.ToArray();
+        if (lattice == null || lattice.Length < CuttingGridOrder.MinimumParts || lattice.Length == count)
+            return null;
+        var inLattice = lattice.ToHashSet();
+        var rest = Enumerable.Range(0, count).Where(part => !inLattice.Contains(part)).ToArray();
+        if (lattice.Any(part => prerequisites[part].Count != 0)
+            || rest.Any(part => prerequisites[part].Any(inLattice.Contains) || nesting.Inside[part].Count != 0))
+            return null;
+        if (CuttingGridOrder.Lines(lattice.Select(part => extents[part]).ToArray(), snapshot.StartPoint, token)
+            is not { } local)
+            return null;
+        var lines = local.Select(line => line.Select(index => lattice[index]).ToArray()).ToArray();
+        var stride = CuttingGridStride.Override;
+        var planned = stride is { IsPlain: false };
+        if (planned)
+            lines = CuttingGridStride.Pieces(lines, stride.Value);
+        var singles = TravelTour(snapshot, rest, snapshot.StartPoint, nesting).Select(part => new[] { part });
+        var (order, jumps, moved) = CuttingHeatOrder.PlanPieces([.. singles, .. lines], snapshot.StartPoint,
+            HeatItems(snapshot, nesting), nesting.Prerequisites, snapshot.Heat, token, planned);
         snapshot.HeatMoved = moved;
         snapshot.HeatJumps.Clear();
         snapshot.HeatJumps.UnionWith(jumps);

@@ -97,4 +97,86 @@ public class CuttingGridHeatOrderTests
         Assert.NotEqual(serpentine.ProposedOrder.Select(p => p.SourceOrdinal),
             heated.ProposedOrder.Select(p => p.SourceOrdinal));
     }
+
+    [Fact]
+    public void Stride_CutsEveryLineOncePassByPass()
+    {
+        var lines = Enumerable.Range(0, 7).Select(line => new[] { 2 * line, 2 * line + 1 }).ToArray();
+
+        var pieces = CuttingGridStride.Pieces(lines, new GridStride(3, 1));
+
+        Assert.Equal(lines.SelectMany(line => line).Order(), pieces.SelectMany(piece => piece).Order());
+        // Every third line, passes alternating direction, each starting with the phase farthest from
+        // the last line cut. Only a turn between passes (1 then 2) can land beside the line just cut;
+        // there the heat start limit decides.
+        Assert.Equal([0, 3, 6, 4, 1, 2, 5], pieces.Select(piece => piece[0] / 2));
+    }
+
+    [Fact]
+    public void Stride_SplitsLinesIntoEveryOtherPart()
+    {
+        var lines = new[] { new[] { 0, 1, 2, 3 }, new[] { 4, 5, 6, 7 } };
+
+        var pieces = CuttingGridStride.Pieces(lines, new GridStride(1, 2));
+
+        Assert.Equal(4, pieces.Length);
+        Assert.Equal([0, 2], pieces[0]);
+        Assert.Contains(pieces, piece => piece.SequenceEqual([1, 3]));
+        Assert.Equal(Enumerable.Range(0, 8), pieces.SelectMany(piece => piece).Order());
+    }
+
+    // The 15 x 15 grid plus two smaller parts whose centers drift off its first row, so the whole
+    // plate does not bin into rows and columns, and a large part beside it.
+    private static Plate MixedGrid()
+    {
+        var plate = Grid();
+        var small = TestHelpers.MakeSquareDrawing(0.5);
+        plate.Parts.Add(new Part(small, new Vector(20, 1.2)));
+        plate.Parts.Add(new Part(small, new Vector(22, 1.3)));
+        plate.Parts.Add(new Part(TestHelpers.MakeSquareDrawing(6), new Vector(18, 8)));
+        return plate;
+    }
+
+    [Fact]
+    public void Clusters_CutTheLatticeInLinesWhenTheWholePlateIsNoGrid()
+    {
+        var plate = MixedGrid();
+        Assert.Null(CuttingGridOrder.Lines(plate.Parts.Select(p => p.BoundingBox).ToArray(), Vector.Zero,
+            CancellationToken.None));
+        var parameters = ExplicitContourTests.Parameters();
+        parameters.MaterialName = "Mild Steel";
+        parameters.Thickness = 0.125;
+        parameters.HeatStartLimit = 1;
+
+        CuttingPlanResult Plan() =>
+            CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(MixedGrid(), Vector.Zero, confirmedParameters: parameters));
+
+        var single = Plan();
+        CuttingPlanResult clustered;
+        CuttingGridStride.Clusters = true;
+        CuttingGridStride.Override = new GridStride(3, 1);
+        try
+        {
+            clustered = Plan();
+        }
+        finally
+        {
+            CuttingGridStride.Clusters = false;
+            CuttingGridStride.Override = null;
+        }
+
+        Assert.Equal(CuttingPlanStatus.Ready, clustered.Status);
+        Assert.False(clustered.IsSafestRouteFallback);
+        Assert.Equal(0, clustered.HeadRaises);
+        Assert.Equal(plate.Parts.Count, clustered.ProposedOrder.Select(p => p.SourceOrdinal).Distinct().Count());
+        // The lattice goes line by line: nearly every lattice part follows one in its own column.
+        double InLine(CuttingPlanResult result)
+        {
+            var lattice = result.ProposedOrder.Select(p => p.SourceOrdinal).Where(ordinal => ordinal < 225).ToArray();
+            return Enumerable.Range(1, lattice.Length - 1).Count(i => lattice[i] % 15 == lattice[i - 1] % 15
+                || lattice[i] / 15 == lattice[i - 1] / 15) / (double)(lattice.Length - 1);
+        }
+        Assert.True(InLine(clustered) > 0.9, $"{InLine(clustered):P0} in line");
+        Assert.NotEqual(single.ProposedOrder.Select(p => p.SourceOrdinal), clustered.ProposedOrder.Select(p => p.SourceOrdinal));
+    }
 }

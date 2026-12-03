@@ -67,14 +67,30 @@ internal static class CuttingHeatOrder
             HeatEstimate.MaxDeposits, token, cutBefore ?? [], origin, movedBefore);
     }
 
-    /// <summary>The start-limit rule over a grid's serpentine lines, each cut from its nearer end.</summary>
+    /// <summary>
+    /// The start-limit rule over a grid's serpentine lines, each cut from its nearer end. With
+    /// <paramref name="planned"/> (a strided order, <see cref="CuttingGridStride"/>), the lines are
+    /// a deliberate spread: the next one under the limit is taken even across parts already cut,
+    /// with the head raised.
+    /// </summary>
     internal static (int[] Order, int[] Jumps, bool Moved) PlanLines(int[][] lines, Vector start,
-        IReadOnlyList<CuttingHeatItem> items, CuttingHeat heat, CancellationToken token) =>
-        Walk(lines, true, start, items, null, heat, int.MaxValue, token, [], start, false);
+        IReadOnlyList<CuttingHeatItem> items, CuttingHeat heat, CancellationToken token, bool planned = false) =>
+        Walk(lines, true, start, items, null, heat, int.MaxValue, token, [], start, false, planned);
+
+    /// <summary>
+    /// The start-limit rule over mixed pieces: single parts and a lattice's lines, each line cut
+    /// from its nearer end, with the parts' prerequisites. <paramref name="planned"/> as for
+    /// <see cref="PlanLines"/>.
+    /// </summary>
+    internal static (int[] Order, int[] Jumps, bool Moved) PlanPieces(int[][] pieces, Vector start,
+        IReadOnlyList<CuttingHeatItem> items, IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CuttingHeat heat,
+        CancellationToken token, bool planned) =>
+        Walk(pieces, true, start, items, prerequisites, heat, int.MaxValue, token, [], start, false, planned);
 
     private static (int[] Order, int[] Jumps, bool Moved) Walk(int[][] pieces, bool reversible, Vector start,
         IReadOnlyList<CuttingHeatItem> items, IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CuttingHeat heat,
-        int maxDeposits, CancellationToken token, IReadOnlyList<int> cutBefore, Vector origin, bool movedBefore)
+        int maxDeposits, CancellationToken token, IReadOnlyList<int> cutBefore, Vector origin, bool movedBefore,
+        bool planned = false)
     {
         var plain = (pieces.SelectMany(piece => piece).ToArray(), Array.Empty<int>(), false);
         var state = new WalkState(pieces, items, prerequisites, cutBefore);
@@ -95,7 +111,7 @@ internal static class CuttingHeatOrder
         for (var step = 0; step < pieces.Length; step++)
         {
             token.ThrowIfCancellationRequested();
-            var chosen = Successor(state, lastPiece, lastPart, reversible, position, estimate, limit, ref moved)
+            var chosen = Successor(state, lastPiece, lastPart, reversible, position, estimate, limit, planned, ref moved)
                 ?? Nearest(state, reversible, position, lastPart, estimate, limit);
             if (chosen is not { } next)
                 return plain; // A prerequisite outside any piece: keep the plain order.
@@ -114,7 +130,8 @@ internal static class CuttingHeatOrder
             lastPiece = next.Piece;
         }
         // The crossing test alone never moves the plain order: its legs are the search's to judge.
-        return moved || movedBefore ? (order.ToArray(), jumps.ToArray(), moved) : plain;
+        // A planned order's jumps are its own, so they stand.
+        return moved || movedBefore || planned && jumps.Count != 0 ? (order.ToArray(), jumps.ToArray(), moved) : plain;
     }
 
     private readonly record struct Choice(int Piece, bool Reversed, bool Jump);
@@ -122,7 +139,7 @@ internal static class CuttingHeatOrder
     // The plain order's next piece, when it is ready, under the limit and reached without crossing
     // a part already cut; moved is set when it is over the limit.
     private static Choice? Successor(WalkState state, int lastPiece, int lastPart, bool reversible,
-        Vector position, HeatEstimate estimate, double limit, ref bool moved)
+        Vector position, HeatEstimate estimate, double limit, bool planned, ref bool moved)
     {
         var next = state.NextAfter(lastPiece);
         if (next < 0 || !state.Ready(next))
@@ -140,8 +157,9 @@ internal static class CuttingHeatOrder
         // plain order's own leg is as the plain order would cut it but for the parts this order
         // cut ahead of it, and those cut before a replan, which the plain order did not know.
         var plainLeg = next == lastPiece + 1 && !reversed;
-        return !state.Crosses(position, item.Arrival, lastPart, first, plainLeg ? next : -1)
-            ? new Choice(next, reversed, false) : null;
+        if (!state.Crosses(position, item.Arrival, lastPart, first, planned ? -1 : plainLeg ? next : -1))
+            return new Choice(next, reversed, false);
+        return planned && item.CanRaise ? new Choice(next, reversed, true) : null;
     }
 
     // The nearest ready piece under the limit, a raise counted as RaiseSeconds; else the coolest.

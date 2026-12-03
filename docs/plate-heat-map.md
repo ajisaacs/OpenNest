@@ -197,6 +197,43 @@ the limit off. Leaving the part just cut out of the estimate (the heat right beh
 was tried for single parts and dropped: it halved the raises on the thin sheet but left the
 starts' P90 at 32–36 °C, where counting it brings them to about 3 °C.
 
+### Grid strides and clusters (prototype)
+
+The line rule tests only where a line starts. On N26-2F2 (666 parts, 659 of them 1.15 x 0.75 in
+washers, 0.12 in mild steel, 20 °C limit) its line starts measure 7 °C but the median part starts
+at 87 °C: the line runs into heat its neighbors left. Two measured-only switches try to fix it,
+both off outside the harness, so plans are unchanged:
+
+- `CuttingGridStride.Override` (`OPENNEST_HEAT_STRIDES`, lines x parts) cuts every Nth line per
+  pass and fills the rest on later passes, passes alternating direction; with parts above 1, each
+  line's parts are split the same way. The strided order becomes the plain order the limit walks,
+  and its next piece is taken with a head raise across cut parts when it starts under the limit.
+- `CuttingGridStride.Clusters` (`OPENNEST_HEAT_CLUSTERS=1`) cuts the parts of the plate's most
+  common size as lattice lines and every other part as single parts in the same heat walk, so a
+  plate whose odd parts break the whole-plate grid check still gets the line order.
+
+`HeatOrderMeasurementTests` also reports every part's mean temperature when its cut starts
+(median / P90 / max, °C). Default timing as above:
+
+| Order | Limit | Every part | Zone P95 | Travel | Cut time | Heat raises |
+|-------|-------|------------|----------|--------|----------|-------------|
+| Off | | 153 / 181 / 203 | 319 | 720 | 2,700 s | 0 |
+| Every other line (the rule alone) | 20 °C | 87 / 105 / 145 | 213 | 834 | 2,723 s | 20 |
+| Every 3rd line | 1,000 °C (never binds) | 74 / 105 / 130 | 201 | 807 | 2,717 s | 25 |
+| Every 3rd line | 10 °C | 73 / 85 / 93 | 176 | 934 | 2,743 s | 28 |
+| Every 3rd line | 20 °C | 73 / 86 / 102 | 185 | 888 | 2,734 s | 26 |
+| Every 4th line | 20 °C | 73 / 92 / 102 | 146 | 971 | 2,750 s | 31 |
+| Every 4th line, clusters | 20 °C | 71 / 86 / 104 | 160 | 958 | 2,748 s | 30 |
+| Every 3rd line, every other part | 20 °C | 19 / 39 / 169 | 142 | 3,987 | 3,353 s | 280 |
+
+Line strides of 3 or 4 cut the hottest part start by about a third for 1–2% more cut time; the
+median stays near 73 °C because the parts of one line still heat each other. Splitting the lines
+brings the median to 19 °C, but in the fill passes every part sits between parts already cut, so
+the search routes around them: travel rises almost fivefold (+24% cut time at the default 300
+in/min rapid) and the jumps raise the head 280 times. Clusters match the whole-plate grid on this
+plate, whose seven other parts happen to bin into the lattice; they matter where the whole-plate
+check fails (`CuttingGridHeatOrderTests.Clusters_CutTheLatticeInLinesWhenTheWholePlateIsNoGrid`).
+
 The weighted block order this replaced (a travel-seconds-per-°C weight choosing among two cutting
 fronts and 2x2-6x6 blocks) cut the 0.25 in sheet's zone P95 by 10% for 51% more travel, 5.1%
 more cut time and 41 raises; the 10 °C limit cuts it by 18% for 15%, 1.5% and 28.

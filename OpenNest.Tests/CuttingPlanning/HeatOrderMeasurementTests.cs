@@ -13,8 +13,11 @@ namespace OpenNest.Tests.CuttingPlanning;
 /// Measures how a heat start limit changes a plate's plan: the temperature where each part (or,
 /// on a grid, each line) starts and the hottest-zone percentiles from <see cref="PlateHeatSimulation"/>,
 /// travel, cut time and head raises. Opt-in: set OPENNEST_HEAT_PLATES to "path.nest:2;other.nest:1"
-/// (1-based plate numbers) and optionally OPENNEST_HEAT_LIMITS to "0,15,30" (°C, 0 = off). See
-/// docs/plate-heat-map.md#sequencing.
+/// (1-based plate numbers) and optionally OPENNEST_HEAT_LIMITS to "0,15,30" (°C, 0 = off). On a grid,
+/// OPENNEST_HEAT_STRIDES "1x1,3x1,3x2" compares strided orders (lines x parts, <see cref="GridStride"/>;
+/// 1x1 is the serpentine) and OPENNEST_HEAT_GRID_ONLY=1 keeps only the parts of the plate's most
+/// common size. OPENNEST_HEAT_CLUSTERS "0,1" compares cutting the lattice apart from the other parts
+/// (<see cref="CuttingGridStride.Clusters"/>). See docs/plate-heat-map.md#sequencing.
 /// </summary>
 [Trait("Category", "HeatOrder")]
 public class HeatOrderMeasurementTests(ITestOutputHelper output)
@@ -25,30 +28,68 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
         var plates = Environment.GetEnvironmentVariable("OPENNEST_HEAT_PLATES");
         Skip.If(string.IsNullOrWhiteSpace(plates), "Set OPENNEST_HEAT_PLATES to measure heat-aware plans.");
         var limits = Numbers("OPENNEST_HEAT_LIMITS", "0,15,20,30,45");
+        var strides = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_STRIDES") ?? "1x1")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Stride).ToArray();
+        var gridOnly = Environment.GetEnvironmentVariable("OPENNEST_HEAT_GRID_ONLY") == "1";
+        var clusterModes = (Environment.GetEnvironmentVariable("OPENNEST_HEAT_CLUSTERS") ?? "0")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(v => v.Trim() == "1").ToArray();
         foreach (var item in plates!.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var split = item.LastIndexOf(':');
             var path = item[..split].Trim();
             var number = int.Parse(item[(split + 1)..], CultureInfo.InvariantCulture);
-            foreach (var limit in limits)
-            {
-                var line = Measure(path, number, limit);
-                output.WriteLine(line);
-                Console.WriteLine(line);
-            }
+            foreach (var clusters in clusterModes)
+                foreach (var stride in strides)
+                    foreach (var limit in limits)
+                    {
+                        if ((clusters || !stride.IsPlain) && limit == 0)
+                            continue; // Both walk the heat rule; with the limit off the serpentine stands.
+                        CuttingGridStride.Override = stride.IsPlain ? null : stride;
+                        CuttingGridStride.Clusters = clusters;
+                        try
+                        {
+                            var line = $"[{(clusters ? "clusters " : "")}{stride}] " + Measure(path, number, limit, gridOnly);
+                            output.WriteLine(line);
+                            Console.WriteLine(line);
+                        }
+                        finally
+                        {
+                            CuttingGridStride.Override = null;
+                            CuttingGridStride.Clusters = false;
+                        }
+                    }
         }
+    }
+
+    private static GridStride Stride(string text)
+    {
+        var parts = text.Trim().Split('x');
+        return new(int.Parse(parts[0], CultureInfo.InvariantCulture),
+            parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 1);
+    }
+
+    // The parts of the plate's most common size (to a hundredth), dropping the rest.
+    private static void KeepMostCommonSize(Plate plate)
+    {
+        static (double, double) Size(Part part) =>
+            (System.Math.Round(part.BoundingBox.Width, 2), System.Math.Round(part.BoundingBox.Length, 2));
+        var common = plate.Parts.GroupBy(Size).OrderByDescending(group => group.Count()).First().Key;
+        foreach (var part in plate.Parts.Where(part => Size(part) != common).ToList())
+            plate.Parts.Remove(part);
     }
 
     private static double[] Numbers(string variable, string fallback) =>
         (Environment.GetEnvironmentVariable(variable) ?? fallback).Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(v => double.Parse(v.Trim(), CultureInfo.InvariantCulture)).ToArray();
 
-    private static string Measure(string path, int number, double limit)
+    private static string Measure(string path, int number, double limit, bool gridOnly)
     {
         Nest nest;
         using (var stream = File.OpenRead(path))
             nest = new NestReader(stream).Read();
         var plate = nest.Plates[number - 1];
+        if (gridOnly)
+            KeepMostCommonSize(plate);
         var parameters = plate.CuttingParameters ?? ProblemNestRegressionTests.DefaultParameters();
         parameters.MaterialName = nest.Material?.Name;
         parameters.Grade = nest.Material?.Grade;
@@ -71,18 +112,22 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
         var cut = CutParameters.Default;
         cut.Units = nest.Units;
         var simulation = CutSimulation.Build(plate, cut);
-        var (p95, p75, starts) = Heat(plate, simulation, nest);
+        var (p95, p75, starts, every, grid) = Heat(plate, simulation, nest);
         var sorted = starts.Order().ToArray();
         double At(double q) => sorted.Length == 0 ? 0 : sorted[(int)(q * (sorted.Length - 1))];
+        var all = every.Order().ToArray();
+        double AllAt(double q) => all.Length == 0 ? 0 : all[(int)(q * (all.Length - 1))];
         return FormattableString.Invariant(
             $"{label}: {result.Status}{(result.IsSafestRouteFallback ? " (safest route)" : "")}")
             + FormattableString.Invariant(
                 $"{(planned.KeptCurrentOrder ? " (kept order)" : "")}, travel {result.RapidDistance:0.0}, ")
             + FormattableString.Invariant(
-                $"cut {simulation.TotalTime.TotalSeconds:0.0} s, raises {result.HeadRaises}, heat raises {result.HeatRaises}, ")
+                $"{(grid ? "grid" : "not a grid")}, cut {simulation.TotalTime.TotalSeconds:0.0} s, raises {result.HeadRaises}, heat raises {result.HeatRaises}, ")
             + FormattableString.Invariant($"zone P95 {p95:0.0} P75 {p75:0.0}, ")
             + FormattableString.Invariant(
-                $"starts ({sorted.Length}) median {At(0.5):0.0} P90 {At(0.9):0.0} max {At(1):0.0}, plan {planSeconds:0.0} s");
+                $"starts ({sorted.Length}) median {At(0.5):0.0} P90 {At(0.9):0.0} max {At(1):0.0}, ")
+            + FormattableString.Invariant(
+                $"every part median {AllAt(0.5):0.0} P90 {AllAt(0.9):0.0} max {AllAt(1):0.0}, plan {planSeconds:0.0} s");
     }
 
     // The hottest average over each 4 in square during the cut, as the 95th and 75th percentile
@@ -90,7 +135,8 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
     // over each start's part when the cut reaches it. Cells whose slug fell away do not count. On
     // a grid (CuttingGridOrder.Bins along the axis consecutive parts mostly share) a start is a
     // line's first part; otherwise every part.
-    private static (double P95, double P75, List<double> Starts) Heat(Plate plate, CutSimulation simulation, Nest nest)
+    private static (double P95, double P75, List<double> Starts, List<double> Every, bool Grid) Heat(Plate plate,
+        CutSimulation simulation, Nest nest)
     {
         var boxes = plate.Parts.Select(p => p.BoundingBox).ToArray();
         var centers = boxes.Select(b => b.Center).ToArray();
@@ -129,9 +175,11 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
         var events = new SortedSet<(double Time, int Part)>();
         for (var t = interval; t <= end; t += interval)
             events.Add((t, -1));
-        foreach (var part in lineStarts)
+        for (var part = 0; part < boxes.Length; part++)
             events.Add((simulation.PartStarts[part].TotalSeconds, part));
+        var isStart = lineStarts.ToHashSet();
         var starts = new List<double>();
+        var every = new List<double>();
         foreach (var (time, part) in events)
         {
             heat.AdvanceTo(TimeSpan.FromSeconds(time));
@@ -157,7 +205,11 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
                     }
                 }
                 if (count > 0)
-                    starts.Add(sum / count);
+                {
+                    every.Add(sum / count);
+                    if (isStart.Contains(part))
+                        starts.Add(sum / count);
+                }
                 continue;
             }
             Array.Clear(sums);
@@ -180,7 +232,7 @@ public class HeatOrderMeasurementTests(ITestOutputHelper output)
                 }
         }
         var values = hottest.Where((_, z) => seen[z]).Order().ToArray();
-        return values.Length == 0 ? (0, 0, starts)
-            : (values[(int)(0.95 * (values.Length - 1))], values[(int)(0.75 * (values.Length - 1))], starts);
+        return values.Length == 0 ? (0, 0, starts, every, grid)
+            : (values[(int)(0.95 * (values.Length - 1))], values[(int)(0.75 * (values.Length - 1))], starts, every, grid);
     }
 }
