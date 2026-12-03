@@ -7,6 +7,13 @@ a newer release in the background. Once a download finishes, a clickable
 status-bar item offers to restart into it; nothing restarts without that
 confirmation, so an open, unsaved nest is never discarded automatically.
 
+Checks continue after a download: when the source offers a version newer than
+the one waiting, it is downloaded too and replaces it, and the status-bar item
+names the new version. A copy left open overnight therefore restarts straight
+into the newest build rather than into the first one published that evening
+and then again into the latest. If the source is unreachable or the newer
+download fails, the update already downloaded stays ready.
+
 A download the user does not restart for is applied the next time OpenNest
 starts: `VelopackApp.Build().Run()` in `MainApp` keeps Velopack's default
 `SetAutoApplyOnStartup(true)`, so launching after a download opens the new
@@ -16,7 +23,8 @@ and a session shorter than the first minute never checks.
 **Help > Check for Updates...** runs the same check immediately (waiting for a
 background check already in progress rather than starting a second one) and
 reports the result: already the latest version, the feed was unreachable, or a
-downloaded update with the same restart prompt. A copy that is not a Velopack
+downloaded update (the newest available, even when an older one was already
+waiting) with the same restart prompt. A copy that is not a Velopack
 installation says it cannot update itself and offers to open the GitHub Releases
 page. The running version shows at the right of the status bar and in
 **Help > About OpenNest**: Velopack's package version when installed, otherwise

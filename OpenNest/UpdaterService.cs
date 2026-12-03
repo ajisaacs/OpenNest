@@ -41,7 +41,8 @@ namespace OpenNest
         private readonly UpdateManager _manager;
         private readonly SemaphoreSlim _checkLock = new(1, 1);
         private Timer _timer;
-        private UpdateInfo _pendingUpdate;
+        // Read on the UI thread, written by background checks.
+        private volatile VelopackAsset _pendingUpdate;
         private readonly UpdateChannel _channel = UpdateChannel.DevEveryBuild;
         private readonly bool _recordsRunningVersion;
         private DateTimeOffset? _runningSince;
@@ -57,7 +58,10 @@ namespace OpenNest
             Failed,
         }
 
-        /// <summary>Raised on the thread pool once an update has finished downloading.</summary>
+        /// <summary>
+        /// Raised on the thread pool once an update has finished downloading, and again each
+        /// time a newer one replaces it.
+        /// </summary>
         public event Action<string> UpdateReady;
 
         public UpdaterService()
@@ -103,7 +107,7 @@ namespace OpenNest
         public bool CanUpdate => _manager != null && _manager.IsInstalled;
 
         /// <summary>The version of the downloaded update, or null when none is pending.</summary>
-        public string PendingVersion => _pendingUpdate?.TargetFullRelease.Version.ToString();
+        public string PendingVersion => _pendingUpdate?.Version.ToString();
 
         /// <summary>
         /// The running version: Velopack's package version when installed, otherwise
@@ -163,14 +167,16 @@ namespace OpenNest
         /// <summary>Applies the downloaded update and restarts the process. Call only after the user agrees.</summary>
         public void ApplyAndRestart()
         {
-            if (_manager != null && _pendingUpdate != null)
-                _manager.ApplyUpdatesAndRestart(_pendingUpdate);
+            var pending = _pendingUpdate;
+            if (_manager != null && pending != null)
+                _manager.ApplyUpdatesAndRestart(pending);
         }
 
         /// <summary>
-        /// Checks the update source now and downloads a newer version if there is one,
-        /// raising <see cref="UpdateReady"/> as a background check would. Waits for a
-        /// background check already in progress instead of running a second one.
+        /// Checks the update source now and downloads a newer version if there is one (newer
+        /// than a download already pending, too), raising <see cref="UpdateReady"/> as a
+        /// background check would. Waits for a background check already in progress instead
+        /// of running a second one.
         /// </summary>
         public async Task<CheckResult> CheckNowAsync()
         {
@@ -204,29 +210,68 @@ namespace OpenNest
             }
         }
 
+        /// <summary>
+        /// Checks the feed even when an update is already downloaded: a copy left open overnight
+        /// must not restart into the evening's build when newer ones followed it.
+        /// </summary>
         /// <returns>True when an update is downloaded and pending.</returns>
         private async Task<bool> CheckAndDownloadAsync()
         {
+            VelopackAsset downloaded;
             await _checkLock.WaitAsync();
             try
             {
-                if (_pendingUpdate != null)
+                try
+                {
+                    var update = await _manager.CheckForUpdatesAsync();
+                    var target = update?.TargetFullRelease;
+                    if (!IsNewerThanPending(target?.Version, _pendingUpdate?.Version))
+                        return _pendingUpdate != null;
+
+                    try
+                    {
+                        await _manager.DownloadUpdatesAsync(update);
+                    }
+                    catch
+                    {
+                        // Velopack may clear older packages even when a download fails, so the
+                        // pending update is whatever complete package is still on disk.
+                        _pendingUpdate = LocalPendingUpdate();
+                        throw;
+                    }
+
+                    _pendingUpdate = target;
+                    downloaded = target;
+                }
+                catch when (_pendingUpdate != null)
+                {
+                    // Feed unreachable or a newer download failed: the earlier download still applies.
                     return true;
-
-                var newVersion = await _manager.CheckForUpdatesAsync();
-                if (newVersion == null)
-                    return false;
-
-                await _manager.DownloadUpdatesAsync(newVersion);
-                _pendingUpdate = newVersion;
+                }
             }
             finally
             {
                 _checkLock.Release();
             }
 
-            UpdateReady?.Invoke(_pendingUpdate.TargetFullRelease.Version.ToString());
+            UpdateReady?.Invoke(downloaded.Version.ToString());
             return true;
+        }
+
+        /// <summary>True when the feed's newest version should replace the pending download.</summary>
+        internal static bool IsNewerThanPending(SemanticVersion available, SemanticVersion pending) =>
+            available != null && (pending == null || available > pending);
+
+        private VelopackAsset LocalPendingUpdate()
+        {
+            try
+            {
+                return _manager.UpdatePendingRestart;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

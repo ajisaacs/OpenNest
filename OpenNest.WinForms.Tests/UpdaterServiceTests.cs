@@ -13,6 +13,28 @@ public class UpdaterServiceTests
         Assert.False(updater.HasPendingUpdate);
     }
 
+    [Theory]
+    [InlineData("1.3.0-dev.12", null, true)]
+    [InlineData("1.3.0-dev.12", "1.3.0-dev.9", true)]
+    [InlineData("1.3.0", "1.3.0-dev.40", true)]
+    [InlineData("1.3.0-dev.9", "1.3.0-dev.9", false)]
+    [InlineData("1.3.0-dev.9", "1.3.0-dev.12", false)]
+    public void ANewerFeedVersionReplacesThePendingDownload(string available, string pending, bool replaces)
+    {
+        // A copy left open overnight must restart into the newest build, not the evening's.
+        var pendingVersion = pending is null ? null : Velopack.SemanticVersion.Parse(pending);
+
+        Assert.Equal(replaces,
+            UpdaterService.IsNewerThanPending(Velopack.SemanticVersion.Parse(available), pendingVersion));
+    }
+
+    [Fact]
+    public void NoFeedVersionKeepsThePendingDownload()
+    {
+        Assert.False(UpdaterService.IsNewerThanPending(null, Velopack.SemanticVersion.Parse("1.3.0-dev.9")));
+        Assert.False(UpdaterService.IsNewerThanPending(null, null));
+    }
+
     [Fact]
     public void VersionOutsideAnInstallationIsTheAssemblyVersionWithoutBuildMetadata()
     {
