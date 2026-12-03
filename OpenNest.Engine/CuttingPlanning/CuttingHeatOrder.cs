@@ -302,9 +302,11 @@ internal static class CuttingHeatOrder
         private readonly double feedRate;
         private readonly double rapidRate;
         private readonly double pierceSeconds;
+        private readonly int maxDeposits;
 
-        internal HeatEstimate(CuttingHeat heat)
+        internal HeatEstimate(CuttingHeat heat, int maxDeposits = MaxDeposits)
         {
+            this.maxDeposits = maxDeposits;
             var thermal = heat.Thermal;
             var meters = thermal.MetersPerUnit;
             var material = thermal.Material;
@@ -334,7 +336,7 @@ internal static class CuttingHeatOrder
             Time += travelSeconds + torch;
             if (torch <= 0)
                 return;
-            if (deposits.Count == MaxDeposits)
+            if (deposits.Count == maxDeposits)
                 deposits.Dequeue();
             var extent = item.Extent;
             deposits.Enqueue(new(extent.Center, absorbedPower * torch, Time,

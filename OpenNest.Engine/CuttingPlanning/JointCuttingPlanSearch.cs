@@ -137,7 +137,7 @@ internal static class JointCuttingPlanSearch
             var extents = snapshot.Placements.Select(CutExtent).ToArray();
             var sequence = (prerequisites.All(p => p.Count == 0) && extents.All(e => e != null)
                     && !snapshot.Placements.Any(p => p.IsCutOff)
-                    ? CuttingGridOrder.Plan(extents, snapshot.StartPoint, token) : null)
+                    ? GridOrder(snapshot, extents, nesting, token) : null)
                 ?? Tour(snapshot, planned, snapshot.StartPoint, nesting);
             Node resume = null;
             // Swaps learned so far, newest last, and swaps taken back: a swap is a guess, and a
@@ -318,6 +318,26 @@ internal static class JointCuttingPlanSearch
         CuttingNestedOrder.Context nesting) =>
         Heated(snapshot, parts, start, nesting, TravelTour(snapshot, parts, start, nesting));
 
+    // A large aligned grid's serpentine; with a heat weight and the prototype's setting, its lines
+    // reordered so none starts where the sheet is hot (CuttingGridHeatOrder).
+    private static int[] GridOrder(CuttingPlanSnapshot snapshot, Box[] extents, CuttingNestedOrder.Context nesting,
+        CancellationToken token)
+    {
+        if (snapshot.Heat == null || CuttingGridHeatOrder.Setting is not { } setting)
+            return CuttingGridOrder.Plan(extents, snapshot.StartPoint, token);
+        if (CuttingGridOrder.Lines(extents, snapshot.StartPoint, token) is not { } lines)
+            return null;
+        var (order, jumps) = CuttingGridHeatOrder.Plan(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
+            snapshot.Heat, setting, token);
+        snapshot.HeatJumps.Clear();
+        snapshot.HeatJumps.UnionWith(jumps);
+        return order;
+    }
+
+    private static CuttingHeatItem[] HeatItems(CuttingPlanSnapshot snapshot, CuttingNestedOrder.Context nesting) =>
+        snapshot.HeatItems ??= snapshot.Placements.Select((placement, part) =>
+            HeatItem(placement, nesting.Centers[part], (nesting.Exits ?? nesting.Centers)[part])).ToArray();
+
     // With a heat weight, the order may instead move between blocks of parts (CuttingHeatOrder)
     // when that spreads the heat for less than the weight is worth; the parts it jumps to across
     // cut parts are reached with the head raised. Parts nested in other parts keep the travel
@@ -327,8 +347,7 @@ internal static class JointCuttingPlanSearch
     {
         if (snapshot.Heat == null || parts.Any(part => nesting.Inside[part].Count != 0))
             return order;
-        var items = snapshot.HeatItems ??= snapshot.Placements.Select((placement, part) =>
-            HeatItem(placement, nesting.Centers[part], (nesting.Exits ?? nesting.Centers)[part])).ToArray();
+        var items = HeatItems(snapshot, nesting);
         var (heated, jumps) = CuttingHeatOrder.Plan(order, parts, start, items, nesting.Prerequisites, snapshot.Heat,
             (block, from, toward) => CuttingPartOrder.Plan(block, nesting.Centers, from, nesting.Prerequisites,
                 nesting.Token, toward, nesting.Exits, nesting.Visits), nesting.Token);

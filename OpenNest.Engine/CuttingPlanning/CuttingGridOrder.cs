@@ -31,7 +31,14 @@ internal static class CuttingGridOrder
     /// <param name="extents">Each part's cut extent, by ordinal.</param>
     /// <param name="start">The modeled tool position before the first part.</param>
     /// <returns>The serpentine order of every ordinal, or null when the parts do not form a grid.</returns>
-    internal static int[] Plan(IReadOnlyList<Box> extents, Vector start, CancellationToken token)
+    internal static int[] Plan(IReadOnlyList<Box> extents, Vector start, CancellationToken token) =>
+        Lines(extents, start, token)?.SelectMany(line => line).ToArray();
+
+    /// <summary>
+    /// The serpentine's lines in the order it cuts them, each in the direction it cuts it; null
+    /// when the parts do not form a grid. Neighboring lines in the list are neighbors on the plate.
+    /// </summary>
+    internal static int[][] Lines(IReadOnlyList<Box> extents, Vector start, CancellationToken token)
     {
         var count = extents.Count;
         if (count < MinimumParts)
@@ -53,14 +60,14 @@ internal static class CuttingGridOrder
                 return null;
 
         token.ThrowIfCancellationRequested();
-        int[] best = null;
+        int[][] best = null;
         var bestLength = double.PositiveInfinity;
         foreach (var (lines, along) in new[] { (rows, columns), (columns, rows) })
             foreach (var reverseLines in new[] { false, true })
                 foreach (var reverseFirst in new[] { false, true })
                 {
                     var order = Serpentine(lines, along, reverseLines, reverseFirst);
-                    var length = Length(order, centers, start);
+                    var length = Length(order.SelectMany(line => line).ToArray(), centers, start);
                     if (length < bestLength)
                     {
                         best = order;
@@ -102,18 +109,18 @@ internal static class CuttingGridOrder
     }
 
     // Lines in bin order (or reversed), each sorted along the other axis, alternating direction.
-    private static int[] Serpentine(int[] lines, int[] along, bool reverseLines, bool reverseFirst)
+    private static int[][] Serpentine(int[] lines, int[] along, bool reverseLines, bool reverseFirst)
     {
         var groups = Enumerable.Range(0, lines.Length).GroupBy(part => lines[part])
             .OrderBy(group => reverseLines ? -group.Key : group.Key).ToArray();
-        var order = new List<int>(lines.Length);
+        var order = new int[groups.Length][];
         for (var line = 0; line < groups.Length; line++)
         {
             var forward = (line % 2 == 0) != reverseFirst;
-            order.AddRange(forward ? groups[line].OrderBy(part => along[part])
-                : groups[line].OrderByDescending(part => along[part]));
+            order[line] = (forward ? groups[line].OrderBy(part => along[part])
+                : groups[line].OrderByDescending(part => along[part])).ToArray();
         }
-        return order.ToArray();
+        return order;
     }
 
     private static double Length(int[] order, Vector[] centers, Vector start)
