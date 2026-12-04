@@ -224,6 +224,9 @@ public static class PlateArrange
             ? (result.PatternMoved
                 ? $"Spread the repeating pattern - smallest gap {result.AchievedSpacing:0.###}"
                 : $"The repeating pattern has no room to spread - smallest gap {result.AchievedSpacing:0.###}")
+            : result.SpacingX != null || result.SpacingY != null
+            ? "Opened gaps: " + string.Join(", ", new[] { ("X", result.SpacingX), ("Y", result.SpacingY) }
+                .Select(a => a.Item2 is { } gap ? $"{gap:0.###} along {a.Item1}" : $"no room along {a.Item1}"))
             : $"Expanded spacing to {result.AchievedSpacing:0.###}"
                 + (result.Violations.Count > 0 ? $" - {result.Violations.Count} blocked pairs" : "");
 

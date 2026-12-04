@@ -31,6 +31,10 @@ namespace OpenNest.Engine.Fill
     /// A selection that repeats on a lattice skips the pair search: its lattice
     /// is stretched per axis instead, so the pattern is kept (ExpanderPattern.cs).
     /// </para>
+    /// <para>
+    /// When the pair search gains nothing, the selection is opened axis by axis
+    /// where it has room (ExpanderSweep.cs).
+    /// </para>
     /// </summary>
     public static partial class Expander
     {
@@ -87,6 +91,13 @@ namespace OpenNest.Engine.Fill
 
             /// <summary>True when a kept pattern had room to spread and moved.</summary>
             public bool PatternMoved;
+
+            /// <summary>The gap opened along X when the selection was opened axis
+            /// by axis; null when X did not open or another search ran.</summary>
+            public double? SpacingX;
+
+            /// <summary>As <see cref="SpacingX"/>, along Y.</summary>
+            public double? SpacingY;
         }
 
         /// <summary>Per-call test checkpoints; no process-global mutable hook.</summary>
@@ -260,6 +271,16 @@ namespace OpenNest.Engine.Fill
                         hi = mid;
                 }
                 sGood = lo;
+            }
+
+            // The pair search gained nothing on a packed selection: open whichever
+            // axis still has room.
+            if (sMin > 0 && sGood <= sMin + opt.Tolerance && IsPacked(plate, sMin)
+                && context.WorkAreaViolations(entry).Count == 0)
+            {
+                var swept = SweepAxes(context, entry, selected, opt, token);
+                if (swept != null)
+                    return swept;
             }
 
             // Finalize: re-separate at the applied spacing from the entry state.
