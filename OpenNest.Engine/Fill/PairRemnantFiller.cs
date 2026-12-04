@@ -89,7 +89,8 @@ namespace OpenNest.Engine.Fill
             Drawing drawing,
             Box workArea,
             CancellationToken token,
-            List<BestFitResult> bestFits = null
+            List<BestFitResult> bestFits = null,
+            int combinedToBeat = 0
         )
         {
             var gridBox = ((IEnumerable<IBoundable>)gridParts).GetBoundingBox();
@@ -103,29 +104,96 @@ namespace OpenNest.Engine.Fill
 
             List<Part> bestRemnant = null;
 
+            void Consider(List<Part> parts)
+            {
+                if (parts != null && parts.Count > (bestRemnant?.Count ?? 0))
+                    bestRemnant = parts;
+            }
+
             // Try top remnant (full width, above grid)
             var topY = gridBox.Top + partSpacing;
             var topLength = workArea.Top - topY;
-            if (topLength >= minDim)
+            var hasTop = topLength >= minDim;
+            List<Part> top = null;
+            if (hasTop)
             {
-                var topBox = new Box(workArea.X, topY, workArea.Length, topLength);
-                var parts = FillRemnantBox(drawing, topBox, bestFits, token);
-                if (parts != null && parts.Count > (bestRemnant?.Count ?? 0))
-                    bestRemnant = parts;
+                top = FillRemnantBox(drawing, new Box(workArea.X, topY, workArea.Length, topLength), bestFits, token);
+                Consider(top);
             }
 
             // Try right remnant (full height, right of grid)
             var rightX = gridBox.Right + partSpacing;
             var rightWidth = workArea.Right - rightX;
-            if (rightWidth >= minDim)
+            var hasRight = rightWidth >= minDim;
+            List<Part> right = null;
+            if (hasRight)
             {
-                var rightBox = new Box(rightX, workArea.Y, rightWidth, workArea.Width);
-                var parts = FillRemnantBox(drawing, rightBox, bestFits, token);
-                if (parts != null && parts.Count > (bestRemnant?.Count ?? 0))
-                    bestRemnant = parts;
+                right = FillRemnantBox(drawing, new Box(rightX, workArea.Y, rightWidth, workArea.Width), bestFits, token);
+                Consider(right);
+            }
+
+            // With both strips open, the L can hold both: one strip at full span and the other
+            // cut short at the grid's edge. A grid of whole pairs that leaves a strip above it and
+            // a column beside it holds parts in each, which neither strip alone places (N26-2H6).
+            // Each combination replaces the best only by placing more, and is filled only when it
+            // could also place more than combinedToBeat: the short strip holds no more than the
+            // full one it is cut from, nor more than its area allows.
+            if (hasTop && hasRight)
+            {
+                var gridHeight = gridBox.Top - workArea.Y;
+                if (top != null && gridHeight >= minDim)
+                {
+                    Consider(Combine(top, () => FillRemnantBox(drawing,
+                        new Box(rightX, workArea.Y, rightWidth, gridHeight), bestFits, token, complete: false),
+                        ShortBound(right, rightWidth * gridHeight, drawing.Area),
+                        System.Math.Max(bestRemnant?.Count ?? 0, combinedToBeat)));
+                }
+
+                var gridWidth = gridBox.Right - workArea.X;
+                if (right != null && gridWidth >= minDim)
+                {
+                    Consider(Combine(right, () => FillRemnantBox(drawing,
+                        new Box(workArea.X, topY, gridWidth, topLength), bestFits, token, complete: false),
+                        ShortBound(top, gridWidth * topLength, drawing.Area),
+                        System.Math.Max(bestRemnant?.Count ?? 0, combinedToBeat)));
+                }
             }
 
             return bestRemnant;
+        }
+
+        /// <summary>
+        /// The most parts a strip cut short can be expected to hold: no more than the full strip
+        /// held, and no more than its area allows.
+        /// </summary>
+        private static int ShortBound(List<Part> full, double shortArea, double partArea)
+        {
+            var bound = full?.Count ?? 0;
+            return partArea > 0 ? System.Math.Min(bound, (int)(shortArea / partArea)) : bound;
+        }
+
+        /// <summary>
+        /// <paramref name="full"/> with the short strip's parts added, or null when the short
+        /// strip's <paramref name="shortBound"/> cannot lift the total above
+        /// <paramref name="toBeat"/>, or it holds none.
+        /// </summary>
+        private static List<Part> Combine(
+            List<Part> full,
+            System.Func<List<Part>> fillShort,
+            int shortBound,
+            int toBeat)
+        {
+            if (full.Count + shortBound <= toBeat)
+                return null;
+
+            var shortParts = fillShort();
+            if (shortParts == null || shortParts.Count == 0)
+                return null;
+
+            var total = new List<Part>(full.Count + shortParts.Count);
+            total.AddRange(full);
+            total.AddRange(shortParts);
+            return total;
         }
 
         private List<Part> FillRemnantBox(

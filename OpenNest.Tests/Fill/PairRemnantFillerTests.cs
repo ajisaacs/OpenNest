@@ -62,6 +62,43 @@ public class PairRemnantFillerTests
         Assert.Empty(PartOverlapChecker.FindOverlappingPairs(check.Parts));
     }
 
+    /// <summary>
+    /// A grid ending 5.75 short of both the top and the right of a 20 x 20 work area leaves an
+    /// L: the top strip at full width holds 9 rectangles and the right strip at full height 9,
+    /// but the top strip and the column beside the grid hold 15 together (N26-2H6).
+    /// </summary>
+    [Fact]
+    public void Fill_LShapedRemnant_FillsBothStrips()
+    {
+        var drawing = new Drawing("rect", TestHelpers.MakeClosedProgram(
+            new[] { new Vector(0, 0), new Vector(4, 0), new Vector(4, 2), new Vector(0, 2), new Vector(0, 0) }));
+        var workArea = new Box(0, 0, 20, 20);
+        var low = Part.CreateAtOrigin(drawing);
+        var high = Part.CreateAtOrigin(drawing);
+        high.Offset(new Vector(10, 12));
+        high.UpdateBounds();
+        var grid = new List<Part> { low, high };
+        FillResultCache.Clear();
+
+        var remnant = new PairRemnantFiller(Spacing, new DefaultFillComparer())
+            .Fill(grid, drawing, workArea, CancellationToken.None);
+
+        Assert.NotNull(remnant);
+        Assert.True(remnant.Count >= 15, $"remnant placed {remnant.Count}");
+        foreach (var part in remnant)
+        {
+            Assert.True(part.BoundingBox.Left >= workArea.Left - Tolerance.Epsilon);
+            Assert.True(part.BoundingBox.Right <= workArea.Right + Tolerance.Epsilon);
+            Assert.True(part.BoundingBox.Bottom >= workArea.Bottom - Tolerance.Epsilon);
+            Assert.True(part.BoundingBox.Top <= workArea.Top + Tolerance.Epsilon);
+        }
+
+        var check = new Plate { Size = new Size(20, 20), PartSpacing = Spacing };
+        check.Parts.AddRange(grid);
+        check.Parts.AddRange(remnant);
+        Assert.Empty(PartOverlapChecker.FindOverlappingPairs(check.Parts));
+    }
+
     [Fact]
     public void Fill_WithoutBestFits_KeepsSingles()
     {

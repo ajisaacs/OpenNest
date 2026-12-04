@@ -613,9 +613,12 @@ namespace OpenNest.Engine.Fill
             int Bound(List<Part> gridParts) =>
                 gridParts.Count + remnantFiller.EstimateUpperBound(gridParts, workArea, maxUtilization, partArea);
 
-            List<Part> WithRemnant(List<Part> gridParts)
+            // The remnant's top and right strips are combined only when together they could lift
+            // the grid past toBeat parts.
+            List<Part> WithRemnant(List<Part> gridParts, int toBeat)
             {
-                var remnantParts = remnantFiller.Fill(gridParts, drawing, workArea, token, bestFits);
+                var remnantParts = remnantFiller.Fill(gridParts, drawing, workArea, token, bestFits,
+                    combinedToBeat: toBeat - gridParts.Count);
                 if (remnantParts == null || remnantParts.Count == 0)
                     return gridParts;
 
@@ -666,7 +669,7 @@ namespace OpenNest.Engine.Fill
                     if (best != null && Bound(gridParts) <= best.Count)
                         break; // sorted descending, so remaining are even smaller
 
-                    var total = WithRemnant(gridParts);
+                    var total = WithRemnant(gridParts, System.Math.Max(best?.Count ?? 0, minCountToBeat));
                     if (comparer.IsBetter(total, best, workArea))
                         best = total;
                 }
@@ -686,7 +689,7 @@ namespace OpenNest.Engine.Fill
                 if (Bound(wholeParts) <= toBeat)
                     continue;
 
-                var total = WithRemnant(wholeParts);
+                var total = WithRemnant(wholeParts, toBeat);
                 if (total.Count > toBeat && comparer.IsBetter(total, best, workArea))
                     best = total;
             }
