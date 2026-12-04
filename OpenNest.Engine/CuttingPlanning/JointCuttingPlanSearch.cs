@@ -998,7 +998,8 @@ internal static class JointCuttingPlanSearch
                     if (node.Active?.Perimeter is { } perimeter)
                     {
                         if (contour == prepared.PerimeterOrdinal)
-                            entries = [perimeter];
+                            entries = [preference.RaisesPerimeter && !perimeter.RaisesArrival
+                                ? perimeter with { RaisesArrival = true } : perimeter];
                         else
                         {
                             contourRank = preference.RankOf(contour);
@@ -1017,6 +1018,8 @@ internal static class JointCuttingPlanSearch
                                 if (preference.Entries.TryGetValue(contour, out var preferred))
                                     entries = entries.OrderBy(e => e.Point.DistanceTo(preferred.Point)
                                         <= PostVerificationGeometry.Epsilon ? 0 : 1).ToArray();
+                                if (preference.Jumps.Contains(contour))
+                                    entries = entries.Select(e => Raised(e, preference.Jumps)).ToArray();
                             }
                         }
                     }
@@ -1787,18 +1790,23 @@ internal static class JointCuttingPlanSearch
             var entries = new Dictionary<int, ContourChoice>();
             var pierces = holes.ToDictionary(h => h, h => centers[h]);
             var route = holes;
+            IReadOnlySet<int> jumps = new HashSet<int>();
+            var raisePerimeter = false;
             try
             {
                 CountExpansion(source);
                 endpoint = PreferredContourEntries.Pierce(prepared, perimeter, token);
                 route = CuttingHoleOrder.Plan(holes, centers, localArrival, endpoint, token).ToArray();
+                // With a heat start limit, the holes are cut where the part is cool, jumps head up.
+                (route, jumps, raisePerimeter) = CuttingHoleOrder.PlanHeat(prepared, route, centers, localArrival,
+                    endpoint, snapshot.Heat, token);
                 var proposal = PreferredContourEntries.TryPlan(prepared, perimeter, route, centers,
                     localArrival, candidate => Evaluate(source, candidate), token);
                 if (proposal.IsPreferred)
                     foreach (var choice in proposal.HoleChoices)
                     {
                         CountExpansion(source);
-                        entries.Add(choice.ContourOrdinal, choice);
+                        entries.Add(choice.ContourOrdinal, Raised(choice, jumps));
                         pierces[choice.ContourOrdinal] = PreferredContourEntries.Pierce(prepared, choice, token);
                     }
                 else
@@ -1812,8 +1820,12 @@ internal static class JointCuttingPlanSearch
                 rejected.Add(Finding(source, PostVerificationKind.Incomplete,
                     $"Preferred hole path unavailable: {ex.Message}"));
             }
-            return new(route, entries, pierces, endpoint);
+            return new(route, entries, pierces, endpoint) { Jumps = jumps, RaisesPerimeter = raisePerimeter };
         }
+
+        // The choice with its arrival raised when the heat-aware hole order jumps to its contour.
+        private static ContourChoice Raised(ContourChoice choice, IReadOnlySet<int> jumps) =>
+            jumps.Contains(choice.ContourOrdinal) && !choice.RaisesArrival ? choice with { RaisesArrival = true } : choice;
 
         /// <summary>
         /// The order with segments placed, where each holed part cut straight after a segment
@@ -2253,6 +2265,12 @@ internal static class JointCuttingPlanSearch
     private sealed record HolePreference(int[] Route, IReadOnlyDictionary<int, ContourChoice> Entries,
         IReadOnlyDictionary<int, Vector> Pierces, Vector PerimeterPierce)
     {
+        /// <summary>The holes a heat-aware hole order reaches head up (<see cref="CuttingHoleOrder.PlanHeat"/>).</summary>
+        internal IReadOnlySet<int> Jumps { get; init; } = new HashSet<int>();
+
+        /// <summary>Whether the rapid from the heat-aware order's last hole onto the perimeter is made head up.</summary>
+        internal bool RaisesPerimeter { get; init; }
+
         private readonly Dictionary<int, int> ranks = Route.Select((contour, rank) => (contour, rank))
             .DistinctBy(r => r.contour).ToDictionary(r => r.contour, r => r.rank);
 

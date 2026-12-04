@@ -943,6 +943,16 @@ ready.
   longer decide whether the lattice gets the line order. A plate whose lattice parts take part in
   a required order, or whose other parts are nested in one another or are cut-offs, keeps the
   rules above. See [grid strides and clusters](plate-heat-map.md#grid-strides-and-clusters).
+- Holes: a part's holes follow the same rule inside the part (`CuttingHoleOrder.PlanHeat`), with
+  the plain hole tour as the order walked and an estimate holding that part's holes alone, from
+  when the tool reaches it. Holes forming a lattice of at least 200 are cut as strided lines like
+  a grid's, each from its nearer end; fewer go one by one. A move whose straight rapid passes over
+  a hole already cut (its box widened by the largest hole's half-size, since the tool leaves a hole
+  from its edge) is a jump: that hole's `ContourChoice.RaisesArrival` is set and emission writes
+  `HEAD RAISE` before its rapid or sub-program call, so the search, replay and posts all treat its
+  crossings as raised. The rapid from the last hole onto the perimeter is raised the same way when it
+  passes over a hole. These raises are counted in `HeatRaises` and noted as raised over holes
+  already cut. See [hole order](plate-heat-map.md#hole-order).
 
 A leg of the plain order is checked for crossings only against parts the rule cut ahead of it
 and parts cut before a re-plan; the plain order's own legs over parts it cut in order are the

@@ -337,7 +337,7 @@ namespace OpenNest.CNC.CuttingStrategy
                             shapes[perimeterOrdinal].Entities[choice.EntityOrdinal], ContourType.External,
                             exactCirclePrograms: true, scrapPierce: choice.Pierce, stopAtCenterLine: false,
                             memoContour: choice.ContourOrdinal);
-                        if (inSlug && start < result.Codes.Count && result.Codes[start] is RapidMove)
+                        if ((inSlug || choice.RaisesArrival) && start < result.Codes.Count && result.Codes[start] is RapidMove)
                             result.Codes.Insert(start, new Comment(HeadRaise.Marker));
                         inSlug = false;
                         continue;
@@ -348,7 +348,7 @@ namespace OpenNest.CNC.CuttingStrategy
                         Parameters = shared;
                         var first = result.Codes.Count;
                         EmitCommonLinePerimeter(result, shapes[perimeterOrdinal], commonLine);
-                        if (inSlug && first < result.Codes.Count && result.Codes[first] is RapidMove)
+                        if ((inSlug || choice.RaisesArrival) && first < result.Codes.Count && result.Codes[first] is RapidMove)
                             result.Codes.Insert(first, new Comment(HeadRaise.Marker));
                         inSlug = false;
                         continue;
@@ -368,8 +368,8 @@ namespace OpenNest.CNC.CuttingStrategy
                         memoContour: choice.ContourOrdinal);
                     // A cutout's lead-out ends in its slug, which may drop or tip once cut free, so
                     // the rapid out over the cut is made head up. An overcut or no lead-out leaves
-                    // from the cut itself and stays head down.
-                    if (inSlug && arrival < result.Codes.Count && result.Codes[arrival] is RapidMove or SubProgramCall)
+                    // from the cut itself and stays head down. A heat-aware jump is made head up too.
+                    if ((inSlug || choice.RaisesArrival) && arrival < result.Codes.Count && result.Codes[arrival] is RapidMove or SubProgramCall)
                         result.Codes.Insert(arrival, new Comment(HeadRaise.Marker));
                     inSlug = leftInSlug;
                 }

@@ -170,6 +170,11 @@ internal static class RaisedRapids
         {
             var parts = rapid.Select(f => f.OtherPartNumber).OfType<int>().Distinct().Order().ToArray();
             var other = parts.Length == 1 ? snapshot.Placements[parts[0] - 1] : null;
+            // A heat-aware hole order's jump passes over the part's own holes.
+            if (other != null && other.SourceOrdinal == source.SourceOrdinal)
+                return new CuttingPlanFinding(source.SourceOrdinal, source.SourcePart, null, null, null,
+                    "A rapid raises the head over holes already cut to cut a cooler area of the part next.")
+                { Witness = rapid.First() };
             var over = other != null ? "a part already cut" : $"parts {string.Join(", ", parts)}, already cut,";
             return new CuttingPlanFinding(source.SourceOrdinal, source.SourcePart, other?.SourceOrdinal,
                 other?.SourcePart, null, $"A rapid raises the head over {over} to cut a cooler area of the sheet next.")

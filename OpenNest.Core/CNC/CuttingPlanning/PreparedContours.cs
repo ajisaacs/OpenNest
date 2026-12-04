@@ -23,6 +23,14 @@ public sealed record ContourChoice(int ContourOrdinal, int EntityOrdinal, Vector
     /// pierced has no lead-out. Null for every other choice.
     /// </summary>
     public Vector? Pierce { get; internal init; }
+
+    /// <summary>
+    /// Whether the rapid onto this contour is made head up (<see cref="HeadRaise"/>): a heat-aware
+    /// hole order's jump across cutouts already cut to a cooler area of the part (see
+    /// docs/cutting-planner.md#heat-start-limit). Emission marks it; the checks then treat its
+    /// crossings as raised.
+    /// </summary>
+    public bool RaisesArrival { get; internal init; }
 }
 
 /// <summary>
@@ -1224,6 +1232,9 @@ public sealed class PreparedContours
 
     /// <summary>The bounding box of contour <paramref name="contourOrdinal"/>, local. A routing hint only.</summary>
     internal Box ContourBounds(int contourOrdinal) => GetShape(contourOrdinal).BoundingBox;
+
+    /// <summary>The length of contour <paramref name="contourOrdinal"/>, without leads. A heat estimate's input only.</summary>
+    internal double ContourLength(int contourOrdinal) => GetShape(contourOrdinal).Length;
 
     /// <summary>
     /// Whether <paramref name="point"/> lies inside the internal contour <paramref name="contourOrdinal"/>.

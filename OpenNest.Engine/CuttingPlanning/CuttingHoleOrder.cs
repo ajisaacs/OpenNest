@@ -59,4 +59,55 @@ internal static class CuttingHoleOrder
         var route = CuttingPartOrder.Plan(centers, arrival, prerequisites, token, perimeterEntry);
         return route.Select(index => holes[index]).ToArray();
     }
+
+    /// <summary>
+    /// The heat start limit's hole order (docs/cutting-planner.md#heat-start-limit): the rule
+    /// <see cref="CuttingHeatOrder"/> applies to parts, applied to the part's holes, with the plain
+    /// <paramref name="route"/> as the order it walks. Holes that form a lattice of at least
+    /// <see cref="CuttingGridOrder.MinimumParts"/> are cut as strided lines
+    /// (<see cref="CuttingGridStride.Pieces"/>), each from its nearer end; others one by one. The
+    /// estimate holds this part's holes alone, from when the tool reaches the part. A move whose
+    /// straight rapid passes over a hole already cut (its box widened by the largest hole's
+    /// half-size, since the tool leaves a hole from its edge, not its center) is a jump: that hole's
+    /// arrival is raised. The perimeter's is raised when the rapid onto it from the last hole passes
+    /// over one. A limit the estimate never reaches keeps <paramref name="route"/> with no jumps.
+    /// </summary>
+    internal static (int[] Route, IReadOnlySet<int> Jumps, bool RaisePerimeter) PlanHeat(PreparedContours prepared,
+        int[] route, IReadOnlyList<Vector> centersByOrdinal, Vector arrival, Vector perimeterEntry, CuttingHeat heat,
+        CancellationToken token)
+    {
+        var none = (route, (IReadOnlySet<int>)new HashSet<int>(), false);
+        if (heat == null || route.Length < 2)
+            return none;
+        var count = prepared.PerimeterOrdinal;
+        var bounds = Enumerable.Range(0, count).Select(prepared.ContourBounds).ToArray();
+        var margin = route.Max(hole => System.Math.Max(bounds[hole].Width, bounds[hole].Length)) / 2;
+        var items = new CuttingHeatItem[count];
+        foreach (var hole in route)
+        {
+            var box = bounds[hole];
+            items[hole] = new(centersByOrdinal[hole], centersByOrdinal[hole],
+                new Box(box.X - margin, box.Y - margin, box.Width + 2 * margin, box.Length + 2 * margin),
+                prepared.ContourLength(hole), 1);
+        }
+        int[] order;
+        int[] jumps;
+        var lines = route.Length >= CuttingGridOrder.MinimumParts
+            ? CuttingGridOrder.Lines(route.Select(hole => bounds[hole]).ToArray(), arrival, token) : null;
+        if (lines != null)
+        {
+            var stride = CuttingGridStride.Current;
+            var pieces = (stride.IsPlain ? lines : CuttingGridStride.Pieces(lines, stride))
+                .Select(line => line.Select(index => route[index]).ToArray()).ToArray();
+            (order, jumps, _) = CuttingHeatOrder.PlanPieces(pieces, arrival, items, null, heat, token, !stride.IsPlain);
+        }
+        else
+            (order, jumps, _) = CuttingHeatOrder.Plan(route, arrival, items, null, heat, token);
+        if (ReferenceEquals(order, route) || order.SequenceEqual(route) && jumps.Length == 0)
+            return none;
+        var last = order[^1];
+        var raisePerimeter = order.Any(hole => hole != last
+            && CuttingHeatOrder.SegmentHitsBox(items[last].Exit, perimeterEntry, items[hole].Extent));
+        return (order, jumps.ToHashSet(), raisePerimeter);
+    }
 }

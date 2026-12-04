@@ -628,7 +628,8 @@ public static class CuttingPlanService
             var (strict, fixedFindings, raised, tabLeadOuts) = checker.Check(execution, position,
                 source.SourceOrdinal + 1, source.IsCutOff, isFixed, token, snapshot.WarnsTabLeadOuts(source));
             // A rapid the heat-aware order raised to jump to this part is designed, not a last resort.
-            if (!safestRoute && snapshot.HeatJumps.Contains(source.SourceOrdinal))
+            if (!safestRoute && (snapshot.HeatJumps.Contains(source.SourceOrdinal)
+                || proposal.ContourChoices?.Any(choice => choice.RaisesArrival) == true))
             {
                 raises.AddRange(RaisedRapids.HeatNotes(snapshot, source, raised));
                 heatRaises += RaisedRapids.Count(raised);
