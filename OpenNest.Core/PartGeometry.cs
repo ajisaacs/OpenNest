@@ -14,7 +14,7 @@ namespace OpenNest
         /// blocks. A perimeter tab leaves the same open chain, so the contour is closed
         /// across it (<see cref="NestingMaterial.ClosedAcrossTab"/>).
         /// </summary>
-        private static List<Entity> MaterialEntities(CNC.Program program) =>
+        internal static List<Entity> MaterialEntities(CNC.Program program) =>
             ConvertProgram.ToGeometry(program)
                 .Where(e => e.Layer != SpecialLayers.Leadin && e.Layer != SpecialLayers.Leadout)
                 .ForNesting()

@@ -853,10 +853,9 @@ namespace OpenNest.Engine.Fill
                     return existing;
 
                 var prepared = new RingSet();
-                var entities = ConvertProgram
-                    .ToGeometry(program)
-                    .ForNesting()
-                    .ToList();
+                // Without leads: a planned program's lead-in spur leaves the contour open,
+                // and the slide kernel then blocks every contact, freezing the part.
+                var entities = PartGeometry.MaterialEntities(program);
 
                 if (entities.Count > 0)
                 {

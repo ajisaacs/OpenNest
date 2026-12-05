@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.Clamps;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Tests.Jobs;
 using OpenNest.Geometry;
@@ -75,6 +76,52 @@ public class ExpanderTests
                     plate.Parts[i].Intersects(plate.Parts[j], out _),
                     $"{plate.Parts[i].BaseDrawing.Name} overlaps {plate.Parts[j].BaseDrawing.Name}"
                 );
+    }
+
+    /// <summary>
+    /// A 4 x 4 square as Plan Cutting leaves it: entered by a lead-in spur from outside and
+    /// left by a lead-out, plus a lone lead-in line of a feature cut elsewhere. Read as
+    /// material, the spurs leave the perimeter open and the lone lead becomes a zero-width
+    /// cutout.
+    /// </summary>
+    private static Program PlannedSquare()
+    {
+        var program = new Program();
+        program.MoveTo(-0.13, 1);
+        program.LineTo(0, 1);
+        ((LinearMove)program.Codes[^1]).Layer = LayerType.Leadin;
+        program.LineTo(0, 0);
+        program.LineTo(4, 0);
+        program.LineTo(4, 4);
+        program.LineTo(0, 4);
+        program.LineTo(0, 1);
+        program.LineTo(-0.09, 1.05);
+        ((LinearMove)program.Codes[^1]).Layer = LayerType.Leadout;
+        program.MoveTo(0.01, 2);
+        program.LineTo(0.01, 2.15);
+        ((LinearMove)program.Codes[^1]).Layer = LayerType.Leadin;
+        return program;
+    }
+
+    // A lead is cut into scrap, not material; read as material it held planned parts short
+    // of the gap they open to unplanned, or froze them outright.
+    [Fact]
+    public void Expand_PlannedPartsWithLeads_StillSpreadApart()
+    {
+        var plate = MakePlate(24, 24);
+        var a = new Part(new Drawing("planned-a", Rectangle(4, 4)), new Vector(6, 10));
+        var b = new Part(new Drawing("planned-b", Rectangle(4, 4)), new Vector(10.25, 10));
+        Assert.True(a.RestoreLeadInProgram(PlannedSquare(), locked: false));
+        Assert.True(b.RestoreLeadInProgram(PlannedSquare(), locked: false));
+        plate.Parts.Add(a);
+        plate.Parts.Add(b);
+
+        var result = Expander.Expand(new List<Part> { a, b }, plate);
+
+        // Unplanned squares open to a gap of 8; planned ones must reach it too.
+        Assert.True(result.AchievedSpacing > 7.9, $"achieved {result.AchievedSpacing}");
+        Assert.True(b.Location.X - a.Location.X - 4 > 7.9, $"gap {b.Location.X - a.Location.X - 4}");
+        AssertNoOverlaps(plate);
     }
 
     [Fact]
