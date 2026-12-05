@@ -57,5 +57,5 @@ and connect each PC to it with **File > Storage Mode**.
 
 The tutorials use four simple parts: a gusset, an L bracket, a mounting plate and a
 round flange. The DXF files are in the `samples` folder of the
-[opennest-help repository](https://github.com/ajisaacs/opennest-help/tree/main/samples).
+[OpenNest repository](https://github.com/ajisaacs/OpenNest/tree/master/help/samples).
 Download them if you want your screens to match the pictures.

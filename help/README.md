@@ -2,7 +2,8 @@
 
 User guides for [OpenNest](https://github.com/ajisaacs/OpenNest), written in Markdown
 and built with MkDocs Material into plain HTML. OpenNest ships the built site in its
-`Help` folder and shows it in a WebView2 window (Help menu).
+`Help` folder and shows it in a WebView2 window (Help menu). Commands below run from this
+`help/` folder.
 
 ## Layout
 
@@ -23,11 +24,12 @@ and built with MkDocs Material into plain HTML. OpenNest ships the built site in
 pip install -r requirements.txt
 python tools/build.py           # site/ (strict: broken links fail the build)
 python tools/build.py --serve   # live preview at http://127.0.0.1:8000
-python tools/build.py --zip     # dist/opennest-help.zip, as packaged with the app
+python tools/build.py --zip     # also dist/opennest-help.zip
 ```
 
-To see local pages inside OpenNest, set `OPENNEST_HELP_DIR` to this repo's `site`
-folder before starting the app.
+A Windows `dotnet build` of the app builds this site when its pages, shots or markup
+change and copies it to the app's `Help` folder; to preview pages in an app built
+elsewhere, set `OPENNEST_HELP_DIR` to this folder's `site`.
 
 ## Screenshots
 
@@ -55,9 +57,9 @@ numbers and notes show in nearly every column. Use a throwaway server on this PC
 with made-up parts, customers and sets (`tools/seed/catalog.py`). Saved-by and made-by
 are "AJ"; don't invent people.
 
-Needs the .NET 8 SDK, an OpenNest source checkout and `pip install ezdxf`.
+Needs the .NET 8 SDK and `pip install ezdxf`.
 
-1. `tools/seed-server.ps1 -OpenNest <OpenNest checkout>` builds OpenNest.Server, runs it
+1. `tools/seed-server.ps1` builds this checkout's OpenNest.Server, runs it
    at `http://127.0.0.1:8095` with its own database in `.seed/` (ignored), and adds 24
    library drawings, 6 sets and the material list. `-Reset` starts it empty again.
 2. `tools/launch-app.ps1 -Exe <OpenNest.exe> -ServerUrl http://127.0.0.1:8095` starts the
@@ -78,22 +80,6 @@ Needs the .NET 8 SDK, an OpenNest source checkout and `pip install ezdxf`.
 
 ## Releases
 
-Push a `vX.Y.Z` tag. The workflow builds the site and attaches `opennest-help.zip` and
-its SHA-256 to a GitHub Release. OpenNest pins one release (tag and hash) in its
-`scripts/help.json`, and its packaging scripts refuse a zip that doesn't match.
-
-### Version numbers
-
-Tags are `vMAJOR.MINOR.PATCH`, counted from the last tag on `main`:
-
-| Bump | When the release |
-| --- | --- |
-| MINOR | adds a page, a section a topic ID points at, or a new `topics.json` ID |
-| PATCH | only fixes, rewords or recaptures existing pages |
-| MAJOR | stays 0 until the help covers the whole app; never for a removed ID (IDs are never removed) |
-
-Tag only from `main`, after the OpenNest changes the pages describe are on OpenNest's
-`master`, so the shipped help never describes unreleased behavior. In the same sitting,
-wait for the release, then update `tag` and `sha256` in OpenNest's `scripts/help.json`
-(the release attaches `opennest-help.zip.sha256`) and commit that to OpenNest `master`.
-Several help commits can share one release; there is no fixed schedule.
+Help has no releases of its own: the app's packaging scripts build this folder and ship
+it with the app (`build-info.json` records the help commit). Commit page changes with the
+app change they describe, so the shipped help never describes unreleased behavior.

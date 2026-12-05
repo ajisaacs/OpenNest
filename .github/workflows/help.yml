@@ -1,0 +1,28 @@
+name: Help
+
+# Builds the user guides in help/ (strict: broken links and unmapped topics fail).
+# Packaging builds them again on Windows; this catches a broken page before then.
+on:
+  pull_request:
+    paths: ['help/**', '.github/workflows/help.yml']
+  push:
+    branches: [master]
+    paths: ['help/**', '.github/workflows/help.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Screenshot markup falls back to DejaVu Sans when Segoe UI is unavailable.
+      - run: sudo apt-get install -y fonts-dejavu-core
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r help/requirements.txt
+          .venv/bin/python help/tools/build.py

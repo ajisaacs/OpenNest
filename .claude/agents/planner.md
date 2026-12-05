@@ -35,7 +35,7 @@ Return, concisely:
    never fills, UI, posts or file formats; only the maintainer has it, so when
    `OPENNEST_PROBLEM_NESTS_SERVER` is unset mark it a maintainer run before
    merge); whether a nesting engine benchmark
-   applies; whether user help in `ajisaacs/opennest-help` needs updating.
+   applies; whether user help in `help/` needs updating.
 6. **Open questions**: decisions that are genuinely the user's.
 
 Cite code as `path:line`. Keep the plan to what was asked: no speculative

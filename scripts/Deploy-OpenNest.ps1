@@ -23,7 +23,7 @@ Param(
     [string]$FeedUser = "aj",
     [Parameter(Mandatory)]
     [string]$RemoteDataDir,
-    # A built opennest-help site/ folder to package instead of the release pinned in help.json.
+    # A built help site/ folder to package instead of building help/.
     [string]$HelpDirectory
 )
 

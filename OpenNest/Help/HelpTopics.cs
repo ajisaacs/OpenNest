@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace OpenNest.Help
 {
     /// <summary>
-    /// Opens the bundled help (built from the ajisaacs/opennest-help repository) at a topic.
+    /// Opens the bundled help (built from the repository's help/ folder) at a topic.
     /// Topic IDs are a stable contract: the help's <c>topics.json</c> maps each ID to a page,
     /// so pages can move without app changes. Never rename an ID the app uses.
     /// </summary>
@@ -22,7 +22,7 @@ namespace OpenNest.Help
         public const string SheetCutOff = "sheet-cutoff";
         public const string TrimExtendCutOff = "trim-extend-cutoff";
 
-        /// <summary>Overrides the help folder, e.g. a local opennest-help <c>site/</c> build.</summary>
+        /// <summary>Overrides the help folder, e.g. a <c>help/site</c> build.</summary>
         public const string DirectoryVariable = "OPENNEST_HELP_DIR";
 
         public static string Directory

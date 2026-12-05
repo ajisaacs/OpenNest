@@ -61,28 +61,38 @@
     </None>
   </ItemGroup>
 
-  <!-- Dev builds get the help release pinned in scripts/help.json, downloaded once into obj/
-       and refreshed when the pin changes. Packaging scripts install help themselves; CI and
-       offline builds skip it (/p:InstallHelp=false), and a failed download only warns. -->
+  <!-- Dev builds build the user guides in ../help (python help/tools/build.py) when their
+       sources change and copy the site to the output's Help folder. Packaging scripts build
+       help themselves; CI and offline builds skip it (/p:InstallHelp=false), and a failed
+       help build only warns. -->
   <PropertyGroup>
     <InstallHelp Condition="'$(InstallHelp)' == '' and '$(CI)' == 'true'">false</InstallHelp>
-    <HelpPin>$(MSBuildProjectDirectory)\..\scripts\help.json</HelpPin>
-    <HelpCacheDir>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)help\</HelpCacheDir>
-    <HelpCacheStamp>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)help.stamp</HelpCacheStamp>
+    <HelpRoot>$(MSBuildProjectDirectory)\..\help\</HelpRoot>
+    <HelpSiteDir>$(HelpRoot)site\</HelpSiteDir>
+    <HelpBuildStamp>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)help.stamp</HelpBuildStamp>
   </PropertyGroup>
 
-  <Target Name="DownloadPinnedHelp" Condition="'$(InstallHelp)' != 'false' and '$(OS)' == 'Windows_NT'"
-          Inputs="$(HelpPin)" Outputs="$(HelpCacheStamp)">
-    <RemoveDir Directories="$(HelpCacheDir)" />
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\scripts\Install-Help.ps1&quot; -Destination &quot;$(HelpCacheDir.TrimEnd('\'))&quot;"
-          ContinueOnError="true" />
-    <Touch Files="$(HelpCacheStamp)" AlwaysCreate="true" Condition="Exists('$(HelpCacheDir)index.html')" />
+  <Target Name="BuildHelp" Condition="'$(InstallHelp)' != 'false' and '$(OS)' == 'Windows_NT' and Exists('$(HelpRoot)mkdocs.yml')"
+          Inputs="@(HelpSource)" Outputs="$(HelpBuildStamp)" DependsOnTargets="CollectHelpSources">
+    <Exec Command="python &quot;$(HelpRoot)tools\build.py&quot;" WorkingDirectory="$(HelpRoot)" ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="HelpBuildExitCode" />
+    </Exec>
+    <Warning Condition="'$(HelpBuildExitCode)' != '0'"
+             Text="Help was not built; run pip install -r help/requirements.txt, or build with -p:InstallHelp=false." />
+    <Touch Files="$(HelpBuildStamp)" AlwaysCreate="true" Condition="'$(HelpBuildExitCode)' == '0'" />
   </Target>
 
-  <Target Name="CopyPinnedHelp" AfterTargets="Build" DependsOnTargets="DownloadPinnedHelp"
+  <Target Name="CollectHelpSources">
+    <ItemGroup>
+      <HelpSource Include="$(HelpRoot)mkdocs.yml;$(HelpRoot)docs\**\*;$(HelpRoot)shots\**\*;$(HelpRoot)tools\build.py;$(HelpRoot)tools\render_shots.py"
+                  Exclude="$(HelpRoot)docs\images\**\*" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyHelp" AfterTargets="Build" DependsOnTargets="BuildHelp"
           Condition="'$(InstallHelp)' != 'false' and '$(OS)' == 'Windows_NT'">
     <ItemGroup>
-      <HelpFile Include="$(HelpCacheDir)**\*" />
+      <HelpFile Include="$(HelpSiteDir)**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(HelpFile)" DestinationFolder="$(OutDir)Help\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>

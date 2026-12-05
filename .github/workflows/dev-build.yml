@@ -55,6 +55,8 @@ jobs:
           $version = "$($latest.Major).$($latest.Minor + 1).0-dev.$count"
           Write-Host "Development version $version (after v$latest)"
           "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Install help build tools
+        run: python -m pip install -r help/requirements.txt
       - name: Publish and verify Windows package
         run: ./scripts/Publish-Windows.ps1 -Version ${{ steps.version.outputs.version }}
       - name: Upload development build

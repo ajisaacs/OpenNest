@@ -5,7 +5,7 @@ param(
     [ValidatePattern('^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-dev\.(0|[1-9]\d*))?$')]
     [string] $Version,
     [string] $OutputDirectory = 'artifacts',
-    # A built opennest-help site/ folder to package instead of the release pinned in help.json.
+    # A built help site/ folder to package instead of building help/.
     [string] $HelpDirectory
 )
 
@@ -42,7 +42,7 @@ try {
         if ($name -eq 'GravographIS') { Copy-Item "$staging/System.IO.Ports.dll" $package }
     }
 
-    # Help ships as the opennest-help release pinned in help.json, verified against its hash.
+    # Help ships as the user guides built from help/.
     $helpVersion = & (Join-Path $PSScriptRoot 'Install-Help.ps1') -Destination (Join-Path $package 'Help') -HelpDirectory $HelpDirectory
 
     New-Item -ItemType Directory -Path (Join-Path $package 'Schemes') -Force | Out-Null

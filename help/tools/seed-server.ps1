@@ -6,7 +6,7 @@ screenshots of the Database-mode screens.
 .DESCRIPTION
 Never capture those screens against a real or shared test server: they show customer
 names, job numbers and notes in nearly every column. This script builds OpenNest.Server
-from an OpenNest source checkout, runs it on 127.0.0.1 with its own empty database in
+from this OpenNest checkout, runs it on 127.0.0.1 with its own empty database in
 .seed\ (ignored by git), then adds the library drawings, drawing sets and material list
 from tools\seed\catalog.py. Start the app against it with
 tools\launch-app.ps1 -ServerUrl http://127.0.0.1:<Port>, make the releases in README.md,
@@ -15,7 +15,7 @@ then run tools\seed\copy_nests.py for the example saved nests.
 Needs the .NET 8 SDK and Python with ezdxf (pip install ezdxf).
 
 .EXAMPLE
-./tools/seed-server.ps1 -OpenNest C:\src\OpenNest
+./tools/seed-server.ps1
 .EXAMPLE
 ./tools/seed-server.ps1 -Stop
 #>
@@ -43,7 +43,7 @@ function Stop-SeedServer {
 }
 
 if ($Stop) { Stop-SeedServer; return }
-if (-not $OpenNest) { throw 'Pass -OpenNest <path to the OpenNest source checkout>.' }
+if (-not $OpenNest) { $OpenNest = Split-Path $root -Parent }
 $OpenNest = (Resolve-Path $OpenNest).Path
 
 Stop-SeedServer

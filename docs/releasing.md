@@ -23,9 +23,8 @@ pulls from GitHub every hour; it refuses pushes.
 4. Download the `OpenNest-X.Y.Z-win-x64` artifact and verify its `.sha256`.
    It contains `OpenNest.vX.Y.Z.win-x64.zip`, with the .NET runtime, native
    dependencies, shipped configurations, all three post-processors, license,
-   the `Help` folder from the opennest-help release pinned in `scripts/help.json`
-   (see [desktop help](desktop-help.md)), and `build-info.json` identifying the exact
-   source commit and help version. The nesting engines
+   the `Help` folder built from `help/` (see [desktop help](desktop-help.md)), and
+   `build-info.json` identifying the exact source commit and help commit. The nesting engines
    are built into `OpenNest.Engine.dll`; no external engine repository or plug-in
    DLL is packaged. Its `velopack/` folder holds the self-updating packages built
    from the same folder; see [desktop auto-update](auto-update.md#release-packages). `scripts/ReleaseSmoke` loads the packaged engine assembly and
