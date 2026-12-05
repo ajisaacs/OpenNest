@@ -3,8 +3,7 @@
 A Windows desktop application for CNC nesting — imports DXF, DWG and SVG drawings, arranges parts on material plates, and exports layouts as DXF, SVG or G-code for cutting.
 
 <p>
-  <a href="screenshots/screenshot-plate-view.png"><img src="screenshots/screenshot-plate-view.png" width="420" alt="OpenNest - 137 parts nested on a 60x120 plate"></a>
-  <a href="screenshots/screenshot-cut-simulator.png"><img src="screenshots/screenshot-cut-simulator.png" width="420" alt="OpenNest - cut simulator replaying the plate in cut order"></a>
+  <a href="screenshots/screenshot-plate-view.png"><img src="screenshots/screenshot-plate-view.png" width="860" alt="OpenNest - seven drawings nested on a 60x120 plate with a ready cutting plan"></a>
 </p>
 
 ## Features
@@ -14,6 +13,8 @@ A Windows desktop application for CNC nesting — imports DXF, DWG and SVG drawi
 - **Plate operations** — manual sheet cut-offs, [plate- or nest-wide automatic scrap cutoffs](docs/automatic-scrap-cutoffs.md) that cut the skeleton into strips sized for your scrap hopper while keeping a reusable tail, oversized-part splitting (straight, weld-gap tabs, spike-groove), interactive editing, and spacing-aware pushes that can slide along or away from touching parts.
 - **Visual overlap check** — highlight shared material on the active plate, rechecked automatically after edits, including containment and cutouts, with area shading, pair markers, and hover details through View > Overlap Check. [Usage and limitations](docs/geometry/visual-overlap-check.md).
 - **Cut simulator** — Plate > Simulate Cutting replays the active plate in cut order: the torch traces each cut, rapid and pierce at adjustable feed, rapid and pierce settings, with play/pause, scrubbing, a click on the plate to jump to when the torch passes there, 1×–250× speed and previous/next part (Page Up/Down) and cutout (Ctrl+Left/Right) jumps. Parts the torch has not reached stay grayed. A heat map (Heat: Now or Peak so far) estimates how heat builds up in the sheet as the torch cuts, cooled by air and the support slats or grid, with the temperature rise under the cursor; the heat input is set on the Settings tab. It is uncalibrated, so use it to compare cut orders of one plate, not as real temperatures ([heat model](docs/plate-heat-map.md)). It and Calculate Cut Time use separate outside and hole feeds, skip etch-only contours like the CI Fiber post, and apply the chosen machine's acceleration and corner limits from Machine Configuration (placeholder values until you enter the controller's). [Timing model](docs/cut-time-estimates.md).
+  <br><a href="screenshots/screenshot-heat-map-now.png"><img src="screenshots/screenshot-heat-map-now.png" width="280" alt="Cut simulator heat map showing the temperature rise at the current moment"></a>
+  <a href="screenshots/screenshot-heat-map-peak.png"><img src="screenshots/screenshot-heat-map-peak.png" width="280" alt="Cut simulator heat map showing the peak temperature rise reached so far"></a>
 - **CNC output** — configurable lead-ins/outs and tabs, [support-bed checks that tab only the parts the grid or slats can't hold level](docs/support-tabs.md), contour editing, etched part-number labels with grain-based bend group letters so parts needing the same press brake angle correction can be formed together ([label box](docs/label-box.md)), user-defined G-code variables (`$name` → `#200+` machine variables), plugin post-processors (Cincinnati CL-707/800/900/940/CLX included). [Pre-post verification](docs/post-verification.md) checks overlaps, missing lead-ins, and rapid crossings, with explicit risk acknowledgment required to bypass warnings.
 
 ## Requirements
