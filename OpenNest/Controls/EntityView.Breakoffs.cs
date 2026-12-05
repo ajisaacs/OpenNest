@@ -97,7 +97,7 @@ namespace OpenNest.Controls
             if (draggedTab is { } tab)
                 RaiseTabDragged(tab, e.Location, finished: false);
             else if (draggedCutoutTab is { } cutoutTab)
-                RaiseCutoutTabDragged(cutoutTab, e.Location, finished: false);
+                draggedCutoutTab = RaiseCutoutTabDragged(cutoutTab, e.Location, finished: false);
             else if (draggedDimension is { } dimension)
                 RaiseDimensionDragged(dimension, e.Location);
             else if (draggedLabelBoxPart != null)

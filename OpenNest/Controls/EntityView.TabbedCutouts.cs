@@ -10,19 +10,20 @@ namespace OpenNest.Controls
 {
     public sealed class CutoutTabDragEventArgs : EventArgs
     {
-        public CutoutTabDragEventArgs(int cutout, int tab, double center, bool finished)
+        public CutoutTabDragEventArgs(int cutout, List<double> tabCenters, bool finished)
         {
             Cutout = cutout;
-            Tab = tab;
-            Center = center;
+            TabCenters = tabCenters;
             Finished = finished;
         }
 
         public int Cutout { get; }
-        public int Tab { get; }
 
-        /// <summary>The new tab center as a distance along the hole's contour, already clamped.</summary>
-        public double Center { get; }
+        /// <summary>
+        /// The cutout's tab centers with the dragged tab moved: distances along the hole's
+        /// contour, already clamped and ascending.
+        /// </summary>
+        public List<double> TabCenters { get; }
 
         public bool Finished { get; }
     }
@@ -56,13 +57,16 @@ namespace OpenNest.Controls
         private bool HandleTabbedCutoutClick(MouseEventArgs e) =>
             HandlePickClick(e, IsPickingTabbedCutout, entity => entity is Line or Arc or Circle, TabbedCutoutPicked);
 
-        private void RaiseCutoutTabDragged((int Cutout, int Tab) tab, Point location, bool finished)
+        // Returns the dragged tab's index, which changes when it crosses the contour's start.
+        private (int Cutout, int Tab) RaiseCutoutTabDragged((int Cutout, int Tab) tab, Point location, bool finished)
         {
             var layout = TabbedCutoutLayouts.ElementAtOrDefault(tab.Cutout);
             if (layout is not { IsValid: true } || tab.Tab >= layout.TabCenters.Count)
-                return;
+                return tab;
             var center = layout.ClampTabCenter(tab.Tab, layout.DistanceOf(PointControlToWorld(location)));
-            CutoutTabDragged?.Invoke(this, new CutoutTabDragEventArgs(tab.Cutout, tab.Tab, center, finished));
+            var (centers, index) = layout.MoveTab(tab.Tab, center);
+            CutoutTabDragged?.Invoke(this, new CutoutTabDragEventArgs(tab.Cutout, centers, finished));
+            return (tab.Cutout, index);
         }
 
         private (int, int)? HitTestCutoutTab(Point location) =>

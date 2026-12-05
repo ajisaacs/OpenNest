@@ -1024,10 +1024,10 @@ namespace OpenNest.Forms
         private void OnCutoutTabDragged(object sender, CutoutTabDragEventArgs e)
         {
             var item = CurrentItem;
-            if (item == null || e.Cutout >= item.TabbedCutouts.Count
-                || !TryMoveTab(item.TabbedCutouts[e.Cutout].TabCenters, e.Tab, e.Center))
+            if (item == null || e.Cutout >= item.TabbedCutouts.Count)
                 return;
 
+            item.TabbedCutouts[e.Cutout].TabCenters = e.TabCenters;
             entityView1.SelectedTabbedCutoutIndex = e.Cutout;
             TabbedCutoutsChanged(item);
         }

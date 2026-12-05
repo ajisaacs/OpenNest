@@ -64,6 +64,31 @@ public class CadConverterTabbedCutoutTests
     });
 
     [Fact]
+    public void DraggingATabPastTheContoursStart_KeepsHoldOfThatTab() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new TabbedCutoutTestForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var view = Field<EntityView>(form, "entityView1");
+        var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+        Invoke(form, "OnAddTabbedCutoutClicked", null, EventArgs.Empty);
+        Mouse(view, "OnMouseClick", view.PointWorldToControl(new Vector(7, 5)));
+        var cutout = Assert.Single(item.TabbedCutouts);
+
+        // From the bottom edge, back around the start corner (3, 3) and on up the left edge.
+        Mouse(view, "OnMouseDown", view.PointWorldToControl(new Vector(5, 3)));
+        Mouse(view, "OnMouseMove", view.PointWorldToControl(new Vector(3, 4)));
+        Assert.Equal(10, cutout.TabCenters[0], 6);
+        Assert.InRange(cutout.TabCenters[1], 14.9, 15.1);
+        Mouse(view, "OnMouseMove", view.PointWorldToControl(new Vector(3, 5)));
+        Mouse(view, "OnMouseUp", view.PointWorldToControl(new Vector(3, 5)));
+
+        Assert.Equal(10, cutout.TabCenters[0], 6);
+        Assert.InRange(cutout.TabCenters[1], 13.9, 14.1);
+        form.Close();
+    });
+
+    [Fact]
     public void PickingTheOutline_ExplainsAndAddsNothing() => ArchUnitsTests.RunSta(() =>
     {
         using var form = new TabbedCutoutTestForm();

@@ -65,8 +65,8 @@ namespace OpenNest.TabbedCutouts
 
         /// <summary>
         /// <paramref name="center"/> for tab <paramref name="index"/> limited so the tab keeps a
-        /// gap from its neighbors around the contour and does not pass the contour's start
-        /// (which would reorder the tabs).
+        /// gap from its neighbors around the contour. The contour's start is not a limit, so the
+        /// result may reorder the tabs; apply it with <see cref="MoveTab"/>.
         /// </summary>
         public double ClampTabCenter(int index, double center)
         {
@@ -74,11 +74,30 @@ namespace OpenNest.TabbedCutouts
             if (count == 1)
                 return Wrap(center);
             var spacing = TabWidth + MinGap;
-            var min = index == 0 ? System.Math.Max(0, TabCenters[^1] - Length + spacing) : TabCenters[index - 1] + spacing;
-            var max = index == count - 1
-                ? System.Math.Min(Length - Tolerance, TabCenters[0] + Length - spacing)
-                : TabCenters[index + 1] - spacing;
-            return max < min ? TabCenters[index] : System.Math.Clamp(center, min, max);
+            var previous = TabCenters[(index + count - 1) % count];
+            var next = TabCenters[(index + 1) % count];
+            // Two tabs share one neighbor, which leaves the whole way around it.
+            var room = (count == 2 ? Length : Wrap(next - previous)) - 2 * spacing;
+            if (room < 0)
+                return TabCenters[index];
+            var min = previous + spacing;
+            var along = Wrap(center - min);
+            if (along > room)
+                along = along - room < Length - along ? room : 0;
+            return Wrap(min + along);
+        }
+
+        /// <summary>
+        /// The tab centers, ascending, with tab <paramref name="index"/> moved to
+        /// <paramref name="center"/>, and that tab's index among them.
+        /// </summary>
+        public (List<double> Centers, int Index) MoveTab(int index, double center)
+        {
+            var centers = TabCenters.Where((_, i) => i != index).ToList();
+            var moved = Wrap(center);
+            var at = centers.Count(c => c < moved);
+            centers.Insert(at, moved);
+            return (centers, at);
         }
 
         internal double Wrap(double distance)
@@ -91,7 +110,5 @@ namespace OpenNest.TabbedCutouts
 
         // Wider than the builder's overlap tolerance, so a clamped drag always resolves.
         internal double MinGap => System.Math.Max(TabWidth / 2, 2 * TabbedCutoutBuilder.JoinTolerance);
-
-        private const double Tolerance = 1e-9;
     }
 }

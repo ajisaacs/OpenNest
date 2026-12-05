@@ -148,10 +148,55 @@ public class TabbedCutoutBuilderTests
         var layout = TabbedCutoutBuilder.Layout(entities, On(square));
         var spacing = W + layout.MinGap;
 
-        Assert.Equal(10 - spacing, layout.ClampTabCenter(0, 13), 9);
-        Assert.Equal(2 + spacing, layout.ClampTabCenter(1, 1), 9);
-        Assert.Equal(0, layout.ClampTabCenter(0, -1), 9);
+        // Tabs at 2 and 10: a drag stops on whichever side of the neighbor it is on.
+        Assert.Equal(10 - spacing, layout.ClampTabCenter(0, 9.99), 9);
+        Assert.Equal(10 + spacing, layout.ClampTabCenter(0, 10.01), 9);
+        Assert.Equal(2 + spacing, layout.ClampTabCenter(1, 2.01), 9);
         Assert.Equal(3, layout.ClampTabCenter(0, 3), 9);
+    }
+
+    [Fact]
+    public void ClampTabCenter_LetsATabCrossTheContoursStart()
+    {
+        var (entities, square, _) = Part();
+        var cutout = On(square);
+        cutout.TabCenters = [0.2, 8];
+        var layout = TabbedCutoutBuilder.Layout(entities, cutout);
+
+        Assert.Equal(15.8, layout.ClampTabCenter(0, -0.2), 9);
+        Assert.Equal(15.8, layout.ClampTabCenter(0, 15.8), 9);
+    }
+
+    [Fact]
+    public void ClampTabCenter_KeepsATabBetweenItsNeighborsAcrossTheStart()
+    {
+        var (entities, square, _) = Part();
+        var cutout = On(square);
+        cutout.TabCenters = [1, 6, 12];
+        var layout = TabbedCutoutBuilder.Layout(entities, cutout);
+        var spacing = W + layout.MinGap;
+
+        // The first tab's neighbors are at 12 and, past the start, 6.
+        Assert.Equal(14, layout.ClampTabCenter(0, 14), 9);
+        Assert.Equal(12 + spacing, layout.ClampTabCenter(0, 11), 9);
+        Assert.Equal(6 - spacing, layout.ClampTabCenter(0, 7), 9);
+        // The last tab's neighbors are at 6 and, past the start, 1.
+        Assert.Equal(0.5, layout.ClampTabCenter(2, 0.5), 9);
+        Assert.Equal(1 - spacing, layout.ClampTabCenter(2, 2), 9);
+    }
+
+    [Fact]
+    public void MoveTab_KeepsCentersAscendingAndSaysWhereTheTabWent()
+    {
+        var (entities, square, _) = Part();
+        var cutout = On(square);
+        cutout.TabCenters = [0.2, 8];
+        var layout = TabbedCutoutBuilder.Layout(entities, cutout);
+
+        var (centers, index) = layout.MoveTab(0, 15.8);
+
+        Assert.Equal([8, 15.8], centers);
+        Assert.Equal(1, index);
     }
 
     [Fact]
