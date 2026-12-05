@@ -35,6 +35,9 @@ internal sealed class Orientation
     public required double MaxX { get; init; }
     public required double MaxY { get; init; }
 
+    /// <summary>How far the bounds are grown past the outline's own on every side.</summary>
+    public double Padding { get; init; }
+
     public double Width => MaxX - MinX;
     public double Height => MaxY - MinY;
 }
@@ -189,6 +192,7 @@ internal static class PartCatalog
             Rotation = angle,
             Outline = outline,
             Tolerance = tolerance,
+            Padding = padding,
             MinX = bounds.left - padding,
             MinY = bounds.top - padding, // Clipper RectD: top is the minimum Y.
             MaxX = bounds.right + padding,

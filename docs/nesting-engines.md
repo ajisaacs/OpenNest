@@ -408,6 +408,15 @@ scatters the smallest parts into the gaps between groups.
   second, and may spend 25,000 work whatever the budget: building the patterns is charged to
   the same meter and can spend the whole budget, which used to leave the last types in the order
   no trial at all.
+- That one pass stops at the first sheet no single exchange improves, which is often a band or
+  two from a shorter one: a narrower band pays only once another band leaves room for the copies
+  it holds back. So the search goes on from the bands the trials chose, taking the best single
+  change round after round: one band exchanged for another of its type, or two bands trading
+  places. When neither improves the sheet it tries every two bands exchanged at once, and ends
+  when that fails too or after 1,000,000 work. A change is packed only when its bands alone,
+  credited every part, would beat the best sheet so far (the gap fill can only add to them), which
+  leaves about a fifth of the changes to pack; once a sheet holds every part, a change whose bands
+  run past the sheet's end is dropped the same way.
 - Strips: each strip holds the largest remaining part, as its band (full or narrower) or as a
   column one to three copies wide that the part fills first, and every other part fills the
   strip's gaps, the largest piece at its leftmost, lowest point first, looking back one part
@@ -419,7 +428,10 @@ scatters the smallest parts into the gaps between groups.
 - Patterns grow in whole rows or columns, so each type's band is found by asking for the pattern
   just short of the last one's length, at most six times, then halving three times toward the
   area bound; types search in parallel, each on its own patterns, so the result does not depend
-  on the order. Before each strip, the searches the beam's partial sheets will need run ahead in
+  on the order. Short of the length the parts' outlines take, that is: a part with arcs has bounds
+  grown by its flattening tolerance, so just short of its bounds Fill returned the same pattern
+  and the steps ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never
+  reached the staggered pair, 15.1"). Lower bands step down in height the same way. Before each strip, the searches the beam's partial sheets will need run ahead in
   parallel, each filling its own copy of the drawing; a pattern built ahead charges no work and
   adds no orientation until a search in strip order asks for it, so the work meter and the layout
   are those of building each pattern in turn. Patterns are filled one Clipper grid unit (0.0001) wider than the part spacing and
@@ -439,11 +451,14 @@ scatters the smallest parts into the gaps between groups.
 
 Neither way wins every sheet. On the README sample parts (18 L brackets, 14 base plates, 18 clamp
 jaws, 12 flanges, 24 gussets, 14 hex covers, 30 links on 60 x 120) bands end the layout at 103.5
-(104.0 with the desktop's edge spacing and a bottom clamp rail) rather than 107.7 (108.6); with
+(103.8 with the desktop's edge spacing and a bottom clamp rail) rather than 107.7 (108.6); with
 about twice those quantities over two sheets, strips end the second sheet at 99.9 rather than 106.2,
 and on the help tutorial's parts at 33.6 rather than 34.9. A saved nest of the sample parts on
-that clamp-rail sheet, whose drawings start their contours elsewhere, ends at 103.1, as a hand
-layout of it does; before the gussets banded and the trials went round the types it ended at 105.8. On a production job of 20 formed legs of
+that clamp-rail sheet, whose drawings start their contours elsewhere, ends at 102.4, where a hand
+layout of it ends at 103.1; before the search went on past its one pass over the types' other
+bands it ended at 103.1 too (104.0 for the manifest's drawings), and before the gussets banded and
+the trials went round the types at 105.8. The longer search costs time: that nest solves in 43
+seconds rather than 32. On a production job of 20 formed legs of
 each of two sizes on 60 x 120 with a bottom clamp rail, the larger leg's full-height band could
 not clear the rail, so three copies went to the gaps and the layout ended at 104.7; its band a row
 lower (two rows of nine and two copies turned across the top), flush to the top, clears the rail

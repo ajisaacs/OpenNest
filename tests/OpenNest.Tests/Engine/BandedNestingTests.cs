@@ -59,8 +59,13 @@ public class BandedNestingTests
     /// Irregular ended at 106.6": the gussets had no band, building the lower bands spent the work
     /// budget before the narrower bands of the last groups in the order had their trial, and the
     /// hex covers stood in a band taller than another just as narrow, leaving no strip above them
-    /// for the links held back. It now ends at 104.0". (A saved nest of these parts, whose
-    /// drawings start their contours elsewhere, ends at 103.1", as a hand layout of it does.)
+    /// for the links held back. That brought it to 104.0", where one pass over each type's other
+    /// bands found no single exchange to improve: a narrower band pays only once another leaves
+    /// room for the copies it holds back. The search now goes on from there, exchanging one or two
+    /// bands or trading their places while the sheet improves, and the flanges reach their
+    /// staggered band (their bounds, grown by the arc tolerance, used to hand the band search the
+    /// same pattern again): it ends at 103.8". (A saved nest of these parts, whose drawings start
+    /// their contours elsewhere, ends at 102.4"; a hand layout of it ends at 103.1".)
     /// </summary>
     [Fact]
     public void MixedSamplePartsBandAboveAClampRail()
@@ -76,7 +81,7 @@ public class BandedNestingTests
         var plate = Assert.Single(NestResultMaterializer.Materialize(job, result).Nest.Plates);
         Assert.Equal(130, plate.Parts.Count);
         var right = plate.Parts.Max(p => p.BoundingBox.Right);
-        Assert.True(right < 104.5, $"Layout ends at {right:F3}");
+        Assert.True(right < 103.95, $"Layout ends at {right:F3}");
     }
 
     /// <summary>The sample parts (all of them, or those named) at their manifest quantities on one sheet.</summary>

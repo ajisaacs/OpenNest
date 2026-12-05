@@ -69,6 +69,9 @@ internal sealed class BandedFill(
     /// </summary>
     private const long TrialWork = 25_000;
 
+    /// <summary>Work the descent through band choices and orders may spend past the trials.</summary>
+    private const long DescentWork = 1_000_000;
+
     /// <summary>Partial sheets carried strip to strip.</summary>
     private const int Beam = 4;
 
@@ -139,7 +142,8 @@ internal sealed class BandedFill(
     private bool replaceable;
 
     /// <summary>
-    /// The best order of the types' first bands, then each type's other bands in turn. With
+    /// The best order of the types' first bands, then each type's other bands in turn, then the
+    /// descent from the bands that leaves (<see cref="Descend"/>). With
     /// <paramref name="replace"/>, a band that loses members to the clamps gives way to the type's
     /// first lower band of as many copies that seats whole.
     /// </summary>
@@ -147,7 +151,96 @@ internal sealed class BandedFill(
         CancellationToken token)
     {
         var (bands, best) = BestOrder(options, remaining, replace, token);
-        return HoldBack(bands, best, options, remaining, replace, token);
+        (bands, best) = HoldBack(bands, best, options, remaining, replace, token);
+        return Descend(bands, best, options, remaining, replace, token);
+    }
+
+    /// <summary>
+    /// From the bands the trials chose, the best single change, round after round, until none
+    /// improves the sheet: one band exchanged for another of its type, or two bands trading
+    /// places; and where neither helps, two bands exchanged at once. One pass over each type's
+    /// options stops at the first sheet no single exchange improves, which is often a band or two
+    /// from a shorter one: a narrower band pays only once another band leaves room for the copies
+    /// it holds back.
+    ///
+    /// A change is packed only when its bands alone, credited every part, would beat the best
+    /// sheet so far: the gap fill can only add to them. Once a sheet holds every part, a change
+    /// whose bands run past the sheet's end is skipped the same way, before its last band is cut
+    /// to the room left. The rounds end at <see cref="DescentWork"/>.
+    /// </summary>
+    private SheetFill Descend(Band[] bands, SheetFill best, Dictionary<int, List<Band>> options,
+        IReadOnlyList<int> remaining, bool replace, CancellationToken token)
+    {
+        var limit = counter.Value + DescentWork;
+        var every = remaining.Sum();
+        var allArea = types.Sum(t => remaining[t.Index] * t.Area);
+        var pairs = false;
+        while (counter.Value < limit)
+        {
+            Band[]? chosen = null;
+            foreach (var trial in Changes(bands, options, pairs))
+            {
+                if (counter.Value >= limit)
+                    break;
+                if (Seated(trial, options, remaining, replace, best.Parts.Count == every, token) is not { } seat
+                    || compare(new SheetFill(stock, seat.Parts, allArea), best) >= 0)
+                    continue;
+                var fill = Finish(seat.Parts, seat.Parts.Sum(p => types[p.Orientation.TypeIndex].Area), seat.Left, token);
+                if (compare(fill, best) < 0)
+                {
+                    best = fill;
+                    chosen = trial;
+                }
+            }
+            if (chosen != null)
+            {
+                bands = chosen;
+                pairs = false;
+            }
+            else if (!pairs)
+                pairs = true;
+            else
+                break;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// The band lists one change from <paramref name="bands"/>: each band exchanged for each other
+    /// option of its type, then each two bands trading places; with <paramref name="pairs"/>,
+    /// each two bands exchanged at once instead.
+    /// </summary>
+    private static IEnumerable<Band[]> Changes(Band[] bands, Dictionary<int, List<Band>> options, bool pairs)
+    {
+        for (var i = 0; i < bands.Length; i++)
+            foreach (var choice in options[bands[i].Type])
+            {
+                if (ReferenceEquals(choice, bands[i]))
+                    continue;
+                var one = bands.ToArray();
+                one[i] = choice;
+                if (!pairs)
+                {
+                    yield return one;
+                    continue;
+                }
+                for (var j = i + 1; j < bands.Length; j++)
+                    foreach (var other in options[bands[j].Type])
+                    {
+                        if (ReferenceEquals(other, bands[j]))
+                            continue;
+                        var two = one.ToArray();
+                        two[j] = other;
+                        yield return two;
+                    }
+            }
+        for (var i = 0; !pairs && i < bands.Length; i++)
+            for (var j = i + 1; j < bands.Length; j++)
+            {
+                var traded = bands.ToArray();
+                (traded[i], traded[j]) = (traded[j], traded[i]);
+                yield return traded;
+            }
     }
 
     /// <summary>
@@ -205,7 +298,7 @@ internal sealed class BandedFill(
     /// must not end them before the last types in the order had a turn. They may spend
     /// <see cref="TrialWork"/> whatever the budget.
     /// </summary>
-    private SheetFill HoldBack(Band[] bands, SheetFill best, Dictionary<int, List<Band>> options,
+    private (Band[] Bands, SheetFill Fill) HoldBack(Band[] bands, SheetFill best, Dictionary<int, List<Band>> options,
         IReadOnlyList<int> remaining, bool replace, CancellationToken token)
     {
         var limit = System.Math.Max(budget, counter.Value + TrialWork);
@@ -225,13 +318,24 @@ internal sealed class BandedFill(
                     bands = trial;
                 }
             }
-        return best;
+        return (bands, best);
     }
 
     /// <summary>The bands seated left to right in the order given, then everything else filling
     /// around them.</summary>
     private SheetFill Run(IReadOnlyList<Band> bands, Dictionary<int, List<Band>> options,
         IReadOnlyList<int> remaining, bool replace, CancellationToken token)
+    {
+        var (parts, left) = Seated(bands, options, remaining, replace, fitting: false, token)!.Value;
+        return Finish(parts, parts.Sum(p => types[p.Orientation.TypeIndex].Area), left, token);
+    }
+
+    /// <summary>
+    /// The bands seated left to right in the order given, and the copies left per type. With
+    /// <paramref name="fitting"/>, null when a band runs past the sheet's end.
+    /// </summary>
+    private (List<Placed> Parts, int[] Left)? Seated(IReadOnlyList<Band> bands, Dictionary<int, List<Band>> options,
+        IReadOnlyList<int> remaining, bool replace, bool fitting, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var seated = new List<Placed>();
@@ -241,6 +345,8 @@ internal sealed class BandedFill(
         {
             var band = chosen;
             var room = region.Right - front;
+            if (fitting && band.Length > room + FitSlack)
+                return null;
             if (room <= 0)
                 break;
             if (band.Length > room + FitSlack)
@@ -264,7 +370,7 @@ internal sealed class BandedFill(
                 front = System.Math.Max(front, member.Right);
             front += spacing;
         }
-        return Finish(seated, seated.Sum(p => types[p.Orientation.TypeIndex].Area), rest, token);
+        return (seated, rest);
     }
 
     /// <summary>
@@ -545,7 +651,7 @@ internal sealed class BandedFill(
         var last = options.FirstOrDefault();
         for (var i = 0; lowerBands && i < LowerHeights && last != null; i++)
         {
-            var height = Tall(last) - StepShort;
+            var height = Outlines(last).Height - StepShort;
             // Nothing between the clear height and the full band's could sit past the clamps whole.
             var pastClamps = i == 0 && height > clear.Top - clear.Bottom - StepShort;
             if (pastClamps)
@@ -574,6 +680,21 @@ internal sealed class BandedFill(
 
     /// <summary>The height a band's members take, which is at most the height it was asked for.</summary>
     private static double Tall(Band band) => band.Members.Max(p => p.Top) - band.Members.Min(p => p.Bottom);
+
+    /// <summary>
+    /// The length and height a band's parts take by their outlines. A part's bounds are grown by
+    /// its arc flattening tolerance (<see cref="Orientation.Padding"/>), which Fill's patterns know
+    /// nothing of: asked for just short of its bounds, a pattern of round parts comes back the
+    /// same, and the search for the next one would end there.
+    /// </summary>
+    private static (double Length, double Height) Outlines(Band band)
+    {
+        var length = band.Members.Max(m => m.Right - m.Orientation.Padding)
+            - band.Members.Min(m => m.Left + m.Orientation.Padding);
+        var height = band.Members.Max(m => m.Top - m.Orientation.Padding)
+            - band.Members.Min(m => m.Bottom + m.Orientation.Padding);
+        return (length, height);
+    }
 
     /// <summary>The type's bands of full work-area height; see <see cref="Bands"/>.</summary>
     private List<Band> FullBands(int t, int copies, CancellationToken token, Drawing? prefetch = null) =>
@@ -622,7 +743,7 @@ internal sealed class BandedFill(
             if (band.Copies < fewest)
                 break;
             Keep(band);
-            length = band.Length - StepShort;
+            length = Outlines(band).Length - StepShort;
         }
         var full = NarrowestFull();
         if (full == null)
