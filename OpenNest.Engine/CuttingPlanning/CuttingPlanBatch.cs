@@ -447,7 +447,12 @@ public sealed class CuttingPlanProposal
         var commit = CuttingPlanService.Apply(Plates.Select(p => p.Result), token, null, acceptWarnings);
         if (commit.Status == CuttingCommitStatus.Applied)
             foreach (var plate in Plates)
+            {
                 plate.Plate.CuttingParameters = OwnedCuttingParameters.Copy(ownedParameters);
+                // A route that passed but whose overlap check did not complete clean is unverified too.
+                if (!plate.IsReady && plate.Plate.CuttingPlan is { Verified: true } stamp)
+                    plate.Plate.CuttingPlan = stamp with { Verified = false };
+            }
         return commit;
     }
 

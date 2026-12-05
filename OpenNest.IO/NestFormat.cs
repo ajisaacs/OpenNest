@@ -746,6 +746,14 @@ namespace OpenNest.IO
             public bool CutCommonLinesTwice { get; init; }
 
             /// <summary>
+            /// What Plan Cutting's Apply left on the plate (<c>Plate.CuttingPlan</c>): the layout
+            /// fingerprint it planned and whether the plan was verified. Omitted when no plan was
+            /// applied; older files load as not planned.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public CuttingPlanDto CuttingPlan { get; init; }
+
+            /// <summary>
             /// The settings the plate's cut-offs were generated with (<c>Plate.CutOffSettings</c>).
             /// Omitted when unknown; older files regenerate with the reader's defaults.
             /// </summary>
@@ -1034,6 +1042,15 @@ namespace OpenNest.IO
             public string CutDirection { get; init; }
             public bool LockHeadHeight { get; init; }
             public double HeadLockOvercut { get; init; }
+        }
+
+        public record CuttingPlanDto
+        {
+            /// <summary>Uppercase SHA-256 of the planned layout (<c>CuttingPlanStamp.FingerprintOf</c>).</summary>
+            public string Fingerprint { get; init; }
+
+            /// <summary>False for an accepted best-effort plan.</summary>
+            public bool Verified { get; init; }
         }
 
         public record CommonLineDto

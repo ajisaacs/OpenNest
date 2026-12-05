@@ -143,6 +143,18 @@ shared cuts as motions tagged `:COMMONLINE`, which still read and post. Versions
 single-pass support read a remainder as an ordinary open cut, so such a nest must not be posted
 from an older version.
 
+## Plate cutting plan
+
+A plate's optional `cuttingPlan` (`Plate.CuttingPlan`) is what Plan Cutting's Apply left on it:
+`fingerprint`, the uppercase SHA-256 of the planned layout (`CuttingPlanStamp.FingerprintOf`,
+see [plan status after Apply](cutting-planner.md#plan-status-after-apply)), and `verified`,
+false for an accepted best-effort plan. It is omitted when no plan was applied; a blank
+fingerprint reads as none. The reader keeps it as saved and the desktop compares it with the
+loaded layout, so a part moved, or a saved program that fails to restore, shows the plan as
+out of date. Older files and versions without it load the plate as not planned. The
+fingerprint text is versioned (`v1;`); changing what it covers makes older stamps read as
+out of date, never as current.
+
 ## Plate cutting parameters
 
 Each plate's optional `cuttingParameters` stores the settings last applied to it.

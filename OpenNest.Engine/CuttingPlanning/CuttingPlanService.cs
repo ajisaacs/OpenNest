@@ -403,7 +403,8 @@ public static class CuttingPlanService
                 programs.Add(new(proposal.SourcePart, proposal.CopyProgram(),
                     OwnedCuttingParameters.Copy(snapshot.OwnedParameters)));
             }
-            plans.Add(new(snapshot.PlateState, result.ProposedOrder.Select(p => p.SourcePart), programs, cutOffs));
+            plans.Add(new(snapshot.PlateState, result.ProposedOrder.Select(p => p.SourcePart), programs, cutOffs,
+                result.Status == CuttingPlanStatus.Ready && result.IndependentlyReplayed));
         }
         return CuttingPlanCommit.Apply(plans, token, beforeInstall);
     }

@@ -109,7 +109,7 @@ namespace OpenNest.Forms
             toolStrip1.Renderer = renderer;
             toolStrip2.Renderer = renderer;
 
-            platesListView.ToolTipProvider = plate => LedgerStockAssignment.Describe(plate, LedgerLocations);
+            platesListView.ToolTipProvider = PlateRowToolTip;
             platesListView.SelectedIndexChanged += (sender, e) =>
             {
                 if (updatingPlateList || platesListView.SelectedIndex < 0)
@@ -1392,6 +1392,8 @@ namespace OpenNest.Forms
                 }
 
                 plate.CuttingParameters = null;
+                // Lead-ins placed again by hand are no plan, even at the planned poses.
+                plate.CuttingPlan = null;
                 change.Complete();
             }
 
@@ -1412,7 +1414,8 @@ namespace OpenNest.Forms
 
             using (var change = BeginChange("Remove Lead-Ins"))
             {
-                if (Nest.Plates.Any(plate => plate.CuttingParameters != null || plate.Parts.Any(part => part.HasManualLeadIns)))
+                if (Nest.Plates.Any(plate => plate.CuttingParameters != null || plate.CuttingPlan != null
+                    || plate.Parts.Any(part => part.HasManualLeadIns)))
                     change.MarkChanged();
                 foreach (var plate in Nest.Plates)
                 {
@@ -1423,6 +1426,7 @@ namespace OpenNest.Forms
                     }
 
                     plate.CuttingParameters = null;
+                    plate.CuttingPlan = null;
                 }
                 change.Complete();
             }
@@ -1632,6 +1636,17 @@ namespace OpenNest.Forms
                 return;
 
             EditDrawingsInConverter(Nest.Drawings);
+        }
+
+        /// <summary>A Plates list row's tooltip: its stock assignment, then its plan status once planned.</summary>
+        internal string PlateRowToolTip(Plate plate)
+        {
+            var stock = LedgerStockAssignment.Describe(plate, LedgerLocations);
+            var plan = platesListView.PlanStatus(plate);
+            if (plan.Badge.Length == 0)
+                return stock;
+            var planTip = plan.Text + ". " + plan.ToolTip;
+            return string.IsNullOrEmpty(stock) ? planTip : stock + Environment.NewLine + planTip;
         }
 
         private void drawingListBox1_OpenInConverterRequested(object sender, Drawing drawing)

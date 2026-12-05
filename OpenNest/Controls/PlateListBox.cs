@@ -14,7 +14,9 @@ namespace OpenNest.Controls
 {
     /// <summary>
     /// The Plates tab list: one row per plate with a picture of its sheet and parts, its number,
-    /// size, quantity, part count and utilization, drawn like the drawings list. Pictures are
+    /// size, quantity, part count and utilization, drawn like the drawings list, with a colored
+    /// tag beside the number once Plan Cutting has been applied (planned, unverified or out of
+    /// date; see <see cref="Desktop.PlatePlanStatus"/>). Pictures are
     /// cached per plate and redrawn only when the sheet or a part's placement changes.
     /// </summary>
     public class PlateListBox : ListBox
@@ -25,8 +27,10 @@ namespace OpenNest.Controls
         private readonly Size imageSize;
         private readonly Font nameFont;
         private readonly Font quantityFont;
+        private readonly Font planFont;
         private readonly ToolTip toolTip = new ToolTip();
         private readonly Dictionary<Plate, Preview> previews = new Dictionary<Plate, Preview>();
+        private readonly Dictionary<Plate, (int Key, Desktop.PlatePlanStatus Status)> plans = new();
         private int toolTipIndex = -1;
         private int pressedIndex = -1;
         private Point pressedLocation;
@@ -40,6 +44,64 @@ namespace OpenNest.Controls
             imageSize = new Size(110, ItemHeight - 10);
             nameFont = new Font(Font.FontFamily, 10, FontStyle.Bold);
             quantityFont = new Font(Font.FontFamily, 16, FontStyle.Bold);
+            planFont = new Font(Font.FontFamily, 8, FontStyle.Bold);
+        }
+
+        /// <summary>The plan tag drawn beside the plate's number; "" when it is not planned.</summary>
+        public string GetPlanBadge(int index) =>
+            index >= 0 && index < Items.Count && Items[index] is Plate plate
+                ? PlanStatus(plate).Badge
+                : "";
+
+        /// <summary>
+        /// The plate's plan status, recomputed only when a cheap key of what its fingerprint reads
+        /// changes: rows repaint on every hover, and the fingerprint hashes every part.
+        /// </summary>
+        internal Desktop.PlatePlanStatus PlanStatus(Plate plate)
+        {
+            var key = PlanKey(plate);
+            if (plans.TryGetValue(plate, out var cached) && cached.Key == key)
+                return cached.Status;
+            var status = Desktop.PlatePlanStatus.Of(plate);
+            plans[plate] = (key, status);
+            return status;
+        }
+
+        private static int PlanKey(Plate plate)
+        {
+            var hash = new HashCode();
+            hash.Add(RuntimeHelpers.GetHashCode(plate.CuttingPlan));
+            hash.Add(plate.Size.Length);
+            hash.Add(plate.Size.Width);
+            hash.Add(plate.Quadrant);
+            hash.Add(RuntimeHelpers.GetHashCode(plate.Outline));
+            hash.Add(plate.CutCommonLinesTwice);
+            hash.Add(plate.CommonLines.Count);
+            foreach (var group in plate.CommonLines)
+            {
+                hash.Add(RuntimeHelpers.GetHashCode(group));
+                hash.Add(group.Kerf);
+            }
+            foreach (var part in plate.Parts)
+            {
+                hash.Add(RuntimeHelpers.GetHashCode(part));
+                hash.Add(part.Location.X);
+                hash.Add(part.Location.Y);
+                hash.Add(part.Rotation);
+                hash.Add(part.HasManualLeadIns);
+            }
+            foreach (var cutOff in plate.CutOffs)
+            {
+                hash.Add(RuntimeHelpers.GetHashCode(cutOff));
+                hash.Add(cutOff.Position.X);
+                hash.Add(cutOff.Position.Y);
+                hash.Add(cutOff.StartLimit);
+                hash.Add(cutOff.EndLimit);
+                hash.Add(cutOff.HeadLockOvercut);
+                hash.Add(cutOff.FarEdgeFirst);
+                hash.Add(RuntimeHelpers.GetHashCode(cutOff.Gaps));
+            }
+            return hash.ToHashCode();
         }
 
         /// <summary>The scheme the pictures take the sheet colors from.</summary>
@@ -74,6 +136,9 @@ namespace OpenNest.Controls
             if (topIndex < Items.Count)
                 TopIndex = topIndex;
             EndUpdate();
+
+            foreach (var gone in plans.Keys.Where(plate => !plates.Contains(plate)).ToList())
+                plans.Remove(gone);
 
             foreach (var gone in previews.Keys.Where(plate => !plates.Contains(plate)).ToList())
             {
@@ -114,6 +179,7 @@ namespace OpenNest.Controls
             var row = Desktop.PlateListRow.For(Items.Cast<Plate>().ToList(), e.Index);
             var pt = new PointF(e.Bounds.X + imageSize.Width + 15, e.Bounds.Y + 5);
             g.DrawString(row.Name, nameFont, Brushes.Black, pt);
+            DrawPlanBadge(g, plate, row.Name, pt);
 
             var lines = new List<string> { row.Size, row.Parts };
             if (row.Utilization.Length > 0)
@@ -140,6 +206,18 @@ namespace OpenNest.Controls
             using var separatorPen = new Pen(Color.LightGray);
             var separatorY = e.Bounds.Bottom - 1;
             g.DrawLine(separatorPen, e.Bounds.X, separatorY, e.Bounds.Right, separatorY);
+        }
+
+        // A small colored tag after the plate's number; nothing while it is not planned.
+        private void DrawPlanBadge(Graphics g, Plate plate, string name, PointF namePoint)
+        {
+            var plan = PlanStatus(plate);
+            if (plan.Badge.Length == 0)
+                return;
+            var nameWidth = g.MeasureString(name, nameFont).Width;
+            var location = new PointF(namePoint.X + nameWidth + 2, namePoint.Y + 3);
+            using var brush = new SolidBrush(Forms.MainStatusBar.PlanColor(plan.State));
+            g.DrawString(plan.Badge, planFont, brush, location);
         }
 
         /// <summary>The plate's picture, redrawn only when what it shows has changed.</summary>
@@ -370,6 +448,7 @@ namespace OpenNest.Controls
             {
                 foreach (var preview in previews.Values)
                     preview.Dispose();
+                planFont.Dispose();
                 previews.Clear();
                 toolTip.Dispose();
                 nameFont.Dispose();

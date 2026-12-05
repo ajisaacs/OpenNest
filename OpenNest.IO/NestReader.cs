@@ -798,6 +798,9 @@ namespace OpenNest.IO
                 );
                 plate.GrainAngle = p.GrainAngle;
                 plate.CuttingParameters = CuttingParametersSerializer.FromDto(p.CuttingParameters);
+                // Compared with the loaded layout, so a plan stays current only if nothing moved.
+                if (!string.IsNullOrWhiteSpace(p.CuttingPlan?.Fingerprint))
+                    plate.CuttingPlan = new CNC.CuttingPlanning.CuttingPlanStamp(p.CuttingPlan.Fingerprint, p.CuttingPlan.Verified);
                 plate.Outline = ReadOutline(p.Outline, p.Id);
 
                 // Clamp zones: older files have no key at all; an individually invalid

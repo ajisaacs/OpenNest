@@ -160,6 +160,14 @@ namespace OpenNest
         public CNC.CuttingStrategy.CuttingParameters CuttingParameters { get; set; }
 
         /// <summary>
+        /// What Plan Cutting's Apply last left on this plate: the layout it planned and whether
+        /// the plan was verified; null when no plan was applied. Compare it with the plate
+        /// (<see cref="CNC.CuttingPlanning.CuttingPlanStamp.Matches"/>) to tell whether the plan is
+        /// out of date. Saved with the nest.
+        /// </summary>
+        public CNC.CuttingPlanning.CuttingPlanStamp CuttingPlan { get; set; }
+
+        /// <summary>
         /// Material grain direction in radians. 0 = horizontal.
         /// </summary>
         public double GrainAngle { get; set; }
@@ -198,6 +206,7 @@ namespace OpenNest
                 CuttingParameters = CuttingParameters,
                 SupportBed = SupportBed,
                 CutCommonLinesTwice = CutCommonLinesTwice,
+                CuttingPlan = CuttingPlan,
             };
             copy.Outline = Outline;
 

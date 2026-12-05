@@ -73,7 +73,7 @@ public static class AppliedCuttingWork
 
     /// <summary>
     /// Removes every applied lead-in (locked ones too) from real parts and every cut-off with
-    /// its cut-off parts, and forgets each plate's recorded cutting parameters. Part poses,
+    /// its cut-off parts, and forgets each plate's recorded cutting parameters and applied plan. Part poses,
     /// order and quantities are unchanged. Returns what was cleared.
     /// </summary>
     public static AppliedCuttingWorkSummary Clear(IReadOnlyList<Plate> plates, IReadOnlyList<int> plateNumbers = null)
@@ -88,6 +88,7 @@ public static class AppliedCuttingWork
                 if (plate.Parts[index].BaseDrawing.IsCutOff)
                     plate.Parts.RemoveAt(index);
             plate.CuttingParameters = null;
+            plate.CuttingPlan = null;
         }
         return cleared;
     }

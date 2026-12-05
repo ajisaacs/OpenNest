@@ -44,9 +44,11 @@ internal sealed class PlannedCutOffProgram
 internal sealed class PlateCuttingPlan
 {
     public PlateCuttingPlan(PlateCuttingState expected, IEnumerable<Part> order,
-        IEnumerable<PlannedPartProgram> programs = null, IEnumerable<PlannedCutOffProgram> cutOffs = null)
+        IEnumerable<PlannedPartProgram> programs = null, IEnumerable<PlannedCutOffProgram> cutOffs = null,
+        bool verified = true)
     {
         Expected = expected;
+        Verified = verified;
         Order = order == null ? null : Array.AsReadOnly(order.ToArray());
         Programs = Array.AsReadOnly((programs ?? []).ToArray());
         CutOffs = Array.AsReadOnly((cutOffs ?? []).ToArray());
@@ -56,6 +58,9 @@ internal sealed class PlateCuttingPlan
     public IReadOnlyList<Part> Order { get; }
     public IReadOnlyList<PlannedPartProgram> Programs { get; }
     public IReadOnlyList<PlannedCutOffProgram> CutOffs { get; }
+
+    /// <summary>False for an accepted best-effort (unverified) plan; recorded in the plate's stamp.</summary>
+    public bool Verified { get; }
 }
 
 public enum CuttingCommitStatus
@@ -196,7 +201,8 @@ internal static class CuttingPlanCommit
                 cutOffs.Add((planned.Segment, planned.Program, definition));
             }
             var reordered = !order.SequenceEqual(plate.Parts, ReferenceEqualityComparer.Instance);
-            staged.Add(new(plate, order, programs, cutOffs, reordered || programs.Count != 0 || cutOffs.Count != 0));
+            staged.Add(new(plate, order, programs, cutOffs, reordered || programs.Count != 0 || cutOffs.Count != 0,
+                plan.Verified));
         }
 
         // Last cancellation point. The boundary below has no await, search or geometry work.
@@ -243,6 +249,10 @@ internal static class CuttingPlanCommit
                 undo.Count == 0 ? null : undo[^1].Plate, ex);
         }
 
+        // Every plate now holds its plan: record the layout it was made for.
+        foreach (var item in staged)
+            item.Plate.CuttingPlan = CuttingPlanStamp.Capture(item.Plate, item.Verified);
+
         // Publish only after the whole scope is consistent.
         var errors = new List<Exception>();
         foreach (var item in staged.Where(s => s.Changed))
@@ -256,5 +266,5 @@ internal static class CuttingPlanCommit
 
     private sealed record Staged(Plate Plate, Part[] Order,
         List<(Part Part, Program Program, Box Bounds, CuttingParameters Parameters)> Programs,
-        List<(Part Segment, Program Program, CutOff CutOff)> CutOffs, bool Changed);
+        List<(Part Segment, Program Program, CutOff CutOff)> CutOffs, bool Changed, bool Verified);
 }

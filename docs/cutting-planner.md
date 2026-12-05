@@ -728,6 +728,33 @@ public path. After the whole scope is installed, each changed plate raises
 `Plate.PartsReordered` once; an observer exception is reported in `RefreshErrors`
 on an `Applied` result, not as a rollback.
 
+### Plan status after Apply
+
+An applied plate keeps a stamp (`Plate.CuttingPlan`, `CuttingPlanStamp`): an SHA-256
+fingerprint of the layout the plan was made for and whether the plan was verified (a Ready,
+replayed route whose overlap check completed clean; an accepted best-effort plan is not).
+The fingerprint covers the sheet size, quadrant and outline, the part sequence (cut-off
+segments by their definition and place), each part's pose (rounded to nine places) and
+lead-in flag, the cut-off definitions and the common-line groups as a file saves them.
+Drawings are not named: a rename changes no cut, and a drawing edit replaces its parts'
+programs, which clears their lead-ins. Settings, the support grid, clamps and pins are not
+covered. It reads only what a
+`.nest` file stores exactly, so it is saved with the nest and survives a reload and Undo or
+Redo. Program content is left out (saved programs round their coordinates), so a lead-in
+re-placed by hand after the plan does not change it. `Plate.CopyLayout` copies the stamp.
+
+Remove Lead-Ins (one plate or all) and Clear Lead-ins & Cut-offs (`AppliedCuttingWork.Clear`)
+drop the stamp, so lead-ins placed again by hand never read as a plan.
+`OpenNest.Desktop.PlatePlanStatus` derives what both desktops show: Not planned (no stamp,
+or no part has lead-ins), Ready, Unverified, or Out of date
+when the live layout no longer matches the stamp: parts moved, rotated, added, removed or
+re-sequenced, a lead-in removed, or the sheet, cut-offs or common lines changed. The
+WinForms status bar shows it for the current plate (`Plan: ready`, red `Plan: out of date`,
+refreshed on every recorded edit, Undo, Redo and plate change, not on each part event of a
+fill or delete), and the Plates list tags each planned plate beside its number (Planned,
+Unverified, Out of date) with the reason in the row's tooltip, caching each row's status
+until a cheap key of its layout changes. Posting does not consult it.
+
 ## Desktop workflow
 
 `Plate > Plan Cutting...` opens a cutting inspection panel beside the main plate canvas;
