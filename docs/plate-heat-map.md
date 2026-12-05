@@ -65,7 +65,9 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   heat crosses the kerf. Only skeleton cells change, so a part nested in a cutout stays its own
   piece. Open contours (cut-offs, breaks) change nothing.
 - Material from the nest's material name and grade (`ThermalMaterial.ForName`: stainless,
-  aluminum, otherwise mild steel); thickness from the nest.
+  aluminum, otherwise mild steel); thickness from the nest. A nest with no thickness has no
+  model: with Now or Peak chosen, the plate shows a "No heat map" box where the scale goes, and
+  the simulator's heat line says why in red with a Set thickness… link to the nest's info.
 
 Not modeled: radiation, the slats' own temperature (they are an infinite sink at ambient behind
 an effective coefficient), less air loss from the bottom face where slats cover it, pierce power differing from cutting power, the

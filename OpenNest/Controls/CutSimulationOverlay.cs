@@ -137,6 +137,28 @@ internal sealed class CutSimulationOverlay : IDisposable
         return true;
     }
 
+    private string heatNotice;
+
+    /// <summary>
+    /// Why the heat layer is missing while one is asked for, such as a nest with no thickness;
+    /// shown on the plate where the scale would be. Null for none.
+    /// </summary>
+    public string HeatNotice
+    {
+        get => heatNotice;
+        set
+        {
+            if (heatNotice == value)
+                return;
+            heatNotice = value;
+            view.Invalidate();
+        }
+    }
+
+    /// <summary>True while <see cref="HeatNotice"/> is drawn in place of the heat layer.</summary>
+    public bool ShowsHeatNotice =>
+        !string.IsNullOrEmpty(heatNotice) && heat == null && heatMode != HeatView.Off && Simulation is { Steps.Count: > 0 };
+
     public HeatView HeatMode
     {
         get => heatMode;
@@ -178,6 +200,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         playback.Clear();
         ResetTrail();
         heat = null;
+        heatNotice = null;
         view.Invalidate();
     }
 
@@ -444,7 +467,10 @@ internal sealed class CutSimulationOverlay : IDisposable
     public void DrawHeatScale(Graphics graphics, Font font)
     {
         if (!ShowsHeat)
+        {
+            DrawHeatNotice(graphics, font);
             return;
+        }
 
         var dpi = view.DeviceDpi / 96f;
         var margin = 8 * dpi;
@@ -509,6 +535,49 @@ internal sealed class CutSimulationOverlay : IDisposable
             graphics.Restore(state);
         }
     }
+
+    // An amber warning box where the scale would be, so a missing layer is not mistaken for a cool sheet.
+    private void DrawHeatNotice(Graphics graphics, Font font)
+    {
+        if (!ShowsHeatNotice)
+            return;
+
+        var dpi = view.DeviceDpi / 96f;
+        var margin = 8 * dpi;
+        var pad = 8 * dpi;
+        var client = view.ClientSize;
+        var maxWidth = System.Math.Min(260 * dpi, client.Width - 2 * margin - 2 * pad);
+        if (maxWidth < 60 * dpi)
+            return;
+
+        var state = graphics.Save();
+        try
+        {
+            graphics.ResetTransform();
+            graphics.SmoothingMode = SmoothingMode.HighSpeed;
+            using var bold = new Font(font, FontStyle.Bold);
+            const string title = "No heat map";
+            var titleSize = graphics.MeasureString(title, bold);
+            var textSize = graphics.MeasureString(heatNotice, font, (int)maxWidth);
+            var width = System.Math.Max(titleSize.Width, textSize.Width) + 2 * pad;
+            var panel = new RectangleF(client.Width - margin - width, margin, width,
+                titleSize.Height + textSize.Height + 2 * pad);
+            using (var background = new SolidBrush(HeatNoticeBack))
+                graphics.FillRectangle(background, panel);
+            using (var border = new Pen(HeatNoticeBorder, System.Math.Max(1, 2 * dpi)))
+                graphics.DrawRectangle(border, panel.X, panel.Y, panel.Width, panel.Height);
+            graphics.DrawString(title, bold, Brushes.Black, panel.X + pad, panel.Y + pad);
+            graphics.DrawString(heatNotice, font, Brushes.Black,
+                new RectangleF(panel.X + pad, panel.Y + pad + titleSize.Height, textSize.Width + 1, textSize.Height));
+        }
+        finally
+        {
+            graphics.Restore(state);
+        }
+    }
+
+    internal static readonly Color HeatNoticeBack = Color.FromArgb(245, 255, 236, 179);
+    internal static readonly Color HeatNoticeBorder = Color.FromArgb(230, 140, 0);
 
     private static readonly (float At, Color Color)[] HeatStops =
     {

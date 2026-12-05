@@ -39,7 +39,7 @@ namespace OpenNest.Forms
         private readonly Label machineLabel;
         private readonly ComboBox heatBox;
         private readonly NumericUpDown heatPowerBox;
-        private readonly Label heatLabel;
+        private readonly LinkLabel heatLabel;
         private readonly TabControl tabs;
         private readonly TableLayoutPanel jumps;
         private readonly ValidationInspectionScope scope;
@@ -118,7 +118,22 @@ namespace OpenNest.Forms
             heatBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Anchor = AnchorStyles.Left };
             heatBox.Items.AddRange(new object[] { "Off", "Now", "Peak so far" });
             heatBox.SelectedIndex = 0;
-            heatLabel = StatusValue(2);
+            heatLabel = new BufferedLinkLabel
+            {
+                AutoSize = false,
+                AutoEllipsis = true,
+                Dock = DockStyle.Fill,
+                Width = 40,
+                Height = Font.Height * 2 + 2,
+                Margin = new Padding(3, 2, 3, 2),
+                LinkArea = new LinkArea(0, 0),
+            };
+            heatLabel.LinkClicked += async (_, _) =>
+            {
+                await nestForm.ShowNestInfoEditorAsync();
+                if (!IsDisposed)
+                    Rebuild();
+            };
             var status = StatusTable();
             status.Controls.AddRange(new Control[]
             {
@@ -380,15 +395,16 @@ namespace OpenNest.Forms
         {
             heatRun?.Cancel();
             heatRun = null;
-            heatLabel.Text = "";
+            SetHeatText("");
             tips.SetToolTip(heatLabel, null);
+            overlay.HeatNotice = null;
             if (heatBox.SelectedIndex == 0 || overlay.Simulation == null)
                 return;
 
             var nest = nestForm.Nest;
             if (!(nest.Thickness > 0))
             {
-                heatLabel.Text = "Set the nest's thickness to estimate heat.";
+                ShowHeatProblem(NoThicknessNotice, SetThicknessLink);
                 return;
             }
 
@@ -403,7 +419,7 @@ namespace OpenNest.Forms
             }
 
             ReleaseHeat();
-            heatLabel.Text = "Estimating heat…";
+            SetHeatText("Estimating heat…");
             heatRun = new CancellationTokenSource();
             EstimateHeat(plate, overlay.Simulation, input, heatRun.Token);
         }
@@ -432,7 +448,7 @@ namespace OpenNest.Forms
             catch (Exception ex)
             {
                 if (!cancellationToken.IsCancellationRequested && !IsDisposed)
-                    heatLabel.Text = $"Could not estimate heat: {ex.Message}";
+                    ShowHeatProblem($"Could not estimate heat: {ex.Message}", null);
                 return;
             }
 
@@ -456,6 +472,27 @@ namespace OpenNest.Forms
             var units = heatInput.Units == Units.Millimeters ? "mm" : "in";
             tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells");
             UpdateHeatLabel(force: true);
+        }
+
+        internal const string NoThicknessNotice = "The nest has no thickness, so heat cannot be estimated.";
+        private const string SetThicknessLink = "Set thickness…";
+
+        // Plain status text in the usual color, with no link.
+        private void SetHeatText(string text)
+        {
+            heatLabel.ForeColor = SystemColors.ControlText;
+            heatLabel.Text = text;
+            heatLabel.LinkArea = new LinkArea(0, 0);
+        }
+
+        // Why the asked-for heat layer is missing, in warning red here and boxed on the plate,
+        // with a link that fixes it when there is one.
+        private void ShowHeatProblem(string message, string link)
+        {
+            heatLabel.ForeColor = Color.Firebrick;
+            heatLabel.Text = link == null ? message : $"{message} {link}";
+            heatLabel.LinkArea = link == null ? new LinkArea(0, 0) : new LinkArea(message.Length + 1, link.Length);
+            overlay.HeatNotice = message;
         }
 
         private void ReleaseHeat()
@@ -485,7 +522,7 @@ namespace OpenNest.Forms
             var hottest = PlateHeatSimulation.IndexOfMax(values);
             var hottestNow = hottest < 0 ? 0 : values[hottest];
             var hottestText = TemperatureRise.Format(hottestNow, overlay.TemperatureUnit);
-            heatLabel.Text = $"Hottest {hottestText} (estimated)\n{heatScaleText}";
+            SetHeatText($"Hottest {hottestText} (estimated)\n{heatScaleText}");
         }
 
         private void AttachPlate(Plate value)
@@ -636,6 +673,14 @@ namespace OpenNest.Forms
         private sealed class BufferedLabel : Label
         {
             public BufferedLabel()
+            {
+                DoubleBuffered = true;
+            }
+        }
+
+        private sealed class BufferedLinkLabel : LinkLabel
+        {
+            public BufferedLinkLabel()
             {
                 DoubleBuffered = true;
             }

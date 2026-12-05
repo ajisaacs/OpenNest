@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Windows.Forms;
+using OpenNest.Controls;
 using OpenNest.Forms;
 using OpenNest.Geometry;
 
@@ -133,6 +134,59 @@ public class CutSimulatorFormTests
             typeof(CutSimulatorForm).GetMethod("Rebuild", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(simulator, null);
             Assert.Same(shown, overlay.Heat);
+        }
+        finally
+        {
+            simulator.Close();
+        }
+    });
+
+    [Fact]
+    public void ANestWithNoThicknessSaysWhyThereIsNoHeatOnThePlateAndOffersTheFix() => RunSta(() =>
+    {
+        using var editor = Editor();
+        editor.Show();
+        editor.PlateManager.LoadAt(0);
+        editor.SimulateCutting();
+        var simulator = (CutSimulatorForm)typeof(EditNestForm)
+            .GetField("cutSimulatorForm", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(editor)!;
+        try
+        {
+            var overlay = editor.PlateView.CutSimulation;
+            var heatBox = Field<ComboBox>(simulator, "heatBox");
+            var label = Field<LinkLabel>(simulator, "heatLabel");
+            Assert.False(overlay.ShowsHeatNotice);
+
+            heatBox.SelectedIndex = 1;
+            Assert.Null(overlay.Heat);
+            Assert.True(overlay.ShowsHeatNotice);
+            Assert.Equal(CutSimulatorForm.NoThicknessNotice, overlay.HeatNotice);
+            Assert.StartsWith(CutSimulatorForm.NoThicknessNotice, label.Text);
+            Assert.True(label.LinkArea.Length > 0, "The heat line offers a link to set the thickness.");
+            Assert.EndsWith("Set thickness…", label.Text.Substring(label.LinkArea.Start, label.LinkArea.Length));
+
+            // The notice is drawn on the plate where the scale would be.
+            var view = editor.PlateView;
+            using var shot = new System.Drawing.Bitmap(view.Width, view.Height);
+            view.DrawToBitmap(shot, new System.Drawing.Rectangle(0, 0, shot.Width, shot.Height));
+            var border = CutSimulationOverlay.HeatNoticeBorder;
+            var found = false;
+            for (var x = shot.Width / 2; x < shot.Width && !found; x++)
+            {
+                for (var y = 0; y < System.Math.Min(shot.Height, 200) && !found; y++)
+                    found = shot.GetPixel(x, y).ToArgb() == border.ToArgb();
+            }
+            Assert.True(found, "The plate shows the notice box.");
+
+            // Turning heat off, or giving the nest a thickness, takes the notice away.
+            heatBox.SelectedIndex = 0;
+            Assert.False(overlay.ShowsHeatNotice);
+            Assert.Equal(System.Drawing.SystemColors.ControlText, label.ForeColor);
+            editor.Nest.Thickness = 0.135;
+            heatBox.SelectedIndex = 2;
+            Assert.Null(overlay.HeatNotice);
+            Assert.Equal(0, label.LinkArea.Length);
         }
         finally
         {
