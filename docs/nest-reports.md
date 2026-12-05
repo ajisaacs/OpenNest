@@ -307,8 +307,8 @@ The PDF can be opened or printed through a normal PDF viewer.
   there is no silent missing-glyph substitution. Broader Unicode/shaping support
   is deferred rather than implied by the font's larger character inventory.
 - PDFsharp/MigraDoc are MIT-licensed. The actual v6.2.4 license and the Microsoft
-  transitive dependency notices are in `OpenNest.Reporting/THIRD-PARTY-NOTICES.txt`.
-  Font permission/redistribution terms are in `OpenNest.Reporting/Fonts/LICENSE.txt`
+  transitive dependency notices are in `src/OpenNest.Reporting/THIRD-PARTY-NOTICES.txt`.
+  Font permission/redistribution terms are in `src/OpenNest.Reporting/Fonts/LICENSE.txt`
   (Bitstream Vera permission with DejaVu changes in the public domain). Preserve
   both files in `ReportingNotices/` when publishing; embedded fonts do not replace
   the obligation to ship their notices. Package notices are deduplicated, not
@@ -317,7 +317,7 @@ The PDF can be opened or printed through a normal PDF viewer.
 ## Verification
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedName~Reporting
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedName~Reporting
 ```
 
 The writer tests read page sizes and content streams with PDFsharp. Text
@@ -338,7 +338,7 @@ vector curves, unfilled holes and visible tab gaps with no connecting stroke.
 Pixel inspection supplements geometry assertions; it is not a CNC-validation
 result.
 
-Windows compilation is not runtime acceptance. `OpenNest.WinForms.Tests/Forms/NestReportExportTests.cs`
+Windows compilation is not runtime acceptance. `tests/OpenNest.WinForms.Tests/Forms/NestReportExportTests.cs`
 covers enablement, busy/failure/viewer adapter behavior, but it only
 compiles on Linux. Windows runtime acceptance still owes: reporting a real nest
 (and the packaged application, so bundled fonts/notices are verified), checking

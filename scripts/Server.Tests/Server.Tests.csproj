@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../OpenNest.Data/OpenNest.Data.csproj" />
-    <ProjectReference Include="../../OpenNest.IO/OpenNest.IO.csproj" />
+    <ProjectReference Include="../../src/OpenNest.Data/OpenNest.Data.csproj" />
+    <ProjectReference Include="../../src/OpenNest.IO/OpenNest.IO.csproj" />
   </ItemGroup>
 </Project>

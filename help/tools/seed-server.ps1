@@ -53,7 +53,7 @@ if (Test-Path (Join-Path $data 'nests.db')) {
 }
 New-Item -ItemType Directory -Force $data | Out-Null
 
-$serverProject = Join-Path $OpenNest 'OpenNest.Server\OpenNest.Server.csproj'
+$serverProject = Join-Path $OpenNest 'src\OpenNest.Server\OpenNest.Server.csproj'
 dotnet build $serverProject -c Release -v q -nologo -o (Join-Path $data 'server')
 if ($LASTEXITCODE) { throw 'OpenNest.Server did not build.' }
 

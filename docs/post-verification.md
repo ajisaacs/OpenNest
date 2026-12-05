@@ -261,7 +261,7 @@ retract height, or parking moves. They check planar clamp footprints but not cla
 height, actual head clearance, tipping, slats or tab strength. Review the generated
 CNC program and machine setup before cutting, even when this report has no warnings.
 
-`OpenNest.Core/Diagnostics/PostVerificationAnalyzer` owns the cross-platform logic;
+`src/OpenNest.Core/Diagnostics/PostVerificationAnalyzer` owns the cross-platform logic;
 its report exposes findings, display text, and `CanPost(risksAcknowledged)`. Use
 `AnalyzeForPost` at posting entry points so unknown post ordering is not silently
 certified. `IPostVerificationSupport.PreservesPlacedProgramOrder` is an opt-in
@@ -286,7 +286,7 @@ workflow; applying a plan does not replace fresh posting review.
 The core/console tests run cross-platform. Dialog tests and actual desktop behavior
 require Windows; Linux cross-compilation is not runtime verification.
 
-1. Run `dotnet test OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj`.
+1. Run `dotnet test tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj`.
 2. Post a nest containing two overlapping parts and a part without lead-ins.
    Verify the report lists the plates/parts, shows all check categories, and disables
    **Post Anyway** until consent is checked. Uncheck it to verify disabling again.

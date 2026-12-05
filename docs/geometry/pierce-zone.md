@@ -108,5 +108,5 @@ is a fixed-emission warning. With no pierce diameter none of this runs, and plan
 ## Regression checks
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~PierceZoneTests"
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~PierceZoneTests"
 ```

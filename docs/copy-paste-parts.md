@@ -8,10 +8,10 @@ are joined by hand.
 
 | Piece | Where |
 |---|---|
-| Capture and paste plan (drawing matching, refusals) | `OpenNest.IO/CopiedParts.cs` |
-| Menu commands, guards, status text | `OpenNest/Forms/MainForm.View.cs` (`PasteCopiedParts`) |
-| Placing with the cursor | `OpenNest/Actions/ActionClone.cs` |
-| Tests | `OpenNest.IO.Tests/CopiedPartsTests.cs`; menu and undo in `OpenNest.WinForms.Tests/Forms/UndoRecordingTests.cs` |
+| Capture and paste plan (drawing matching, refusals) | `src/OpenNest.IO/CopiedParts.cs` |
+| Menu commands, guards, status text | `src/OpenNest/Forms/MainForm.View.cs` (`PasteCopiedParts`) |
+| Placing with the cursor | `src/OpenNest/Actions/ActionClone.cs` |
+| Tests | `tests/OpenNest.IO.Tests/CopiedPartsTests.cs`; menu and undo in `tests/OpenNest.WinForms.Tests/Forms/UndoRecordingTests.cs` |
 
 ## What is copied
 

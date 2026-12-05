@@ -1,6 +1,6 @@
 # Plate heat map
 
-`OpenNest.Core/CNC/Thermal/PlateHeatSimulation.cs` estimates how heat builds up in the sheet
+`src/OpenNest.Core/CNC/Thermal/PlateHeatSimulation.cs` estimates how heat builds up in the sheet
 while a [cut simulation](cut-time-estimates.md) plays. The Cut Simulator shows it under the cut
 trail (Heat: Now or Peak so far). It is a display and analysis aid and never changes the plate;
 Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of the same physics ([Sequencing](#sequencing)).

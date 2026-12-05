@@ -202,7 +202,7 @@ Each read uses `MaterialLedgerClient.GetHoldsAsync` (`GET /api/stock/holds?openN
 `X-Api-Key`, 5 s), whose result is `NotConfigured`, `Unreachable(reason)`,
 `Unauthorized` or `Ok(holds)`. A newer read replaces an older one still running.
 
-**Summary.** `LedgerHoldSummary` (`OpenNest.Data/MaterialLedger/`) compares the
+**Summary.** `LedgerHoldSummary` (`src/OpenNest.Data/MaterialLedger/`) compares the
 open holds with the sheets of the last open or save: the sum of plate quantities,
 skipping the trailing empty plate as `/sheets` does. Proposed, Approved and
 AwaitingCloseout holds are open, the statuses ML counts against free stock. Released
@@ -1253,7 +1253,7 @@ servers remain read-only for existing nests until upgraded.
 ## Server integration tests
 
 ```sh
-dotnet test OpenNest.Server.Tests/OpenNest.Server.Tests.csproj
+dotnet test tests/OpenNest.Server.Tests/OpenNest.Server.Tests.csproj
 ```
 
 Cross-platform; runs in both CI workflows. Each test hosts the production routes in
@@ -1274,7 +1274,7 @@ The [container smoke](#isolated-container-smoke) remains the image-level check.
 Locally:
 
 ```sh
-dotnet run --project OpenNest.Server/OpenNest.Server.csproj
+dotnet run --project src/OpenNest.Server/OpenNest.Server.csproj
 ```
 
 Listens on `ASPNETCORE_URLS` (default Kestrel ports) unless overridden.
@@ -1293,9 +1293,9 @@ references Api, Engine and IO, so the Dockerfile and `.dockerignore` include tho
 projects too. `OPENNEST_ROLE` picks the process; see [server nesting](server-nesting.md).
 
 ```sh
-docker build --pull -f OpenNest.Server/Dockerfile -t opennest-server:local .
+docker build --pull -f src/OpenNest.Server/Dockerfile -t opennest-server:local .
 # A release build stamps its version and exact source commit:
-docker build --pull -f OpenNest.Server/Dockerfile --build-arg VERSION=X.Y.Z \
+docker build --pull -f src/OpenNest.Server/Dockerfile --build-arg VERSION=X.Y.Z \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t opennest-server:X.Y.Z .
 ```
 
@@ -1339,7 +1339,7 @@ parents). The image has no root entrypoint that changes ownership.
 
 `compose.server.yaml` runs a published image (no local build) with
 `no-new-privileges`, all capabilities dropped, and a named data volume. Copy it and
-`OpenNest.Server/server.env.example` to a deployment directory, save the env file
+`src/OpenNest.Server/server.env.example` to a deployment directory, save the env file
 under a local name such as `server.env`, and set:
 
 - `OPENNEST_SERVER_IMAGE`: `ghcr.io/ajisaacs/opennest-server:X.Y.Z` or, preferably,

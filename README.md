@@ -30,12 +30,12 @@ Prebuilt Windows downloads are on [GitHub Releases](https://github.com/ajisaacs/
 git clone https://github.com/ajisaacs/OpenNest.git
 cd OpenNest
 dotnet build OpenNest.sln                                       # full solution (Windows)
-dotnet test OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj  # cross-platform engine tests
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj                # core/engine/IO/API tests
-dotnet test OpenNest.Desktop.Tests/OpenNest.Desktop.Tests.csproj # shared desktop library tests
-dotnet test OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj # console/MCP/API integration
-dotnet run --project OpenNest/OpenNest.csproj                   # desktop app (Windows)
-dotnet run --project OpenNest.Avalonia/OpenNest.Avalonia.csproj # cross-platform prototype
+dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj  # cross-platform engine tests
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj                # core/engine/IO/API tests
+dotnet test tests/OpenNest.Desktop.Tests/OpenNest.Desktop.Tests.csproj # shared desktop library tests
+dotnet test tests/OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj # console/MCP/API integration
+dotnet run --project src/OpenNest/OpenNest.csproj                   # desktop app (Windows)
+dotnet run --project src/OpenNest.Avalonia/OpenNest.Avalonia.csproj # cross-platform prototype
 ```
 
 `OpenNest.WinForms.Tests` (desktop-assembly tests) runs on Windows only; CI runs it on a GitHub-hosted Windows runner, and `OpenNest.FrontEnd.Tests` on both Linux and Windows, for every master push and pull request.
@@ -53,10 +53,10 @@ Review part spacing before cutting, especially for interlocking pairs. See [pair
 ## Command-Line Interface
 
 ```bash
-dotnet run --project OpenNest.Console -- part.dxf --size 60x120               # fill one plate
-dotnet run --project OpenNest.Console -- part1.dxf part2.dxf --size 60x120 --autonest
-dotnet run --project OpenNest.Console -- project.zip                          # re-fill a nest file
-dotnet run --project OpenNest.Console -- job.nest --no-fill --plan-cutting --all-plates
+dotnet run --project src/OpenNest.Console -- part.dxf --size 60x120               # fill one plate
+dotnet run --project src/OpenNest.Console -- part1.dxf part2.dxf --size 60x120 --autonest
+dotnet run --project src/OpenNest.Console -- project.zip                          # re-fill a nest file
+dotnet run --project src/OpenNest.Console -- job.nest --no-fill --plan-cutting --all-plates
 ```
 
 | Option | What it does |
@@ -76,9 +76,11 @@ dotnet run --project OpenNest.Console -- job.nest --no-fill --plan-cutting --all
 | `--no-save` | Skip saving the nest. |
 | `--allow-invalid` | Explicitly keep a representable invalid `--autonest` result; otherwise it is rejected. |
 
-Run `dotnet run --project OpenNest.Console -- --help` for the complete options and their defaults.
+Run `dotnet run --project src/OpenNest.Console -- --help` for the complete options and their defaults.
 
 ## Project Structure
+
+Production projects live in `src/` and test projects in `tests/`; `docs/` holds the developer contracts, `help/` the user guides and `scripts/` the build, test and release tooling.
 
 | Project | Purpose |
 |---------|---------|
@@ -90,7 +92,7 @@ Run `dotnet run --project OpenNest.Console -- --help` for the complete options a
 | **OpenNest.Api / .Data** | Programmatic pipeline; machine & cutting-parameter data |
 | **OpenNest.Benchmark** | Head-to-head engine comparison |
 | **OpenNest.Mcp** | MCP server for AI tool integration |
-| **Posts/** | Post-processor plugins (Cincinnati CL / CI Fiber lasers, Gravograph IS8000) |
+| **Posts** | Post-processor plugins (Cincinnati CL / CI Fiber lasers, Gravograph IS8000) |
 | **\*.Tests** | Cross-platform suites; WinForms tests are Windows-only |
 
 ## Nesting Engines

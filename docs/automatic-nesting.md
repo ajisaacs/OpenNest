@@ -229,7 +229,7 @@ server's working directory, before launching the checkout's console.
 The existing .NET host configuration accepts:
 
 - `EngineHarness:SourceRoot`: required absolute checkout path containing
-  `OpenNest.Console/OpenNest.Console.csproj`.
+  `src/OpenNest.Console/OpenNest.Console.csproj`.
 - `EngineHarness:DotnetPath`: optional existing absolute executable path;
   defaults to the dotnet host in the active .NET installation, never a PATH search.
 - `EngineHarness:TimeoutSeconds`: positive integer, default **120**, maximum
@@ -259,7 +259,7 @@ Response archive schema 5 adds `Unplaced`; earlier archives load it empty (not r
 
 ## Verification
 
-`dotnet test OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj` exercises Console, MCP and API rejection/override, cancellation, physical-sheet settings, response IDs and archive round-trips. It targets `net8.0` and runs on Linux, macOS and Windows. It is included in the solution and Windows test workflow. Desktop interaction tests remain in Windows-only `OpenNest.WinForms.Tests`.
+`dotnet test tests/OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj` exercises Console, MCP and API rejection/override, cancellation, physical-sheet settings, response IDs and archive round-trips. It targets `net8.0` and runs on Linux, macOS and Windows. It is included in the solution and Windows test workflow. Desktop interaction tests remain in Windows-only `OpenNest.WinForms.Tests`.
 
 ## Stock costs
 
@@ -338,7 +338,7 @@ An older ledger that sends none of these still loads: its stock counts as rank 1
 The button is enabled when
 the ledger is configured and the nest has a material and a thickness. The request runs
 while the dialog stays usable, and closing the dialog cancels it. The client
-(`OpenNest.Data/MaterialLedger/`) returns `NotConfigured`, `Unreachable(reason)`,
+(`src/OpenNest.Data/MaterialLedger/`) returns `NotConfigured`, `Unreachable(reason)`,
 `Unauthorized` (401/403), `Unmapped` (`mapped: false`) or `Ok` and never throws for these
 failures. Unknown `kind`/`shape` strings still deserialize.
 
@@ -379,7 +379,7 @@ there, so until then another nest's coded sheets still look free. The load there
 reads the codes on every other open server nest (Draft, Quote or To Be Cut, not deleted)
 from [`/api/nests/stock-item-codes`](nest-storage.md#stock-item-codes-in-use), passing the
 nest being edited as `exclude` so its own codes stay offered. `LedgerCodeFilter`
-(`OpenNest.Data/MaterialLedger/`) takes each such code out of the mapped rows: every copy
+(`src/OpenNest.Data/MaterialLedger/`) takes each such code out of the mapped rows: every copy
 leaves the row's item codes and locations, its quantity drops by the copies removed (a
 bundle loses all its sheets), and a row left empty is dropped. The summary counts them, for
 example "Ledger: 2 sheet sizes, 5 drops (3 on other nests)". When the codes cannot be read

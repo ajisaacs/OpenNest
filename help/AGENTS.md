@@ -7,7 +7,7 @@ build and capture steps. The repository's root AGENTS.md also applies.
   Keep implementation detail in the OpenNest repo's `docs/`.
 - Number markup callouts in the order the steps under the picture are written, and
   keep one numbered list per picture.
-- `docs/topics.json` IDs are a contract with the app (`OpenNest/Help/HelpTopics.cs`; `HelpTopicsTests` fails on an unmapped ID):
+- `docs/topics.json` IDs are a contract with the app (`src/OpenNest/Help/HelpTopics.cs`; `HelpTopicsTests` fails on an unmapped ID):
   never rename or remove one; point it at a new page or `page.html#anchor`. Give
   targeted headings explicit anchors (`## Heading {#anchor}`).
 - Run `python tools/build.py` before committing; it fails on broken links and on topics

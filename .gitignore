@@ -222,7 +222,7 @@ docs/superpowers/
 **/Properties/launchSettings.json
 
 # Local test config (contains user-specific paths to proprietary test assets)
-OpenNest.Tests/test-config.json
+tests/OpenNest.Tests/test-config.json
 
 # Vendor programming manuals: keep reference copies outside source control.
 CINCINNATI LASER PROGRAMMING MANUAL.pdf

@@ -19,7 +19,7 @@ draws the cuts and marks where each cut is pierced.
 
 ## Geometry contract
 
-`BreakoffBuilder` (`OpenNest.Core/Breakoffs`) resolves each `Drawing.Breakoffs` entry
+`BreakoffBuilder` (`src/OpenNest.Core/Breakoffs`) resolves each `Drawing.Breakoffs` entry
 against the entities being cut:
 
 - The two sides are the outline from one end of the joining line to the other, closed

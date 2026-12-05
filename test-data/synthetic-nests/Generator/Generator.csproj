@@ -6,6 +6,6 @@
     <RootNamespace>OpenNest.SyntheticNests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../OpenNest.IO/OpenNest.IO.csproj" />
+    <ProjectReference Include="../../../src/OpenNest.IO/OpenNest.IO.csproj" />
   </ItemGroup>
 </Project>

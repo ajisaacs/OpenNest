@@ -41,7 +41,7 @@ nesting geometry, cut time or posts, and it does not appear in DXF, DWG or SVG e
 - `Drawing.LabelBox` stores the center, the sides (`Width` along the text, `Height` across
   it) and the counterclockwise `Rotation` in radians, in the source frame, the frame of the
   converter's entities. Null when none is set.
-- `LabelBoxFinder` (`OpenNest.Core/Labels`) is a pure, deterministic function of the part as
+- `LabelBoxFinder` (`src/OpenNest.Core/Labels`) is a pure, deterministic function of the part as
   it will be cut (visible, roles, breakoffs and tabbed cutouts applied, as the Dimensions
   code reads it), its bends and a `LabelBoxOptions`. The converter tries
   `LabelBoxOptions.Sizes(units)` largest first and keeps the first box found: eight characters
@@ -177,8 +177,8 @@ without a message), and a parts-per-bend-group list in the part printout and nes
 ## Regression checks
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~Labels"
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~PartLabelTests"
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~BendLabelTests"
-scripts/Test-Hidden.ps1 OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --filter FullyQualifiedName~CadConverterLabelBoxTests
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~Labels"
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~PartLabelTests"
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~BendLabelTests"
+scripts/Test-Hidden.ps1 tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --filter FullyQualifiedName~CadConverterLabelBoxTests
 ```

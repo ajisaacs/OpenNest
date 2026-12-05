@@ -7,7 +7,7 @@ see [automatic nesting and validation](automatic-nesting.md).
 ## Built-in engines
 
 Engines are named for the jobs they suit, not for how or by whom they were built; Raster is the exception, named for its method because the job it suits (a fast first plan) is a speed another engine may overtake. Engine code lives
-in `OpenNest.Engine/NestingEngines/<Name>/`, its tests in `OpenNest.Engine.Tests/NestingEngines/`.
+in `src/OpenNest.Engine/NestingEngines/<Name>/`, its tests in `tests/OpenNest.Engine.Tests/NestingEngines/`.
 
 | Engine | Best for | Method |
 |---|---|---|
@@ -572,7 +572,7 @@ and beside them, ends at 62.1, and leaves a 33.4 x 47.5 drop rather than 20.3 x 
 
 ## Raster
 
-Raster (`OpenNest.Engine/NestingEngines/Raster/`) nests on two raster grids per part spacing. The
+Raster (`src/OpenNest.Engine/NestingEngines/Raster/`) nests on two raster grids per part spacing. The
 fine cell is an eighth of the part spacing (of 0.25 with none), coarsened only so the largest part
 spans at most 2400 cells and the largest sheet 8000; the coarse cell is four fine cells. A mask
 marks every cell whose center lies in the part's material, read from the outline the layout check
@@ -720,7 +720,7 @@ representation; repeating does not bypass whole-job validation or change cutting
 
 ## Circles
 
-Circles (`OpenNest.Engine/NestingEngines/Circles/`) packs every part as its minimum enclosing
+Circles (`src/OpenNest.Engine/NestingEngines/Circles/`) packs every part as its minimum enclosing
 circle (`CirclePacking/Item`): the circle covers the layout check's outward-flattened perimeter,
 so packing is never more lenient than the check. When any readable part fills less than 0.8 of
 that circle (a square fills 0.64, a gear about 0.85), it returns everything unplaced without
@@ -767,7 +767,7 @@ a hole is saved from the sheet, so proposals compare insert outline area, never 
 areas keep the tighter or earlier proposal. A hole takes one large part over a crowd of tiny ones
 of less area; a crowd of small copies still wins when it seats more.
 
-`CutoutLatticeFill` (`OpenNest.Engine/Jobs/Cutouts/`) fills one closed cutout with copies of one
+`CutoutLatticeFill` (`src/OpenNest.Engine/Jobs/Cutouts/`) fills one closed cutout with copies of one
 part. It runs Lattice over the cutout's bounds plus one part step on every side, then shifts
 that lattice across a grid of offsets of up to half a step each way. At each offset it keeps the
 copies whose spacing-grown outline lies inside the cutout, using the part's inner-fit region of
@@ -955,7 +955,7 @@ To see where Default spends its time and what each part of it contributes, set
 or server worker):
 
 ```powershell
-$env:OPENNEST_NEST_LOG = "$env:TEMP\nest-log"; dotnet run -c Release --project OpenNest.Benchmark -- <jobs> --engines Default --parallel 1
+$env:OPENNEST_NEST_LOG = "$env:TEMP\nest-log"; dotnet run -c Release --project src/OpenNest.Benchmark -- <jobs> --engines Default --parallel 1
 ```
 
 Each Default solve writes `nest-<time>-<pid>-<n>.jsonl`, one event per line with `t`

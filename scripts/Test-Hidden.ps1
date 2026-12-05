@@ -13,7 +13,7 @@
     .\scripts\Test-Hidden.ps1
 
 .EXAMPLE
-    .\scripts\Test-Hidden.ps1 OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --no-build --filter FullyQualifiedName~DrawingLibrary
+    .\scripts\Test-Hidden.ps1 tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --no-build --filter FullyQualifiedName~DrawingLibrary
 #>
 # No param block: it would bind the first dotnet argument by position, and
 # dotnet's short switches (-v, -e) by prefix. Everything is read from $args.
@@ -235,7 +235,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
 
 $repoRoot = Split-Path $PSScriptRoot -Parent
 if ($testArgs.Count -eq 0) {
-    $testArgs.Add((Join-Path $repoRoot 'OpenNest.WinForms.Tests\OpenNest.WinForms.Tests.csproj'))
+    $testArgs.Add((Join-Path $repoRoot 'tests\OpenNest.WinForms.Tests\OpenNest.WinForms.Tests.csproj'))
 }
 
 $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source

@@ -1,6 +1,6 @@
 # OpenNest.Server deployment example: one instance, one local data volume, LAN-only.
 # Usage: docker compose --env-file <local-env> -f compose.server.yaml up -d
-# Start from OpenNest.Server/server.env.example. See docs/nest-storage.md before deploying.
+# Start from src/OpenNest.Server/server.env.example. See docs/nest-storage.md before deploying.
 name: opennest-server
 services:
   opennest-server:

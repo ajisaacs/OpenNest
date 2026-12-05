@@ -2,7 +2,7 @@
 
 A sheet need not be a rectangle: a remnant or drop, a sheet with a burned or damaged area, or
 one already cut into can be nested on as it is. Such a sheet carries a `SheetOutline`
-(`OpenNest.Core/SheetOutline.cs`): a closed polygon in plate coordinates (the sheet's
+(`src/OpenNest.Core/SheetOutline.cs`): a closed polygon in plate coordinates (the sheet's
 lower-left frame, as clamp zones) with optional obstacle polygons for areas inside it that must
 stay empty. The plate's `Size` stays the outline's bounding box, so every rectangular code path
 keeps working on the box; the outline narrows what may hold parts.

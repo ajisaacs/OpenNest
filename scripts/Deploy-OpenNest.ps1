@@ -8,7 +8,7 @@ This is separate from scripts/Publish-Windows.ps1 and the GitHub release
 process (docs/releasing.md): it targets a privately hosted feed, not a
 public GitHub Release, and never embeds that feed's host or path in source.
 
-Bump <Version> in OpenNest/OpenNest.csproj before running this for a new
+Bump <Version> in src/OpenNest/OpenNest.csproj before running this for a new
 release.
 
 Examples:
@@ -34,7 +34,7 @@ $ScriptDir = Split-Path -Parent $PSCommandPath
 $RepoRoot = if ((Split-Path -Leaf $ScriptDir) -eq 'scripts') { Split-Path -Parent $ScriptDir } else { $ScriptDir }
 Write-Host "Repository root: $RepoRoot"
 
-$ProjectPath = Join-Path $RepoRoot 'OpenNest\OpenNest.csproj'
+$ProjectPath = Join-Path $RepoRoot 'src\OpenNest\OpenNest.csproj'
 if (-not (Test-Path -LiteralPath $ProjectPath)) { throw "Project not found at: $ProjectPath" }
 
 $csprojContent = Get-Content -LiteralPath $ProjectPath -Raw
@@ -47,8 +47,8 @@ Push-Location $RepoRoot
 try { & dotnet tool restore } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw "dotnet tool restore failed" }
 
-$PublishDir = Join-Path $RepoRoot 'OpenNest\bin\publish-tmp'
-$ReleasesDir = Join-Path $RepoRoot 'OpenNest\bin\releases'
+$PublishDir = Join-Path $RepoRoot 'src\OpenNest\bin\publish-tmp'
+$ReleasesDir = Join-Path $RepoRoot 'src\OpenNest\bin\releases'
 if (Test-Path $PublishDir) { Remove-Item $PublishDir -Recurse -Force }
 
 Write-Host "Publishing self-contained build..."

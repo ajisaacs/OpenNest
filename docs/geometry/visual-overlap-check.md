@@ -338,7 +338,7 @@ preparation or one Clipper2 intersection.
 
 ## Verification
 
-`OpenNest.Tests/Diagnostics/PlateOverlapAnalyzerTests.cs` exercises analytical
+`tests/OpenNest.Tests/Diagnostics/PlateOverlapAnalyzerTests.cs` exercises analytical
 rectangle regions/areas, containment and contact, both operands' holes, concave
 and disconnected intersections, connected islands with holes (including an island
 enclosed by both parts' holes), curves, baseline rotation, large translations,
@@ -347,7 +347,7 @@ inputs, snapshot isolation, read-only output, cutting-program independence, and
 cancellation. Run:
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~PlateOverlapAnalyzerTests|FullyQualifiedName~OverlapReportStateTests|FullyQualifiedName~PolygonAreaMomentsTests|FullyQualifiedName~OverlapPairPresentationTests|FullyQualifiedName~OverlapHoverPagesTests|FullyQualifiedName~IncrementalOverlapAnalysisTests|FullyQualifiedName~OverlapAutoCheckSchedulerTests|FullyQualifiedName~OverlapMarkerTests|FullyQualifiedName~PolyLabel'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~PlateOverlapAnalyzerTests|FullyQualifiedName~OverlapReportStateTests|FullyQualifiedName~PolygonAreaMomentsTests|FullyQualifiedName~OverlapPairPresentationTests|FullyQualifiedName~OverlapHoverPagesTests|FullyQualifiedName~IncrementalOverlapAnalysisTests|FullyQualifiedName~OverlapAutoCheckSchedulerTests|FullyQualifiedName~OverlapMarkerTests|FullyQualifiedName~PolyLabel'
 ```
 
 `IncrementalOverlapAnalysisTests` compares incremental rechecks with uncached full
@@ -368,13 +368,13 @@ pair and long/Unicode name, with navigation bounds and explicit tiny-view failur
 budget, and the last-resort fallback; `PolyLabelDifferentialTests` proves the heap
 queue returns bit-identical poles to the former sorted list, so label positions
 elsewhere do not move.
-`OpenNest.WinForms.Tests/PlateOverlapOverlayTests.cs` adds STA worker/publication,
+`tests/OpenNest.WinForms.Tests/PlateOverlapOverlayTests.cs` adds STA worker/publication,
 menu/MDI, path-cache, uniform-fill pixel, control-lifetime, and automatic-recheck
 (debounce, drag detection, busy wait, supersession, display/status) checks. Run those
 on Windows:
 
 ```sh
-dotnet test OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj
+dotnet test tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj
 ```
 
 Linux can cross-build with `-p:EnableWindowsTargeting=true`, but that does not

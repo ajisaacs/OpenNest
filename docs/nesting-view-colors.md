@@ -87,7 +87,7 @@ the etch, cut and fill rules above hold there too; WinForms still draws with
 On Windows, run:
 
 ```powershell
-dotnet test OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj -c Release --filter FullyQualifiedName~EtchDisplayTests
+dotnet test tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj -c Release --filter FullyQualifiedName~EtchDisplayTests
 ```
 
 Then inspect an actual nest with both cuts and etches: select/deselect and move a

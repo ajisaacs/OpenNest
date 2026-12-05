@@ -38,7 +38,7 @@ Next hardening should re-measure the remaining angled candidates of the U-shaped
 ## Regression verification
 
 ```bash
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Debug \
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Debug \
   --filter 'FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~NativeUClearanceTests'
 ```
 

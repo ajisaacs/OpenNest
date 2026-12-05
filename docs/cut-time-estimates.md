@@ -1,7 +1,7 @@
 # Cut-time estimates
 
 Calculate Cut Time, Plate > Simulate Cutting and the [nest report](nest-reports.md) share one
-timing model (`OpenNest.Core/CNC/CutSimulation.cs`, `ContourTiming.cs`, `MotionPlanner.cs`),
+timing model (`src/OpenNest.Core/CNC/CutSimulation.cs`, `ContourTiming.cs`, `MotionPlanner.cs`),
 and the last-used settings are shared through `SavedCutTimeSettings` (`OpenNest.Desktop`), which
 both desktop apps read and write in the user settings. Both apps word the timing through
 `CutTimeReport` and play the simulator through `CutSimulationPlayback`.

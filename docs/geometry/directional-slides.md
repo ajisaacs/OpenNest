@@ -35,10 +35,10 @@ Open/incomplete chains and ambiguous contacts conservatively block. Loops are re
 Verification commands:
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~SlideContactTests|FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~CompactorTests'
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj
-dotnet test OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj
-dotnet test OpenNest.IO.Tests/OpenNest.IO.Tests.csproj
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~SlideContactTests|FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~CompactorTests'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj
+dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj
+dotnet test tests/OpenNest.IO.Tests/OpenNest.IO.Tests.csproj
 ```
 
 The isolated repair tree (excluding other sessions' fill-performance and spacing-expander work) passed 130 targeted cases and the full Debug suites: main 1758 passed / 21 skipped, engine 300 passed, IO 41 passed. The main Release suite passed 1728 / 21 skipped. Skips are not counted as passes. The Windows desktop/test project cross-build passes in Release. Windows UI interaction was not runtime-verified on Linux.

@@ -14,7 +14,7 @@ control; redistribution permission has not been established.
 
 ## Output contract
 
-The current [writer](../Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberProgramWriter.cs)
+The current [writer](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberProgramWriter.cs)
 uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 
 - Header: nest/configuration/material comments; `V.E.MATERIAL`, `V.E.THICKNESS`,
@@ -102,7 +102,7 @@ Verify these on a test pair before production use.
 
 ## Configuration and boundaries
 
-See [CIFiberPostConfig](../Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberPostConfig.cs)
+See [CIFiberPostConfig](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberPostConfig.cs)
 for macro names, material mappings, unit codes, precision, and table limits.
 The post is named for the machine family; table size belongs in configuration.
 In the desktop app these settings open in a sectioned editor (Machine, Sheets,
@@ -154,15 +154,15 @@ Until then such nests still post `MSN` through `DefaultMaterialCode`.
 
 ## Verification
 
-[Output-contract tests](../OpenNest.Tests/CincinnatiCIFiber/CIFiberPostProcessorTests.cs)
+[Output-contract tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberPostProcessorTests.cs)
 cover a square with a hole, kerf side for either winding, coordinate
 transforms/formatting, lead-in rejection,
 cut-off sequencing and output, table bounds, suppression/scribe handling, and
 multi-sheet output in both modes.
-[Common-line post tests](../OpenNest.Tests/CommonLines/CommonLinePostTests.cs) hold a golden
+[Common-line post tests](../tests/OpenNest.Tests/CommonLines/CommonLinePostTests.cs) hold a golden
 program for a planned two-part pair (the owner's perimeter starting on the common line, and the partner's remainder), the remainders'
 compensation side for either winding, and the refusals of posts without support.
-[Sample regression tests](../OpenNest.Tests/CincinnatiCIFiber/CIFiberSampleRegressionTests.cs)
+[Sample regression tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberSampleRegressionTests.cs)
 post a nest rebuilt from a Cincinnati machine sample, whose parts carry the
 sample's own pierce, lead-in and cut moves. Posted unchanged, the program body
 must match the sample line for line (macro, G41/G42 side, lead-ins and cuts).
@@ -170,7 +170,7 @@ The fixture stays outside the repository and the tests skip when
 `test-config.json` does not point at it. Run:
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedName~CincinnatiCIFiber
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedName~CincinnatiCIFiber
 ```
 
 Keep this summary aligned with the implementation and tests. Cite the relevant

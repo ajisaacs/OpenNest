@@ -4,7 +4,7 @@ The opt-in 144-part synthetic grid probe measures only `CuttingPlanService.Plan`
 fixture creation, assertions, desktop rendering or posting:
 
 ```sh
-OPENNEST_RUN_CUTTING_PERF=1 dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release \
+OPENNEST_RUN_CUTTING_PERF=1 dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release \
   --filter 'FullyQualifiedName~ReorderSearchTests.DenseGrid144_PerformanceProbe' \
   --logger 'console;verbosity=detailed'
 ```

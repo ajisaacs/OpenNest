@@ -150,10 +150,10 @@ def main(argv=None):
             output.mkdir(parents=True, exist_ok=True)
             (output / "accepted.json").unlink(missing_ok=True)
             print(f"Evidence directory: {output}", flush=True)
-            project = ROOT / "OpenNest.Benchmark/OpenNest.Benchmark.csproj"
+            project = ROOT / "src/OpenNest.Benchmark/OpenNest.Benchmark.csproj"
             run_process(["dotnet", "build", str(project), "-c", "Release",
                          "--disable-build-servers"], deadline, output / "build.log")
-            assembly = ROOT / "OpenNest.Benchmark/bin/Release/net8.0/OpenNest.Benchmark.dll"
+            assembly = ROOT / "src/OpenNest.Benchmark/bin/Release/net8.0/OpenNest.Benchmark.dll"
             command = ["dotnet", str(assembly), str(args.fixtures.resolve()),
                        "--engines", "Irregular", "--parallel", str(args.parallel),
                        "--progress", "--csv", str(output / "results.csv")]

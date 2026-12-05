@@ -3,14 +3,14 @@ name: Server image
 on:
   pull_request:
     paths:
-      - 'OpenNest.Server/**'
-      - 'OpenNest.Data/**'
-      - 'OpenNest.Core/**'
-      - 'OpenNest.Server.Worker/**'
-      - 'OpenNest.Api/**'
-      - 'OpenNest.Engine/**'
-      - 'OpenNest.IO/**'
-      - 'OpenNest.Server.Tests/**'
+      - 'src/OpenNest.Server/**'
+      - 'src/OpenNest.Data/**'
+      - 'src/OpenNest.Core/**'
+      - 'src/OpenNest.Server.Worker/**'
+      - 'src/OpenNest.Api/**'
+      - 'src/OpenNest.Engine/**'
+      - 'src/OpenNest.IO/**'
+      - 'tests/OpenNest.Server.Tests/**'
       - 'scripts/Server.Tests/**'
       - 'scripts/Test-ServerContainer.sh'
       - 'scripts/test_server_container_cleanup.py'
@@ -22,14 +22,14 @@ on:
   push:
     branches: [master]
     paths:
-      - 'OpenNest.Server/**'
-      - 'OpenNest.Data/**'
-      - 'OpenNest.Core/**'
-      - 'OpenNest.Server.Worker/**'
-      - 'OpenNest.Api/**'
-      - 'OpenNest.Engine/**'
-      - 'OpenNest.IO/**'
-      - 'OpenNest.Server.Tests/**'
+      - 'src/OpenNest.Server/**'
+      - 'src/OpenNest.Data/**'
+      - 'src/OpenNest.Core/**'
+      - 'src/OpenNest.Server.Worker/**'
+      - 'src/OpenNest.Api/**'
+      - 'src/OpenNest.Engine/**'
+      - 'src/OpenNest.IO/**'
+      - 'tests/OpenNest.Server.Tests/**'
       - 'scripts/Server.Tests/**'
       - 'scripts/Test-ServerContainer.sh'
       - 'scripts/test_server_container_cleanup.py'
@@ -83,8 +83,8 @@ jobs:
           python3 -m unittest discover -s scripts -p test_server_container_cleanup.py -v
       - name: Build and test Server
         run: |
-          dotnet build OpenNest.Server/OpenNest.Server.csproj -c Release
-          dotnet test OpenNest.Server.Tests/OpenNest.Server.Tests.csproj -c Release --logger 'trx;LogFileName=server.trx' --results-directory "$RESULTS/tests"
+          dotnet build src/OpenNest.Server/OpenNest.Server.csproj -c Release
+          dotnet test tests/OpenNest.Server.Tests/OpenNest.Server.Tests.csproj -c Release --logger 'trx;LogFileName=server.trx' --results-directory "$RESULTS/tests"
       - name: Resolve base image digests
         id: bases
         run: python3 scripts/server_image_release.py bases
@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RESULTS"
-          docker build --pull --no-cache --platform linux/amd64 --provenance=false --sbom=false -f OpenNest.Server/Dockerfile \
+          docker build --pull --no-cache --platform linux/amd64 --provenance=false --sbom=false -f src/OpenNest.Server/Dockerfile \
             --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$SOURCE_SHA" \
             --build-arg SDK_IMAGE="$SDK_IMAGE" --build-arg RUNTIME_IMAGE="$RUNTIME_IMAGE" \
             -t "$LOCAL_IMAGE" . 2>&1 | tee "$RESULTS/build.log"
@@ -180,8 +180,8 @@ jobs:
           python3 -m unittest discover -s scripts -p test_server_container_cleanup.py -v
       - name: Build and test exact Server source
         run: |
-          dotnet build OpenNest.Server/OpenNest.Server.csproj -c Release
-          dotnet test OpenNest.Server.Tests/OpenNest.Server.Tests.csproj -c Release --logger 'trx;LogFileName=server.trx' --results-directory "$RESULTS/tests"
+          dotnet build src/OpenNest.Server/OpenNest.Server.csproj -c Release
+          dotnet test tests/OpenNest.Server.Tests/OpenNest.Server.Tests.csproj -c Release --logger 'trx;LogFileName=server.trx' --results-directory "$RESULTS/tests"
       - name: Resolve base image digests
         id: bases
         run: python3 scripts/server_image_release.py bases
@@ -193,7 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RESULTS"
-          docker build --pull --no-cache --platform linux/amd64 --provenance=false --sbom=false -f OpenNest.Server/Dockerfile \
+          docker build --pull --no-cache --platform linux/amd64 --provenance=false --sbom=false -f src/OpenNest.Server/Dockerfile \
             --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$SOURCE_SHA" \
             --build-arg SDK_IMAGE="$SDK_IMAGE" --build-arg RUNTIME_IMAGE="$RUNTIME_IMAGE" \
             -t "$LOCAL_IMAGE" . 2>&1 | tee "$RESULTS/build.log"

@@ -9,7 +9,7 @@ separate Win32 desktop instead, so nothing appears and focus stays put.
 .\scripts\Test-Hidden.ps1
 
 # Any dotnet test arguments, passed through unchanged
-.\scripts\Test-Hidden.ps1 OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --no-build --filter FullyQualifiedName~DrawingLibrary
+.\scripts\Test-Hidden.ps1 tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj --no-build --filter FullyQualifiedName~DrawingLibrary
 
 # Allow longer than the default 30 minutes
 .\scripts\Test-Hidden.ps1 -HiddenTimeoutMinutes 60

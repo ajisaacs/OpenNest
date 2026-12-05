@@ -25,7 +25,7 @@ try {
     $package = Join-Path $output 'OpenNest'
     $common = @('-c', 'Release', '-r', 'win-x64', "-p:Version=$Version", '-p:DebugType=None', '-p:DebugSymbols=false')
 
-    dotnet publish OpenNest/OpenNest.csproj @common --self-contained true -o $package
+    dotnet publish src/OpenNest/OpenNest.csproj @common --self-contained true -o $package
     if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }
 
     # Build hooks copy to bin/, not PublishDir. Explicitly package every shipped post.
@@ -34,7 +34,7 @@ try {
     foreach ($name in @('Cincinnati', 'CincinnatiCIFiber', 'GravographIS')) {
         $project = "OpenNest.Posts.$name"
         $staging = Join-Path $output "post-build/$name"
-        dotnet publish "Posts/$project/$project.csproj" @common --self-contained false -o $staging
+        dotnet publish "src/Posts/$project/$project.csproj" @common --self-contained false -o $staging
         if ($LASTEXITCODE -ne 0) { throw "$project publish failed." }
         Copy-Item "$staging/$project.dll" $posts
         if (Test-Path "$staging/$project.json") { Copy-Item "$staging/$project.json" $posts }

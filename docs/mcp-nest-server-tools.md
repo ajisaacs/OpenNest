@@ -3,7 +3,7 @@
 `OpenNest.Mcp` has Database-mode tools beside its local `.nest` tools: an agent can go from
 "these sets × these quantities" to saved, nested Draft nests on the nest server in one or two
 calls, the same nests the desktop's **Make Nests** makes ([release panel](nest-storage.md#make-nests-the-release-panel-desktop)).
-They live in `OpenNest.Mcp/Tools/NestServerTools.cs`; the release itself is
+They live in `src/OpenNest.Mcp/Tools/NestServerTools.cs`; the release itself is
 `OpenNest.Data.SetReleaseSession`, unchanged.
 
 ## Setup
@@ -103,7 +103,7 @@ undo_release {"release": "<id from make_nests>"}
 
 ## Tests
 
-`OpenNest.Server.Tests/McpNestServerToolsTests.cs` runs the tools against the in-process
+`tests/OpenNest.Server.Tests/McpNestServerToolsTests.cs` runs the tools against the in-process
 server (sets by name, a two-material release on two sheet sizes with server-named drafts,
 a merge, guarded re-nests, a refused and a partial undo). Never point development or tests
 at the production nest server.

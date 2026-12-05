@@ -30,7 +30,7 @@ without tab centers still builds with that even spacing, and stored centers neve
 
 ## Geometry contract
 
-`TabbedCutoutBuilder` (`OpenNest.Core/TabbedCutouts`) resolves each
+`TabbedCutoutBuilder` (`src/OpenNest.Core/TabbedCutouts`) resolves each
 `Drawing.TabbedCutouts` entry against the entities being cut, after breakoffs:
 
 - The hole is chained into one loop with its joints made exact (a circle becomes two half

@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(OpenNestDir)/OpenNest.IO/OpenNest.IO.csproj" />
-    <ProjectReference Include="$(OpenNestDir)/OpenNest.Data/OpenNest.Data.csproj" />
+    <ProjectReference Include="$(OpenNestDir)/src/OpenNest.IO/OpenNest.IO.csproj" />
+    <ProjectReference Include="$(OpenNestDir)/src/OpenNest.Data/OpenNest.Data.csproj" />
   </ItemGroup>
 </Project>

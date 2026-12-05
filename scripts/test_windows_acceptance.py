@@ -56,7 +56,7 @@ class WindowsAcceptanceTests(unittest.TestCase):
     def test_repository_overlay_manifest_methods_exist_in_the_source(self):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "scripts/windows-acceptance.json").read_text(encoding="utf-8"))
-        source = (root / "OpenNest.WinForms.Tests/PlateOverlapOverlayTests.cs").read_text(encoding="utf-8-sig")
+        source = (root / "tests/OpenNest.WinForms.Tests/PlateOverlapOverlayTests.cs").read_text(encoding="utf-8-sig")
         prefix = "OpenNest.WinForms.Tests.PlateOverlapOverlayTests."
         required = {test["method"] for group in manifest["groups"] for test in group["required_tests"]
                     if test["method"].startswith(prefix)}

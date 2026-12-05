@@ -51,13 +51,13 @@ machine.
   [OpenNest source](https://github.com/ajisaacs/OpenNest):
 
     ```sh
-    docker build --pull -f OpenNest.Server/Dockerfile -t opennest-server:local .
+    docker build --pull -f src/OpenNest.Server/Dockerfile -t opennest-server:local .
     ```
 
 ### Start it
 
 1. Make a folder for the server on the Docker machine. Copy two files into it from the
-   OpenNest source: `compose.server.yaml` and `OpenNest.Server/server.env.example`.
+   OpenNest source: `compose.server.yaml` and `src/OpenNest.Server/server.env.example`.
 2. Rename `server.env.example` to `server.env` and edit it:
 
     | Setting | What to enter |

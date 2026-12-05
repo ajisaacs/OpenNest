@@ -25,7 +25,7 @@ saved radius and diameter dimensions (see [part printouts](nest-reports.md#part-
     curve's center (radians) and the signed offset from the curve to the label along the
     leader, positive outside.
   - Zero is never a valid offset.
-- `DimensionBuilder` (`OpenNest.Core/Dimensions`) measures overall dimensions from the
+- `DimensionBuilder` (`src/OpenNest.Core/Dimensions`) measures overall dimensions from the
   entities as they will be cut: visible, with roles, breakoffs and tabbed cutouts applied, as
   the Program tab builds them. `FileListItem.Bounds` is not used because it includes hidden
   layers.
@@ -71,7 +71,7 @@ simplified.
   breakoffs and tabbed cutouts. Etched, display-only, excluded and hidden circles are not
   listed.
 - Diameters are rounded to four decimals, in the drawing's units; holes that agree to four
-  decimals share a row. `HoleTable` (`OpenNest.Core/Dimensions`) builds the rows.
+  decimals share a row. `HoleTable` (`src/OpenNest.Core/Dimensions`) builds the rows.
 - The table is a view only: it stores nothing in the drawing and never affects the program.
 
 File format: see [drawing dimensions](nest-file-format.md#drawing-dimensions).

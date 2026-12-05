@@ -134,7 +134,7 @@ result to a directory you provide:
 ./scripts/Deploy-OpenNest.ps1 -FeedHost <host> -FeedUser <user> -RemoteDataDir <path>
 ```
 
-Bump `<Version>` in `OpenNest/OpenNest.csproj` before each run. This is
+Bump `<Version>` in `src/OpenNest/OpenNest.csproj` before each run. This is
 independent of [the GitHub release process](releasing.md) and of
 `Publish-Windows.ps1` — the latter always overrides `<Version>` via
 `-p:Version`, so the two don't conflict. Machines on a self-hosted feed only see

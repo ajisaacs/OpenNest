@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <PackageReference Include="Xunit.SkippableFact" Version="1.4.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpenNest.Api\OpenNest.Api.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Console\OpenNest.Console.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Benchmark\OpenNest.Benchmark.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Data\OpenNest.Data.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Core\OpenNest.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Engine\OpenNest.Engine.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.IO\OpenNest.IO.csproj" />
+    <ProjectReference Include="..\..\src\OpenNest.Reporting\OpenNest.Reporting.csproj" />
+    <ProjectReference Include="..\..\src\Posts\OpenNest.Posts.Cincinnati\OpenNest.Posts.Cincinnati.csproj" />
+    <ProjectReference Include="..\..\src\Posts\OpenNest.Posts.CincinnatiCIFiber\OpenNest.Posts.CincinnatiCIFiber.csproj" />
+    <ProjectReference Include="..\..\src\Posts\OpenNest.Posts.GravographIS\OpenNest.Posts.GravographIS.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Bending\TestData\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Splitting\TestData\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="test-config.json" Condition="Exists('test-config.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

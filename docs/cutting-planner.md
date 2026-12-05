@@ -1118,7 +1118,7 @@ physical safety qualification.
 ## Portable regression gate
 
 ```sh
-dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter 'FullyQualifiedName~CuttingPlanning|FullyQualifiedName~PostVerificationAnalyzerTests'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter 'FullyQualifiedName~CuttingPlanning|FullyQualifiedName~PostVerificationAnalyzerTests'
 ```
 
 Synthetic fixtures exercise whole-part routing and internal-hole crossing repair,

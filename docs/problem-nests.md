@@ -22,8 +22,8 @@ nest: a plate tagged with another area can still run out of budget after such a 
 | `geometry-checks` | The checks a route must pass: rapid crossings, lead and material paths, replay, overlaps (`ReleasedContourState`, `LeadPathValidator`, `LeadMaterialSnapshot`, `ContourProgramVerifier`, `PlateOverlapAnalyzer`) |
 | `cut-offs` | Cut-off segments in the plan (`CutOffInsertion`, `CutOffSegments`, `PlateSequencing` cut-off placement, automatic scrap cut-offs) |
 | `grid` | Large plates: the aligned-grid serpentine, or any work done once per part or per pair that would grow on thousands of parts (`CuttingGridOrder`, per-part capture and checks) |
-| `auto-nest` | Auto Nest's layout, not its cutting plan: the whole-job nesting engines (`OpenNest.Engine/NestingEngines/`) and what they share. Guarded by sheet count, not by planning |
-| `fill` | The plate fill engine: `OpenNest.Engine/Fill/`, `OpenNest.Engine/Strategies/`, `OpenNest.Engine/BestFit/`, `PlateFiller` and `PlateFillService`. Guarded by part count per plate, not by planning. Best fits also feed Auto Nest, so a best-fit change runs `auto-nest` too |
+| `auto-nest` | Auto Nest's layout, not its cutting plan: the whole-job nesting engines (`src/OpenNest.Engine/NestingEngines/`) and what they share. Guarded by sheet count, not by planning |
+| `fill` | The plate fill engine: `src/OpenNest.Engine/Fill/`, `src/OpenNest.Engine/Strategies/`, `src/OpenNest.Engine/BestFit/`, `PlateFiller` and `PlateFillService`. Guarded by part count per plate, not by planning. Best fits also feed Auto Nest, so a best-fit change runs `auto-nest` too |
 
 A new planner area goes in `ProblemNestRegressionTests.PlannerAreas` and this table together. A misspelt area,
 in a comment or the filter, fails the run rather than skipping nests.
@@ -33,7 +33,7 @@ in a comment or the filter, fails the run rather than skipping nests.
 ```sh
 # Windows PowerShell: $env:OPENNEST_PROBLEM_NESTS_SERVER = "http://<server>:<port>"
 OPENNEST_PROBLEM_NESTS_SERVER=http://<server>:<port> \
-  dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release \
+  dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release \
   --filter "Category=ProblemNests" --logger "console;verbosity=detailed"
 ```
 
@@ -99,7 +99,7 @@ area:
 ```sh
 OPENNEST_PROBLEM_NESTS_SERVER=http://<server>:<port> OPENNEST_PROBLEM_NESTS_CHECKS=auto-nest \
 OPENNEST_PROBLEM_NESTS_RECORD=1 \
-  dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release \
+  dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release \
   --filter "Category=ProblemNests" --logger "console;verbosity=detailed"
 ```
 
@@ -210,7 +210,7 @@ OPENNEST_PRODUCTION_CORPUS=<folder of .nest files> \
 OPENNEST_PRODUCTION_CORPUS_MACHINES=<folder of machine JSON> \
 OPENNEST_PRODUCTION_CORPUS_PARAMETERS=<cutting-parameters JSON> \
 OPENNEST_PRODUCTION_CORPUS_REPORT=<report.jsonl> \
-  dotnet test OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "Category=ProductionCorpus"
+  dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "Category=ProductionCorpus"
 ```
 
 `OPENNEST_PRODUCTION_CORPUS_PARALLELISM` (default 4) plans that many nests at once, so times

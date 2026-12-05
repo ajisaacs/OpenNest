@@ -52,7 +52,7 @@ $ScriptDir = Split-Path -Parent $PSCommandPath
 $RepoRoot = if ((Split-Path -Leaf $ScriptDir) -eq 'scripts') { Split-Path -Parent $ScriptDir } else { $ScriptDir }
 Write-Host "Repository root: $RepoRoot"
 
-$Dockerfile = Join-Path $RepoRoot 'OpenNest.Server\Dockerfile'
+$Dockerfile = Join-Path $RepoRoot 'src\OpenNest.Server\Dockerfile'
 if (-not (Test-Path -LiteralPath $Dockerfile)) { throw "Dockerfile not found at: $Dockerfile" }
 
 foreach ($tool in 'docker', 'git', 'ssh', 'scp') {
