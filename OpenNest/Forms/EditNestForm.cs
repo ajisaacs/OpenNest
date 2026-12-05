@@ -561,10 +561,18 @@ namespace OpenNest.Forms
                 platesListView.SelectedIndex = PlateManager.CurrentIndex;
 
             updatingPlateList = false;
+            tabPage1.Text = $"Plates ({PlateTabCount(Nest.Plates)})";
 
             if (focused != null && focused != platesListView)
                 focused.Focus();
         }
+
+        /// <summary>
+        /// The plates the Plates tab counts: every plate but the trailing empty one the window
+        /// keeps for the next placement, which is not yet a plate of the job.
+        /// </summary>
+        internal static int PlateTabCount(IList<Plate> plates) =>
+            plates.Count > 0 && plates[^1].Parts.Count == 0 ? plates.Count - 1 : plates.Count;
 
         private Control GetFocusedControl()
         {
@@ -675,6 +683,8 @@ namespace OpenNest.Forms
         private void UpdateDrawingListEmptyText()
         {
             drawingListBox1.EmptyText = DrawingListRow.EmptyText(hideNestedButton.Checked, Nest.Drawings.Count);
+            // The tab counts every drawing in the nest, including any Hide Fully Nested hides.
+            tabPage2.Text = $"Drawings ({Nest.Drawings.Count})";
         }
 
         public void Save()
