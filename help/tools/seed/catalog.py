@@ -1,7 +1,8 @@
 """Write the made-up data for a throwaway screenshot server: DXF parts (inches) and catalog.json.
 
 Everything here is invented: four customers, 24 parts, six drawing sets and the example
-saved nests copy_nests.py adds. People are never invented: saved-by and made-by are "AJ".
+saved nests copy_nests.py adds. People are never invented: saved-by and made-by are SAVED_BY,
+the initials of whoever takes the captures.
 
 Usage: python tools/seed/catalog.py <output folder>
 """

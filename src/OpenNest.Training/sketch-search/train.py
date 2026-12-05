@@ -6,7 +6,7 @@ Held-out drawings (sketch_common.is_holdout) and near-duplicate renderings, whic
 would be false negatives within a batch, are left out. No hand labeling is needed.
 
   python train.py --index C:\\SketchIndex --out C:\\SketchIndex\\model
-  python build_index.py --index C:\\SketchIndex --server http://barge.lan:8091 --model C:\\SketchIndex\\model
+  python build_index.py --index C:\\SketchIndex --server http://nestserver.lan:8090 --model C:\\SketchIndex\\model
 """
 import argparse
 import json

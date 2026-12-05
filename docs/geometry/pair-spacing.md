@@ -53,6 +53,6 @@ Baseline `bc5fd86996da3abb98bb3b1da5f81de82692bf5e` failed 18 of the original 22
 | Engine Release | 300 | 0 | 0 |
 | IO Release | 41 | 0 | 0 |
 
-The detached worktree includes the local fixture configuration. The 21 main-suite skips are reported rather than counted as passes. No Windows runtime result is implied.
+The run included the optional local fixture configuration. The 21 main-suite skips are reported rather than counted as passes. No Windows runtime result is implied.
 
-Local evidence: `/home/aj/extracted/2026-09-27/u-part-spacing/` (original diagnosis, before/fixed raw layouts, input hashes, RED tests) and its `resumed/` directory (fresh DXF probe, independent measurements, full-suite TRX/logs and review). The synthetic regression sources are the portable reproduction; local evidence paths are supplementary, not a build dependency.
+The synthetic regression sources are the portable reproduction; nothing outside the repository is needed to rerun it.

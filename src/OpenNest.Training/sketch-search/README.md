@@ -17,7 +17,7 @@ A CPU-only torch works, but embedding is much slower than on a GPU.
 ## Build the index
 
 ```sh
-python build_index.py --index C:\SketchIndex --server http://barge.lan:8091
+python build_index.py --index C:\SketchIndex --server http://nestserver.lan:8090
 python build_index.py --index C:\SketchIndex --dxf X:\Archive
 ```
 
@@ -85,7 +85,7 @@ synthetic sketches of the library itself needs no labeling:
 
 ```sh
 python train.py --index C:\SketchIndex --out C:\SketchIndex\model
-python build_index.py --index C:\SketchIndex --server http://barge.lan:8091 --model C:\SketchIndex\model
+python build_index.py --index C:\SketchIndex --server http://nestserver.lan:8090 --model C:\SketchIndex\model
 python evaluate.py --index C:\SketchIndex --synthetic 400
 ```
 

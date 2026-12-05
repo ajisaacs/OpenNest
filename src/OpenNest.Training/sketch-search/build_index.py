@@ -1,6 +1,6 @@
 """Builds or refreshes a sketch-search index from an OpenNest server and/or DXF folders.
 
-  python build_index.py --index C:\\SketchIndex --server http://barge.lan:8091
+  python build_index.py --index C:\\SketchIndex --server http://nestserver.lan:8090
   python build_index.py --index C:\\SketchIndex --dxf X:\\Archive
 
 Re-running only downloads, renders and embeds drawings whose revision changed.

@@ -54,8 +54,9 @@ raw capture.
 The Drawing Library, drawing sets, releases and **File > Open** pictures need a nest
 server. Never capture them against a real or shared test server: customer names, job
 numbers and notes show in nearly every column. Use a throwaway server on this PC filled
-with made-up parts, customers and sets (`tools/seed/catalog.py`). Saved-by and made-by
-are "AJ"; don't invent people.
+with made-up parts, customers and sets (`tools/seed/catalog.py`). Don't invent people:
+saved-by and made-by are `SAVED_BY` in that file, the initials of whoever takes the
+captures.
 
 Needs the .NET 8 SDK and `pip install ezdxf`.
 

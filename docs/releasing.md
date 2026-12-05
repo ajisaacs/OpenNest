@@ -1,8 +1,8 @@
 # Windows releases
 
 GitHub (`ajisaacs/OpenNest`) is the primary repository: push branches and tags
-there. Gitea (`git.thecozycat.net/aj/OpenNest`) is a read-only backup that
-pulls from GitHub every hour; it refuses pushes.
+there. The Gitea mirror is a read-only backup that pulls from GitHub every
+hour; it refuses pushes.
 
 ## Build a candidate
 

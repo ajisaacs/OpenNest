@@ -16,6 +16,6 @@ build and capture steps. The repository's root AGENTS.md also applies.
   allocates real nest numbers and shows customer data. Use `tools/launch-app.ps1`, and for
   Database-mode screens the throwaway server from `tools/seed-server.ps1` (README.md,
   Database-mode screens). Mask personal, customer or job data in captures; never invent
-  people's names (use "AJ" or leave them blank).
+  people's names (keep the seed data's `SAVED_BY` initials or leave them blank).
 - Commit raw captures and manifests, never `docs/images/`, `site/` or `dist/`.
 - Commit page changes together with the app change they describe.
