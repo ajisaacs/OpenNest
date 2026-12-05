@@ -52,7 +52,14 @@ time. The dimensions follow the Shape Library's: X extent below the part, Y exte
 to its right, each line at least 18 pt out with arrows and a boxed label kept
 14 pt clear of the part, and extension lines that stop 6 pt short of the outline
 itself (not its bounding box). The part and its dimensions are scaled and
-centered together 28 pt inside the drawing border. The table shows the
+centered together 28 pt inside the drawing border. The drawing's saved radius and diameter
+[dimensions](dimensions.md) are drawn as the CAD Converter draws them, at their saved angle and
+offset, labeled with an `R` or
+`Ø` prefix, three decimals and the unit: each curve is found by ID among the unsuppressed source
+entities with roles applied and moved into the program frame by `-Source.Offset`. A dimension
+that does not resolve, or any on a drawing whose program is rotated, is left out. Saved overall
+dimensions add nothing, since the overall dimensions are always drawn; they sit outside any
+radial label. The table shows the
 bounding box (Y extent x X extent), nest material and thickness (led by the
 thickness name, as in the nest report), cut length and
 pierce count, net area, weight

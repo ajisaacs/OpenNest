@@ -15,7 +15,8 @@ A drawing can carry dimensions, shown in the CAD Converter:
 ## Contract
 
 Dimensions are annotations. They never affect the program, nesting, cut time or posts, and
-they do not appear on plates, in PDFs or in DXF export.
+they do not appear on plates, in the nest report or in DXF export. Part printouts draw the
+saved radius and diameter dimensions (see [part printouts](nest-reports.md#part-printouts)).
 
 - `Drawing.Dimensions` stores only placement, so a value cannot go stale:
   - Overall: the kind and the signed offset from the part's extents. Positive is above

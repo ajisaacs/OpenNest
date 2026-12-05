@@ -5,9 +5,12 @@ namespace OpenNest.Reporting;
 /// <summary>A dimension label: its box on the page and its text.</summary>
 internal sealed record DimensionLabel(XRect Box, string Text);
 
-/// <summary>Where a printout draws its part and the overall dimensions around it, in page points.</summary>
+/// <summary>Where a printout draws its part and the dimensions around it, in page points.</summary>
 internal sealed record PrintoutDrawingLayout(Fit Fit, IReadOnlyList<(XPoint A, XPoint B)> Lines,
     IReadOnlyList<(XPoint Tip, XPoint From)> Arrows, IReadOnlyList<DimensionLabel> Labels);
+
+/// <summary>A saved radius or diameter dimension to draw, with its label text.</summary>
+internal sealed record RadialLabel(PrintoutRadialDimension Dimension, string Text);
 
 /// <summary>
 /// Lays out a part with its overall dimensions as the Shape Library draws them: the X extent
@@ -16,7 +19,10 @@ internal sealed record PrintoutDrawingLayout(Fit Fit, IReadOnlyList<(XPoint A, X
 /// far enough that its label box stays <see cref="LabelClearance"/> clear of them. Extension lines
 /// start <see cref="ExtensionClearance"/> short of the part's outline (not its bounding box) and
 /// run <see cref="ExtensionOverrun"/> past the dimension line. The part and its dimensions are
-/// scaled and centered together in the area.
+/// scaled and centered together in the area. Saved radius and diameter dimensions are drawn as the
+/// CAD Converter draws them: a leader at the saved angle, arrows on the curve and the label past the
+/// leader's end, all where the CAD Converter put them. The overall dimensions sit outside any label
+/// that hangs past the part.
 /// </summary>
 internal static class PrintoutDimensions
 {
@@ -28,14 +34,21 @@ internal static class PrintoutDimensions
     internal const double ArrowLength = 8;
     internal const double ArrowHalfWidth = 3;
     internal const double LabelPadding = 3;
+    internal const double CenterMark = 3;
+    // How far past a radial leader's end its label box starts.
+    private const double RadialLabelGap = 2;
     private const double ExtensionPrecision = 0.25;
     private const int MaxExtensionSteps = 64;
 
     /// <param name="measure">The size of a label's text in the label font.</param>
     internal static PrintoutDrawingLayout Layout(ReportGeometry geometry, XRect area, string lengthText,
-        string widthText, Func<string, XSize> measure)
+        string widthText, Func<string, XSize> measure, IReadOnlyList<RadialLabel>? radials = null)
     {
+        radials ??= [];
         var bounds = geometry.Bounds;
+        // The part and every radial leader's end, where the CAD Converter put it; labels may hang past it.
+        var content = radials.Aggregate(bounds, (box, radial) => Include(box, LeaderEnd(radial.Dimension)));
+        var radialSizes = radials.Select(radial => LabelSize(radial.Text, measure)).ToList();
         var hasLength = bounds.Length > 0;
         var hasWidth = bounds.Width > 0;
         var lengthLabel = hasLength ? LabelSize(lengthText, measure) : new XSize();
@@ -51,27 +64,56 @@ internal static class PrintoutDimensions
         var lengthSpill = 0.0;
         var widthSpill = 0.0;
 
-        var fit = default(Fit);
-        for (var pass = 0; pass < 3; pass++)
+        // How far radial labels hang past the content on each side. A smaller scale only brings a
+        // leader's end nearer the content's edge, so each pass can only grow these; if they have
+        // not settled, every label is assumed to sit on the edge it points past.
+        var overhang = new Overhang();
+
+        Fit Place()
         {
-            var scale = Scale(bounds, area.Width - right - 2 * lengthSpill, area.Height - below - 2 * widthSpill);
-            var groupWidth = bounds.Length * scale + right;
-            var groupHeight = bounds.Width * scale + below;
-            fit = new Fit(bounds, scale,
-                area.X + (area.Width - groupWidth) / 2,
-                area.Y + (area.Height - groupHeight) / 2);
-            var nextLengthSpill = hasLength ? System.Math.Max(0, (lengthLabel.Width - bounds.Length * scale) / 2) : 0;
-            var nextWidthSpill = hasWidth ? System.Math.Max(0, (widthLabel.Height - bounds.Width * scale) / 2) : 0;
-            if (nextLengthSpill <= lengthSpill && nextWidthSpill <= widthSpill)
-                break;
+            var scale = Scale(content, area.Width - right - 2 * lengthSpill - overhang.Left - overhang.Right,
+                area.Height - below - 2 * widthSpill - overhang.Top - overhang.Bottom);
+            var groupWidth = content.Length * scale + overhang.Left + overhang.Right + right;
+            var groupHeight = content.Width * scale + overhang.Top + overhang.Bottom + below;
+            return new Fit(content, scale,
+                area.X + (area.Width - groupWidth) / 2 + overhang.Left,
+                area.Y + (area.Height - groupHeight) / 2 + overhang.Top);
+        }
+
+        var fit = default(Fit);
+        var settled = false;
+        for (var pass = 0; pass < 8 && !settled; pass++)
+        {
+            fit = Place();
+            var nextLengthSpill = hasLength ? System.Math.Max(0, (lengthLabel.Width - bounds.Length * fit.Scale) / 2) : 0;
+            var nextWidthSpill = hasWidth ? System.Math.Max(0, (widthLabel.Height - bounds.Width * fit.Scale) / 2) : 0;
+            var rect = fit.Rect(content);
+            var next = overhang;
+            for (var i = 0; i < radials.Count; i++)
+                next = next.Include(rect, RadialLabelBox(fit, radials[i].Dimension, radialSizes[i]));
+            settled = nextLengthSpill <= lengthSpill && nextWidthSpill <= widthSpill && next == overhang;
             lengthSpill = System.Math.Max(lengthSpill, nextLengthSpill);
             widthSpill = System.Math.Max(widthSpill, nextWidthSpill);
+            overhang = next;
+        }
+        if (!settled)
+        {
+            foreach (var (radial, size) in radials.Zip(radialSizes))
+            {
+                var box = RadialLabelBox(fit, radial.Dimension, size);
+                var end = fit.Point(LeaderEnd(radial.Dimension));
+                overhang = overhang.Include(new XRect(end, end), box);
+            }
+            fit = Place();
         }
 
         var lines = new List<(XPoint, XPoint)>();
         var arrows = new List<(XPoint, XPoint)>();
         var labels = new List<DimensionLabel>();
-        var part = fit.Rect(bounds);
+        for (var i = 0; i < radials.Count; i++)
+            AddRadial(fit, radials[i], radialSizes[i], lines, arrows, labels);
+        // Overall dimensions sit outside the radial labels too.
+        var part = labels.Aggregate(fit.Rect(bounds), (rect, label) => XRect.Union(rect, label.Box));
         if (hasLength)
             AddLinear(geometry, fit, part, new ReportPoint(bounds.Left, bounds.Bottom),
                 new ReportPoint(bounds.Right, bounds.Bottom), new XVector(0, 1), lengthGap, lengthText, lengthLabel,
@@ -81,6 +123,70 @@ internal static class PrintoutDimensions
                 new ReportPoint(bounds.Right, bounds.Top), new XVector(1, 0), widthGap, widthText, widthLabel,
                 lines, arrows, labels);
         return new PrintoutDrawingLayout(fit, lines, arrows, labels);
+    }
+
+    /// <summary>Where a radial leader ends: the saved angle and reach from the curve's center.</summary>
+    private static ReportPoint LeaderEnd(PrintoutRadialDimension dimension) =>
+        new(dimension.Center.X + System.Math.Cos(dimension.Angle) * dimension.Reach,
+            dimension.Center.Y + System.Math.Sin(dimension.Angle) * dimension.Reach);
+
+    private static ReportBounds Include(ReportBounds box, ReportPoint point) =>
+        new(System.Math.Min(box.Left, point.X), System.Math.Min(box.Bottom, point.Y),
+            System.Math.Max(box.Right, point.X), System.Math.Max(box.Top, point.Y));
+
+    /// <summary>How far past a radial leader's end its label's center sits, in points.</summary>
+    private static double LabelReach(XSize size, double angle) =>
+        System.Math.Abs(System.Math.Cos(angle)) * size.Width / 2
+        + System.Math.Abs(System.Math.Sin(angle)) * size.Height / 2 + RadialLabelGap;
+
+    /// <summary>
+    /// A leader from the center (radius) or the far side of the curve (diameter) to the label,
+    /// with arrows on the curve. A diameter's tails cross the circle; a radius's runs toward the
+    /// label when it is outside the curve and toward the center otherwise, and its center is marked.
+    /// </summary>
+    private static void AddRadial(Fit fit, RadialLabel radial, XSize labelSize, List<(XPoint, XPoint)> lines,
+        List<(XPoint, XPoint)> arrows, List<DimensionLabel> labels)
+    {
+        var dimension = radial.Dimension;
+        var cos = System.Math.Cos(dimension.Angle);
+        var sin = System.Math.Sin(dimension.Angle);
+        var center = fit.Point(dimension.Center);
+        var arrow = fit.Point(dimension.Center.X + cos * dimension.Radius, dimension.Center.Y + sin * dimension.Radius);
+        var far = fit.Point(dimension.Center.X - cos * dimension.Radius, dimension.Center.Y - sin * dimension.Radius);
+        var end = fit.Point(LeaderEnd(dimension));
+        lines.Add((dimension.Diameter ? far : center, end));
+        if (dimension.Diameter)
+        {
+            arrows.Add((arrow, center));
+            arrows.Add((far, center));
+        }
+        else
+        {
+            arrows.Add((arrow, dimension.Reach >= dimension.Radius ? end : center));
+            lines.Add((new XPoint(center.X - CenterMark, center.Y), new XPoint(center.X + CenterMark, center.Y)));
+            lines.Add((new XPoint(center.X, center.Y - CenterMark), new XPoint(center.X, center.Y + CenterMark)));
+        }
+
+        labels.Add(new DimensionLabel(RadialLabelBox(fit, dimension, labelSize), radial.Text));
+    }
+
+    /// <summary>A radial label's box: its center past the leader's end, its near side <see cref="RadialLabelGap"/> away.</summary>
+    private static XRect RadialLabelBox(Fit fit, PrintoutRadialDimension dimension, XSize size)
+    {
+        var cos = System.Math.Cos(dimension.Angle);
+        var sin = System.Math.Sin(dimension.Angle);
+        var end = fit.Point(LeaderEnd(dimension));
+        var reach = LabelReach(size, dimension.Angle);
+        var center = new XPoint(end.X + cos * reach, end.Y - sin * reach); // Page Y runs down.
+        return new XRect(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
+    }
+
+    /// <summary>How far labels hang past a rectangle on each side, in points.</summary>
+    private readonly record struct Overhang(double Left, double Top, double Right, double Bottom)
+    {
+        public Overhang Include(XRect rect, XRect box) => new(
+            System.Math.Max(Left, rect.Left - box.Left), System.Math.Max(Top, rect.Top - box.Top),
+            System.Math.Max(Right, box.Right - rect.Right), System.Math.Max(Bottom, box.Bottom - rect.Bottom));
     }
 
     /// <summary>How far out a dimension line sits for a label <paramref name="across"/> points across it.</summary>

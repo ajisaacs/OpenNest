@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OpenNest.CNC;
 using OpenNest.Converters;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.Reporting;
@@ -14,7 +15,21 @@ namespace OpenNest.Reporting;
 /// <param name="Quantity">Required quantity; zero when the nest does not track one.</param>
 /// <param name="Weight">Net weight of one part in <see cref="PartPrintoutSnapshot.WeightUnits"/>; null when unknown.</param>
 public sealed record PrintoutPart(string Name, string Customer, double Width, double Length, double Area,
-    double CutLength, int PierceCount, long Quantity, double? Weight, ReportGeometry Geometry);
+    double CutLength, int PierceCount, long Quantity, double? Weight, ReportGeometry Geometry)
+{
+    /// <summary>The radius and diameter dimensions saved with the drawing, in its program frame.</summary>
+    public ImmutableArray<PrintoutRadialDimension> RadialDimensions { get; init; } = [];
+}
+
+/// <summary>
+/// A saved radius or diameter dimension, resolved against the drawing: a leader at
+/// <paramref name="Angle"/> (radians) from the curve's center, ending <paramref name="Reach"/> from
+/// it at the label. A radius leader starts at the center, a diameter's on the far side of the curve.
+/// </summary>
+public sealed record PrintoutRadialDimension(bool Diameter, ReportPoint Center, double Radius, double Angle, double Reach)
+{
+    public double Value => Diameter ? 2 * Radius : Radius;
+}
 
 /// <summary>A detached value snapshot of the parts to print, one page each.</summary>
 public sealed record PartPrintoutSnapshot(string Title, string Material, double Thickness, string Units,
@@ -71,7 +86,43 @@ public static class PartPrintoutBuilder
         return new PrintoutPart(drawing.Name ?? "", customer?.Trim() ?? "", geometry.Bounds.Width,
             geometry.Bounds.Length, area, cutLength, pierces,
             System.Math.Max(drawing.Quantity.Required, 0), NestReportBuilder.PartWeight(drawing, nest, catalogDensity),
-            geometry);
+            geometry)
+        { RadialDimensions = RadialDimensions(drawing) };
+    }
+
+    /// <summary>
+    /// The drawing's saved radius and diameter dimensions, measured as the CAD Converter measures
+    /// them: the curve found by ID among the unsuppressed source entities with roles applied, so a
+    /// display-only curve is not dimensioned. Source coordinates move into the program frame by
+    /// -<c>Source.Offset</c>; a rotated program is not in that frame, so it gets none. Overall
+    /// dimensions are always drawn, so saved ones add nothing; a dimension that cannot be resolved
+    /// is left out, as the CAD Converter does not show it.
+    /// </summary>
+    internal static ImmutableArray<PrintoutRadialDimension> RadialDimensions(Drawing drawing)
+    {
+        var saved = drawing.Dimensions?.Where(dimension => dimension?.IsRadial == true).ToList();
+        if (saved == null || saved.Count == 0 || drawing.SourceEntities == null || drawing.Program == null
+            || !OpenNest.Math.Tolerance.IsEqualTo(drawing.Program.Rotation, 0))
+            return [];
+
+        var suppressed = drawing.SuppressedEntityIds ?? [];
+        var curves = EntityRoles.ForProgram(
+            drawing.SourceEntities.Where(entity => entity != null && !suppressed.Contains(entity.Id)), drawing.EntityRoles);
+        var offset = drawing.Source?.Offset ?? Vector.Zero;
+        var result = ImmutableArray.CreateBuilder<PrintoutRadialDimension>();
+        foreach (var dimension in saved)
+        {
+            var layout = DimensionBuilder.Layout(curves, dimension);
+            if (!layout.IsValid)
+                continue;
+            var dimensioned = new PrintoutRadialDimension(layout.Kind == DimensionKind.Diameter,
+                new ReportPoint(layout.Center.X - offset.X, layout.Center.Y - offset.Y), layout.Radius, layout.Angle,
+                layout.Radius + dimension.Offset);
+            if (double.IsFinite(dimensioned.Center.X) && double.IsFinite(dimensioned.Center.Y)
+                && double.IsFinite(dimensioned.Radius) && double.IsFinite(dimensioned.Reach) && dimensioned.Reach > 0)
+                result.Add(dimensioned);
+        }
+        return result.ToImmutable();
     }
 
     /// <summary>

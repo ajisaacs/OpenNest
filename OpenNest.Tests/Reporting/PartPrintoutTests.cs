@@ -1,4 +1,6 @@
 using OpenNest.CNC;
+using OpenNest.Converters;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.Reporting;
 using PdfSharp.Drawing;
@@ -200,6 +202,111 @@ public sealed class PartPrintoutTests : IDisposable
             var clearance = PrintoutDimensions.Distance(geometry, new ReportPoint(model.X, model.Y)) * fit.Scale;
             Assert.InRange(clearance, PrintoutDimensions.ExtensionClearance - 0.01, PrintoutDimensions.ExtensionClearance + 0.5);
         }
+    }
+
+    [Fact]
+    public void Capture_ReadsSavedRadialDimensionsInTheProgramFrame()
+    {
+        var bracket = DimensionedBracket(out var nest);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        // The overall dimension adds nothing (overall dimensions are always drawn); the missing
+        // and display-only curves are not dimensioned.
+        Assert.Equal(2, part.RadialDimensions.Length);
+        var diameter = part.RadialDimensions[0];
+        Assert.True(diameter.Diameter);
+        Assert.Equal(new ReportPoint(5, 5), diameter.Center);
+        Assert.Equal(2, diameter.Value, 6);
+        Assert.Equal(System.Math.PI / 4, diameter.Angle, 6);
+        Assert.Equal(1.5, diameter.Reach, 6);
+        var radius = part.RadialDimensions[1];
+        Assert.False(radius.Diameter);
+        Assert.Equal(1, radius.Value, 6);
+    }
+
+    [Fact]
+    public void Capture_LeavesOutRadialDimensionsOfARotatedProgram()
+    {
+        var bracket = DimensionedBracket(out var nest);
+        bracket.Program.Rotate(System.Math.PI / 2);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        Assert.Empty(part.RadialDimensions);
+    }
+
+    [Fact]
+    public void Dimensions_RadialDimensionsKeepTheirSavedPlacement()
+    {
+        var geometry = Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program);
+        var radials = new[]
+        {
+            // Saved past the part's bottom right corner.
+            new RadialLabel(new PrintoutRadialDimension(true, new ReportPoint(5, 5), 1, -System.Math.PI / 4, 9), "D"),
+            new RadialLabel(new PrintoutRadialDimension(false, new ReportPoint(5, 5), 1, System.Math.PI * 0.75, 2), "R"),
+        };
+        var area = new XRect(100, 100, 400, 300);
+
+        var layout = PrintoutDimensions.Layout(geometry, area, "L", "W", _ => new XSize(30, 9), radials);
+
+        var fit = layout.Fit;
+        Assert.Equal(4, layout.Labels.Count);
+        foreach (var (a, b) in layout.Lines)
+            Assert.True(Contains(area, a) && Contains(area, b));
+        foreach (var label in layout.Labels)
+            Assert.True(Contains(area, label.Box), $"{label.Text} {label.Box}");
+        // Each leader runs out along its saved angle to its saved reach.
+        var diameterEnd = fit.Model(layout.Lines[0].B);
+        Assert.Equal(5 + 9 * System.Math.Cos(-System.Math.PI / 4), diameterEnd.X, 6);
+        Assert.Equal(5 + 9 * System.Math.Sin(-System.Math.PI / 4), diameterEnd.Y, 6);
+        var (start, end) = layout.Lines[1];
+        Assert.Equal(fit.Point(5, 5), start);
+        Assert.Equal(2 * fit.Scale, (end - start).Length, 6);
+        // The overall dimensions sit outside the label hanging past the part.
+        var diameterLabel = layout.Labels[0].Box;
+        var (lengthLabel, widthLabel) = (layout.Labels[2].Box, layout.Labels[3].Box);
+        Assert.True(lengthLabel.Top >= diameterLabel.Bottom + PrintoutDimensions.LabelClearance - 1e-6);
+        Assert.True(widthLabel.Left >= diameterLabel.Right + PrintoutDimensions.LabelClearance - 1e-6);
+        // The diameter's arrows sit on the circle, either side of its center.
+        var (tip, from) = layout.Arrows[0];
+        Assert.Equal(fit.Point(5, 5), from);
+        var model = fit.Model(tip);
+        Assert.Equal(1, new Vector(model.X, model.Y).DistanceTo(new Vector(5, 5)), 6);
+    }
+
+    [SkippableFact]
+    public void Write_PageCarriesTheSavedRadialDimensions()
+    {
+        var bracket = DimensionedBracket(out var nest);
+        var path = Path.Combine(directory, "dimensioned.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.Contains("Ø2.000\"", text);
+        Assert.Contains("R1.000\"", text);
+    }
+
+    // Bracket's 1-radius hole at (5, 5), its source drawn 100 right and 200 up of the program.
+    private static Drawing DimensionedBracket(out Nest nest)
+    {
+        nest = NestReportTestData.CreateNest();
+        var bracket = nest.Drawings.Single(drawing => drawing.Name == "Bracket");
+        var hole = new Circle(105, 205, 1);
+        var shown = new Circle(102, 202, 0.5);
+        bracket.Source.Offset = new Vector(100, 200);
+        bracket.SourceEntities = [hole, shown];
+        bracket.EntityRoles = new() { [shown.Id] = EntityRole.Display };
+        bracket.Dimensions =
+        [
+            new DrawingDimension { Kind = DimensionKind.Diameter, EntityId = hole.Id, Angle = System.Math.PI / 4, Offset = 0.5 },
+            new DrawingDimension { Kind = DimensionKind.OverallHorizontal, Offset = -1 },
+            new DrawingDimension { Kind = DimensionKind.Radius, EntityId = Guid.NewGuid(), Angle = 0, Offset = 1 },
+            new DrawingDimension { Kind = DimensionKind.Radius, EntityId = shown.Id, Angle = 0, Offset = 1 },
+            new DrawingDimension { Kind = DimensionKind.Radius, EntityId = hole.Id, Angle = 0, Offset = 1 },
+        ];
+        return bracket;
     }
 
     private static ReportGeometry Capture(Program program) =>

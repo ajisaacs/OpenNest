@@ -6,7 +6,8 @@ namespace OpenNest.Reporting;
 
 /// <summary>
 /// Renders part printouts: one Letter portrait page per part, bookmarked by part name, with a
-/// part name header, customer subtitle, the part drawn to fit, a details table and the generated date.
+/// part name header, customer subtitle, the part drawn to fit with its dimensions, a details table
+/// and the generated date.
 /// </summary>
 public static class PartPrintoutWriter
 {
@@ -142,15 +143,19 @@ public static class PartPrintoutWriter
     }
 
     /// <summary>
-    /// Strokes every contour and the overall dimensions around them, scaled uniformly and
-    /// centered in the area together. Each contour is its own path so a tab gap never gets a
+    /// Strokes every contour, the drawing's saved radius and diameter dimensions and the overall
+    /// dimensions around them, scaled uniformly and centered in the area together. Each contour is its own path so a tab gap never gets a
     /// false joining segment.
     /// </summary>
     private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, XRect area)
     {
         var labelFont = Font(8, false);
+        var radials = part.RadialDimensions
+            .Select(dimension => new RadialLabel(dimension,
+                (dimension.Diameter ? "Ø" : "R") + Length(dimension.Value, units, "0.000")))
+            .ToList();
         var layout = PrintoutDimensions.Layout(part.Geometry, area, Length(part.Length, units),
-            Length(part.Width, units), text => ReportText.Size(text, labelFont));
+            Length(part.Width, units), text => ReportText.Size(text, labelFont), radials);
         var fit = layout.Fit;
         var pen = new XPen(Ink, 0.75) { LineCap = XLineCap.Round, LineJoin = XLineJoin.Round };
         foreach (var contour in part.Geometry.Contours)
