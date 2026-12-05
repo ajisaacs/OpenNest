@@ -26,8 +26,10 @@ namespace OpenNest.Controls
             var x = corner.X - Gap - Size;
             var y = corner.Y + Gap;
 
-            var viewTopLeft = view.PointControlToGraph(0, 0);
-            var viewBottom = view.PointControlToGraph(0, view.ClientSize.Height).Y;
+            // Stays clear of chrome on the view's edges, such as rulers.
+            var margins = view.ViewMargins;
+            var viewTopLeft = view.PointControlToGraph(margins.Left, 0);
+            var viewBottom = view.PointControlToGraph(0, view.ClientSize.Height - margins.Bottom).Y;
             x = System.Math.Max(x, viewTopLeft.X + Gap);
             y = System.Math.Min(y, viewBottom - Gap - Size);
 

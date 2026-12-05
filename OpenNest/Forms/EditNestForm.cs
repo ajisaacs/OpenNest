@@ -95,6 +95,7 @@ namespace OpenNest.Forms
             PlateView.PartsReordered += PlateView_PartsReordered;
             PlateView.SelectionChanged += PlateView_SelectionChanged;
             PlateView.Dock = DockStyle.Fill;
+            PlateView.ShowRulers = true;
             PlateView.ClampNest = () => Nest;
 
             InitializeComponent();

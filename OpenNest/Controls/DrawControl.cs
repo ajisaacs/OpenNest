@@ -262,29 +262,28 @@ namespace OpenNest.Controls
             if (width <= 0 || height <= 0)
                 return;
 
-            var a = (Height - BorderWidth) / height;
-            var b = (Width - BorderWidth) / width;
+            var margins = ViewMargins;
+            var viewWidth = Width - margins.Horizontal;
+            var viewHeight = Height - margins.Vertical;
+            var scale = (float)System.Math.Min(
+                (viewHeight - BorderWidth) / height,
+                (viewWidth - BorderWidth) / width);
+            ViewScale = System.Math.Clamp(scale, ViewScaleMin, ViewScaleMax);
 
-            ViewScale = (float)(a < b ? a : b);
-
-            if (ViewScale > ViewScaleMax)
-                ViewScale = ViewScaleMax;
-            else if (ViewScale < ViewScaleMin)
-                ViewScale = ViewScaleMin;
-
-            var px = LengthWorldToGui(x);
-            var py = LengthWorldToGui(y);
-            var pw = LengthWorldToGui(width);
-            var ph = LengthWorldToGui(height);
-
-            origin.X = (Width - pw) * 0.5f - px;
-            origin.Y = (Height + ph) * 0.5f + py;
+            origin.X = margins.Left + (viewWidth - LengthWorldToGui(width)) * 0.5f - LengthWorldToGui(x);
+            origin.Y = margins.Top + (viewHeight + LengthWorldToGui(height)) * 0.5f + LengthWorldToGui(y);
 
             UpdateMatrix();
 
             if (redraw)
                 Invalidate();
         }
+
+        /// <summary>
+        /// Control edges covered by chrome drawn over the view, such as rulers: zooming to an
+        /// area fits it in what remains.
+        /// </summary>
+        public virtual Padding ViewMargins => Padding.Empty;
 
         protected virtual void UpdateMatrix()
         {

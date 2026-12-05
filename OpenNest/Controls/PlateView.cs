@@ -213,6 +213,33 @@ namespace OpenNest.Controls
 
         public bool DrawOrigin { get; set; }
 
+        private ViewRulers rulers;
+
+        /// <summary>
+        /// Shows rulers in drawing units along the left and bottom edges, as the CAD Converter
+        /// does; zooming to fit then keeps the plate clear of them.
+        /// </summary>
+        public bool ShowRulers
+        {
+            get => rulers != null;
+            set
+            {
+                if (value == ShowRulers)
+                    return;
+                if (value)
+                    rulers = new ViewRulers(this);
+                else
+                {
+                    rulers.Dispose();
+                    rulers = null;
+                }
+                Invalidate();
+            }
+        }
+
+        public override Padding ViewMargins =>
+            ShowRulers ? new Padding(ViewRulers.Size, 0, 0, ViewRulers.Size) : Padding.Empty;
+
         public bool DrawRapid { get; set; }
 
         public bool DrawPiercePoints { get; set; }
@@ -459,6 +486,7 @@ namespace OpenNest.Controls
         protected override void OnMouseLeave(EventArgs e)
         {
             ClearHover();
+            rulers?.UpdateCursor(null);
             if (heatCursor != null)
             {
                 heatCursor = null;
@@ -700,6 +728,7 @@ namespace OpenNest.Controls
             }
 
             lastPoint = e.Location;
+            rulers?.UpdateCursor(e.Location);
 
             if (EditsLocked)
                 return;
@@ -938,6 +967,16 @@ namespace OpenNest.Controls
                     cutSimulation.DrawHeatReading(e.Graphics, heatCursor.Value, Font);
             }
 
+            if (rulers != null)
+            {
+                var state = e.Graphics.Save();
+                e.Graphics.ResetTransform();
+                e.Graphics.SmoothingMode = SmoothingMode.HighSpeed;
+                rulers.MatchBackground(ColorScheme.BackgroundColor);
+                rulers.Draw(e.Graphics, origin);
+                e.Graphics.Restore(state);
+            }
+
             if (!InspectionOnly && !overlapOverlay.DrawHover(e.Graphics) && hoveredPart != null && showTooltip)
             {
                 e.Graphics.ResetTransform();
@@ -997,6 +1036,8 @@ namespace OpenNest.Controls
                 hoverTimer?.Dispose();
                 hoverTimer = null;
                 redrawTimer?.Dispose();
+                rulers?.Dispose();
+                rulers = null;
             }
             base.Dispose(disposing);
         }

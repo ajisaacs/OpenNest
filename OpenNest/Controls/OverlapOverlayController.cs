@@ -764,9 +764,12 @@ internal sealed class OverlapOverlayController : IDisposable
             var text = (settling ? state.SettledMessage : Message)
                 + (state.DisplayMode == OverlapDisplayMode.Off ? " (display off)" : "");
             var size = graphics.MeasureString(text, view.Font);
+            // Clear of chrome on the view's edges, such as rulers.
+            var left = view.ViewMargins.Left;
+            var top = view.ViewMargins.Top;
             using var background = new SolidBrush(Color.FromArgb(235, Color.White));
-            graphics.FillRectangle(background, 6, 6, size.Width + 8, size.Height + 6);
-            graphics.DrawString(text, view.Font, settling ? Brushes.Gray : Brushes.DarkRed, 10, 9);
+            graphics.FillRectangle(background, left + 6, top + 6, size.Width + 8, size.Height + 6);
+            graphics.DrawString(text, view.Font, settling ? Brushes.Gray : Brushes.DarkRed, left + 10, top + 9);
         }
         finally
         {
