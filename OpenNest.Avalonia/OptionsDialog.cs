@@ -44,6 +44,7 @@ namespace OpenNest.Avalonia
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         private readonly ComboBox clonePlacement = new() { Width = 200 };
+        private readonly ComboBox temperatureUnit = new() { Width = 200 };
         private readonly TextBox serverUrl = new() { Watermark = "http://server:port" };
         private readonly TextBox updateFeedUrl = new();
         private readonly ComboBox updateChannel = new() { Width = 300 };
@@ -61,7 +62,7 @@ namespace OpenNest.Avalonia
             var general = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto"),
                 ColumnSpacing = 12,
                 RowSpacing = 8,
             };
@@ -72,7 +73,9 @@ namespace OpenNest.Avalonia
                 "How long Plan Cutting searches for a route; 1 is normal.");
             AddRow(general, 3, "Clone push placement:", clonePlacement,
                 "Which way Shift+click and Ctrl+click copies are pushed.");
-            Grid.SetRow(createNewNest, 4);
+            AddRow(general, 4, "Temperature unit:", temperatureUnit,
+                "The unit heat readings show in; settings and files keep degrees Celsius.");
+            Grid.SetRow(createNewNest, 5);
             Grid.SetColumnSpan(createNewNest, 2);
             general.Children.Add(createNewNest);
 
@@ -156,6 +159,9 @@ namespace OpenNest.Avalonia
             clonePlacement.ItemsSource = ClonePlacement.Choices.Select(c => c.Text).ToList();
             clonePlacement.SelectedIndex = ClonePlacement.IndexOf(options.ClonePlacementOrder);
 
+            temperatureUnit.ItemsSource = TemperatureRise.Choices.Select(c => c.Text).ToList();
+            temperatureUnit.SelectedIndex = TemperatureRise.IndexOf(options.TemperatureUnit);
+
             var disabled = new HashSet<string>(options.DisabledStrategies, StringComparer.OrdinalIgnoreCase);
             foreach (var (enabled, name) in strategies)
                 enabled.IsChecked = !disabled.Contains(name);
@@ -170,6 +176,7 @@ namespace OpenNest.Avalonia
             CuttingPlanEffort = (double)(planningEffort.Value ?? (decimal)DesktopOptions.Defaults.CuttingPlanEffort),
             ColorScheme = colorScheme.SelectedItem as string ?? ColorSchemeRegistry.DefaultSchemeName,
             ClonePlacementOrder = ClonePlacement.At(clonePlacement.SelectedIndex),
+            TemperatureUnit = TemperatureRise.At(temperatureUnit.SelectedIndex),
             DisabledStrategies = strategies.Where(s => s.Enabled.IsChecked != true).Select(s => s.Name).ToList(),
         };
 

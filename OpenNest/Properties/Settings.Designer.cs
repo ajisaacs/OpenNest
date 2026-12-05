@@ -543,6 +543,19 @@ namespace OpenNest.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Celsius")]
+        // The unit temperature rises show in: an OpenNest.Desktop.TemperatureUnit name.
+        public string TemperatureUnit {
+            get {
+                return ((string)(this["TemperatureUnit"]));
+            }
+            set {
+                this["TemperatureUnit"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         // The Shape Library's last shape, quantity and per-shape inputs: OpenNest.Forms.ShapeLibraryInputs JSON.
         public string ShapeLibraryInputs {

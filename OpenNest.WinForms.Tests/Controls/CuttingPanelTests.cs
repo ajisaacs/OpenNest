@@ -6,6 +6,49 @@ namespace OpenNest.WinForms.Tests.Controls;
 public class CuttingPanelTests
 {
     [Fact]
+    public void HeatStartLimit_InFahrenheit_ShowsTheRiseAndSavesCelsius()
+    {
+        StaTestThread.Run(() => WithTemperatureUnit("Fahrenheit", () =>
+        {
+            using var panel = new CuttingPanel();
+            panel.LoadFromParameters(new CuttingParameters { HeatStartLimit = 50 });
+
+            // A rise converts by 1.8 alone: 50 °C above ambient is 90 °F above it.
+            Assert.Equal(90m, panel.HeatStartLimitBox.Value);
+
+            panel.HeatStartLimitBox.Value = 45;
+            Assert.Equal(25, panel.BuildParameters().HeatStartLimit, 9);
+        }), TimeSpan.FromSeconds(30), "The cutting panel did not convert the heat limit.");
+    }
+
+    [Fact]
+    public void HeatStartLimit_InFahrenheit_KeepsAnUneditedLimitExactly()
+    {
+        StaTestThread.Run(() => WithTemperatureUnit("Fahrenheit", () =>
+        {
+            using var panel = new CuttingPanel();
+            panel.LoadFromParameters(new CuttingParameters { HeatStartLimit = 37 });
+
+            Assert.Equal(67m, panel.HeatStartLimitBox.Value);
+            Assert.Equal(37, panel.BuildParameters().HeatStartLimit);
+        }), TimeSpan.FromSeconds(30), "The cutting panel changed an unedited heat limit.");
+    }
+
+    private static void WithTemperatureUnit(string unit, Action action)
+    {
+        var saved = OpenNest.Properties.Settings.Default.TemperatureUnit;
+        try
+        {
+            OpenNest.Properties.Settings.Default.TemperatureUnit = unit;
+            action();
+        }
+        finally
+        {
+            OpenNest.Properties.Settings.Default.TemperatureUnit = saved;
+        }
+    }
+
+    [Fact]
     public void BuildParameters_KeepsTheSettingsThePanelHasNoFieldFor()
     {
         StaTestThread.Run(() =>

@@ -7,6 +7,7 @@ using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.CNC.Thermal;
+using OpenNest.Desktop;
 using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 using OpenNest.Math;
@@ -46,6 +47,9 @@ internal sealed class CutSimulationOverlay : IDisposable
     private PlateHeatSimulation heat;
     private HeatView heatMode;
     private float heatScale = 1;
+
+    /// <summary>The unit heat readings and the scale show in; the heat model works in °C.</summary>
+    public TemperatureUnit TemperatureUnit { get; set; } = TemperatureUnit.Celsius;
     private Bitmap heatImage;
 
     // The finished trail, rendered once at the scale it was built for, so panning and playback
@@ -401,7 +405,8 @@ internal sealed class CutSimulationOverlay : IDisposable
         if (cell != readingCell || !IsPlaying || now - readingAt >= ReadingIntervalMs)
         {
             var values = heatMode == HeatView.Peak ? heat.Peaks : heat.Temperatures;
-            readingText = heatMode == HeatView.Peak ? $"Peak +{values[cell]:0} °C" : $"+{values[cell]:0} °C";
+            var reading = TemperatureRise.Format(values[cell], TemperatureUnit);
+            readingText = heatMode == HeatView.Peak ? $"Peak +{reading}" : $"+{reading}";
             readingCell = cell;
             readingAt = now;
         }
@@ -449,7 +454,12 @@ internal sealed class CutSimulationOverlay : IDisposable
         var line = font.GetHeight(graphics);
         var title = heatMode == HeatView.Peak ? "Peak rise" : "Rise";
         var ticks = HeatColorScale.Ticks(heatScale);
-        string Label(float rise) => rise >= heatScale ? $"{rise:0}+ °C" : $"{rise:0} °C";
+        var symbol = TemperatureRise.Symbol(TemperatureUnit);
+        string Label(float rise)
+        {
+            var shown = TemperatureRise.FromCelsius(rise, TemperatureUnit);
+            return rise >= heatScale ? $"{shown:0}+ {symbol}" : $"{shown:0} {symbol}";
+        }
 
         var state = graphics.Save();
         try

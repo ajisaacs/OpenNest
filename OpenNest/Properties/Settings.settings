@@ -134,5 +134,8 @@
     <Setting Name="DrawingSortOrder" Type="System.String" Scope="User">
       <Value Profile="(Default)">Name</Value>
     </Setting>
+    <Setting Name="TemperatureUnit" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Celsius</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

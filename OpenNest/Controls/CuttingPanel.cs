@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop;
 using OpenNest.IO;
 using OpenNest.Support;
 
@@ -40,6 +41,11 @@ namespace OpenNest.Controls
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
         private readonly NumericUpDown nudHeatStartLimit;
+
+        // The Options unit when the panel opened; the box shows the limit in it, and the
+        // parameters keep degrees Celsius.
+        private readonly TemperatureUnit temperatureUnit =
+            TemperatureRise.Parse(Properties.Settings.Default.TemperatureUnit);
 
         private CuttingParameters loaded;
 
@@ -324,10 +330,11 @@ namespace OpenNest.Controls
             AddSection("Heat");
 
             var heatGrid = ControlFactory.SettingsGrid(0);
-            nudHeatStartLimit = CreateNumeric(0, 5);
+            nudHeatStartLimit = CreateNumeric(0, temperatureUnit == TemperatureUnit.Fahrenheit ? 10 : 5);
             nudHeatStartLimit.DecimalPlaces = 0;
-            nudHeatStartLimit.Maximum = 1000;
-            AddRow(heatGrid, "Don't start above (°C rise):", nudHeatStartLimit, 0, "0 = off");
+            nudHeatStartLimit.Maximum = (decimal)TemperatureRise.FromCelsius(1000, temperatureUnit);
+            AddRow(heatGrid, $"Don't start above ({TemperatureRise.Symbol(temperatureUnit)} rise):",
+                nudHeatStartLimit, 0, "0 = off");
             toolTip.SetToolTip(nudHeatStartLimit,
                 "Before each part (or each line of a large grid), Plan Cutting estimates how far the sheet where it "
                 + "starts has warmed from the parts already cut. Above this rise it goes to the nearest part that is "
@@ -409,7 +416,7 @@ namespace OpenNest.Controls
             parameters.TabSizeMaxWidth = (double)nudTabSizeMax.Value;
             parameters.SliceTippingSlugs = chkSliceSlugs.Checked;
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
-            parameters.HeatStartLimit = (double)nudHeatStartLimit.Value;
+            parameters.HeatStartLimit = HeatStartLimitCelsius(parameters.HeatStartLimit);
             return parameters;
         }
 
@@ -439,7 +446,7 @@ namespace OpenNest.Controls
             cboLabelMode.SelectedIndex = System.Enum.IsDefined(p.LabelMode) ? (int)p.LabelMode : (int)PartLabelMode.Off;
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
-            nudHeatStartLimit.Value = Clamp(nudHeatStartLimit, p.HeatStartLimit);
+            nudHeatStartLimit.Value = ShownHeatStartLimit(p.HeatStartLimit);
             chkRoundLeadInAngles.Checked = p.RoundLeadInAngles;
             nudLeadInAngleIncrement.Value = Clamp(nudLeadInAngleIncrement, p.LeadInAngleIncrement);
             nudLeadInAngleIncrement.Enabled = p.RoundLeadInAngles;
@@ -453,6 +460,27 @@ namespace OpenNest.Controls
             var parameters = BuildParameters();
             externalLeads.PreviewParameters = parameters;
             internalLeads.PreviewParameters = parameters;
+        }
+
+        internal NumericUpDown HeatStartLimitBox => nudHeatStartLimit;
+
+        // The limit in the box's unit, rounded as the box shows it.
+        private decimal ShownHeatStartLimit(double celsius) =>
+            System.Math.Round(
+                Clamp(nudHeatStartLimit, TemperatureRise.FromCelsius(celsius, temperatureUnit)),
+                nudHeatStartLimit.DecimalPlaces);
+
+        // A box still showing the loaded limit keeps it exactly, so converting through whole
+        // degrees Fahrenheit never changes a limit the user did not edit.
+        private double HeatStartLimitCelsius(double loadedCelsius)
+        {
+            var shown = nudHeatStartLimit.Value;
+            var inUnit = TemperatureRise.FromCelsius(loadedCelsius, temperatureUnit);
+            var inRange = double.IsFinite(inUnit)
+                && (decimal)inUnit >= nudHeatStartLimit.Minimum && (decimal)inUnit <= nudHeatStartLimit.Maximum;
+            return loaded != null && inRange && shown == ShownHeatStartLimit(loadedCelsius)
+                ? loadedCelsius
+                : TemperatureRise.ToCelsius((double)shown, temperatureUnit);
         }
 
         private static decimal Clamp(NumericUpDown control, double value) =>

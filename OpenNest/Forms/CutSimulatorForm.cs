@@ -448,9 +448,11 @@ namespace OpenNest.Forms
         {
             var heat = heatEstimate.Heat;
             overlay.LoadHeat(heat, heatEstimate.Scale);
+            overlay.TemperatureUnit = TemperatureRise.Parse(Properties.Settings.Default.TemperatureUnit);
             var cooling = !heat.UsesSupportBed ? "cooled by air only (no support bed)"
                 : heatInput.SupportBed is SupportSlats ? "cooled by air and slats" : "cooled by air and the support grid";
-            heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {heatEstimate.Scale:0} °C or more above ambient";
+            var red = TemperatureRise.Format(heatEstimate.Scale, overlay.TemperatureUnit);
+            heatScaleText = $"{heatInput.Material.Name}, {cooling}; red is {red} or more above ambient";
             var units = heatInput.Units == Units.Millimeters ? "mm" : "in";
             tips.SetToolTip(heatLabel, $"{heat.CellSize:0.####} {units} cells");
             UpdateHeatLabel(force: true);
@@ -482,7 +484,8 @@ namespace OpenNest.Forms
             var values = heatBox.SelectedIndex == 2 ? heat.Peaks : heat.Temperatures;
             var hottest = PlateHeatSimulation.IndexOfMax(values);
             var hottestNow = hottest < 0 ? 0 : values[hottest];
-            heatLabel.Text = $"Hottest {hottestNow:0} °C (estimated)\n{heatScaleText}";
+            var hottestText = TemperatureRise.Format(hottestNow, overlay.TemperatureUnit);
+            heatLabel.Text = $"Hottest {hottestText} (estimated)\n{heatScaleText}";
         }
 
         private void AttachPlate(Plate value)

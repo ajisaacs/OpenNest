@@ -14,6 +14,7 @@ public class DesktopOptionsTests
         ["CuttingPlanEffort"] = "2.5",
         ["ActiveColorScheme"] = "Dark",
         ["ClonePlacementOrder"] = "VerticalFirst",
+        ["TemperatureUnit"] = "Fahrenheit",
         ["DisabledStrategies"] = "Pairs,Extents",
         ["UpdateIncludeDevBuilds"] = "True",
         ["UpdateDevBuildInterval"] = "Weekly",
@@ -31,6 +32,7 @@ public class DesktopOptionsTests
         Assert.Equal(2.5, options.CuttingPlanEffort);
         Assert.Equal("Dark", options.ColorScheme);
         Assert.Equal(SettleOrder.VerticalFirst, options.ClonePlacementOrder);
+        Assert.Equal(TemperatureUnit.Fahrenheit, options.TemperatureUnit);
         Assert.Equal(new[] { "Extents", "Pairs" }, options.DisabledStrategies.OrderBy(n => n));
         Assert.Equal(UpdateChannel.DevWeekly, options.UpdateChannel);
         Assert.True(options.UpdateIncludeDevBuilds);
@@ -46,6 +48,7 @@ public class DesktopOptionsTests
         Assert.Equal(1.0, options.CuttingPlanEffort);
         Assert.Equal("Classic", options.ColorScheme);
         Assert.Equal(SettleOrder.ClosestToCorner, options.ClonePlacementOrder);
+        Assert.Equal(TemperatureUnit.Celsius, options.TemperatureUnit);
         Assert.Empty(options.DisabledStrategies);
         Assert.Equal(UpdateChannel.Stable, options.UpdateChannel);
         Assert.False(options.UpdateIncludeDevBuilds);
@@ -60,6 +63,7 @@ public class DesktopOptionsTests
             ["AutoSizePlateFactor"] = "half",
             ["CuttingPlanEffort"] = "",
             ["ClonePlacementOrder"] = "Sideways",
+            ["TemperatureUnit"] = "Kelvin",
             ["DisabledStrategies"] = " , ,",
             ["UpdateIncludeDevBuilds"] = "1",
             ["UpdateDevBuildInterval"] = "Weekly",
@@ -104,6 +108,7 @@ public class DesktopOptionsTests
         Assert.Equal("3", written["CuttingPlanEffort"]);
         Assert.Equal("Classic", written["ActiveColorScheme"]);
         Assert.Equal("ClosestToCorner", written["ClonePlacementOrder"]);
+        Assert.Equal("Celsius", written["TemperatureUnit"]);
         Assert.Equal("Row", written["DisabledStrategies"]);
         Assert.False(written.ContainsKey("UpdateFeedUrl"));
     }

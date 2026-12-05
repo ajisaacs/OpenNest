@@ -54,6 +54,9 @@ public sealed record DesktopOptions
     /// <summary>Which way Shift+click and Ctrl+click clones push the copy.</summary>
     public SettleOrder ClonePlacementOrder { get; init; } = SettleOrder.ClosestToCorner;
 
+    /// <summary>The unit heat readings and the heat start limit show in; stored values stay in °C.</summary>
+    public TemperatureUnit TemperatureUnit { get; init; } = TemperatureUnit.Celsius;
+
     /// <summary>Fill strategies left out of the pipeline, stored comma-separated by name.</summary>
     public IReadOnlyCollection<string> DisabledStrategies { get; init; } = Array.Empty<string>();
 
@@ -77,6 +80,8 @@ public sealed record DesktopOptions
             ColorScheme = ColorSchemeRegistry.SavedSchemeName(settings),
             ClonePlacementOrder = ClonePlacement.Parse(
                 UserSettingText.ReadString(settings, ClonePlacementOrderName, null)),
+            TemperatureUnit = TemperatureRise.Parse(
+                UserSettingText.ReadString(settings, TemperatureRise.SettingName, null)),
             DisabledStrategies = FillStrategyOptions.ParseDisabled(
                 UserSettingText.ReadString(settings, DisabledStrategiesName, "")),
             UpdateChannel = UpdateChannelOption.Read(
@@ -105,6 +110,7 @@ public sealed record DesktopOptions
             ? ColorSchemeRegistry.DefaultSchemeName
             : ColorScheme;
         settings[ClonePlacementOrderName] = ClonePlacementOrder.ToString();
+        settings[TemperatureRise.SettingName] = TemperatureUnit.ToString();
         settings[DisabledStrategiesName] = FillStrategyOptions.FormatDisabled(DisabledStrategies);
     }
 

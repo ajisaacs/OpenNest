@@ -43,6 +43,9 @@ namespace OpenNest.Forms
             clonePlacementCombo = NewCombo("clonePlacementCombo", 200);
             toolTip1.SetToolTip(clonePlacementCombo, "Where Clone Parts pushes the copy on Shift+click (part geometry) "
                 + "or Ctrl+click (bounding boxes). Every push goes toward the plate's origin corner.");
+            temperatureUnitCombo = NewCombo("temperatureUnitCombo", 200);
+            toolTip1.SetToolTip(temperatureUnitCombo, "The unit for heat readings in the cut simulator and "
+                + "Plan Cutting's heat start limit. Settings and files keep degrees Celsius.");
 
             autoSizeFactorBox = new Controls.NumericUpDown
             {
@@ -213,6 +216,8 @@ namespace OpenNest.Forms
             AddField(fields, "Color scheme:", colorSchemeCombo, "Colors for plates, parts and cut paths.");
             AddField(fields, "Clone push placement:", clonePlacementCombo,
                 "Where Clone Parts pushes each copy. Every push goes toward the plate's origin corner.");
+            AddField(fields, "Temperature unit:", temperatureUnitCombo,
+                "Heat readings and the heat start limit show in this unit.");
             return NewPage("General", "Startup and how nests look and behave while you edit them.", fields);
         }
 
@@ -494,6 +499,7 @@ namespace OpenNest.Forms
         private CheckBox createNestOnStartupCheck;
         private ComboBox colorSchemeCombo;
         private ComboBox clonePlacementCombo;
+        private ComboBox temperatureUnitCombo;
         private Controls.NumericUpDown autoSizeFactorBox;
         private Controls.NumericUpDown planningEffortBox;
         private DataGridView strategyGrid;

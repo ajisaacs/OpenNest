@@ -118,11 +118,17 @@ parts and selection keep their usual look. The simulator passes the plate's supp
 bed, and its heat label says whether the sheet is cooled by air only or by air and the slats
 (or support grid).
 
+Readings, the scale bar and the heat label show rises in °C or °F, as Tools > Options > General
+sets `TemperatureUnit` (`TemperatureRise` in `OpenNest.Desktop`). The heat model, the cutting
+parameters and files keep °C. Every value shown is a rise above ambient, so °F is the °C rise
+times 1.8, with no 32° offset.
+
 ## Sequencing
 
 Plan Cutting's part order keeps work from starting where the sheet is hot when the cutting
 parameters set `HeatStartLimit` (an estimated temperature rise in °C, 0 = off, saved per material
-and thickness on the Tabs & Pierce tab as "Don't start above (°C rise)"). Before each part, each
+and thickness on the Tabs & Pierce tab as "Don't start above (°C rise)", or "(°F rise)" when
+Options shows °F; a limit left unedited in °F saves back exactly). Before each part, each
 line of a large grid, or each hole or row of holes in a part ([hole order](#hole-order)), the order estimates the temperature where it starts: the tour's next
 piece when that is at or under the limit, else the nearest under it, else the coolest. A move
 across parts already cut raises the head (`HEAD RAISE`, counted as heat raises). See

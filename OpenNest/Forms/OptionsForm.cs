@@ -147,6 +147,11 @@ namespace OpenNest.Forms
                 clonePlacementCombo.Items.Add(text);
             clonePlacementCombo.SelectedIndex = ClonePlacement.IndexOf(options.ClonePlacementOrder);
 
+            temperatureUnitCombo.Items.Clear();
+            foreach (var (_, text) in TemperatureRise.Choices)
+                temperatureUnitCombo.Items.Add(text);
+            temperatureUnitCombo.SelectedIndex = TemperatureRise.IndexOf(options.TemperatureUnit);
+
             var disabledNames = new HashSet<string>(options.DisabledStrategies, StringComparer.OrdinalIgnoreCase);
             foreach (DataGridViewRow row in strategyGrid.Rows)
                 row.Cells["Enabled"].Value = !disabledNames.Contains(
@@ -171,6 +176,7 @@ namespace OpenNest.Forms
                 CuttingPlanEffort = (double)planningEffortBox.Value,
                 ColorScheme = colorSchemeCombo.SelectedItem as string ?? ColorSchemeRegistry.DefaultSchemeName,
                 ClonePlacementOrder = ClonePlacement.At(clonePlacementCombo.SelectedIndex),
+                TemperatureUnit = TemperatureRise.At(temperatureUnitCombo.SelectedIndex),
                 DisabledStrategies = disabledNames,
             };
             WriteOptions(options);
@@ -192,6 +198,7 @@ namespace OpenNest.Forms
             CuttingPlanEffort = Settings.Default.CuttingPlanEffort,
             ColorScheme = Settings.Default.ActiveColorScheme,
             ClonePlacementOrder = ClonePlacement.Parse(Settings.Default.ClonePlacementOrder),
+            TemperatureUnit = TemperatureRise.Parse(Settings.Default.TemperatureUnit),
             DisabledStrategies = FillStrategyOptions.ParseDisabled(Settings.Default.DisabledStrategies),
         };
 
@@ -205,6 +212,7 @@ namespace OpenNest.Forms
             Settings.Default.CuttingPlanEffort = options.CuttingPlanEffort;
             Settings.Default.ActiveColorScheme = options.ColorScheme;
             Settings.Default.ClonePlacementOrder = options.ClonePlacementOrder.ToString();
+            Settings.Default.TemperatureUnit = options.TemperatureUnit.ToString();
             Settings.Default.DisabledStrategies = FillStrategyOptions.FormatDisabled(options.DisabledStrategies);
         }
 
