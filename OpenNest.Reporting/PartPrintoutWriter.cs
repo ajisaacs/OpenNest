@@ -74,8 +74,8 @@ public static class PartPrintoutWriter
 
     private static void DrawPage(XGraphics gfx, PartPrintoutSnapshot snapshot, PrintoutPart part, string stamp)
     {
-        var title = Font(24, true);
-        var subtitle = Font(12, false);
+        var title = Font(16, true);
+        var subtitle = Font(10, false);
         var label = Font(8, true);
         var value = Font(10, true);
         var small = Font(8, false);
@@ -86,17 +86,17 @@ public static class PartPrintoutWriter
         // Header: part name, then the customer.
         var y = Margin;
         gfx.DrawString(Elide(gfx, Dash(part.Name), title, ContentWidth), title, ink,
-            new XRect(Margin, y, ContentWidth, 30), XStringFormats.TopLeft);
-        y += 32;
+            new XRect(Margin, y, ContentWidth, 20), XStringFormats.TopLeft);
+        y += 21;
         if (part.Customer.Length > 0)
         {
             gfx.DrawString(Elide(gfx, part.Customer, subtitle, ContentWidth), subtitle, muted,
-                new XRect(Margin, y, ContentWidth, 16), XStringFormats.TopLeft);
-            y += 18;
+                new XRect(Margin, y, ContentWidth, 13), XStringFormats.TopLeft);
+            y += 14;
         }
-        y += 6;
+        y += 4;
         gfx.DrawLine(linePen, Margin, y, PageWidth - Margin, y);
-        y += 12;
+        y += 8;
 
         var units = snapshot.Units;
         var rows = new (string, string, string, string)[]
