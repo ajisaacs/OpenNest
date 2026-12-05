@@ -209,10 +209,12 @@ public static class ReportPdf
         Assert.True(problem == null, problem);
         Skip.If(tool == null, "pdftotext (poppler-utils) is not installed.");
 
+        // pdftotext writes UTF-8 by default, whatever the console's code page.
         var info = new ProcessStartInfo(tool)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
         };
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
