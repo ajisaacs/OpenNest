@@ -114,14 +114,14 @@ namespace OpenNest.Engine.BestFit
             );
 
             foreach (var rest in hooked)
-                candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++));
+                candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++, true));
 
             for (var round = 0; round < TightenRounds && hooked.Count > 0; round++)
             {
                 hooked = Tighten(prepared, part1Entities, part2Entities, hooked, stepSize, seen);
 
                 foreach (var rest in hooked)
-                    candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++));
+                    candidates.Add(CreateCandidate(drawing, part2Template, rest, spacing, testNumber++, true));
             }
 
             return candidates;
@@ -280,7 +280,8 @@ namespace OpenNest.Engine.BestFit
             Part part2Template,
             SlideOffset rest,
             double spacing,
-            int testNumber
+            int testNumber,
+            bool fromContactLoop = false
         )
         {
             return new PairCandidate
@@ -295,6 +296,7 @@ namespace OpenNest.Engine.BestFit
                 StrategyIndex = StrategyIndex,
                 TestNumber = testNumber,
                 Spacing = spacing,
+                FromContactLoop = fromContactLoop,
             };
         }
 

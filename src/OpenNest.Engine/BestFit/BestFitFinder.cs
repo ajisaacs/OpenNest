@@ -104,7 +104,44 @@ namespace OpenNest.Engine.BestFit
                 $"[BestFitFinder] {strategies.Count} strategies, {allCandidates.Count} candidates"
             );
 
-            return _evaluator.EvaluateAll(allCandidates);
+            return WithoutRedundantContactLoop(_evaluator.EvaluateAll(allCandidates));
+        }
+
+        /// <summary>
+        /// Relative improvement a contact-loop result needs over its rotation's axis pushes.
+        /// Slides along an oblique direction close to the spacing a few units in the last
+        /// place short, so a mere copy of a pushed pair can read as a hair tighter.
+        /// </summary>
+        private const double ContactLoopGain = 1e-6;
+
+        /// <summary>
+        /// Keeps a result from the contact loop only where it is tighter than every valid axis
+        /// push at the same part-2 rotation. Elsewhere the loop finds a pair the pushes already
+        /// have, often a copy turned by the part's own symmetry and a hair looser (a hexagon's
+        /// pair turned 60 degrees), and the copies only crowd out the distinct candidates
+        /// Fill tries from the top of the list.
+        /// </summary>
+        private static List<BestFitResult> WithoutRedundantContactLoop(List<BestFitResult> results)
+        {
+            var tightest = new Dictionary<int, double>();
+
+            foreach (var result in results)
+            {
+                if (result.Candidate.FromContactLoop || !result.Keep)
+                    continue;
+
+                var strategy = result.Candidate.StrategyIndex;
+                if (!tightest.TryGetValue(strategy, out var area) || result.RotatedArea < area)
+                    tightest[strategy] = result.RotatedArea;
+            }
+
+            return results
+                .Where(result =>
+                    !result.Candidate.FromContactLoop
+                    || !tightest.TryGetValue(result.Candidate.StrategyIndex, out var area)
+                    || result.RotatedArea < area * (1 - ContactLoopGain)
+                )
+                .ToList();
         }
 
         public List<TileResult> FindAndTile(
