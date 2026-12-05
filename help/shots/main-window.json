@@ -1,0 +1,91 @@
+{
+  "source": "raw/first-nest-empty.png",
+  "max_width": 1100,
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        2,
+        24,
+        390,
+        22
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        400,
+        35
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        2,
+        47,
+        690,
+        40
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        700,
+        66
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        3,
+        88,
+        270,
+        690
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        140,
+        440
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        280,
+        90,
+        982,
+        688
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        770,
+        300
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        2,
+        780,
+        1260,
+        24
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 5,
+      "at": [
+        640,
+        768
+      ]
+    }
+  ]
+}

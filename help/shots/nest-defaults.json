@@ -1,0 +1,39 @@
+{
+  "source": "raw/nest-defaults.png",
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        22,
+        63,
+        320,
+        26
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        342,
+        63
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        403,
+        453,
+        90,
+        28
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        403,
+        453
+      ]
+    }
+  ]
+}

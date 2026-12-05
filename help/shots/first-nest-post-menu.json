@@ -1,0 +1,45 @@
+{
+  "source": "raw/first-nest-post-menu.png",
+  "crop": [
+    381,
+    33,
+    520,
+    200
+  ],
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        632,
+        57,
+        47,
+        34
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        632,
+        57
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        634,
+        94,
+        168,
+        22
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        806,
+        105
+      ]
+    }
+  ]
+}

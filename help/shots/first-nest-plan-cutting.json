@@ -1,0 +1,91 @@
+{
+  "source": "raw/first-nest-plan-cutting.png",
+  "max_width": 1100,
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        525,
+        60,
+        38,
+        32
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        563,
+        65
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        798,
+        166,
+        454,
+        36
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        1252,
+        170
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        802,
+        248,
+        110,
+        23
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        913,
+        248
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        883,
+        366,
+        74,
+        23
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        961,
+        377
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        798,
+        416,
+        453,
+        360
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 5,
+      "at": [
+        1251,
+        418
+      ]
+    }
+  ]
+}

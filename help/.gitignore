@@ -1,0 +1,11 @@
+# Generated from shots/ by tools/render_shots.py
+docs/images/
+site/
+dist/
+__pycache__/
+.venv/
+
+# Throwaway screenshot server (tools/seed-server.ps1)
+.seed/
+tools/seed/Seeder/bin/
+tools/seed/Seeder/obj/

@@ -1,0 +1,39 @@
+{
+  "source": "raw/first-nest-post-settings.png",
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        2,
+        32,
+        758,
+        508
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        748,
+        40
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        564,
+        553,
+        88,
+        26
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        564,
+        553
+      ]
+    }
+  ]
+}

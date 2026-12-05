@@ -1,0 +1,45 @@
+{
+  "source": "raw/first-nest-drawings.png",
+  "crop": [
+    0,
+    15,
+    720,
+    480
+  ],
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        108,
+        169,
+        78,
+        18
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        198,
+        178
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        334,
+        52,
+        62,
+        30
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        396,
+        52
+      ]
+    }
+  ]
+}

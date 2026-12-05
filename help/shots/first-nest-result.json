@@ -1,0 +1,74 @@
+{
+  "source": "raw/first-nest-result.png",
+  "max_width": 1100,
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        289,
+        101,
+        176,
+        22
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        473,
+        112
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        109,
+        177,
+        104,
+        18
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        217,
+        186
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        659,
+        98,
+        112,
+        28
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        659,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        1063,
+        789,
+        66,
+        22
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        1063,
+        776
+      ]
+    }
+  ]
+}

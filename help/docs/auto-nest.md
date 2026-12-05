@@ -1,0 +1,252 @@
+# Auto Nest
+
+Auto Nest lays out every part you still need on as many sheets as it takes. By default
+it never touches a plate that already has parts: the sheets it makes go onto empty
+plates. To fill the space left on the nest's plates instead, see
+[Use the current plates](#plate-source). Nothing is added to the nest until you keep
+the result.
+
+Open it with **Auto Nest** on the toolbar or **Nest > Auto Nest**. For a short
+walk-through, see [Your first nest](first-nest.md#run-auto-nest).
+
+## Choose the parts {#parts}
+
+![Auto Nest dialog, Parts tab](images/auto-nest-parts.png)
+
+1. **Qty** is how many of each drawing to nest. It starts at the number still to be
+   nested (the full quantity, less any already on plates). Set it to 0 to leave a
+   drawing out of this run.
+2. **Priority** decides which parts get space first. Higher numbers go first, and when
+   not everything fits, the highest numbers are the ones placed. Leave every row at 0
+   to treat all parts alike, and set one part to 1 to put it ahead of the rest.
+3. **Rot Start**, **Rot End** and **Step** limit how a part may be turned, in
+   degrees. Leave **Step** at 0 to let OpenNest choose the rotations. Most jobs
+   should.
+4. The total number of parts and drawings this run will nest.
+
+Beside **Qty**, the grey **Required** and **Placed** columns show how many of each
+drawing the nest needs and how many are already on its plates. To set every row's
+**Qty** at once:
+
+- **Load Required** sets each **Qty** to the full required quantity, to nest a whole
+  order again.
+- **Load Remaining** sets each **Qty** back to what's still left to place (required less
+  placed), as the dialog opens.
+
+!!! note "Keep a part to its grain"
+    To allow only 0° and 90° for a part with a grain direction, enter **Rot Start**
+    0, **Rot End** 90 and **Step** 90.
+
+## Choose the engine {#engines}
+
+The **Plates** tab picks the nesting engine. The engine chosen on the toolbar is
+selected when the dialog opens. The open list, here and on the toolbar, describes each
+engine beside its name.
+
+![Nest Engine list on the Plates tab](images/auto-nest-engines.png)
+
+| Engine | Use it for |
+| --- | --- |
+| **Default** | Most jobs. It tries Rectangles, Raster, Circles and Irregular, in that order, and keeps the best layout. Because Raster runs early, a run you stop soon still has an interlocking plan. |
+| **Rectangles** | Rectangular and nearly rectangular parts. Each part is packed as its bounding box, so it never tucks a part into another's notch. It is the fastest. |
+| **Irregular** | Odd shapes that should interlock. |
+| **Raster** | A fast first plan for irregular parts. It packs them on a fine grid, holes included, in seconds where Irregular can take a minute, at the cost of a little more material. |
+| **Circles** | Jobs where every part is round: blanks, washers, flanges. If any part isn't round it places nothing. |
+| **FlatBar** | Cutting parts from flat bar, one row along the bar. Shaped ends are nested into each other. |
+| **Lattice** | Many copies of a few parts. It repeats them in tight rows and pairs. It was called **Fill** before. |
+| **Strip**, **Vertical Remnant**, **Horizontal Remnant** | Fixed fill patterns, the same ones used to fill a single plate by hand. Strip fills one strip at a time; the remnant patterns keep the largest drop on the right side or the top. |
+
+**Fill Area** on the toolbar fills with the chosen engine when it's Lattice, Strip or a
+remnant pattern, and with Lattice for any other engine. The engine's tooltip on the
+toolbar says so.
+
+Whatever the engine, Auto Nest first puts small parts inside the holes of larger parts
+where they fit.
+
+Irregular also tries nesting each part type with three or more copies as one group,
+which makes parts easier to sort and package off the table. It keeps the grouped layout
+only when it beats mixing the types, so grouping never costs you sheet.
+
+## Common lines {#common-lines}
+
+Two parts placed one kerf apart, straight edge to straight edge, can share one cut
+and save the part spacing between them.
+
+![Common Lines list open on the Plates tab](images/auto-nest-common-lines.png)
+
+1. **Common Lines** on the **Plates** tab says when Auto Nest may place parts that way:
+    - **Off** (the default) nests as usual.
+    - **When it adds parts** keeps a common-line layout only when it places more parts
+      or uses fewer sheets.
+    - **Whenever available** also takes one that shortens the cut or uses less
+      material, never at the cost of a part.
+
+![Drawing Properties with Allow common line ticked](images/drawing-properties-common-line.png)
+
+1. Only drawings with **Allow common line** ticked take part. Double-click a drawing on
+   the **Drawings** tab to open **Drawing Properties** and tick it. It's off by default
+   because a shared edge is cut from the centerline, which some customers' edge-quality
+   requirements don't accept.
+
+A drawing pairs only with copies of itself, and only when it may turn half a turn. The
+kerf comes from the nest's machine for its material and thickness.
+
+The choice is saved with the nest, and **Fill Area** on the toolbar uses it too. New
+nests start from **Common lines** in
+[**Tools > Nest Defaults**](nest-settings.md#nest-defaults). To join parts by hand, and
+for how they're cut and posted, see [Common lines](edit-plates.md#common-lines).
+
+## Use the current plates {#plate-source}
+
+**Plates** on the **Plates** tab says where the parts go. It opens on **New plates**
+each time.
+
+- **New plates** lays out fresh sheets: the sizes under **Stock Options**, or sheets
+  like the current plate.
+- **Current plates only** fills the free space beside parts already placed, then the
+  nest's empty plates, and makes no new plate. It fills beside parts only on rectangular
+  plates without cut-offs. **Stock Options** is greyed out.
+- **Current, then new** fills the current plates first, then lays out new sheets for
+  what's left.
+
+The review shows the parts that were already on a plate in grey, so you can see what
+Auto Nest added. **Keep** adds it all as one step, so one **Edit >
+Undo** takes it back. If nothing fits, a message says so and names the parts it couldn't
+place. Current plates are always nested on this PC, never [on the server](#nest-on-server).
+
+## Sheet sizes and stock {#stock-options}
+
+With **Stock Options** off, Auto Nest uses sheets the size of the plate you're looking
+at, with that plate's spacing. Turn it on to let Auto Nest choose from several sizes.
+
+![Plates tab with Stock Options turned on](images/auto-nest-stock.png)
+
+1. **Nest Engine.** See the table above.
+2. **Stock Options.** Tick to offer a list of sheet sizes.
+3. The sheet sizes on offer. Type each **Size** as width x length, for example
+   `60 x 120`. Type in the blank last row to add a size. To remove one, click the grey
+   box at the left of its row and press ++delete++.
+    - **Use:** untick a row to leave it out of this run without deleting it.
+    - **Qty:** how many of that sheet you have. Leave it blank for no limit.
+    - **Cost** is the price of one sheet. Either leave every cost at 0, which makes Auto
+      Nest use the least material, or give every row a cost to have it spend the least
+      money. Don't mix the two.
+    - **Source** says where a row loaded [from MaterialLedger](#materialledger) came
+      from. It's blank on rows you type.
+4. **Salvage Rate.** How much of a usable offcut's value counts as saved. At 50%,
+   leftover material that can go back on the rack counts half its cost (or area).
+   Set it to 0 to count only what you buy.
+5. **Min Salvage Size.** Offcuts smaller than this, in the nest's units, count as
+   scrap.
+6. Click **Accept** to start nesting.
+
+The sizes, costs and salvage rate are saved with the nest, so they're filled in the
+next time you run Auto Nest on it.
+
+### Stock from MaterialLedger {#materialledger}
+
+If your shop tracks sheets and drops in MaterialLedger, Auto Nest can offer the stock
+that's free right now. Set it up once on each PC: in **Tools > Options**, on the
+**MaterialLedger** page, enter the ledger's **URL:** and **API key:**, click **Test
+Connection**, then **Save Ledger**. The nest needs a material and a thickness (**Nest > Edit**).
+
+1. Turn on **Stock Options** and click **Load from ledger**.
+2. The ledger's free full sheets and drops of the nest's material are added as rows,
+   each with how many are free. Rows you typed yourself stay. Point at a row to see its
+   item codes and rack locations.
+3. Lower a ledger row's **Qty**, or untick **Use**, to keep stock out of the run. You
+   can't change a ledger row's size or cost.
+
+The line under the list sums up what was loaded, or why nothing was (for example, no
+mapping for the material, or the ledger can't be reached).
+
+- **Substitutes.** Stock the ledger accepts in place of the nest's grade reads, for
+  example, **A1011 P&O for HR** in amber. It's ticked like the rest; untick **Use** if
+  you don't want it.
+- **Drops** of the same size share one row. An irregular drop shows **(irr.)** and is
+  offered as the largest rectangle that's safe to use.
+- **Costs.** While any ledger row is ticked, Auto Nest uses the least material and
+  ignores the costs on rows you typed. The summary line says so.
+- **Nothing is reserved.** The stock is what was free when you loaded it; someone else
+  can take the same drop first. Hold the sheets in MaterialLedger.
+
+When you keep the result, each sheet cut from ledger stock remembers its item code. The
+**Plates** tab shows it when you point at the plate. Ledger rows aren't saved with the
+nest. In Database mode the status bar shows the nest's [ledger holds](nest-server.md#ledger-holds).
+
+## Watch it run {#progress}
+
+The **Nesting Progress** window opens tall, most of the screen's height, so the layouts
+are easy to read. Under **TOP LAYOUTS** it shows the best layouts found so far, best
+first, each with its sheets and the free strip its last sheet leaves. **Stop** throws
+the run away and leaves your nest as it was. See
+[Your first nest](first-nest.md#run-auto-nest) for a picture.
+
+### Pick a layout {#pick-layout}
+
+- **While it runs:** click a layout and **Use This Layout** (or double-click it) to stop
+  the search and use that one.
+- **When the search ends** with more than one layout, the line at the bottom turns
+  green and says **Search finished. Pick the layout to use.** The title changes to
+  **Nesting Finished**. The engine's pick is marked **Best**. Select one and click
+  **Use This Layout**, or **Discard** to throw them all away.
+
+A layout you picked goes straight onto the nest, without the
+[Keep or Discard review](#review); you already chose it. If parts couldn't be placed, a
+message names them afterwards. The review still opens when there was only one layout to
+choose from, for [server nests](#nest-on-server) and for
+[current plates](#plate-source).
+
+## Nest on the server {#nest-on-server}
+
+In Database mode, a big job can run on the nest server instead of tying up your PC.
+Tick **Nest on the server** on the **Plates** tab before you click **Accept**. Auto Nest
+remembers the choice. It's greyed out for plug-in engines, which run only on your PC, and unless **Plates** is
+**New plates**.
+
+- The server nests one job at a time. The progress window shows your place in the queue,
+  then the server's stage and its **Best plan so far**. The server has no time limit, so
+  it can take longer than a run on your PC, but it finds the same nest.
+- **Stop**, or closing the progress window, stops the job on the server as well.
+- If the server can't take the job, OpenNest asks whether to nest on this PC instead.
+- If OpenNest isn't in front when the job ends, Windows shows a notification. Click it
+  to go back to the result.
+- Your PC checks the result and shows the usual review. **Keep** and **Discard** work as
+  they do for a run on your PC.
+
+A result you haven't kept or discarded waits on the server, for example one that
+finished after OpenNest closed. Find it in [My Server Jobs](nest-server.md#server-jobs).
+
+## Keep or discard the result {#review}
+
+When Auto Nest chose the layout for you (see [Pick a layout](#pick-layout)), it shows
+the result for you to keep or discard:
+
+![Review Auto Nest window](images/auto-nest-review.png)
+
+1. Every sheet in the result, with its size, part count and utilization. A layout cut
+   more than once is shown once, titled with its sheet numbers and count, for example
+   **Sheets 2–4 (×3)**.
+2. Totals for the run. When the sheets have costs, the gross cost and salvage credit
+   are listed too. Any part that couldn't be placed is named here with the reason.
+3. **Keep** (++enter++) puts the sheets on empty plates in the nest. **Discard**
+   (++esc++) drops the whole result.
+
+### When the result fails its check {#validation-problems}
+
+Auto Nest checks every layout before you see it. If a layout breaks a rule (parts
+overlapping or closer than the part spacing, off the sheet, on a clamp, or turned
+outside their rotation limits), the **Auto Nest — validation problems** window lists
+each problem first.
+
+- **Discard** leaves your plates unchanged. Try another engine, or check the drawings
+  for bad geometry.
+- **Keep anyway** goes on to the review. If you keep the layout, **View > Overlap
+  Check** is turned on so the overlaps are shaded on the plates. Fix them before you
+  plan the cutting; see [Check a nest](validate.md#overlap-check).
+
+### Clamps removed {#removed-clamps}
+
+When a part only fits by moving a clamp out of the way, Auto Nest may remove the
+clamp as a last resort. After you keep the result, a message names each removed clamp
+by sheet and the time it adds. Move those clamps before cutting.

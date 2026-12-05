@@ -1,0 +1,56 @@
+{
+  "source": "raw/first-nest-verify.png",
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        16,
+        116,
+        378,
+        60
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        394,
+        124
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        16,
+        188,
+        850,
+        356
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        852,
+        200
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        640,
+        587,
+        224,
+        28
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        640,
+        587
+      ]
+    }
+  ]
+}
