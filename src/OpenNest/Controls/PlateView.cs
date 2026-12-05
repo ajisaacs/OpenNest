@@ -700,7 +700,7 @@ namespace OpenNest.Controls
             if (cutSimulation.ShowsHeat)
             {
                 heatCursor = e.Location;
-                // Playback repaints on its own timer.
+                // Playback repaints itself below.
                 if (!cutSimulation.IsPlaying)
                     Invalidate();
             }
@@ -708,6 +708,8 @@ namespace OpenNest.Controls
             {
                 heatCursor = null;
             }
+            // Mouse moves starve the playback timer; keep the frames coming.
+            cutSimulation.KeepPlaying();
             if (e.Button == MouseButtons.Middle)
             {
                 if (AllowPan)

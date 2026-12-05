@@ -210,6 +210,20 @@ internal sealed class CutSimulationOverlay : IDisposable
         view.Invalidate();
     }
 
+    // When a paint last advanced the playhead.
+    private long paintedAt;
+
+    /// <summary>
+    /// Repaints a playing simulation that has gone a frame without one. WM_TIMER is only
+    /// delivered when no input is pending, so a moving mouse starves the playback timer;
+    /// the view calls this on input to keep frames coming, and paints advance the playhead.
+    /// </summary>
+    public void KeepPlaying()
+    {
+        if (IsPlaying && Environment.TickCount64 - paintedAt >= timer.Interval)
+            view.Invalidate();
+    }
+
     /// <summary>True for a part the torch has not started yet.</summary>
     public bool IsPartPending(int partIndex) => playback.IsPartPending(partIndex);
 
@@ -221,6 +235,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         // stream of repaints starves the timer.
         if (IsPlaying)
             playback.Advance();
+        paintedAt = Environment.TickCount64;
 
         var state = graphics.Save();
         try
