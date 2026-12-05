@@ -16,7 +16,7 @@ namespace OpenNest.Controls
         private const float MinMajorTickSpacing = 70f;
 
         private readonly DrawControl view;
-        private readonly Font font = new Font("Segoe UI", 7f);
+        private readonly Font font = new Font("Verdana", 6.5f);
         private readonly SolidBrush backBrush = new SolidBrush(Color.FromArgb(44, 52, 61));
         private readonly SolidBrush textBrush = new SolidBrush(Color.FromArgb(190, 200, 210));
         private readonly Pen tickPen = new Pen(Color.FromArgb(140, 150, 160));
