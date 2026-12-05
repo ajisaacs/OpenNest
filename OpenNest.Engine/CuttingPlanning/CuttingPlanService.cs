@@ -25,6 +25,18 @@ public static class CuttingPlanService
 
     internal static CuttingPlanSnapshot Capture(CuttingPlanRequest request, CancellationToken token, bool bestEffort)
     {
+        // Pockets between joined parts are cut as holes when they can be: a plate whose pockets
+        // cannot be entered is captured again cutting each member's notches with its outside.
+        var snapshot = Capture(request, token, bestEffort, pockets: true, out var usedPockets);
+        return usedPockets && snapshot.Failure is CuttingPlanStatus.UnsupportedGeometry or CuttingPlanStatus.InvalidInput
+            ? Capture(request, token, bestEffort, pockets: false, out _)
+            : snapshot;
+    }
+
+    private static CuttingPlanSnapshot Capture(CuttingPlanRequest request, CancellationToken token, bool bestEffort,
+        bool pockets, out bool usedPockets)
+    {
+        usedPockets = false;
         var placements = new List<FixedProgramPlacement>();
         var warnings = new List<CuttingPlanFinding>();
         Part source = null;
@@ -55,8 +67,9 @@ public static class CuttingPlanService
                         throw new ArgumentException("Foreign or duplicate eligible placement.");
             }
             // Common lines cut once: each member regenerates as its holes, shared cuts and remainder.
-            var commonLines = CommonLineCapture.Of(request);
-            var deferredMembers = new List<(int Placement, Program Clean)>();
+            var commonLines = CommonLineCapture.Of(request, pockets ? OwnedClean : null);
+            usedPockets = commonLines?.HasPockets == true;
+            var deferredMembers = new List<(int Placement, Program Clean, Program Unmarked)>();
             // Cutoff definitions by drawing reference, as automatic sequencing matches them.
             var definitions = new Dictionary<Drawing, CutOff>(ReferenceEqualityComparer.Instance);
             foreach (var cutOff in request.Plate?.CutOffs ?? [])
@@ -144,16 +157,8 @@ public static class CuttingPlanService
                 var ownedProgram = OwnedProgramCopy.Copy(source.Program, token);
                 PreparedContours prepared = null;
                 LeadMaterialSnapshot material = null;
-                // Geometry-only transform: original graphs were strictly validated and
-                // clone expansion bounded above. Legacy Rotate visits per parent, so
-                // retain Clone's per-parent sharing here instead of restoring diamonds.
-                // Exact placed/proposed payloads still use lossless OwnedProgramCopy.
-                var ownedClean = (Program)source.BaseDrawing.Program.Clone();
-                ownedClean.Rotate(source.Rotation - source.BaseDrawing.Program.Rotation);
-                // Incremental rounding can leave a converted contour just short of its seam.
-                IncrementalClosureDrift.Close(ownedClean);
-                // A baked-in seam overcut encloses no area; left in, the ring touches itself.
-                SeamOvercut.Trim(ownedClean);
+                var ownedClean = OwnedClean(source);
+                var unmarked = ownedClean;
                 // A common-line member never cuts the spans earlier members cut: they are its material's tabs.
                 var member = request.ConfirmedParameters != null && commonLines?.IsMember(source) == true;
                 if (member)
@@ -197,7 +202,11 @@ public static class CuttingPlanService
                         warnings.Add(new(index, source, null, null, PostVerificationKind.Incomplete, material.Reason));
                     }
                     if (member)
-                        deferredMembers.Add((placements.Count, ownedClean));
+                    {
+                        // The pockets it cuts are scrap: replay accounts their cuts, leads never avoid them.
+                        material.ScrapRings = commonLines.ScrapRings(source, location, token);
+                        deferredMembers.Add((placements.Count, ownedClean, unmarked));
+                    }
                     else if (!source.LeadInsLocked && (request.EligibleParts == null || eligible.Contains(source)))
                     {
                         prepared = DrawingPinCapture.Prepare(source, index, ownedClean, request.ConfirmedParameters,
@@ -222,13 +231,14 @@ public static class CuttingPlanService
             }
             // A member's shared cuts need every part's material: each must fit its leads at one end.
             var materials = placements.Where(p => !p.IsCutOff && p.Material != null).Select(p => p.Material).ToArray();
-            foreach (var (at, clean) in deferredMembers)
+            foreach (var (at, clean, unmarked) in deferredMembers)
             {
                 token.ThrowIfCancellationRequested();
                 var placed = placements[at];
                 source = placed.SourcePart;
                 ordinal = placed.SourceOrdinal;
-                placements[at] = CaptureMember(placed, clean, commonLines, request, materials, warnings, bestEffort, token);
+                placements[at] = CaptureMember(placed, commonLines.Prepared(source, clean, unmarked, placed.Location,
+                    ordinal.Value), commonLines, request, materials, warnings, bestEffort, token);
             }
             // The start can be invalid even when the first rapid has no cutting geometry.
             placements[0].Execution.RapidDistanceFrom(request.StartPoint);
@@ -287,6 +297,25 @@ public static class CuttingPlanService
             && material.Right <= sheet.Right + slack && material.Top <= sheet.Top + slack;
     }
 
+    /// <summary>
+    /// A part's clean program as planning reads it: its drawing's program rotated as placed, in
+    /// part coordinates, closed where incremental rounding left it short and without a seam overcut.
+    /// </summary>
+    internal static Program OwnedClean(Part source)
+    {
+        // Geometry-only transform: original graphs were strictly validated and
+        // clone expansion bounded above. Legacy Rotate visits per parent, so
+        // retain Clone's per-parent sharing here instead of restoring diamonds.
+        // Exact placed/proposed payloads still use lossless OwnedProgramCopy.
+        var clean = (Program)source.BaseDrawing.Program.Clone();
+        clean.Rotate(source.Rotation - source.BaseDrawing.Program.Rotation);
+        // Incremental rounding can leave a converted contour just short of its seam.
+        IncrementalClosureDrift.Close(clean);
+        // A baked-in seam overcut encloses no area; left in, the ring touches itself.
+        SeamOvercut.Trim(clean);
+        return clean;
+    }
+
     private static FixedProgramPlacement CaptureMember(FixedProgramPlacement placed, Program clean,
         CommonLineCapture commonLines, CuttingPlanRequest request, IReadOnlyList<LeadMaterialSnapshot> materials,
         List<CuttingPlanFinding> warnings, bool bestEffort, CancellationToken token)
@@ -313,6 +342,22 @@ public static class CuttingPlanService
                         ? "no lead-in fits the start of its common line: "
                         : "no lead-in fits its common-line remainder in the shared kerf: ") + lead.Reason);
             }
+            if (perimeter.CutsSharedFirst)
+            {
+                // Its common lines open the part, each pierced in the scrap before it: in the
+                // pocket not yet cut, or past the part's end.
+                var opening = ExecutionMotionReader.ReadSupported(prepared.EmitPrefix([]), source.Location, null, token);
+                var lead = LeadPathValidator.Check(opening, material, materials, pierceRadius, token);
+                if (!lead.IsComplete || !lead.IsClear)
+                    throw new NotSupportedException("no lead-in fits the start of its common line before a pocket: "
+                        + lead.Reason);
+                // Each pocket needs an entry its lead reaches from inside the pocket.
+                var pockets = commonLines.PocketCount(source);
+                for (var contour = prepared.PerimeterOrdinal - pockets; contour < prepared.PerimeterOrdinal; contour++)
+                    if (!PocketEntryFits(prepared, contour, source.Location, material, materials, pierceRadius,
+                        request.MaxEntries, token))
+                        throw new NotSupportedException("no lead-in fits one of its pockets between joined parts.");
+            }
         }
         catch (NotSupportedException exception) when (!exception.Message.StartsWith("Part ", StringComparison.Ordinal)
             && !exception.Message.StartsWith("No lead fits", StringComparison.Ordinal))
@@ -321,6 +366,23 @@ public static class CuttingPlanService
         }
         return new(source, index, placed.Location, placed.Rotation, placed.LeadInsLocked, placed.Execution,
             placed.CopyProgram(), prepared, material);
+    }
+
+    // Whether some entry of the pocket pierced in its eroded middle has a clear lead.
+    private static bool PocketEntryFits(PreparedContours prepared, int contour, Vector location,
+        LeadMaterialSnapshot material, IReadOnlyList<LeadMaterialSnapshot> materials, double pierceRadius,
+        int maxEntries, CancellationToken token)
+    {
+        var entries = prepared.Entries(contour, Vector.Zero, maxEntries, token);
+        foreach (var entry in prepared.ErodedPierceEntries(contour, entries, maxEntries, token))
+        {
+            token.ThrowIfCancellationRequested();
+            var probe = ExecutionMotionReader.ReadSupported(prepared.EmitCandidateForValidation(entry), location, null, token);
+            var lead = LeadPathValidator.Check(probe, material, materials, pierceRadius, token);
+            if (lead.IsComplete && lead.IsClear)
+                return true;
+        }
+        return false;
     }
 
     public static CuttingPlanResult Plan(CuttingPlanRequest request, CancellationToken token = default) =>

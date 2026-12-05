@@ -93,6 +93,30 @@ planned member's open program changes no utilization, quantity, overlap or spaci
 - **Apply** installs each member's program (holes, then its outside); nothing is added to the
   plate.
 
+### Pockets
+
+Two members whose shared spans stop either side of facing notches enclose scrap between them: a
+pocket (`CommonLinePockets.Find`, faces walked between the two perimeters with the kerf
+connectors across the gap). Each pocket belongs to the pair's owner and is cut as one of its
+holes, so the pair is cut like one part with the notches as cutouts:
+
+- **Order.** After its tabbed cutouts the owner cuts the common lines it owns first, each as an
+  open piece pierced on the centerline the external lead-in's reach before it, in the pocket
+  scrap or past the parts' ends that is still uncut, with the remainder comment. Then its holes
+  and pockets, in the search's order, then the rest of its outside as remainder pieces. The
+  partner never cuts its notch edges or spans: both are `Tab` spans on its clean copy.
+- **Pierced in the middle.** A pocket is entered only by an
+  [eroded pierce](geometry/lead-in-placement.md), near the center line of its erosion, never
+  past it; a configured lead-in that would reach its edge from a corner is refused, so the rapid
+  out never crosses the pocket just cut. Pockets have no lead-out.
+- **Accounting.** A pocket is scrap, not a material hole: replay requires each pocket's boundary
+  to be cut whole exactly once (`LeadMaterialSnapshot.ScrapRings`), and leads ignore it.
+- **Limits and fallback.** Only faces between one owner and one partner with two stretches count;
+  a pocket another part's bounding box reaches, or whose end falls inside an arc, is not one.
+  When a pocket has no eroded entry or cannot be marked, capture is retried without pockets and
+  the pair is cut as above, each member cutting its own notches with its outside. Pockets cost one pierce per common line and per
+  pocket.
+
 ### Cut common lines twice
 
 **Plate > Arrange > Cut Common Lines Twice** (`Plate.CutCommonLinesTwice`, saved with the nest,

@@ -113,6 +113,9 @@ public sealed class ContourEntryFeasibility
         if (choice.ContourOrdinal >= 0 && choice.ContourOrdinal < prepared.Count
             && prepared.PinnedEntry(choice.ContourOrdinal) == choice)
             return new(ContourFeasibilityStatus.Clear, null);
+        // A pocket between joined parts is pierced on its eroded center line, in its middle.
+        if (choice.Pierce == null && prepared.IsPocket(choice.ContourOrdinal))
+            return new(ContourFeasibilityStatus.Blocked, "A pocket between joined parts is pierced in its middle.");
         var key = new Key(choice.ContourOrdinal, choice.EntityOrdinal,
             choice.Point.X, choice.Point.Y, choice.Pierce?.X, choice.Pierce?.Y, nodeContext ?? string.Empty);
         if (cache.TryGetValue(key, out var known))

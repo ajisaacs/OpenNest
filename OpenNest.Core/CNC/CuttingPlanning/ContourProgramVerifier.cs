@@ -47,6 +47,7 @@ internal static class ContourProgramVerifier
         if (material == null || !material.IsComplete) return false;
         if (selected != null && !SameEmission(actual, selected.Expected, token, ref budget)) return false;
         var visited = new HashSet<int>();
+        var scrapCut = new HashSet<int>();
         // Per tabbed ring: what each run cut, as (span start, from, to) along its span.
         var piecesCut = new Dictionary<int, List<(int Span, double From, double To)>>();
         foreach (var run in Runs(actual).Where(r => !r.Rapid && r.Kind == LayerType.Cut))
@@ -54,6 +55,18 @@ internal static class ContourProgramVerifier
             token.ThrowIfCancellationRequested();
             if (run.Curves.Count == 0) return false;
             var first = run.Curves[0];
+            // A pocket is cut whole, once, like a hole, though it bounds no material.
+            if (ScrapRingAt(material, first) is { } scrap)
+            {
+                var (pocket, start) = scrap;
+                var boundary = material.ScrapRings[pocket];
+                if (!scrapCut.Add(pocket)
+                    || System.Math.Abs(boundary.Sum(c => c.Length) - run.Curves.Sum(c => c.Length)) > Epsilon
+                    || !Follows(run.Curves, boundary, start, boundary[start].DistanceAlong(first.Start), true, Epsilon,
+                        token, ref budget))
+                    return false;
+                continue;
+            }
             var ringIndex = -1;
             var entityIndex = -1;
             // The admitted slack is far below any extent margin, so only boundaries near the run's
@@ -132,7 +145,23 @@ internal static class ContourProgramVerifier
             }
             visited.Add(ringIndex);
         }
-        return visited.Count == material.Rings.Count - (material.HasDisplayPerimeter ? 1 : 0);
+        return visited.Count == material.Rings.Count - (material.HasDisplayPerimeter ? 1 : 0)
+            && scrapCut.Count == (material.ScrapRings?.Count ?? 0);
+    }
+
+    // The pocket and curve a run starts along, or null.
+    private static (int Ring, int Curve)? ScrapRingAt(LeadMaterialSnapshot material, Curve first)
+    {
+        var rings = material.ScrapRings;
+        for (var r = 0; r < (rings?.Count ?? 0); r++)
+            for (var e = 0; e < rings[r].Length; e++)
+            {
+                var curve = rings[r][e];
+                if (curve.SameDirection(first, Epsilon) && curve.Contains(first.Start, Epsilon)
+                    && curve.DistanceAlong(first.Start) < curve.Length - Epsilon)
+                    return (r, e);
+            }
+        return null;
     }
 
     // Indexes of the curves that start a span between tabs: uncut-to-cut transitions.

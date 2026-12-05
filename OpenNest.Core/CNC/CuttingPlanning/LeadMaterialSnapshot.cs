@@ -56,6 +56,14 @@ public sealed class LeadMaterialSnapshot
     /// </summary>
     internal Box Sheet { get; set; }
 
+    /// <summary>
+    /// Closed cuts the program makes through scrap outside this material: the pockets a
+    /// common-line member cuts between itself and its partner (docs/common-line-cutting.md#pockets).
+    /// They bound no material, so leads never avoid them, but replay accounts each as cut exactly
+    /// once. Null for none. Set once by the planner's capture, before any check reads it.
+    /// </summary>
+    internal IReadOnlyList<PostVerificationGeometry.Curve[]> ScrapRings { get; set; }
+
     /// <summary>Capture a stable, clean, rotation-baked program, applying location once.
     /// Unsupported or malformed geometry produces an incomplete snapshot; cancellation throws.</summary>
     public static LeadMaterialSnapshot Capture(Program cleanProgram, Vector location,

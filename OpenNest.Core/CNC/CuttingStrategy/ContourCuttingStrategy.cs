@@ -277,6 +277,8 @@ namespace OpenNest.CNC.CuttingStrategy
             EmitBreakCuts(result, breakCuts, shapes);
             foreach (var cutout in tabbedCutouts ?? Array.Empty<Shape>())
                 EmitTabbedCutout(result, cutout);
+            if (commonLine is { CutsSharedFirst: true })
+                EmitCommonLinesFirst(result, shapes[perimeterOrdinal ?? shapes.Length - 1], commonLine);
             EmitChosenContours(result, shapes, choices, contourParameters, perimeterOrdinal ?? shapes.Length - 1,
                 commonLine, slugSlices);
             if (displayTail != null)
@@ -1774,6 +1776,30 @@ namespace OpenNest.CNC.CuttingStrategy
                 program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
                 program.Codes.Add(new LinearMove(entry) { Layer = LayerType.Leadin });
                 program.Codes.AddRange(ConvertShapeToMoves(piece, entry));
+            }
+        }
+
+        /// <summary>
+        /// A pocket owner's own common lines (docs/common-line-cutting.md#pockets), before its holes
+        /// and pockets: each pierced on the kerf centerline the external lead-in's reach back along
+        /// its first edge, in the scrap before it (a pocket not cut yet, or past the part's end), with
+        /// a straight lead-in to its start, then cut along the member's edge, compensated onto the
+        /// centerline like the perimeter it belongs to, and ended where it meets scrap again.
+        /// </summary>
+        private void EmitCommonLinesFirst(Program program, Shape perimeter, CuttingPlanning.CommonLinePerimeter commonLine)
+        {
+            var winding = DetermineWinding(perimeter);
+            var reach = CommonLineLeadInReach(Parameters?.ExternalLeadIn ?? new NoLeadIn());
+            foreach (var points in commonLine.SharedFirst)
+            {
+                var start = points[0];
+                var along = (points[1] - start).Normalize();
+                program.Codes.Add(new RapidMove(CommonLineRemainderPierce(new Line(start - along, start), winding,
+                    commonLine.Kerf, reach)));
+                program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
+                program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+                foreach (var point in points.Skip(1))
+                    program.Codes.Add(new LinearMove(point) { Layer = LayerType.Display });
             }
         }
 

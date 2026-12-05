@@ -315,7 +315,7 @@ public sealed class FixedProgramPlacement
             return null;
         var pins = new int?[execution.Motions.Count];
         var breakCuts = BreakCutMotions.Mask(execution.Motions);
-        var tabbedPieces = Prepared.TabbedPieceCount;
+        var tabbedPieces = Prepared.OpeningPieceCount;
         var group = -1;
         var opening = true; // Inside the rapids that open a group.
         int? pin = null;
@@ -347,7 +347,8 @@ public sealed class FixedProgramPlacement
                         return null;
                     continue;
                 }
-                // Then the tabbed cutouts' pieces, one lead-in and cut group each.
+                // Then the tabbed cutouts' pieces and a pocket owner's common lines, one lead-in
+                // and cut group each.
                 if (tabbedPieces > 0)
                 {
                     pin = null;

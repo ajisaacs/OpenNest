@@ -6,6 +6,7 @@ using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CommonLines;
+using OpenNest.Diagnostics;
 using OpenNest.Geometry;
 
 namespace OpenNest.Engine.CuttingPlanning;
@@ -16,6 +17,8 @@ namespace OpenNest.Engine.CuttingPlanning;
 /// its outside. A member no earlier member shares with cuts its whole perimeter from one of its
 /// common lines; any other cuts its remainder pieces, which end in kerf an earlier member opened.
 /// The owner of a shared cut therefore precedes its partner. Shared spans are derived from the placed geometry at capture; a broken group refuses.
+/// Pockets, scrap closed off between two members, are cut as holes of the member cut first, which
+/// then cuts its common lines first, its holes and pockets next, and its outside's remainder last.
 /// </summary>
 internal sealed class CommonLineCapture
 {
@@ -26,8 +29,10 @@ internal sealed class CommonLineCapture
     }
 
     /// <summary>Null when the request's plate cuts no common line once.</summary>
+    /// <param name="clean">A part's clean program as planning reads it, to find the pockets
+    /// between members; null cuts no pocket.</param>
     /// <exception cref="NotSupportedException">A group is broken.</exception>
-    internal static CommonLineCapture Of(CuttingPlanRequest request)
+    internal static CommonLineCapture Of(CuttingPlanRequest request, Func<Part, Program> clean = null)
     {
         var plate = request?.Plate;
         if (plate == null || !plate.CutsCommonLinesOnce)
@@ -44,16 +49,131 @@ internal sealed class CommonLineCapture
                     + "remove it, or cut the plate's common lines twice, then replan.");
             }
             var order = CommonLineCutting.Order(group, check);
+            var pockets = clean == null || request.ConfirmedParameters == null
+                ? []
+                : CommonLinePockets.Find(order, clean, request.Parts);
             for (var i = 0; i < order.Members.Count; i++)
             {
                 var part = order.Members[i];
                 if (IndexOf(request.Parts, part) < 0)
                     throw new ArgumentException("A common-line member is not among the planned parts.");
                 capture.members[part] = new Member(order, part, order.PathsCutBefore(part).ToArray(),
-                    order.CutsOwnedBy(part).ToArray());
+                    order.CutsOwnedBy(part).ToArray(),
+                    pockets.Where(pocket => ReferenceEquals(pocket.Owner, part)).ToArray(),
+                    pockets.SelectMany(pocket => pocket.Edges).Where(edge => ReferenceEquals(edge.Member, part)).ToArray());
             }
         }
         return capture;
+    }
+
+    /// <summary>Whether any member cuts a pocket.</summary>
+    internal bool HasPockets => members.Values.Any(member => member.Pockets.Count > 0);
+
+    /// <summary>How many pockets <paramref name="part"/> cuts, as its last holes.</summary>
+    internal int PocketCount(Part part) => members.TryGetValue(part, out var member) ? member.Pockets.Count : 0;
+
+    /// <summary>The boundaries of the pockets <paramref name="part"/> cuts (plate coordinates), or null.</summary>
+    internal IReadOnlyList<PostVerificationGeometry.Curve[]> ScrapRings(Part part, Vector location, CancellationToken token)
+    {
+        var member = members[part];
+        if (member.Pockets.Count == 0)
+            return null;
+        return member.Pockets.Select(pocket => ExecutionMotionReader
+                .ReadSupported(pocket.ToProgram(location), location, null, token).Motions
+                .Where(motion => !motion.Rapid).Select(motion => motion.Curve).ToArray())
+            .ToArray();
+    }
+
+    /// <summary>
+    /// The program <paramref name="part"/>'s contours are prepared from: <paramref name="marked"/>
+    /// (as <see cref="Mark"/> made it) for a member that cuts no pocket. A member that cuts one
+    /// also leaves its own common lines (cut first, from the scrap before each) to its opening and
+    /// cuts its pockets as its last holes: <paramref name="unmarked"/> (its clean program) with
+    /// every shared span and pocket edge on the Tab layer, the pockets appended.
+    /// </summary>
+    internal Program Prepared(Part part, Program marked, Program unmarked, Vector location, int ordinal)
+    {
+        var member = members[part];
+        if (member.Pockets.Count == 0)
+            return marked;
+        var kerf = member.Order.Group.Kerf;
+        var owned = member.Owned.Select(cut => cut.Path).ToArray();
+        try
+        {
+            member.SharedFirst = TabRuns(CommonLineCutting.MarkSharedSpans(unmarked, location, owned, kerf));
+            var program = CommonLinePockets.MarkEdges(CommonLineCutting.MarkSharedSpans(unmarked, location,
+                member.Paths.Concat(owned).ToArray(), kerf), location, member.PocketEdges);
+            foreach (var pocket in member.Pockets)
+                program.Codes.AddRange(pocket.ToProgram(location).Codes);
+            return program;
+        }
+        catch (ArgumentException exception)
+        {
+            throw new NotSupportedException($"Part {ordinal + 1} cannot cut its pockets: {exception.Message}");
+        }
+    }
+
+    // Each run of Tab moves of an absolute program's closed chains as its points, in travel order
+    // from the end of the chain's longest stretch of other moves (the member's outside).
+    private static IReadOnlyList<IReadOnlyList<Vector>> TabRuns(Program program)
+    {
+        var chains = new List<List<(Vector Start, Vector End, bool Tab)>>();
+        List<(Vector Start, Vector End, bool Tab)> chain = null;
+        Vector? position = null;
+        foreach (var code in program.Codes)
+        {
+            if (code is LinearMove or ArcMove && position is { } from)
+            {
+                if (chain == null)
+                    chains.Add(chain = []);
+                chain.Add((from, ((Motion)code).EndPoint, code is LinearMove { Layer: LayerType.Tab }));
+            }
+            else if (code is Motion or SubProgramCall)
+                chain = null;
+            position = code switch
+            {
+                Motion motion => motion.EndPoint,
+                SubProgramCall => null,
+                _ => position,
+            };
+        }
+        var runs = new List<IReadOnlyList<Vector>>();
+        foreach (var moves in chains)
+        {
+            var count = moves.Count;
+            if (!moves.Exists(m => m.Tab) || !moves.Exists(m => !m.Tab))
+                continue;
+            // The run after the longest stretch of other moves comes first.
+            var first = 0;
+            var longest = -1.0;
+            for (var i = 0; i < count; i++)
+            {
+                if (!moves[i].Tab || moves[(i + count - 1) % count].Tab)
+                    continue;
+                var gap = 0.0;
+                for (var k = 1; k < count && !moves[(i + count - k) % count].Tab; k++)
+                    gap += moves[(i + count - k) % count].Start.DistanceTo(moves[(i + count - k) % count].End);
+                if (gap > longest)
+                {
+                    longest = gap;
+                    first = i;
+                }
+            }
+            List<Vector> run = null;
+            for (var k = 0; k < count; k++)
+            {
+                var move = moves[(first + k) % count];
+                if (!move.Tab)
+                {
+                    run = null;
+                    continue;
+                }
+                if (run == null)
+                    runs.Add(run = [move.Start]);
+                run.Add(move.End);
+            }
+        }
+        return runs;
     }
 
     /// <summary>Source ordinals of every member, for the rapid checker.</summary>
@@ -76,7 +196,10 @@ internal sealed class CommonLineCapture
         var member = members[part];
         try
         {
-            return CommonLineCutting.MarkSharedSpans(ownedClean, location, member.Paths, member.Order.Group.Kerf);
+            // The edges of the pockets cut as holes are never cut along its outside either.
+            return CommonLinePockets.MarkEdges(
+                CommonLineCutting.MarkSharedSpans(ownedClean, location, member.Paths, member.Order.Group.Kerf),
+                location, member.PocketEdges);
         }
         catch (ArgumentException exception)
         {
@@ -98,6 +221,8 @@ internal sealed class CommonLineCapture
     {
         var member = members[part];
         var kerf = member.Order.Group.Kerf;
+        if (member.Pockets.Count > 0)
+            return new CommonLinePerimeter(kerf) { SharedFirst = member.SharedFirst, Pockets = member.Pockets.Count };
         if (member.Owned.Count == 0)
             return new CommonLinePerimeter(kerf);
         var reach = ContourCuttingStrategy.CommonLineLeadInReach(parameters.ExternalLeadIn ?? new NoLeadIn());
@@ -137,5 +262,10 @@ internal sealed class CommonLineCapture
     }
 
     private sealed record Member(CommonLineCutOrder Order, Part Part, IReadOnlyList<CommonLinePath> Paths,
-        IReadOnlyList<CommonLineSharedCut> Owned);
+        IReadOnlyList<CommonLineSharedCut> Owned, IReadOnlyList<CommonLinePocket> Pockets,
+        IReadOnlyList<CommonLinePocketEdge> PocketEdges)
+    {
+        // A pocket owner's own common lines, cut first: set when its contours are prepared.
+        public IReadOnlyList<IReadOnlyList<Vector>> SharedFirst { get; set; }
+    }
 }

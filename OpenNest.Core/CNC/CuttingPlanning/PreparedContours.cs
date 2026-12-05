@@ -48,6 +48,24 @@ public sealed record CommonLinePerimeter(double Kerf, Vector? Entry = null, Vect
 {
     /// <summary>Whether the member starts its outside on a common line it cuts.</summary>
     public bool StartsOnCommonLine => Entry != null;
+
+    /// <summary>
+    /// For a member that cuts pockets (docs/common-line-cutting.md#pockets): its own common lines,
+    /// each as the points of its own edge along it (part coordinates, in the perimeter's
+    /// direction), cut before its holes and pockets, each pierced on the kerf centerline the
+    /// external lead-in's reach back along its first edge, in scrap not cut yet. The outside then
+    /// carries them on the Tab layer and is cut as its remainder. Null for any other member.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<Vector>> SharedFirst { get; init; }
+
+    /// <summary>
+    /// How many pockets the member cuts: its last holes, before its outside. Each is pierced where
+    /// eroding it leaves room, on its center line, never along a configured lead-in.
+    /// </summary>
+    public int Pockets { get; init; }
+
+    /// <summary>Whether the member opens with its own common lines (<see cref="SharedFirst"/>).</summary>
+    public bool CutsSharedFirst => SharedFirst is { Count: > 0 };
 }
 
 /// <summary>
@@ -314,6 +332,13 @@ public sealed class PreparedContours
 
     /// <summary>How the member's outside is cut once, or null for any other part.</summary>
     public CommonLinePerimeter CommonLine => commonLine;
+
+    /// <summary>
+    /// Whether contour <paramref name="contourOrdinal"/> is a pocket between joined parts
+    /// (docs/common-line-cutting.md#pockets): scrap pierced on its eroded center line only.
+    /// </summary>
+    public bool IsPocket(int contourOrdinal) => commonLine is { Pockets: > 0 } pockets
+        && contourOrdinal < PerimeterOrdinal && contourOrdinal >= PerimeterOrdinal - pockets.Pockets;
 
     public int Count => shapes.Length;
 
@@ -1149,6 +1174,12 @@ public sealed class PreparedContours
 
     /// <summary>Open pieces the tabbed cutouts are cut in, each a lead-in and cut group of its own.</summary>
     public int TabbedPieceCount => tabbedCutouts.Sum(c => ContourCuttingStrategy.TabbedCutoutPieces(c).Count);
+
+    /// <summary>
+    /// Open pieces every emission cuts after its break cuts and before its contours, each a lead-in
+    /// and cut group of its own: the tabbed cutouts' pieces, then a pocket owner's common lines.
+    /// </summary>
+    public int OpeningPieceCount => TabbedPieceCount + (commonLine?.SharedFirst?.Count ?? 0);
 
     internal void ValidateCompleteChoices(IReadOnlyList<ContourChoice> choices) => Validate(choices, true);
 
