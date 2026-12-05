@@ -32,6 +32,21 @@ internal readonly record struct CuttingHeatItem(Vector Arrival, Vector Exit, Box
     bool CanRaise = true);
 
 /// <summary>
+/// What a heat-aware order is planned from: where the tool starts, every part's data by ordinal,
+/// each part's prerequisites by ordinal (null for none; those outside the order are ignored), the
+/// heat and the cancellation.
+/// </summary>
+internal sealed record CuttingHeatJob(Vector Start, IReadOnlyList<CuttingHeatItem> Items,
+    IReadOnlyList<IReadOnlyCollection<int>> Prerequisites, CuttingHeat Heat, CancellationToken Token);
+
+/// <summary>
+/// When the rest of a plate is planned again: the parts already cut, in order from
+/// <paramref name="Origin"/> (their heat counts and a rapid over them is a jump), and whether the
+/// heat moved their order.
+/// </summary>
+internal sealed record CuttingHeatReplan(IReadOnlyList<int> CutBefore, Vector Origin, bool MovedBefore);
+
+/// <summary>
 /// Keeps Plan Cutting from starting work where the cut so far left the sheet hot. The work comes
 /// in pieces in a plain order: single parts along the plain tour, or the lines of a large grid's
 /// serpentine (<see cref="CuttingGridOrder.Lines"/>), each cut in order from whichever end lies
@@ -50,191 +65,201 @@ internal static class CuttingHeatOrder
     internal const double RaiseSeconds = 2;
 
     /// <param name="plain">The plain tour of the parts.</param>
-    /// <param name="items">Every part's data, by ordinal.</param>
-    /// <param name="prerequisites">Each part's prerequisites, by ordinal; those outside the tour are ignored.</param>
-    /// <param name="cutBefore">When the rest of a plate is planned again, the parts already cut, in
-    /// order from <paramref name="origin"/>: their heat counts and a rapid over them is a jump.</param>
-    /// <param name="movedBefore">Whether the heat moved the order of the parts already cut.</param>
+    /// <param name="job">The tour's start, parts, prerequisites and heat.</param>
+    /// <param name="replan">When the rest of a plate is planned again, the parts already cut.</param>
     /// <returns>The order, the parts it jumps to across parts already cut, and whether the heat moved
     /// it. An order the heat never moved, here or before, is the plain one with no jumps.</returns>
-    internal static (int[] Order, int[] Jumps, bool Moved) Plan(int[] plain, Vector start,
-        IReadOnlyList<CuttingHeatItem> items, IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CuttingHeat heat,
-        CancellationToken token, IReadOnlyList<int> cutBefore = null, Vector origin = default, bool movedBefore = false)
+    internal static (int[] Order, int[] Jumps, bool Moved) Plan(int[] plain, CuttingHeatJob job,
+        CuttingHeatReplan replan = null)
     {
-        if (heat == null || plain.Length < 2)
+        if (job.Heat == null || plain.Length < 2)
             return (plain, [], false);
-        return Walk(plain.Select(part => new[] { part }).ToArray(), false, start, items, prerequisites, heat,
-            HeatEstimate.MaxDeposits, token, cutBefore ?? [], origin, movedBefore);
+        var pieces = plain.Select(part => new[] { part }).ToArray();
+        return new Walk(pieces, job, new(Reversible: false, HeatEstimate.MaxDeposits, Planned: false), replan).Run();
     }
 
     /// <summary>
-    /// The start-limit rule over a grid's serpentine lines, each cut from its nearer end. With
-    /// <paramref name="planned"/> (a strided order, <see cref="CuttingGridStride"/>), the lines are
-    /// a deliberate spread: the next one under the limit is taken even across parts already cut,
-    /// with the head raised.
+    /// The start-limit rule over pieces: single parts and a grid's or lattice's serpentine lines,
+    /// each line cut from its nearer end, with the job's prerequisites (null for a grid's lines).
+    /// With <paramref name="planned"/> (a strided order, <see cref="CuttingGridStride"/>), the
+    /// lines are a deliberate spread: the next one under the limit is taken even across parts
+    /// already cut, with the head raised.
     /// </summary>
-    internal static (int[] Order, int[] Jumps, bool Moved) PlanLines(int[][] lines, Vector start,
-        IReadOnlyList<CuttingHeatItem> items, CuttingHeat heat, CancellationToken token, bool planned = false) =>
-        Walk(lines, true, start, items, null, heat, int.MaxValue, token, [], start, false, planned);
+    internal static (int[] Order, int[] Jumps, bool Moved) PlanPieces(int[][] pieces, CuttingHeatJob job,
+        bool planned = false) =>
+        new Walk(pieces, job, new(Reversible: true, int.MaxValue, planned), null).Run();
 
-    /// <summary>
-    /// The start-limit rule over mixed pieces: single parts and a lattice's lines, each line cut
-    /// from its nearer end, with the parts' prerequisites. <paramref name="planned"/> as for
-    /// <see cref="PlanLines"/>.
-    /// </summary>
-    internal static (int[] Order, int[] Jumps, bool Moved) PlanPieces(int[][] pieces, Vector start,
-        IReadOnlyList<CuttingHeatItem> items, IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CuttingHeat heat,
-        CancellationToken token, bool planned) =>
-        Walk(pieces, true, start, items, prerequisites, heat, int.MaxValue, token, [], start, false, planned);
-
-    private static (int[] Order, int[] Jumps, bool Moved) Walk(int[][] pieces, bool reversible, Vector start,
-        IReadOnlyList<CuttingHeatItem> items, IReadOnlyList<IReadOnlyCollection<int>> prerequisites, CuttingHeat heat,
-        int maxDeposits, CancellationToken token, IReadOnlyList<int> cutBefore, Vector origin, bool movedBefore,
-        bool planned = false)
-    {
-        var plain = (pieces.SelectMany(piece => piece).ToArray(), Array.Empty<int>(), false);
-        var state = new WalkState(pieces, items, prerequisites, cutBefore);
-        var estimate = new HeatEstimate(heat, maxDeposits);
-        var replayed = origin;
-        foreach (var part in cutBefore)
-        {
-            estimate.Cut(items[part], estimate.TravelSeconds(replayed.DistanceTo(items[part].Arrival)));
-            replayed = items[part].Exit;
-        }
-        var limit = heat.StartLimit;
-        var order = new List<int>(pieces.Sum(piece => piece.Length));
-        var jumps = new List<int>();
-        var position = start;
-        var lastPiece = -1;
-        var lastPart = cutBefore.Count != 0 ? cutBefore[^1] : -1;
-        var moved = false;
-        for (var step = 0; step < pieces.Length; step++)
-        {
-            token.ThrowIfCancellationRequested();
-            var chosen = Successor(state, lastPiece, lastPart, reversible, position, estimate, limit, planned, ref moved)
-                ?? Nearest(state, reversible, position, lastPart, estimate, limit);
-            if (chosen is not { } next)
-                return plain; // A prerequisite outside any piece: keep the plain order.
-            var parts = next.Reversed ? pieces[next.Piece].Reverse().ToArray() : pieces[next.Piece];
-            if (next.Jump)
-                jumps.Add(parts[0]);
-            foreach (var part in parts)
-            {
-                var item = items[part];
-                estimate.Cut(item, estimate.TravelSeconds(position.DistanceTo(item.Arrival)));
-                order.Add(part);
-                position = item.Exit;
-                lastPart = part;
-            }
-            state.Finish(next.Piece);
-            lastPiece = next.Piece;
-        }
-        // The crossing test alone never moves the plain order: its legs are the search's to judge.
-        // A planned order's jumps are its own, so they stand.
-        return moved || movedBefore || planned && jumps.Count != 0 ? (order.ToArray(), jumps.ToArray(), moved) : plain;
-    }
+    // How a walk treats its pieces: whether a line may be cut from either end, how many recent
+    // parts' heat the estimate sums, and whether the pieces are a planned (strided) spread.
+    private readonly record struct WalkOptions(bool Reversible, int MaxDeposits, bool Planned);
 
     private readonly record struct Choice(int Piece, bool Reversed, bool Jump);
 
-    // The plain order's next piece, when it is ready, under the limit and reached without crossing
-    // a part already cut; moved is set when it is over the limit.
-    private static Choice? Successor(WalkState state, int lastPiece, int lastPart, bool reversible,
-        Vector position, HeatEstimate estimate, double limit, bool planned, ref bool moved)
+    // One walk over the pieces: where the tool is, what is cut and the heat it left.
+    private sealed class Walk
     {
-        var next = state.NextAfter(lastPiece);
-        if (next < 0 || !state.Ready(next))
-            return null;
-        var reversed = reversible && state.NearerEnd(next, position);
-        var first = state.First(next, reversed);
-        var item = state.Items[first];
-        var travel = estimate.TravelSeconds(position.DistanceTo(item.Arrival));
-        if (estimate.TemperatureAt(item.Arrival, estimate.Time + travel) > limit)
-        {
-            moved = true;
-            return null;
-        }
-        // Taken here only head-down; a leg across cut parts is weighed against the others. The
-        // plain order's own leg is as the plain order would cut it but for the parts this order
-        // cut ahead of it, and those cut before a replan, which the plain order did not know.
-        var plainLeg = next == lastPiece + 1 && !reversed;
-        if (!state.Crosses(position, item.Arrival, lastPart, first, planned ? -1 : plainLeg ? next : -1))
-            return new Choice(next, reversed, false);
-        return planned && item.CanRaise ? new Choice(next, reversed, true) : null;
-    }
+        private readonly int[][] pieces;
+        private readonly CuttingHeatJob job;
+        private readonly WalkOptions options;
+        private readonly bool movedBefore;
+        private readonly WalkState state;
+        private readonly HeatEstimate estimate;
+        private Vector position;
+        private int lastPiece = -1;
+        private int lastPart;
+        private bool moved;
 
-    // The nearest ready piece under the limit, a raise counted as RaiseSeconds; else the coolest.
-    // Pieces whose first part cannot take a raise and is reached across cut parts come last.
-    private static Choice? Nearest(WalkState state, bool reversible, Vector position, int lastPart,
-        HeatEstimate estimate, double limit)
-    {
-        var candidates = new List<(int Piece, bool Reversed, int First, double Travel)>();
-        foreach (var piece in state.Remaining())
+        internal Walk(int[][] pieces, CuttingHeatJob job, WalkOptions options, CuttingHeatReplan replan)
         {
-            if (!state.Ready(piece))
-                continue;
-            foreach (var reversed in reversible && state.Pieces[piece].Length > 1 ? [false, true] : new[] { false })
+            this.pieces = pieces;
+            this.job = job;
+            this.options = options;
+            var cutBefore = replan?.CutBefore ?? [];
+            movedBefore = replan?.MovedBefore ?? false;
+            state = new WalkState(pieces, job.Items, job.Prerequisites, cutBefore);
+            estimate = new HeatEstimate(job.Heat, options.MaxDeposits);
+            var replayed = replan?.Origin ?? default;
+            foreach (var part in cutBefore)
             {
-                var first = state.First(piece, reversed);
-                candidates.Add((piece, reversed, first,
-                    estimate.TravelSeconds(position.DistanceTo(state.Items[first].Arrival))));
+                var item = job.Items[part];
+                estimate.Cut(item, estimate.TravelSeconds(replayed.DistanceTo(item.Arrival)));
+                replayed = item.Exit;
             }
+            position = job.Start;
+            lastPart = cutBefore.Count != 0 ? cutBefore[^1] : -1;
         }
-        if (candidates.Count == 0)
-            return null;
-        candidates.Sort((a, b) => a.Travel != b.Travel ? a.Travel.CompareTo(b.Travel)
-            : a.Piece != b.Piece ? a.Piece.CompareTo(b.Piece) : a.Reversed.CompareTo(b.Reversed));
-        var temperatures = new double[candidates.Count];
-        var known = new bool[candidates.Count];
-        double Temperature(int index)
-        {
-            if (!known[index])
-            {
-                var c = candidates[index];
-                temperatures[index] = estimate.TemperatureAt(state.Items[c.First].Arrival, estimate.Time + c.Travel);
-                known[index] = true;
-            }
-            return temperatures[index];
-        }
-        // 0: reached head-down, 1: a jump, 2: blocked (crosses cut parts, cannot be raised).
-        var kinds = new int[candidates.Count];
-        int Kind(int index)
-        {
-            if (kinds[index] == 0)
-            {
-                var c = candidates[index];
-                kinds[index] = !state.Crosses(position, state.Items[c.First].Arrival, lastPart, c.First) ? 1
-                    : state.Items[c.First].CanRaise ? 2 : 3;
-            }
-            return kinds[index] - 1;
-        }
-        Choice Take(int index) => new(candidates[index].Piece, candidates[index].Reversed, Kind(index) == 1);
 
-        var best = -1;
-        var bestCost = double.PositiveInfinity;
-        var blockedCool = -1;
-        for (var i = 0; i < candidates.Count && candidates[i].Travel < bestCost; i++)
+        private double Limit => job.Heat.StartLimit;
+
+        internal (int[] Order, int[] Jumps, bool Moved) Run()
         {
-            if (Temperature(i) > limit)
-                continue;
-            var kind = Kind(i);
-            if (kind == 2)
+            var plain = (pieces.SelectMany(piece => piece).ToArray(), Array.Empty<int>(), false);
+            var order = new List<int>(pieces.Sum(piece => piece.Length));
+            var jumps = new List<int>();
+            for (var step = 0; step < pieces.Length; step++)
             {
-                if (blockedCool < 0)
-                    blockedCool = i;
-                continue;
+                job.Token.ThrowIfCancellationRequested();
+                if ((Successor() ?? Nearest()) is not { } next)
+                    return plain; // A prerequisite outside any piece: keep the plain order.
+                var parts = next.Reversed ? pieces[next.Piece].Reverse().ToArray() : pieces[next.Piece];
+                if (next.Jump)
+                    jumps.Add(parts[0]);
+                foreach (var part in parts)
+                {
+                    var item = job.Items[part];
+                    estimate.Cut(item, estimate.TravelSeconds(position.DistanceTo(item.Arrival)));
+                    order.Add(part);
+                    position = item.Exit;
+                    lastPart = part;
+                }
+                state.Finish(next.Piece);
+                lastPiece = next.Piece;
             }
-            var cost = candidates[i].Travel + (kind == 1 ? RaiseSeconds : 0);
-            if (cost < bestCost)
-                (best, bestCost) = (i, cost);
+            // The crossing test alone never moves the plain order: its legs are the search's to judge.
+            // A planned order's jumps are its own, so they stand.
+            return moved || movedBefore || options.Planned && jumps.Count != 0
+                ? (order.ToArray(), jumps.ToArray(), moved) : plain;
         }
-        if (best >= 0)
-            return Take(best);
-        // None under the limit can be reached: the coolest that can, nearest first on ties.
-        var byTemperature = Enumerable.Range(0, candidates.Count).OrderBy(Temperature).ThenBy(i => i).ToArray();
-        foreach (var index in byTemperature)
-            if (Kind(index) != 2)
-                return Take(index);
-        return Take(blockedCool >= 0 ? blockedCool : byTemperature[0]);
+
+        // The plain order's next piece, when it is ready, under the limit and reached without crossing
+        // a part already cut; moved is set when it is over the limit.
+        private Choice? Successor()
+        {
+            var next = state.NextAfter(lastPiece);
+            if (next < 0 || !state.Ready(next))
+                return null;
+            var reversed = options.Reversible && state.NearerEnd(next, position);
+            var first = state.First(next, reversed);
+            var item = state.Items[first];
+            var travel = estimate.TravelSeconds(position.DistanceTo(item.Arrival));
+            if (estimate.TemperatureAt(item.Arrival, estimate.Time + travel) > Limit)
+            {
+                moved = true;
+                return null;
+            }
+            // Taken here only head-down; a leg across cut parts is weighed against the others. The
+            // plain order's own leg is as the plain order would cut it but for the parts this order
+            // cut ahead of it, and those cut before a replan, which the plain order did not know.
+            var plainLeg = next == lastPiece + 1 && !reversed;
+            if (!state.Crosses(position, item.Arrival, lastPart, first, options.Planned ? -1 : plainLeg ? next : -1))
+                return new Choice(next, reversed, false);
+            return options.Planned && item.CanRaise ? new Choice(next, reversed, true) : null;
+        }
+
+        // The nearest ready piece under the limit, a raise counted as RaiseSeconds; else the coolest.
+        // Pieces whose first part cannot take a raise and is reached across cut parts come last.
+        private Choice? Nearest()
+        {
+            var limit = Limit;
+            var candidates = new List<(int Piece, bool Reversed, int First, double Travel)>();
+            foreach (var piece in state.Remaining())
+            {
+                if (!state.Ready(piece))
+                    continue;
+                foreach (var reversed in options.Reversible && state.Pieces[piece].Length > 1 ? [false, true] : new[] { false })
+                {
+                    var first = state.First(piece, reversed);
+                    candidates.Add((piece, reversed, first,
+                        estimate.TravelSeconds(position.DistanceTo(state.Items[first].Arrival))));
+                }
+            }
+            if (candidates.Count == 0)
+                return null;
+            candidates.Sort((a, b) => a.Travel != b.Travel ? a.Travel.CompareTo(b.Travel)
+                : a.Piece != b.Piece ? a.Piece.CompareTo(b.Piece) : a.Reversed.CompareTo(b.Reversed));
+            var temperatures = new double[candidates.Count];
+            var known = new bool[candidates.Count];
+            double Temperature(int index)
+            {
+                if (!known[index])
+                {
+                    var c = candidates[index];
+                    temperatures[index] = estimate.TemperatureAt(state.Items[c.First].Arrival, estimate.Time + c.Travel);
+                    known[index] = true;
+                }
+                return temperatures[index];
+            }
+            // 0: reached head-down, 1: a jump, 2: blocked (crosses cut parts, cannot be raised).
+            var kinds = new int[candidates.Count];
+            int Kind(int index)
+            {
+                if (kinds[index] == 0)
+                {
+                    var c = candidates[index];
+                    kinds[index] = !state.Crosses(position, state.Items[c.First].Arrival, lastPart, c.First) ? 1
+                        : state.Items[c.First].CanRaise ? 2 : 3;
+                }
+                return kinds[index] - 1;
+            }
+            Choice Take(int index) => new(candidates[index].Piece, candidates[index].Reversed, Kind(index) == 1);
+
+            var best = -1;
+            var bestCost = double.PositiveInfinity;
+            var blockedCool = -1;
+            for (var i = 0; i < candidates.Count && candidates[i].Travel < bestCost; i++)
+            {
+                if (Temperature(i) > limit)
+                    continue;
+                var kind = Kind(i);
+                if (kind == 2)
+                {
+                    if (blockedCool < 0)
+                        blockedCool = i;
+                    continue;
+                }
+                var cost = candidates[i].Travel + (kind == 1 ? RaiseSeconds : 0);
+                if (cost < bestCost)
+                    (best, bestCost) = (i, cost);
+            }
+            if (best >= 0)
+                return Take(best);
+            // None under the limit can be reached: the coolest that can, nearest first on ties.
+            var byTemperature = Enumerable.Range(0, candidates.Count).OrderBy(Temperature).ThenBy(i => i).ToArray();
+            foreach (var index in byTemperature)
+                if (Kind(index) != 2)
+                    return Take(index);
+            return Take(blockedCool >= 0 ? blockedCool : byTemperature[0]);
+        }
     }
 
     // The pieces cut so far and the parts in them, for readiness and the crossing test.

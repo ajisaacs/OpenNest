@@ -102,8 +102,8 @@ public class CuttingHeatOrderTests
         var items = Row(10);
         var plain = Enumerable.Range(0, 10).ToArray();
 
-        var (order, jumps, _) = CuttingHeatOrder.Plan(plain, new Vector(-1, 0), items, NoPrerequisites(10), Heat(1e6),
-            CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.Plan(plain,
+            new CuttingHeatJob(new Vector(-1, 0), items, NoPrerequisites(10), Heat(1e6), CancellationToken.None));
 
         Assert.Equal(plain, order);
         Assert.Empty(jumps);
@@ -115,8 +115,8 @@ public class CuttingHeatOrderTests
         var items = Row(10);
         var plain = Enumerable.Range(0, 10).ToArray();
 
-        var (order, jumps, _) = CuttingHeatOrder.Plan(plain, new Vector(-1, 0), items, NoPrerequisites(10), Heat(1),
-            CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.Plan(plain,
+            new CuttingHeatJob(new Vector(-1, 0), items, NoPrerequisites(10), Heat(1), CancellationToken.None));
 
         Assert.Equal(plain, order.Order());
         Assert.NotEqual(plain, order);
@@ -134,8 +134,8 @@ public class CuttingHeatOrderTests
         var prerequisites = NoPrerequisites(6);
         prerequisites[5] = [1];
 
-        var (order, _, _) = CuttingHeatOrder.Plan(plain, new Vector(-1, 0), items, prerequisites, Heat(1),
-            CancellationToken.None);
+        var (order, _, _) = CuttingHeatOrder.Plan(plain,
+            new CuttingHeatJob(new Vector(-1, 0), items, prerequisites, Heat(1), CancellationToken.None));
 
         Assert.True(Array.IndexOf(order, 1) < Array.IndexOf(order, 5));
     }
@@ -148,8 +148,8 @@ public class CuttingHeatOrderTests
         items[1] = items[1] with { CanRaise = false };
         var plain = new[] { 0, 1, 2, 3, 4 };
 
-        var (order, jumps, _) = CuttingHeatOrder.Plan(plain, new Vector(-1, 0), items, NoPrerequisites(5), Heat(1),
-            CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.Plan(plain,
+            new CuttingHeatJob(new Vector(-1, 0), items, NoPrerequisites(5), Heat(1), CancellationToken.None));
 
         Assert.DoesNotContain(1, jumps);
         Assert.Equal(plain, order.Order());

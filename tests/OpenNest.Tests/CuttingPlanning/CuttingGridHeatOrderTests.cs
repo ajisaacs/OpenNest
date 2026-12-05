@@ -37,7 +37,8 @@ public class CuttingGridHeatOrderTests
     {
         var (lines, items) = Lines(6, 4);
 
-        var (order, jumps, _) = CuttingHeatOrder.PlanLines(lines, new Vector(0, -1), items, Heat(1e6), CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.PlanPieces(lines,
+            new CuttingHeatJob(new Vector(0, -1), items, null, Heat(1e6), CancellationToken.None));
 
         Assert.Equal(lines.SelectMany(line => line), order);
         Assert.Empty(jumps);
@@ -48,7 +49,8 @@ public class CuttingGridHeatOrderTests
     {
         var (lines, items) = Lines(8, 20);
 
-        var (order, jumps, _) = CuttingHeatOrder.PlanLines(lines, new Vector(0, -1), items, Heat(1), CancellationToken.None);
+        var (order, jumps, _) = CuttingHeatOrder.PlanPieces(lines,
+            new CuttingHeatJob(new Vector(0, -1), items, null, Heat(1), CancellationToken.None));
 
         Assert.Equal(items.Length, order.Distinct().Count());
         var lineOrder = LineOrder(order, 20);

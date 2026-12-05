@@ -20,7 +20,7 @@ internal readonly record struct GridStride(int Lines, int Parts)
 /// With a heat start limit, a large grid's lines are cut in strided passes so the sheet's heat is
 /// spread before any line is cut beside a hot one, and a plate's lattice is cut apart from its
 /// other parts. The passes become the plain order the limit walks
-/// (<see cref="CuttingHeatOrder.PlanLines"/>, <see cref="CuttingHeatOrder.PlanPieces"/>), which
+/// (<see cref="CuttingHeatOrder.PlanPieces"/>), which
 /// keeps the next pass piece when it starts under the limit, raising the head over parts already
 /// cut. Without a limit the serpentine stands. See docs/plate-heat-map.md#grid-strides-and-clusters.
 /// </summary>

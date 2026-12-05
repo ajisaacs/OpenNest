@@ -92,6 +92,7 @@ internal static class CuttingHoleOrder
         }
         int[] order;
         int[] jumps;
+        var job = new CuttingHeatJob(arrival, items, null, heat, token);
         var lines = route.Length >= CuttingGridOrder.MinimumParts
             ? CuttingGridOrder.Lines(route.Select(hole => bounds[hole]).ToArray(), arrival, token) : null;
         if (lines != null)
@@ -99,10 +100,10 @@ internal static class CuttingHoleOrder
             var stride = CuttingGridStride.Current;
             var pieces = (stride.IsPlain ? lines : CuttingGridStride.Pieces(lines, stride))
                 .Select(line => line.Select(index => route[index]).ToArray()).ToArray();
-            (order, jumps, _) = CuttingHeatOrder.PlanPieces(pieces, arrival, items, null, heat, token, !stride.IsPlain);
+            (order, jumps, _) = CuttingHeatOrder.PlanPieces(pieces, job, !stride.IsPlain);
         }
         else
-            (order, jumps, _) = CuttingHeatOrder.Plan(route, arrival, items, null, heat, token);
+            (order, jumps, _) = CuttingHeatOrder.Plan(route, job);
         if (ReferenceEquals(order, route) || order.SequenceEqual(route) && jumps.Length == 0)
             return none;
         var last = order[^1];

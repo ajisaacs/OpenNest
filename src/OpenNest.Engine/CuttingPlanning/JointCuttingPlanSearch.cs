@@ -321,7 +321,7 @@ internal static class JointCuttingPlanSearch
         Heated(snapshot, parts, start, nesting, TravelTour(snapshot, parts, start, nesting), cutBefore);
 
     // A large aligned grid's serpentine; with a heat start limit, its lines reordered so none
-    // starts where the sheet is hot (CuttingHeatOrder.PlanLines).
+    // starts where the sheet is hot (CuttingHeatOrder.PlanPieces).
     private static int[] GridOrder(CuttingPlanSnapshot snapshot, Box[] extents, CuttingNestedOrder.Context nesting,
         CancellationToken token)
     {
@@ -334,8 +334,8 @@ internal static class JointCuttingPlanSearch
         var planned = !stride.IsPlain;
         if (planned)
             lines = CuttingGridStride.Pieces(lines, stride);
-        var (order, jumps, moved) = CuttingHeatOrder.PlanLines(lines, snapshot.StartPoint, HeatItems(snapshot, nesting),
-            snapshot.Heat, token, planned);
+        var job = new CuttingHeatJob(snapshot.StartPoint, HeatItems(snapshot, nesting), null, snapshot.Heat, token);
+        var (order, jumps, moved) = CuttingHeatOrder.PlanPieces(lines, job, planned);
         snapshot.HeatMoved = moved;
         snapshot.HeatJumps.Clear();
         snapshot.HeatJumps.UnionWith(jumps);
@@ -373,8 +373,9 @@ internal static class JointCuttingPlanSearch
         if (planned)
             lines = CuttingGridStride.Pieces(lines, stride);
         var singles = TravelTour(snapshot, rest, snapshot.StartPoint, nesting).Select(part => new[] { part });
-        var (order, jumps, moved) = CuttingHeatOrder.PlanPieces([.. singles, .. lines], snapshot.StartPoint,
-            HeatItems(snapshot, nesting), nesting.Prerequisites, snapshot.Heat, token, planned);
+        var job = new CuttingHeatJob(snapshot.StartPoint, HeatItems(snapshot, nesting), nesting.Prerequisites,
+            snapshot.Heat, token);
+        var (order, jumps, moved) = CuttingHeatOrder.PlanPieces([.. singles, .. lines], job, planned);
         snapshot.HeatMoved = moved;
         snapshot.HeatJumps.Clear();
         snapshot.HeatJumps.UnionWith(jumps);
@@ -395,8 +396,9 @@ internal static class JointCuttingPlanSearch
         if (snapshot.Heat == null || parts.Any(part => nesting.Inside[part].Count != 0))
             return order;
         var items = HeatItems(snapshot, nesting);
-        var (heated, jumps, moved) = CuttingHeatOrder.Plan(order, start, items, nesting.Prerequisites, snapshot.Heat,
-            nesting.Token, cutBefore, snapshot.StartPoint, cutBefore != null && snapshot.HeatMoved);
+        var job = new CuttingHeatJob(start, items, nesting.Prerequisites, snapshot.Heat, nesting.Token);
+        var replan = cutBefore == null ? null : new CuttingHeatReplan(cutBefore, snapshot.StartPoint, snapshot.HeatMoved);
+        var (heated, jumps, moved) = CuttingHeatOrder.Plan(order, job, replan);
         snapshot.HeatMoved = moved || cutBefore != null && snapshot.HeatMoved;
         // A replan keeps the jumps of the parts already cut and decides those of the rest anew.
         snapshot.HeatJumps.ExceptWith(parts);
