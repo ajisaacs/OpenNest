@@ -119,7 +119,7 @@ public sealed class StorageModeForm : Form
             {
                 MessageBox.Show(
                     this,
-                    "Enter a valid server URL, e.g. http://barge.lan:8090",
+                    "Enter a valid server URL, e.g. http://nestserver.lan:8090",
                     "Storage Mode",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning

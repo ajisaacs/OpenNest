@@ -25,7 +25,7 @@ public sealed class NestStorageSettings
 
     public NestStorageMode Mode { get; set; } = NestStorageMode.File;
 
-    /// <summary>Base URL of the nest server, e.g. http://barge.lan:8090. No trailing slash required.</summary>
+    /// <summary>Base URL of the nest server, e.g. http://nestserver.lan:8090. No trailing slash required.</summary>
     public string ServerUrl { get; set; } = "";
 
     /// <summary>
