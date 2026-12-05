@@ -259,7 +259,7 @@ namespace OpenNest
                     return null;
                 var profile = Geometry.ShapeProfile.FromShapes(shapes);
 
-                if (profile.Perimeter.IsClosed())
+                if (profile.Perimeter.IsClosed() || CloseTabGap(profile.Perimeter))
                 {
                     var perimeter = profile.Perimeter;
                     perimeter.Offset(part.Location);
@@ -278,6 +278,95 @@ namespace OpenNest
             {
                 return null;
             }
+        }
+
+        // The longest tab gap closed across, as a share of the open outline's length.
+        private const double MaxTabGapShare = 0.05;
+
+        /// <summary>
+        /// Closes an outline left open by one tab gap, so a cut-off beside a concave part follows
+        /// its recesses instead of its convex hull. A tab is uncut material, and a tabbed contour
+        /// stops a tab's size short of its start (<c>ContourCuttingStrategy.TrimShapeForTab</c>),
+        /// so the missing outline lies within the gap. The gap closes at the corner where the
+        /// edges on either side of it meet, when that corner lies outside the straight closure
+        /// and within twice the gap of both ends (a tab wrapping a corner); otherwise straight
+        /// across. A gap longer than <see cref="MaxTabGapShare"/> of the outline is not a tab,
+        /// and the outline keeps the hull fallback.
+        /// </summary>
+        private static bool CloseTabGap(Shape outline)
+        {
+            if (outline.Entities.Count == 0 || outline.Entities.Any(e => e is not (Line or Arc)))
+                return false;
+
+            var first = outline.Entities[0];
+            var last = outline.Entities[^1];
+            var start = StartPoint(first);
+            var end = EndPoint(last);
+            var gap = end.DistanceTo(start);
+            if (gap > MaxTabGapShare * outline.Entities.Sum(e => e.Length))
+                return false;
+
+            var layer = last.Layer;
+            var corner = GapCorner(outline, start, end, gap);
+            if (corner is { } point)
+            {
+                outline.Entities.Add(new Line(end, point) { Layer = layer });
+                outline.Entities.Add(new Line(point, start) { Layer = layer });
+            }
+            else
+            {
+                outline.Entities.Add(new Line(end, start) { Layer = layer });
+            }
+            outline.UpdateBounds();
+            return outline.IsClosed();
+
+            Vector? GapCorner(Shape shape, Vector from, Vector to, double length)
+            {
+                // The outline's own edges, carried on past each end of the gap.
+                var forward = EndTangent(last);
+                var backward = -StartTangent(first);
+                var cross = forward.X * backward.Y - forward.Y * backward.X;
+                if (!double.IsFinite(cross) || System.Math.Abs(cross) <= Math.Tolerance.Epsilon)
+                    return null;
+                var between = from - to;
+                var along = (between.X * backward.Y - between.Y * backward.X) / cross;
+                var back = (between.X * forward.Y - between.Y * forward.X) / cross;
+                if (along <= Math.Tolerance.Epsilon || back <= Math.Tolerance.Epsilon
+                    || along > 2 * length || back > 2 * length)
+                    return null;
+                var meet = to + forward * along;
+                // Only a corner outside the straight closure adds material; one inside would cut it away.
+                var chord = from - to;
+                var side = chord.X * (meet.Y - to.Y) - chord.Y * (meet.X - to.X);
+                var counterClockwise = shape.ToPolygon().RotationDirection() == RotationType.CCW;
+                return counterClockwise ? (side < 0 ? meet : null) : (side > 0 ? meet : null);
+            }
+        }
+
+        private static Vector StartPoint(Entity entity) =>
+            entity is Arc arc ? arc.StartPoint() : ((Line)entity).StartPoint;
+
+        private static Vector EndPoint(Entity entity) =>
+            entity is Arc arc ? arc.EndPoint() : ((Line)entity).EndPoint;
+
+        private static Vector StartTangent(Entity entity) =>
+            entity is Arc arc ? ArcTangent(arc, arc.StartPoint()) : Direction((Line)entity);
+
+        private static Vector EndTangent(Entity entity) =>
+            entity is Arc arc ? ArcTangent(arc, arc.EndPoint()) : Direction((Line)entity);
+
+        private static Vector Direction(Line line)
+        {
+            var d = line.EndPoint - line.StartPoint;
+            return d / line.StartPoint.DistanceTo(line.EndPoint);
+        }
+
+        // The unit direction of travel along an arc at a point on it.
+        private static Vector ArcTangent(Arc arc, Vector point)
+        {
+            var radial = (point - arc.Center) / arc.Radius;
+            var counterClockwise = new Vector(-radial.Y, radial.X);
+            return arc.IsReversed ? -counterClockwise : counterClockwise;
         }
 
         // How far an open outline's hull may stand off its arcs.

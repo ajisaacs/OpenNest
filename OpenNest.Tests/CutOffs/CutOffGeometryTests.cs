@@ -292,10 +292,13 @@ public class CutOffGeometryTests
 
     // A 4 x 5 outline left open by a 0.06 tab, its bottom a shallow arc (radius about 15)
     // bowing up into the part, like a lifting lug with a tab in its perimeter.
-    private static Program MakeTabbedShallowArcPart()
+    private static Program MakeTabbedShallowArcPart() => MakeShallowArcPart(0.06);
+
+    // The same outline left open by a gap of the given length up its right side.
+    private static Program MakeShallowArcPart(double gap)
     {
         var pgm = new Program();
-        pgm.Codes.Add(new RapidMove(new Vector(4, 0.06)));
+        pgm.Codes.Add(new RapidMove(new Vector(4, gap)));
         pgm.Codes.Add(new LinearMove(new Vector(4, 5)));
         pgm.Codes.Add(new LinearMove(new Vector(0, 5)));
         pgm.Codes.Add(new LinearMove(new Vector(0, 0)));
@@ -304,9 +307,72 @@ public class CutOffGeometryTests
     }
 
     [Fact]
-    public void OpenOutline_HullStaysWithinTheShallowArc()
+    public void TabbedOutline_ClosesAcrossTheTab()
     {
         var part = new Part(new Drawing("lug", MakeTabbedShallowArcPart()));
+
+        var perimeter = Assert.IsType<Shape>(Plate.BuildPartPerimeter(part));
+
+        Assert.True(perimeter.IsClosed());
+        Assert.Equal(0, perimeter.BoundingBox.Left, 3);
+        Assert.Equal(4, perimeter.BoundingBox.Right, 3);
+        Assert.Equal(0, perimeter.BoundingBox.Bottom, 3);
+        Assert.Equal(5, perimeter.BoundingBox.Top, 3);
+    }
+
+    [Fact]
+    public void TabbedOutline_WrappingACorner_ClosesAtTheCorner()
+    {
+        // A 0.03 tab around the corner at the origin: closing straight across would cut it off.
+        var pgm = new Program();
+        pgm.Codes.Add(new RapidMove(new Vector(0.02, 0)));
+        pgm.Codes.Add(new LinearMove(new Vector(10, 0)));
+        pgm.Codes.Add(new LinearMove(new Vector(10, 10)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 10)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 0.02)));
+        var part = new Part(new Drawing("square", pgm));
+
+        var perimeter = Assert.IsType<Shape>(Plate.BuildPartPerimeter(part));
+
+        Assert.True(perimeter.IsClosed());
+        Assert.Contains(perimeter.Entities.OfType<Line>(), line => line.EndPoint == new Vector(0, 0));
+    }
+
+    [Fact]
+    public void Regenerate_BesideTabbedLShape_FollowsItsRecess()
+    {
+        // A 9 x 9 L angle, its leg up the left side and its foot along the bottom, left open by
+        // a 0.03 tab. A line through the foot stops at the foot, not at the L's convex hull,
+        // whose diagonal from (2.5, 9) to (9, 2.5) would stop it at y = 6.5 here.
+        var pgm = new Program();
+        pgm.Codes.Add(new RapidMove(new Vector(0.03, 0)));
+        pgm.Codes.Add(new LinearMove(new Vector(9, 0)));
+        pgm.Codes.Add(new LinearMove(new Vector(9, 2.5)));
+        pgm.Codes.Add(new LinearMove(new Vector(2.5, 2.5)));
+        pgm.Codes.Add(new LinearMove(new Vector(2.5, 9)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 9)));
+        pgm.Codes.Add(new LinearMove(new Vector(0, 0)));
+        var plate = new Plate(100, 100);
+        plate.Parts.Add(new Part(new Drawing("angle", pgm), new Vector(20, 20)));
+        var cutoff = new CutOff(new Vector(25, 0), CutOffAxis.Vertical);
+        plate.CutOffs.Add(cutoff);
+
+        plate.RegenerateCutOffs(new CutOffSettings { PartClearance = 0.02 });
+
+        var extents = plate.Parts.Where(p => p.BaseDrawing.IsCutOff)
+            .Select(p => CutOffSegments.Extent(p, vertical: true).Value)
+            .OrderBy(e => e.Start)
+            .ToArray();
+        Assert.Equal(2, extents.Length);
+        Assert.Equal(20 - 0.02, extents[0].End, 3);
+        Assert.Equal(22.5 + 0.02, extents[1].Start, 3);
+    }
+
+    [Fact]
+    public void OpenOutline_HullStaysWithinTheShallowArc()
+    {
+        // A gap far longer than a tab keeps the hull fallback.
+        var part = new Part(new Drawing("lug", MakeShallowArcPart(1.5)));
 
         var hull = Plate.BuildPartPerimeter(part);
 
