@@ -112,15 +112,7 @@ Default compares the built-in Irregular, Rectangles, Circles and Raster engines 
 | G-code | No | Yes (post-processors) |
 | `.nest` | Yes | Yes |
 
-### Designs from Boxes.py
-
-[Boxes.py](https://github.com/florianfesti/boxes) generates around 200 laser-cut assemblies (finger-jointed boxes, trays, drawers, living-hinge boxes) from a few dimensions. It is a separate GPL project that OpenNest does not bundle, but its SVG output imports directly:
-
-1. Pick a design on the [online generator](https://boxes.hackerspace-bamberg.de/), set its dimensions and thickness, set **burn** to 0 (OpenNest compensates for kerf itself), and save it as SVG.
-2. Open the SVG in the CAD Converter. The file states its size in millimeters, so there is no scale prompt.
-3. Click **Separate** to split the sheet into one drawing per piece (named from the design's labels where it has them), then delete the 100 mm burn-test strip.
-
-A burn above 0 enlarges every part, leaves loops at inside corners and stops some outlines just short of closing; import drops the loops, closes those outlines and warns.
+SVG import reads files from design generators such as [Boxes.py](https://github.com/florianfesti/boxes), which makes around 200 laser-cut boxes, trays and drawers from a few dimensions; see [Designs from Boxes.py](help/docs/cad-converter.md#boxes-py) in the user guide.
 
 ## Keyboard Shortcuts
 

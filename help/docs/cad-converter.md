@@ -195,6 +195,26 @@ what one of the file's units is: **1/96 inch (web and Inkscape pixels)**, **1/72
 how big the part comes out for each choice; pick the one that matches the part. **Skip
 File** leaves that file out.
 
+### Designs from Boxes.py {#boxes-py}
+
+[Boxes.py](https://github.com/florianfesti/boxes) makes around 200 laser-cut designs,
+such as finger-jointed boxes, trays, drawers and living-hinge boxes, from a few
+dimensions. It's a separate project that doesn't come with OpenNest, but its SVG files
+open directly:
+
+1. Pick a design on the [online generator](https://boxes.hackerspace-bamberg.de/), set
+   its dimensions and thickness, set **burn** to 0 (OpenNest allows for the kerf itself),
+   and save it as SVG.
+2. Open the SVG in the CAD Converter. The file gives its size in millimeters, so the
+   **SVG Scale** dialog doesn't ask.
+3. Click **Separate** to make each piece its own drawing, named from the design's labels
+   where it has them (see [Files with several parts](#separate)). Then delete the 100 mm
+   burn-test strip.
+
+A **burn** above 0 makes every part bigger, leaves small loops at inside corners and stops
+some outlines just short of closing. OpenNest drops the loops, closes those outlines and
+warns you, but the parts are still oversize, so set it to 0.
+
 ## Check the program {#program}
 
 The **Program** tab shows each contour OpenNest will cut, in order, with the code it
