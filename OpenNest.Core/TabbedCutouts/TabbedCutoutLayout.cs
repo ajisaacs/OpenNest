@@ -53,7 +53,19 @@ namespace OpenNest.TabbedCutouts
         /// <summary>Entities the pieces and tabs replace: the hole's original contour.</summary>
         internal IReadOnlyList<Entity> ReplacedEntities { get; set; }
 
-        /// <summary><paramref name="count"/> evenly spaced tab centers, as the builder places them by default.</summary>
+        /// <summary>
+        /// Where <paramref name="count"/> new tabs of <paramref name="tabWidth"/> go: on straight
+        /// sides, mirrored and balanced (see <see cref="DefaultTabPlacement"/>), or evenly spaced
+        /// when no such placement exists.
+        /// </summary>
+        public List<double> DefaultTabCenters(int count, double tabWidth) =>
+            DefaultTabPlacement.Find(this, System.Math.Max(count, TabbedCutout.MinTabCount), tabWidth)
+                ?? EvenTabCenters(count);
+
+        /// <summary>
+        /// <paramref name="count"/> evenly spaced tab centers, as the builder places them for a
+        /// cutout that stores none.
+        /// </summary>
         public List<double> EvenTabCenters(int count) =>
             TabbedCutoutBuilder.EvenTabCenters(Length, count, Loop[0].Length / 2);
 

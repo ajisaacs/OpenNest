@@ -46,7 +46,7 @@ public class CadConverterTabbedCutoutTests
         Mouse(view, "OnMouseUp", view.PointWorldToControl(new Vector(7, 4)));
         Assert.InRange(cutout.TabCenters[0], 4.9, 5.1);
 
-        // Same count and width keep the dragged tab; a new count spaces the tabs evenly again.
+        // Same count and width keep the dragged tab; a new count places the tabs again.
         form.Settings = dialog => { };
         Invoke(form, "OnTabbedCutoutEdited", null, 0);
         Assert.InRange(item.TabbedCutouts[0].TabCenters[0], 4.9, 5.1);

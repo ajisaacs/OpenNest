@@ -983,8 +983,8 @@ namespace OpenNest.Forms
             TabbedCutoutsChanged(item);
         }
 
-        // Applies the dialog's settings, spacing the tabs evenly unless asked to keep them, and
-        // refuses settings that do not resolve.
+        // Applies the dialog's settings, putting the tabs in their default places unless asked to
+        // keep them, and refuses settings that do not resolve.
         private bool TryConfigure(FileListItem item, TabbedCutout cutout, TabbedCutoutDialog dialog, bool keepTabs)
         {
             var entities = CutoutEntities(item);
@@ -994,9 +994,9 @@ namespace OpenNest.Forms
                 var probe = cutout.Clone();
                 probe.TabCenters.Clear();
                 probe.TabWidth = TabbedCutout.DefaultTabWidth;
-                var even = TabbedCutoutBuilder.Layout(entities, probe);
-                if (even.IsValid)
-                    cutout.TabCenters = even.EvenTabCenters(dialog.TabCount);
+                var hole = TabbedCutoutBuilder.Layout(entities, probe);
+                if (hole.IsValid)
+                    cutout.TabCenters = hole.DefaultTabCenters(dialog.TabCount, dialog.TabWidth);
             }
 
             var layout = TabbedCutoutBuilder.Layout(entities, cutout);

@@ -7,10 +7,26 @@ any line or arc of a closed hole. The clicked entity grows into the loop that co
 as a single path and closes on itself (within 0.001); it must lie inside another closed
 outline drawn with it, so the part's perimeter is refused.
 
-The dialog sets the tab count (at least 1) and tab width; tabs start evenly spaced, one
-centered on the middle of the hole's first edge, and can be dragged around the hole. Edit
-re-spaces the tabs only when the count or width changes. The view shades the slug, draws
-the cut pieces and tabs, and marks where each piece is pierced.
+The dialog sets the tab count (at least 1) and tab width; tabs start at their default places
+(below) and can be dragged around the hole. Edit places them again only when the count or
+width changes. The view shades the slug, draws the cut pieces and tabs, and marks where each
+piece is pierced.
+
+## Default tab places
+
+`TabbedCutoutLayout.DefaultTabCenters` (`DefaultTabPlacement`) puts new tabs:
+
+- on straight sides (collinear lines count as one), each at least a tab width clear of the
+  side's ends;
+- mirrored across the hole's mirror axis, the one it is longest along (vertical on a tie), so
+  a rectangle is tabbed on its long sides; a hole with no mirror axis uses its long axis;
+- balanced about the slug's center of area: a pair is level with it, more pairs are spread
+  around it, and an odd count puts one tab on the axis.
+
+A hole with no equally long axis (a square) keeps even spacing when that already clears the
+corners. When no placement meets these rules (a circle, a hole without straight sides), tabs
+are spaced evenly, one centered on the middle of the hole's first edge. A cutout stored
+without tab centers still builds with that even spacing, and stored centers never move.
 
 ## Geometry contract
 
