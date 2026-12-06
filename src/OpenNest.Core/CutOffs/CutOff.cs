@@ -407,27 +407,9 @@ namespace OpenNest.CutOffs
             Dictionary<Part, Entity> cache
         )
         {
-            var bounds = plate.BoundingBox(includeParts: false);
-            // A head-locked overcut replaces the overtravel at the high edge when that is the far edge.
+            var cutPosition = Axis == CutOffAxis.Vertical ? Position.X : Position.Y;
             var lockedFarEdge = LockedFarEdge(plate);
-            var overtravel = lockedFarEdge is { High: true } ? 0 : settings.Overtravel;
-
-            double lineStart,
-                lineEnd,
-                cutPosition;
-
-            if (Axis == CutOffAxis.Vertical)
-            {
-                cutPosition = Position.X;
-                lineStart = StartLimit ?? bounds.Y;
-                lineEnd = EndLimit ?? (bounds.Y + bounds.Width + overtravel);
-            }
-            else
-            {
-                cutPosition = Position.Y;
-                lineStart = StartLimit ?? bounds.X;
-                lineEnd = EndLimit ?? (bounds.X + bounds.Length + overtravel);
-            }
+            var (lineStart, lineEnd) = LineExtent(plate, settings.Overtravel, lockedFarEdge);
 
             // An outlined sheet is cut only where the line crosses material: each crossing is a
             // span of its own, started at the material's edge and overtraveled past the far
@@ -436,6 +418,38 @@ namespace OpenNest.CutOffs
                 ? new List<(double Start, double End)> { (lineStart, lineEnd) }
                 : MaterialSpans(plate, cutPosition, lineStart, lineEnd, settings.Overtravel, lockedFarEdge);
 
+            var exclusions = CollectExclusions(plate, settings.PartClearance, cache,
+                cutPosition, lineStart, lineEnd);
+
+            return SubtractExclusions(spans, MergeExclusions(exclusions))
+                .Where(s => (s.End - s.Start) >= settings.MinSegmentLength)
+                .ToList();
+        }
+
+        /// <summary>
+        /// The line's ends along its axis on a rectangular sheet: the user's limits, else the
+        /// sheet's low edge and its high edge plus <paramref name="overtravel"/>.
+        /// </summary>
+        private (double Start, double End) LineExtent(Plate plate, double overtravel,
+            (double Edge, bool High)? lockedFarEdge)
+        {
+            var bounds = plate.BoundingBox(includeParts: false);
+            // A head-locked overcut replaces the overtravel at the high edge when that is the far edge.
+            if (lockedFarEdge is { High: true })
+                overtravel = 0;
+
+            return Axis == CutOffAxis.Vertical
+                ? (StartLimit ?? bounds.Y, EndLimit ?? (bounds.Y + bounds.Width + overtravel))
+                : (StartLimit ?? bounds.X, EndLimit ?? (bounds.X + bounds.Length + overtravel));
+        }
+
+        /// <summary>
+        /// The stretches the line must not cut: those around each part (cut-offs aside) and the
+        /// user's gaps, unsorted and possibly overlapping.
+        /// </summary>
+        private List<(double Start, double End)> CollectExclusions(Plate plate, double clearance,
+            Dictionary<Part, Entity> cache, double cutPosition, double lineStart, double lineEnd)
+        {
             var exclusions = new List<(double Start, double End)>();
 
             foreach (var part in plate.Parts)
@@ -443,34 +457,40 @@ namespace OpenNest.CutOffs
                 if (part.BaseDrawing.IsCutOff)
                     continue;
 
-                Entity perimeter;
-                if (cache != null)
-                {
-                    cache.TryGetValue(part, out perimeter);
-                }
-                else
-                {
-                    // No pre-built cache: this is a direct/uncached caller (e.g. an
-                    // external API consumer calling Regenerate without going through
-                    // Plate.RegenerateCutOffs or the UI handlers, which always pass a
-                    // cache). Build the same converted-material envelope on the fly so
-                    // this path gets the same safety as the cached one, instead of
-                    // silently trusting the part's bare BoundingBox.
-                    perimeter = Plate.BuildPartPerimeter(part);
-                }
-                var partExclusions = GetPartExclusions(
+                exclusions.AddRange(GetPartExclusions(
                     part,
-                    perimeter,
+                    FindPerimeter(part, cache),
                     cutPosition,
                     lineStart,
                     lineEnd,
-                    settings.PartClearance
-                );
-                exclusions.AddRange(partExclusions);
+                    clearance
+                ));
             }
             foreach (var gap in gaps)
                 exclusions.Add((gap.Start, gap.End));
 
+            return exclusions;
+        }
+
+        private static Entity FindPerimeter(Part part, Dictionary<Part, Entity> cache)
+        {
+            // A supplied cache is authoritative: a part missing from it has no perimeter.
+            if (cache != null)
+                return cache.GetValueOrDefault(part);
+
+            // No pre-built cache: this is a direct/uncached caller (e.g. an
+            // external API consumer calling Regenerate without going through
+            // Plate.RegenerateCutOffs or the UI handlers, which always pass a
+            // cache). Build the same converted-material envelope on the fly so
+            // this path gets the same safety as the cached one, instead of
+            // silently trusting the part's bare BoundingBox.
+            return Plate.BuildPartPerimeter(part);
+        }
+
+        /// <summary>Sorts <paramref name="exclusions"/> by start and joins those that overlap or touch.</summary>
+        private static List<(double Start, double End)> MergeExclusions(
+            List<(double Start, double End)> exclusions)
+        {
             exclusions.Sort((a, b) => a.Start.CompareTo(b.Start));
             var merged = new List<(double Start, double End)>();
             foreach (var ex in exclusions)
@@ -480,13 +500,19 @@ namespace OpenNest.CutOffs
                 else
                     merged.Add(ex);
             }
+            return merged;
+        }
 
+        /// <summary>What is left of each span once the merged <paramref name="exclusions"/> are taken out.</summary>
+        private static List<(double Start, double End)> SubtractExclusions(
+            List<(double Start, double End)> spans, List<(double Start, double End)> exclusions)
+        {
             var segments = new List<(double Start, double End)>();
             foreach (var (spanStart, spanEnd) in spans)
             {
                 var current = spanStart;
 
-                foreach (var ex in merged)
+                foreach (var ex in exclusions)
                 {
                     var clampedStart = System.Math.Max(ex.Start, spanStart);
                     var clampedEnd = System.Math.Min(ex.End, spanEnd);
@@ -500,9 +526,6 @@ namespace OpenNest.CutOffs
                 if (current < spanEnd)
                     segments.Add((current, spanEnd));
             }
-
-            segments = segments.Where(s => (s.End - s.Start) >= settings.MinSegmentLength).ToList();
-
             return segments;
         }
 
