@@ -73,7 +73,8 @@ Not modeled: radiation, the slats' own temperature (they are an infinite sink at
 an effective coefficient), less air loss from the bottom face where slats cover it, pierce power differing from cutting power, the
 heat carried off by the melt beyond `AbsorbedPower`, kerf width and warping. The absorbed power
 (1000 W by default) is an uncalibrated guess, so the temperatures are relative; use them to
-compare cut orders of one plate, not as real values.
+compare cut orders of one plate, not as real values. [Heat map calibration](heat-calibration.md)
+fits the power and both coefficients to FLIR ONE recordings of real cuts.
 
 ## Playback and seeking
 
