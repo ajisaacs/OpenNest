@@ -503,7 +503,10 @@ namespace OpenNest.CutOffs
             return merged;
         }
 
-        /// <summary>What is left of each span once the merged <paramref name="exclusions"/> are taken out.</summary>
+        /// <summary>
+        /// What is left of each span once the merged <paramref name="exclusions"/> are taken out;
+        /// no piece reaches outside its span.
+        /// </summary>
         private static List<(double Start, double End)> SubtractExclusions(
             List<(double Start, double End)> spans, List<(double Start, double End)> exclusions)
         {
@@ -514,6 +517,11 @@ namespace OpenNest.CutOffs
 
                 foreach (var ex in exclusions)
                 {
+                    // Sorted, so this one and the rest lie past the span: past a limit, or
+                    // across an outlined sheet's void. They must not stretch the cut out to them.
+                    if (ex.Start >= spanEnd)
+                        break;
+
                     var clampedStart = System.Math.Max(ex.Start, spanStart);
                     var clampedEnd = System.Math.Min(ex.End, spanEnd);
 

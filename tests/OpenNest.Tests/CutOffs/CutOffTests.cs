@@ -7,6 +7,29 @@ namespace OpenNest.Tests.CutOffs;
 
 public class CutOffTests
 {
+    [Theory]
+    [InlineData(CutOffAxis.Vertical, false)]
+    [InlineData(CutOffAxis.Vertical, true)]
+    [InlineData(CutOffAxis.Horizontal, false)]
+    [InlineData(CutOffAxis.Horizontal, true)]
+    public void Regenerate_ExclusionBeyondTheEndLimit_StopsAtTheLimit(CutOffAxis axis, bool gap)
+    {
+        var vertical = axis == CutOffAxis.Vertical;
+        var plate = TestHelpers.MakePlate(100, 100);
+        var cutOff = new CutOff(vertical ? new Vector(15, 0) : new Vector(0, 15), axis) { EndLimit = 40 };
+        if (gap)
+            cutOff.Gaps = [new CutOffGap(60, 70)];
+        else
+            plate.Parts.Add(TestHelpers.MakePartAt(vertical ? 10 : 60, vertical ? 60 : 10, 10));
+
+        cutOff.Regenerate(plate, new CutOffSettings());
+
+        var stroke = Assert.Single(CutOff.CutStrokes(cutOff.Drawing.Program));
+        var ends = new[] { stroke.StartPoint, stroke.EndPoint }.Select(p => vertical ? p.Y : p.X).Order().ToArray();
+        Assert.Equal(0, ends[0], 9);
+        Assert.Equal(40, ends[1], 9);
+    }
+
     [Fact]
     public void Drawing_IsCutOff_DefaultsFalse()
     {

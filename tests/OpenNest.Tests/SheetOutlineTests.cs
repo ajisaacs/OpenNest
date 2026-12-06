@@ -267,6 +267,35 @@ public class SheetOutlineTests
     }
 
     [Fact]
+    public void CutOff_PartBeyondAnObstacle_DoesNotCarryTheCutAcrossIt()
+    {
+        // A 100 x 50 sheet (X by Y) with a hole in it from Y 20 to 30.
+        var plate = new Plate
+        {
+            Outline = new SheetOutline(
+                new[] { new Vector(0, 0), new Vector(100, 0), new Vector(100, 50), new Vector(0, 50) },
+                new[] { new[] { new Vector(10, 20), new Vector(30, 20), new Vector(30, 30), new Vector(10, 30) } }),
+        };
+        plate.Parts.Add(TestHelpers.MakePartAt(15, 35, 10));
+        var cutOff = new CutOff(new Vector(20, 0), CutOffAxis.Vertical);
+        var settings = new CutOffSettings { Overtravel = 0.5, PartClearance = 0.02 };
+
+        cutOff.Regenerate(plate, settings);
+
+        var segments = CutOff.CutStrokes(cutOff.Drawing.Program)
+            .Select(l => (Low: System.Math.Min(l.StartPoint.Y, l.EndPoint.Y), High: System.Math.Max(l.StartPoint.Y, l.EndPoint.Y)))
+            .OrderBy(s => s.Low)
+            .ToArray();
+        Assert.Equal(3, segments.Length);
+        Assert.Equal(0, segments[0].Low, 6);
+        Assert.Equal(20.5, segments[0].High, 6);
+        Assert.Equal(30, segments[1].Low, 6);
+        Assert.Equal(34.98, segments[1].High, 3);
+        Assert.Equal(45.02, segments[2].Low, 3);
+        Assert.Equal(50.5, segments[2].High, 6);
+    }
+
+    [Fact]
     public void CutOff_OnARectangleIsUnchanged()
     {
         var settings = new CutOffSettings { Overtravel = 0.5 };
