@@ -78,7 +78,8 @@ feeds, the machine whose acceleration times the moves, and **Skip etch-only cont
 
 **Heat** on the simulator's **Status** tab colors the sheet by how hot the cut has made
 it, so you can see where heat builds up and compare cut orders. It needs the nest's
-thickness.
+thickness, and uses the grade's [heat properties](machines.md#material-heat) from the
+machine.
 
 - **Now** shows the heat in the sheet at the current moment. Heat spreads out and fades
   as the cut moves on, and slugs that drop out take their heat with them.

@@ -94,6 +94,14 @@ points each part rests on and each part's balance point: green when the part is 
 level, red when it can tip. A red part also shows an orange diamond where one tab would
 steady it best.
 
+## Material heat properties {#material-heat}
+
+Select a grade in **Tools > Machine Configuration** to set its **Thermal conductivity
+(W/m·K)** and **Specific heat (J/kg·K)**. With the grade's **Density**, they drive the
+[heat map](sequencing.md#simulate-heat) and the part order when a heat start limit is set.
+A value left at 0 uses a typical one for mild steel, stainless or aluminum, shown under
+the boxes. After changing them, plan the cutting again to reorder the parts.
+
 ## Cutting settings from the machine {#machine-lead-ins}
 
 Each thickness of a machine's material keeps its own cutting settings. When you plan

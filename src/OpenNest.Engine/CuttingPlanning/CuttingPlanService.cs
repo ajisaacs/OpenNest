@@ -785,7 +785,8 @@ public static class CuttingPlanService
         if (parameters == null || !(parameters.HeatStartLimit > 0))
             return null;
         var times = request.CutTimes ?? CutParameters.Default;
-        var thermal = ThermalParameters.For(parameters.MaterialName, parameters.Grade, parameters.Thickness, request.Units);
+        var thermal = ThermalParameters.For(parameters.MaterialName, parameters.Grade, parameters.Thickness, request.Units,
+            request.ThermalMaterial);
         return CuttingHeat.For(parameters.HeatStartLimit, thermal, new CutParameters
         {
             Feedrate = times.Feedrate,

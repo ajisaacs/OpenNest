@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Forms;
 using OpenNest.Clamps;
+using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Data;
 using OpenNest.Shapes;
@@ -671,6 +672,40 @@ namespace OpenNest.Forms
                     material.Density = v;
                     MarkDirty();
                 }, 4, 1000, 0.01m)
+            );
+            AddField(
+                layout,
+                ref row,
+                "Thermal conductivity (W/m·K):",
+                CreateNumericBox(material.ThermalConductivity, v =>
+                {
+                    material.ThermalConductivity = v;
+                    MarkDirty();
+                }, 1, 1000, 1m)
+            );
+            AddField(
+                layout,
+                ref row,
+                "Specific heat (J/kg·K):",
+                CreateNumericBox(material.SpecificHeat, v =>
+                {
+                    material.SpecificHeat = v;
+                    MarkDirty();
+                }, 0, 10000, 10m)
+            );
+            var preset = ThermalMaterial.ForName($"{material.Name} {material.Grade}");
+            AddField(
+                layout,
+                ref row,
+                "",
+                new Label
+                {
+                    AutoSize = true,
+                    ForeColor = SystemColors.GrayText,
+                    Text = $"Used for heat estimates. 0 uses the {preset.Name.ToLowerInvariant()} preset "
+                        + $"({preset.Conductivity} W/m·K, {preset.SpecificHeat} J/kg·K).",
+                    MaximumSize = new Size(320, 0),
+                }
             );
 
             group.Controls.Add(layout);

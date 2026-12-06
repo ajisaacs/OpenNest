@@ -410,7 +410,7 @@ namespace OpenNest.Forms
 
             var bounds = plate.BoundingBox(includeParts: false);
             var input = new HeatInput(bounds.Length, bounds.Width, plate.Quadrant,
-                ThermalMaterial.ForName($"{nest.Material?.Name} {nest.Material?.Grade}"),
+                MachineSettings.ThermalMaterialFor(nest),
                 nest.Thickness, nest.Units, (double)heatPowerBox.Value, plate.SupportBed);
             if (input == heatInput && HeatEstimate.SameMoves(heatEstimate.Heat.Simulation, overlay.Simulation))
             {

@@ -7,12 +7,14 @@ namespace OpenNest.CNC.Thermal
     {
         /// <summary>
         /// Parameters for a sheet of this stock material name and grade
-        /// (<see cref="ThermalMaterial.ForName"/>) and thickness, with the default power and loss.
+        /// (<see cref="ThermalMaterial.ForName"/>, unless <paramref name="material"/> is given) and
+        /// thickness, with the default power and loss.
         /// </summary>
-        public static ThermalParameters For(string materialName, string grade, double thickness, Units units) =>
+        public static ThermalParameters For(string materialName, string grade, double thickness, Units units,
+            ThermalMaterial material = null) =>
             new()
             {
-                Material = ThermalMaterial.ForName($"{materialName} {grade}"),
+                Material = material ?? ThermalMaterial.ForName($"{materialName} {grade}"),
                 Thickness = thickness,
                 Units = units,
             };

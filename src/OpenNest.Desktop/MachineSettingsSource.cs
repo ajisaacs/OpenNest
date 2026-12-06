@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Data;
 using OpenNest.IO;
@@ -116,6 +117,14 @@ public sealed class MachineSettingsSource
     /// <summary>Every material and grade on file across the readable machine configurations.</summary>
     public IEnumerable<MaterialConfig> LoadMaterials() =>
         LoadMachines().SelectMany(machine => machine.Materials);
+
+    /// <summary>
+    /// The thermal properties heat estimates use for <paramref name="nest"/>'s material: its
+    /// machine's settings, else any machine's, else the preset (<see cref="ThermalMaterialLookup"/>).
+    /// </summary>
+    public ThermalMaterial ThermalMaterialFor(Nest nest) =>
+        ThermalMaterialLookup.Resolve(nest?.Material?.Name, nest?.Material?.Grade,
+            FindMachine(nest?.Machine), LoadMaterials());
 
     /// <summary>
     /// The clamps new nests assigned <paramref name="machine"/> receive (New, BOM import, Load

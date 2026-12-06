@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.Controls;
 using OpenNest.Data;
 using OpenNest.Desktop;
@@ -49,6 +50,9 @@ namespace OpenNest.Forms
 
         /// <summary>Every material and grade on file across the readable machine configurations.</summary>
         public static IEnumerable<MaterialConfig> LoadMaterials() => Source.LoadMaterials();
+
+        /// <summary>See <see cref="MachineSettingsSource.ThermalMaterialFor"/>.</summary>
+        public static ThermalMaterial ThermalMaterialFor(Nest nest) => Source.ThermalMaterialFor(nest);
 
         /// <summary>The clamps new nests assigned <paramref name="machine"/> receive.</summary>
         public static ClampSettings LoadClampSettings(MachineConfig machine) =>

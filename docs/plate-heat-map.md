@@ -64,8 +64,11 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   slug's cells and their heat; a part's perimeter separates its cells from the skeleton, so no
   heat crosses the kerf. Only skeleton cells change, so a part nested in a cutout stays its own
   piece. Open contours (cut-offs, breaks) change nothing.
-- Material from the nest's material name and grade (`ThermalMaterial.ForName`: stainless,
-  aluminum, otherwise mild steel); thickness from the nest. A nest with no thickness has no
+- Material: the preset for the nest's material name and grade (`ThermalMaterial.ForName`:
+  stainless, aluminum, otherwise mild steel), with any thermal conductivity (W/m·K), specific heat
+  (J/kg·K) and density (entered in lb/in³) set on that grade in Tools > Machine Configuration
+  replacing the preset's (`ThermalMaterialLookup`: the nest's machine, then any machine; another
+  grade's values are never borrowed). Thickness from the nest. A nest with no thickness has no
   model: with Now or Peak chosen, the plate shows a "No heat map" box where the scale goes, and
   the simulator's heat line says why in red with a Set thickness… link to the nest's info.
 
@@ -145,6 +148,10 @@ plans; the order uses a cheaper estimate, ported from the sequencer removed earl
 - Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
   pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
   elsewhere), and travel time at its rapid rate.
+
+The desktop's Plan Cutting uses the same material values as the heat map
+(`CuttingPlanRequest.ThermalMaterial`); the console and MCP planners use the presets. Editing them
+does not mark an applied plan out of date; plan again to reorder.
 
 Neither model is calibrated, so a limit compares orders rather than promising a temperature (the
 estimate runs hotter than this simulation right beside a part just cut). Once the model is

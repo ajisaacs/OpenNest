@@ -4,6 +4,7 @@ using System.Linq;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Diagnostics;
 using OpenNest.Geometry;
@@ -38,7 +39,8 @@ public sealed class CuttingPlanRequest
     /// </summary>
     public static CuttingPlanRequest ForPlate(Plate plate, Vector startPoint = default, int expansionBudget = 20000,
         CuttingParameters confirmedParameters = null, IEnumerable<Part> eligibleParts = null,
-        bool preservePartOrder = false, int maxEntries = 16, Units units = Units.Inches, CutParameters cutTimes = null) =>
+        bool preservePartOrder = false, int maxEntries = 16, Units units = Units.Inches, CutParameters cutTimes = null,
+        ThermalMaterial thermalMaterial = null) =>
         new(plate?.Parts, startPoint, expansionBudget, confirmedParameters, eligibleParts,
             preservePartOrder, maxEntries)
         {
@@ -47,6 +49,7 @@ public sealed class CuttingPlanRequest
             SupportQuadrant = plate?.Quadrant ?? 1,
             Units = units,
             CutTimes = cutTimes,
+            ThermalMaterial = thermalMaterial,
         };
 
     /// <summary>The plate scope, or null for a detached part list that cannot be applied.</summary>
@@ -74,6 +77,12 @@ public sealed class CuttingPlanRequest
     /// <see cref="CutParameters.Default"/>.
     /// </summary>
     public CutParameters CutTimes { get; init; }
+
+    /// <summary>
+    /// The sheet's thermal properties for a heat-aware part order, usually from the machine's
+    /// material settings; null takes the preset for the confirmed material name and grade.
+    /// </summary>
+    public ThermalMaterial ThermalMaterial { get; init; }
     public CuttingParameters ConfirmedParameters { get; }
     public IReadOnlyList<Part> EligibleParts { get; }
     public bool PreservePartOrder { get; }

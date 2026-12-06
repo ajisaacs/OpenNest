@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
 using OpenNest.Diagnostics;
 
 namespace OpenNest.Engine.CuttingPlanning;
@@ -86,15 +87,20 @@ public sealed class CuttingPlanBatch
     /// <param name="units">The nest's units, which size etched bend letters (docs/label-box.md).</param>
     /// <param name="cutTimes">The feeds and pierce time a heat-aware part order times the cut with
     /// (<see cref="CuttingPlanRequest.CutTimes"/>); null takes <see cref="CutParameters.Default"/>.</param>
+    /// <param name="thermalMaterial">The sheet's thermal properties for that order
+    /// (<see cref="CuttingPlanRequest.ThermalMaterial"/>); null takes the preset.</param>
     public static CuttingPlanBatch Capture(IReadOnlyList<Plate> plates, CuttingParameters confirmedParameters,
         bool preservePartOrder, IReadOnlyList<int> plateNumbers = null, CancellationToken token = default,
-        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null) =>
-        Capture(plates, confirmedParameters, preservePartOrder, plateNumbers, null, token, budgetMultiplier, units, cutTimes);
+        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null,
+        ThermalMaterial thermalMaterial = null) =>
+        Capture(plates, confirmedParameters, preservePartOrder, plateNumbers, null, token, budgetMultiplier, units, cutTimes,
+            thermalMaterial);
 
     /// <param name="reorderBudget">Overrides the new-order budget (tests); null gives <see cref="PlateBudget"/>.</param>
     internal static CuttingPlanBatch Capture(IReadOnlyList<Plate> plates, CuttingParameters confirmedParameters,
         bool preservePartOrder, IReadOnlyList<int> plateNumbers, int? reorderBudget, CancellationToken token,
-        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null)
+        double budgetMultiplier = DefaultBudgetMultiplier, Units units = Units.Inches, CutParameters cutTimes = null,
+        ThermalMaterial thermalMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(plates);
         ArgumentNullException.ThrowIfNull(confirmedParameters);
@@ -128,7 +134,8 @@ public sealed class CuttingPlanBatch
             // over the same owned geometry, programs and freshness record.
             var captured = CuttingPlanService.Capture(CuttingPlanRequest.ForPlate(plate,
                 expansionBudget: budget, confirmedParameters: confirmedParameters,
-                preservePartOrder: preservePartOrder, units: units, cutTimes: cutTimes), token);
+                preservePartOrder: preservePartOrder, units: units, cutTimes: cutTimes,
+                thermalMaterial: thermalMaterial), token);
             var keepOrder = preservePartOrder ? captured : captured.WithPreservedOrder();
             var reorder = preservePartOrder ? null
                 : reorderBudget is { } reorderLimit ? captured.WithSearchLimits(reorderLimit, captured.MaxEntries) : captured;
