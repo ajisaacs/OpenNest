@@ -207,11 +207,18 @@ internal sealed class CutSimulationOverlay : IDisposable
     private void Tick()
     {
         playback.Advance();
-        view.Invalidate();
+        RequestFrame();
     }
 
-    // When a paint last advanced the playhead.
-    private long paintedAt;
+    // When a whole-view repaint was last asked for. Paints do not count: a mouse move's
+    // ruler-only paint advances the playhead without redrawing the plate.
+    private long frameRequestedAt;
+
+    private void RequestFrame()
+    {
+        frameRequestedAt = Environment.TickCount64;
+        view.Invalidate();
+    }
 
     /// <summary>
     /// Repaints a playing simulation that has gone a frame without one. WM_TIMER is only
@@ -220,8 +227,8 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// </summary>
     public void KeepPlaying()
     {
-        if (IsPlaying && Environment.TickCount64 - paintedAt >= timer.Interval)
-            view.Invalidate();
+        if (IsPlaying && Environment.TickCount64 - frameRequestedAt >= timer.Interval)
+            RequestFrame();
     }
 
     /// <summary>True for a part the torch has not started yet.</summary>
@@ -235,7 +242,6 @@ internal sealed class CutSimulationOverlay : IDisposable
         // stream of repaints starves the timer.
         if (IsPlaying)
             playback.Advance();
-        paintedAt = Environment.TickCount64;
 
         var state = graphics.Save();
         try

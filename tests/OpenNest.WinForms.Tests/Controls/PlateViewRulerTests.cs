@@ -98,6 +98,27 @@ public class PlateViewRulerTests
     });
 
     [Fact]
+    public void OnlyACursorMovesPaintIsLeftToTheRulers() => Run(() =>
+    {
+        // A cursor move invalidates just the two strips; that paint may skip the plate.
+        using var view = FittedView(showRulers: true);
+        using var rulers = new ViewRulers(view);
+        using var bitmap = new Bitmap(view.Width, view.Height);
+        using var g = Graphics.FromImage(bitmap);
+
+        using var strips = new Region(new Rectangle(0, 0, ViewRulers.Size, view.Height));
+        strips.Union(new Rectangle(0, view.Height - ViewRulers.Size, view.Width, ViewRulers.Size));
+        g.Clip = strips;
+        Assert.True(rulers.CoverClip(g));
+
+        g.SetClip(new Rectangle(0, 0, ViewRulers.Size + 1, view.Height));
+        Assert.False(rulers.CoverClip(g));
+
+        g.ResetClip();
+        Assert.False(rulers.CoverClip(g));
+    });
+
+    [Fact]
     public void PaintingWithRulersDoesNotThrow() => Run(() =>
     {
         using var view = FittedView(showRulers: true);

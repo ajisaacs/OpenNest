@@ -79,6 +79,21 @@ namespace OpenNest.Controls
             view.Invalidate(new Rectangle(0, view.Height - Size, view.Width, Size));
         }
 
+        /// <summary>
+        /// True when a paint's clip lies wholly on the rulers, as after a cursor move, so the
+        /// opaque rulers cover everything else it would draw. The graphics must be untransformed.
+        /// </summary>
+        public bool CoverClip(Graphics g)
+        {
+            if (view.Width <= Size || view.Height <= Size)
+                return false;
+
+            using var rest = g.Clip;
+            rest.Exclude(new Rectangle(0, 0, Size, view.Height));
+            rest.Exclude(new Rectangle(0, view.Height - Size, view.Width, Size));
+            return rest.IsEmpty(g);
+        }
+
         /// <summary>Draws both rulers; the graphics must be in control pixels.</summary>
         public void Draw(Graphics g, PointF origin)
         {

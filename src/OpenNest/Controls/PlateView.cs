@@ -927,6 +927,15 @@ namespace OpenNest.Controls
 
             e.Graphics.SmoothingMode = SmoothingMode.HighSpeed;
 
+            // A cursor move repaints only the rulers; skip the plate, which costs most zoomed out
+            // and would otherwise run once per mouse move.
+            if (rulers != null && rulers.CoverClip(e.Graphics))
+            {
+                rulers.MatchBackground(ColorScheme.BackgroundColor);
+                rulers.Draw(e.Graphics, origin);
+                return;
+            }
+
             if (DrawOrigin)
             {
                 e.Graphics.DrawLine(ColorScheme.Gdi().OriginPen, origin.X, 0, origin.X, Height);
