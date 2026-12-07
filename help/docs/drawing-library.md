@@ -25,7 +25,10 @@ main window.
 4. **Add to Release.** Adds the selected drawing to the release panel on the right, at
    the **Quantity** you enter. You can also double-click the drawing. See
    [Releases](releases.md).
-5. **Edit Drawing...** Changes the drawing's details and nesting settings (below).
+5. **Edit Drawing...** changes the drawing's details and nesting settings (below).
+   **Export...** saves the selected drawing as a DXF, an SVG or an OpenNest nest file;
+   right-click the list and choose **Export Listed Drawings** to save every drawing on
+   the page to a folder, one file each.
 6. **Release panel.** Turns drawings and [drawing sets](drawing-sets.md) into nests.
 
 The window also has the **Sets** and **Releases** tabs, covered on their own pages.

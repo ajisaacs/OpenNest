@@ -1,8 +1,30 @@
 {
   "source": "raw/simulate-heat-now.png",
-  "crop": [240, 140, 1760, 910],
+  "crop": [
+    308,
+    125,
+    1178,
+    822
+  ],
   "max_width": 1100,
   "annotations": [
-    {"type": "box", "rect": [1668, 978, 300, 58]}
+    {
+      "type": "box",
+      "rect": [
+        1062,
+        834,
+        384,
+        62
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        1400,
+        134,
+        78,
+        304
+      ]
+    }
   ]
 }

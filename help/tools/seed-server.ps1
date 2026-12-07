@@ -8,9 +8,11 @@ Never capture those screens against a real or shared test server: they show cust
 names, job numbers and notes in nearly every column. This script builds OpenNest.Server
 from this OpenNest checkout, runs it on 127.0.0.1 with its own empty database in
 .seed\ (ignored by git), then adds the library drawings, drawing sets and material list
-from tools\seed\catalog.py. Start the app against it with
-tools\launch-app.ps1 -ServerUrl http://127.0.0.1:<Port>, make the releases in README.md,
-then run tools\seed\copy_nests.py for the example saved nests.
+from tools\seed\catalog.py. Flows that start with "launch: database"
+(tools\run_flows.py) connect to it: run the library, sets and releases flows, then
+tools\seed\copy_nests.py for the example saved nests, then the nest-server flow
+(README.md, Database-mode screens). The Seeder also measures each drawing's size and
+holes, as the server's worker would; the seed server runs no worker.
 
 Needs the .NET 8 SDK and Python with ezdxf (pip install ezdxf).
 
@@ -81,6 +83,7 @@ dotnet run --project (Join-Path $PSScriptRoot 'seed\Seeder\Seeder.csproj') -v q 
 if ($LASTEXITCODE) { throw 'Seeding the server failed.' }
 
 "Seed server running at $url. Next:"
-"  ./tools/launch-app.ps1 -Exe <OpenNest.exe> -ServerUrl $url"
-"  make the releases in README.md, then: python tools/seed/copy_nests.py $url $data\catalog.json"
+"  python tools/run_flows.py library sets releases"
+"  python tools/seed/copy_nests.py $url $data\catalog.json"
+"  python tools/run_flows.py nest-server"
 "  ./tools/seed-server.ps1 -Stop when done"

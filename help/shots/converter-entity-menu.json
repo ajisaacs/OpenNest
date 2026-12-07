@@ -1,17 +1,17 @@
 {
   "source": "raw/converter-entity-menu.png",
   "crop": [
-    590,
-    66,
-    410,
-    310
+    680,
+    60,
+    400,
+    330
   ],
   "annotations": [
     {
       "type": "box",
       "rect": [
-        752,
-        190,
+        831,
+        202,
         208,
         166
       ]
@@ -20,8 +20,8 @@
       "type": "callout",
       "n": 1,
       "at": [
-        960,
-        194
+        1039,
+        206
       ]
     }
   ]

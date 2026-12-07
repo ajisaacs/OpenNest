@@ -1,0 +1,9 @@
+description: >
+  Joined parts (edit-plates.md, Common lines): help/samples/common-lines.nest holds four
+  pairs of Mounting Plates joined on common lines; one pair is selected and right-clicked.
+steps:
+  - launch: {nest: help/samples/common-lines.nest}
+  - wait: 2
+  - click: {at: [520, 640], wait: 1}
+  - click: {at: [690, 640], right: true, wait: 1}
+  - capture: common-line-parts

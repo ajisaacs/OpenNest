@@ -1,0 +1,24 @@
+description: >
+  Plan the cutting (cutting-planner.md): the Cutting Inspection panel with a Ready plan on
+  the tutorial nest, and the Cutting Parameters dialog saved for the machine's 1/4" A36.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest}
+  - wait: 2
+  - click: {control: Plan Cutting, wait: 15}
+  - wait: {element: Ready to apply., timeout: 120}
+  - capture: cutting-plan-panel
+
+  # The dialog says which machine thickness it edits once the nest has a material.
+  - launch: {nest: test-data/help-tutorial/first-nest.nest}
+  - wait: 2
+  - click: {menu: [Nest, Edit]}
+  - wait_window: {title: ^Edit Nest, as: edit}
+  - keys: {window: edit, id: materialBox, text: "Mild Steel{TAB}"}
+  - keys: {window: edit, id: gradeBox, text: "A36{TAB}"}
+  - keys: {window: edit, id: thicknessBox, text: "0.25{TAB}"}
+  - click: {window: edit, id: applyButton, wait: 2}
+  - click: {control: Plan Cutting, wait: 3}
+  - click: {control: Leads & Tabs}
+  - wait_window: {title: ^Cutting Parameters, as: params}
+  - wait: 1
+  - capture: {name: cutting-settings, window: params}

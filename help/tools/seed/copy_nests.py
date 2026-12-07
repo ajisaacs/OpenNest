@@ -2,7 +2,7 @@
 
 Each example copies the layout of a released Draft nest with the same material and
 thickness, under its own name, customer, status and comments, so File > Open shows nests
-in every status. Run it after the releases in README.md have made the Draft nests.
+in every status. Run it after the releases flow (README.md) has made the Draft nests.
 Names already on the server are skipped, so running it twice adds nothing.
 
 Usage: python tools/seed/copy_nests.py <server url> <catalog.json>
@@ -52,7 +52,7 @@ def main(server, catalog_path):
                        if d["material"] == example["material"] and abs(d["thickness"] - example["thickness"]) < 1e-6), None)
         if source is None:
             sys.exit(f"No Draft nest of {example['material']} {example['thickness']} to copy for {example['name']}; "
-                     "make the releases in README.md first.")
+                     "run the releases flow first (README.md).")
         todo.append((example, source))
     for example, source in todo:
         when = (datetime.datetime.now() - datetime.timedelta(days=example["daysAgo"])).isoformat()

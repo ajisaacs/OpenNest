@@ -1,0 +1,56 @@
+description: >
+  CAD Converter pictures (cad-converter.md): the window with the four sample parts, the
+  hole table, dimensions, the Program tab and the right-click menu on a hole.
+steps:
+  - launch: file
+  - click: {control: Import Drawings}
+  - wait_window: {title: ^Open$, as: files}
+  - set_text: {window: files, edit: 0, text: '{help}\samples'}
+  - click: {window: files, button: Open, wait: 1.5}
+  - set_text: {window: files, edit: 0, text: '"Gusset.dxf" "L Bracket.dxf" "Mounting Plate.dxf" "Round Flange.dxf"'}
+  - click: {window: files, button: Open}
+  - wait_window: {title: ^CAD Converter, as: converter}
+  - wait: 2
+  # Wide enough for the whole bar under the preview, Bends included.
+  - move_window: {window: converter, x: 40, y: 40, width: 1550, height: 860}
+  # The parts list on the left is owner-drawn, so its rows are window positions.
+  - click: {window: converter, at: [120, 55]}
+  - keys: {window: converter, id: numQuantity, text: "^a30{TAB}"}
+  - click: {window: converter, at: [120, 103]}
+  - keys: {window: converter, id: numQuantity, text: "^a20{TAB}"}
+  - click: {window: converter, at: [120, 151]}
+  - keys: {window: converter, id: numQuantity, text: "^a10{TAB}"}
+  - click: {window: converter, at: [120, 199]}
+  - keys: {window: converter, id: numQuantity, text: "^a12{TAB}"}
+  - click: {window: converter, at: [120, 151], wait: 1}
+  - capture: {name: cad-converter, window: converter}
+
+  # Hole table, moved off the holes (it opens over the top-right one).
+  - click: {window: converter, id: btnHoleTable, wait: 1.5}
+  - move_window: {window: '^Hole Table', x: 1157, y: 136, width: 256, height: 200}
+  - wait: 1
+  - capture: {name: converter-hole-table, window: converter}
+  - close_window: '^Hole Table'
+  - wait: 1
+
+  # Dimensions on the Mounting Plate: overall, the center hole's diameter and a corner
+  # hole's radius, with the radius picked in the list.
+  - click: {window: converter, at: [330, 513], wait: 1}
+  - click: {window: converter, control: Add Overall Dimensions, type: Hyperlink, wait: 1}
+  - click: {window: converter, at: [861, 353], right: true, wait: 1}
+  - click: {window: converter, control: Add Diameter Dimension, type: MenuItem, wait: 1}
+  - click: {window: converter, at: [587, 162], right: true, wait: 1}
+  - click: {window: converter, control: Add Radius Dimension, type: MenuItem, wait: 1}
+  - click: {window: converter, at: [300, 600], wait: 1}
+  - capture: {name: converter-dimensions, window: converter}
+
+  - click: {window: converter, at: [120, 103], wait: 1}
+  - select_tab: {window: converter, tab: Program}
+  - wait: 1
+  - capture: {name: converter-program, window: converter}
+
+  # Right-click the L Bracket's upper hole on its lower right, so the menu leaves it in view.
+  - select_tab: {window: converter, tab: CAD View}
+  - wait: 1
+  - click: {window: converter, at: [831, 202], right: true, wait: 1}
+  - capture: {name: converter-entity-menu, window: converter}

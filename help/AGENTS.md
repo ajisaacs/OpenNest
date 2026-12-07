@@ -13,9 +13,11 @@ build and capture steps. The repository's root AGENTS.md also applies.
 - Run `python tools/build.py` before committing; it fails on broken links and on topics
   that point at missing pages.
 - Never take captures in Database storage mode against a real or shared server: it
-  allocates real nest numbers and shows customer data. Use `tools/launch-app.ps1`, and for
+  allocates real nest numbers and shows customer data. Capture through flow files and
+  `tools/run_flows.py` (hidden desktop, private settings copy, File mode), and for
   Database-mode screens the throwaway server from `tools/seed-server.ps1` (README.md,
-  Database-mode screens). Mask personal, customer or job data in captures; never invent
+  Database-mode screens). Never capture from the visible desktop or point a flow at
+  another server. Mask personal, customer or job data in captures; never invent
   people's names (keep the seed data's `SAVED_BY` initials or leave them blank).
 - Commit raw captures and manifests, never `docs/images/`, `site/` or `dist/`.
 - Commit page changes together with the app change they describe.

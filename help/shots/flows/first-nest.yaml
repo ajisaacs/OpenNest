@@ -1,0 +1,79 @@
+description: >
+  "Your first nest" tutorial (first-nest.md): import the four sample parts, Auto Nest them
+  on one plate, plan the cuts and post. Steps share state, so they run in this order.
+steps:
+  - launch: file
+  - capture: first-nest-empty
+
+  - click: {control: Import Drawings}
+  - wait_window: {title: ^Open$, as: files}
+  - set_text: {window: files, edit: 0, text: '{help}\samples'}
+  - click: {window: files, button: Open, wait: 1.5}
+  - set_text: {window: files, edit: 0, text: '"Gusset.dxf" "L Bracket.dxf" "Mounting Plate.dxf" "Round Flange.dxf"'}
+  - move_window: {window: files, x: 120, y: 120, width: 900, height: 560}
+  # Blur the navigation pane: it lists the capturing user's own folders.
+  - capture: {name: first-nest-open-dialog, window: files, blur: [[0, 115, 240, 360]]}
+  - click: {window: files, button: Open}
+
+  - wait_window: {title: ^CAD Converter, as: converter}
+  - wait: 2
+  - move_window: {window: converter, x: 40, y: 40, width: 1420, height: 860}
+  # The parts list on the left is owner-drawn, so its rows are window positions.
+  - click: {window: converter, at: [120, 55]}
+  - keys: {window: converter, id: numQuantity, text: "^a30{TAB}"}
+  - click: {window: converter, at: [120, 103]}
+  - keys: {window: converter, id: numQuantity, text: "^a20{TAB}"}
+  - click: {window: converter, at: [120, 151]}
+  - keys: {window: converter, id: numQuantity, text: "^a10{TAB}"}
+  - click: {window: converter, at: [120, 199]}
+  - keys: {window: converter, id: numQuantity, text: "^a12{TAB}"}
+  - click: {window: converter, at: [120, 151], wait: 1}
+  - capture: {name: first-nest-converter, window: converter}
+  - click: {window: converter, id: acceptButton, wait: 2}
+  - capture: first-nest-drawings
+
+  - click: {control: Auto Nest}
+  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait: 1
+  - capture: {name: first-nest-autonest, window: auto}
+  - select_tab: {window: auto, tab: Plates}
+  - capture: {name: first-nest-autonest-plates, window: auto}
+  - click: {window: auto, button: Accept}
+  - wait_window: ^Nesting Progress
+  # This job ends with two top layouts, so the window waits as "Nesting Finished" with the
+  # best layout picked: capture it there (green line, TOP LAYOUTS) and use that layout,
+  # which skips the review. The window sizes itself from the screen's working area, so set
+  # its size. Should a run find only one layout, Auto Nest shows the review instead; keep
+  # it so the flow goes on (the page shows that window from auto-nest.md, not this flow).
+  - branch:
+      timeout: 240
+      cases:
+        - window: ^Nesting Finished
+          steps:
+            - move_window: {window: ^Nesting Finished, x: 40, y: 40, width: 820, height: 760}
+            - wait: 1
+            - capture: {name: first-nest-progress, window: ^Nesting Finished}
+            - click: {window: ^Nesting Finished, button: Use This Layout}
+        - window: ^Review Auto Nest
+          steps:
+            - wait: 1
+            - click: {window: ^Review Auto Nest, button: Keep}
+  - wait: 1.5
+  - click: {id: btnZoomToFit, wait: 1}
+  - capture: first-nest-result
+
+  - click: {control: Plan Cutting, wait: 8}
+  - capture: first-nest-plan-cutting
+  - click: {button: Apply, wait: 3}
+
+  # Post's drop-down lists the installed post processors; highlight and use the first.
+  - menu: {path: [Post, 0]}
+  - capture: first-nest-post-menu
+  - click: {menu: [Post, 0]}
+  - wait_window: {title: " Settings$", as: settings}
+  - wait: 1
+  - capture: {name: first-nest-post-settings, window: settings}
+  - click: {window: settings, button: OK}
+  - wait_window: {title: ^Verify Nest Before Posting, as: verify, timeout: 120}
+  - wait: 10
+  - capture: {name: first-nest-verify, window: verify}

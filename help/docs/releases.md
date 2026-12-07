@@ -138,6 +138,8 @@ the window straight on it.
    it merged into. Deleted nests can still be recovered from **Deleted nests...** in
    **File > Open**.
 
+**New Release**, beside it, goes back to the **Sets** tab to start the next release.
+
 If a nest was changed after the release, OpenNest lists it and offers to undo the
 rest, leaving that nest as it is. Undo releases that share a nest newest first.
 

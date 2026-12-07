@@ -1,0 +1,24 @@
+description: >
+  Drawing set pictures (drawing-sets.md): the Sets tab and the set editor. Database mode
+  against the seed server (README.md, Database-mode screens); run it before the releases.
+steps:
+  - launch: database
+  # A fresh settings copy offers to upload this PC's settings to the server: keep them local.
+  - wait_window: {title: ^Shared Settings$, as: shared}
+  - click: {window: shared, button: 'No'}
+
+  - click: {menu: [File, Drawing Sets...]}
+  - wait_window: {title: ^Drawing Library, as: sets}
+  - wait: 2
+  - move_window: {window: sets, x: 20, y: 20, width: 1700, height: 900}
+  - wait: 1
+  # The grid is owner-drawn, so its rows are window positions: Utility trailer fender kit.
+  - click: {window: sets, at: [80, 267], wait: 1.5}
+  - capture: {name: drawing-sets, window: sets}
+
+  - click: {window: sets, id: editButton}
+  - wait_window: {title: ^Edit Set, as: editor}
+  - wait: 2
+  - move_window: {window: editor, x: 40, y: 40, width: 1500, height: 820}
+  - wait: 1
+  - capture: {name: set-editor, window: editor}

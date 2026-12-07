@@ -1,0 +1,11 @@
+description: >
+  Check a nest (validate.md): Nest > Validate Nest on the unplanned tutorial nest, with a
+  rapid crossing selected so the plate view zooms to it.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest}
+  - wait: 2
+  - click: {menu: [Nest, Validate Nest...]}
+  - wait: {element: Recheck all plates, timeout: 60}
+  - wait: 3
+  - click: {control: Issue Row 2, type: DataItem, wait: 2}
+  - capture: validate-nest

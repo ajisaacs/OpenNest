@@ -128,8 +128,11 @@ Choose **File > Storage Mode...**:
 ![Storage Mode dialog set to Database mode](images/storage-mode.png)
 
 1. Select **Database — save/open through a shared nest server**.
-2. In **Server URL**, type the server's address, starting with `http://`. Type only the
-   address and port, nothing after them (not `/healthz`).
+2. In **URL**, type the server's address, starting with `http://`. Type only the
+   address and port, nothing after them (not `/healthz`). **Name** is optional: a
+   reminder of what the server is for, such as `Shop production`. Servers this PC has
+   used before are in the **Saved** list; pick one instead of typing it, or click
+   **Forget** to take it off the list.
 3. Click **OK**.
 
 **Save**, **Open** and the other commands in the table [above](#storage-modes) now use
@@ -152,8 +155,8 @@ In Database mode, **File > Open** shows the nests saved on the server.
    are nested, and **Versions**, every earlier save. From **Versions** you can open an
    old version read-only, download it, or restore it as the newest version.
 4. **Preview** of one plate. The arrows under it step through the plates.
-5. **Find** searches name, customer, material, made by, notes and status. It
-   starts searching when you stop typing.
+5. **Find** searches name, customer, job number, material, made by, notes and
+   status. It starts searching when you stop typing.
 6. **Deleted nests...** lists nests that were deleted, so you can recover them.
 
 Double-click a nest, or press ++enter++, to open it. ++esc++ closes the window.

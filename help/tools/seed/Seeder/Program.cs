@@ -86,4 +86,16 @@ var materials = catalog.GetProperty("drawings").EnumerateArray()
 foreach (var (name, grade) in materials)
     (await http.PostAsJsonAsync("api/materials", new { name, grade })).EnsureSuccessStatusCode();
 Console.WriteLine($"{materials.Count} material grades");
+
+// Size (in) and Holes come from the server's worker, which this throwaway server doesn't
+// run: measure the packages here the way the worker does (DrawingGeometryBackfill).
+var geometry = new RemoteDrawingGeometry(url);
+var measured = 0;
+foreach (var sha in await geometry.GetUnmeasuredAsync(DrawingGeometrySummary.CurrentVersion, RemoteDrawingGeometry.MaxBatch))
+{
+    var contents = DrawingPackage.Read(await geometry.GetPackageAsync(sha));
+    if (await geometry.PutAsync(sha, DrawingGeometrySummary.Measure(contents.Drawing, contents.Units)))
+        measured++;
+}
+Console.WriteLine($"{measured} drawings measured");
 return 0;

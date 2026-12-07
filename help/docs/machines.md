@@ -44,7 +44,7 @@ The nest file remembers its machine. When you change it:
   lead-ins (**Nest > Remove Lead-ins (All Plates)**) and plan the cutting again.
 
 !!! note "Machine not on file"
-    A nest made on another PC may name a machine this PC doesn't have. It's shown greyed
+    A nest made on another PC may name a machine this PC doesn't have. It's shown grayed
     out with **(not on file)**. Pick one of your machines to use its settings.
 
 ## Machine for new nests {#default-machine}
@@ -86,7 +86,7 @@ can tip, and Plan Cutting can tab those parts in place and
    bed back into the boxes.
 8. Click **OK** to apply the bed to this nest.
 
-The machine-defaults buttons are greyed out when the nest has no machine. Pick one
+The machine-defaults buttons are grayed out when the nest has no machine. Pick one
 with **Nest > Machine** first. **How the support bed works** opens this page.
 
 To see the bed, turn on **View > Draw Support**. It draws the points or slats, the

@@ -24,7 +24,7 @@ walk-through, see [Your first nest](first-nest.md#run-auto-nest).
    should.
 4. The total number of parts and drawings this run will nest.
 
-Beside **Qty**, the grey **Required** and **Placed** columns show how many of each
+Left of **Qty**, the gray **Required** and **Placed** columns show how many of each
 drawing the nest needs and how many are already on its plates. To set every row's
 **Qty** at once:
 
@@ -50,8 +50,8 @@ engine beside its name.
 | **Default** | Most jobs. It tries Rectangles, Raster, Circles and Irregular, in that order, and keeps the best layout. Because Raster runs early, a run you stop soon still has an interlocking plan. |
 | **Rectangles** | Rectangular and nearly rectangular parts. Each part is packed as its bounding box, so it never tucks a part into another's notch. It is the fastest. |
 | **Irregular** | Odd shapes that should interlock. |
-| **Raster** | A fast first plan for irregular parts. It packs them on a fine grid, holes included, in seconds where Irregular can take a minute, at the cost of a little more material. |
 | **Circles** | Jobs where every part is round: blanks, washers, flanges. If any part isn't round it places nothing. |
+| **Raster** | A fast first plan for irregular parts. It packs them on a fine grid, holes included, in seconds where Irregular can take a minute, at the cost of a little more material. |
 | **FlatBar** | Cutting parts from flat bar, one row along the bar. Shaped ends are nested into each other. |
 | **Lattice** | Many copies of a few parts. It repeats them in tight rows and pairs. It was called **Fill** before. |
 | **Strip**, **Vertical Remnant**, **Horizontal Remnant** | Fixed fill patterns, the same ones used to fill a single plate by hand. Strip fills one strip at a time; the remnant patterns keep the largest drop on the right side or the top. |
@@ -105,11 +105,11 @@ each time.
   like the current plate.
 - **Current plates only** fills the free space beside parts already placed, then the
   nest's empty plates, and makes no new plate. It fills beside parts only on rectangular
-  plates without cut-offs. **Stock Options** is greyed out.
+  plates without cut-offs. **Stock Options** is grayed out.
 - **Current, then new** fills the current plates first, then lays out new sheets for
   what's left.
 
-The review shows the parts that were already on a plate in grey, so you can see what
+The review shows the parts that were already on a plate in gray, so you can see what
 Auto Nest added. **Keep** adds it all as one step, so one **Edit >
 Undo** takes it back. If nothing fits, a message says so and names the parts it couldn't
 place. Current plates are always nested on this PC, never [on the server](#nest-on-server).
@@ -124,7 +124,7 @@ at, with that plate's spacing. Turn it on to let Auto Nest choose from several s
 1. **Nest Engine.** See the table above.
 2. **Stock Options.** Tick to offer a list of sheet sizes.
 3. The sheet sizes on offer. Type each **Size** as width x length, for example
-   `60 x 120`. Type in the blank last row to add a size. To remove one, click the grey
+   `60 x 120`. Type in the blank last row to add a size. To remove one, click the gray
    box at the left of its row and press ++delete++.
     - **Use:** untick a row to leave it out of this run without deleting it.
     - **Qty:** how many of that sheet you have. Leave it blank for no limit.
@@ -201,7 +201,7 @@ choose from, for [server nests](#nest-on-server) and for
 
 In Database mode, a big job can run on the nest server instead of tying up your PC.
 Tick **Nest on the server** on the **Plates** tab before you click **Accept**. Auto Nest
-remembers the choice. It's greyed out for plug-in engines, which run only on your PC, and unless **Plates** is
+remembers the choice. It's grayed out for plug-in engines, which run only on your PC, and unless **Plates** is
 **New plates**.
 
 - The server nests one job at a time. The progress window shows your place in the queue,

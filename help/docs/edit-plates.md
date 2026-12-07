@@ -173,7 +173,8 @@ by hand.
 2. Clicking a joined part selects the whole group, so dragging, nudging, pushing,
    turning and lining up move the joined parts together.
 3. Right-click a part for **Join Common Line** and **Remove Common Line** on the
-   selection.
+   selection. The one that doesn't apply is grayed out: here the parts are already
+   joined.
 
 - **Plate > Arrange > Join Common Line** slides the selected parts together, one kerf
   apart, so their facing edges share a cut. The kerf is the machine's for the nest's

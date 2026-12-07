@@ -91,7 +91,9 @@ machine.
 
 ![Cut Simulator heat map, Now](images/simulate-heat-now.png)
 
-Red is the hottest half percent of the whole cut, blue is barely warm. Under the list,
+The scale at the top right of the plate view labels the colors in degrees above room
+temperature: red is the hottest half percent of the whole cut (here 156 °C or more),
+pale blue is barely warm, and spots under 10 °C aren't colored. Under the **Heat** list,
 the simulator shows the hottest temperature, the material, and whether the sheet is
 cooled by air alone or also by the support bed. **Heat input** on the **Settings** tab
 is the torch power that stays in the sheet (1000 W unless changed).

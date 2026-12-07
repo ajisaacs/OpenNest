@@ -1,0 +1,77 @@
+description: >
+  Drawing Library pictures (drawing-library.md): the library window, its filter, the
+  filtered list, Edit Drawing, and Add from Drawing Library in a nest. Database mode
+  against the seed server (README.md, Database-mode screens); run it before the releases.
+steps:
+  - launch: database
+  # A fresh settings copy offers to upload this PC's settings to the server: keep them local.
+  - wait_window: {title: ^Shared Settings$, as: shared}
+  - click: {window: shared, button: 'No'}
+
+  - click: {menu: [File, Drawing Library...]}
+  - wait_window: {title: ^Drawing Library, as: lib}
+  - wait: 2
+  # The window opens maximized; this gives the 1866 x 893 picture (borders included).
+  - move_window: {window: lib, x: 20, y: 20, width: 1880, height: 900}
+  - wait: 1
+  # The grid is owner-drawn, so its rows are window positions: Fender Bracket, the last.
+  - click: {window: lib, at: [75, 673], wait: 1.5}
+  - capture: {name: drawing-library, window: lib}
+
+  - click: {window: lib, id: filterButton}
+  - wait_window: {title: ^Filter Drawing Library$, as: filter}
+  - set_text: {window: filter, id: minThicknessBox, text: '16 ga - 0.0598'}
+  - set_text: {window: filter, id: maxThicknessBox, text: '3/16" - 0.1875'}
+  - set_text: {window: filter, id: maxLengthBox, text: "4"}
+  - set_text: {window: filter, id: minHolesBox, text: "2"}
+  - click: {window: filter, id: minHolesBox}
+  - capture: {name: library-filter, window: filter}
+  - click: {window: filter, id: okButton, wait: 2}
+  - capture: {name: library-filtered, window: lib}
+
+  # Back to the whole library, then Edit Drawing on Fender Bracket.
+  - click: {window: lib, id: filterButton}
+  - wait_window: {title: ^Filter Drawing Library$, as: filter2}
+  - click: {window: filter2, id: clearButton}
+  - click: {window: filter2, id: okButton, wait: 2}
+  - click: {window: lib, at: [75, 673], wait: 1.5}
+  - click: {window: lib, id: editButton}
+  - wait_window: {title: ^Edit 'Fender Bracket', as: edit}
+  - wait: 1
+  - capture: {name: library-edit-drawing, window: edit}
+  - click: {window: edit, button: Cancel}
+  - click: {window: lib, id: closeButton, wait: 1}
+
+  # Add from Drawing Library: the first drawing gives the empty nest its material.
+  - click: {control: Library, type: Button}
+  - wait_window: {title: ^Add from Drawing Library, as: add}
+  - wait: 2
+  - move_window: {window: add, x: 60, y: 40, width: 1400, height: 860}
+  - wait: 1
+  # Find each drawing with Search and add it from the first row (rows are owner-drawn).
+  # Cart Handle Gusset gives the empty nest its material, 0.125 Mild Steel A36.
+  - set_text: {window: add, id: searchBox, text: Cart Handle Gusset, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a2{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  - set_text: {window: add, id: searchBox, text: Light Bracket, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a4{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  - set_text: {window: add, id: searchBox, text: Tongue Clip, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a2{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  # Open it again so the list starts from the nest's new material.
+  - close_window: add
+  - wait: {gone: ^Add from Drawing Library, seconds: 1}
+  - click: {control: Library, type: Button}
+  - wait_window: {title: ^Add from Drawing Library, as: add}
+  - wait: 2
+  - move_window: {window: add, x: 60, y: 40, width: 1400, height: 860}
+  - wait: 1
+  - click: {window: add, at: [80, 161], wait: 1.5}
+  - capture: {name: add-from-library, window: add}
+  - click: {window: add, id: nestTab, type: TabItem}
+  - wait: 1
+  - capture: {name: add-from-library-in-nest, window: add}

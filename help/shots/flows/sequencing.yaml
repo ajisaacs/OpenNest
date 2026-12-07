@@ -1,0 +1,66 @@
+description: >
+  Cut Simulator heat map (sequencing.md): the tutorial nest planned and applied, then given
+  1/4" A36 so the heat map has a thickness, stopped at part 40 with Peak so far and Now.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest, size: [1500, 980]}
+  - wait: 2
+  - click: {control: Plan Cutting, wait: 15}
+  - wait: {element: Ready to apply., timeout: 120}
+  - click: {button: Apply, wait: 3}
+  - click: {menu: [Nest, Edit]}
+  - wait_window: {title: ^Edit Nest, as: edit}
+  - keys: {window: edit, id: materialBox, text: "Mild Steel{TAB}"}
+  - keys: {window: edit, id: gradeBox, text: "A36{TAB}"}
+  - keys: {window: edit, id: thicknessBox, text: "0.25{TAB}"}
+  - click: {window: edit, id: applyButton, wait: 2}
+  - click: {id: btnZoomToFit, wait: 1}
+  - click: {control: Simulate Cutting, wait: 3}
+  - wait_window: {title: ^Cut Simulator$, as: sim}
+  # Part >> forty times: drags and the keyboard shortcuts don't reach a hidden window.
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - click: {window: sim, at: [344, 171], wait: 0.3}
+  - wait: 2
+  - keys: {window: sim, control: Heat, type: ComboBox, text: "P"}
+  - wait: 3
+  - capture: simulate-heat-peak
+  - keys: {window: sim, control: Heat, type: ComboBox, text: "N"}
+  - wait: 3
+  - capture: simulate-heat-now

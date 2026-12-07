@@ -58,12 +58,12 @@ lead-ins and the cutting order. It opens the **Cutting Inspection** panel in
    rapids cross parts.
 2. The panel's mode. Switch to **Plan Cutting** to [plan the cutting](cutting-planner.md)
    from here.
-3. **Recheck all plates** runs the check again after you change something. **Close**
-   (or ++esc++) closes the panel.
+3. **Recheck all plates** runs the check again after you change something. **Close**,
+   at the bottom right (or ++esc++), closes the panel.
 4. Every warning, by **Plate**, **Part** (its number in the cutting order) and, for a
    problem between two parts, the part it's **With**. Click a warning to show it.
 5. The plate view moves to that plate and zooms to the problem. The parts involved keep
-   their colors and the rest turn grey. The line above the list says what the marks
+   their colors and the rest turn gray. The line above the list says what the marks
    mean: here, orange dashes show the rapid, and crosshairs mark where it crosses a cut
    contour.
 
@@ -100,7 +100,7 @@ before it asks where to save the program.
 3. **Continue Posting** writes the program. **Cancel** (the default, and ++esc++) goes
    back without writing anything.
 
-When there are findings, the button reads **Post Anyway** and stays greyed out until you
+When there are findings, the button reads **Post Anyway** and stays grayed out until you
 tick the box saying you understand the risks. The box applies to this one post only; the
 next post starts unticked.
 

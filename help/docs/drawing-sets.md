@@ -20,7 +20,9 @@ Choose **File > Drawing Sets...**. The window opens on the **Sets** tab.
 2. **Set list.** Each set with its customer, how many drawings it has, its revision
    and who saved it last.
 3. **Preview and notes.** The selected set's drawings drawn to one scale, each with
-   its quantity per set.
+   its quantity per set. When every name starts the same way, the labels leave that
+   start off and the line above the drawings says so, for example
+   *Names start with "Cart".*
 4. **New Set...** and **Edit...** open the set editor. **Add to Release** adds the
    selected sets to the release panel (Ctrl- or Shift-click to select several).
    **More** holds **Archive**, **Restore**, **History...**, **Releases...** and

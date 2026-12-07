@@ -36,10 +36,13 @@ It shows the plan beside the plate first. Nothing on the plate changes until you
    the skeleton into strips, and plans them with the parts. **Strips…** sets the strip
    size, shown beside it; see [Scrap cut-offs](#scrap-cut-offs).
 7. **Apply**, at the bottom right, puts the plan on the plates. **Close** (or ++esc++)
-   closes the panel and leaves the plates as they were. **Replan**, at the top, plans
-   again.
+   closes the panel and leaves the plates as they were. **Replan**, near the top beside
+   the plates list, plans again.
 8. A line for the plate: its part count, whether the part order changed, and the
    total length of rapid moves. With several plates, its arrows move between them.
+   When some rapids have to raise the head over parts already cut, it says how many;
+   they're listed under **Issues**, and the plan is still ready. The post raises the
+   head for each one.
 9. **Issues** lists every problem by plate and part; **Parts** lists every part and
    whether it passed. Click an issue to show it on the plate.
 
@@ -63,11 +66,11 @@ you're looking at: **Apply** applies every plate at once, or none.
 **Leads & Tabs…** opens the **Cutting Parameters** dialog. Its settings belong to
 the nest's [machine](machines.md#machine-lead-ins), material and thickness, so each
 thickness keeps its own: 1/4" plate can be tabbed while 1/2" isn't. The line above the
-fields says what you're editing, for example **Saved for Fiber 1 · Mild Steel A36 0.25
+fields says what you're editing, for example **Saved for CL-980 · Mild Steel A36 0.25
 in**. When the machine has no entry for the nest's material and thickness, or the nest
 has no machine, material or thickness, it says **This PC's settings:** and why, and the
 settings you used last on this PC are used instead. The leads are on the left; **Tabs**,
-**Cutouts**, **Marks** and **Pierce** are beside them.
+**Cutouts**, **Marks**, **Pierce** and **Heat** are beside them.
 
 ![Cutting Parameters dialog](images/cutting-settings.png)
 
@@ -95,11 +98,21 @@ settings you used last on this PC are used instead. The leads are on the left; *
       is in the range **Narrow side from** … **to**. The narrow side is measured on each
       part's smallest box at any angle, so turning a part doesn't change it. Leave the
       second number at 0 to tab nothing by size.
-5. **Pierce.** **Clearance from contour** is how far each pierce stays from the contour
+5. **Cutouts.** **Slice slugs the support grid can't hold level** cuts slugs that could
+   tip into pieces first; see [Slice slugs that would tip](#slug-slices).
+6. **Marks.** **Etch part label** etches each part's number, and its bend groups if you
+   choose, before its cuts; see [Etch part labels](#part-labels).
+7. **Pierce.** **Clearance from contour** is how far each pierce stays from the contour
    it leads into. **Pierce zone diameter** is the size of the hole a pierce blows
    through the plate; when it's above 0, every pierce keeps half of it clear of all
    parts (0 = off).
-6. Click **OK**. The plan starts again with the new settings.
+8. **Heat.** **Don't start above (°C rise)** keeps the planner from starting a part
+   where the cutting so far has left the sheet hotter than that. It goes to a cooler
+   part first, raising the head when the way there crosses parts already cut. 0 (the
+   default) turns it off. The temperatures are the same estimates the
+   [heat map](sequencing.md#simulate-heat) shows, in °F when **Tools > Options** is set
+   to °F.
+9. Click **OK**. The plan starts again with the new settings.
 
 Curved leads (**Arc**, **Line + Arc** and **Clean Hole** lead-ins, and the **Arc**
 lead-out) meet the contour smoothly, curving the same way the cut goes, so the head

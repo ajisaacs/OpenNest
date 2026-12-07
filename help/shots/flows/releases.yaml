@@ -1,0 +1,59 @@
+description: >
+  Release pictures (releases.md): two releases made in one session, so the first one's
+  drafts are still open in tabs during the second. Database mode against a freshly seeded
+  server (README.md, Database-mode screens): it makes nests, so run it once per reset,
+  after the library and sets flows.
+steps:
+  - launch: database
+  # A fresh settings copy offers to upload this PC's settings to the server: keep them local.
+  - wait_window: {title: ^Shared Settings$, as: shared}
+  - click: {window: shared, button: 'No'}
+
+  - click: {menu: [File, Drawing Sets...]}
+  - wait_window: {title: ^Drawing Library, as: sets}
+  - wait: 2
+  - move_window: {window: sets, x: 20, y: 20, width: 1700, height: 900}
+  - wait: 1
+  # The set grid is owner-drawn, so its rows are window positions (25 px apart from 142):
+  # Shop cart, Dock cleat backing, Pasture gate hardware, Hay feeder panel, Tongue jack
+  # mount, Utility trailer fender kit.
+  - click: {window: sets, at: [80, 267], double: true, wait: 2}
+  - click: {window: sets, at: [80, 267], double: true, wait: 3}
+  - capture: {name: release-new-nests, window: sets}
+  # The Sets tab's Add to Release shares the release button's id: pick it by its text.
+  - click: {window: sets, control: Make Nests (2), type: Button}
+  # The main window comes forward and Auto Nest runs on each new draft.
+  - wait: 90
+  # Back in the library window, start the second release while both drafts stay open.
+  - click: {menu: [File, Drawing Sets...]}
+  - wait_window: {title: ^Drawing Library, as: sets}
+  - wait: 2
+  - click: {window: sets, at: [80, 242], double: true, wait: 2}
+  - click: {window: sets, at: [80, 167], double: true, wait: 2}
+  - click: {window: sets, at: [80, 167], double: true, wait: 2}
+  - select_tab: {window: sets, tab: Library}
+  - wait: 2
+  # Library rows are 22 px apart from 167: Test Square 1 in is the first.
+  - click: {window: sets, at: [75, 167], double: true, wait: 3}
+  - capture: {name: release-draft-open, window: sets}
+
+  # Close the draft tabs, then come back: the panel checks again and merges.
+  # The library window covers the main window's menus (clicks are screen positions):
+  # move it aside, close every nest tab (the drafts are saved), and bring it back.
+  - move_window: {window: sets, x: 1300, y: 20, width: 1700, height: 900}
+  - click: {menu: [Window, Close All], wait: 2}
+  - click: {menu: [File, Drawing Sets...]}
+  - wait_window: {title: ^Drawing Library, as: sets}
+  - move_window: {window: sets, x: 20, y: 20, width: 1700, height: 900}
+  - wait: 3
+  - set_text: {window: sets, id: notesBox, index: 1, text: Week 44 trailer and dock orders}
+  - wait: 1
+  - capture: {name: release-panel, window: sets}
+  - click: {window: sets, control: Make Nests (3), type: Button}
+  - wait: 150
+
+  - click: {menu: [File, Releases...]}
+  - wait_window: {title: ^Drawing Library, as: sets}
+  - move_window: {window: sets, x: 20, y: 20, width: 1700, height: 900}
+  - wait: 3
+  - capture: {name: releases-tab, window: sets}

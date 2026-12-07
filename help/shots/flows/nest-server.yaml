@@ -1,0 +1,31 @@
+description: >
+  Nest server pictures (nest-server.md): the File menu and Storage Mode dialog in File
+  mode, then File > Open in Database mode. The Open window needs the seed server after
+  the releases flow and tools/seed/copy_nests.py (README.md, Database-mode screens).
+steps:
+  - launch: file
+  - menu: {path: [File, Storage Mode...]}
+  - capture: {name: server-file-menu, margin: [0, 0, 0, 300]}
+  - keys: "{ESC}{ESC}"
+  - click: {menu: [File, Storage Mode...]}
+  - wait_window: {title: ^Storage Mode$, as: mode}
+  # The Database option (its label has a dash the selectors can't match).
+  - click: {window: mode, at: [22, 120]}
+  # A made-up shop address, as on the page; the dialog isn't OK'd, so nothing connects.
+  - set_text: {window: mode, id: serverUrlBox, text: 'http://192.168.1.20:8090'}
+  - set_text: {window: mode, id: serverNameBox, text: Shop nest server}
+  - click: {window: mode, id: serverUrlBox}
+  - capture: {name: storage-mode, window: mode}
+
+  - launch: database
+  # A fresh settings copy offers to upload this PC's settings to the server: keep them local.
+  - wait_window: {title: ^Shared Settings$, as: shared}
+  - click: {window: shared, button: 'No'}
+  - click: {menu: [File, Open]}
+  - wait_window: {title: ^Open Nest, as: browser}
+  - wait: 2
+  - move_window: {window: browser, x: 20, y: 20, width: 1600, height: 900}
+  - wait: 1
+  # The grid is owner-drawn, so its rows are window positions: the fourth nest.
+  - click: {window: browser, at: [100, 202], wait: 2}
+  - capture: {name: nest-browser, window: browser}

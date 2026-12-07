@@ -1,0 +1,44 @@
+description: >
+  Auto Nest pictures (auto-nest.md): Drawing Properties with Allow common line, the
+  dialog's Parts and Plates tabs with their lists open, Stock Options, and the review of
+  a one-layout result. Starts from help/samples/auto-nest.nest: the four sample drawings,
+  none nested yet.
+steps:
+  - launch: {nest: help/samples/auto-nest.nest}
+  - wait: 2
+  # The drawing list is owner-drawn: Mounting Plate is the third row.
+  - click: {at: [150, 355], double: true, wait: 1.5}
+  - wait_window: {title: ^Drawing Properties, as: props}
+  - wait: 1
+  - click: {window: props, id: allowCommonLineBox, wait: 0.5}
+  - capture: {name: drawing-properties-common-line, window: props}
+  - click: {window: props, button: OK}
+
+  - click: {control: Auto Nest}
+  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait: 1
+  # Wide enough for every column of the Parts grid and the engine list's descriptions.
+  - move_window: {window: auto, x: 380, y: 150, width: 720, height: 596}
+  - wait: 1
+  - capture: {name: auto-nest-parts, window: auto}
+
+  - select_tab: {window: auto, tab: Plates}
+  - wait: 1
+  - keys: {window: auto, id: engineComboBox, text: '%{DOWN}'}
+  - wait: 1
+  - capture: {name: auto-nest-engines, window: auto}
+  - keys: {window: auto, id: engineComboBox, text: '%{UP}'}
+  - keys: {window: auto, id: commonLineComboBox, text: '%{DOWN}'}
+  - wait: 1
+  - capture: {name: auto-nest-common-lines, window: auto}
+  - keys: {window: auto, id: commonLineComboBox, text: '%{UP}'}
+  - click: {window: auto, id: optimizePlateSizeBox, wait: 1}
+  - capture: {name: auto-nest-stock, window: auto}
+
+  # Rectangles on the nest's own plate size finds one layout, so the review opens.
+  - click: {window: auto, id: optimizePlateSizeBox, wait: 0.5}
+  - keys: {window: auto, id: engineComboBox, text: '{DOWN}'}
+  - click: {window: auto, button: Accept}
+  - wait_window: {title: ^Review Auto Nest, timeout: 240}
+  - wait: 1
+  - capture: {name: auto-nest-review, window: ^Review Auto Nest}

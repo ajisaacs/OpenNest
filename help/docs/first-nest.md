@@ -10,20 +10,22 @@ numbered steps under it.
 
 1. **Menu bar.** Every command lives here. **Help** opens this guide.
 2. **Toolbar.** Shortcuts for common jobs:
-    - New, open and save
+    - **New**, **Open**, **Save** and **Save As**
     - The nesting **Engine**, **Auto Nest** and **Remnants**
-    - **Sheet Cut-Off**, **Plan Cutting**, **Simulate Cutting** and **Sequence by Path**
+    - **Sheet Cut-Off**, **Trim/Extend Cut-Off**, **Plan Cutting**, **Simulate Cutting**
+      and **Sequence by Path**
     - **Post**
 3. **Drawings and Plates tabs.** **Drawings** lists the parts in this nest and how many
    are nested; a number in brackets first, such as **[12]**, is how many are on the plate
    you're looking at. **Plates** lists the sheets. **Progress**, under both tabs, tracks
    the job: how much is nested, planned and posted. A red step needs redoing: a plate
    changed after it was planned or posted. Hover a step for the details.
-4. **Plate view.** The current sheet, drawn to scale. Scroll to zoom. Use the arrows
-   above it to move between plates.
+4. **Plate view.** The current sheet, drawn to scale, with rulers along the left and
+   bottom edges. Scroll to zoom. Use the arrows above it to move between plates.
 5. **Status bar.** The cursor position, the nest's machine and material, the
-   plate's utilization (how much of the sheet is used by parts) and the
-   [layout check](validate.md#overlap-check).
+   plate's utilization (how much of the sheet is used by parts), the
+   [layout check](validate.md#overlap-check) and **Plan**, whether the plate has a
+   [cutting plan](#plan-cutting): **none**, **ready**, **unverified** or **out of date**.
 
 OpenNest opens a new, empty nest when it starts. Its name is in the
 title bar. To start another, use **File > New** (++ctrl+n++).
@@ -53,7 +55,7 @@ Some things can't be undone:
 - Zoom, pan, the view options and what is selected.
 - The nest's name, status and who made it.
 
-Undo and Redo are greyed out while Auto Nest, a fill or the **Plan Cutting** panel is
+Undo and Redo are grayed out while Auto Nest, a fill or the **Plan Cutting** panel is
 open. Wait for the job to finish or close the panel first. In a text or number box,
 ++ctrl+z++ undoes your typing in that box.
 
@@ -109,28 +111,24 @@ The [CAD Converter](cad-converter.md) page covers the rest of this window.
 3. **Common Lines.** Leave it **Off** for this tutorial. See
    [Common lines](auto-nest.md#common-lines) for parts that share an edge.
 
-![Nesting Progress window](images/first-nest-progress.png)
+While it runs, the **Nesting Progress** window lists the best layouts found so far under
+**TOP LAYOUTS**. **Stop** throws the run away and leaves your nest as it was. When the
+search ends, the window is titled **Nesting Finished**:
 
-1. The stages Auto Nest works through.
-2. **Best plan so far** fills in as soon as the engine has a complete plan.
-3. **Stop** cancels the run. Nothing in your nest changes.
+![Nesting Finished window with two layouts to pick from](images/first-nest-progress.png)
 
-As the engine finds layouts, the window lists the best ones under **TOP LAYOUTS**. Click one and **Use This
-Layout** to use it; it goes onto the nest without the review below. When the search ends
-the bottom line turns green; pick a layout there, or **Discard**. See
-[Pick a layout](auto-nest.md#pick-layout).
+1. **Best** is the engine's pick, already selected. Each layout shows its sheets, part
+   count and how much of the sheet is used. The blue arrow marks the free strip left on
+   the last sheet.
+2. Another layout the engine found. Click it to pick it instead.
+3. The bottom line turns green when the search is finished.
+4. Click **Use This Layout** to put the picked layout on the nest. **Discard** throws
+   all of them away.
 
-### Keep or discard the result
-
-If there's only one layout to pick from, Auto Nest asks you to keep it:
-
-![Review window with one sheet holding all 72 parts](images/first-nest-review.png)
-
-1. Every sheet the engine proposes, with its size, part count and utilization.
-2. Totals for the whole run. If any parts didn't fit, they're listed here with the
-   reason.
-3. Click **Keep** (++enter++) to add the sheets to the nest, or **Discard**
-   (++esc++) to throw the result away.
+You can also pick a layout and click **Use This Layout** while the search is still
+running; that stops the search. See [Pick a layout](auto-nest.md#pick-layout). When a
+run finds only one layout, Auto Nest shows a [review](auto-nest.md#review) instead, where
+you **Keep** or **Discard** it.
 
 For priorities, rotation limits, engines and sheet costs, see [Auto Nest](auto-nest.md).
 
@@ -150,16 +148,17 @@ cut.
 
 ![Cutting Inspection panel with a plan ready to apply](images/first-nest-plan-cutting.png)
 
-1. Click **Plan Cutting** on the toolbar (or **Plate > Plan Cutting**).
-2. The panel on the right reports whether the plan is ready.
+1. Click **Plan Cutting** on the toolbar (or **Plate > Plan Cutting**). Planning starts
+   at once.
+2. The panel on the right reports whether the plan is ready: **Ready to apply.**
 3. **Leads & Tabs…** sets the lead-ins and lead-outs for outside edges and holes
    (round holes included). They start from the nest's
    [machine](machines.md#machine-lead-ins) when it has settings for the material and
    thickness. Check them before you apply the plan.
-4. Click **Apply** to put the plan on the plate. After you change settings, click
-   **Replan** to plan again.
+4. Click **Apply** to put the plan on the plate. The status bar then shows
+   **Plan: ready**. After you change settings, click **Replan** to plan again.
 5. **Issues** lists anything the plan couldn't solve, such as a part with no safe
-   place to start a cut. On a tightly packed sheet like this one, it can also list
+   place to start a cut. This plan has none. On a tightly packed sheet it can also list
    rapids that raise the head over parts already cut, because no order keeps the head
    down for them. The plan is still ready: the post raises the head for each one, and a
    post with no head-raise code set up refuses the nest.

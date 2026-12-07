@@ -1,0 +1,20 @@
+description: >
+  Machines (machines.md): the Nest > Machine list, Tools > Nest Defaults and the Support
+  Bed dialog, on the tutorial nest.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest}
+  - wait: 2
+  - menu: {path: [Nest, Machine, 0]}
+  - capture: nest-machine-menu
+  - keys: {text: "{ESC}{ESC}{ESC}"}
+
+  - click: {menu: [Tools, Nest Defaults...]}
+  - wait_window: {title: ^Nest Defaults, as: defaults}
+  - wait: 1
+  - capture: {name: nest-defaults, window: defaults}
+  - close_window: defaults
+
+  - click: {menu: [Nest, Support Bed...]}
+  - wait_window: {title: ^Support Bed, as: bed}
+  - wait: 1
+  - capture: {name: support-grid, window: bed}
