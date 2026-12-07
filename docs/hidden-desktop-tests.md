@@ -18,6 +18,18 @@ separate Win32 desktop instead, so nothing appears and focus stays put.
 Output streams back as usual and the exit code is that of `dotnet test`, or 124
 after a timeout. It needs no feature, setting or administrator rights.
 
+`scripts/Run-Hidden.ps1` does the same for any command, such as the help screenshot
+runner (`help/tools/run_flows.py`, which calls it itself). Options go before the command:
+
+```powershell
+.\scripts\Run-Hidden.ps1 -HiddenTimeoutMinutes 10 -HiddenEnv NAME=value python my_script.py --arg
+```
+
+Everything the command starts shares that desktop, so a script that drives a window must
+start the app itself; `FindWindow`/`EnumWindows` only see their own desktop. Screen
+pixels are black there and `SendInput` does nothing, so drivers capture with
+`PrintWindow` and post window messages instead (`help/tools/hidden.py`).
+
 ## How it behaves
 
 - The desktop is created in the current window station, so forms get real

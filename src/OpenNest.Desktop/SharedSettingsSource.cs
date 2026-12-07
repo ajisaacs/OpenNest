@@ -69,11 +69,7 @@ public sealed class SharedSettingsSource
     {
         var key = (serverUrl ?? "").Trim().TrimEnd('/').ToLowerInvariant();
         var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..16];
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OpenNest",
-            "SharedSettings",
-            name + ".json");
+        return AppDataDirectory.Combine("SharedSettings", name + ".json");
     }
 
     /// <summary>

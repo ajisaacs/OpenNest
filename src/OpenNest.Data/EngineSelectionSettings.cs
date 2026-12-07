@@ -20,9 +20,7 @@ public sealed class EngineSelectionSettings
     public string EngineName { get; set; } = DefaultEngineName;
 
     /// <summary>%APPDATA%\OpenNest\engine-selection.json.</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OpenNest", "engine-selection.json");
+    public static string DefaultPath => AppDataDirectory.Combine("engine-selection.json");
 
     /// <summary>Missing, unreadable or corrupt settings safely use Default without writing.</summary>
     public static EngineSelectionSettings Load(string path)

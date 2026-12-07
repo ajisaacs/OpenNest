@@ -68,12 +68,7 @@ public sealed class NestDefaults
     public static NestDefaults Fallback => new();
 
     /// <summary>%APPDATA%\OpenNest\defaults.json.</summary>
-    public static string DefaultPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OpenNest",
-            "defaults.json"
-        );
+    public static string DefaultPath => AppDataDirectory.Combine("defaults.json");
 
     /// <summary>
     /// Loads defaults from <paramref name="path"/>, falling back field by

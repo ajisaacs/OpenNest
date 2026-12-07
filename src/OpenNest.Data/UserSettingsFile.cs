@@ -14,9 +14,7 @@ public static class UserSettingsFile
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>%APPDATA%\OpenNest\user-settings.json (~/.config/OpenNest on Linux).</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OpenNest", "user-settings.json");
+    public static string DefaultPath => AppDataDirectory.Combine("user-settings.json");
 
     /// <summary>
     /// The stored values. A missing, unreadable or corrupt file reads as empty, and an entry

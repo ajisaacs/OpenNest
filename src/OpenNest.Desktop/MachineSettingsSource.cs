@@ -63,10 +63,7 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>%APPDATA%\OpenNest\Machines.</summary>
-    public static string DefaultMachinesDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OpenNest",
-        "Machines");
+    public static string DefaultMachinesDirectory => AppDataDirectory.Combine("Machines");
 
     /// <summary>Where shared copies come from.</summary>
     public SharedSettingsSource Shared { get; }

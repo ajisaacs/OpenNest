@@ -81,9 +81,7 @@ public sealed class NestStorageSettings
     }
 
     /// <summary>%APPDATA%\OpenNest\storage.json.</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OpenNest", "storage.json");
+    public static string DefaultPath => AppDataDirectory.Combine("storage.json");
 
     public static NestStorageSettings Load(string path)
     {

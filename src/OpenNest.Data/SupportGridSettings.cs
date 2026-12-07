@@ -45,12 +45,7 @@ public sealed class SupportGridSettings
     public double StabilityMargin { get; set; } = 0.25;
 
     /// <summary>%APPDATA%\OpenNest\support-grid.json.</summary>
-    public static string DefaultPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OpenNest",
-            "support-grid.json"
-        );
+    public static string DefaultPath => AppDataDirectory.Combine("support-grid.json");
 
     /// <summary>
     /// Settings holding <paramref name="bed"/> in <paramref name="units"/>; the other layout's

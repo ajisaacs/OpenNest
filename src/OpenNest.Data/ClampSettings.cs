@@ -120,12 +120,7 @@ public sealed class ClampSettings
     public static ClampSettings Fallback => new();
 
     /// <summary>%APPDATA%\OpenNest\clamps.json.</summary>
-    public static string DefaultPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OpenNest",
-            "clamps.json"
-        );
+    public static string DefaultPath => AppDataDirectory.Combine("clamps.json");
 
     /// <summary>
     /// Captures a nest's rail (or the default clamp size and no centers when it has none)

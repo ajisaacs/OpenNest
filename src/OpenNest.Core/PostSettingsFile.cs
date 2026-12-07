@@ -14,8 +14,7 @@ namespace OpenNest
         /// <summary>Replaces <see cref="Directory"/>, so test runs never read or write the user's settings.</summary>
         public static string DirectoryOverride { get; set; }
 
-        public static string Directory => DirectoryOverride ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenNest", "Posts");
+        public static string Directory => DirectoryOverride ?? AppDataDirectory.Combine("Posts");
 
         public static string PathFor(Assembly post) =>
             Path.Combine(Directory, Path.GetFileNameWithoutExtension(post.Location) + ".json");

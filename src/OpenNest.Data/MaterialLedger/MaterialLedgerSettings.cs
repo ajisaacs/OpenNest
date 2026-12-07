@@ -26,9 +26,7 @@ public sealed class MaterialLedgerSettings
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl);
 
     /// <summary>%APPDATA%\OpenNest\material-ledger.json.</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OpenNest", "material-ledger.json");
+    public static string DefaultPath => AppDataDirectory.Combine("material-ledger.json");
 
     /// <summary>
     /// Reads the settings, unprotecting the stored key with <paramref name="unprotect"/>. A key
