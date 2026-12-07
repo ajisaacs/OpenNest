@@ -168,6 +168,19 @@ namespace OpenNest
         public CNC.CuttingPlanning.CuttingPlanStamp CuttingPlan { get; set; }
 
         /// <summary>
+        /// The layout fingerprint (<see cref="CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf"/>)
+        /// this plate had when the desktop last posted it; null when it was never posted. The plate
+        /// counts as posted only while its layout still matches. Saved with the nest; a layout copy
+        /// is not posted.
+        /// </summary>
+        public string PostedLayout { get; set; }
+
+        /// <summary>True when the plate was posted and its layout has not changed since.</summary>
+        public bool IsPosted =>
+            PostedLayout is { } posted
+            && string.Equals(posted, CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(this), StringComparison.Ordinal);
+
+        /// <summary>
         /// Material grain direction in radians. 0 = horizontal.
         /// </summary>
         public double GrainAngle { get; set; }

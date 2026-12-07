@@ -507,6 +507,7 @@ namespace OpenNest.IO
                         CutCommonLinesTwice = plate.CutCommonLinesTwice,
                         CuttingPlan = plate.CuttingPlan is not { } plan ? null
                             : new CuttingPlanDto { Fingerprint = plan.Fingerprint, Verified = plan.Verified },
+                        PostedLayout = string.IsNullOrWhiteSpace(plate.PostedLayout) ? null : plate.PostedLayout,
                         CutOffSettings = cutoffs.Count == 0 || plate.CutOffSettings is not { } settings ? null
                             : new CutOffSettingsDto
                             {

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using OpenNest.Data;
 using OpenNest.IO;
 
@@ -197,6 +198,7 @@ namespace OpenNest.Undo
             restored.Status = live.Status;
             restored.MadeBy = live.MadeBy;
             restored.DateCreated = live.DateCreated;
+            CarryPostedLayouts(live, restored);
 
             IsRestoring = true;
             try
@@ -251,6 +253,31 @@ namespace OpenNest.Undo
             History.Commit(label, new NestUndoState(NestSnapshot.Capture(document.Nest)), coalesceKey);
             recordedFingerprint = NestFingerprint.Compute(document.Nest);
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Posting is not undoable, so a restore keeps what the live nest knows about it: each
+        /// restored plate takes the stamp of the live plate in its place (a stamp counts only while
+        /// its layout matches, so a different layout reads as changed since posting), and a plate
+        /// whose layout the live nest posted elsewhere, after a plate move, counts as posted.
+        /// </summary>
+        internal static void CarryPostedLayouts(Nest live, Nest restored)
+        {
+            var posted = live.Plates
+                .Where(plate => plate.IsPosted)
+                .Select(plate => plate.PostedLayout)
+                .ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < restored.Plates.Count; i++)
+            {
+                var plate = restored.Plates[i];
+                if (i < live.Plates.Count && live.Plates[i].PostedLayout is { } stamp)
+                    plate.PostedLayout = stamp;
+                if (plate.IsPosted || posted.Count == 0)
+                    continue;
+                var layout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
+                if (posted.Contains(layout))
+                    plate.PostedLayout = layout;
+            }
         }
     }
 }

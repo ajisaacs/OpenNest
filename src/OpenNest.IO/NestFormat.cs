@@ -754,6 +754,13 @@ namespace OpenNest.IO
             public CuttingPlanDto CuttingPlan { get; init; }
 
             /// <summary>
+            /// The layout fingerprint the plate had when it was last posted (<c>Plate.PostedLayout</c>).
+            /// Omitted when it was never posted; older files load as not posted.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string PostedLayout { get; init; }
+
+            /// <summary>
             /// The settings the plate's cut-offs were generated with (<c>Plate.CutOffSettings</c>).
             /// Omitted when unknown; older files regenerate with the reader's defaults.
             /// </summary>

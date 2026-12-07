@@ -24,11 +24,20 @@ namespace OpenNest.Forms.Commands
             this.postProcessor = postProcessor;
         }
 
-        public void Run()
+        /// <summary>Posts the nest; true when the program files were written.</summary>
+        public bool Run()
+        {
+            if (!Write())
+                return false;
+            Desktop.NestWorkflow.MarkPosted(nest);
+            return true;
+        }
+
+        private bool Write()
         {
             // Every workstation posts with the same shared settings, re-read for each post.
             if (!SharedSettings.LoadPostSettings(owner, postProcessor))
-                return;
+                return false;
 
             if (postProcessor is IPostProcessorNestAware nestAware)
                 nestAware.PrepareForNest(nest);
@@ -37,7 +46,7 @@ namespace OpenNest.Forms.Commands
             {
                 using var configForm = new PostProcessorConfigForm(configurable);
                 if (configForm.ShowDialog(owner) != DialogResult.OK)
-                    return;
+                    return false;
             }
 
             // A common line cut once needs a post that writes it; none falls back to cutting it twice.
@@ -48,14 +57,14 @@ namespace OpenNest.Forms.Commands
             catch (InvalidOperationException ex)
             {
                 MessageBox.Show(owner, ex.Message, postProcessor.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
 
             // Verification runs fresh on every attempt; its consent never outlives this call.
             using (var verification = new PostVerificationForm(nest, postProcessor))
             {
                 if (verification.ShowDialog(owner) != DialogResult.OK)
-                    return;
+                    return false;
             }
 
             using var dialog = new SaveFileDialog();
@@ -63,14 +72,11 @@ namespace OpenNest.Forms.Commands
             dialog.FileName = nest.Name;
 
             if (dialog.ShowDialog(owner) != DialogResult.OK)
-                return;
+                return false;
 
             var path = dialog.FileName;
             if (postProcessor is IMultiFilePostProcessor multiFile)
-            {
-                PostMultiFile(multiFile, path);
-                return;
-            }
+                return PostMultiFile(multiFile, path);
 
             try
             {
@@ -80,14 +86,16 @@ namespace OpenNest.Forms.Commands
                 when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
             {
                 MessageBox.Show(owner, ex.Message, postProcessor.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
+            return true;
         }
 
-        private void PostMultiFile(IMultiFilePostProcessor multiFile, string path)
+        private bool PostMultiFile(IMultiFilePostProcessor multiFile, string path)
         {
             var files = multiFile.GetOutputFiles(nest, path);
             if (!ConfirmOverwrite(files, path))
-                return;
+                return false;
 
             try
             {
@@ -103,7 +111,7 @@ namespace OpenNest.Forms.Commands
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning
                 );
-                return;
+                return false;
             }
 
             if (files.Count > 1)
@@ -116,6 +124,7 @@ namespace OpenNest.Forms.Commands
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
                 );
+            return true;
         }
 
         /// <summary>

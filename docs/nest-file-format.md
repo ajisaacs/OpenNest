@@ -155,6 +155,16 @@ out of date. Older files and versions without it load the plate as not planned. 
 fingerprint text is versioned (`v1;`); changing what it covers makes older stamps read as
 out of date, never as current.
 
+## Plate post stamp
+
+A plate's optional `postedLayout` (`Plate.PostedLayout`) is the layout fingerprint
+(`CuttingPlanStamp.FingerprintOf`) the plate had when the desktop last posted the nest. The
+desktop's Progress list counts the plate as posted only while its layout still matches, so a
+change after posting reads as "post again". It is omitted when the plate was never posted;
+older files load as not posted. Posting is not an undoable edit: Undo and Redo keep the live
+stamps (`NestUndoRecorder.CarryPostedLayouts`), and setting it does not mark the nest unsaved,
+so the stamp is kept by the next save.
+
 ## Plate cutting parameters
 
 Each plate's optional `cuttingParameters` stores the settings last applied to it.

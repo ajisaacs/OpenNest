@@ -19,6 +19,11 @@ public class PlateReorderTests
     [Fact]
     public void DropSlotFollowsTheRowHalvesAndStopsBeforeTheSentinel() => UndoTestEnv.Run(env =>
     {
+        // Every row, the sentinel's included, must fit the test window's short list, which
+        // takes its height only while the Plates tab is showing.
+        env.Editor.ProgressPanel.Visible = false;
+        var tabs = (TabControl)Assert.Single(env.Editor.Controls.Find("tabControl1", true));
+        tabs.SelectedIndex = 1;
         var list = (PlateListBox)Assert.Single(env.Editor.Controls.Find("platesListView", true));
         var movable = env.Editor.PlateManager.MovableCount;
         Assert.Equal(env.Nest.Plates.Count - 1, movable);

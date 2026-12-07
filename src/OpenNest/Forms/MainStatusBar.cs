@@ -13,8 +13,8 @@ namespace OpenNest.Forms
     /// <summary>
     /// The main window's status labels for the active nest document: status text, cursor
     /// location, selection bounds, nest machine and material, MaterialLedger holds of a server nest,
-    /// plate utilization, the automatic layout check and the plate's cutting-plan status. Plate number, size and
-    /// quantity live in the plate view header instead. The location
+    /// plate utilization and the automatic layout check. Plate number, size and quantity live in
+    /// the plate view header, and the cutting-plan status in the window's Progress list and Plates tab. The location
     /// follows the mouse (the default, throttled), or only left clicks while click mode is on;
     /// the mode persists as a user setting.
     /// </summary>
@@ -34,7 +34,6 @@ namespace OpenNest.Forms
         private readonly ToolStripStatusLabel plateUtil;
         private readonly ToolStripStatusLabel ledger;
         private readonly ToolStripStatusLabel layout;
-        private readonly ToolStripStatusLabel plan;
         private readonly Timer locationSettleTimer;
 
         private EditNestForm form;
@@ -44,9 +43,8 @@ namespace OpenNest.Forms
         public MainStatusBar(ToolStripStatusLabel status, ToolStripStatusLabel location,
             ToolStripStatusLabel selection, ToolStripStatusLabel machine, ToolStripStatusLabel material,
             ToolStripStatusLabel plateUtil, ToolStripStatusLabel ledger = null,
-            ToolStripStatusLabel layout = null, ToolStripStatusLabel plan = null)
+            ToolStripStatusLabel layout = null)
         {
-            this.plan = plan;
             this.ledger = ledger;
             this.layout = layout;
             this.status = status;
@@ -89,8 +87,6 @@ namespace OpenNest.Forms
             view.PartAdded += PlateView_PartAdded;
             view.PartRemoved += PlateView_PartRemoved;
             form.HoldStatus.Changed += HoldStatus_Changed;
-            form.History.Changed += History_Changed;
-            form.NestRestored += History_Changed;
             status.Text = view.Status;
         }
 
@@ -109,8 +105,6 @@ namespace OpenNest.Forms
             view.PartAdded -= PlateView_PartAdded;
             view.PartRemoved -= PlateView_PartRemoved;
             form.HoldStatus.Changed -= HoldStatus_Changed;
-            form.History.Changed -= History_Changed;
-            form.NestRestored -= History_Changed;
             form = null;
             UpdateLedger();
             UpdateLayout();
@@ -200,41 +194,7 @@ namespace OpenNest.Forms
             layout.ToolTipText = view.OverlapMessage;
         }
 
-        /// <summary>The cutting-plan label MainForm inserts after the layout check; hidden without a nest.</summary>
-        internal static ToolStripStatusLabel CreatePlanLabel() => new()
-        {
-            Name = "planStatusLabel",
-            BorderSides = ToolStripStatusLabelBorderSides.Left,
-            Padding = new Padding(5, 0, 5, 0),
-            Visible = false,
-        };
-
-        /// <summary>
-        /// Shows whether Plan Cutting's result still matches the current plate
-        /// (<see cref="Desktop.PlatePlanStatus"/>): red when it is out of date, so a stale plan is
-        /// not posted. Recorded edits, Undo, Redo and plate changes refresh it.
-        /// </summary>
-        public void UpdatePlan()
-        {
-            if (plan == null)
-                return;
-            var plate = form?.PlateView.Plate;
-            plan.Visible = plate != null;
-            if (plate == null)
-            {
-                plan.Text = string.Empty;
-                plan.ToolTipText = string.Empty;
-                return;
-            }
-
-            var planStatus = Desktop.PlatePlanStatus.Of(plate);
-            if (plan.Text != planStatus.Text)
-                plan.Text = planStatus.Text;
-            plan.ForeColor = PlanColor(planStatus.State);
-            plan.ToolTipText = planStatus.ToolTip;
-        }
-
-        /// <summary>The color a plan status is shown in, here and in the Plates list.</summary>
+        /// <summary>The color a plan status is shown in the Plates list.</summary>
         internal static Color PlanColor(Desktop.PlatePlanState state) => state switch
         {
             Desktop.PlatePlanState.OutOfDate => Color.DarkRed,
@@ -263,7 +223,6 @@ namespace OpenNest.Forms
                 machine.Text = string.Empty;
                 material.Text = string.Empty;
                 plateUtil.Text = string.Empty;
-                UpdatePlan();
                 return;
             }
 
@@ -272,7 +231,6 @@ namespace OpenNest.Forms
             material.Text = MainStatusText.Material(nest);
 
             plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
-            UpdatePlan();
         }
 
         /// <summary>Status text for the nest's machine (see <see cref="MainStatusText.Machine"/>).</summary>
@@ -339,8 +297,7 @@ namespace OpenNest.Forms
             }
         }
 
-        // A fill or delete raises one event per part: refresh utilization only. The plan label,
-        // whose fingerprint reads every part, waits for the recorded edit (History_Changed).
+        // A fill or delete raises one event per part: refresh utilization only.
         private void PlateView_PartAdded(object sender, ItemAddedEventArgs<Part> e) => UpdateUtilization();
 
         private void PlateView_PartRemoved(object sender, ItemRemovedEventArgs<Part> e) => UpdateUtilization();
@@ -396,9 +353,5 @@ namespace OpenNest.Forms
         private void PlateView_SelectionChanged(object sender, EventArgs e) => UpdateSelection();
 
         private void HoldStatus_Changed(object sender, EventArgs e) => UpdateLedger();
-
-        // Every recorded edit lands here (a move adds or removes no part); Undo and Redo move the
-        // history before they swap the nest in, so the restore refreshes again.
-        private void History_Changed(object sender, EventArgs e) => UpdatePlan();
     }
 }

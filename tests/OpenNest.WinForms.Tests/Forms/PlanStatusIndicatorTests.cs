@@ -11,54 +11,62 @@ using OpenNest.Shapes;
 namespace OpenNest.WinForms.Tests.Forms;
 
 /// <summary>
-/// The status bar's plan label and the Plates list tag follow Plan Cutting's stamp: ready after
-/// Apply, out of date after a recorded move, ready again after Undo.
+/// The Progress panel's plan and post steps and the Plates list tag follow Plan Cutting's stamp
+/// and the post stamp: done after Apply or a post, out of date after a recorded move, done again
+/// after Undo.
 /// </summary>
 public class PlanStatusIndicatorTests
 {
     [Fact]
-    public void StatusBarLabel_FollowsAppliedMovedAndUndone() => RunSta(() =>
+    public void ProgressPanel_PlanStep_FollowsAppliedMovedAndUndone() => RunSta(() =>
     {
         using var form = new EditNestForm(PlannedNest());
         form.PlateView.SetOverlapAutoCheck(null);
-        var plan = MainStatusBar.CreatePlanLabel();
-        using var labels = new Labels();
-        var bar = labels.Bar(plan);
-        Assert.False(plan.Available);
+        Assert.Same(form.ProgressPanel, Assert.Single(form.Controls.Find("progressPanel", true)));
 
-        bar.Bind(form);
-        Assert.True(plan.Available);
-        Assert.Equal("Plan: ready", plan.Text);
-        Assert.Equal(Color.DarkGreen, plan.ForeColor);
+        var plan = PlanStep(form);
+        Assert.True(plan.IsComplete);
+        Assert.Equal(100, plan.Percent);
 
         form.RecordChange("Move", () => form.PlateView.Plate.Parts[0].Offset(1, 0));
-        Assert.Equal("Plan: out of date", plan.Text);
-        Assert.Equal(Color.DarkRed, plan.ForeColor);
-        Assert.Contains("Run Plan Cutting again", plan.ToolTipText);
+        plan = PlanStep(form);
+        Assert.Equal(0, plan.Percent);
+        Assert.True(plan.NeedsAttention);
+        Assert.Contains("out of date: run Plan Cutting again", plan.ToolTip);
 
         form.Undo();
-        Assert.Equal("Plan: ready", plan.Text);
+        Assert.True(PlanStep(form).IsComplete);
 
         form.Redo();
-        Assert.Equal("Plan: out of date", plan.Text);
-
-        bar.Unbind();
-        bar.UpdatePlan();
-        Assert.False(plan.Available);
+        Assert.True(PlanStep(form).NeedsAttention);
     });
 
     [Fact]
-    public void StatusBarLabel_ShowsNoneForAnUnplannedPlate() => RunSta(() =>
+    public void ProgressPanel_PlanStep_IsEmptyForAnUnplannedPlate() => RunSta(() =>
     {
         using var form = new EditNestForm(Nest(plan: false));
         form.PlateView.SetOverlapAutoCheck(null);
-        var plan = MainStatusBar.CreatePlanLabel();
-        using var labels = new Labels();
 
-        labels.Bar(plan).Bind(form);
+        var plan = PlanStep(form);
+        Assert.Equal((0, 1), (plan.Done, plan.Total));
+        Assert.False(plan.NeedsAttention);
+    });
 
-        Assert.Equal("Plan: none", plan.Text);
-        Assert.Equal("Plan Cutting has not been applied to this plate.", plan.ToolTipText);
+    [Fact]
+    public void ProgressPanel_PostStep_FollowsAPostAndALaterMove() => RunSta(() =>
+    {
+        using var form = new EditNestForm(PlannedNest());
+        form.PlateView.SetOverlapAutoCheck(null);
+
+        OpenNest.Desktop.NestWorkflow.MarkPosted(form.Nest);
+        form.RefreshProgress();
+        Assert.True(Step(form, OpenNest.Desktop.NestWorkflowStepKind.Post).IsComplete);
+
+        form.RecordChange("Move", () => form.PlateView.Plate.Parts[0].Offset(1, 0));
+        Assert.True(Step(form, OpenNest.Desktop.NestWorkflowStepKind.Post).NeedsAttention);
+
+        form.Undo();
+        Assert.True(Step(form, OpenNest.Desktop.NestWorkflowStepKind.Post).IsComplete);
     });
 
     [Fact]
@@ -82,18 +90,15 @@ public class PlanStatusIndicatorTests
     {
         using var form = new EditNestForm(PlannedNest());
         form.PlateView.SetOverlapAutoCheck(null);
-        var plan = MainStatusBar.CreatePlanLabel();
-        using var labels = new Labels();
-        labels.Bar(plan).Bind(form);
         var plates = Assert.IsType<PlateListBox>(Assert.Single(form.Controls.Find("platesListView", true)));
 
         form.RemoveLeadIns_Click(form, EventArgs.Empty);
         Assert.Null(form.PlateView.Plate.CuttingPlan);
-        Assert.Equal("Plan: none", plan.Text);
+        Assert.Equal(0, PlanStep(form).Done);
         Assert.Equal("", plates.GetPlanBadge(0));
 
         form.Undo();
-        Assert.Equal("Plan: ready", plan.Text);
+        Assert.True(PlanStep(form).IsComplete);
         Assert.Equal("Planned", plates.GetPlanBadge(0));
     });
 
@@ -129,22 +134,14 @@ public class PlanStatusIndicatorTests
         PierceClearance = 0.05,
     };
 
-    /// <summary>Throwaway labels for the bar's other fields.</summary>
-    private sealed class Labels : IDisposable
+    private static OpenNest.Desktop.NestWorkflowStep PlanStep(EditNestForm form) =>
+        Step(form, OpenNest.Desktop.NestWorkflowStepKind.Plan);
+
+    /// <summary>The panel's step after its pending refresh, which a test has no message loop to run.</summary>
+    private static OpenNest.Desktop.NestWorkflowStep Step(EditNestForm form, OpenNest.Desktop.NestWorkflowStepKind kind)
     {
-        private readonly List<ToolStripStatusLabel> all = [];
-
-        public MainStatusBar Bar(ToolStripStatusLabel plan) =>
-            new(New(), New(), New(), New(), New(), New(), plan: plan);
-
-        private ToolStripStatusLabel New()
-        {
-            var label = new ToolStripStatusLabel();
-            all.Add(label);
-            return label;
-        }
-
-        public void Dispose() => all.ForEach(label => label.Dispose());
+        form.ProgressPanel.RefreshNow();
+        return form.ProgressPanel.Steps.Single(step => step.Kind == kind);
     }
 
     private static void RunSta(System.Action testBody) =>

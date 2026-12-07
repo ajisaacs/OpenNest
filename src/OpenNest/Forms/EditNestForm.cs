@@ -76,6 +76,7 @@ namespace OpenNest.Forms
         private Button btnLastPlate;
 
         private SplitContainer viewSplitContainer;
+        private NestProgressPanel progressPanel;
         private Panel sidePanel;
         private Label sidePanelTitle;
 
@@ -101,6 +102,7 @@ namespace OpenNest.Forms
             InitializeComponent();
             CreatePlateHeader();
             CreateSidePanel();
+            CreateProgressPanel();
 
             splitContainer.Panel2.Controls.Add(viewSplitContainer);
             splitContainer.Panel2.Controls.Add(plateHeaderPanel);
@@ -119,6 +121,29 @@ namespace OpenNest.Forms
             };
             InitializePlateReordering();
         }
+
+        /// <summary>The workflow checklist docked under the Drawings and Plates tabs.</summary>
+        private void CreateProgressPanel()
+        {
+            progressPanel = new NestProgressPanel { Name = "progressPanel" };
+            progressPanel.StatusStepClicked += async (_, _) =>
+            {
+                await ShowNestInfoEditorAsync();
+                (MdiParent as MainForm)?.RefreshStatusBar();
+            };
+            // Docked after the tabs, so it takes the bottom and the tabs fill the rest.
+            splitContainer.Panel1.Controls.Add(progressPanel);
+            progressPanel.Bind(() => Document?.Nest);
+        }
+
+        /// <summary>
+        /// Recomputes the Progress checklist once the current message is handled: after parts,
+        /// plates, plans, posts or the nest's status change.
+        /// </summary>
+        internal void RefreshProgress() => progressPanel?.RequestRefresh();
+
+        /// <summary>The Progress checklist, for tests.</summary>
+        internal NestProgressPanel ProgressPanel => progressPanel;
 
         private void CreatePlateHeader()
         {
@@ -562,6 +587,7 @@ namespace OpenNest.Forms
 
             updatingPlateList = false;
             tabPage1.Text = $"Plates ({PlateTabCount(Nest.Plates)})";
+            RefreshProgress();
 
             if (focused != null && focused != platesListView)
                 focused.Focus();
@@ -969,6 +995,7 @@ namespace OpenNest.Forms
                 UpdateTitle();
                 drawingListBox1.Units = Nest.Units;
                 drawingListBox1.Invalidate();
+                RefreshProgress();
                 if (statusBefore != NestStatus.HasBeenCut && Nest.Status == NestStatus.HasBeenCut)
                     _ = HoldStatus.NoteCutAsync();
                 return;

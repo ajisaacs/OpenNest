@@ -308,7 +308,8 @@ namespace OpenNest.Forms
                     "Verify Nest Before Posting"))
                 return;
 
-            new PostCommand(this, editForm.Nest, postProcessor).Run();
+            if (new PostCommand(this, editForm.Nest, postProcessor).Run())
+                editForm.RefreshProgress();
         }
 
         private void CalculateNestCutTime_Click(object sender, EventArgs e) => WithActive(f => f.CalculateNestCutTime());

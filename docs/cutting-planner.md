@@ -749,9 +749,10 @@ drop the stamp, so lead-ins placed again by hand never read as a plan.
 or no part has lead-ins), Ready, Unverified, or Out of date
 when the live layout no longer matches the stamp: parts moved, rotated, added, removed or
 re-sequenced, a lead-in removed, or the sheet, cut-offs or common lines changed. The
-WinForms status bar shows it for the current plate (`Plan: ready`, red `Plan: out of date`,
-refreshed on every recorded edit, Undo, Redo and plate change, not on each part event of a
-fill or delete), and the Plates list tags each planned plate beside its number (Planned,
+WinForms nest window's Progress list (`OpenNest.Desktop.NestWorkflow`) counts the plates with
+parts whose plan is Ready or Unverified, red while any is out of date (refreshed on every
+recorded edit, Undo, Redo and plate change, coalesced over a fill's part events), and the
+Plates list tags each planned plate beside its number (Planned,
 Unverified, Out of date) with the reason in the row's tooltip, caching each row's status
 until a cheap key of its layout changes. Posting does not consult it.
 

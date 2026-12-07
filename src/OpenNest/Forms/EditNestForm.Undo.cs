@@ -82,6 +82,7 @@ namespace OpenNest.Forms
                 // A part moved or rotated in place adds and removes nothing, so only a recorded
                 // edit tells the plate list its picture may be out of date.
                 platesListView?.Invalidate();
+                RefreshProgress();
             };
             recorder.Restored += (_, _) => NestRestored?.Invoke(this, EventArgs.Empty);
             return recorder;
