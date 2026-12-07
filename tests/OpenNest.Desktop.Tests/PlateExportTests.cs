@@ -34,16 +34,43 @@ public sealed class PlateExportTests : IDisposable
 
     [Theory]
     [InlineData(1, PlateExportFormat.Dxf)]
-    [InlineData(2, PlateExportFormat.Image)]
-    [InlineData(3, PlateExportFormat.PlacementText)]
-    [InlineData(4, PlateExportFormat.Svg)]
-    [InlineData(5, PlateExportFormat.SvgForLaser)]
-    public void FromFilterIndex_FollowsTheSaveDialogOrder(int index, PlateExportFormat expected) =>
-        Assert.Equal(expected, PlateExport.FromFilterIndex(index));
+    [InlineData(7, PlateExportFormat.Dxf)]
+    [InlineData(8, PlateExportFormat.Image)]
+    [InlineData(9, PlateExportFormat.PlacementText)]
+    [InlineData(10, PlateExportFormat.Svg)]
+    [InlineData(11, PlateExportFormat.SvgForLaser)]
+    public void FromFilterIndex_FollowsTheSaveDialogOrder(int index, PlateExportFormat expected)
+    {
+        Assert.Equal(expected, PlateExport.FromFilterIndex(index).Format);
+        var labels = PlateExport.DialogFilter.Split('|').Where((_, i) => i % 2 == 0).ToArray();
+        Assert.Equal(PlateExport.DialogChoices.Count, labels.Length);
+        Assert.Equal(PlateExport.FromFilterIndex(index).Label, labels[index - 1]);
+    }
+
+    [Fact]
+    public void DialogListsEveryDxfVersionAndStartsOnTheOneAlwaysWritten()
+    {
+        var dxf = PlateExport.DialogChoices.Where(c => c.Format == PlateExportFormat.Dxf).ToArray();
+        Assert.Equal(CadFormats.DxfVersions.Select(v => v.Version), dxf.Select(c => c.DxfVersion));
+        Assert.Equal(Dxf.DefaultExportVersion, PlateExport.FromFilterIndex(PlateExport.DefaultFilterIndex).DxfVersion);
+        Assert.Equal("DXF 2004 (*.dxf)", PlateExport.FromFilterIndex(PlateExport.DefaultFilterIndex).Label);
+    }
+
+    [Theory]
+    [InlineData(ACadSharp.ACadVersion.AC1032, "AC1032")]
+    [InlineData(ACadSharp.ACadVersion.AC1014, "AC1014")]
+    public void Dxf_IsWrittenInTheChosenVersion(ACadSharp.ACadVersion version, string header)
+    {
+        var path = Path.Combine(folder, $"{header}.dxf");
+        PlateExport.Write(CreateJob().Plates[0], Units.Inches, path, PlateExportFormat.Dxf, null, version);
+
+        Assert.Contains(header, File.ReadAllText(path));
+        Assert.NotEmpty(Dxf.GetGeometry(path));
+    }
 
     [Theory]
     [InlineData(0)]
-    [InlineData(6)]
+    [InlineData(12)]
     [InlineData(99)]
     public void FromFilterIndex_RefusesOtherIndexes(int index) =>
         Assert.Equal("filterIndex", Assert.Throws<ArgumentException>(() => PlateExport.FromFilterIndex(index)).ParamName);

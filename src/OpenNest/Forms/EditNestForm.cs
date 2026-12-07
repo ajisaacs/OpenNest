@@ -807,16 +807,18 @@ namespace OpenNest.Forms
         {
             using var dlg = new SaveFileDialog
             {
-                Filter = "DXF file (*.dxf)|*.dxf|"
-                    + "Image as displayed (*.jpg)|*.jpg|"
-                    + "Locations and rotations (*.txt)|*.txt|"
-                    + "SVG file (*.svg)|*.svg|"
-                    + "SVG for laser software, e.g. LightBurn (*.svg)|*.svg",
+                Filter = PlateExport.DialogFilter,
                 FileName = suggestedFileName,
                 AddExtension = true,
                 DefaultExt = ".",
             };
-            return dlg.ShowDialog(this) == DialogResult.OK ? (dlg.FileName, dlg.FilterIndex) : null;
+            SaveFileTypes.Restore(dlg, Settings.Default.PlateExportFileType, PlateExport.DefaultFilterIndex);
+            if (dlg.ShowDialog(this) != DialogResult.OK)
+                return null;
+
+            Settings.Default.PlateExportFileType = SaveFileTypes.Chosen(dlg);
+            Settings.Default.Save();
+            return (dlg.FileName, dlg.FilterIndex);
         }
 
         internal bool TryExportPlate(Plate plate, string destination, int filterIndex)
@@ -833,8 +835,11 @@ namespace OpenNest.Forms
             }
         }
 
-        internal virtual void WritePlateExport(Plate plate, string destination, int filterIndex) =>
-            PlateExport.Write(plate, Nest.Units, destination, PlateExport.FromFilterIndex(filterIndex), WriteViewImage);
+        internal virtual void WritePlateExport(Plate plate, string destination, int filterIndex)
+        {
+            var choice = PlateExport.FromFilterIndex(filterIndex);
+            PlateExport.Write(plate, Nest.Units, destination, choice.Format, WriteViewImage, choice.DxfVersion);
+        }
 
         // The image of the plate view as shown, as a JPEG the size of the view.
         private void WriteViewImage(string destination)

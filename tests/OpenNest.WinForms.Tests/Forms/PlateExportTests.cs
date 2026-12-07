@@ -42,7 +42,7 @@ public class PlateExportTests
             using var form = ShowJob();
             var path = files.PathFor("coordinates.txt");
             var expected = ExpectedLines(form.PlateView.Plate);
-            form.DialogResults.Enqueue((path, 3));
+            form.DialogResults.Enqueue((path, 9));
 
             Assert.True(form.Export());
 
@@ -67,7 +67,7 @@ public class PlateExportTests
         Assert.True(form.PlateView.IsHandleCreated);
         Assert.True(form.PlateView.Width > 0);
         Assert.True(form.PlateView.Height > 0);
-        form.DialogResults.Enqueue((path, 2));
+        form.DialogResults.Enqueue((path, 8));
 
         Assert.True(form.Export());
 
@@ -87,8 +87,8 @@ public class PlateExportTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
+    [InlineData(8)]
+    [InlineData(9)]
     public void MissingParentDirectoryReportsOneFailure(int filterIndex) => RunSta(() =>
     {
         using var files = new ExportFiles();
@@ -108,8 +108,8 @@ public class PlateExportTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
+    [InlineData(8)]
+    [InlineData(9)]
     public void FailureAfterPartialWriteIsNotSuccess(int filterIndex) => RunSta(() =>
     {
         using var files = new ExportFiles();
@@ -150,7 +150,7 @@ public class PlateExportTests
                 Assert.False(stream.FlushAttempted);
             }
         };
-        form.DialogResults.Enqueue((path, 3));
+        form.DialogResults.Enqueue((path, 9));
 
         Assert.False(form.Export());
 
@@ -214,7 +214,7 @@ public class PlateExportTests
         var plateChanged = 0;
         form.PlateChanged += (_, _) => plateChanged++;
         var path = files.PathFor("read-only-export.txt");
-        form.DialogResults.Enqueue((path, 3));
+        form.DialogResults.Enqueue((path, 9));
 
         Assert.True(form.Export());
 
@@ -257,14 +257,14 @@ public class PlateExportTests
         var paths = plates.Select((_, index) => files.PathFor($"plate-{index + 1}.txt")).ToArray();
         var expected = plates.Select(ExpectedLines).ToArray();
         foreach (var path in paths)
-            form.DialogResults.Enqueue((path, 3));
+            form.DialogResults.Enqueue((path, 9));
         form.PlateManager.LoadAt(1); // Export All must start at the first, not the selected plate.
 
         form.ExportAll();
 
         Assert.Equal(plates, form.WriteRequests.Select(request => request.Plate).ToArray());
         Assert.Equal(paths, form.WriteRequests.Select(request => request.Destination).ToArray());
-        Assert.All(form.WriteRequests, request => Assert.Equal(3, request.FilterIndex));
+        Assert.All(form.WriteRequests, request => Assert.Equal(9, request.FilterIndex));
         Assert.Equal(Enumerable.Range(1, plates.Length).Select(index => $"export job-P{index}"),
             form.DialogRequests);
         Assert.Empty(form.DialogResults);
@@ -286,9 +286,9 @@ public class PlateExportTests
         var first = files.PathFor("plate-1.txt");
         var second = files.PathFor("plate-2.txt");
         var third = files.PathFor("plate-3.txt");
-        form.DialogResults.Enqueue((first, 3));
+        form.DialogResults.Enqueue((first, 9));
         form.DialogResults.Enqueue(null);
-        form.DialogResults.Enqueue((third, 3));
+        form.DialogResults.Enqueue((third, 9));
 
         form.ExportAll();
 
@@ -310,8 +310,8 @@ public class PlateExportTests
         using var form = ShowJob();
         var first = files.PathFor(Path.Combine("missing", "plate-1.txt"));
         var second = files.PathFor("plate-2.txt");
-        form.DialogResults.Enqueue((first, 3));
-        form.DialogResults.Enqueue((second, 3));
+        form.DialogResults.Enqueue((first, 9));
+        form.DialogResults.Enqueue((second, 9));
 
         form.ExportAll();
 

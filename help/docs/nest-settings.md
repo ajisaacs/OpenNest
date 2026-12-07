@@ -132,11 +132,13 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   mode, or to the [nest server](nest-server.md) in Database mode.
 - **File > Save Copy as .nest File...** writes a `.nest` file in either mode, to share
   or back up. It doesn't change where **Save** goes.
-- **File > Export Plate...** saves the current plate as a **DXF file**, an **SVG file**,
+- **File > Export Plate...** saves the current plate as a **DXF file** (pick the
+  version, R14 through 2018, in the save window's file type), an **SVG file**,
   an **image** as it's shown on screen (`.jpg`), or a text file of each part's
   **locations and rotations**. **SVG for laser software, e.g. LightBurn (*.svg)** saves
   only what gets cut or marked, without the plate outline, rapids or uncut tabs, with
   each kind of line in its own color so it lands on its own layer.
+  The save window starts on the type you picked last time (DXF 2004 the first time).
   **Export All Plates...** does the same for every plate in turn.
 - **File > Nest Report...** opens a PDF report of the whole nest in a window, with
   **Save As...** to keep it as a file and **Print...**: each sheet layout, every part

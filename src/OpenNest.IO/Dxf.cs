@@ -70,30 +70,36 @@ namespace OpenNest.IO
 
         #region Export
 
-        public static void ExportProgram(Program program, string path)
+        /// <summary>
+        /// The DXF version plate and drawing exports write when no other is chosen: DXF 2004,
+        /// which older CAD and laser software reads.
+        /// </summary>
+        public const ACadVersion DefaultExportVersion = ACadVersion.AC1018;
+
+        public static void ExportProgram(Program program, string path, ACadVersion version = DefaultExportVersion)
         {
             using var stream = File.Create(path);
-            ExportProgram(program, stream);
+            ExportProgram(program, stream, version);
         }
 
-        public static void ExportProgram(Program program, Stream stream)
+        public static void ExportProgram(Program program, Stream stream, ACadVersion version = DefaultExportVersion)
         {
-            var ctx = new ExportContext();
+            var ctx = new ExportContext(version);
             ctx.AddProgram(program);
 
             using var writer = new DxfWriter(stream, ctx.Document, false);
             writer.Write();
         }
 
-        public static void ExportPlate(Plate plate, string path)
+        public static void ExportPlate(Plate plate, string path, ACadVersion version = DefaultExportVersion)
         {
             using var stream = File.Create(path);
-            ExportPlate(plate, stream);
+            ExportPlate(plate, stream, version);
         }
 
-        public static void ExportPlate(Plate plate, Stream stream)
+        public static void ExportPlate(Plate plate, Stream stream, ACadVersion version = DefaultExportVersion)
         {
-            var ctx = new ExportContext();
+            var ctx = new ExportContext(version);
             ctx.AddPlateOutline(plate);
 
             foreach (var part in plate.Parts)
@@ -250,10 +256,10 @@ namespace OpenNest.IO
             // that the tool never visits. The next move is drawn as a rapid from here.
             private XYZ? travelFrom;
 
-            public ExportContext()
+            public ExportContext(ACadVersion version)
             {
                 Document = new CadDocument();
-                Document.Header.Version = ACadVersion.AC1018;
+                Document.Header.Version = version;
 
                 CutLayer = new Layer("Cut") { Color = new Color(1) };
                 RapidLayer = new Layer("Rapid") { Color = new Color(5) };

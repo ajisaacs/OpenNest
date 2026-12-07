@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using ACadSharp;
 using OpenNest.Data;
 using OpenNest.IO;
 
@@ -25,6 +26,12 @@ public enum LibraryExportFormat
 
 /// <summary>One drawing to export and the file it goes to.</summary>
 public sealed record LibraryExportTarget(DrawingLibraryRecord Record, string Path);
+
+/// <summary>One file type in the library export save dialog: its label, format and DXF version.</summary>
+public sealed record LibraryExportChoice(
+    string Label,
+    LibraryExportFormat Format,
+    ACadVersion DxfVersion = Dxf.DefaultExportVersion);
 
 /// <summary>What a library export wrote, and what it could not.</summary>
 public sealed class LibraryExportResult
@@ -47,21 +54,34 @@ public sealed class LibraryExportResult
 /// </summary>
 public static class LibraryDrawingExport
 {
-    /// <summary>The save dialog's file types in order: its 1-based filter index picks the format.</summary>
-    public static IReadOnlyList<LibraryExportFormat> DialogFormats { get; } = new[]
-    {
-        LibraryExportFormat.Dxf,
-        LibraryExportFormat.Svg,
-        LibraryExportFormat.Nest,
-    };
+    /// <summary>
+    /// The save dialog's file types in order: its 1-based filter index picks the choice. DXF is
+    /// listed once per version in <see cref="CadFormats.DxfVersions"/>.
+    /// </summary>
+    public static IReadOnlyList<LibraryExportChoice> DialogChoices { get; } = CadFormats.DxfVersions
+        .Select(v => new LibraryExportChoice($"{v.Name} (*.dxf)", LibraryExportFormat.Dxf, v.Version))
+        .Concat(new[]
+        {
+            new LibraryExportChoice("SVG (*.svg)", LibraryExportFormat.Svg),
+            new LibraryExportChoice("OpenNest nest (*.nest)", LibraryExportFormat.Nest),
+        })
+        .ToArray();
 
-    /// <summary>The WinForms save dialog filter, in <see cref="DialogFormats"/> order.</summary>
-    public const string DialogFilter = "DXF (*.dxf)|*.dxf|SVG (*.svg)|*.svg|OpenNest nest (*.nest)|*.nest";
+    /// <summary>The WinForms save dialog filter, in <see cref="DialogChoices"/> order.</summary>
+    public static string DialogFilter { get; } =
+        string.Join("|", DialogChoices.Select(c => $"{c.Label}|*{Extension(c.Format)}"));
 
-    /// <summary>The format for the save dialog's 1-based <paramref name="filterIndex"/>.</summary>
-    public static LibraryExportFormat FromFilterIndex(int filterIndex) =>
-        filterIndex >= 1 && filterIndex <= DialogFormats.Count
-            ? DialogFormats[filterIndex - 1]
+    /// <summary>
+    /// The 1-based filter index the dialog starts on when no earlier choice is remembered: DXF in
+    /// <see cref="Dxf.DefaultExportVersion"/>, which the export has always written.
+    /// </summary>
+    public static int DefaultFilterIndex { get; } = 1 + DialogChoices.ToList().FindIndex(
+        c => c.Format == LibraryExportFormat.Dxf && c.DxfVersion == Dxf.DefaultExportVersion);
+
+    /// <summary>The choice for the save dialog's 1-based <paramref name="filterIndex"/>.</summary>
+    public static LibraryExportChoice FromFilterIndex(int filterIndex) =>
+        filterIndex >= 1 && filterIndex <= DialogChoices.Count
+            ? DialogChoices[filterIndex - 1]
             : throw new ArgumentException("Unsupported drawing export format.", nameof(filterIndex));
 
     /// <summary>The file extension a format is written with, including the dot.</summary>
@@ -112,9 +132,14 @@ public static class LibraryDrawingExport
     /// Writes one revision's <paramref name="package"/> to <paramref name="destination"/>. The file
     /// is written beside it under a temporary name and then moved over it, so a failure never
     /// leaves a partial file or damages one already there. Throws
-    /// <see cref="InvalidDataException"/> for an unreadable package.
+    /// <see cref="InvalidDataException"/> for an unreadable package. DXF is written in
+    /// <paramref name="dxfVersion"/>.
     /// </summary>
-    public static void Write(byte[] package, string destination, LibraryExportFormat format)
+    public static void Write(
+        byte[] package,
+        string destination,
+        LibraryExportFormat format,
+        ACadVersion dxfVersion = Dxf.DefaultExportVersion)
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
@@ -129,7 +154,7 @@ public static class LibraryDrawingExport
             switch (format)
             {
                 case LibraryExportFormat.Dxf:
-                    Dxf.ExportProgram(contents.Drawing.Program, temporary);
+                    Dxf.ExportProgram(contents.Drawing.Program, temporary, dxfVersion);
                     break;
                 case LibraryExportFormat.Svg:
                     Svg.ExportProgram(contents.Drawing.Program, temporary, contents.Units);
@@ -151,14 +176,16 @@ public static class LibraryDrawingExport
     /// Downloads each target's listed revision and writes it in <paramref name="format"/>, in
     /// order. A revision no longer on the server, an unreadable package or a file that cannot be
     /// written is recorded and the rest still export; cancellation stops the batch.
-    /// <paramref name="progress"/> receives the number of drawings finished so far.
+    /// <paramref name="progress"/> receives the number of drawings finished so far. DXF is written
+    /// in <paramref name="dxfVersion"/>.
     /// </summary>
     public static async Task<LibraryExportResult> ExportAsync(
         IDrawingLibrary library,
         IReadOnlyList<LibraryExportTarget> targets,
         LibraryExportFormat format,
         IProgress<int> progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ACadVersion dxfVersion = Dxf.DefaultExportVersion)
     {
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(targets);
@@ -176,7 +203,7 @@ public static class LibraryDrawingExport
                     result.Missing.Add(record);
                 else
                 {
-                    await Task.Run(() => Write(package, path, format), cancellationToken);
+                    await Task.Run(() => Write(package, path, format, dxfVersion), cancellationToken);
                     result.Written.Add(path);
                 }
             }

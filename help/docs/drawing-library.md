@@ -26,9 +26,11 @@ main window.
    the **Quantity** you enter. You can also double-click the drawing. See
    [Releases](releases.md).
 5. **Edit Drawing...** changes the drawing's details and nesting settings (below).
-   **Export...** saves the selected drawing as a DXF, an SVG or an OpenNest nest file;
-   right-click the list and choose **Export Listed Drawings** to save every drawing on
-   the page to a folder, one file each.
+   **Export...** saves the selected drawing as a DXF (pick the version, R14 through 2018,
+   in the save window's file type), an SVG or an OpenNest nest file; the save window
+   starts on the type you picked last time. Right-click the list and choose
+   **Export Listed Drawings** to save every drawing on the page to a folder, one file
+   each, as DXF 2004, SVG or nest files.
 6. **Release panel.** Turns drawings and [drawing sets](drawing-sets.md) into nests.
 
 The window also has the **Sets** and **Releases** tabs, covered on their own pages.

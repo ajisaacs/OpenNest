@@ -137,5 +137,14 @@
     <Setting Name="TemperatureUnit" Type="System.String" Scope="User">
       <Value Profile="(Default)">Celsius</Value>
     </Setting>
+    <Setting Name="CadExportFileType" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="PlateExportFileType" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="LibraryExportFileType" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
   </Settings>
 </SettingsFile>

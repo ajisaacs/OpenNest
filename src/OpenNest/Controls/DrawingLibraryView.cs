@@ -84,10 +84,10 @@ namespace OpenNest.Controls
         internal Func<DrawingSetEditSession, DrawingSetRecord> EditSet { get; set; }
 
         /// <summary>
-        /// Asks where to save one drawing: the chosen file and format, or null when canceled;
+        /// Asks where to save one drawing: the chosen file and file type, or null when canceled;
         /// replaced by tests.
         /// </summary>
-        internal Func<DrawingLibraryRecord, (string Path, LibraryExportFormat Format)?> ChooseExportFile { get; set; }
+        internal Func<DrawingLibraryRecord, (string Path, LibraryExportChoice Choice)?> ChooseExportFile { get; set; }
 
         /// <summary>Asks for the folder Export Listed Drawings writes to, or null when canceled; replaced by tests.</summary>
         internal Func<string> ChooseExportFolder { get; set; }
@@ -185,12 +185,17 @@ namespace OpenNest.Controls
                 {
                     Title = $"Export '{record.Name}'",
                     Filter = LibraryDrawingExport.DialogFilter,
-                    FileName = LibraryDrawingExport.SuggestedFileName(record, LibraryExportFormat.Dxf),
                 };
+                SaveFileTypes.Restore(dialog, Properties.Settings.Default.LibraryExportFileType, LibraryDrawingExport.DefaultFilterIndex);
+                var start = LibraryDrawingExport.FromFilterIndex(dialog.FilterIndex);
+                dialog.FileName = LibraryDrawingExport.SuggestedFileName(record, start.Format);
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK)
                     return null;
-                var format = LibraryDrawingExport.FromFilterIndex(dialog.FilterIndex);
-                return (Path.ChangeExtension(dialog.FileName, LibraryDrawingExport.Extension(format)), format);
+
+                Properties.Settings.Default.LibraryExportFileType = SaveFileTypes.Chosen(dialog);
+                Properties.Settings.Default.Save();
+                var choice = LibraryDrawingExport.FromFilterIndex(dialog.FilterIndex);
+                return (Path.ChangeExtension(dialog.FileName, LibraryDrawingExport.Extension(choice.Format)), choice);
             };
             ChooseExportFolder = () =>
             {
@@ -566,7 +571,8 @@ namespace OpenNest.Controls
             if (choice is not { } chosen || IsDisposed)
                 return;
 
-            var result = await RunExportAsync(new[] { new LibraryExportTarget(record, chosen.Path) }, chosen.Format);
+            var result = await RunExportAsync(
+                new[] { new LibraryExportTarget(record, chosen.Path) }, chosen.Choice.Format, chosen.Choice.DxfVersion);
             if (result == null || IsDisposed)
                 return;
             if (result.Written.Count == 1)
@@ -629,7 +635,10 @@ namespace OpenNest.Controls
         }
 
         // Runs an export with the commands disabled and progress in the status line; null if the view closed.
-        private async Task<LibraryExportResult> RunExportAsync(IReadOnlyList<LibraryExportTarget> targets, LibraryExportFormat format)
+        private async Task<LibraryExportResult> RunExportAsync(
+            IReadOnlyList<LibraryExportTarget> targets,
+            LibraryExportFormat format,
+            ACadSharp.ACadVersion dxfVersion = Dxf.DefaultExportVersion)
         {
             adding = true;
             UpdateCommands();
@@ -641,7 +650,7 @@ namespace OpenNest.Controls
             });
             try
             {
-                var result = await LibraryDrawingExport.ExportAsync(library, targets, format, progress);
+                var result = await LibraryDrawingExport.ExportAsync(library, targets, format, progress, dxfVersion: dxfVersion);
                 return IsDisposed ? null : result;
             }
             finally

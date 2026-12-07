@@ -579,5 +579,44 @@ namespace OpenNest.Properties {
                 this["DrawingSortOrder"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // The CAD Converter Export dialog's last Save as type label, such as "DXF 2018 (*.dxf)".
+        public string CadExportFileType {
+            get {
+                return ((string)(this["CadExportFileType"]));
+            }
+            set {
+                this["CadExportFileType"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // File > Export's last Save as type label, such as "DXF 2004 (*.dxf)".
+        public string PlateExportFileType {
+            get {
+                return ((string)(this["PlateExportFileType"]));
+            }
+            set {
+                this["PlateExportFileType"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // The drawing library Export dialog's last Save as type label, such as "DXF 2004 (*.dxf)".
+        public string LibraryExportFileType {
+            get {
+                return ((string)(this["LibraryExportFileType"]));
+            }
+            set {
+                this["LibraryExportFileType"] = value;
+            }
+        }
     }
 }

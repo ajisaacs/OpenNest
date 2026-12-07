@@ -679,7 +679,7 @@ public class DrawingLibraryFormTests
                     form.View.ChooseExportFile = chosen =>
                     {
                         Assert.Same(record, chosen);
-                        return (single, OpenNest.Desktop.LibraryExportFormat.Svg);
+                        return (single, new OpenNest.Desktop.LibraryExportChoice("SVG (*.svg)", OpenNest.Desktop.LibraryExportFormat.Svg));
                     };
                     form.View.ChooseExportFolder = () => folder;
                     form.Show();

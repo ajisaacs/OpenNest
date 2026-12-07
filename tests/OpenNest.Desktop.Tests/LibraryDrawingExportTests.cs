@@ -15,18 +15,39 @@ public sealed class LibraryDrawingExportTests : IDisposable
 
     [Theory]
     [InlineData(1, LibraryExportFormat.Dxf)]
-    [InlineData(2, LibraryExportFormat.Svg)]
-    [InlineData(3, LibraryExportFormat.Nest)]
+    [InlineData(7, LibraryExportFormat.Dxf)]
+    [InlineData(8, LibraryExportFormat.Svg)]
+    [InlineData(9, LibraryExportFormat.Nest)]
     public void FromFilterIndex_FollowsTheDialogFilter(int index, LibraryExportFormat expected)
     {
-        Assert.Equal(expected, LibraryDrawingExport.FromFilterIndex(index));
+        Assert.Equal(expected, LibraryDrawingExport.FromFilterIndex(index).Format);
         var patterns = LibraryDrawingExport.DialogFilter.Split('|').Where((_, i) => i % 2 == 1).ToArray();
+        Assert.Equal(LibraryDrawingExport.DialogChoices.Count, patterns.Length);
         Assert.Equal("*" + LibraryDrawingExport.Extension(expected), patterns[index - 1]);
+    }
+
+    [Fact]
+    public void DialogListsEveryDxfVersionAndStartsOnTheOneAlwaysWritten()
+    {
+        var dxf = LibraryDrawingExport.DialogChoices.Where(c => c.Format == LibraryExportFormat.Dxf).ToArray();
+        Assert.Equal(CadFormats.DxfVersions.Select(v => v.Version), dxf.Select(c => c.DxfVersion));
+        Assert.Equal(Dxf.DefaultExportVersion,
+            LibraryDrawingExport.FromFilterIndex(LibraryDrawingExport.DefaultFilterIndex).DxfVersion);
+    }
+
+    [Fact]
+    public void Dxf_IsWrittenInTheChosenVersion()
+    {
+        var path = Path.Combine(folder, "a.dxf");
+        LibraryDrawingExport.Write(Package(Units.Inches), path, LibraryExportFormat.Dxf, ACadSharp.ACadVersion.AC1027);
+
+        Assert.Contains("AC1027", File.ReadAllText(path));
+        Assert.NotEmpty(Dxf.GetGeometry(path));
     }
 
     [Theory]
     [InlineData(0)]
-    [InlineData(4)]
+    [InlineData(10)]
     public void FromFilterIndex_RefusesOtherIndexes(int index) =>
         Assert.Throws<ArgumentException>(() => LibraryDrawingExport.FromFilterIndex(index));
 

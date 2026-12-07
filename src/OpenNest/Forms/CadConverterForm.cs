@@ -1449,23 +1449,20 @@ namespace OpenNest.Forms
 
         // The Export choices in dialog order; a null version is SVG.
         private static readonly (string Label, string Extension, ACadSharp.ACadVersion? Version)[] ExportFormats =
-        {
-            ("DXF 2018", ".dxf", ACadSharp.ACadVersion.AC1032),
-            ("DXF 2013", ".dxf", ACadSharp.ACadVersion.AC1027),
-            ("DXF 2010", ".dxf", ACadSharp.ACadVersion.AC1024),
-            ("DXF 2007", ".dxf", ACadSharp.ACadVersion.AC1021),
-            ("DXF 2004", ".dxf", ACadSharp.ACadVersion.AC1018),
-            ("DXF 2000", ".dxf", ACadSharp.ACadVersion.AC1015),
-            ("DXF R14", ".dxf", ACadSharp.ACadVersion.AC1014),
-            ("DWG 2018", ".dwg", ACadSharp.ACadVersion.AC1032),
-            ("DWG 2013", ".dwg", ACadSharp.ACadVersion.AC1027),
-            ("DWG 2010", ".dwg", ACadSharp.ACadVersion.AC1024),
-            ("DWG 2004", ".dwg", ACadSharp.ACadVersion.AC1018),
-            ("SVG", ".svg", null),
-        };
+            CadFormats.DxfVersions
+                .Select(v => (v.Name, ".dxf", (ACadSharp.ACadVersion?)v.Version))
+                .Concat(new (string, string, ACadSharp.ACadVersion?)[]
+                {
+                    ("DWG 2018", ".dwg", ACadSharp.ACadVersion.AC1032),
+                    ("DWG 2013", ".dwg", ACadSharp.ACadVersion.AC1027),
+                    ("DWG 2010", ".dwg", ACadSharp.ACadVersion.AC1024),
+                    ("DWG 2004", ".dwg", ACadSharp.ACadVersion.AC1018),
+                    ("SVG", ".svg", null),
+                })
+                .ToArray();
 
         // Writes the current drawing with its layers and bends, so importing the file again
-        // gives back the same geometry and bends.
+        // gives back the same geometry and bends. The dialog starts on the last type chosen.
         private void OnExportClick(object sender, EventArgs e)
         {
             var item = CurrentItem;
@@ -1478,12 +1475,16 @@ namespace OpenNest.Forms
                     "|",
                     ExportFormats.Select(f => $"{f.Label} (*{f.Extension})|*{f.Extension}")
                 ),
-                FileName = Path.ChangeExtension(item.Name, ".dxf"),
             };
+            SaveFileTypes.Restore(dlg, Properties.Settings.Default.CadExportFileType);
+            var start = ExportFormats[System.Math.Clamp(dlg.FilterIndex, 1, ExportFormats.Length) - 1];
+            dlg.FileName = Path.ChangeExtension(item.Name, start.Extension);
 
             if (dlg.ShowDialog() != DialogResult.OK)
                 return;
 
+            Properties.Settings.Default.CadExportFileType = SaveFileTypes.Chosen(dlg);
+            Properties.Settings.Default.Save();
             var format = ExportFormats[System.Math.Clamp(dlg.FilterIndex, 1, ExportFormats.Length) - 1];
             var path = Path.ChangeExtension(dlg.FileName, format.Extension);
 

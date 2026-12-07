@@ -31,7 +31,7 @@ nest: what you see in the preview is what will be cut.
    for example **Simplify (3)**. **Separate (2)** shows when the file draws more than
    one part; see [Files with several parts](#separate). **Export...** saves the drawing,
    as it is now, to a new file. Pick the file type in the save window: DXF (R14 through 2018), DWG (2004
-   through 2018) or SVG. The file keeps its layers and includes the bend lines with
+   through 2018) or SVG; the save window starts on the type you picked last time. The file keeps its layers and includes the bend lines with
    notes for their direction, angle and radius, so if you import it again the bends
    come back with it. **Holes...** opens the [hole table](#hole-table). **Label Box...**
    sets where the part number is etched; see [Part number label](#label-box).

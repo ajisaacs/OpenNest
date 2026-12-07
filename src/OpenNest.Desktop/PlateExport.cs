@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using ACadSharp;
 using OpenNest.IO;
 using OpenNest.Math;
 
@@ -30,6 +31,13 @@ public enum PlateExportFormat
     SvgForLaser,
 }
 
+/// <summary>One file type in the plate export save dialog: its label, pattern, format and DXF version.</summary>
+public sealed record PlateExportChoice(
+    string Label,
+    string Pattern,
+    PlateExportFormat Format,
+    ACadVersion DxfVersion = Dxf.DefaultExportVersion);
+
 /// <summary>
 /// File &gt; Export, Export All and Plate &gt; View in CAD for both desktop apps: the file each
 /// plate is suggested to be saved as, the format a chosen file asks for, and the writers. The
@@ -46,21 +54,34 @@ public static class PlateExport
         .ToArray();
 
     /// <summary>
-    /// The WinForms save dialog's file types in order: its 1-based filter index picks the format.
+    /// The WinForms save dialog's file types in order: its 1-based filter index picks the choice.
+    /// DXF is listed once per version in <see cref="CadFormats.DxfVersions"/>.
     /// </summary>
-    public static IReadOnlyList<PlateExportFormat> DialogFormats { get; } = new[]
-    {
-        PlateExportFormat.Dxf,
-        PlateExportFormat.Image,
-        PlateExportFormat.PlacementText,
-        PlateExportFormat.Svg,
-        PlateExportFormat.SvgForLaser,
-    };
+    public static IReadOnlyList<PlateExportChoice> DialogChoices { get; } = CadFormats.DxfVersions
+        .Select(v => new PlateExportChoice($"{v.Name} (*.dxf)", "*.dxf", PlateExportFormat.Dxf, v.Version))
+        .Concat(new[]
+        {
+            new PlateExportChoice("Image as displayed (*.jpg)", "*.jpg", PlateExportFormat.Image),
+            new PlateExportChoice("Locations and rotations (*.txt)", "*.txt", PlateExportFormat.PlacementText),
+            new PlateExportChoice("SVG file (*.svg)", "*.svg", PlateExportFormat.Svg),
+            new PlateExportChoice("SVG for laser software, e.g. LightBurn (*.svg)", "*.svg", PlateExportFormat.SvgForLaser),
+        })
+        .ToArray();
 
-    /// <summary>The format for the save dialog's 1-based <paramref name="filterIndex"/>.</summary>
-    public static PlateExportFormat FromFilterIndex(int filterIndex) =>
-        filterIndex >= 1 && filterIndex <= DialogFormats.Count
-            ? DialogFormats[filterIndex - 1]
+    /// <summary>The WinForms save dialog filter, in <see cref="DialogChoices"/> order.</summary>
+    public static string DialogFilter { get; } = string.Join("|", DialogChoices.Select(c => $"{c.Label}|{c.Pattern}"));
+
+    /// <summary>
+    /// The 1-based filter index the dialog starts on when no earlier choice is remembered: DXF in
+    /// <see cref="Dxf.DefaultExportVersion"/>, which the export has always written.
+    /// </summary>
+    public static int DefaultFilterIndex { get; } = 1 + DialogChoices.ToList().FindIndex(
+        c => c.Format == PlateExportFormat.Dxf && c.DxfVersion == Dxf.DefaultExportVersion);
+
+    /// <summary>The choice for the save dialog's 1-based <paramref name="filterIndex"/>.</summary>
+    public static PlateExportChoice FromFilterIndex(int filterIndex) =>
+        filterIndex >= 1 && filterIndex <= DialogChoices.Count
+            ? DialogChoices[filterIndex - 1]
             : throw new ArgumentException("Unsupported plate export format.", nameof(filterIndex));
 
     /// <summary>
@@ -110,21 +131,23 @@ public static class PlateExport
     /// <paramref name="format"/>. SVG is written in <paramref name="units"/>; the image is drawn by
     /// <paramref name="writeImage"/> (the shown view, which only the toolkit can draw). The file
     /// is written in place: a failure part-way can leave a partial file, as the WinForms export
-    /// always has. The nest, plate and parts are only read.
+    /// always has. DXF is written in <paramref name="dxfVersion"/>. The nest, plate and parts are
+    /// only read.
     /// </summary>
     public static void Write(
         Plate plate,
         Units units,
         string destination,
         PlateExportFormat format,
-        Action<string> writeImage)
+        Action<string> writeImage,
+        ACadVersion dxfVersion = Dxf.DefaultExportVersion)
     {
         ArgumentNullException.ThrowIfNull(plate);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
         switch (format)
         {
             case PlateExportFormat.Dxf:
-                Dxf.ExportPlate(plate, destination);
+                Dxf.ExportPlate(plate, destination, dxfVersion);
                 break;
             case PlateExportFormat.Image:
                 if (writeImage == null)
