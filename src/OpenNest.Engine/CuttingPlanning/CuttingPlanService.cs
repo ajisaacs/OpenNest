@@ -394,15 +394,33 @@ public static class CuttingPlanService
         // A tabbed part stays in the sheet and may be passed over, but a route around it is safer:
         // look for one first, with tabbed parts as obstacles, and cross them only without it.
         // Where the search finds no way around one, that part alone becomes crossable and the
-        // search goes on, so a boxed-in part does not give up the rest. A plan it still cannot
-        // find is searched for as before, with every tabbed part crossable.
+        // search goes on, so a boxed-in part does not give up the rest. A plan that passes over
+        // a tabbed part is searched for once more with no tabbed part crossable, reordering around
+        // them as around parts cut free, and that plan is taken when there is one. A plan it still
+        // cannot find is searched for as before, with every tabbed part crossable.
         if (snapshot is { AvoidsTabbedParts: false, Regeneration: true, BestEffort: false, Failure: null, HasTabbedParts: true })
         {
             var avoiding = snapshot.WithTabbedPartsAvoided();
             var clear = PlanCaptured(avoiding, token);
-            if (clear.IndependentlyReplayed && clear.Status is CuttingPlanStatus.Ready or CuttingPlanStatus.BestEffort
-                || clear.Status == CuttingPlanStatus.Canceled)
+            if (clear.Status == CuttingPlanStatus.Canceled)
+                return clear;
+            var planned = clear.IndependentlyReplayed && clear.Status is CuttingPlanStatus.Ready or CuttingPlanStatus.BestEffort;
+            if (planned && avoiding.CrossableTabbedParts.Count == 0)
             {
+                clear.Snapshot = avoiding;
+                return clear;
+            }
+            if (planned)
+            {
+                var keptClear = snapshot.WithTabbedPartsKeptClear();
+                var strict = PlanCaptured(keptClear, token);
+                if (strict.Status == CuttingPlanStatus.Canceled)
+                    return strict;
+                if (strict.IndependentlyReplayed && strict.Status is CuttingPlanStatus.Ready or CuttingPlanStatus.BestEffort)
+                {
+                    strict.Snapshot = keptClear;
+                    return strict;
+                }
                 clear.Snapshot = avoiding;
                 return clear;
             }

@@ -486,9 +486,10 @@ internal static class JointCuttingPlanSearch
     }
 
     // Whether the pass stopped at a part whose approach crossed a tabbed part the capture still
-    // avoids (see CuttingPlanSnapshot.AvoidsTabbedParts).
+    // avoids (see CuttingPlanSnapshot.AvoidsTabbedParts) and may pass over. A capture that never
+    // passes over them learns an order rule from that stall instead.
     private static bool StoppedAtTabbed(CuttingPlanSnapshot snapshot, Attempt pass) =>
-        snapshot.AvoidsTabbedParts && pass.Blocked != null
+        snapshot is { AvoidsTabbedParts: true, PassesOverTabbedParts: true } && pass.Blocked != null
         && pass.CrossedTabbed.Any(part => !snapshot.CrossableTabbedParts.Contains(part + 1));
 
     // Lets rapids pass over the tabbed parts still avoided that the heaviest of these stopped

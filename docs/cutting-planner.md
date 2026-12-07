@@ -326,6 +326,13 @@ search, cut-off placement and the independent replay all read the same set, so t
 plan is the one searched. Its hard obstacles are unchanged: a tabbed part's holes, parts cut
 free, and tabbed outsides whose lead-out may cut the tab free.
 
+A plan that passes over any tabbed part is not taken at once: the capture is searched again with
+no tabbed part crossable (`CuttingPlanSnapshot.WithTabbedPartsKeptClear`), where an approach
+crossing a tabbed part teaches an order rule as one crossing a part cut free does. Its plan is
+taken when it finds one, so a different part order that keeps every rapid off cut parts wins
+over passing over a tabbed one; otherwise the plan that passes over them stands. Plates whose
+avoiding search crosses nothing never run it.
+
 A capture this search cannot plan is planned again as before, with every tabbed part crossable.
 The desktop batch's short first pass is kept only when it passed over no tabbed part; otherwise
 the full pass looks for a route around them. The safest-route fallback and the pre-post review

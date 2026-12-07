@@ -151,7 +151,16 @@ public sealed class CuttingPlanSnapshot
     /// Lets rapids pass over tabbed part <paramref name="partNumber"/> from here on. False when
     /// this capture does not avoid tabbed parts or the part was crossable already.
     /// </summary>
-    internal bool AllowCrossing(int partNumber) => AvoidsTabbedParts && CrossableTabbedParts.Add(partNumber);
+    internal bool AllowCrossing(int partNumber) =>
+        AvoidsTabbedParts && PassesOverTabbedParts && CrossableTabbedParts.Add(partNumber);
+
+    /// <summary>
+    /// With <see cref="AvoidsTabbedParts"/>, whether the search may make a tabbed part it finds no
+    /// way around crossable (<see cref="AllowCrossing"/>). Without it a tabbed part is an obstacle
+    /// like a part cut free: an approach crossing it teaches an order rule instead
+    /// (<see cref="WithTabbedPartsKeptClear"/>).
+    /// </summary>
+    internal bool PassesOverTabbedParts { get; init; } = true;
 
     /// <summary>Whether any regenerated part's outside is tabbed, so avoiding tabbed parts changes the search.</summary>
     internal bool HasTabbedParts => Placements.Any(placement => placement.Prepared is { PerimeterTabbed: true });
@@ -159,6 +168,14 @@ public sealed class CuttingPlanSnapshot
     /// <summary>The same capture planned with rapids kept off tabbed parts already cut.</summary>
     internal CuttingPlanSnapshot WithTabbedPartsAvoided() =>
         Copy(ExpansionBudget, MaxEntries, PreservePartOrder, AcceptsTabLeadOuts, startAvoidingTabbedParts: true);
+
+    /// <summary>
+    /// The same capture planned with tabbed parts already cut as obstacles that are never passed
+    /// over: the search reorders around them as it does around parts cut free.
+    /// </summary>
+    internal CuttingPlanSnapshot WithTabbedPartsKeptClear() =>
+        Copy(ExpansionBudget, MaxEntries, PreservePartOrder, AcceptsTabLeadOuts, startAvoidingTabbedParts: true,
+            passesOverTabbedParts: false);
 
     /// <summary>
     /// Part numbers (source ordinal + 1) of the members of common-line groups cut once
@@ -244,7 +261,7 @@ public sealed class CuttingPlanSnapshot
     /// empty when <paramref name="startAvoidingTabbedParts"/> turns <see cref="AvoidsTabbedParts"/> on.
     /// </summary>
     private CuttingPlanSnapshot Copy(int expansionBudget, int maxEntries, bool preservePartOrder,
-        bool acceptsTabLeadOuts, bool startAvoidingTabbedParts = false) =>
+        bool acceptsTabLeadOuts, bool startAvoidingTabbedParts = false, bool? passesOverTabbedParts = null) =>
         new(Placements, StartPoint, expansionBudget, Failure, Findings, Regeneration,
             preservePartOrder, maxEntries, ExpansionObserver, PlateState, OwnedParameters,
             Dependencies, BestEffort)
@@ -256,6 +273,7 @@ public sealed class CuttingPlanSnapshot
             AcceptsTabLeadOuts = acceptsTabLeadOuts,
             AvoidsTabbedParts = startAvoidingTabbedParts || AvoidsTabbedParts,
             CrossableTabbedParts = startAvoidingTabbedParts ? [] : [.. CrossableTabbedParts],
+            PassesOverTabbedParts = passesOverTabbedParts ?? PassesOverTabbedParts,
         };
 }
 
