@@ -57,9 +57,9 @@ public static class NestWorkflow
             PlanStep(plates),
             PostStep(plates),
             StatusStep(nest.Status, NestStatus.ToBeCut, NestWorkflowStepKind.ToBeCut,
-                "Change status to To Be Cut"),
+                "Mark To Be Cut"),
             StatusStep(nest.Status, NestStatus.HasBeenCut, NestWorkflowStepKind.HasBeenCut,
-                "Change status to Has Been Cut"),
+                "Mark Has Been Cut"),
         ];
     }
 
