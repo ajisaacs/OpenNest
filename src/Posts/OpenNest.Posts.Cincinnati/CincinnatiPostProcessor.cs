@@ -29,6 +29,8 @@ namespace OpenNest.Posts.Cincinnati
         /// <summary>Etch-first writing and part sub-programs can change it; see <see cref="PlacedProgramOrderChange"/>.</summary>
         public bool PreservesPlacedProgramOrder => false;
 
+        public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
+
         /// <summary>
         /// Null when this nest posts with the current settings in exactly its placed motion order,
         /// which Plan Cutting's scribes-first programs do; otherwise what the post changes.

@@ -174,7 +174,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Block that locks the head height before a cut-off overcuts past the far sheet edge.</summary>
         [DisplayName("Head height lock")]
         [Description(
-            "Written before a cut-off overcuts past the far sheet edge. Blank = not set: a nest with head-locked cut-offs is refused."
+            "Written before a cut-off overcuts past the far sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 7)]
         public string HeadHeightLockCode { get; set; } = "";
@@ -182,7 +182,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Block that releases the head height lock after a cut-off's overcut.</summary>
         [DisplayName("Head height unlock")]
         [Description(
-            "Written after a cut-off's overcut, back at the nominal sheet edge. Blank = not set: a nest with head-locked cut-offs is refused."
+            "Written after a cut-off's overcut, back at the nominal sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 8)]
         public string HeadHeightUnlockCode { get; set; } = "";

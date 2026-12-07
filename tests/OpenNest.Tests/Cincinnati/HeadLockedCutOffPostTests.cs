@@ -1,5 +1,6 @@
 using System.Text;
 using OpenNest.CutOffs;
+using OpenNest.Diagnostics;
 using OpenNest.Geometry;
 using OpenNest.Posts.Cincinnati;
 using OpenNest.Posts.CincinnatiCIFiber;
@@ -44,12 +45,26 @@ public class HeadLockedCutOffPostTests
     }
 
     [Fact]
-    public void ClPost_WithoutLockCodes_RefusesBeforeWriting()
+    public void ClPost_WithoutLockCodes_StopsAtTheNominalFarEdge()
     {
         using var stream = new MemoryStream();
         var post = new CincinnatiPostProcessor(new CincinnatiPostConfig { RequireLibraries = false });
 
-        var refusal = Assert.Throws<InvalidOperationException>(() => post.Post(Nest(farEdgeFirst: false), stream));
+        post.Post(Nest(farEdgeFirst: false), stream);
+        var lines = Lines(stream);
+
+        Assert.Contains(lines, line => line.Contains("G1 X40 Y#110")); // Cut to the nominal far edge.
+        Assert.DoesNotContain(lines, line => line.Contains("Y61.5")); // Nothing past it.
+        Assert.DoesNotContain(lines, line => line.Contains("M210") || line.Contains("M211"));
+    }
+
+    [Fact]
+    public void ClPost_FromTheFarEdgeWithoutLockCodes_RefusesBeforeWriting()
+    {
+        using var stream = new MemoryStream();
+        var post = new CincinnatiPostProcessor(new CincinnatiPostConfig { RequireLibraries = false });
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => post.Post(Nest(farEdgeFirst: true), stream));
 
         Assert.Contains("head-height lock", refusal.Message);
         Assert.Equal(0, stream.Length);
@@ -68,11 +83,44 @@ public class HeadLockedCutOffPostTests
     }
 
     [Fact]
-    public void CiFiberPost_WithoutLockCodes_Refuses()
+    public void CiFiberPost_WithoutLockCodes_StopsAtTheNominalFarEdge()
+    {
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+        using var stream = new MemoryStream();
+
+        post.Post(Nest(farEdgeFirst: false), stream);
+        var lines = Lines(stream);
+
+        Assert.DoesNotContain(lines, line => line.Contains("Y61.5"));
+        Assert.DoesNotContain(lines, line => line.Contains("M210") || line.Contains("M211"));
+    }
+
+    [Fact]
+    public void CiFiberPost_FromTheFarEdgeWithoutLockCodes_Refuses()
     {
         var post = new CIFiberPostProcessor(new CIFiberPostConfig());
 
-        Assert.Throws<InvalidOperationException>(() => post.Post(Nest(farEdgeFirst: false), new MemoryStream()));
+        Assert.Throws<InvalidOperationException>(() => post.Post(Nest(farEdgeFirst: true), new MemoryStream()));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void Verification_WarnsOncePerCutOffWhoseOvercutIsSkipped(bool withCodes, int skipped)
+    {
+        var post = withCodes
+            ? new CincinnatiPostProcessor(new CincinnatiPostConfig
+            {
+                RequireLibraries = false,
+                HeadHeightLockCode = LockCode,
+                HeadHeightUnlockCode = UnlockCode,
+            })
+            : new CincinnatiPostProcessor(new CincinnatiPostConfig { RequireLibraries = false });
+
+        var report = PostVerificationAnalyzer.AnalyzeForPost(Nest(farEdgeFirst: false), post);
+
+        Assert.Equal(skipped, report.Findings.Count(f => f.Kind == PostVerificationKind.HeadLockSkipped));
+        Assert.False(report.CanPost(false) && skipped > 0);
     }
 
     private static Nest Nest(bool farEdgeFirst)

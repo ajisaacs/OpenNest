@@ -20,4 +20,10 @@ public interface IPostVerificationSupport
     /// </summary>
     string PlacedProgramOrderChange(Nest nest) =>
         PreservesPlacedProgramOrder ? null : "does not declare that it preserves placed part/contour order and pierce positions";
+
+    /// <summary>
+    /// False when the post has no head-height lock and unlock codes, so it leaves a cut-off's locked
+    /// overcut out and the cut stops at the nominal far edge. Pre-post verification then warns.
+    /// </summary>
+    bool WritesHeadHeightLock => true;
 }

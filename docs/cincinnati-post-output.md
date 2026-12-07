@@ -150,8 +150,11 @@ writes `HeadHeightLockCode` where its program locks the head and
 loop: after the pierce, between cut moves. A feature that ends with the head
 locked gets no head raise, so the rapid back along the overcut keeps the head
 down; the next feature pierces at the nominal edge and then unlocks before it cuts
-toward the origin. Both codes are empty by default. A nest with a head-locked
-cut-off is refused before anything is written while either is empty
+toward the origin. Both codes are empty by default. While either is empty the
+feature writer leaves the locked overcut out, so the cut stops at the nominal far
+edge (oversize stock stays attached there) and pre-post verification warns
+(`PostVerificationKind.HeadLockSkipped`). A segment started at the far edge cannot
+be shortened that way and is refused before anything is written
 (`HeadHeightLock.EnsurePostable`). The codes and the machine's behavior when it
 pierces, beams off or rapids with the head locked are unconfirmed; enter and
 verify them on the machine before relying on the overcut.

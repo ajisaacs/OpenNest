@@ -359,12 +359,23 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             }
 
             // The overcut past the far sheet edge runs with the head height locked.
+            // Without lock codes that stretch is left out instead: the cut stops at the nominal far
+            // edge (HeadHeightLock.EnsurePostable has refused a segment this cannot shorten).
+            var hasLockCodes = _config.HasHeadHeightLockCodes();
+            var skippingLockedLeg = false;
             for (var i = 0; i <= contour.Cuts.Count; i++)
             {
                 foreach (var (_, locks) in contour.HeadLocks.Where(change => change.Before == i))
-                    CIFiberFormatter.Line(w, locks ? _config.HeadHeightLockCode : _config.HeadHeightUnlockCode);
+                {
+                    if (hasLockCodes)
+                        CIFiberFormatter.Line(w, locks ? _config.HeadHeightLockCode : _config.HeadHeightUnlockCode);
+                    else
+                        skippingLockedLeg = locks;
+                }
                 if (i == contour.Cuts.Count)
                     break;
+                if (skippingLockedLeg)
+                    continue;
                 CIFiberFormatter.Line(w, FormatMotion(contour.Cuts[i], prev));
                 prev = contour.Cuts[i].EndPoint;
             }

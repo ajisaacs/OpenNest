@@ -192,19 +192,33 @@ public class HeadLockedCutOffTests
     }
 
     [Fact]
-    public void EnsurePostable_RefusesAHeadLockedCutOffWithoutLockCodes()
+    public void EnsurePostable_WithoutLockCodes_AllowsOnlyACutTowardTheFarEdge()
     {
-        var nest = new Nest();
-        var plate = new Plate(60, 120);
-        nest.Plates.Add(plate);
-        plate.CutOffs.Add(new CutOff(new Vector(40, 0), CutOffAxis.Vertical) { HeadLockOvercut = Overcut });
-        plate.RegenerateCutOffs(new CutOffSettings());
+        Nest NestWith(bool farEdgeFirst)
+        {
+            var nest = new Nest();
+            var plate = new Plate(60, 120);
+            nest.Plates.Add(plate);
+            plate.CutOffs.Add(new CutOff(new Vector(40, 0), CutOffAxis.Vertical)
+            {
+                HeadLockOvercut = Overcut,
+                FarEdgeFirst = farEdgeFirst,
+            });
+            plate.RegenerateCutOffs(new CutOffSettings());
+            return nest;
+        }
 
-        var refusal = Assert.Throws<InvalidOperationException>(() => HeadHeightLock.EnsurePostable(nest, false, "Test"));
+        var toward = NestWith(false);
+        var fromFar = NestWith(true);
+
+        HeadHeightLock.EnsurePostable(toward, false, "Test");
+        HeadHeightLock.EnsurePostable(toward, true, "Test");
+        HeadHeightLock.EnsurePostable(fromFar, true, "Test");
+        var refusal = Assert.Throws<InvalidOperationException>(() => HeadHeightLock.EnsurePostable(fromFar, false, "Test"));
         Assert.Contains("head-height lock and unlock codes", refusal.Message);
         Assert.Contains("\"Head height lock\" and \"Head height unlock\" in the Test post settings", refusal.Message);
-        Assert.Contains("\"Lock head height and overcut the far edge\" unchecked", refusal.Message);
-        HeadHeightLock.EnsurePostable(nest, true, "Test");
+        Assert.True(HeadHeightLock.CanSkipLockedLeg(Assert.Single(TestHelpers.CutOffParts(toward.Plates[0], toward.Plates[0].CutOffs[0])).Program));
+        Assert.False(HeadHeightLock.CanSkipLockedLeg(Assert.Single(TestHelpers.CutOffParts(fromFar.Plates[0], fromFar.Plates[0].CutOffs[0])).Program));
     }
 
     internal static void AssertCodes(Program program, params string[] expected) =>

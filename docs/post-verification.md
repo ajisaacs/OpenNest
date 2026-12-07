@@ -172,6 +172,12 @@ shows the first three check categories, even when there are no findings:
   parameters, every lead-in pierce of every placed program must keep half of it from all part
   material; see [pierce zones](geometry/pierce-zone.md). This line appears in the summary only
   when there is such a finding.
+- **Cut-off overcuts skipped:** a post with no head-height lock codes leaves each head-locked
+  cut-off's overcut out (`IPostVerificationSupport.WritesHeadHeightLock`), so it stops at the
+  nominal far edge and stock wider than nominal keeps its oversize attached. One warning per
+  cut-off; a segment started at the far edge cannot be shortened and is refused when posting. See
+  [head-locked overcut](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge). This line
+  appears in the summary only when there is such a finding.
 
 Findings identify the plate and part's position in the cutting sequence. Read the
 scrollable report, cancel to fix the nest, then post again to rerun verification.

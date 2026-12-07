@@ -33,6 +33,7 @@ public partial class PostVerificationForm : Form
         (PostVerificationKind.PartSupport, "Part support"),
         (PostVerificationKind.CommonLine, "Common lines"),
         (PostVerificationKind.TabLeadOut, "Tab lead-outs"),
+        (PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped"),
     };
 
     internal static PostVerificationKind[] ListedKinds => Categories.Select(c => c.Kind).ToArray();

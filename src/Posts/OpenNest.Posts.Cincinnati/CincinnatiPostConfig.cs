@@ -232,14 +232,14 @@ namespace OpenNest.Posts.Cincinnati
 
         [DisplayName("Head height lock")]
         [Description(
-            "Written before a cut-off overcuts past the far sheet edge. Blank = not set: a nest with head-locked cut-offs is refused."
+            "Written before a cut-off overcuts past the far sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(HeadRaiseSection, 5)]
         public string HeadHeightLockCode { get; set; } = "";
 
         [DisplayName("Head height unlock")]
         [Description(
-            "Written after a cut-off's overcut, back at the nominal sheet edge. Blank = not set: a nest with head-locked cut-offs is refused."
+            "Written after a cut-off's overcut, back at the nominal sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(HeadRaiseSection, 6)]
         public string HeadHeightUnlockCode { get; set; } = "";

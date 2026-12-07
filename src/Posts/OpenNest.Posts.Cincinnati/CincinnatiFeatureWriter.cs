@@ -133,6 +133,11 @@ public sealed class CincinnatiFeatureWriter
 
         // 6. Lead-in + contour moves with kerf comp and feedrate variables
         var headLocked = false;
+        // Without lock codes the overcut past the far sheet edge is left out: the cut stops at the
+        // nominal edge instead of running past it unlocked (HeadHeightLock.EnsurePostable has
+        // already refused a segment that cannot be shortened that way).
+        var hasLockCodes = _config.HasHeadHeightLockCodes();
+        var skippingLockedLeg = false;
         foreach (var code in ctx.Codes)
         {
             if (code is RapidMove)
@@ -141,16 +146,28 @@ public sealed class CincinnatiFeatureWriter
             // A cut-off's overcut past the far sheet edge runs with the head height locked.
             if (HeadHeightLock.IsLock(code))
             {
-                writer.WriteLine(_config.HeadHeightLockCode);
-                headLocked = true;
+                if (hasLockCodes)
+                {
+                    writer.WriteLine(_config.HeadHeightLockCode);
+                    headLocked = true;
+                }
+                else
+                    skippingLockedLeg = true;
                 continue;
             }
             if (HeadHeightLock.IsUnlock(code))
             {
-                writer.WriteLine(_config.HeadHeightUnlockCode);
-                headLocked = false;
+                if (hasLockCodes)
+                {
+                    writer.WriteLine(_config.HeadHeightUnlockCode);
+                    headLocked = false;
+                }
+                else
+                    skippingLockedLeg = false;
                 continue;
             }
+            if (skippingLockedLeg)
+                continue;
 
             if (code is LinearMove linear)
             {

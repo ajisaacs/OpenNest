@@ -64,7 +64,13 @@ public enum PostVerificationKind
     /// A tabbed outside's configured lead-out crosses its lead-in, or meets it past the tab gap, so
     /// it may cut the tab free (see docs/support-tabs.md). The lead-out is kept as configured.
     /// </summary>
-    TabLeadOut
+    TabLeadOut,
+
+    /// <summary>
+    /// A head-locked cut-off posts without its overcut because the post has no lock codes, so it
+    /// stops at the nominal far edge and oversize stock stays attached.
+    /// </summary>
+    HeadLockSkipped
 }
 
 /// <summary>Plate and part numbers are one-based; plate zero denotes a whole-post limitation.</summary>
@@ -124,6 +130,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.CommonLine, "Common lines");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.TabLeadOut))
             Summary(PostVerificationKind.TabLeadOut, "Tab lead-outs");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.HeadLockSkipped))
+            Summary(PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped");
         foreach (var finding in Findings)
         {
             text.Append(finding.PlateNumber == 0 ? "Post processor" : $"Plate {finding.PlateNumber}");

@@ -9,8 +9,9 @@ namespace OpenNest.CNC
     /// past the real edge there is no material to sense, so the head height is locked first. A
     /// cut-off program marks the locked stretch with a <see cref="Lock"/> comment and ends it with an
     /// <see cref="Unlock"/> comment; a rapid between them keeps the head locked and is not a head
-    /// raise. Posts write each marker as their machine's lock or unlock code and refuse to post a
-    /// marked program when no code is configured, because the overcut is unsafe without the lock.
+    /// raise. Posts write each marker as their machine's lock or unlock code. A post with no code
+    /// configured leaves the locked overcut out instead, so the cut stops at the nominal far edge
+    /// (never past it unlocked), and refuses a segment it cannot shorten that way.
     /// See docs/automatic-scrap-cutoffs.md.
     /// </summary>
     public static class HeadHeightLock
@@ -70,15 +71,51 @@ namespace OpenNest.CNC
         }
 
         /// <summary>
-        /// Refuses a nest a post cannot write, before any output is created: a cut-off with a locked
-        /// overcut needs the post's lock and unlock codes, and its markers must be well formed.
+        /// Whether a post without lock codes can still write <paramref name="program"/> by leaving out
+        /// its locked stretch: the cut then stops at the nominal far edge. That holds only when the
+        /// locked stretch is the cut-only overcut leg. A segment started at the far edge rapids inside
+        /// its lock, and without the lock the head would start there unlocked, so it cannot be skipped.
+        /// A malformed program cannot be skipped either.
+        /// </summary>
+        public static bool CanSkipLockedLeg(Program program)
+        {
+            if (program?.Codes == null)
+                return false;
+            try
+            {
+                var mask = LockedMask(program.Codes);
+                for (var i = 0; i < mask.Length; i++)
+                    if (mask[i] && program.Codes[i] is RapidMove)
+                        return false;
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Refuses a nest a post cannot write, before any output is created: a cut-off's lock markers
+        /// must be well formed. With lock codes the post writes them. Without, it leaves the locked
+        /// overcut out (the cut stops at the nominal far edge; pre-post verification warns), which a
+        /// segment started at the far edge does not allow.
         /// </summary>
         public static void EnsurePostable(Nest nest, bool hasCodes, string postName) =>
-            PostMarkers.EnsurePostable(nest, hasCodes, IsMarked, program => LockedMask(program.Codes),
-                name => $"{name} overcuts past the sheet edge with the head height locked, but the "
-                    + $"{postName} post has no head-height lock and unlock codes. Enter them in "
-                    + $"\"Head height lock\" and \"Head height unlock\" in the {postName} post "
-                    + "settings, or delete the cut-off and add it again "
-                    + "with \"Lock head height and overcut the far edge\" unchecked.");
+            PostMarkers.EnsurePostable(nest, true, IsMarked,
+                program =>
+                {
+                    var mask = LockedMask(program.Codes);
+                    if (hasCodes)
+                        return;
+                    for (var i = 0; i < mask.Length; i++)
+                        if (mask[i] && program.Codes[i] is RapidMove)
+                            throw new ArgumentException(
+                                "it starts its cut at the far sheet edge with the head height locked, but the "
+                                + $"{postName} post has no head-height lock and unlock codes. Enter them in "
+                                + $"\"Head height lock\" and \"Head height unlock\" in the {postName} post "
+                                + "settings, or plan the cut-off again so it is cut toward the far edge.");
+                },
+                name => name);
     }
 }
