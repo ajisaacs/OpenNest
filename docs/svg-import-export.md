@@ -48,3 +48,15 @@ Units and arcs are written as in the default export, so the file still needs no 
 ## CAD Converter export
 
 **Export...** writes the current drawing with `CadExporter`: DXF R14 to 2018, DWG 2004 to 2018 or SVG. Entities keep their layers. Bends go on `BEND` as `CENTER` lines with an MText note such as `UP 90° R 0.06`, the form `SolidWorksBendDetector` reads, so importing the file again gives back the same bends; a line picked as a bend is written only as that bend. Etch marks go on `ETCH`; import keeps them, except the bends' own dashes, which it drops and makes again from the bends. Files before 2007 write non-ASCII note characters as `\U+XXXX` escapes. ACadSharp cannot write DWG 2007, and its DWG R14 and 2000 output loses entities and layers, so those are not offered.
+
+The CAD Converter writes the drawing's source entities, and `Drawing.Bends` are stored in that same source frame, so its export needs no mapping.
+
+## Exporting a drawing's program with its bends
+
+A drawing's program is not in the source frame. `CadImporter.BuildDrawing` moves it so the first pierce is at the origin and keeps that move in `Source.Offset`, and a program may also be turned (`Program.Rotation`, about the origin). The bends stay in the source frame. Writing `ConvertProgram.ToGeometry(drawing.Program)` beside `drawing.Bends` therefore puts every bend line off the part by the offset (and the turn).
+
+- `CadExporter.ExportDrawing(path, drawing, units, version, options)` writes the program geometry with its bends mapped into the program's frame, to DXF, DWG or SVG by extension as `Export` does. Rapids are never written. Etch marks are written on `SCRIBE` unless `DrawingExportOptions.IncludeMarks` is off (for a file whose part numbers or bend letters should not be seen). `CadExporter.DrawingGeometry` returns the same entities and bends without writing them.
+- `Drawing.ToProgramFrame(point)` and `Drawing.BendsInProgramFrame()` are the one implementation of the mapping: subtract `Source.Offset`, then turn by the program's rotation (`turned: false` leaves the turn off). `BendLabels` places and lays out its bend letters with them. They return copies; the drawing's bends are never changed.
+- `CadExporter.Export(path, entities, bends, ...)` takes the two separately, and they must be in the same frame: source entities with `Drawing.Bends`, or program geometry with `BendsInProgramFrame()`.
+
+`DrawingExportTests` exports drawings with an offset and turned 0°, 90° and 33° to each format, reads them back with `CadImporter`, and checks that every bend line ends on the cut outline where the source has it.

@@ -43,9 +43,59 @@ namespace OpenNest.IO
         private static readonly char[] InvalidLayerCharacters = "<>/\\\":;?*|=,`".ToCharArray();
 
         /// <summary>
+        /// Writes <paramref name="drawing"/>'s program geometry and its bends to
+        /// <paramref name="path"/>, both in the program's frame (the source frame less
+        /// <c>Source.Offset</c>, turned by the program's rotation), so each bend line lands on the
+        /// part. Use this rather than <see cref="Export"/> with
+        /// <c>ConvertProgram.ToGeometry(drawing.Program)</c> and <c>drawing.Bends</c>: the bends
+        /// are stored in the source frame and would come out shifted off the part. Rapids are
+        /// never written; etch marks are unless <see cref="DrawingExportOptions.IncludeMarks"/>
+        /// is off. The format follows the extension as for <see cref="Export"/>.
+        /// </summary>
+        public static void ExportDrawing(
+            string path,
+            Drawing drawing,
+            Units units,
+            ACadVersion version = ACadVersion.AC1032,
+            DrawingExportOptions options = null
+        )
+        {
+            var (entities, bends) = DrawingGeometry(drawing, options);
+            Export(path, entities, bends, units, version);
+        }
+
+        /// <summary>
+        /// What <see cref="ExportDrawing"/> writes for <paramref name="drawing"/>: its program
+        /// geometry (without rapids, and without etch marks when the options leave them out) and
+        /// its bends mapped into the same frame.
+        /// </summary>
+        public static (List<GeoEntity> Entities, List<Bend> Bends) DrawingGeometry(
+            Drawing drawing,
+            DrawingExportOptions options = null
+        )
+        {
+            ArgumentNullException.ThrowIfNull(drawing);
+            options ??= DrawingExportOptions.Default;
+
+            var entities = drawing.Program == null
+                ? new List<GeoEntity>()
+                : Converters.ConvertProgram.ToGeometry(drawing.Program)
+                    .Where(e => e.Layer != SpecialLayers.Rapid && (options.IncludeMarks || !SpecialLayers.IsMark(e.Layer)))
+                    .ToList();
+            var bends = drawing.BendsInProgramFrame().Where(b => b != null).ToList();
+            return (entities, bends);
+        }
+
+        /// <summary>
         /// Writes <paramref name="path"/> in the format its extension names: .svg, .dwg or
         /// otherwise DXF. <paramref name="version"/> applies to DXF and DWG.
         /// </summary>
+        /// <remarks>
+        /// <paramref name="bends"/> must be in the same frame as <paramref name="entities"/>:
+        /// source entities with <c>Drawing.Bends</c>, or program geometry with
+        /// <c>Drawing.BendsInProgramFrame()</c>. For a drawing's program, use
+        /// <see cref="ExportDrawing"/>, which pairs them.
+        /// </remarks>
         public static void Export(
             string path,
             IEnumerable<GeoEntity> entities,
