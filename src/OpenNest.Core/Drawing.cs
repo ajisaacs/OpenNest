@@ -141,6 +141,29 @@ namespace OpenNest
             FormedOverride = formed == (Bends is { Count: > 0 }) ? null : formed;
 
         /// <summary>
+        /// Maps <paramref name="point"/> from the source frame (where <see cref="Bends"/>,
+        /// <see cref="SourceEntities"/>, <see cref="LabelBox"/> and cut pins live) into the frame
+        /// of <see cref="Program"/>'s geometry: moved by -<c>Source.Offset</c>, then turned about
+        /// the origin by the program's rotation. With <paramref name="turned"/> false the rotation
+        /// is left off, giving the program's frame before any rotation.
+        /// </summary>
+        public Vector ToProgramFrame(Vector point, bool turned = true)
+        {
+            var moved = point - (Source?.Offset ?? Vector.Zero);
+            var turn = turned ? Program?.Rotation ?? 0 : 0;
+            return turn == 0 ? moved : moved.Rotate(turn);
+        }
+
+        /// <summary>
+        /// Copies of <see cref="Bends"/> mapped by <see cref="ToProgramFrame"/>, so they line up
+        /// with <c>ConvertProgram.ToGeometry(Program)</c>; the bends themselves stay in the source
+        /// frame. A null entry stays null, so indexes match <see cref="Bends"/>. Empty when there
+        /// are no bends.
+        /// </summary>
+        public List<Bend> BendsInProgramFrame(bool turned = true) =>
+            Bends?.Select(bend => bend?.Map(point => ToProgramFrame(point, turned))).ToList() ?? new List<Bend>();
+
+        /// <summary>
         /// The library revision this drawing was copied from, or null when it did not come
         /// from a drawing library. Editing the drawing in a nest keeps the link as provenance.
         /// </summary>

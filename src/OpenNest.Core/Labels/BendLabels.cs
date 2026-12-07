@@ -191,24 +191,10 @@ namespace OpenNest.Labels
 
             // The program's geometry is in its own frame: the source frame less the offset, turned
             // by the program's rotation. The bends and the box go there, and the spots come back.
-            var offset = drawing.Source?.Offset ?? Vector.Zero;
             var turn = drawing.Program.Rotation;
-            Vector ToProgram(Vector point)
-            {
-                var moved = point - offset;
-                return turn == 0 ? moved : moved.Rotate(turn);
-            }
-
-            var bends = drawing.Bends.Select(bend => bend == null ? null : new Bend
-            {
-                StartPoint = ToProgram(bend.StartPoint),
-                EndPoint = ToProgram(bend.EndPoint),
-                Direction = bend.Direction,
-                Angle = bend.Angle,
-                Radius = bend.Radius,
-            }).ToList();
+            var bends = drawing.BendsInProgramFrame();
             var spots = Place(ConvertProgram.ToGeometry(drawing.Program), bends,
-                box == null ? null : new LabelBox(ToProgram(box.Center), box.Width, box.Height, box.Rotation + turn),
+                box == null ? null : new LabelBox(drawing.ToProgramFrame(box.Center), box.Width, box.Height, box.Rotation + turn),
                 units);
             return turn == 0 ? spots : spots.ConvertAll(spot => spot with { Center = spot.Center.Rotate(-turn) });
         }
@@ -224,16 +210,9 @@ namespace OpenNest.Labels
             if (drawing == null || !double.IsFinite(partRotation) || !double.IsFinite(grainAngle))
                 return new List<Stroke>();
 
-            // The spots lose the source offset; the bends must too, so each letter faces its line.
-            var offset = drawing.Source?.Offset ?? Vector.Zero;
-            var bends = drawing.Bends?.Select(bend => bend == null ? null : new Bend
-            {
-                StartPoint = bend.StartPoint - offset,
-                EndPoint = bend.EndPoint - offset,
-                Direction = bend.Direction,
-                Angle = bend.Angle,
-                Radius = bend.Radius,
-            }).ToList();
+            // The spots are in the program's frame before rotation; the bends go there too, so each
+            // letter faces its line.
+            var bends = drawing.BendsInProgramFrame(turned: false);
             var strokes = Layout(spots, bends, partRotation, grainAngle);
             return partRotation == 0
                 ? strokes

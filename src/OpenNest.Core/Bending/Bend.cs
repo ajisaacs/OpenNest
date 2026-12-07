@@ -38,6 +38,21 @@ namespace OpenNest.Bending
         public Line ToLine() => new Line(StartPoint, EndPoint);
 
         /// <summary>
+        /// A copy with both ends mapped by <paramref name="map"/> and the same direction, angle,
+        /// radius and note. The import-only source entity and note handle are not copied: they
+        /// belong to the unmapped geometry.
+        /// </summary>
+        public Bend Map(System.Func<Vector, Vector> map) => new Bend
+        {
+            StartPoint = map(StartPoint),
+            EndPoint = map(EndPoint),
+            Direction = Direction,
+            Angle = Angle,
+            Radius = Radius,
+            NoteText = NoteText,
+        };
+
+        /// <summary>
         /// Returns the angle of the bend line itself (not the bend angle).
         /// Used for grain direction comparison.
         /// </summary>
