@@ -63,9 +63,17 @@ namespace OpenNest.Actions
         // previews drawn with the solid fill of placed parts.
         private void SelectPreviews()
         {
+            ClearSelection();
             parts.ForEach(p => p.IsSelected = true);
-            plateView.SelectedParts.Clear();
             plateView.SelectedParts.AddRange(parts);
+        }
+
+        // Unflag before emptying the list: a placed part left flagged but out of the list
+        // stays drawn as selected, and no click can deselect it.
+        private void ClearSelection()
+        {
+            plateView.SelectedParts.ForEach(p => p.IsSelected = false);
+            plateView.SelectedParts.Clear();
         }
 
         private void plateView_MouseDown(object sender, MouseEventArgs e)
@@ -165,7 +173,7 @@ namespace OpenNest.Actions
             plateView.GotFocus -= plateView_FocusChanged;
             plateView.LostFocus -= plateView_FocusChanged;
 
-            plateView.SelectedParts.Clear();
+            ClearSelection();
             plateView.Invalidate();
         }
 
