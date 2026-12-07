@@ -126,11 +126,6 @@ namespace OpenNest.Forms
         private void CreateProgressPanel()
         {
             progressPanel = new NestProgressPanel { Name = "progressPanel" };
-            progressPanel.StatusStepClicked += async (_, _) =>
-            {
-                await ShowNestInfoEditorAsync();
-                (MdiParent as MainForm)?.RefreshStatusBar();
-            };
             // Docked after the tabs, so it takes the bottom and the tabs fill the rest.
             splitContainer.Panel1.Controls.Add(progressPanel);
             progressPanel.Bind(() => Document?.Nest);

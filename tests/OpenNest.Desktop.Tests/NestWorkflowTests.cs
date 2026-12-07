@@ -13,8 +13,7 @@ public class NestWorkflowTests
         var kinds = NestWorkflow.Of(TestNests.OneSquare()).Select(step => step.Kind);
 
         Assert.Equal(
-            [NestWorkflowStepKind.Nest, NestWorkflowStepKind.Plan, NestWorkflowStepKind.Post,
-                NestWorkflowStepKind.ToBeCut, NestWorkflowStepKind.HasBeenCut],
+            [NestWorkflowStepKind.Nest, NestWorkflowStepKind.Plan, NestWorkflowStepKind.Post],
             kinds);
     }
 
@@ -66,20 +65,6 @@ public class NestWorkflowTests
 
         Assert.Equal(1, Step(nest, NestWorkflowStepKind.Post).Total);
         Assert.Null(nest.Plates[1].PostedLayout);
-    }
-
-    [Theory]
-    [InlineData(NestStatus.Draft, false, false)]
-    [InlineData(NestStatus.Quote, false, false)]
-    [InlineData(NestStatus.ToBeCut, true, false)]
-    [InlineData(NestStatus.HasBeenCut, true, true)]
-    public void StatusSteps_FollowTheWorkflowOrder(NestStatus status, bool toBeCut, bool hasBeenCut)
-    {
-        var nest = TestNests.OneSquare();
-        nest.Status = status;
-
-        Assert.Equal(toBeCut, Step(nest, NestWorkflowStepKind.ToBeCut).IsComplete);
-        Assert.Equal(hasBeenCut, Step(nest, NestWorkflowStepKind.HasBeenCut).IsComplete);
     }
 
     [Fact]

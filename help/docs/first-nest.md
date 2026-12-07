@@ -17,9 +17,8 @@ numbered steps under it.
 3. **Drawings and Plates tabs.** **Drawings** lists the parts in this nest and how many
    are nested; a number in brackets first, such as **[12]**, is how many are on the plate
    you're looking at. **Plates** lists the sheets. **Progress**, under both tabs, tracks
-   the job: how much is nested, planned and posted, and whether the nest is marked
-   **To Be Cut** or **Has Been Cut**. A red step needs redoing: a plate changed after it
-   was planned or posted. Click either status step to change the status in **Nest > Edit**.
+   the job: how much is nested, planned and posted. A red step needs redoing: a plate
+   changed after it was planned or posted. Hover a step for the details.
 4. **Plate view.** The current sheet, drawn to scale. Scroll to zoom. Use the arrows
    above it to move between plates.
 5. **Status bar.** The cursor position, the nest's machine and material, the

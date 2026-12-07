@@ -9,17 +9,14 @@ namespace OpenNest.Controls
 {
     /// <summary>
     /// The nest window's workflow checklist under the Drawings and Plates tabs: nest all parts,
-    /// plan cut paths and post files, each with a bar and its percentage, then below a divider the
-    /// To Be Cut and Has Been Cut statuses as plain checklist rows (<see cref="NestWorkflow"/>). Refreshes are coalesced to one per message
-    /// loop pass, so a fill that adds parts one by one recomputes once. Clicking a status row
-    /// raises <see cref="StatusStepClicked"/>.
+    /// plan cut paths and post files, each with a bar and its percentage (<see cref="NestWorkflow"/>).
+    /// Refreshes are coalesced to one per message loop pass, so a fill that adds parts one by one
+    /// recomputes once. Hovering a row shows its details.
     /// </summary>
     internal sealed class NestProgressPanel : Control
     {
         private const int HeaderHeight = 24;
         private const int RowHeight = 28;
-        private const int StatusRowHeight = 24;
-        private const int DividerGap = 7;
         private const int SidePadding = 10;
         private const int IconSize = 14;
 
@@ -43,13 +40,10 @@ namespace OpenNest.Controls
                 | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             BackColor = SystemColors.Window;
             Dock = DockStyle.Bottom;
-            Height = HeaderHeight + 3 * RowHeight + DividerGap + 2 * StatusRowHeight + 6;
+            Height = HeaderHeight + 3 * RowHeight + 6;
             headerFont = new Font(Font.FontFamily, 9, FontStyle.Bold);
             percentFont = new Font(Font.FontFamily, 8.25f);
         }
-
-        /// <summary>Raised when the user clicks the To Be Cut or Has Been Cut row.</summary>
-        public event EventHandler StatusStepClicked;
 
         /// <summary>The steps shown, for tests.</summary>
         internal IReadOnlyList<NestWorkflowStep> Steps => steps;
@@ -97,49 +91,8 @@ namespace OpenNest.Controls
             TextRenderer.DrawText(g, "Progress", headerFont, new Rectangle(SidePadding, 4, Width - 2 * SidePadding, HeaderHeight - 4),
                 SystemColors.ControlText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
-            var dividerDrawn = false;
             for (var i = 0; i < steps.Count; i++)
-            {
-                var row = RowBounds(i);
-                if (IsStatusRow(i) && !dividerDrawn)
-                {
-                    using var divider = new Pen(Color.FromArgb(225, 225, 225));
-                    var y = row.Top - DividerGap / 2 - 1;
-                    g.DrawLine(divider, SidePadding, y, Width - SidePadding, y);
-                    dividerDrawn = true;
-                }
-                if (IsStatusRow(i))
-                    DrawStatus(g, steps[i], row, i == hoverRow);
-                else
-                    DrawStep(g, steps[i], row);
-            }
-        }
-
-        /// <summary>A status row: set or not, so a check circle and its title, no bar or percentage.</summary>
-        private void DrawStatus(Graphics g, NestWorkflowStep step, Rectangle row, bool hover)
-        {
-            var accent = step.IsComplete ? CompleteColor : PendingColor;
-            var icon = new Rectangle(SidePadding, row.Top + (row.Height - IconSize) / 2, IconSize, IconSize);
-            DrawIcon(g, icon, step, accent);
-
-            var textLeft = icon.Right + 8;
-            DrawTitle(g, step, new Rectangle(textLeft, row.Top, row.Right - SidePadding - textLeft, row.Height), hover);
-        }
-
-        private void DrawTitle(Graphics g, NestWorkflowStep step, Rectangle bounds, bool hover)
-        {
-            var titleFont = hover ? new Font(Font, FontStyle.Underline) : Font;
-            try
-            {
-                TextRenderer.DrawText(g, step.Title, titleFont, bounds,
-                    step.IsComplete ? SystemColors.GrayText : SystemColors.ControlText,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            }
-            finally
-            {
-                if (!ReferenceEquals(titleFont, Font))
-                    titleFont.Dispose();
-            }
+                DrawStep(g, steps[i], RowBounds(i));
         }
 
         private void DrawStep(Graphics g, NestWorkflowStep step, Rectangle row)
@@ -159,7 +112,10 @@ namespace OpenNest.Controls
                 step.Total > 0 ? accent : PendingColor, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
             var textLeft = icon.Right + 8;
-            DrawTitle(g, step, new Rectangle(textLeft, row.Top, percentBounds.Left - textLeft - 4, row.Height - 8), false);
+            TextRenderer.DrawText(g, step.Title, Font,
+                new Rectangle(textLeft, row.Top, percentBounds.Left - textLeft - 4, row.Height - 8),
+                step.IsComplete ? SystemColors.GrayText : SystemColors.ControlText,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
             var track = new Rectangle(textLeft, row.Bottom - 7, row.Right - SidePadding - textLeft, 4);
             using (var trackBrush = new SolidBrush(TrackColor))
@@ -204,31 +160,16 @@ namespace OpenNest.Controls
             }
         }
 
-        // Bar rows first, then a divider and the shorter status rows.
-        private Rectangle RowBounds(int index)
-        {
-            var top = HeaderHeight;
-            for (var i = 0; i < index; i++)
-                top += IsStatusRow(i) ? StatusRowHeight : RowHeight;
-            // The status rows all sit below the one divider gap.
-            return IsStatusRow(index)
-                ? new(0, top + DividerGap, Width, StatusRowHeight)
-                : new(0, top, Width, RowHeight);
-        }
+        private Rectangle RowBounds(int index) =>
+            new(0, HeaderHeight + index * RowHeight, Width, RowHeight);
 
         private int RowAt(Point point)
         {
-            for (var i = 0; i < steps.Count; i++)
-            {
-                if (RowBounds(i).Contains(point))
-                    return i;
-            }
-            return -1;
+            if (point.Y < HeaderHeight)
+                return -1;
+            var index = (point.Y - HeaderHeight) / RowHeight;
+            return index < steps.Count ? index : -1;
         }
-
-        private bool IsStatusRow(int index) =>
-            index >= 0 && index < steps.Count
-            && steps[index].Kind is NestWorkflowStepKind.ToBeCut or NestWorkflowStepKind.HasBeenCut;
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -237,25 +178,14 @@ namespace OpenNest.Controls
             if (row == hoverRow)
                 return;
             hoverRow = row;
-            Cursor = IsStatusRow(row) ? Cursors.Hand : Cursors.Default;
             toolTip.SetToolTip(this, row >= 0 ? steps[row].ToolTip : null);
-            Invalidate();
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
             hoverRow = -1;
-            Cursor = Cursors.Default;
             toolTip.SetToolTip(this, null);
-            Invalidate();
-        }
-
-        protected override void OnMouseClick(MouseEventArgs e)
-        {
-            base.OnMouseClick(e);
-            if (e.Button == MouseButtons.Left && IsStatusRow(RowAt(e.Location)))
-                StatusStepClicked?.Invoke(this, EventArgs.Empty);
         }
 
         protected override void Dispose(bool disposing)

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace OpenNest.Desktop;
 
-/// <summary>The steps a nest goes through from parts to cut sheets, in order.</summary>
+/// <summary>The steps a nest goes through from parts to posted programs, in order.</summary>
 public enum NestWorkflowStepKind
 {
     /// <summary>Every required part is on a plate.</summary>
@@ -15,12 +15,6 @@ public enum NestWorkflowStepKind
 
     /// <summary>Every plate with parts was posted and has not changed since.</summary>
     Post,
-
-    /// <summary>The nest's status is To Be Cut (or later).</summary>
-    ToBeCut,
-
-    /// <summary>The nest's status is Has Been Cut.</summary>
-    HasBeenCut,
 }
 
 /// <summary>
@@ -39,10 +33,9 @@ public sealed record NestWorkflowStep(NestWorkflowStepKind Kind, string Title, i
 }
 
 /// <summary>
-/// A nest's progress through the shop workflow: nest all parts, plan cut paths, post files,
-/// then the To Be Cut and Has Been Cut statuses. Nesting counts required parts, planning and
-/// posting count plates with parts (each layout once, whatever its sheet quantity), and the
-/// statuses read <see cref="Nest.Status"/>.
+/// A nest's progress through the shop workflow: nest all parts, plan cut paths, post files.
+/// Nesting counts required parts; planning and posting count plates with parts (each layout
+/// once, whatever its sheet quantity).
 /// </summary>
 public static class NestWorkflow
 {
@@ -56,10 +49,6 @@ public static class NestWorkflow
             NestStep(nest),
             PlanStep(plates),
             PostStep(plates),
-            StatusStep(nest.Status, NestStatus.ToBeCut, NestWorkflowStepKind.ToBeCut,
-                "Mark To Be Cut"),
-            StatusStep(nest.Status, NestStatus.HasBeenCut, NestWorkflowStepKind.HasBeenCut,
-                "Mark Has Been Cut"),
         ];
     }
 
@@ -128,14 +117,6 @@ public static class NestWorkflow
         if (changed > 0)
             tip += $" {changed} {Plural(changed, "plate has", "plates have")} changed since posting: post again.";
         return new(NestWorkflowStepKind.Post, "Post files", posted, plates.Count, changed > 0, tip);
-    }
-
-    private static NestWorkflowStep StatusStep(NestStatus status, NestStatus target, NestWorkflowStepKind kind, string title)
-    {
-        var order = Array.IndexOf(NestStatuses.WorkflowOrder, status);
-        var done = order >= Array.IndexOf(NestStatuses.WorkflowOrder, target);
-        var tip = $"The nest's status is {NestStatuses.DisplayName(status)}. Click to edit Nest Info.";
-        return new(kind, title, done ? 1 : 0, 1, false, tip);
     }
 
     private static string Plural(int count, string one, string many) => count == 1 ? one : many;

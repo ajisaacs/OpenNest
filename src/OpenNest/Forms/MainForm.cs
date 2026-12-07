@@ -110,9 +110,6 @@ namespace OpenNest.Forms
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        /// <summary>Refreshes the nest-dependent status labels after an edit made outside the menus.</summary>
-        internal void RefreshStatusBar() => statusBar.UpdatePlate();
-
         public MainForm()
         {
             storage = new NestStorageController(this, text => statusLabel1.Text = text);
