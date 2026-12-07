@@ -25,9 +25,11 @@ steps:
   - click: {window: converter, at: [120, 151], wait: 1}
   - capture: {name: cad-converter, window: converter}
 
-  # Hole table, moved off the holes (it opens over the top-right one).
+  # Hole table, moved off the holes (it opens over the top-right one), checked against
+  # 5/8 plate so the 0.5 holes show as too small to cut.
   - click: {window: converter, id: btnHoleTable, wait: 1.5}
-  - move_window: {window: '^Hole Table', x: 1157, y: 136, width: 256, height: 200}
+  - move_window: {window: '^Hole Table', x: 1145, y: 136, width: 270, height: 215}
+  - keys: {window: '^Hole Table', id: numThickness, text: "^a0.625{ENTER}", wait: 1}
   - wait: 1
   - capture: {name: converter-hole-table, window: converter}
   - close_window: '^Hole Table'

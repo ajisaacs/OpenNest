@@ -86,7 +86,7 @@ edits it for the session.
   below it) are drawn red and bold; a hole equal to the thickness is not flagged. Keyed rows
   are flagged too.
 - Whenever the thickness is known, the bottom bar's **Holes...** button turns red and reads
-  `Holes (N too small)` for the shown drawing, whether or not the table is open.
+  `Holes (N)`, with a tooltip saying why, for the shown drawing, whether or not the table is open.
 - **Etch Drill Marks** (enabled when a round flagged hole exists) calls `DrillMarks.Apply`:
   each flagged round hole's entities are set to Display (shown, never cut) and a cross as wide
   as the hole, one line along X and one along Y, is added on the center as etch (the drawing's

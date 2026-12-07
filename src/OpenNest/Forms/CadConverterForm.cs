@@ -1387,19 +1387,27 @@ namespace OpenNest.Forms
                 entityView1.HoleColors = holeTable.ShowSizes(sizes, item?.Name);
         }
 
+        private ToolTip holeTips;
+
+        // Red with the count, kept short so the bottom bar still fits; the tooltip says why.
         private void FlagSmallHoles(int count)
         {
+            components ??= new System.ComponentModel.Container();
+            holeTips ??= new ToolTip(components);
             if (count > 0)
             {
-                btnHoleTable.Text = $"Holes ({count} too small)";
+                btnHoleTable.Text = $"Holes ({count})";
                 btnHoleTable.BackColor = Color.FromArgb(200, 60, 40);
                 btnHoleTable.ForeColor = Color.White;
+                holeTips.SetToolTip(btnHoleTable,
+                    $"{count} hole{(count == 1 ? " is" : "s are")} smaller than the material thickness and too small to laser cut");
             }
             else
             {
                 btnHoleTable.Text = "Holes...";
                 btnHoleTable.BackColor = SystemColors.Control;
                 btnHoleTable.ForeColor = SystemColors.ControlText;
+                holeTips.SetToolTip(btnHoleTable, null);
             }
         }
 

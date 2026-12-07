@@ -67,7 +67,7 @@ public class CadConverterHoleTableTests
         var small = item.Entities.OfType<Circle>().Single(c => c.Radius < 0.2);
 
         // The 0.25 hole is under 0.375; the 0.5 holes are not.
-        Assert.Equal("Holes (1 too small)", button.Text);
+        Assert.Equal("Holes (1)", button.Text);
         button.PerformClick();
         var table = Assert.Single(form.OwnedForms.OfType<HoleTableForm>());
         Assert.Equal(0.375, table.Thickness, 9);
@@ -102,7 +102,7 @@ public class CadConverterHoleTableTests
         var box = table.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<System.Windows.Forms.NumericUpDown>().Single();
         box.Value = 0.75M;
 
-        Assert.Equal("Holes (3 too small)", button.Text);
+        Assert.Equal("Holes (3)", button.Text);
         table.Close();
         form.Close();
     });

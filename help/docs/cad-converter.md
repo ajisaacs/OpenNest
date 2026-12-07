@@ -97,6 +97,9 @@ Dimensions are saved with the drawing in the nest.
    The line under the rows counts the holes and sizes.
 3. Every hole in the preview takes the color of its row. Closing the table puts the
    normal colors back.
+4. **Thickness** checks the holes against the material: sizes too small to laser cut turn
+   red, and **Etch Drill Marks** marks them for drilling (see
+   [below](#small-holes)).
 
 You can drag the table aside if it covers part of the drawing.
 
@@ -114,8 +117,8 @@ only shows; it doesn't change the drawing unless you click **Etch Drill Marks**.
 A laser can't cut a clean hole smaller than the material is thick, such as a .200 hole in
 3/8 plate. The converter checks every hole against the nest's thickness:
 
-- When any hole is too small, the **Holes...** button turns red and says how many, for
-  example **Holes (4 too small)**.
+- When any hole is too small, the **Holes...** button turns red and shows how many, for
+  example **Holes (4)**. Point at it to see why.
 - In the Hole Table those sizes are red. Change **Thickness** at the top of the table if
   the nest has none or you're checking for another material.
 - **Etch Drill Marks** stops cutting the red holes and etches a cross on each center

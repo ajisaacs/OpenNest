@@ -127,6 +127,7 @@ namespace OpenNest.Forms
             };
             thicknessBox = new NumericUpDown
             {
+                Name = "numThickness",
                 DecimalPlaces = 4,
                 Increment = 0.0625M,
                 Maximum = 100,
@@ -141,6 +142,7 @@ namespace OpenNest.Forms
             };
             drillButton = new Button
             {
+                Name = "btnDrillMarks",
                 Text = "Etch Drill Marks",
                 AutoSize = true,
                 Enabled = false,
