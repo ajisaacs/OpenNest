@@ -123,7 +123,7 @@ public sealed class SavedNestsForm : Form
         AddNestColumn("Modified", NestSortField.DateModified, 140);
         AddNestColumn("Plates", NestSortField.PlateCount, 60, alignRight: true);
         AddNestColumn("Parts", NestSortField.PartCount, 60, alignRight: true);
-        AddNestColumn("Comment", NestSortField.Comments, 260);
+        AddNestColumn("Notes", NestSortField.Comments, 260);
         AddNestColumn("Customer", NestSortField.Customer, 160);
         AddNestColumn("Job #", NestSortField.JobNumber, 110);
         AddNestColumn("Made by", NestSortField.MadeBy, 90);
@@ -301,7 +301,7 @@ public sealed class SavedNestsForm : Form
         {
             Width = 360,
             MaxLength = NestQuery.MaxSearchLength,
-            PlaceholderText = "Name, customer, job #, material, made by, comment or status",
+            PlaceholderText = "Name, customer, job #, material, made by, notes or status",
         };
         searchTimer = new Timer { Interval = 300 };
         searchTimer.Tick += async (_, _) =>

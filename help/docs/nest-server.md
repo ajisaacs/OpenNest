@@ -152,7 +152,7 @@ In Database mode, **File > Open** shows the nests saved on the server.
    are nested, and **Versions**, every earlier save. From **Versions** you can open an
    old version read-only, download it, or restore it as the newest version.
 4. **Preview** of one plate. The arrows under it step through the plates.
-5. **Find** searches name, customer, material, made by, comments and status. It
+5. **Find** searches name, customer, material, made by, notes and status. It
    starts searching when you stop typing.
 6. **Deleted nests...** lists nests that were deleted, so you can recover them.
 

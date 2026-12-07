@@ -71,9 +71,9 @@ public sealed class NestHistoryForm : Form
         records.Columns.Add("Name", "Deleted nest");
         records.Columns.Add("Version", "Current version");
         records.Columns.Add("Saved", "Saved");
-        foreach (var caption in new[] { "Version", "State", "Saved", "Name", "Status", "Comments", "Restored from", "Bytes" })
+        foreach (var caption in new[] { "Version", "State", "Saved", "Name", "Status", "Notes", "Restored from", "Bytes" })
             revisions.Columns.Add(caption, caption);
-        revisions.Columns["Comments"].Width = 220;
+        revisions.Columns["Notes"].Width = 220;
         records.SelectionChanged += async (_, _) =>
         {
             if (!populating && !busy && records.SelectedRows.Count > 0
