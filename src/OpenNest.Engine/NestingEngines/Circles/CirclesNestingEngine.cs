@@ -37,6 +37,9 @@ public sealed class CirclesNestingEngine : INestingEngine
     /// the same threshold the cutout circle packer uses.</summary>
     public const double MinFillRatio = CutoutCirclePacker.MinFillRatio;
 
+    /// <summary>How many of a result's last sheets the tail re-plan re-packs together, at most.</summary>
+    private const int MaxTailSheets = 2;
+
     private static readonly (DiscOrder Order, DiscSeed Seed)[] Variants =
     {
         (DiscOrder.BottomLeft, DiscSeed.None), (DiscOrder.LeftBottom, DiscSeed.None),
@@ -53,8 +56,23 @@ public sealed class CirclesNestingEngine : INestingEngine
         ArgumentNullException.ThrowIfNull(job);
         token.ThrowIfCancellationRequested();
 
+        if (ReadDiscs(job, out var remaining) is not { } types)
+            return new NestJobResultBuilder(job, progress).Build(NestJobStopReason.NoPlacementFound);
+
+        var search = new Search(job, types, progress, token);
+        var best = search.ReplanTail(search.BestRun(remaining));
+        CandidateProgress.ReportCommits(best.Result, progress);
+        return best.Result;
+    }
+
+    /// <summary>
+    /// The job's parts as discs, one per requirement in requirement order, with the quantity of
+    /// each that can be placed at all; null (no bid) when a readable part is not round enough.
+    /// </summary>
+    private static List<DiscType>? ReadDiscs(NestJob job, out int[] remaining)
+    {
         var types = new List<DiscType>(job.Parts.Count);
-        var remaining = new int[job.Parts.Count];
+        remaining = new int[job.Parts.Count];
         for (var i = 0; i < job.Parts.Count; i++)
         {
             var part = job.Parts[i];
@@ -65,95 +83,128 @@ public sealed class CirclesNestingEngine : INestingEngine
             {
                 NestTrace.Current?.Write("circles.noBid",
                     new { part = part.Id, fillRatio = item.FillRatio, required = MinFillRatio });
-                return new NestJobResultBuilder(job, progress).Build(NestJobStopReason.NoPlacementFound);
+                return null;
             }
             // Unreadable parts keep a placeholder so type indices match requirement order.
-            types.Add(new DiscType(i, part, item ?? new Item(), rotations.Count > 0 ? rotations[0] : 0,
-                geometry?.MaterialArea ?? 0));
-            if (item != null && rotations.Count > 0 && job.Plates.Any(s => DiscPacker.Fits(s, types[i])))
+            var type = new DiscType(i, part, item ?? new Item(), rotations.Count > 0 ? rotations[0] : 0,
+                geometry?.MaterialArea ?? 0);
+            types.Add(type);
+            if (item != null && rotations.Count > 0 && job.Plates.Any(s => DiscPacker.Fits(s, type)))
                 remaining[i] = part.Quantity;
         }
+        return types;
+    }
 
-        var demand = types.Select(t => new SheetDemand(t.Index, t.Id, t.Priority, t.MaterialArea)).ToArray();
-        // Look-ahead: sheet-by-sheet cost estimates can take a large sheet first and then need a
-        // second sheet anyway, so the whole job also runs preferring each offered stock in turn.
-        var forward = progress == null ? null : new CandidateProgress(progress);
-        CandidateScore? best = null;
-        var runs = new NestPlateStock?[] { null }.Concat(job.Plates.Count > 1 ? job.Plates : Array.Empty<NestPlateStock>());
-        var run = 0;
-        foreach (var preferred in runs)
+    /// <summary>One solve: the whole-job runs and the tail re-plan, numbering every candidate
+    /// they score in the order it was made so ties keep the earlier one.</summary>
+    private sealed class Search(
+        NestJob job,
+        IReadOnlyList<DiscType> types,
+        IProgress<NestJobProgress>? progress,
+        CancellationToken token)
+    {
+        private int candidates;
+
+        /// <summary>
+        /// The best whole-job run. Sheet-by-sheet cost estimates can take a large sheet first and
+        /// then need a second sheet anyway, so the job runs once choosing stock freely and once
+        /// preferring each offered stock in turn.
+        /// </summary>
+        public CandidateScore BestRun(int[] remaining)
         {
-            token.ThrowIfCancellationRequested();
-            var timer = Stopwatch.StartNew();
-            var result = SheetByStock.Run(job, demand, remaining.ToArray(), Pack, forward, token,
-                preferred: preferred);
-            var scored = CandidateScore.Of(job, result, run++);
-            NestTrace.Current?.Write("circles.run", new
+            var demand = types.Select(t => new SheetDemand(t.Index, t.Id, t.Priority, t.MaterialArea)).ToArray();
+            var forward = progress == null ? null : new CandidateProgress(progress);
+            var preferences = new NestPlateStock?[] { null }
+                .Concat(job.Plates.Count > 1 ? job.Plates : Array.Empty<NestPlateStock>());
+            CandidateScore? best = null;
+            foreach (var preferred in preferences)
             {
-                run = scored.Order,
-                preferredStock = preferred?.Id,
-                ms = timer.ElapsedMilliseconds,
-                valid = scored.Valid,
-                unplaced = scored.Unplaced,
-                cost = scored.Cost,
-                sheets = scored.Result.Plates.Count,
-            });
-            if (best == null || scored.IsBetterThan(best))
-            {
-                best = scored;
-                CandidateProgress.ReportPlan(best.Result, progress);
+                token.ThrowIfCancellationRequested();
+                var timer = Stopwatch.StartNew();
+                var result = SheetByStock.Run(job, demand, remaining.ToArray(), Pack, forward, token,
+                    preferred: preferred);
+                var scored = CandidateScore.Of(job, result, candidates++);
+                NestTrace.Current?.Write("circles.run", new
+                {
+                    run = scored.Order,
+                    preferredStock = preferred?.Id,
+                    ms = timer.ElapsedMilliseconds,
+                    valid = scored.Valid,
+                    unplaced = scored.Unplaced,
+                    cost = scored.Cost,
+                    sheets = scored.Result.Plates.Count,
+                });
+                if (best == null || scored.IsBetterThan(best))
+                {
+                    best = scored;
+                    CandidateProgress.ReportPlan(best.Result, progress);
+                }
             }
+            return best!;
         }
-        best = ReplanTail(best!);
-        CandidateProgress.ReportCommits(best.Result, progress);
-        return best.Result;
 
-        // The last sheet is packed from whatever demand is left, often on a larger sheet than
-        // it needs: re-pack the last sheet, then the last two together, onto each single stock.
-        CandidateScore ReplanTail(CandidateScore chosen)
+        /// <summary>
+        /// The last sheet is packed from whatever demand is left, often on a larger sheet than it
+        /// needs: re-packs the last sheet, then the last two together, onto each single stock.
+        /// </summary>
+        public CandidateScore ReplanTail(CandidateScore chosen)
         {
             var index = types.ToDictionary(t => t.Id, t => t.Index, StringComparer.Ordinal);
-            for (var tail = 1; tail <= System.Math.Min(2, chosen.Result.Plates.Count); tail++)
+            for (var tail = 1; tail <= System.Math.Min(MaxTailSheets, chosen.Result.Plates.Count); tail++)
+                chosen = ReplanTail(chosen, tail, index);
+            return chosen;
+        }
+
+        /// <summary>Re-packs the last <paramref name="tail"/> sheets onto each single stock,
+        /// keeping every replacement that beats the best so far.</summary>
+        private CandidateScore ReplanTail(CandidateScore chosen, int tail, Dictionary<string, int> index)
+        {
+            var sheets = chosen.Result.Plates;
+            var keep = sheets.Take(sheets.Count - tail).ToList();
+            var replaced = sheets.Skip(keep.Count).ToList();
+            var left = new int[types.Count];
+            foreach (var pose in replaced.SelectMany(p => p.Placements))
+                left[index[pose.PartId]]++;
+            var count = left.Sum();
+            var replacedCost = replaced.Sum(p => NestJobCost.NetSheetCost(job, p));
+            foreach (var stock in job.Plates)
             {
-                var sheets = chosen.Result.Plates;
-                var keep = sheets.Take(sheets.Count - tail).ToList();
-                var replaced = sheets.Skip(keep.Count).ToList();
-                var left = new int[types.Count];
-                foreach (var pose in replaced.SelectMany(p => p.Placements))
-                    left[index[pose.PartId]]++;
-                var count = left.Sum();
-                var replacedCost = replaced.Sum(p => NestJobCost.NetSheetCost(job, p));
-                foreach (var stock in job.Plates)
+                token.ThrowIfCancellationRequested();
+                if (stock.Quantity is int available && keep.Count(p => p.StockId == stock.Id) >= available)
+                    continue;
+                foreach (var layout in Pack(stock, left))
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (stock.Quantity is int available && keep.Count(p => p.StockId == stock.Id) >= available)
+                    // Only a complete, cheaper tail can lower the whole job's cost.
+                    if (layout.Poses.Count < count || layout.Envelope is not { } envelope
+                        || NestJobCost.NetSheetCost(job.Options, stock, envelope) >= replacedCost)
                         continue;
-                    foreach (var layout in Pack(stock, left))
-                    {
-                        // Only a complete, cheaper tail can lower the whole job's cost.
-                        if (layout.Poses.Count < count || layout.Envelope is not { } envelope
-                            || NestJobCost.NetSheetCost(job.Options, stock, envelope) >= replacedCost)
-                            continue;
-                        var builder = new NestJobResultBuilder(job);
-                        foreach (var sheet in keep)
-                            builder.AddSheet(job.Plates.Single(s => s.Id == sheet.StockId),
-                                sheet.Placements.Select(p => (p.PartId, p.X, p.Y, p.Rotation)));
-                        builder.AddSheet(stock, layout.Poses);
-                        var scored = CandidateScore.Of(job, builder.Build(chosen.Result.StopReason), run++);
-                        if (scored.IsBetterThan(chosen))
-                        {
-                            chosen = scored;
-                            NestTrace.Current?.Write("circles.tailImproved",
-                                new { tail, stock = stock.Id, unplaced = chosen.Unplaced, cost = chosen.Cost });
-                            CandidateProgress.ReportPlan(chosen.Result, progress);
-                        }
-                    }
+                    var result = WithTail(keep, layout, chosen.Result.StopReason);
+                    var scored = CandidateScore.Of(job, result, candidates++);
+                    if (!scored.IsBetterThan(chosen))
+                        continue;
+                    chosen = scored;
+                    NestTrace.Current?.Write("circles.tailImproved",
+                        new { tail, stock = stock.Id, unplaced = chosen.Unplaced, cost = chosen.Cost });
+                    CandidateProgress.ReportPlan(chosen.Result, progress);
                 }
             }
             return chosen;
         }
 
-        IEnumerable<SheetLayout> Pack(NestPlateStock stock, IReadOnlyList<int> left)
+        /// <summary>The kept sheets as they are, followed by one sheet holding the tail's layout.</summary>
+        private NestJobResult WithTail(
+            IReadOnlyList<NestJobPlateResult> keep, SheetLayout tail, NestJobStopReason stopReason)
+        {
+            var builder = new NestJobResultBuilder(job);
+            foreach (var sheet in keep)
+                builder.AddSheet(job.Plates.Single(s => s.Id == sheet.StockId),
+                    sheet.Placements.Select(p => (p.PartId, p.X, p.Y, p.Rotation)));
+            builder.AddSheet(tail.Stock, tail.Poses);
+            return builder.Build(stopReason);
+        }
+
+        /// <summary>Every candidate layout of the remaining demand on one sheet of this stock.</summary>
+        private IEnumerable<SheetLayout> Pack(NestPlateStock stock, IReadOnlyList<int> left)
         {
             if (!types.Any(t => left[t.Index] > 0 && DiscPacker.Fits(stock, t)))
                 yield break;
