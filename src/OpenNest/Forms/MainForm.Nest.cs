@@ -309,6 +309,8 @@ namespace OpenNest.Forms
                 return;
 
             if (new PostCommand(this, editForm.Nest, postProcessor).Run())
+                editForm.NotePosted();
+            else
                 editForm.RefreshProgress();
         }
 

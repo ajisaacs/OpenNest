@@ -83,6 +83,26 @@ public class NestWorkflowTests
     }
 
     [Fact]
+    public void Posting_MarksTheNestUnsavedWithoutAnUndoStep_UntilItIsSaved()
+    {
+        var document = new Document { Nest = TestNests.OneSquare() };
+        var recorder = new NestUndoRecorder(document);
+        recorder.Reset();
+
+        Assert.True(NestWorkflow.MarkPosted(document.Nest));
+        recorder.MarkChangedOutsideHistory();
+
+        Assert.True(recorder.HasUnsavedChanges);
+        Assert.False(recorder.CanUndo);
+
+        recorder.MarkSaved();
+        Assert.False(recorder.HasUnsavedChanges);
+
+        // Posting the same layouts again changes no stamp, so there is nothing to save.
+        Assert.False(NestWorkflow.MarkPosted(document.Nest));
+    }
+
+    [Fact]
     public void Undo_KeepsAPostedLayoutPosted()
     {
         var document = new Document { Nest = TestNests.OneSquare() };

@@ -68,11 +68,20 @@ public static class NestWorkflow
     /// layout (<see cref="Plate.PostedLayout"/>) and counts as posted until it changes. Posting is
     /// not an undoable edit, so callers record nothing; the stamps are saved with the nest.
     /// </summary>
-    public static void MarkPosted(Nest nest)
+    /// <returns>Whether any stamp changed, so the nest needs saving.</returns>
+    public static bool MarkPosted(Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
+        var changed = false;
         foreach (var plate in PlatesWithParts(nest))
-            plate.PostedLayout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
+        {
+            var layout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
+            if (string.Equals(plate.PostedLayout, layout, StringComparison.Ordinal))
+                continue;
+            plate.PostedLayout = layout;
+            changed = true;
+        }
+        return changed;
     }
 
     private static List<Plate> PlatesWithParts(Nest nest) =>

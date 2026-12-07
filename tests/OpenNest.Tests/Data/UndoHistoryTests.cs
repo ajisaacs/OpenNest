@@ -92,6 +92,24 @@ public class UndoHistoryTests
     }
 
     [Fact]
+    public void MarkUnsaved_LeavesNoStateSaved_UntilTheNextSave()
+    {
+        var history = Started(out _);
+        history.Commit("A", State("a"));
+        history.MarkSaved();
+
+        history.MarkUnsaved();
+        Assert.False(history.IsAtSavePoint);
+        Assert.Equal("A", history.UndoLabel); // No entry is added.
+        history.Undo();
+        history.Redo();
+        Assert.False(history.IsAtSavePoint);
+
+        history.MarkSaved();
+        Assert.True(history.IsAtSavePoint);
+    }
+
+    [Fact]
     public void SavePoint_FollowsTheCursor_AndIsLostWhenDroppedOrEvicted()
     {
         var history = Started(out _);

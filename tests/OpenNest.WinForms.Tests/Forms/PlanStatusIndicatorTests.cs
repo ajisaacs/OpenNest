@@ -58,9 +58,12 @@ public class PlanStatusIndicatorTests
         using var form = new EditNestForm(PlannedNest());
         form.PlateView.SetOverlapAutoCheck(null);
 
-        OpenNest.Desktop.NestWorkflow.MarkPosted(form.Nest);
-        form.RefreshProgress();
+        Assert.False(form.HasUnsavedChanges);
+        Assert.True(OpenNest.Desktop.NestWorkflow.MarkPosted(form.Nest));
+        form.NotePosted();
         Assert.True(Step(form, OpenNest.Desktop.NestWorkflowStepKind.Post).IsComplete);
+        Assert.True(form.HasUnsavedChanges);
+        Assert.EndsWith(" *", form.Text);
 
         form.RecordChange("Move", () => form.PlateView.Plate.Parts[0].Offset(1, 0));
         Assert.True(Step(form, OpenNest.Desktop.NestWorkflowStepKind.Post).NeedsAttention);

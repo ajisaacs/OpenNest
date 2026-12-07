@@ -77,11 +77,23 @@ namespace OpenNest.Undo
 
         /// <summary>
         /// True when the nest differs from the state last saved (or opened): the history has
-        /// moved off its save point, or an edit no scope recorded is pending.
+        /// moved off its save point (<see cref="MarkChangedOutsideHistory"/> included), or an
+        /// edit no scope recorded is pending.
         /// </summary>
         public bool HasUnsavedChanges =>
             History.Current != null
             && (!History.IsAtSavePoint || NestFingerprint.Compute(document.Nest) != recordedFingerprint);
+
+        /// <summary>
+        /// Marks the nest unsaved after a change the file keeps but Undo does not step through,
+        /// such as the post stamps a post leaves on its plates. No history entry is added: no
+        /// state in the history is the saved one until the next save.
+        /// </summary>
+        public void MarkChangedOutsideHistory()
+        {
+            if (History.Current != null)
+                History.MarkUnsaved();
+        }
 
         /// <summary>True when the nest changed since the last recorded state without a scope.</summary>
         public bool HasUnrecordedChange =>

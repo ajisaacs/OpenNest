@@ -50,7 +50,10 @@ Deliberately excluded:
 - the nest's identity: `Name`, `Status`, `MadeBy` and `DateCreated`. A restore carries them
   over from the live nest, so a Nest > Edit change of only these records nothing.
 - each plate's post stamp (`Plate.PostedLayout`): a restore gives each plate the live stamp in
-  its place, or a live stamp of the same layout, so posting stays done after Undo or Redo. All `Document`
+  its place, or a live stamp of the same layout, so posting stays done after Undo or Redo. A post
+  that changes a stamp is saved with the nest, so it marks the nest unsaved without an entry
+  (`NestUndoRecorder.MarkChangedOutsideHistory`, `UndoHistory.MarkUnsaved`: no state is the
+  saved one until the next save). All `Document`
   state (save path, server id and revision) stays too: the `Document` is never replaced.
 
 A save does not clear the history; it marks a save point (`UndoHistory.MarkSaved`,

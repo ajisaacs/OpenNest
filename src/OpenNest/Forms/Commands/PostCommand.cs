@@ -24,14 +24,11 @@ namespace OpenNest.Forms.Commands
             this.postProcessor = postProcessor;
         }
 
-        /// <summary>Posts the nest; true when the program files were written.</summary>
-        public bool Run()
-        {
-            if (!Write())
-                return false;
-            Desktop.NestWorkflow.MarkPosted(nest);
-            return true;
-        }
+        /// <summary>
+        /// Posts the nest and stamps its plates as posted; true when the files were written and
+        /// a stamp changed, so the nest needs saving.
+        /// </summary>
+        public bool Run() => Write() && Desktop.NestWorkflow.MarkPosted(nest);
 
         private bool Write()
         {

@@ -141,6 +141,20 @@ public sealed class UndoHistory<TState> where TState : class, IUndoState
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Records that the nest on disk or on the server no longer matches any state in the
+    /// history, after a change the file keeps but Undo does not step through. The next
+    /// <see cref="MarkSaved"/> sets a save point again.
+    /// </summary>
+    public void MarkUnsaved()
+    {
+        if (savePoint == -1)
+            return;
+        savePoint = -1;
+        canCoalesce = false;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     private void DropRedo()
     {
         var first = cursor + 1;

@@ -142,6 +142,17 @@ namespace OpenNest.Forms
         /// </summary>
         internal void RefreshProgress() => progressPanel?.RequestRefresh();
 
+        /// <summary>
+        /// After a post stamped the plates: the stamps are saved with the nest but are not an
+        /// undo step, so the nest is marked unsaved without one, and Progress shows the post.
+        /// </summary>
+        internal void NotePosted()
+        {
+            UndoRecorder.MarkChangedOutsideHistory();
+            UpdateTitle();
+            RefreshProgress();
+        }
+
         /// <summary>The Progress checklist, for tests.</summary>
         internal NestProgressPanel ProgressPanel => progressPanel;
 
