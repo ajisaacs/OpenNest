@@ -23,9 +23,8 @@ numbered steps under it.
 4. **Plate view.** The current sheet, drawn to scale, with rulers along the left and
    bottom edges. Scroll to zoom. Use the arrows above it to move between plates.
 5. **Status bar.** The cursor position, the nest's machine and material, the
-   plate's utilization (how much of the sheet is used by parts), the
-   [layout check](validate.md#overlap-check) and **Plan**, whether the plate has a
-   [cutting plan](#plan-cutting): **none**, **ready**, **unverified** or **out of date**.
+   plate's utilization (how much of the sheet is used by parts) and the
+   [layout check](validate.md#overlap-check).
 
 OpenNest opens a new, empty nest when it starts. Its name is in the
 title bar. To start another, use **File > New** (++ctrl+n++).
@@ -155,8 +154,9 @@ cut.
    (round holes included). They start from the nest's
    [machine](machines.md#machine-lead-ins) when it has settings for the material and
    thickness. Check them before you apply the plan.
-4. Click **Apply** to put the plan on the plate. The status bar then shows
-   **Plan: ready**. After you change settings, click **Replan** to plan again.
+4. Click **Apply** to put the plan on the plate. **Plan cut paths** under **Progress**
+   then counts the plate as planned. After you change settings, click **Replan** to plan
+   again.
 5. **Issues** lists anything the plan couldn't solve, such as a part with no safe
    place to start a cut. This plan has none. On a tightly packed sheet it can also list
    rapids that raise the head over parts already cut, because no order keeps the head
