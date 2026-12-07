@@ -104,6 +104,13 @@ plate settings, so parts that need no tab are not tabbed.
 
 The emitter tabs a perimeter at its entry: the cut stops short of the entry by the tab size. A
 round perimeter, one circle, is cut as an arc that stops the tab's chord short of its entry.
+The lead-in comes in as a tabbed cutout's piece does: one that reaches back along the gap between
+the entry and the cut's end would cut the tab, as an arc lead-in, tangent to the cut, always does
+on a straight edge or a round perimeter. It is mirrored about the entry normal, approaching from
+the cut's side; on a curved entry, where a mirrored arc would meet the cut tangentially, or when
+the mirror reaches back too, it pierces straight in from the same distance. At a convex corner the
+gap lies along the other edge, so an in-line lead-in is kept, and a lead-in clear of the gap is
+never changed. A planner-placed scrap pierce is left alone; the strict search judges it.
 The lead-out leaves from where the cut stops, as configured; Plan Cutting never shortens or drops
 it. A line lead-out angled forward runs toward the lead-in whenever its run along the edge is
 longer than the tab, as a 0.1 lead-out at 60 degrees (0.05 along the edge) beside a 0.03 tab

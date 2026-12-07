@@ -606,6 +606,7 @@ namespace OpenNest.CNC.CuttingStrategy
             // A tab leaves the contour short of the corner; a run-out through it would cut the tab.
             var leadOutPoint = point;
             var leadOutNormal = normal;
+            var cornerLeads = false;
             if (tabbed)
             {
                 var first = reindexedShape.Entities.Count > 0 ? reindexedShape.Entities[0] : null;
@@ -629,6 +630,7 @@ namespace OpenNest.CNC.CuttingStrategy
                     {
                         leadInNormal = tabNormal;
                         leadOutNormal = tabNormal;
+                        cornerLeads = true;
                     }
                 }
             }
@@ -638,7 +640,15 @@ namespace OpenNest.CNC.CuttingStrategy
                     Parameters.GetEffectivePierceClearance(), out leadOutNormal);
             }
 
-            program.Codes.AddRange(leadIn.Generate(point, leadInNormal, turn));
+            var leadInCodes = leadIn.Generate(point, leadInNormal, turn);
+            // The tab is the gap between the entry and where the trimmed cut ends; a lead-in that
+            // reaches back along it (an arc lead-in always does on a straight edge or a round
+            // perimeter) cuts the tab free. It approaches as a tabbed cutout's piece does instead.
+            // Straight leads already turned to a wrapped corner's bisector keep clear of its tab.
+            if (tabbed && scrapPierce == null && !cornerLeads && leadOutPoint.DistanceTo(point) > Tolerance.Epsilon)
+                leadInCodes = TabbedPerimeterLeadIn(leadInCodes, leadIn, point, leadInNormal, leadOutPoint, turn,
+                    entity is Line or Arc ? TravelTangent(entity, point) : null, entity is not Line);
+            program.Codes.AddRange(leadInCodes);
             program.Codes.AddRange(ConvertShapeToMoves(reindexedShape, point));
             var leadOutCodes = leadOut.Generate(leadOutPoint, leadOutNormal, turn);
             program.Codes.AddRange(leadOutCodes);
@@ -1919,6 +1929,29 @@ namespace OpenNest.CNC.CuttingStrategy
             // Reaching both ways, or tangent to an arc: pierce straight in from the same distance.
             var pierce = leadIn.GetPiercePoint(entry, normal, winding);
             return new LineLeadIn { Length = pierce.DistanceTo(entry), ApproachAngle = 90 }.Generate(entry, normal, winding);
+        }
+
+        // A support-tabbed perimeter's lead-in, kept when it stays out of the tab gap between
+        // `entry` and `cutEnd`, where the trimmed cut stops. One that reaches along the gap is
+        // mirrored about the entry normal (across the cut's travel `tangent`), so it approaches from
+        // the cut's side; at a convex corner the gap lies along the other edge, so an in-line lead
+        // is kept. On a curved entry a mirrored arc would meet the cut tangentially, and a lead
+        // reaching both ways cannot be turned, so those pierce straight in from the same distance.
+        private static List<ICode> TabbedPerimeterLeadIn(List<ICode> codes, LeadIn leadIn, Vector entry, double normal,
+            Vector cutEnd, RotationType turn, Vector? tangent, bool onArc)
+        {
+            var span = entry.DistanceTo(cutEnd);
+            var forward = new Vector((entry.X - cutEnd.X) / span, (entry.Y - cutEnd.Y) / span);
+            if (ReachBehind(codes, entry, forward) <= Tolerance.Epsilon)
+                return codes;
+            if (tangent is { } travel && !(onArc && codes.Count > 0 && codes[^1] is ArcMove))
+            {
+                var mirrored = codes.Select(code => Mirror(code, entry, travel)).ToList();
+                if (ReachBehind(mirrored, entry, forward) <= Tolerance.Epsilon)
+                    return mirrored;
+            }
+            var pierce = leadIn.GetPiercePoint(entry, normal, turn);
+            return new LineLeadIn { Length = pierce.DistanceTo(entry), ApproachAngle = 90 }.Generate(entry, normal, turn);
         }
 
         // How far the lead motions of `codes` (absolute, after their first rapid) reach behind

@@ -604,7 +604,9 @@ refused, not repaired. A locked program that does not (a tab gap, a partial, rev
 or retraced cut) is kept as given with a fixed-lead warning instead; see below. The
 no-parameter route retains its narrower compatibility contract and still refuses
 fixed-program violations. A planned lead-out that may bridge a tab, or a malformed
-emitted arc, is refused, not automatically repaired. Tabbed lead-outs leave from the
+emitted arc, is refused, not automatically repaired. A tabbed perimeter's lead-in that
+would reach back over its tab is turned away from it at emission (see
+[support tabs](support-tabs.md)). Tabbed lead-outs leave from the
 trimmed cut end; planning runs pre-post review's open-cut proof on them (see
 [post verification](post-verification.md)), so a support-tabbed or tabbed perimeter with a
 lead-out that stays out of its tab plans like any other, and one that reaches into it is refused.
