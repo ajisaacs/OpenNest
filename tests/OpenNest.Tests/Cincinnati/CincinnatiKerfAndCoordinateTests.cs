@@ -157,32 +157,8 @@ public class CincinnatiKerfAndCoordinateTests
     private static string WithoutDate(string output) =>
         string.Join('\n', output.Split('\n').Where((_, i) => i != 2));
 
-    /// <summary>
-    /// Mid-line (or at an arc's start), the point just right of travel is in the part under G41
-    /// and the point just left of it under G42; the other side is the kerf's.
-    /// </summary>
-    private static void AssertPartOnCompensatedSide(CincinnatiReplay.CutMove move)
-    {
-        Vector at, travel;
-        if (move.Center is { } center)
-        {
-            at = move.From;
-            var radial = move.From - center;
-            travel = move.Clockwise ? new Vector(radial.Y, -radial.X) : new Vector(-radial.Y, radial.X);
-        }
-        else
-        {
-            at = (move.From + move.To) * 0.5;
-            travel = move.To - move.From;
-        }
-
-        var length = System.Math.Sqrt(travel.X * travel.X + travel.Y * travel.Y);
-        var right = new Vector(travel.Y / length, -travel.X / length);
-        var partSide = move.Compensation == "G41" ? right : new Vector(-right.X, -right.Y);
-
-        Assert.True(InPart(at + partSide * 0.01), $"Part is not on the compensated side at {at}");
-        Assert.False(InPart(at - partSide * 0.01), $"Kerf side is in the part at {at}");
-    }
+    private static void AssertPartOnCompensatedSide(CincinnatiReplay.CutMove move) =>
+        ReplayAssert.PartOnCompensatedSide(move, InPart);
 
     private static bool InPart(Vector p) =>
         p.X > Location.X && p.X < Location.X + 10
