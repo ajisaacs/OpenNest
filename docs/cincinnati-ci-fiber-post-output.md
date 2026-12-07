@@ -156,6 +156,32 @@ Until then such nests still post `MSN` through `DefaultMaterialCode`.
   partial output; discard it. Successful generation and tests do not establish
   that a program is safe to run on a particular machine.
 
+## Open questions
+
+Nothing below has run on the machine. On November 25, 2026 the shop asked Cincinnati the
+first seven questions; the answers were still pending on December 6, 2026. The evidence
+is the production nest this post follows (`12992-4SS_NEST.nc`, August 20, 2026) and
+the Cincinnati samples named above.
+
+| # | Question | Evidence | This post now | If the answer differs |
+|---|---|---|---|---|
+| 1 | Hole lead-in macro: `L2` or `L4`? Does `L2` exist? | Production nest: `L2` before holes, `L4` before perimeters. Cincinnati samples: `L4` before both. | `L2` for holes (**Layer: interior lead-in**). | Change that default to `L4`. |
+| 2 | What does `G141` do? | Cincinnati samples: after every `G41`/`G42`. Production nest: never. Not in the CNC Codes Handbook. | Never written. | Write it after `G41`/`G42` if required. |
+| 3 | Is `M104 Z2.0` valid, and what does it do? | Not in the CNC Codes Handbook or the samples. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
+| 4 | What do `G32` and `G33` do? | Not in the samples. | Never written. **Head height lock** and **unlock** are blank, so head-locked overcuts are refused. | If they lock the head height, fill those settings. |
+| 5 | Must restart labels be unique? | Cincinnati samples: labels and `V.E.R3` count up through the sheet. | Count up through the program (once per per-sheet program). | None expected. |
+| 6 | `M50` or not, and more than one sheet per program? | Production nest: `M50`, `M30`. Cincinnati samples: `M30` only, one sheet per program. | `M50` before `M30`; **One program per sheet** on by default. | Clear **Pallet change code**. The single-program sequence stays a release blocker until confirmed. |
+| 7 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L4`, `L6` and `ZHSOFF` contain? | None: macro bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1, 3, 4 and the items below. |
+
+Also unconfirmed, but not asked:
+
+- **Etch.** The etch macros are unknown. This post leaves etch out (**Skip scribe layer**,
+  on by default); turned off, it would write marks through the cut macros (`L4`, `L6`),
+  which likely cuts them. Keep it on until the etch macros are known.
+- **`L4` without compensation** before a cut-off or an uncompensated common-line cut (see
+  [output contract](#output-contract)).
+- **Metric:** `MetricUnitCode` `0` is a guess.
+
 ## Verification
 
 [Output-contract tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberPostProcessorTests.cs)
@@ -163,6 +189,11 @@ cover a square with a hole, kerf side for either winding, coordinate
 transforms/formatting, lead-in rejection,
 cut-off sequencing and output, table bounds, suppression/scribe handling, and
 multi-sheet output in both modes.
+[Replay tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberReplayTests.cs) read the posted
+program back as the machine would (absolute moves, arc `I`/`J` from the arc start, `G41`/`G42`)
+and check that it cuts the shared contours' pierces, moves and arcs, keeps the kerf in the scrap,
+and is the same whether part and hole programs are stored absolute or incremental. They prove the
+post writes the planned path, not that the controller accepts its codes.
 [Common-line post tests](../tests/OpenNest.Tests/CommonLines/CommonLinePostTests.cs) hold a golden
 program for a planned two-part pair (the owner's perimeter starting on the common line, and the partner's remainder), the remainders'
 compensation side for either winding, and the refusals of posts without support.
