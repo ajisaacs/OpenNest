@@ -56,6 +56,57 @@ public class CadConverterHoleTableTests
         form.Close();
     });
 
+    [Fact]
+    public void Holes_UnderTheThickness_FlagTheButton_AndEtchDrillMarksReplacesTheirCut() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new CadConverterForm { MaterialThickness = 0.375 };
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+        var button = Field<Button>(form, "btnHoleTable");
+        var small = item.Entities.OfType<Circle>().Single(c => c.Radius < 0.2);
+
+        // The 0.25 hole is under 0.375; the 0.5 holes are not.
+        Assert.Equal("Holes (1 too small)", button.Text);
+        button.PerformClick();
+        var table = Assert.Single(form.OwnedForms.OfType<HoleTableForm>());
+        Assert.Equal(0.375, table.Thickness, 9);
+        var grid = table.Controls.OfType<DataGridView>().Single();
+        Assert.NotEqual(grid.Rows[0].DefaultCellStyle.ForeColor, grid.Rows[1].DefaultCellStyle.ForeColor);
+        var drill = table.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>().Single();
+        Assert.True(drill.Enabled);
+
+        drill.PerformClick();
+
+        Assert.Equal(OpenNest.Converters.EntityRole.Display, item.EntityRoles[small.Id]);
+        Assert.Equal(2, item.Entities.Count(e => e.Tag == OpenNest.Dimensions.DrillMarks.Tag));
+        Assert.Equal("Holes...", button.Text);
+        Assert.Single(grid.Rows.Cast<DataGridViewRow>());
+        Assert.False(drill.Enabled);
+
+        table.Close();
+        form.Close();
+    });
+
+    [Fact]
+    public void Holes_ChangingTheThickness_ReflagsTheHoles() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new CadConverterForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var button = Field<Button>(form, "btnHoleTable");
+        Assert.Equal("Holes...", button.Text);
+
+        button.PerformClick();
+        var table = Assert.Single(form.OwnedForms.OfType<HoleTableForm>());
+        var box = table.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<System.Windows.Forms.NumericUpDown>().Single();
+        box.Value = 0.75M;
+
+        Assert.Equal("Holes (3 too small)", button.Text);
+        table.Close();
+        form.Close();
+    });
+
     private static Drawing Part()
     {
         var entities = new List<Entity>

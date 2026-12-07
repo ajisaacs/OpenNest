@@ -72,6 +72,27 @@ simplified.
   listed.
 - Diameters are rounded to four decimals, in the drawing's units; holes that agree to four
   decimals share a row. `HoleTable` (`src/OpenNest.Core/Dimensions`) builds the rows.
-- The table is a view only: it stores nothing in the drawing and never affects the program.
+- The table is a view only: it stores nothing in the drawing and never affects the program,
+  except through **Etch Drill Marks** below.
+
+### Holes too small to cut
+
+A laser cannot cut a clean hole whose diameter is under the material thickness. The converter
+takes the nest's thickness (`CadConverterForm.MaterialThickness`, from `Nest.Thickness`, in
+drawing units; zero means unknown and flags nothing), and the Hole Table's **Thickness** box
+edits it for the session.
+
+- Rows whose diameter is under the thickness (`DrillMarks.IsTooSmall`, `Tolerance.Epsilon`
+  below it) are drawn red and bold; a hole equal to the thickness is not flagged. Keyed rows
+  are flagged too.
+- Whenever the thickness is known, the bottom bar's **Holes...** button turns red and reads
+  `Holes (N too small)` for the shown drawing, whether or not the table is open.
+- **Etch Drill Marks** (enabled when a round flagged hole exists) calls `DrillMarks.Apply`:
+  each flagged round hole's entities are set to Display (shown, never cut) and a cross as wide
+  as the hole, one line along X and one along Y, is added on the center as etch (the drawing's
+  own `ETCH` layer when it has one, tagged `DrillMark`). Keyed holes are left alone: a drill
+  cannot make their key. The crosses are ordinary etch entities from then on, and are saved and
+  posted like any other mark; right-click a hole and choose **Cut** to cut it again (exclude the
+  cross yourself).
 
 File format: see [drawing dimensions](nest-file-format.md#drawing-dimensions).

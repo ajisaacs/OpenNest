@@ -1338,13 +1338,25 @@ namespace OpenNest.Forms
 
         private HoleTableForm holeTable;
 
+        /// <summary>
+        /// The material thickness, in drawing units, holes are checked against: a hole under it is
+        /// too small to laser cut. Zero when not known; the Hole Table can set it.
+        /// </summary>
+        internal double MaterialThickness { get; set; }
+
         private void OnHoleTableClick(object sender, EventArgs e)
         {
             if (holeTable == null || holeTable.IsDisposed)
             {
-                holeTable = new HoleTableForm();
+                holeTable = new HoleTableForm { Thickness = MaterialThickness };
                 var corner = entityView1.PointToScreen(new Point(entityView1.Width, 0));
                 holeTable.Location = new Point(corner.X - holeTable.Width - 12, corner.Y + 12);
+                holeTable.ThicknessChanged += (_, _) =>
+                {
+                    MaterialThickness = holeTable.Thickness;
+                    RefreshHoleTable();
+                };
+                holeTable.DrillMarksRequested += (_, _) => EtchDrillMarks();
                 holeTable.FormClosed += (_, _) =>
                 {
                     holeTable = null;
@@ -1360,15 +1372,58 @@ namespace OpenNest.Forms
             RefreshHoleTable();
         }
 
-        // Lists the current drawing's round holes as they will be cut and colors them on the view.
+        // Lists the current drawing's round holes as they will be cut and colors them on the view,
+        // and flags the Holes button when any is under the material thickness.
         private void RefreshHoleTable()
         {
-            if (holeTable == null || holeTable.IsDisposed)
+            var tableOpen = holeTable != null && !holeTable.IsDisposed;
+            var item = CurrentItem;
+            var sizes = item == null || (!tableOpen && !(MaterialThickness > 0))
+                ? Array.Empty<HoleSize>()
+                : HoleTable.Build(VisibleEntities(item));
+            FlagSmallHoles(DrillMarks.TooSmall(sizes, MaterialThickness).Sum(s => s.Quantity));
+
+            if (tableOpen)
+                entityView1.HoleColors = holeTable.ShowSizes(sizes, item?.Name);
+        }
+
+        private void FlagSmallHoles(int count)
+        {
+            if (count > 0)
+            {
+                btnHoleTable.Text = $"Holes ({count} too small)";
+                btnHoleTable.BackColor = Color.FromArgb(200, 60, 40);
+                btnHoleTable.ForeColor = Color.White;
+            }
+            else
+            {
+                btnHoleTable.Text = "Holes...";
+                btnHoleTable.BackColor = SystemColors.Control;
+                btnHoleTable.ForeColor = SystemColors.ControlText;
+            }
+        }
+
+        // Stops cutting the round holes under the material thickness and etches a cross on each
+        // center, so the shop drills them after cutting.
+        private void EtchDrillMarks()
+        {
+            var item = CurrentItem;
+            if (item == null)
                 return;
 
-            var item = CurrentItem;
-            var sizes = item == null ? Array.Empty<HoleSize>() : HoleTable.Build(VisibleEntities(item));
-            entityView1.HoleColors = holeTable.ShowSizes(sizes, item?.Name);
+            var sizes = DrillMarks.TooSmall(HoleTable.Build(VisibleEntities(item)), MaterialThickness);
+            if (DrillMarks.Apply(item.Entities, item.EntityRoles, sizes) == 0)
+                return;
+
+            item.EntityCount = item.Entities.Count;
+            entityView1.Entities.Clear();
+            entityView1.Entities.AddRange(item.Entities);
+            filterPanel.LoadItem(item.Entities, item.Bends);
+            lblEntityCount.Text = $"{item.EntityCount} entities";
+            OnFilterChanged(this, EventArgs.Empty);
+            RefreshDimensions(item);
+            RefreshLabelBox(item);
+            entityView1.Invalidate();
         }
 
         private void OnShowOriginalChanged(object sender, EventArgs e)

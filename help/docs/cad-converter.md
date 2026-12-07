@@ -107,7 +107,22 @@ You can drag the table aside if it covers part of the drawing.
 - Slots and other shapes aren't listed, nor are etched, display-only or excluded circles.
 
 The table follows the drawing you're checking and updates as you change what's cut. It
-only shows; it doesn't change the drawing.
+only shows; it doesn't change the drawing unless you click **Etch Drill Marks**.
+
+### Holes too small to laser cut {#small-holes}
+
+A laser can't cut a clean hole smaller than the material is thick, such as a .200 hole in
+3/8 plate. The converter checks every hole against the nest's thickness:
+
+- When any hole is too small, the **Holes...** button turns red and says how many, for
+  example **Holes (4 too small)**.
+- In the Hole Table those sizes are red. Change **Thickness** at the top of the table if
+  the nest has none or you're checking for another material.
+- **Etch Drill Marks** stops cutting the red holes and etches a cross on each center
+  instead, as wide as the hole, so the shop can drill them after cutting. The hole stays
+  on screen as display only. To cut one again, right-click it and choose **Cut**, then
+  exclude its cross.
+- Keyed holes are flagged but not marked: a drill can't make the key.
 
 ## Part number label {#label-box}
 

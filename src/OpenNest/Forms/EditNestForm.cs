@@ -770,7 +770,7 @@ namespace OpenNest.Forms
         /// <summary>Converts <paramref name="files"/> in the CAD converter and adds the drawings it returns.</summary>
         internal void ImportFiles(string[] files)
         {
-            using var converter = new CadConverterForm { DrawingUnits = Nest.Units };
+            using var converter = new CadConverterForm { DrawingUnits = Nest.Units, MaterialThickness = Nest.Thickness };
             converter.AddFiles(files);
 
             if (converter.ShowDialog() != DialogResult.OK)
@@ -1707,7 +1707,7 @@ namespace OpenNest.Forms
                 NestWriter.GetProgramText(program) + "\0" + NestWriter.GetSubProgramsText(program);
             var snapshot = DrawingProgramSnapshot.Capture(editedDrawings, ProgramText);
             var loaded = editedDrawings.Select(d => ProgramText(d.Program)).ToList();
-            using var converter = new CadConverterForm { DrawingUnits = Nest.Units };
+            using var converter = new CadConverterForm { DrawingUnits = Nest.Units, MaterialThickness = Nest.Thickness };
             // LoadDrawings can edit live programs even when the dialog is canceled.
             PlateView.InvalidateOverlapCheck();
             converter.LoadDrawings(editedDrawings);
