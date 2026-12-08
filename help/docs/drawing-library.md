@@ -130,6 +130,30 @@ The drawing in the nest is a copy. Editing it in the nest never changes the libr
    it. The change applies to the nest right away.
 2. The totals for the whole nest.
 
+## Import files into the library {#import-files}
+
+To put new parts into the library without making a nest first, choose
+**File > Import to Drawing Library...**, or click **Import Files...** on the library's
+Library tab. Pick one or more DXF, DWG or SVG files, or drop them on the dialog.
+
+1. Fill in **Customer**, **Material**, **Grade** and **Thickness** at the top. Files
+   you add get these details. **Apply to All** or **Apply to Selected** sets them again
+   on rows already listed.
+2. Change any row's name or details in the list. The name starts as the file name.
+3. Check the **Save As** column. When no library drawing has the name, the file is saved
+   as a **New drawing**. When one already has it, the file is saved as its
+   **New revision**. When several have it, the row is skipped unless you choose
+   **New drawing**. Choose **Skip** to leave a file out.
+4. Click **Import**.
+
+Every row needs a material and a thickness, so Make Nests can group the drawing with
+others. If a material or grade isn't used by any library drawing yet, OpenNest asks
+before saving, in case it's a typo. Files are read in the new-nest units, and the
+thickness is in those units.
+
+The **Library** column shows what happened to each file. Rows already imported are
+locked, so you can fix the rest and click **Import** again.
+
 ## Save a drawing to the library {#save-to-library}
 
 To put a drawing from the open nest into the library, right-click it in the drawing

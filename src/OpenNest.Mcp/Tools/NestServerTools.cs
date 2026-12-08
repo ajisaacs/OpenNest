@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ModelContextProtocol.Server;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Geometry;
 using OpenNest.Mcp.Database;
 
@@ -84,6 +85,246 @@ namespace OpenNest.Mcp.Tools
                     sb.AppendLine($"In {sets.Total} set(s):");
                     foreach (var set in sets.Items)
                         sb.AppendLine($"- {set.Name} | id {set.Id} rev {set.Revision}{(set.Archived ? " | archived" : "")}");
+                }
+                return sb.ToString();
+            });
+
+        [McpServerTool(Name = "update_drawing")]
+        [Description("Save a new revision of a library drawing's details, as the desktop's Edit Library Drawing does: material, grade, thickness, name, customer, notes. Omitted fields keep their current value. The geometry is kept, and nests that already hold the drawing keep the revision they copied. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true; a change that would duplicate another active drawing (same customer, name, material, grade, thickness and cut type) is refused unless allowDuplicate is true.")]
+        public Task<string> UpdateDrawing(
+            [Description("Drawing id, or its exact name")] string drawing,
+            [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
+            [Description("New grade, e.g. '304'; empty string clears it (optional)")] string grade = null,
+            [Description("New thickness in the drawing's units, greater than zero (optional)")] double? thickness = null,
+            [Description("New name (optional)")] string name = null,
+            [Description("New customer (optional)")] string customer = null,
+            [Description("New notes, replacing the current ones (optional)")] string notes = null,
+            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
+            [Description("Save even when another active drawing has the same details (default false)")] bool allowDuplicate = false,
+            CancellationToken cancellationToken = default) =>
+            RunAsync(async () =>
+            {
+                var (current, error) = await ResolveDrawingAsync(drawing, cancellationToken);
+                if (current == null)
+                    return Error(error);
+                if (current.Archived)
+                    return Error($"'{current.Name}' is archived; an archived library drawing cannot be edited.");
+                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
+                    return Error("thickness must be a number greater than zero.");
+                if (name != null && name.Trim().Length == 0)
+                    return Error("name cannot be blank.");
+
+                var session = new DrawingLibraryEditSession(_server.Library, current, _server.UserName);
+                var details = session.Details;
+                if (material != null || grade != null)
+                {
+                    var choices = await session.LoadChoicesAsync(null, cancellationToken);
+                    var (spelled, spellError) = SpellMaterial(choices, material ?? details.MaterialName,
+                        grade ?? details.MaterialGrade, newMaterial);
+                    if (spellError != null)
+                        return Error(spellError);
+                    details = details with { MaterialName = spelled.Material, MaterialGrade = spelled.Grade };
+                }
+                details = details with
+                {
+                    Name = name?.Trim() ?? details.Name,
+                    Customer = customer?.Trim() ?? details.Customer,
+                    Thickness = thickness ?? details.Thickness,
+                };
+                var newNotes = notes ?? current.Notes;
+                var settings = current.Settings ?? new DrawingNestingSettings();
+
+                var ruleError = session.GetError(details, newNotes, settings);
+                if (ruleError != null)
+                    return Error(ruleError);
+                if (session.IsUnchanged(details, newNotes, settings))
+                    return $"Nothing to change; '{current.Name}' stays at revision {current.Revision}.\n{DescribeDrawing(current)}";
+                if (!allowDuplicate)
+                {
+                    var collisions = await session.FindCollisionsAsync(details, cancellationToken);
+                    if (collisions.Count > 0)
+                        return Error("nothing was saved; other active library drawings already have these details "
+                            + "(pass allowDuplicate to save anyway):\n"
+                            + string.Join("\n", collisions.Take(10).Select(c => "- " + DescribeDrawing(c))));
+                }
+
+                var saved = await session.SaveAsync(details, newNotes, settings, cancellationToken);
+                var sb = new StringBuilder();
+                sb.AppendLine($"Saved revision {saved.Revision}.");
+                sb.AppendLine("Was: " + DescribeDrawing(current));
+                sb.AppendLine("Now: " + DescribeDrawing(saved));
+                sb.AppendLine("Nests that already hold this drawing keep the revision they copied; change a saved nest's material with update_nest.");
+                return sb.ToString();
+            });
+
+        [McpServerTool(Name = "add_drawing")]
+        [Description("Import a DXF, DWG or SVG file straight into the nest server's drawing library, as the desktop's File > Import to Drawing Library does; no nest or plate is needed. Material and thickness are required so plan_release and make_nests accept the drawing at once. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true. When an active library drawing already has the name, nothing is saved unless revise names the drawing to give this file as its next revision, or allowDuplicate adds a separate drawing. Returns the drawing's id, name, revision and size.")]
+        public Task<string> AddDrawing(
+            [Description("Absolute path to the DXF, DWG or SVG file")] string path,
+            [Description("Material name, e.g. 'Mild Steel'; required unless revise gives it")] string material = null,
+            [Description("Thickness in the drawing's units, greater than zero; required unless revise gives it")] double? thickness = null,
+            [Description("Grade, e.g. 'HR' or '304' (optional)")] string grade = null,
+            [Description("Drawing name (defaults to the file name without extension, or the revised drawing's name)")] string name = null,
+            [Description("Customer (optional)")] string customer = null,
+            [Description("Notes (optional)")] string notes = null,
+            [Description("Units of the drawing: 'inches' or 'millimeters' (default inches, or the revised drawing's)")] string units = null,
+            [Description("Cut type: Laser, Waterjet or Plasma (default Laser, or the revised drawing's)")] string cutType = null,
+            [Description("Library drawing id or exact name to save this file as the next revision of (new geometry and details); omitted details keep that drawing's values (optional)")] string revise = null,
+            [Description("Add a separate drawing even when an active library drawing already has this name (default false)")] bool allowDuplicate = false,
+            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
+            [Description("How many of an SVG's units make an inch; required only when the file does not state its real-world size")] double? svgUnitsPerInch = null,
+            CancellationToken cancellationToken = default) =>
+            RunAsync(async () =>
+            {
+                if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+                    return Error($"file not found: {path}");
+                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
+                    return Error("thickness must be a number greater than zero.");
+                if (name != null && name.Trim().Length == 0)
+                    return Error("name cannot be blank.");
+                if (revise != null && allowDuplicate)
+                    return Error("Pass revise or allowDuplicate, not both.");
+
+                DrawingLibraryRecord target = null;
+                if (revise != null)
+                {
+                    var (found, reviseError) = await ResolveDrawingAsync(revise, cancellationToken);
+                    if (found == null)
+                        return Error(reviseError);
+                    if (found.Archived)
+                        return Error($"'{found.Name}' is archived; restore it on the desktop before revising it.");
+                    target = found;
+                }
+
+                Units drawingUnits;
+                if (units == null)
+                    drawingUnits = target?.Units ?? Units.Inches;
+                else if (!TryParseUnits(units, out drawingUnits))
+                    return Error($"Unknown units '{units}'. Use inches or millimeters.");
+                if (target != null && drawingUnits != target.Units)
+                    return Error($"'{target.Name}' is in {target.Units}; a revision keeps its drawing's units.");
+                var cut = target?.CutType ?? CutType.Laser;
+                if (cutType != null && !Enum.TryParse(cutType.Trim(), true, out cut) || !Enum.IsDefined(cut))
+                    return Error($"Unknown cut type '{cutType}'. Use Laser, Waterjet or Plasma.");
+
+                var materialName = material ?? target?.MaterialName;
+                var thicknessValue = thickness ?? target?.Thickness ?? 0;
+                if (string.IsNullOrWhiteSpace(materialName))
+                    return Error("material is required (e.g. 'Mild Steel'), so plan_release can group the drawing.");
+                if (!(thicknessValue > 0))
+                    return Error("thickness is required, greater than zero, so plan_release can group the drawing.");
+                var choices = await DrawingLibraryChoices.LoadAsync(_server.Library, drawingUnits, null, null, cancellationToken);
+                var (spelled, spellError) = SpellMaterial(choices, materialName,
+                    grade ?? (material == null ? target?.MaterialGrade : null), newMaterial);
+                if (spellError != null)
+                    return Error(spellError);
+
+                var import = new LibraryFileImport(_server.Library, _server.ServerUrl, _server.UserName, drawingUnits, cut);
+                var row = import.Read(path, name?.Trim() ?? target?.Name, svgUnitsPerInch);
+                if (row.Drawing == null)
+                    return Error($"'{path}': {row.ImportError}.");
+                row.Customer = customer?.Trim() ?? target?.Customer ?? "";
+                row.MaterialName = spelled.Material;
+                row.MaterialGrade = spelled.Grade;
+                row.Thickness = thicknessValue;
+                row.Notes = notes ?? target?.Notes ?? "";
+
+                if (target == null && !allowDuplicate)
+                {
+                    var named = await import.FindActiveNamedAsync(row.Name, cancellationToken);
+                    if (named.Count > 0)
+                        return Error($"nothing was saved; the library already has {named.Count} active drawing(s) named '{row.Name}'. "
+                            + "Pass revise with one's id to save this file as its next revision, or allowDuplicate to add a separate drawing:\n"
+                            + string.Join("\n", named.Take(10).Select(d => "- " + DescribeDrawing(d))));
+                }
+
+                var result = await import.SaveAsync(row, target, cancellationToken);
+                var saved = result.Saved;
+                var size = row.Size;
+                var sb = new StringBuilder();
+                sb.AppendLine(result.Outcome switch
+                {
+                    DrawingLibrarySaveOutcome.Created => "Added a new library drawing.",
+                    DrawingLibrarySaveOutcome.Revised => $"Saved revision {saved.Revision} of '{saved.Name}'.",
+                    _ => $"'{saved.Name}' already holds this file and these details; revision {saved.Revision} is unchanged.",
+                });
+                sb.AppendLine($"Id: {saved.Id}");
+                sb.AppendLine($"Name: {saved.Name}");
+                sb.AppendLine($"Revision: {saved.Revision}");
+                sb.AppendLine($"Bounding box: {Number(size.X)} x {Number(size.Y)} {(drawingUnits == Units.Millimeters ? "mm" : "in")} (X by Y)");
+                sb.AppendLine(DescribeDrawing(saved));
+                if (target != null)
+                    sb.AppendLine("Nests that already hold this drawing keep the revision they copied.");
+                return sb.ToString();
+            });
+
+        [McpServerTool(Name = "update_nest")]
+        [Description("Change a saved nest's material, grade and thickness on the nest server, as the desktop's Edit Nest dialog does, and save it as a new revision; refused if someone saved the nest since it was read. Omitted fields keep their current value. A new material or grade clears the plates' MaterialLedger stock codes, as does a new thickness, which also clears the thickness name unless one is given. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The nest's drawings keep their own library details; the result lists those that differ.")]
+        public Task<string> UpdateNest(
+            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
+            [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
+            [Description("New grade, e.g. '304'; empty string clears it (optional)")] string grade = null,
+            [Description("New thickness in the nest's units, greater than zero (optional)")] double? thickness = null,
+            [Description("The shop's name for the thickness, e.g. '10 ga'; empty string clears it (optional)")] string thicknessName = null,
+            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
+            CancellationToken cancellationToken = default) =>
+            RunAsync(async () =>
+            {
+                if (material == null && grade == null && thickness == null && thicknessName == null)
+                    return Error("Give a material, grade, thickness or thickness name to change.");
+                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
+                    return Error("thickness must be a number greater than zero.");
+                var (record, error) = await ResolveNestAsync(nest, cancellationToken);
+                if (record == null)
+                    return Error(error);
+                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                if (archive == null)
+                    return Error($"'{record.Name}' has no archive on the server.");
+                var read = SheetSizeTrials.Read(archive);
+                NestRecordFactory.ApplyMetadata(read, record);
+                var before = NestInfoValues.FromNest(read);
+
+                var values = before;
+                if (material != null || grade != null)
+                {
+                    var choices = await DrawingLibraryChoices.LoadAsync(_server.Library, read.Units, null, null, cancellationToken);
+                    var (spelled, spellError) = SpellMaterial(choices, material ?? before.MaterialName,
+                        grade ?? before.MaterialGrade, newMaterial);
+                    if (spellError != null)
+                        return Error(spellError);
+                    values = values with { MaterialName = spelled.Material, MaterialGrade = spelled.Grade };
+                }
+                var newThickness = thickness ?? before.Thickness;
+                values = values with
+                {
+                    Thickness = newThickness,
+                    // A new thickness clears the name of the old one, as the nest itself does.
+                    ThicknessName = thicknessName?.Trim() ?? (newThickness == before.Thickness ? before.ThicknessName : ""),
+                };
+                if (values == before)
+                    return $"Nothing to change; {record.Name} stays at revision {record.Revision} "
+                        + $"({Material(before.MaterialName, before.MaterialGrade, before.Thickness, read.Units)}).";
+
+                values.ApplyTo(read);
+                var bytes = SheetSizeTrials.Write(read);
+                var saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
+                    NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), record.Revision, cancellationToken);
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}, {saved.Status}).");
+                sb.AppendLine($"Was: {Material(before.MaterialName, before.MaterialGrade, before.Thickness, read.Units)}"
+                    + (before.ThicknessName.Length > 0 ? $" ({before.ThicknessName})" : ""));
+                sb.AppendLine($"Now: {Material(saved.Material, saved.MaterialGrade, saved.Thickness, saved.Units)}"
+                    + (saved.ThicknessName.Length > 0 ? $" ({saved.ThicknessName})" : ""));
+                var differ = read.Drawings
+                    .Where(d => !d.IsCutOff && d.Library is { } link && !SameMaterial(link, saved))
+                    .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (differ.Count > 0)
+                {
+                    sb.AppendLine("These drawings were copied from the library with other details (update_drawing changes the library copy):");
+                    foreach (var d in differ)
+                        sb.AppendLine($"- {d.Name}: {Material(d.Library.MaterialName, d.Library.MaterialGrade, d.Library.Thickness, d.Library.Units)} (library rev {d.Library.Revision})");
                 }
                 return sb.ToString();
             });
@@ -592,6 +833,26 @@ namespace OpenNest.Mcp.Tools
             };
         }
 
+        private static bool TryParseUnits(string text, out Units units)
+        {
+            switch ((text ?? "").Trim().ToLowerInvariant())
+            {
+                case "in":
+                case "inch":
+                case "inches":
+                    units = Units.Inches;
+                    return true;
+                case "mm":
+                case "millimeter":
+                case "millimeters":
+                    units = Units.Millimeters;
+                    return true;
+                default:
+                    units = default;
+                    return false;
+            }
+        }
+
         private async Task<List<DrawingSetRecord>> FindSetsByNameAsync(string name, CancellationToken cancellationToken)
         {
             var page = await _server.Sets.QueryAsync(new DrawingSetQuery
@@ -648,6 +909,36 @@ namespace OpenNest.Mcp.Tools
             };
         }
 
+        // The material and grade as the library spells them (matched by SharedListNames.Key), or an
+        // error when the library has no such material or grade and newMaterial does not allow one.
+        private static ((string Material, string Grade) Spelled, string Error) SpellMaterial(
+            DrawingLibraryChoices choices, string material, string grade, bool newMaterial)
+        {
+            material = (material ?? "").Trim();
+            grade = (grade ?? "").Trim();
+            if (material.Length == 0)
+                return (default, "material cannot be blank.");
+            var knownMaterial = choices.FindMaterial(material);
+            if (knownMaterial == null && !newMaterial)
+                return (default, $"No library drawing uses the material '{material}'. Library materials: "
+                    + string.Join(", ", choices.Materials) + ". Pass newMaterial to use a new one.");
+            material = knownMaterial ?? material;
+            if (grade.Length == 0)
+                return ((material, ""), null);
+            var grades = choices.GradesOf(material);
+            var knownGrade = choices.FindGrade(material, grade);
+            if (knownGrade == null && !newMaterial)
+                return (default, $"No library drawing of {material} uses the grade '{grade}'. Its grades: "
+                    + (grades.Count == 0 ? "(none)" : string.Join(", ", grades)) + ". Pass newMaterial to use a new one.");
+            return ((material, knownGrade ?? grade), null);
+        }
+
+        private static bool SameMaterial(DrawingLibraryLink link, NestRecord nest) =>
+            SharedListNames.Key(link.MaterialName) == SharedListNames.Key(nest.Material)
+            && SharedListNames.Key(link.MaterialGrade) == SharedListNames.Key(nest.MaterialGrade)
+            && link.Units == nest.Units
+            && DrawingLibraryRules.NormalizeThickness(link.Thickness) == DrawingLibraryRules.NormalizeThickness(nest.Thickness);
+
         private static LibraryPackage ReadPackage(byte[] bytes)
         {
             var contents = OpenNest.IO.DrawingPackage.Read(bytes);
@@ -675,6 +966,10 @@ namespace OpenNest.Mcp.Tools
             catch (DrawingSetSaveConflictException ex)
             {
                 return Error($"Someone saved the set since it was read (now revision {ex.Current.Revision}); nothing was changed. Try again.");
+            }
+            catch (DrawingLibraryConflictException ex)
+            {
+                return Error($"Someone saved the drawing since it was read (now revision {ex.Current.Revision}); nothing was changed. Try again.");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

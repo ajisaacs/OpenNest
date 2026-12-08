@@ -34,6 +34,36 @@ public sealed class DrawingLibraryChoices
             catalog?.Where(m => m != null).ToList() ?? new(), units);
     }
 
+    /// <summary>
+    /// The choices of the active library drawings (the newest <see cref="DrawingLibrarySaveSession.MaxScannedDrawings"/>
+    /// when there are more), then <paramref name="extra"/> records, plus <paramref name="catalog"/>'s materials.
+    /// </summary>
+    public static async Task<DrawingLibraryChoices> LoadAsync(IDrawingLibrary library, Units units,
+        IEnumerable<DrawingLibraryRecord>? extra = null, IEnumerable<MaterialConfig>? catalog = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        var records = new List<DrawingLibraryRecord>();
+        var offset = 0;
+        while (offset < DrawingLibrarySaveSession.MaxScannedDrawings)
+        {
+            var page = await library.QueryAsync(new DrawingLibraryQuery
+            {
+                Sort = DrawingSortField.SavedAt,
+                Descending = true,
+                Offset = offset,
+                Limit = DrawingLibraryQuery.MaxLimit,
+            }, cancellationToken);
+            records.AddRange(page.Items);
+            offset += page.Items.Count;
+            if (page.Items.Count == 0 || offset >= page.Total)
+                break;
+        }
+        if (extra != null)
+            records.AddRange(extra);
+        return From(records, units, catalog);
+    }
+
     public Units Units { get; }
 
     /// <summary>Customers, sorted.</summary>
@@ -50,6 +80,26 @@ public sealed class DrawingLibraryChoices
             return Array.Empty<string>();
         return Distinct(_records.Where(r => SharedListNames.Key(r.MaterialName) == key).Select(r => r.MaterialGrade)
             .Concat(_catalog.Where(m => SharedListNames.Key(m.Name) == key).Select(m => m.Grade)));
+    }
+
+    /// <summary>
+    /// <paramref name="material"/> as these choices spell it (matched by <see cref="SharedListNames.Key"/>),
+    /// or null when none of them is that material.
+    /// </summary>
+    public string? FindMaterial(string? material)
+    {
+        var key = SharedListNames.Key(material);
+        return key.Length == 0 ? null : Materials.FirstOrDefault(m => SharedListNames.Key(m) == key);
+    }
+
+    /// <summary>
+    /// <paramref name="grade"/> as these choices spell it for <paramref name="material"/>, or null
+    /// when the material has no such grade.
+    /// </summary>
+    public string? FindGrade(string? material, string? grade)
+    {
+        var key = SharedListNames.Key(grade);
+        return key.Length == 0 ? null : GradesOf(material).FirstOrDefault(g => SharedListNames.Key(g) == key);
     }
 
     /// <summary>
