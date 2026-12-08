@@ -34,6 +34,36 @@ public sealed class DrawingLibraryChoices
             catalog?.Where(m => m != null).ToList() ?? new(), units);
     }
 
+    /// <summary>
+    /// The choices of the active library drawings (the newest <see cref="DrawingLibrarySaveSession.MaxScannedDrawings"/>
+    /// when there are more), then <paramref name="extra"/> records, plus <paramref name="catalog"/>'s materials.
+    /// </summary>
+    public static async Task<DrawingLibraryChoices> LoadAsync(IDrawingLibrary library, Units units,
+        IEnumerable<DrawingLibraryRecord>? extra = null, IEnumerable<MaterialConfig>? catalog = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        var records = new List<DrawingLibraryRecord>();
+        var offset = 0;
+        while (offset < DrawingLibrarySaveSession.MaxScannedDrawings)
+        {
+            var page = await library.QueryAsync(new DrawingLibraryQuery
+            {
+                Sort = DrawingSortField.SavedAt,
+                Descending = true,
+                Offset = offset,
+                Limit = DrawingLibraryQuery.MaxLimit,
+            }, cancellationToken);
+            records.AddRange(page.Items);
+            offset += page.Items.Count;
+            if (page.Items.Count == 0 || offset >= page.Total)
+                break;
+        }
+        if (extra != null)
+            records.AddRange(extra);
+        return From(records, units, catalog);
+    }
+
     public Units Units { get; }
 
     /// <summary>Customers, sorted.</summary>

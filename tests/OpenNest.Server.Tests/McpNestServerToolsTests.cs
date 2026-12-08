@@ -209,6 +209,88 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task UpdateDrawing_SavesANewRevisionInTheLibrarySpelling_AndRefusesUnknownMaterials()
+    {
+        using var server = new Server();
+        var a = await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        var stainless = await server.StoreAsync("SYN-S", 5, "Synthetic Stainless");
+        await server.Library.UpdateMetadataAsync(stainless.Id, new DrawingLibraryRecord
+        {
+            Id = stainless.Id,
+            Name = stainless.Name,
+            Customer = stainless.Customer,
+            MaterialName = stainless.MaterialName,
+            MaterialGrade = "304",
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CutType = CutType.Laser,
+            SavedBy = "Synthetic operator",
+        }, stainless.Revision);
+
+        Assert.StartsWith("Error: No library drawing uses the material 'Unobtanium'",
+            await server.Tools.UpdateDrawing("SYN-A", material: "Unobtanium"));
+        Assert.StartsWith("Error: No library drawing of Synthetic Stainless uses the grade '316'",
+            await server.Tools.UpdateDrawing("SYN-A", material: "Synthetic Stainless", grade: "316"));
+        Assert.StartsWith("Error: thickness", await server.Tools.UpdateDrawing("SYN-A", thickness: 0));
+        Assert.Equal(1, (await server.Library.GetAsync(a.Id))!.Revision);
+
+        // Matched ignoring case and spacing, saved as the library spells it.
+        var updated = await server.Tools.UpdateDrawing("syn-a", material: "synthetic  STAINLESS", grade: "304", thickness: 0.135);
+        Assert.StartsWith("Saved revision 2.", updated);
+        var stored = (await server.Library.GetAsync(a.Id))!;
+        Assert.Equal(("Synthetic Stainless", "304", 0.135, "Synthetic customer", "SYN-A"),
+            (stored.MaterialName, stored.MaterialGrade, stored.Thickness, stored.Customer, stored.Name));
+        Assert.Equal(a.PackageSha256, stored.PackageSha256);
+        Assert.Contains("Was: SYN-A", updated);
+        Assert.Contains("Synthetic Steel Grade A 0.25 in", updated);
+
+        Assert.StartsWith("Nothing to change", await server.Tools.UpdateDrawing(a.Id.ToString(), grade: "304"));
+        Assert.StartsWith("Saved revision 3.", await server.Tools.UpdateDrawing("SYN-A", notes: "Synthetic notes", customer: "Acme"));
+        Assert.Equal(("Synthetic notes", "Acme"), ((await server.Library.GetAsync(a.Id))!.Notes, (await server.Library.GetAsync(a.Id))!.Customer));
+
+        // A new material needs newMaterial; a duplicate of another drawing needs allowDuplicate.
+        Assert.StartsWith("Saved revision 4.", await server.Tools.UpdateDrawing("SYN-A", material: "Unobtanium", grade: "X1", newMaterial: true));
+        var duplicate = await server.Tools.UpdateDrawing("SYN-S", name: "SYN-A", customer: "Acme", material: "Unobtanium", grade: "X1", thickness: 0.135);
+        Assert.StartsWith("Error: nothing was saved; other active library drawings", duplicate);
+        Assert.Equal(2, (await server.Library.GetAsync(stainless.Id))!.Revision);
+    }
+
+    [Fact]
+    public async Task UpdateNest_ChangesMaterialAsEditNestDoes_AndListsDrawingsThatDiffer()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-S", 5, "Synthetic Stainless");
+        Assert.Contains("recorded (1 nest(s))", await server.Tools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, nestAfterRelease: false));
+        var record = (await server.Nests.ListAsync()).Single();
+        var nest = await server.ReadAsync(record.Id);
+        nest.ThicknessName = "Synthetic gauge";
+        var bytes = SheetSizeTrials.Write(nest);
+        record = await server.Nests.UpdateFileAsync(record.Id, bytes, NestRecordFactory.FromNest(nest, record.Id, bytes.LongLength), record.Revision);
+
+        Assert.StartsWith("Error: Give a material", await server.Tools.UpdateNest(record.Name));
+        Assert.StartsWith("Error: No library drawing uses the material", await server.Tools.UpdateNest(record.Name, material: "Unobtanium"));
+
+        // Material and grade only: the thickness and its name stay.
+        var updated = await server.Tools.UpdateNest(record.Name, material: "synthetic stainless", grade: "grade a");
+        Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", updated);
+        Assert.Contains("Now: Synthetic Stainless Grade A 0.25 in (Synthetic gauge)", updated);
+        Assert.Contains("- SYN-A: Synthetic Steel Grade A 0.25 in", updated);
+        var saved = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal(("Synthetic Stainless", "Grade A", 0.25, "Synthetic gauge"), (saved.Material, saved.MaterialGrade, saved.Thickness, saved.ThicknessName));
+        var reread = await server.ReadAsync(record.Id);
+        Assert.Equal(("Synthetic Stainless", "Grade A", 0.25), (reread.Material.Name, reread.Material.Grade, reread.Thickness));
+        Assert.Equal(2, reread.Drawings.Single(d => d.Name == "SYN-A").Quantity.Required);
+
+        Assert.StartsWith("Nothing to change", await server.Tools.UpdateNest(record.Id.ToString(), grade: "Grade A"));
+
+        // A new thickness clears the old thickness name.
+        Assert.Contains("Now: Synthetic Stainless Grade A 0.135 in", await server.Tools.UpdateNest(record.Name, thickness: 0.135));
+        saved = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((0.135, ""), (saved.Thickness, saved.ThicknessName));
+    }
+
+    [Fact]
     public async Task MakeNests_RefusesEveryGroupWhenOneCannotBeReleased()
     {
         using var server = new Server();

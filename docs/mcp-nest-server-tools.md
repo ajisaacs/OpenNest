@@ -34,6 +34,8 @@ name is refused with the ids to choose from, and an unknown one lists similar na
 |---|---|---|
 | `search_drawings` | no | Library query: text, customer, material, grade, thickness, `includeArchived`, paging. |
 | `get_drawing` | no | One drawing's record, notes and the sets that list it. |
+| `update_drawing` | yes | Next revision of a library drawing's material, grade, thickness, name, customer or notes, through the desktop's `DrawingLibraryEditSession` (metadata only: same package, nests keep the revision they copied). Omitted fields keep their value. Material and grade are matched to the library's spelling ignoring case and spacing (`SharedListNames.Key`), so `plan_release` groups them with the drawings already there; one no active drawing uses is refused unless `newMaterial`. A change duplicating another active drawing (D4) is refused unless `allowDuplicate`. |
+| `update_nest` | yes | A saved nest's material, grade, thickness and thickness name, as the Edit Nest dialog applies them (`NestInfoValues.ApplyTo`), saved as the next revision over the one just read. Material and grade are checked as in `update_drawing`. A new material, grade or thickness clears ledger stock codes; a new thickness clears the thickness name unless one is given. The nest's drawings keep their library details, and the result lists those that differ. |
 | `search_sets` | no | Set query: text, customer, `includeArchived`, paging. |
 | `get_set` | no | One set with each member's drawing and quantity per kit. |
 | `create_set` | yes | New set from `members: [{drawing, quantity}]`; refuses a name another set has, an unknown drawing or one listed twice. |
