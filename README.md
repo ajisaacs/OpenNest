@@ -46,7 +46,7 @@ dotnet run --project src/OpenNest.Avalonia/OpenNest.Avalonia.csproj # cross-plat
 2. Import DXFs via the CAD Converter (layer/color filtering, per-entity exclude and cut/etch/display-only roles, bend detection, G-code preview) or create built-in shapes
 3. Define plate size, material, quadrant, spacing
 4. Fill — the engine arranges parts
-5. Optionally add cut-off lines, apply Part Sequencing to order crossing cut-offs before their parts, then save `.nest`, export DXF or SVG, or post-process to G-code
+5. Optionally add cut-off lines and order the cut with Plan Cutting or Sequence by Path (crossing cut-offs are cut before the parts they cross), then save `.nest`, export DXF or SVG, or post-process to G-code
 
 Review part spacing before cutting, especially for interlocking pairs. See [pair-spacing checks and current limitations](docs/geometry/pair-spacing.md).
 

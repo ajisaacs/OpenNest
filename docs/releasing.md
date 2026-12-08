@@ -91,7 +91,7 @@ server/image gates, and pushes the *same smoked image* to
 be absent; retries after even a partial upload stop instead of overwriting. There
 are no `latest`, major, or minor aliases. Do not dispatch just to test publication.
 
-The image is **public** (owner decision): the source repository is public, and
+The image is **public**: the source repository is public, and
 anyone may pull the image without a GitHub login. Publishing it does not make a
 server reachable; the server has no authentication and stays on a trusted LAN
 (see [nest storage](nest-storage.md#deploying-with-compose)).
