@@ -27,7 +27,7 @@ public class ConverterEditPlacementTests
         program.Codes.Add(new LinearMove(new Vector(-1.946512, -67.5753)));
         program.Codes.Add(new LinearMove(new Vector(-1.946512, -15.1378)));
         program.Codes.Add(new LinearMove(new Vector(6.503735, -15.1378)));
-        var drawing = new Drawing("4980 A80-10 PT01", program);
+        var drawing = new Drawing("1001 A80-10 PT01", program);
         Assert.Equal(Vector.Zero, drawing.Source.Offset);
 
         var parts = new[]

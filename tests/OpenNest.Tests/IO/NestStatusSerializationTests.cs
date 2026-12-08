@@ -27,10 +27,10 @@ public class NestStatusSerializationTests
     public void RoundTrip_JobNumber_PreservedAndNormalized()
     {
         var nest = CreateMinimalNest();
-        nest.JobNumber = " 4980-88R ,, 4981-02 ";
+        nest.JobNumber = " 1001-88R ,, 1002-02 ";
 
-        Assert.Equal("4980-88R, 4981-02", nest.JobNumber);
-        Assert.Equal("4980-88R, 4981-02", RoundTrip(nest).JobNumber);
+        Assert.Equal("1001-88R, 1002-02", nest.JobNumber);
+        Assert.Equal("1001-88R, 1002-02", RoundTrip(nest).JobNumber);
         Assert.Equal("", RoundTrip(CreateMinimalNest()).JobNumber);
     }
 

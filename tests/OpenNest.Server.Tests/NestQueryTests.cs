@@ -370,7 +370,7 @@ public sealed class NestQueryTests : IDisposable
                 DateModified = new DateTime(2026, 1, 2 + index % 27, 9, 0, 0, DateTimeKind.Unspecified),
                 Material = index % 3 == 0 ? "Synthetic steel" : "Synthetic alloy",
                 MaterialGrade = index % 4 == 0 ? "" : $"Grade {index % 5}",
-                JobNumber = index % 3 == 0 ? "" : $"{4980 + index % 4}-{(index % 2 == 0 ? "r" : "R")}",
+                JobNumber = index % 3 == 0 ? "" : $"{1001 + index % 4}-{(index % 2 == 0 ? "r" : "R")}",
                 Thickness = 0.25 + index % 3 * 0.125,
                 Status = statuses[index % statuses.Length],
                 PlateCount = 1 + index % 4,

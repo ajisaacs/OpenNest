@@ -24,7 +24,7 @@ public class NestRecordFactoryTests
         {
             Name = "Current name",
             Customer = "Current customer",
-            JobNumber = "4980-88R",
+            JobNumber = "1001-88R",
             Comments = "Current notes",
             Material = currentMaterial,
             Thickness = 0.375,

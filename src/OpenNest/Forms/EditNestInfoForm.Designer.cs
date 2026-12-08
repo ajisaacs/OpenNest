@@ -187,7 +187,7 @@
             this.labelJobNumber.Name = "labelJobNumber";
             this.labelJobNumber.TabIndex = 4;
             this.labelJobNumber.Text = "Job # :";
-            this.toolTip.SetToolTip(this.labelJobNumber, "The job this nest cuts parts for. Separate several with commas, such as 4980-88R, 4981-02.");
+            this.toolTip.SetToolTip(this.labelJobNumber, "The job this nest cuts parts for. Separate several with commas, such as 1001-88R, 1002-02.");
             //
             // jobNumberBox
             //
@@ -195,7 +195,7 @@
             this.jobNumberBox.Name = "jobNumberBox";
             this.jobNumberBox.Size = new System.Drawing.Size(170, 22);
             this.jobNumberBox.TabIndex = 5;
-            this.toolTip.SetToolTip(this.jobNumberBox, "The job this nest cuts parts for. Separate several with commas, such as 4980-88R, 4981-02.");
+            this.toolTip.SetToolTip(this.jobNumberBox, "The job this nest cuts parts for. Separate several with commas, such as 1001-88R, 1002-02.");
             //
             // labelStatus
             //

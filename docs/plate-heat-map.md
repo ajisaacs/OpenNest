@@ -216,8 +216,8 @@ starts' P90 at 32–36 °C, where counting it brings them to about 3 °C.
 
 ### Hole order
 
-The part order cannot cool a part whose own holes hold most of its heat. On P241017-01 (three
-bakery vent pans of 1,709 0.25 in holes each, 1 in apart in staggered rows 0.75 in apart, beside
+The part order cannot cool a part whose own holes hold most of its heat. On a test nest (three
+vent pans of 1,709 0.25 in holes each, 1 in apart in staggered rows 0.75 in apart, beside
 ten small squares; 0.06 in mild steel), the plain hole tour cuts row after row and the part-level
 limit alone moved the hottest zones by 2%. With the limit on, each part's holes are walked by the
 same rule ([heat start limit](cutting-planner.md#heat-start-limit)): lattices in strided rows, the

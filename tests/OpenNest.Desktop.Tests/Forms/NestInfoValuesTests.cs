@@ -10,7 +10,7 @@ public class NestInfoValuesTests
         var nest = TestNests.OneSquare();
         nest.Name = "N-1";
         nest.Customer = "Acme";
-        nest.JobNumber = "4980-88R";
+        nest.JobNumber = "1001-88R";
         nest.Notes = "rush";
         nest.Thickness = 0.25;
         nest.ThicknessName = "1/4\"";
@@ -42,7 +42,7 @@ public class NestInfoValuesTests
 
         Assert.Equal("N-1", target.Name);
         Assert.Equal("Acme", target.Customer);
-        Assert.Equal("4980-88R", target.JobNumber);
+        Assert.Equal("1001-88R", target.JobNumber);
         Assert.Equal("rush", target.Notes);
         Assert.Equal(0.25, target.Thickness);
         Assert.Equal("1/4\"", target.ThicknessName);
@@ -113,7 +113,7 @@ public class NestInfoValuesTests
         var nest = InfoNest();
         var before = NestInfoValues.UndoableKey(nest);
 
-        nest.JobNumber = "4981-02";
+        nest.JobNumber = "1002-02";
 
         Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
     }

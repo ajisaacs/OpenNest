@@ -117,7 +117,7 @@ public class CadConverterLabelBoxTests
     [Fact]
     public void NoRoomOnABentTab_StartsTheBoxOnAFlangeNotTheBendLine() => ArchUnitsTests.RunSta(() =>
     {
-        // A small angle like 4980 A01 PT103: 2.04 x 1, bent up the middle.
+        // A small angle like 1001 A01 PT103: 2.04 x 1, bent up the middle.
         using var form = new LabelTestForm();
         Show(form);
         form.LoadDrawings([Part(2.04, 1, [new Bend { StartPoint = new Vector(1.02, 0), EndPoint = new Vector(1.02, 1) }])]);

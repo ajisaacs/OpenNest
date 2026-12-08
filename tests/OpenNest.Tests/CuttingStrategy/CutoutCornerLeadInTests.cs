@@ -14,7 +14,7 @@ public class CutoutCornerLeadInTests
     [InlineData(true)]
     public void ApplyLeadIns_SmallRectangularCutout_PiercesInsideOnBisector(bool reverse)
     {
-        // Dimensions of the small slots in 4980 A01 PT07.dxf.
+        // Dimensions of the small slots in 1001 A01 PT07.dxf.
         var vertices = Rectangle();
         var part = MakePart(vertices, reverse);
 

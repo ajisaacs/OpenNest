@@ -124,14 +124,14 @@ public class DrawingSetPreviewTests
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
     [Theory]
-    [InlineData("4980 A111 PT01|4980 A111 PT12|4980 A111 BRKT", "4980 A111 ")]
-    [InlineData("4980-A111-P1|4980-A111-P12", "4980-A111-")]
-    [InlineData("4980 A111|4980 A111 P1", "4980 ")]
+    [InlineData("1001 A111 PT01|1001 A111 PT12|1001 A111 BRKT", "1001 A111 ")]
+    [InlineData("1001-A111-P1|1001-A111-P12", "1001-A111-")]
+    [InlineData("1001 A111|1001 A111 P1", "1001 ")]
     [InlineData("SYN 1 |SYN 1 B", "SYN ")]
     [InlineData("PLATE|PLATES", "")]
     [InlineData("A1|B1", "")]
-    [InlineData("4980 A111 P1", "")]
-    [InlineData("4980 A111 P1|", "")]
+    [InlineData("1001 A111 P1", "")]
+    [InlineData("1001 A111 P1|", "")]
     public void SharedNamePrefix_DropsOnlyWholeLeadingWordsEveryNameShares(string names, string expected) =>
         Assert.Equal(expected, DrawingSetBrowser.SharedNamePrefix(names.Split('|')));
 

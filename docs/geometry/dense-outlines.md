@@ -8,7 +8,7 @@ slow.
 
 ## Reproduced case
 
-A braze-casing angle (`4980 A01 PT71`, 5.30 x 28.28, 3/16 steel) has a 0.98-inch curve of radius
+A braze-casing angle (5.30 x 28.28, 3/16 steel) has a 0.98-inch curve of radius
 22.9 written as 199 lines of about 0.005 inch. Its spacing outline held 414 entities, and Fill of
 33 copies on a 72 x 144 sheet took 8.6 minutes; Auto Nest's Irregular engine, which proposes such
 fills as Lattice blocks, never finished its first plate in 15 minutes.

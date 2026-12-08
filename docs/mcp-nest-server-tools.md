@@ -92,9 +92,9 @@ is not overwritten. `save: false` only reports.
 
 ```text
 search_sets {"search": "element rack"}
-plan_release {"sets": [{"set": "4348 A21 Lower element rack", "quantity": 12}]}
-make_nests {"sets": [{"set": "4348 A21 Lower element rack", "quantity": 12}],
-            "notes": "4348-102R: 12 lower element racks",
+plan_release {"sets": [{"set": "1003 A21 Lower element rack", "quantity": 12}]}
+make_nests {"sets": [{"set": "1003 A21 Lower element rack", "quantity": 12}],
+            "notes": "1003-102R: 12 lower element racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
 nest_summary {"nest": "N26-2CP"}
 renest_nest {"nest": "N26-2CP", "sheetSizes": ["72x144"]}

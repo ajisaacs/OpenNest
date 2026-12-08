@@ -8,7 +8,7 @@ public class LabelPreviewTests
     [Fact]
     public void PreviewText_IsTheNameAsItIsEtched()
     {
-        Assert.Equal("4980A01PT103", PartLabels.PreviewText("4980 A01 pt103"));
+        Assert.Equal("1001A01PT103", PartLabels.PreviewText("1001 A01 pt103"));
         Assert.Equal("1234", PartLabels.PreviewText("1234"));
         Assert.Equal("", PartLabels.PreviewText(null));
     }
@@ -35,7 +35,7 @@ public class LabelPreviewTests
     {
         var box = new LabelBox(new Vector(0, 0), 0.25, 2, 0);
 
-        var strokes = PartLabels.Layout(box, "4980A01PT103", out var fits);
+        var strokes = PartLabels.Layout(box, "1001A01PT103", out var fits);
 
         Assert.False(fits);
         Assert.NotEmpty(strokes!);

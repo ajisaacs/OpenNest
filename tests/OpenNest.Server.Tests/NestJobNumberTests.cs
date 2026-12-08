@@ -12,18 +12,18 @@ public sealed class NestJobNumberTests
         using var database = new NestDatabase(factory.DatabasePath, pooling: false);
         var id = Guid.NewGuid();
 
-        var created = database.Insert(id, Record("Job", "4980-88R"), [1]);
-        Assert.Equal("4980-88R", created.JobNumber);
+        var created = database.Insert(id, Record("Job", "1001-88R"), [1]);
+        Assert.Equal("1001-88R", created.JobNumber);
 
-        var unchanged = database.UpdateMetadata(id, Record("Job", "4980-88R"), created.Revision)!;
+        var unchanged = database.UpdateMetadata(id, Record("Job", "1001-88R"), created.Revision)!;
         Assert.Equal(created.Revision, unchanged.Revision);
 
-        var updated = database.UpdateMetadata(id, Record("Job", "4980-88R,4981-02"), created.Revision)!;
-        Assert.Equal("4980-88R, 4981-02", updated.JobNumber);
+        var updated = database.UpdateMetadata(id, Record("Job", "1001-88R,1002-02"), created.Revision)!;
+        Assert.Equal("1001-88R, 1002-02", updated.JobNumber);
         Assert.Equal(created.Revision + 1, updated.Revision);
 
         var history = database.History(id, 0, 10)!;
-        Assert.Equal(["4980-88R, 4981-02", "4980-88R"], history.Items.Select(r => r.JobNumber));
+        Assert.Equal(["1001-88R, 1002-02", "1001-88R"], history.Items.Select(r => r.JobNumber));
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class NestJobNumberTests
     {
         using var factory = new ServerFactory();
         using var database = new NestDatabase(factory.DatabasePath, pooling: false);
-        database.Insert(Guid.NewGuid(), Record("A", "4981-02"), [1]);
-        database.Insert(Guid.NewGuid(), Record("B", "4980-88R, 4156"), [1]);
+        database.Insert(Guid.NewGuid(), Record("A", "1002-02"), [1]);
+        database.Insert(Guid.NewGuid(), Record("B", "1001-88R, 4156"), [1]);
         database.Insert(Guid.NewGuid(), Record("C", ""), [1]);
 
         var found = database.Query(new NestQuery { Search = "4156" });
@@ -48,7 +48,7 @@ public sealed class NestJobNumberTests
         using var factory = new ServerFactory();
         var id = Guid.NewGuid();
         using (var database = new NestDatabase(factory.DatabasePath, pooling: false))
-            database.Insert(id, Record("Legacy", "4980-88R"), [1]);
+            database.Insert(id, Record("Legacy", "1001-88R"), [1]);
         Execute(factory.DatabasePath, """
             ALTER TABLE nests DROP COLUMN jobNumber;
             ALTER TABLE nest_revisions DROP COLUMN jobNumber;
@@ -58,7 +58,7 @@ public sealed class NestJobNumberTests
         using var upgraded = new NestDatabase(factory.DatabasePath, pooling: false);
 
         var record = upgraded.Get(id)!;
-        Assert.Equal("GM", record.Customer);
+        Assert.Equal("Acme", record.Customer);
         Assert.Equal("", record.JobNumber);
         Assert.Equal("", Assert.Single(upgraded.History(id, 0, 10)!.Items).JobNumber);
         Assert.Equal(21L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
@@ -67,7 +67,7 @@ public sealed class NestJobNumberTests
     private static NestRecord Record(string name, string jobNumber) => new()
     {
         Name = name,
-        Customer = "GM",
+        Customer = "Acme",
         JobNumber = jobNumber,
         Material = "Mild Steel",
         Thickness = 0.135,

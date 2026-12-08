@@ -47,8 +47,8 @@ namespace OpenNest
         public string Customer { get; set; }
 
         /// <summary>
-        /// The job (or jobs) this nest cuts parts for, such as "4980-88R"; several are separated
-        /// by commas ("4980-88R, 4981-02"). Setting it trims each number, drops empty ones and
+        /// The job (or jobs) this nest cuts parts for, such as "1001-88R"; several are separated
+        /// by commas ("1001-88R, 1002-02"). Setting it trims each number, drops empty ones and
         /// joins them with ", "; blank when the nest has none.
         /// </summary>
         public string JobNumber

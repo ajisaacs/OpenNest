@@ -124,7 +124,7 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "create_set")]
         [Description("Create a drawing set on the nest server from library drawings and per-kit quantities. Refuses a name another set already has.")]
         public Task<string> CreateSet(
-            [Description("Set name, e.g. '4348 A21 Lower element rack'")] string name,
+            [Description("Set name, e.g. '1003 A21 Lower element rack'")] string name,
             [Description("Members: [{\"drawing\": id or exact name, \"quantity\": per kit}]")] DrawingQuantityInput[] members,
             [Description("Customer (optional)")] string customer = null,
             [Description("Notes (optional)")] string notes = null,
@@ -337,7 +337,7 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "renest_nest")]
         [Description("Re-nest a Draft or Quote nest on the nest server from scratch (every plate removed, every drawing's required quantity nested again), optionally on the best of several sheet sizes, and save it as a new revision only when every part is placed and a layout was kept; the save is refused if someone saved the nest since it was read.")]
         public Task<string> RenestNest(
-            [Description("Nest id, or its exact name (e.g. N26-2CM)")] string nest,
+            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
             [Description(SheetSizesHelp)] string[] sheetSizes = null,
             [Description("Save the result as a new revision (default true); false only reports what it would be")] bool save = true,
             [Description("Offer MaterialLedger stock first when it is set up on this PC (default true)")] bool useLedger = true,
@@ -392,7 +392,7 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "nest_summary")]
         [Description("A saved nest on the nest server: status, material, sheets with sizes and utilization, and each drawing's required and nested quantities.")]
         public Task<string> NestSummary(
-            [Description("Nest id, or its exact name (e.g. N26-2CM)")] string nest,
+            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
             CancellationToken cancellationToken = default) =>
             RunAsync(async () =>
             {
