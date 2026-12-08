@@ -38,6 +38,17 @@ public class LocalJsonProvider : IDataProvider
         return File.Exists(path) ? ReadFile(path) : null;
     }
 
+    /// <summary>
+    /// The machine with <paramref name="id"/> saved in <paramref name="directory"/>, or null when
+    /// none is or it cannot be read. Only reads: unlike an instance, it never creates the folder,
+    /// and it never writes the built-in machine (<see cref="EnsureDefaults"/>).
+    /// </summary>
+    public static MachineConfig? ReadMachine(string directory, Guid id)
+    {
+        var path = Path.Combine(directory, $"{id}.json");
+        return File.Exists(path) ? ReadFile(path) : null;
+    }
+
     public void SaveMachine(MachineConfig machine)
     {
         var json = JsonSerializer.Serialize(machine, JsonOptions);

@@ -214,6 +214,26 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
+    /// <see cref="FindMachine"/> that writes no machine: this PC's machines are read from their
+    /// files, so a PC with none is not given the built-in one and no Machines folder is created.
+    /// For front ends that only read, such as estimates.
+    /// </summary>
+    public MachineConfig FindSavedMachine(NestMachine machine)
+    {
+        if (machine == null)
+            return null;
+        try
+        {
+            return Shared.Holding(SharedSettingKinds.Machine) is { } shared
+                ? new SharedMachineProvider(shared).GetMachine(machine.Id)
+                : LocalJsonProvider.ReadMachine(machinesDirectory, machine.Id);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return null;
+    }
+
+    /// <summary>
     /// Assigns <paramref name="machine"/> to <paramref name="nest"/> (null for none) and gives
     /// every sheet that machine's support grid, or none when the machine gives nests no grid.
     /// </summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Engine.CuttingPlanning;
@@ -157,9 +158,44 @@ namespace OpenNest.Mcp
         /// <summary>
         /// A nest holding every drawing and plate in the session, with the loaded nest's header
         /// (material, thickness, units, defaults) or defaults when none is loaded. The drawings and
-        /// plates are the session's own objects, not copies.
+        /// plates are the session's own objects, not copies, and are left as they were: each plate
+        /// keeps its own support bed (adding a plate to a nest would give it the nest's).
         /// </summary>
         public Nest Snapshot(string name)
+        {
+            var beds = AllPlates().Select(plate => (plate, plate.SupportBed)).ToList();
+            try
+            {
+                return Build(name);
+            }
+            finally
+            {
+                foreach (var (plate, bed) in beds)
+                    plate.SupportBed = bed;
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="use"/> on a <see cref="Snapshot"/> whose plates all rest on its
+        /// (the loaded nest's) support bed, as they would once saved and read back, then gives
+        /// each session plate its own bed again.
+        /// </summary>
+        public T WithSnapshot<T>(string name, Func<Nest, T> use)
+        {
+            ArgumentNullException.ThrowIfNull(use);
+            var beds = AllPlates().Select(plate => (plate, plate.SupportBed)).ToList();
+            try
+            {
+                return use(Build(name));
+            }
+            finally
+            {
+                foreach (var (plate, bed) in beds)
+                    plate.SupportBed = bed;
+            }
+        }
+
+        private Nest Build(string name)
         {
             name ??= Nest?.Name ?? "";
             var source = Nest;

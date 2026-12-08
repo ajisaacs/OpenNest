@@ -43,8 +43,10 @@ namespace OpenNest.Mcp.Tools
                 + "per piece, over every copy of each plate. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
                 + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "
-                + "changed); one that cannot be planned is timed as it is and marked unplanned. Returns JSON with "
-                + "isComplete (false with unplaced parts or an untimed plate) and warnings. Times are in seconds; "
+                + "changed); one whose parts already have lead-ins is timed as sequenced (asSequenced), and one that "
+                + "cannot be planned is timed as it is and marked unplanned (no leads, so its time is low). Returns JSON "
+                + "with isComplete (false with unplaced parts, an unplanned plate or an untimed plate), isPlanned and "
+                + "warnings. Times are in seconds; "
                 + "plate indexes are 0-based as in get_plate_info, while warnings number plates from 1."
         )]
         public string EstimateNest(
@@ -139,6 +141,7 @@ namespace OpenNest.Mcp.Tools
             return new
             {
                 isComplete = estimate.IsComplete,
+                isPlanned = estimate.IsPlanned,
                 units = nest.Units == Units.Millimeters ? "mm" : "in",
                 cutParameters = new
                 {
@@ -193,6 +196,7 @@ namespace OpenNest.Mcp.Tools
                     {
                         PlateEstimatePlan.Planned => "planned",
                         PlateEstimatePlan.PlannedForEstimate => "plannedForEstimate",
+                        PlateEstimatePlan.AsSequenced => "asSequenced",
                         _ => "unplanned",
                     },
                     planVerified = p.PlanVerified,

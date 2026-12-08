@@ -216,6 +216,62 @@ public class PlateTimeBreakdownTests
     }
 
     [Fact]
+    public void APartlySharedEdgeSplitsOnlyItsSharedLength()
+    {
+        // A 10 x 5 owner and a 10 x 3 partner one kerf to its right: only 3 in of the owner's 5 in
+        // right edge is shared. The partner cuts its remainder (no left edge).
+        const double kerf = 0.1;
+        var owner = new Part(new Drawing("1001 A01 PT01", Rectangle(10, 5)), new Vector(0, 0));
+        var partner = new Part(new Drawing("1001 A01 PT02", Rectangle(10, 3)), new Vector(10 + kerf, 0));
+        var remainder = new Program();
+        remainder.Codes.Add(new RapidMove(0, 0));
+        remainder.Codes.Add(new LinearMove(10, 0));
+        remainder.Codes.Add(new LinearMove(10, 3));
+        remainder.Codes.Add(new LinearMove(0, 3));
+        Assert.True(partner.RestoreLeadInProgram(remainder, locked: false));
+        var plate = new Plate(48, 96);
+        plate.Parts.Add(owner);
+        plate.Parts.Add(partner);
+        plate.CommonLines.Add(new CommonLineGroup(new[] { owner, partner }, kerf));
+        var simulation = CutSimulation.Build(plate, Parameters);
+
+        var breakdown = PlateTimeBreakdown.From(simulation, plate);
+
+        // The shared 3 in take 1.8 s at 100 in/min; half (0.9 s) moves from the owner to the partner.
+        var half = TimeSpan.FromSeconds(0.9);
+        AssertNear(TimeSpan.FromSeconds(30 * 60.0 / 100) - half, breakdown.Parts[0].Cut);
+        AssertNear(TimeSpan.FromSeconds(23 * 60.0 / 100) + half, breakdown.Parts[1].Cut);
+        AssertSumsExactly(breakdown, simulation, plate, Parameters);
+    }
+
+    [Fact]
+    public void CuttingCommonLinesTwiceSwapsHalvesThatCancel()
+    {
+        // Both members cut their whole perimeter, so each cuts its side of the shared edge: the
+        // halves each gives its partner are equal, and each part keeps its own perimeter's time.
+        const double kerf = 0.1;
+        var drawing = new Drawing("1001 A01 PT01", Rectangle(10, 5));
+        var owner = new Part(drawing, new Vector(0, 0));
+        var partner = new Part(drawing, new Vector(10 + kerf, 0));
+        var plate = new Plate(48, 96) { CutCommonLinesTwice = true };
+        plate.Parts.Add(owner);
+        plate.Parts.Add(partner);
+        plate.CommonLines.Add(new CommonLineGroup(new[] { owner, partner }, kerf));
+        var simulation = CutSimulation.Build(plate, Parameters);
+
+        var breakdown = PlateTimeBreakdown.From(simulation, plate);
+
+        var perimeter = TimeSpan.FromSeconds(30 * 60.0 / 100);
+        AssertNear(perimeter, breakdown.Parts[0].Cut);
+        AssertNear(perimeter, breakdown.Parts[1].Cut);
+        AssertSumsExactly(breakdown, simulation, plate, Parameters);
+    }
+
+    // Within two ticks: a step's float duration and the half-tick split may each round.
+    private static void AssertNear(TimeSpan expected, TimeSpan actual) =>
+        Assert.InRange(actual.Ticks - expected.Ticks, -2, 2);
+
+    [Fact]
     public void WithoutCommonLinesTheOwnerKeepsTheSharedEdge()
     {
         var drawing = new Drawing("1001 A01 PT01", Rectangle(10, 5));

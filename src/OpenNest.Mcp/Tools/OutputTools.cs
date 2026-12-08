@@ -232,7 +232,16 @@ namespace OpenNest.Mcp.Tools
                 return $"Error: post processor '{post}' not found. {available}";
             }
 
-            var nest = PostedNest();
+            // A nest of everything in the session rests on the loaded nest's bed while it is posted.
+            if (_session.Nest != null && _session.Plates.Count == 0 && _session.Drawings.Count == 0)
+                return Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
+            return _session.WithSnapshot(null,
+                nest => Post(nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken));
+        }
+
+        private static string Post(Nest nest, IPostProcessor processor, string outputPath, bool acknowledgeRisks,
+            bool overwrite, CancellationToken cancellationToken)
+        {
             if (!nest.Plates.Any(p => p.Parts.Count != 0))
                 return "Error: no plate has parts; nothing to post";
 
@@ -284,12 +293,6 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine($"Post: {processor.Name} -> {file}");
             return sb.ToString();
         }
-
-        /// <summary>The loaded nest when it is the whole session; otherwise a nest of everything in it.</summary>
-        private Nest PostedNest() =>
-            _session.Nest != null && _session.Plates.Count == 0 && _session.Drawings.Count == 0
-                ? _session.Nest
-                : _session.Snapshot(null);
 
         private static string PrepareDestination(string path, bool overwrite)
         {

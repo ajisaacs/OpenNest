@@ -39,11 +39,12 @@ public static class NestEstimator
         Nest copy = null;
         string copyError = null;
         var drawingOf = new Dictionary<Drawing, Drawing>(ReferenceEqualityComparer.Instance);
+        var unmatched = new HashSet<int>();
         if (options.PlanUnplanned && indices.Any(i => NeedsPlan(nest.Plates[i])))
         {
             try
             {
-                copy = CopyOf(nest, drawingOf);
+                copy = CopyOf(nest, drawingOf, unmatched);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -72,12 +73,32 @@ public static class NestEstimator
                 plan = PlateEstimatePlan.Unplanned;
                 note = "The plate has no parts.";
             }
+            else if (IsSequenced(original))
+            {
+                // Re-planning would change the order and leads that would be posted.
+                var (withLeadIns, count) = LeadIns(original);
+                if (withLeadIns == count)
+                {
+                    plan = PlateEstimatePlan.AsSequenced;
+                    note = "Timed as sequenced, not planned: every part has lead-ins but Plan Cutting was not applied.";
+                }
+                else
+                {
+                    plan = PlateEstimatePlan.Unplanned;
+                    note = $"it has no plan and only {withLeadIns} of {count} parts have lead-ins, so it was timed as "
+                        + "sequenced, not re-planned";
+                    warnings.Add($"Plate {index + 1}: timed without a cutting plan ({note}), "
+                        + "so leads are missing and the time is low.");
+                }
+            }
             else
             {
                 if (!options.PlanUnplanned)
                     note = UnplannedReason(status, "planning was not requested");
                 else if (copy == null)
                     note = copyError;
+                else if (unmatched.Contains(index))
+                    note = "its drawings could not be matched by name to the copy made for planning";
                 else
                 {
                     var outcome = PlanCopy(copy, copy.Plates[index], index, options, parameters, token);
@@ -155,29 +176,75 @@ public static class NestEstimator
     }
 
     private static bool NeedsPlan(Plate plate) =>
-        plate.Parts.Count > 0 && PlatePlanStatus.Of(plate).State is PlatePlanState.NotPlanned or PlatePlanState.OutOfDate;
+        plate.Parts.Count > 0 && !IsSequenced(plate)
+        && PlatePlanStatus.Of(plate).State is PlatePlanState.NotPlanned or PlatePlanState.OutOfDate;
+
+    // No plan stamp, but parts already carry lead-ins (imported, older or hand-sequenced): timed as
+    // it would be posted. A stamped plate whose lead-ins were all cleared, or that is out of date,
+    // is planned instead.
+    private static bool IsSequenced(Plate plate) => plate.CuttingPlan == null && LeadIns(plate).WithLeadIns > 0;
+
+    // Lead-ins over the parts PlatePlanStatus counts: every part but the cut-offs.
+    private static (int WithLeadIns, int Count) LeadIns(Plate plate)
+    {
+        var parts = Uncut(plate);
+        return (parts.Count(part => part.HasManualLeadIns), parts.Count);
+    }
 
     private static string UnplannedReason(PlatePlanStatus status, string why) =>
         status.State == PlatePlanState.OutOfDate ? $"its plan is out of date and {why}" : $"it has no plan and {why}";
 
     // A detached copy read back from the nest's own archive, with every plate kept so indexes match.
-    // Each copied drawing maps back to the original, matched by part position before any planning.
-    private static Nest CopyOf(Nest nest, Dictionary<Drawing, Drawing> drawingOf)
+    // Each copied drawing maps back to the original by name (a nest's drawing names are distinct),
+    // not by part position: cut-offs are regenerated on read and may move. A plate whose drawings
+    // do not all match one original each, or whose part count differs, goes in unmatched and is
+    // not planned.
+    private static Nest CopyOf(Nest nest, Dictionary<Drawing, Drawing> drawingOf, HashSet<int> unmatched)
     {
         var copy = NestSnapshot.Capture(nest).Restore();
         if (copy.Plates.Count != nest.Plates.Count)
             throw new InvalidOperationException("The copy has a different number of plates.");
+
+        var byName = new Dictionary<string, Drawing>(StringComparer.Ordinal);
+        var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+        void Add(Drawing drawing)
+        {
+            if (drawing == null || drawing.IsCutOff)
+                return;
+            var name = drawing.Name ?? "";
+            if (!byName.TryAdd(name, drawing) && !ReferenceEquals(byName[name], drawing))
+                ambiguous.Add(name);
+        }
+        foreach (var drawing in nest.Drawings)
+            Add(drawing);
+        foreach (var part in nest.Plates.SelectMany(plate => plate.Parts))
+            Add(part?.BaseDrawing);
+
         for (var i = 0; i < nest.Plates.Count; i++)
         {
-            var parts = nest.Plates[i].Parts;
-            var copied = copy.Plates[i].Parts;
+            var parts = Uncut(nest.Plates[i]);
+            var copied = Uncut(copy.Plates[i]);
             if (parts.Count != copied.Count)
-                throw new InvalidOperationException($"Plate {i + 1} of the copy has a different number of parts.");
-            for (var j = 0; j < parts.Count; j++)
-                drawingOf.TryAdd(copied[j].BaseDrawing, parts[j].BaseDrawing);
+            {
+                unmatched.Add(i);
+                continue;
+            }
+            foreach (var part in copied)
+            {
+                var name = part.BaseDrawing.Name ?? "";
+                if (ambiguous.Contains(name) || !byName.TryGetValue(name, out var original))
+                {
+                    unmatched.Add(i);
+                    break;
+                }
+                drawingOf.TryAdd(part.BaseDrawing, original);
+            }
         }
         return copy;
     }
+
+    private static List<Part> Uncut(Plate plate) =>
+        plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }).ToList();
 
     private sealed record PlanOutcome(bool Installed, bool Verified, string Note);
 

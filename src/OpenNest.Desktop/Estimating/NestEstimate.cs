@@ -16,12 +16,18 @@ public enum PlateEstimatePlan
 
     /// <summary>Timed as it is, without a current plan: leads and the real cut order are missing.</summary>
     Unplanned,
+
+    /// <summary>
+    /// The plate has no plan stamp, but every part already carries lead-ins (imported, older or
+    /// hand-sequenced), so it was timed as sequenced, as it would be posted, and not re-planned.
+    /// </summary>
+    AsSequenced,
 }
 
 /// <summary>
 /// One plate of an estimate. <see cref="Time"/> is null when the plate could not be timed;
-/// <see cref="PlanNote"/> says why a plate is <see cref="PlateEstimatePlan.Unplanned"/>, or that
-/// its plan is unverified.
+/// <see cref="PlanNote"/> says why a plate is <see cref="PlateEstimatePlan.Unplanned"/>, that its
+/// plan is unverified, or that it was timed as sequenced.
 /// </summary>
 public sealed record PlateEstimate(
     int PlateIndex,
@@ -34,6 +40,9 @@ public sealed record PlateEstimate(
 {
     /// <summary>Whether the plate was timed.</summary>
     public bool IsTimed => Time != null;
+
+    /// <summary>Whether the time includes leads: every plan but <see cref="PlateEstimatePlan.Unplanned"/>.</summary>
+    public bool IsPlanned => Plan != PlateEstimatePlan.Unplanned;
 
     /// <summary>Part area over sheet area (<see cref="Plate.Utilization"/>).</summary>
     public double Utilization => Material.Utilization;
@@ -111,8 +120,14 @@ public sealed class NestEstimate
     /// <summary>Unplanned plates, unplaced parts, plates that could not be timed and drawings with no area.</summary>
     public IReadOnlyList<string> Warnings { get; }
 
-    /// <summary>True when every part is placed and every plate was timed.</summary>
-    public bool IsComplete => UnplacedQuantity == 0 && Plates.All(p => p.IsTimed);
+    /// <summary>
+    /// True when no plate was timed <see cref="PlateEstimatePlan.Unplanned"/> (without leads, so
+    /// its time is low).
+    /// </summary>
+    public bool IsPlanned => Plates.All(p => p.IsPlanned);
+
+    /// <summary>True when every part is placed and every plate was timed with a plan (<see cref="IsPlanned"/>).</summary>
+    public bool IsComplete => UnplacedQuantity == 0 && IsPlanned && Plates.All(p => p.IsTimed);
 
     /// <summary>Every timed plate's time over its quantity.</summary>
     public TimeSpan Total => Sum(p => p.Time.TotalForQuantity);

@@ -144,6 +144,52 @@ public sealed class McpOutputToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateAndPostLeaveEachSessionPlatesSupportBedAsItWas()
+    {
+        // A session plate with no bed beside a loaded nest whose own plate rests on a bed other
+        // than the nest's: the nest of everything in the session must not hand them the nest's.
+        var (session, output) = FilledSession();
+        var nestBed = new Support.SupportGrid(2, 2);
+        var ownBed = new Support.SupportGrid(3, 3);
+        var loaded = new Nest("job");
+        loaded.SetSupportBed(nestBed);
+        var drawing = new Drawing("bracket", session.Drawings[0].Program.Clone() as CNC.Program);
+        drawing.Quantity.Required = 1;
+        loaded.Drawings.Add(drawing);
+        var loadedPlate = new Plate(48, 48);
+        loadedPlate.Parts.Add(new Part(drawing, new Geometry.Vector(1, 1)));
+        loaded.Plates.Add(loadedPlate);
+        loadedPlate.SupportBed = ownBed;
+        session.Nest = loaded;
+        var sessionPlate = session.GetPlate(1)!;
+        Assert.NotSame(loadedPlate, sessionPlate);
+        Assert.Null(sessionPlate.SupportBed);
+
+        void AssertBedsUnchanged()
+        {
+            Assert.Same(ownBed, loadedPlate.SupportBed);
+            Assert.Null(sessionPlate.SupportBed);
+            Assert.Same(nestBed, loaded.SupportBed);
+        }
+
+        var estimate = new EstimateTools(session, new MachineLookup(_ => null)).EstimateNest(planUnplanned: false);
+        Assert.Contains("\"plates\"", estimate);
+        AssertBedsUnchanged();
+
+        var posts = Path.Combine(directory, "Posts");
+        Directory.CreateDirectory(posts);
+        File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
+        var cnc = Path.Combine(directory, "beds.cnc");
+        var posted = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        Assert.True(File.Exists(cnc), posted);
+        Assert.Equal("plates=2 parts=5", File.ReadAllText(cnc));
+        AssertBedsUnchanged();
+
+        Assert.Equal(2, session.Snapshot(null).Plates.Count);
+        AssertBedsUnchanged();
+    }
+
+    [Fact]
     public void SaveNestKeepsTheLoadedNestsMachineSettings()
     {
         var session = new NestSession

@@ -32,7 +32,9 @@ parts. The simulation must come from that plate (same part count, or `ArgumentEx
   of the step's duration is shared, and half of it (whole ticks, the odd tick staying) moves from
   the cutting part's `Cut` to its partner's. Two copies of one drawing are two parts and split the
   same way. On a plate that cuts its lines twice each member cuts its own edge, so the halves
-  swap and roughly cancel. Pierces and leads stay with the part that makes them.
+  swap and roughly cancel. Pierces and leads stay with the part that makes them. Only derived
+  spans are split: pocket and notch edges the owner cuts as its holes stay the owner's, and a
+  step only partly on a span shares only that part.
 - **Quantity.** Every time is per copy. `Quantity` is the plate's; `TotalForQuantity` and
   `PartTotalForQuantity(part)` multiply by it.
 - **Invariant.** The parts' totals sum exactly (in ticks) to `Total` = the simulation's
@@ -62,7 +64,10 @@ money. It runs on the caller's thread and never changes the nest.
   rates for the nest's thickness (`CutTimeProcess`), and `SkipScribe = false`. Without a
   machine every other value is the base's.
 - **Plans.** A plate whose plan is Ready or Unverified (`PlatePlanStatus`) is timed as it is
-  (`Planned`). Any other occupied plate is planned on one in-memory copy of the whole nest
+  (`Planned`). A plate with no plan stamp whose parts already carry lead-ins (imported, older
+  or hand-sequenced; `Part.HasManualLeadIns`, cut-offs aside) is timed as sequenced, as it would
+  be posted, and never re-planned, which would change its order and leads: `AsSequenced` when
+  every part has lead-ins, else `Unplanned` with the count. Any other occupied plate is planned on one in-memory copy of the whole nest
   (`NestSnapshot.Capture(nest).Restore()`, every plate kept so indexes match) as MCP
   `plan_cutting` and `apply_cutting_plan` plan, accepting warnings (the copy is only timed, never
   posted), and the copy's plate is timed (`PlannedForEstimate`). The settings are
@@ -73,29 +78,37 @@ money. It runs on the caller's thread and never changes the nest.
 - **Plates**: every occupied plate, or `options.PlateIndices`. Each gives its quantity, plan,
   `PlateTimeBreakdown`, `PlateMaterialShare` and utilization; a plate that cannot be simulated
   has no time.
-- **Drawings** (by reference; a copied drawing maps back to the nest's; cut-offs left out):
+- **Drawings** (by reference; cut-offs left out). A copied drawing maps back to the nest's by
+  name (a nest's drawing names are distinct), not by part position, since cut-offs are
+  regenerated when the copy is read. A plate of the copy whose drawings do not each match one
+  of the nest's (or whose part count differs) is not planned: it is timed as it is
+  (`Unplanned`) with a warning. Per drawing:
   instances × plate quantity, each kind of time and pierces summed over every copy and per
   piece, and sheet-equivalents (Σ share × plate quantity). Unplaced = required minus the copies
   on every plate of the nest, so a plate filter does not hide them; drawings with unplaced
   copies are listed even when no estimated plate holds them.
 - **Totals** sum the timed plates over their quantities; the drawings' totals sum to them
-  exactly unless a plate holds only cut-offs. `IsComplete` is false with any unplaced copy or
-  untimed plate. Warnings name unplanned plates, unplaced parts, untimed plates and drawings
-  with no area.
+  exactly unless a plate holds only cut-offs. `IsPlanned` is false when any plate is
+  `Unplanned` (timed without leads, so low); `IsComplete` is false with any unplaced copy,
+  `Unplanned` plate or untimed plate, so a quote can gate on it. Warnings name unplanned
+  plates, unplaced parts, untimed plates and drawings with no area.
 
 ### MCP `estimate_nest`
 
 Estimates the session's nest (the loaded nest, or a nest of everything in the session) and
-returns JSON; it never changes the session and never writes to the nest server. The nest's
-machine is found as the desktop finds it (`MachineLookup`: the server's shared machines in
-Database mode, else this PC's). Parameters: `plateIndex` (-1 for all), `planUnplanned`
+returns JSON; it never changes the session (a nest of everything in it leaves each plate's
+support bed as it was) and never writes to the nest server. The nest's machine is found as
+the desktop finds it (`MachineLookup`: the server's shared machines in Database mode, else
+this PC's), but without writing: `MachineSettingsSource.FindSavedMachine` reads this PC's
+machine files and, unlike the desktop, never writes the built-in machine into an empty
+Machines folder. Parameters: `plateIndex` (-1 for all), `planUnplanned`
 (default true), base `feedrate`, `holeFeedrate`, `etchFeedrate`, `rapidFeedrate`,
 `pierceSeconds` (else `CutParameters.Default`; process rates win) and
 `cuttingParametersPath` for planning. Times are seconds:
 
 ```json
 {
-  "isComplete": true, "units": "in",
+  "isComplete": true, "isPlanned": true, "units": "in",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
@@ -113,3 +126,5 @@ Database mode, else this PC's). Parameters: `plateIndex` (-1 for all), `planUnpl
   "warnings": []
 }
 ```
+
+`plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`.

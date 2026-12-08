@@ -89,6 +89,7 @@ public sealed class McpEstimateToolsTests : IDisposable
         var root = json.RootElement;
 
         Assert.True(root.GetProperty("isComplete").GetBoolean());
+        Assert.True(root.GetProperty("isPlanned").GetBoolean());
         Assert.Equal(80, root.GetProperty("cutParameters").GetProperty("feedrate").GetDouble());
         Assert.True(root.GetProperty("cutParameters").GetProperty("acceleration").GetBoolean());
         Assert.Equal(2, root.GetProperty("totals").GetProperty("sheets").GetInt32());
@@ -118,6 +119,7 @@ public sealed class McpEstimateToolsTests : IDisposable
         var root = json.RootElement;
 
         Assert.False(root.GetProperty("isComplete").GetBoolean());
+        Assert.False(root.GetProperty("isPlanned").GetBoolean());
         Assert.Equal(2, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
         Assert.Equal(150, root.GetProperty("cutParameters").GetProperty("feedrate").GetDouble());
         Assert.Equal(1, root.GetProperty("cutParameters").GetProperty("pierceSeconds").GetDouble());
@@ -126,6 +128,40 @@ public sealed class McpEstimateToolsTests : IDisposable
         var warnings = root.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()!).ToList();
         Assert.Contains(warnings, w => w.Contains("not on file"));
         Assert.Contains(warnings, w => w.Contains("not placed"));
+    }
+
+    [Fact]
+    public void AnUnplannedPlate_MakesTheEstimateIncomplete()
+    {
+        var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(0, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
+        Assert.Equal("unplanned", root.GetProperty("plates")[0].GetProperty("plan").GetString());
+        Assert.False(root.GetProperty("isPlanned").GetBoolean());
+        Assert.False(root.GetProperty("isComplete").GetBoolean());
+    }
+
+    [Fact]
+    public void TheMachineLookup_WritesNoMachineIntoAnEmptyFolder()
+    {
+        var machinesDirectory = Path.Combine(directory, "Machines");
+        Directory.CreateDirectory(machinesDirectory);
+        var source = new OpenNest.Desktop.MachineSettingsSource(
+            new OpenNest.Desktop.SharedSettingsSource(() => new NestStorageSettings(),
+                _ => throw new InvalidOperationException("File mode never reaches the server.")),
+            new OpenNest.Desktop.MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            machinesDirectory, Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
+            Path.Combine(directory, "grid.json"));
+        var tools = new EstimateTools(Session(), MachineLookup.From(source));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+
+        Assert.Contains(json.RootElement.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("not on file"));
+        Assert.Empty(Directory.GetFileSystemEntries(machinesDirectory));
+        Assert.Equal(new[] { machinesDirectory }, Directory.GetFileSystemEntries(directory));
     }
 
     [Fact]

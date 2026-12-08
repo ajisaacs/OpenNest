@@ -97,7 +97,8 @@ is not overwritten. `save: false` only reports.
 nest server tool: it estimates the nest in the MCP session (machine time and sheet use per
 plate and per drawing, no money) through `NestEstimator` and returns JSON. It writes nothing:
 plates without a current cutting plan are planned on an in-memory copy, and it reads the
-nest's machine as the desktop does (`MachineLookup`). Parameters and the JSON shape are in
+nest's machine as the desktop does (`MachineLookup`), except that it never writes the
+built-in machine into an empty Machines folder. Parameters and the JSON shape are in
 [nest estimates](nest-estimates.md#mcp-estimate_nest); tests are in
 `tests/OpenNest.FrontEnd.Tests/McpEstimateToolsTests.cs`.
 

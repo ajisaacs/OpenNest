@@ -139,6 +139,115 @@ public class NestEstimatorTests
             Assert.True(plate.PlanVerified);
         });
         Assert.Equal(forEstimate.Total, applied.Total);
+        Assert.True(applied.IsComplete);
+    }
+
+    // Plans and applies every plate, then drops the stamps: lead-ins with no plan, as an imported,
+    // older or hand-sequenced nest has them.
+    private static Nest Sequenced()
+    {
+        var nest = TwoPlates();
+        foreach (var plate in nest.Plates)
+        {
+            var proposal = OpenNest.Engine.CuttingPlanning.CuttingPlanBatch
+                .Capture([plate], Leads(), preservePartOrder: false).Plan();
+            Assert.Equal(CuttingCommitStatus.Applied, proposal.Apply().Status);
+            plate.CuttingPlan = null;
+            Assert.Equal(PlatePlanState.NotPlanned, PlatePlanStatus.Of(plate).State);
+        }
+        return nest;
+    }
+
+    [Fact]
+    public void LeadInsWithoutAPlan_AreTimedAsSequenced_NotReplanned()
+    {
+        var nest = Sequenced();
+        var parameters = NestEstimator.CutParametersFor(nest, Feeds, null);
+        var programs = nest.Plates.SelectMany(p => p.Parts).Select(p => NestWriter.GetProgramText(p.Program)).ToList();
+
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions { CutParameters = Feeds, CuttingParameters = Leads() });
+
+        Assert.All(estimate.Plates, plate =>
+        {
+            Assert.Equal(PlateEstimatePlan.AsSequenced, plate.Plan);
+            Assert.False(plate.PlanVerified);
+            Assert.Contains("as sequenced", plate.PlanNote);
+            Assert.True(plate.IsPlanned);
+        });
+        // The plates' own order and leads were timed, and left as they were.
+        Assert.Equal(Timing.CalculateTime(nest, parameters), estimate.Total);
+        Assert.Equal(programs, nest.Plates.SelectMany(p => p.Parts).Select(p => NestWriter.GetProgramText(p.Program)));
+        Assert.All(nest.Plates, plate => Assert.Null(plate.CuttingPlan));
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("cutting plan"));
+        Assert.True(estimate.IsPlanned);
+        Assert.True(estimate.IsComplete);
+    }
+
+    [Fact]
+    public void SomeLeadInsWithoutAPlan_AreTimedAsSequencedButUnplanned()
+    {
+        var nest = Sequenced();
+        nest.Plates[0].Parts[0].RemoveLeadIns();
+        var parameters = NestEstimator.CutParametersFor(nest, Feeds, null);
+
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions { CutParameters = Feeds, CuttingParameters = Leads() });
+
+        var first = estimate.Plates[0];
+        Assert.Equal(PlateEstimatePlan.Unplanned, first.Plan);
+        Assert.Contains("2 of 3 parts have lead-ins", first.PlanNote);
+        Assert.Equal(Timing.CalculateTime(nest.Plates[0], parameters), first.Time!.TotalForQuantity);
+        Assert.Null(nest.Plates[0].CuttingPlan);
+        Assert.Equal(PlateEstimatePlan.AsSequenced, estimate.Plates[1].Plan);
+        Assert.Contains(estimate.Warnings, w => w.StartsWith("Plate 1:") && w.Contains("without a cutting plan"));
+        Assert.False(estimate.IsComplete);
+    }
+
+    [Fact]
+    public void APlateWithACutOff_MapsTheCopysDrawingsByName()
+    {
+        var nest = TwoPlates();
+        var bracket = nest.Drawings.Single(d => d.Name == "1001 A01 PT01");
+        var gusset = nest.Drawings.Single(d => d.Name == "1001 A01 PT02");
+        var first = nest.Plates[0];
+        first.CutOffs.Add(new OpenNest.CutOffs.CutOff(new Vector(45, 0), OpenNest.CutOffs.CutOffAxis.Vertical));
+        first.RegenerateCutOffs(new OpenNest.CutOffs.CutOffSettings());
+        Assert.Contains(first.Parts, part => part.BaseDrawing.IsCutOff);
+        // A part after the cut-off, so part positions differ from the drawing order.
+        first.Parts.Add(new Part(bracket, new Vector(1, 35)));
+
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions { CutParameters = Feeds, CuttingParameters = Leads() });
+
+        Assert.All(estimate.Plates, plate => Assert.Equal(PlateEstimatePlan.PlannedForEstimate, plate.Plan));
+        Assert.Equal(2, estimate.Drawings.Count);
+        Assert.Equal(3 * 3 + 1, estimate.Drawings.Single(d => ReferenceEquals(d.Drawing, bracket)).NestedQuantity);
+        Assert.Equal(3, estimate.Drawings.Single(d => ReferenceEquals(d.Drawing, gusset)).NestedQuantity);
+        Assert.True(estimate.Plates[0].Time!.CutOffs > TimeSpan.Zero);
+        var plates = estimate.Plates.Aggregate(TimeSpan.Zero, (sum, p) => sum + p.Time!.TotalForQuantity);
+        Assert.Equal(plates, estimate.Drawings.Aggregate(TimeSpan.Zero, (sum, d) => sum + d.Total));
+        Assert.Empty(first.Parts.Where(part => part.HasManualLeadIns));
+    }
+
+    [Fact]
+    public void ACopiedDrawingWhoseNameDoesNotResolve_LeavesThePlateUnplanned()
+    {
+        // Two different drawings with one name: the copy's cannot be told apart, so the plate
+        // holding one is not planned rather than credited to the wrong drawing.
+        var nest = TwoPlates();
+        nest.Drawings.Add(new Drawing("1001 A01 PT09", Rectangle(2, 2)));
+        var twin = new Drawing("1001 A01 PT09", Rectangle(4, 4));
+        nest.Drawings.Add(twin);
+        nest.Plates[1].Parts.Add(new Part(twin, new Vector(30, 30)));
+
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions { CutParameters = Feeds, CuttingParameters = Leads() });
+
+        Assert.Equal(PlateEstimatePlan.PlannedForEstimate, estimate.Plates[0].Plan);
+        var second = estimate.Plates[1];
+        Assert.Equal(PlateEstimatePlan.Unplanned, second.Plan);
+        Assert.Contains("matched by name", second.PlanNote);
+        Assert.True(second.IsTimed);
+        Assert.Contains(estimate.Warnings, w => w.StartsWith("Plate 2:") && w.Contains("matched by name"));
+        Assert.False(estimate.IsComplete);
+        Assert.All(estimate.Drawings, d => Assert.Contains(d.Drawing, nest.Drawings));
     }
 
     [Fact]
@@ -152,7 +261,10 @@ public class NestEstimatorTests
         Assert.All(estimate.Plates, plate => Assert.Equal(PlateEstimatePlan.Unplanned, plate.Plan));
         Assert.Equal(2, estimate.Warnings.Count(w => w.Contains("without a cutting plan")));
         Assert.Equal(Timing.CalculateTime(nest, parameters), estimate.Total);
-        Assert.True(estimate.IsComplete);
+        // Timed without leads, so low: not a figure to quote from.
+        Assert.False(estimate.IsPlanned);
+        Assert.False(estimate.IsComplete);
+        Assert.Equal(0, estimate.UnplacedQuantity);
     }
 
     [Fact]
@@ -165,8 +277,10 @@ public class NestEstimatorTests
             Assert.Equal(PlateEstimatePlan.Unplanned, plate.Plan);
             Assert.Contains("no cutting settings", plate.PlanNote);
             Assert.True(plate.IsTimed);
+            Assert.False(plate.IsPlanned);
         });
-        Assert.True(estimate.IsComplete);
+        Assert.False(estimate.IsPlanned);
+        Assert.False(estimate.IsComplete);
     }
 
     [Fact]
@@ -226,7 +340,7 @@ public class NestEstimatorTests
 
         Assert.Equal(1, Assert.Single(estimate.Plates).PlateIndex);
         Assert.Equal(1, estimate.Drawings.Single(d => d.Drawing.Name == "1001 A01 PT01").NestedQuantity);
-        Assert.True(estimate.IsComplete);
+        Assert.Equal(0, estimate.UnplacedQuantity);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             NestEstimator.Estimate(nest, new NestEstimateOptions { PlateIndices = [2] }));
     }

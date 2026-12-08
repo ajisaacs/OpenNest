@@ -52,6 +52,31 @@ public sealed class MachineSettingsSourceTests : IDisposable
         Centers = [12, 24],
     };
 
+    // The built-in machine a PC with no machines is given (Data's Defaults/Generic-Laser.json).
+    private static readonly NestMachine BuiltIn = new(Guid.Parse("76974005-5de9-4de6-8ef0-4e4fa1ac6e98"), "Generic Laser");
+
+    [Fact]
+    public void FindSavedMachine_WritesNothing_WhereFindMachineSeedsTheBuiltInOne()
+    {
+        var machines = Machines();
+
+        // No Machines folder, then an empty one: neither is created nor given the built-in machine.
+        Assert.Null(machines.FindSavedMachine(BuiltIn));
+        Assert.False(Directory.Exists(MachinesDirectory));
+        Directory.CreateDirectory(MachinesDirectory);
+        Assert.Null(machines.FindSavedMachine(BuiltIn));
+        Assert.Empty(Directory.GetFileSystemEntries(MachinesDirectory));
+
+        var saved = SaveLocalMachine("Laser 1");
+        Assert.Equal("Laser 1", machines.FindSavedMachine(new NestMachine(saved.Id, saved.Name))?.Name);
+        Assert.Null(machines.FindSavedMachine(null!));
+
+        // The desktop's lookup seeds an empty folder: the behavior FindSavedMachine avoids.
+        File.Delete(Path.Combine(MachinesDirectory, $"{saved.Id}.json"));
+        Assert.NotNull(machines.FindMachine(BuiltIn));
+        Assert.Single(Directory.GetFiles(MachinesDirectory, "*.json"));
+    }
+
     [Fact]
     public void LegacyClamps_GoOntoTheOnlyMachineOnce()
     {
