@@ -20,6 +20,12 @@ public class CutParameters
     /// <summary>Feed for interior contours (holes); null or zero uses <see cref="Feedrate"/>.</summary>
     public double? HoleFeedrate { get; set; }
 
+    /// <summary>
+    /// Feed for scribe/etch moves; null or zero uses <see cref="Feedrate"/>. Same units as
+    /// <see cref="Feedrate"/>: inches per minute or millimeters per second.
+    /// </summary>
+    public double? EtchFeedrate { get; set; }
+
     /// <summary>Leave out contours that only scribe/etch, as the CI Fiber post does by default.</summary>
     public bool SkipScribe { get; set; }
 

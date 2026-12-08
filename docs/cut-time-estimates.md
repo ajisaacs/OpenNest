@@ -39,6 +39,8 @@ A click off the toolpath does nothing.
   `L4`/`L2`): a cut-off, or each part's contour enclosing the largest bounding box (sampled
   without its lead moves), takes the outside feed, whichever way it is wound and even when it
   stops short of its start at a tab. Everything else, including open pieces, takes the hole feed.
+  Scribe/etch moves take `CutParameters.EtchFeedrate` (same units as the feed); when it is unset
+  or zero they run at the outside feed.
   The CI Fiber post writes no feeds, so these are stand-ins for the controller's process tables
   until calibrated.
 - Each cutting run (between a pierce and the next travel) starts and ends at rest. Travel moves
@@ -52,8 +54,7 @@ A click off the toolpath does nothing.
   (Grbl-style lookahead).
 
 Not modeled: jerk (S-curves), controller-specific lookahead limits, feeds from controller
-process tables beyond the outside/hole split, an etch feed (etch kept in the timing runs at the
-outside feed), and power ramping. With real controller values, expect roughly 5–15% error. Calibrate by comparing
+process tables beyond the outside/hole/etch split, and power ramping. With real controller values, expect roughly 5–15% error. Calibrate by comparing
 a known program against the machine's own run time.
 
 The plate time is the simulation total plus clamp-removal minutes, times the plate quantity.

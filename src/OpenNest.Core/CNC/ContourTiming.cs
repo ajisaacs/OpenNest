@@ -22,12 +22,14 @@ namespace OpenNest.CNC
             ClassifyHoles(steps, plate);
 
             var holeFeed = parameters.HoleFeedrate is > 0 ? parameters.HoleFeedrate.Value : parameters.Feedrate;
+            var etchFeed = parameters.EtchFeedrate is > 0 ? parameters.EtchFeedrate.Value : parameters.Feedrate;
             foreach (var step in steps)
             {
                 step.NominalSpeed = step.Kind switch
                 {
                     CutSimulationStepKind.Rapid => Speed(parameters.RapidTravelRate, parameters.Units),
                     CutSimulationStepKind.Cut when step.IsHole => Speed(holeFeed, parameters.Units),
+                    CutSimulationStepKind.Scribe => Speed(etchFeed, parameters.Units),
                     CutSimulationStepKind.Pierce => 0,
                     _ => Speed(parameters.Feedrate, parameters.Units),
                 };

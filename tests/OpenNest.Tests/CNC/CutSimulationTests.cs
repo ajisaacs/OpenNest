@@ -348,6 +348,79 @@ public class CutSimulationTests
         Assert.Equal(TimeSpan.FromMinutes(10.0 / 100).TotalSeconds, skipped.TotalTime.TotalSeconds, 6);
     }
 
+    // A 10 x 10 square with a 5-long etched label inside it.
+    private static Plate PlateWithEtchedLabel()
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(2, 2));
+        program.Codes.Add(new LinearMove(7, 2) { Layer = LayerType.Scribe });
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.Add(new LinearMove(0, 10));
+        program.Codes.Add(new LinearMove(10, 10));
+        program.Codes.Add(new LinearMove(10, 0));
+        program.Codes.Add(new LinearMove(0, 0));
+        return PlateWith((program, new Vector(5, 5)));
+    }
+
+    private static CutParameters EtchParameters(double? etchFeed, bool skipScribe = false) =>
+        new()
+        {
+            Feedrate = 100,
+            RapidTravelRate = 600,
+            PierceTime = TimeSpan.FromSeconds(1),
+            Units = Units.Inches,
+            EtchFeedrate = etchFeed,
+            SkipScribe = skipScribe,
+        };
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(100.0)]
+    public void NoEtchFeedTimesScribesAtTheFeed(double etchFeed)
+    {
+        var plate = PlateWithEtchedLabel();
+
+        var unset = CutSimulation.Build(plate, EtchParameters(null));
+        var set = CutSimulation.Build(plate, EtchParameters(etchFeed));
+
+        Assert.Equal(unset.TotalTime, set.TotalTime);
+        var scribe = Assert.Single(unset.Steps, s => s.Kind == CutSimulationStepKind.Scribe);
+        Assert.Equal(TimeSpan.FromMinutes(5.0 / 100).TotalSeconds, scribe.Duration.TotalSeconds, 6);
+    }
+
+    [Fact]
+    public void ASlowerEtchFeedLengthensOnlyTheScribes()
+    {
+        var plate = PlateWithEtchedLabel();
+
+        var feed = CutSimulation.Build(plate, EtchParameters(null));
+        var slow = CutSimulation.Build(plate, EtchParameters(25));
+
+        Assert.Equal(feed.Steps.Count, slow.Steps.Count);
+        for (var i = 0; i < feed.Steps.Count; i++)
+        {
+            Assert.Equal(feed.Steps[i].Kind, slow.Steps[i].Kind);
+            if (feed.Steps[i].Kind == CutSimulationStepKind.Scribe)
+                Assert.Equal(TimeSpan.FromMinutes(5.0 / 25).TotalSeconds, slow.Steps[i].Duration.TotalSeconds, 6);
+            else
+                Assert.Equal(feed.Steps[i].Duration, slow.Steps[i].Duration);
+        }
+        var added = TimeSpan.FromMinutes(5.0 / 25) - TimeSpan.FromMinutes(5.0 / 100);
+        Assert.Equal((feed.TotalTime + added).TotalSeconds, slow.TotalTime.TotalSeconds, 6);
+    }
+
+    [Fact]
+    public void SkippedEtchTakesNoTimeWhateverItsFeed()
+    {
+        var plate = PlateWithEtchedLabel();
+
+        var skipped = CutSimulation.Build(plate, EtchParameters(null, skipScribe: true));
+        var slowSkipped = CutSimulation.Build(plate, EtchParameters(25, skipScribe: true));
+
+        Assert.DoesNotContain(slowSkipped.Steps, s => s.Kind == CutSimulationStepKind.Scribe);
+        Assert.Equal(skipped.TotalTime, slowSkipped.TotalTime);
+    }
+
     [Fact]
     public void EmptyPlateHasNoTimeline()
     {
