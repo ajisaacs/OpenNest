@@ -158,7 +158,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "add_drawing")]
-        [Description("Import a DXF, DWG or SVG file straight into the nest server's drawing library, as the desktop's Save to Drawing Library does; no nest or plate is needed. Material and thickness are required so plan_release and make_nests accept the drawing at once. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true. When an active library drawing already has the name, nothing is saved unless revise names the drawing to give this file as its next revision, or allowDuplicate adds a separate drawing. Returns the drawing's id, name, revision and size.")]
+        [Description("Import a DXF, DWG or SVG file straight into the nest server's drawing library, as the desktop's File > Import to Drawing Library does; no nest or plate is needed. Material and thickness are required so plan_release and make_nests accept the drawing at once. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true. When an active library drawing already has the name, nothing is saved unless revise names the drawing to give this file as its next revision, or allowDuplicate adds a separate drawing. Returns the drawing's id, name, revision and size.")]
         public Task<string> AddDrawing(
             [Description("Absolute path to the DXF, DWG or SVG file")] string path,
             [Description("Material name, e.g. 'Mild Steel'; required unless revise gives it")] string material = null,
@@ -219,55 +219,28 @@ namespace OpenNest.Mcp.Tools
                 if (spellError != null)
                     return Error(spellError);
 
-                Drawing drawing;
-                try
-                {
-                    drawing = OpenNest.IO.CadImporter.ImportDrawing(path, new OpenNest.IO.CadImportOptions
-                    {
-                        Name = name?.Trim() ?? target?.Name,
-                        DrawingUnits = drawingUnits,
-                        SvgUserUnitsPerInch = svgUnitsPerInch,
-                    });
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    return Error($"could not import '{path}': {ex.Message}");
-                }
-                if (drawing.Program == null || drawing.Program.Length == 0)
-                    return Error($"'{path}' has no cut geometry to save.");
-
-                // A nest of one drawing carries the details, as the desktop saves a drawing from its nest.
-                var nest = new Nest
-                {
-                    Units = drawingUnits,
-                    Customer = customer?.Trim() ?? target?.Customer ?? "",
-                    Material = new Material(spelled.Material, spelled.Grade),
-                    Thickness = thicknessValue,
-                };
-                nest.Drawings.Add(drawing);
-                var session = new DrawingLibrarySaveSession(_server.Library, _server.ServerUrl, nest, drawing);
-                var metadata = session.Prefill(cut, _server.UserName);
-                metadata.CutType = cut;
-                metadata.Notes = notes ?? target?.Notes ?? "";
-                if (target != null)
-                    metadata.Settings = target.Settings ?? metadata.Settings;
-                var metadataError = DrawingLibraryRules.GetMetadataError(metadata);
-                if (metadataError != null)
-                    return Error(metadataError);
+                var import = new LibraryFileImport(_server.Library, _server.ServerUrl, _server.UserName, drawingUnits, cut);
+                var row = import.Read(path, name?.Trim() ?? target?.Name, svgUnitsPerInch);
+                if (row.Drawing == null)
+                    return Error($"'{path}': {row.ImportError}.");
+                row.Customer = customer?.Trim() ?? target?.Customer ?? "";
+                row.MaterialName = spelled.Material;
+                row.MaterialGrade = spelled.Grade;
+                row.Thickness = thicknessValue;
+                row.Notes = notes ?? target?.Notes ?? "";
 
                 if (target == null && !allowDuplicate)
                 {
-                    var named = await FindActiveDrawingsNamedAsync(metadata.Name, cancellationToken);
+                    var named = await import.FindActiveNamedAsync(row.Name, cancellationToken);
                     if (named.Count > 0)
-                        return Error($"nothing was saved; the library already has {named.Count} active drawing(s) named '{metadata.Name}'. "
+                        return Error($"nothing was saved; the library already has {named.Count} active drawing(s) named '{row.Name}'. "
                             + "Pass revise with one's id to save this file as its next revision, or allowDuplicate to add a separate drawing:\n"
                             + string.Join("\n", named.Take(10).Select(d => "- " + DescribeDrawing(d))));
                 }
 
-                var package = OpenNest.IO.DrawingPackage.Write(drawing, drawingUnits);
-                var result = await session.SaveAsync(metadata, package, target, cancellationToken);
+                var result = await import.SaveAsync(row, target, cancellationToken);
                 var saved = result.Saved;
-                var bbox = drawing.Program.BoundingBox();
+                var size = row.Size;
                 var sb = new StringBuilder();
                 sb.AppendLine(result.Outcome switch
                 {
@@ -278,7 +251,7 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine($"Id: {saved.Id}");
                 sb.AppendLine($"Name: {saved.Name}");
                 sb.AppendLine($"Revision: {saved.Revision}");
-                sb.AppendLine($"Bounding box: {Number(bbox.Length)} x {Number(bbox.Width)} {(drawingUnits == Units.Millimeters ? "mm" : "in")} (X by Y)");
+                sb.AppendLine($"Bounding box: {Number(size.X)} x {Number(size.Y)} {(drawingUnits == Units.Millimeters ? "mm" : "in")} (X by Y)");
                 sb.AppendLine(DescribeDrawing(saved));
                 if (target != null)
                     sb.AppendLine("Nests that already hold this drawing keep the revision they copied.");
@@ -860,20 +833,6 @@ namespace OpenNest.Mcp.Tools
             };
         }
 
-        // Active library drawings whose name matches ignoring case and spacing (SharedListNames.Key).
-        private async Task<List<DrawingLibraryRecord>> FindActiveDrawingsNamedAsync(string name,
-            CancellationToken cancellationToken)
-        {
-            var key = SharedListNames.Key(name);
-            var page = await _server.Library.QueryAsync(new DrawingLibraryQuery
-            {
-                Search = name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
-                    .OrderByDescending(word => word.Length).FirstOrDefault() ?? "",
-                Limit = DrawingLibraryQuery.MaxLimit,
-            }, cancellationToken);
-            return page.Items.Where(d => !d.Archived && SharedListNames.Key(d.Name) == key).ToList();
-        }
-
         private static bool TryParseUnits(string text, out Units units)
         {
             switch ((text ?? "").Trim().ToLowerInvariant())
@@ -959,7 +918,7 @@ namespace OpenNest.Mcp.Tools
             grade = (grade ?? "").Trim();
             if (material.Length == 0)
                 return (default, "material cannot be blank.");
-            var knownMaterial = choices.Materials.FirstOrDefault(m => SharedListNames.Key(m) == SharedListNames.Key(material));
+            var knownMaterial = choices.FindMaterial(material);
             if (knownMaterial == null && !newMaterial)
                 return (default, $"No library drawing uses the material '{material}'. Library materials: "
                     + string.Join(", ", choices.Materials) + ". Pass newMaterial to use a new one.");
@@ -967,7 +926,7 @@ namespace OpenNest.Mcp.Tools
             if (grade.Length == 0)
                 return ((material, ""), null);
             var grades = choices.GradesOf(material);
-            var knownGrade = grades.FirstOrDefault(g => SharedListNames.Key(g) == SharedListNames.Key(grade));
+            var knownGrade = choices.FindGrade(material, grade);
             if (knownGrade == null && !newMaterial)
                 return (default, $"No library drawing of {material} uses the grade '{grade}'. Its grades: "
                     + (grades.Count == 0 ? "(none)" : string.Join(", ", grades)) + ". Pass newMaterial to use a new one.");

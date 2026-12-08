@@ -42,6 +42,7 @@ namespace OpenNest.Controls
             searchLabel = new System.Windows.Forms.Label();
             searchBox = new System.Windows.Forms.TextBox();
             showAllCheckBox = new System.Windows.Forms.CheckBox();
+            importButton = new System.Windows.Forms.Button();
             filterButton = new System.Windows.Forms.Button();
             filterLabel = new System.Windows.Forms.Label();
             splitContainer = new System.Windows.Forms.SplitContainer();
@@ -281,17 +282,19 @@ namespace OpenNest.Controls
             // filterTable
             //
             filterTable.AutoSize = true;
-            filterTable.ColumnCount = 4;
+            filterTable.ColumnCount = 5;
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.Controls.Add(searchLabel, 0, 0);
             filterTable.Controls.Add(searchBox, 1, 0);
             filterTable.Controls.Add(filterButton, 2, 0);
             filterTable.Controls.Add(showAllCheckBox, 3, 0);
+            filterTable.Controls.Add(importButton, 4, 0);
             filterTable.Controls.Add(filterLabel, 1, 1);
-            filterTable.SetColumnSpan(filterLabel, 3);
+            filterTable.SetColumnSpan(filterLabel, 4);
             filterTable.Dock = System.Windows.Forms.DockStyle.Fill;
             filterTable.Margin = new System.Windows.Forms.Padding(0, 0, 0, 6);
             filterTable.Name = "filterTable";
@@ -326,6 +329,18 @@ namespace OpenNest.Controls
             showAllCheckBox.Text = "Show all materials";
             showAllCheckBox.UseVisualStyleBackColor = true;
             showAllCheckBox.CheckedChanged += ShowAllCheckBox_CheckedChanged;
+            //
+            // importButton
+            //
+            importButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            importButton.AutoSize = true;
+            importButton.Margin = new System.Windows.Forms.Padding(12, 2, 0, 2);
+            importButton.Name = "importButton";
+            importButton.TabIndex = 4;
+            importButton.Text = "Import Files...";
+            importButton.UseVisualStyleBackColor = true;
+            importButton.Visible = false;
+            importButton.Click += ImportButton_Click;
             //
             // filterButton
             //
@@ -955,6 +970,7 @@ namespace OpenNest.Controls
         private System.Windows.Forms.Label searchLabel;
         private System.Windows.Forms.TextBox searchBox;
         private System.Windows.Forms.CheckBox showAllCheckBox;
+        private System.Windows.Forms.Button importButton;
         private System.Windows.Forms.Button filterButton;
         private System.Windows.Forms.Label filterLabel;
         private System.Windows.Forms.SplitContainer splitContainer;

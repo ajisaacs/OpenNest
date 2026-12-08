@@ -303,6 +303,49 @@ public sealed class McpNestServerToolsTests
         Assert.Equal(2, (await server.Library.QueryAsync(new DrawingLibraryQuery { Search = "SYN-FLANGE" })).Total);
     }
 
+    [Fact]
+    public async Task LibraryFileImport_PicksTheActionFromSameNames_AndRefusesWhatItCannotSave()
+    {
+        using var server = new Server();
+        var directory = Path.Combine(server.Factory.DirectoryPath, "files");
+        Directory.CreateDirectory(directory);
+        var file = Path.Combine(directory, "SYN-A.svg");
+        await File.WriteAllTextAsync(file, Svg(4, 2));
+        var import = new LibraryFileImport(server.Library, server.Url, "Synthetic operator");
+
+        var row = import.Read(file);
+        Assert.Equal("SYN-A", row.Name);
+        row.MaterialName = "Synthetic Steel";
+        row.Thickness = 0.25;
+        Assert.Equal("the library has not been checked for this name", import.GetError(row));
+        await import.CheckNameAsync(row);
+        Assert.Equal(LibraryImportAction.Add, row.Action);
+        Assert.Null(import.GetError(row));
+
+        var first = await server.StoreAsync("syn-a", 4, "Synthetic Steel");
+        await import.CheckNameAsync(row);
+        Assert.Equal(LibraryImportAction.Revise, row.Action);
+        Assert.Equal(first.Id, row.SameName.Single().Id);
+
+        await server.StoreAsync("SYN-A", 5, "Synthetic Steel");
+        await server.StoreAsync("Syn-A", 5, "Synthetic Steel");
+        await import.CheckNameAsync(row);
+        Assert.Equal(LibraryImportAction.Skip, row.Action);
+        Assert.Null(await import.SaveAsync(row));
+        row.Action = LibraryImportAction.Revise;
+        Assert.Null(await import.SaveAsync(row));
+        Assert.StartsWith("3 library drawings are named", row.SaveError);
+        row.Action = LibraryImportAction.Add;
+        Assert.StartsWith("the library already has 3 active drawings", import.GetError(row));
+        row.Action = LibraryImportAction.AddSeparate;
+        Assert.Equal(DrawingLibrarySaveOutcome.Created, (await import.SaveAsync(row))!.Outcome);
+
+        Assert.Equal("file not found", import.Read(Path.Combine(directory, "missing.dxf")).ImportError);
+        var text = Path.Combine(directory, "notes.txt");
+        await File.WriteAllTextAsync(text, "not a drawing");
+        Assert.Equal("not a DXF, DWG or SVG file", import.Read(text).ImportError);
+    }
+
     private static string Svg(double width, double height) =>
         $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}in\" height=\"{height}in\" viewBox=\"0 0 {width} {height}\">"
         + $"<rect x=\"0\" y=\"0\" width=\"{width}\" height=\"{height}\" fill=\"none\" stroke=\"black\"/></svg>";

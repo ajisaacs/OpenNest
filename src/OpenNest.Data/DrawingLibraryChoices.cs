@@ -83,6 +83,26 @@ public sealed class DrawingLibraryChoices
     }
 
     /// <summary>
+    /// <paramref name="material"/> as these choices spell it (matched by <see cref="SharedListNames.Key"/>),
+    /// or null when none of them is that material.
+    /// </summary>
+    public string? FindMaterial(string? material)
+    {
+        var key = SharedListNames.Key(material);
+        return key.Length == 0 ? null : Materials.FirstOrDefault(m => SharedListNames.Key(m) == key);
+    }
+
+    /// <summary>
+    /// <paramref name="grade"/> as these choices spell it for <paramref name="material"/>, or null
+    /// when the material has no such grade.
+    /// </summary>
+    public string? FindGrade(string? material, string? grade)
+    {
+        var key = SharedListNames.Key(grade);
+        return key.Length == 0 ? null : GradesOf(material).FirstOrDefault(g => SharedListNames.Key(g) == key);
+    }
+
+    /// <summary>
     /// The thicknesses library drawings of <paramref name="material"/> (and of
     /// <paramref name="grade"/>, when one is given) use, thinnest first.
     /// </summary>

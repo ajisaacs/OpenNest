@@ -89,6 +89,9 @@ namespace OpenNest.Controls
         /// </summary>
         internal Func<DrawingLibraryRecord, (string Path, LibraryExportChoice Choice)?> ChooseExportFile { get; set; }
 
+        /// <summary>Imports files straight into the library and returns the revisions saved; replaced by tests.</summary>
+        internal Func<IReadOnlyList<DrawingLibraryRecord>> ImportFiles { get; set; }
+
         /// <summary>Asks for the folder Export Listed Drawings writes to, or null when canceled; replaced by tests.</summary>
         internal Func<string> ChooseExportFolder { get; set; }
 
@@ -211,6 +214,7 @@ namespace OpenNest.Controls
                 var bytes = await library.GetRevisionPackageAsync(record.Id, record.Revision, token);
                 return bytes == null ? null : await Task.Run(() => DrawingPackage.Read(bytes).Drawing, token);
             };
+            ImportFiles = () => ImportFilesToLibraryForm.ShowImport(DialogOwner, library, this.serverUrl);
 
             GridStyle.Apply(drawingGrid);
             GridStyle.Apply(nestGrid);
@@ -236,6 +240,7 @@ namespace OpenNest.Controls
                 rootTable.Controls.Add(layoutTable, 0, 0);
                 addButton.Visible = false;
                 showAllCheckBox.Visible = false;
+                importButton.Visible = true;
                 // The quantity is only for adding to a set or releasing.
                 quantityLabel.Visible = quantityBox.Visible = sets != null;
             }
@@ -826,6 +831,23 @@ namespace OpenNest.Controls
         }
 
         private async void EditButton_Click(object sender, EventArgs e) => await EditSelectedAsync();
+
+        private async void ImportButton_Click(object sender, EventArgs e) => await ImportFilesAsync();
+
+        /// <summary>Imports DXF, DWG or SVG files into the library, then reloads the page to list them.</summary>
+        internal async Task ImportFilesAsync()
+        {
+            if (adding)
+                return;
+            var imported = ImportFiles();
+            if (imported == null || imported.Count == 0 || IsDisposed)
+                return;
+            await RunAsync(session.RefreshAsync);
+            if (!IsDisposed)
+                statusLabel.Text = imported.Count == 1
+                    ? $"Imported '{imported[0].Name}' revision {imported[0].Revision}."
+                    : $"Imported {imported.Count} drawings.";
+        }
 
         /// <summary>
         /// Edits the selected drawing's details, notes and nesting settings as a new library

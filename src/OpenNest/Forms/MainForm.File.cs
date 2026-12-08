@@ -140,6 +140,10 @@ namespace OpenNest.Forms
             mnuFile.DropDown.ShowItemToolTips = true;
             mnuFileDrawingLibrary.Enabled = databaseMode;
             mnuFileDrawingLibrary.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
+            mnuFileImportToLibrary.Enabled = databaseMode;
+            mnuFileImportToLibrary.ToolTipText = databaseMode
+                ? "Saves DXF, DWG or SVG files straight into the drawing library, without a nest."
+                : NestStorage.DatabaseModeOnly;
             mnuFileDrawingSets.Enabled = databaseMode;
             mnuFileDrawingSets.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
             mnuFileReleases.Enabled = databaseMode;
@@ -154,6 +158,34 @@ namespace OpenNest.Forms
         /// settings; needs no open nest. Drawings are added to sets or released from it, never to a nest.
         /// </summary>
         private void FileDrawingLibrary_Click(object sender, EventArgs e) => ShowDrawingSets(releases: false, libraryTab: true);
+
+        /// <summary>
+        /// Imports DXF, DWG or SVG files straight into the drawing library; needs no open nest. An
+        /// open Drawing Sets window's Library tab is reloaded to list them.
+        /// </summary>
+        private void FileImportToLibrary_Click(object sender, EventArgs e)
+        {
+            if (!NestStorage.Settings.IsDatabaseMode)
+                return;
+
+            IDrawingLibraryStore library;
+            try
+            {
+                library = NestStorage.CreateDrawingLibrary();
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(this, ex.Message, "Import to Drawing Library", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            using (library as IDisposable)
+            {
+                var imported = ImportFilesToLibraryForm.ShowImport(this, library, NestStorage.Settings.ServerUrl);
+                if (imported.Count > 0 && drawingSetsForm is { IsDisposed: false } open)
+                    _ = open.LibraryView.RefreshAsync();
+            }
+        }
 
         /// <summary>
         /// Browses, edits and releases drawing sets; needs no open nest, since a release
