@@ -1294,8 +1294,14 @@ namespace OpenNest.Engine.Fill
                 // Each prepared arc can sit up to 0.001 outside its inscribed
                 // chord. A positive polygon gap inside the combined chord band
                 // is not proof of native clearance. Keep the input but report
-                // uncertainty as a violation rather than a false clear.
-                if ((setA.HasCurves || setB.HasCurves) && best >= 0 && best < 0.002)
+                // uncertainty as a violation rather than a false clear. A clamp
+                // keep-out needs no gap, only no shared material, and the clamp
+                // check judges it on these same polygons: contact within the
+                // band is clear there, so it is clear here too. Otherwise a part
+                // resting on a clamp reads as overlapping it, which blocks the
+                // pattern and axis searches and pushes the part off the clamp
+                // into its neighbors.
+                if (indexB < clampStart && (setA.HasCurves || setB.HasCurves) && best >= 0 && best < 0.002)
                     return (-1e-4, bestDir);
                 return (best, bestDir);
             }

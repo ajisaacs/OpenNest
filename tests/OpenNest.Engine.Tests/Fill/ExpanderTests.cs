@@ -904,6 +904,33 @@ public class ExpanderTests
     }
 
     [Fact]
+    public void Expand_CurvedPartJustAboveAClamp_StaysOnIt()
+    {
+        // A curved part's flat bottom 0.0005 above a clamp, inside the arc chord
+        // band that makes part-to-part gaps uncertain. The clamp check calls it
+        // clear, so the part must not be pushed off the clamp (which closed its
+        // gaps to neighbors below the part spacing on a nested plate).
+        var plate = MakePlate(30, 12, edge: 0);
+        plate.ClampZones.Add(new ClampZone("clamp", new Box(2, 0, 1, 1)));
+        Part AddD(double x)
+        {
+            var part = new Part(new Drawing($"d{plate.Parts.Count}", TestDrawingFactory.ArcPart()), new Vector(x, 1.0005));
+            plate.Parts.Add(part);
+            return part;
+        }
+        var a = AddD(1);
+        var b = AddD(7);
+
+        var result = Expander.Expand(new List<Part> { a, b }, plate, new Expander.Options { MaxSpacing = 2 });
+
+        Assert.Empty(result.Violations);
+        Assert.True(result.AchievedSpacing >= 1.99, $"achieved {result.AchievedSpacing:R}");
+        Assert.Equal(1.0005, a.Location.Y, 9);
+        Assert.Equal(1.0005, b.Location.Y, 9);
+        AssertNoOverlaps(plate);
+    }
+
+    [Fact]
     public void Separate_SqueezedMiddlePart_PartnersShareTheShortfall()
     {
         // A column like N26-2J3 plate 2's: 3.75 x 9 parts, gaps 0.25 then 0.257,
