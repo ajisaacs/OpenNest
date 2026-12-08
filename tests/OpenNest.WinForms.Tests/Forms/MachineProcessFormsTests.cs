@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenNest.Data;
@@ -64,6 +65,17 @@ public class MachineProcessFormsTests
                 Assert.Equal(120.5, shown.Process.Feedrate);
                 feed.Text = "-5";
                 Assert.Equal(120.5, shown.Process.Feedrate);
+                // So does a value outside the range the cut-time boxes take.
+                feed.Text = "0.5";
+                Assert.Equal(120.5, shown.Process.Feedrate);
+                Assert.Equal(Color.Red, feed.ForeColor);
+                feed.Text = "10000";
+                Assert.Equal(120.5, shown.Process.Feedrate);
+                pierce.Text = "100.5";
+                Assert.Equal(0, shown.Process.PierceSeconds);
+                pierce.Text = "100";
+                Assert.Equal(100, shown.Process.PierceSeconds);
+                Assert.Equal(SystemColors.WindowText, pierce.ForeColor);
 
                 feed.Text = "";
                 hole.Text = " ";

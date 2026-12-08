@@ -9,6 +9,10 @@ namespace OpenNest.Desktop;
 /// the simulators and the nest report use them. A rate that is set wins over this PC's saved
 /// cut-time value; an unset one leaves the saved value. The rates are never saved as this PC's
 /// values: they belong to the thickness, so one thick nest does not change every other's times.
+/// Feeds are clamped to the cut-time boxes' range (<see cref="CutTimeEntry.MinimumRate"/> to
+/// <see cref="CutTimeEntry.MaximumRate"/>) after conversion and pierce to
+/// <see cref="CutTimeEntry.DialogMaximumPierce"/>, so the dialogs, simulators, Plan Cutting and
+/// the nest report time a nest with the same values.
 /// </summary>
 public sealed class CutTimeProcess
 {
@@ -20,7 +24,9 @@ public sealed class CutTimeProcess
         Feedrate = Convert(process.Feedrate, from, units);
         HoleFeedrate = Convert(process.HoleFeedrate, from, units);
         EtchFeedrate = Convert(process.EtchFeedrate, from, units);
-        PierceSeconds = process.PierceSeconds is double pierce && pierce >= 0 && double.IsFinite(pierce) ? pierce : null;
+        PierceSeconds = process.PierceSeconds is double pierce && pierce >= 0 && double.IsFinite(pierce)
+            ? System.Math.Min(pierce, (double)CutTimeEntry.DialogMaximumPierce)
+            : null;
     }
 
     /// <summary>The machine the rates come from.</summary>
@@ -100,5 +106,8 @@ public sealed class CutTimeProcess
     }
 
     private static double? Convert(double? rate, UnitSystem from, Units to) =>
-        rate is double value && value > 0 && double.IsFinite(value) ? ProcessConfig.ConvertFeed(value, from, to) : null;
+        rate is double value && value > 0 && double.IsFinite(value)
+            ? System.Math.Clamp(ProcessConfig.ConvertFeed(value, from, to),
+                (double)CutTimeEntry.MinimumRate, (double)CutTimeEntry.MaximumRate)
+            : null;
 }

@@ -11,6 +11,7 @@ using OpenNest.Clamps;
 using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Shapes;
 using OpenNest.Support;
 using ControlFactory = OpenNest.Controls.ControlFactory;
@@ -313,8 +314,9 @@ namespace OpenNest.Forms
                     return;
 
                 var confirm = MessageBox.Show(
-                    "Changing units does not convert existing thickness, kerf, lead, "
-                        + "motion and clamp values — they will keep their current numbers. Continue?",
+                    "Changing units does not convert existing thickness, kerf, lead, motion, clamp "
+                        + "and cut-time process (feed and pierce) values — they will keep their current "
+                        + "numbers, and process feeds switch between in/min and mm/s. Continue?",
                     "Change Units",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning
@@ -1031,25 +1033,32 @@ namespace OpenNest.Forms
 
             var process = thickness.Process;
             AddField(layout, ref row, "Feed:",
-                CreateOptionalNumber(process?.Feedrate, rate, false, v => Store(p => p.Feedrate = v)));
+                CreateOptionalNumber(process?.Feedrate, rate, RateRange, v => Store(p => p.Feedrate = v)));
             AddField(layout, ref row, "Hole feed:",
-                CreateOptionalNumber(process?.HoleFeedrate, rate, false, v => Store(p => p.HoleFeedrate = v)));
+                CreateOptionalNumber(process?.HoleFeedrate, rate, RateRange, v => Store(p => p.HoleFeedrate = v)));
             AddField(layout, ref row, "Etch feed:",
-                CreateOptionalNumber(process?.EtchFeedrate, rate, false, v => Store(p => p.EtchFeedrate = v)));
+                CreateOptionalNumber(process?.EtchFeedrate, rate, RateRange, v => Store(p => p.EtchFeedrate = v)));
             AddField(layout, ref row, "Pierce time:",
-                CreateOptionalNumber(process?.PierceSeconds, "s", true, v => Store(p => p.PierceSeconds = v)));
+                CreateOptionalNumber(process?.PierceSeconds, "s", PierceRange, v => Store(p => p.PierceSeconds = v)));
 
             var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
             panel.Controls.Add(layout);
             panel.Controls.Add(CreateTabNote(
-                $"Cut-time estimates for this thickness. Feeds in {rate}. A blank box uses the cut-time "
-                + "settings on each PC; a blank hole or etch feed uses the feed."));
+                $"Cut-time estimates for this thickness. Feeds in {rate}, from {CutTimeEntry.MinimumRate} to "
+                + $"{CutTimeEntry.MaximumRate}; pierce up to {CutTimeEntry.DialogMaximumPierce} s. A blank box uses "
+                + "the cut-time settings on each PC; a blank hole or etch feed uses the feed."));
             return panel;
         }
 
-        // A number box that may be left blank (null). Text that is not a valid value is shown in
-        // red and stores nothing, so the last valid value stays until it is fixed.
-        private static Control CreateOptionalNumber(double? value, string suffix, bool allowZero, Action<double?> setter)
+        // The values the cut-time boxes take (CutTimeEntry), which CutTimeProcess clamps to as well.
+        private static readonly (double Minimum, double Maximum) RateRange =
+            ((double)CutTimeEntry.MinimumRate, (double)CutTimeEntry.MaximumRate);
+        private static readonly (double Minimum, double Maximum) PierceRange = (0, (double)CutTimeEntry.DialogMaximumPierce);
+
+        // A number box that may be left blank (null). Text that is not a valid value in range is
+        // shown in red and stores nothing, so the last valid value stays until it is fixed.
+        private static Control CreateOptionalNumber(double? value, string suffix, (double Minimum, double Maximum) range,
+            Action<double?> setter)
         {
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
             var box = new TextBox
@@ -1069,7 +1078,8 @@ namespace OpenNest.Forms
                 }
                 var valid = double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var number)
                     && double.IsFinite(number)
-                    && (number > 0 || (allowZero && number == 0));
+                    && number >= range.Minimum
+                    && number <= range.Maximum;
                 box.ForeColor = valid ? SystemColors.WindowText : Color.Red;
                 if (valid)
                     setter(number);

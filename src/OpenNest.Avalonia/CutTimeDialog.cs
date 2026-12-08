@@ -150,12 +150,14 @@ namespace OpenNest.Avalonia
 
     /// <summary>
     /// A number box with its unit beside it, holding the last value typed when emptied and
-    /// keeping values within its range, as the WinForms boxes do.
+    /// keeping values within its range, as the WinForms boxes do. The exact value it was filled
+    /// with stays its value while the box shows it rounded (see <see cref="CutTimeEntry.Entered"/>).
     /// </summary>
     internal sealed class NumberField
     {
         private readonly decimal minimum;
         private readonly decimal maximum;
+        private readonly int decimals;
         private decimal last;
 
         public NumberField(string name, double value, decimal minimum, decimal maximum, int decimals, string unit,
@@ -163,6 +165,7 @@ namespace OpenNest.Avalonia
         {
             this.minimum = minimum;
             this.maximum = maximum;
+            this.decimals = decimals;
             last = CutTimeEntry.Clamp(value, minimum, maximum);
             Box = new NumericUpDown
             {
@@ -179,7 +182,7 @@ namespace OpenNest.Avalonia
             {
                 if (e.NewValue is not { } v)
                     return;
-                last = v;
+                last = CutTimeEntry.Entered(v, last, this.decimals);
                 Changed?.Invoke(this, EventArgs.Empty);
             };
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };

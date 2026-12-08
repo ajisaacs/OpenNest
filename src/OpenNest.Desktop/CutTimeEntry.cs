@@ -20,6 +20,19 @@ public static class CutTimeEntry
         System.Math.Clamp((decimal)value, minimum, maximum);
 
     /// <summary>
+    /// The value a box holds, given <paramref name="shown"/>, the exact value it was filled with:
+    /// a box with <paramref name="decimals"/> places shows that value rounded, and may read back
+    /// the rounded text (40 mm/s is 94.488 in/min, shown as 94), so while the box still holds
+    /// <paramref name="shown"/> or its rounding the exact value is kept; any other value is an edit.
+    /// </summary>
+    public static decimal Entered(decimal boxValue, decimal shown, int decimals) =>
+        boxValue == shown
+        || boxValue == System.Math.Round(shown, decimals, MidpointRounding.AwayFromZero)
+        || boxValue == System.Math.Round(shown, decimals, MidpointRounding.ToEven)
+            ? shown
+            : boxValue;
+
+    /// <summary>
     /// The parameters the entered values time with in <paramref name="units"/>, with
     /// <paramref name="machine"/>'s acceleration (null for full speed). Etch has no box:
     /// <paramref name="etchFeed"/> is the nest's process etch feed, or null to etch at the feed.

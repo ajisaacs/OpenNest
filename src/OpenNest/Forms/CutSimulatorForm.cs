@@ -37,6 +37,8 @@ namespace OpenNest.Forms
         private readonly CheckBox skipEtchBox;
         private readonly MachineConfig machine;
         private readonly CutTimeProcess process;
+        // The exact values the rate boxes were filled with; a box rounds what it shows (see CutTimeEntry.Entered).
+        private readonly decimal shownFeed, shownHoleFeed, shownRapid, shownPierce;
         private readonly Label machineLabel;
         private readonly ComboBox heatBox;
         private readonly NumericUpDown heatPowerBox;
@@ -164,11 +166,13 @@ namespace OpenNest.Forms
                 Margin = new Padding(3, 7, 3, 3),
                 Anchor = AnchorStyles.Left,
             };
-            feedBox = NewNumber((decimal)saved.Feedrate, 1, 9999, 0, rateSuffix);
-            holeFeedBox = NewNumber((decimal)(saved.HoleFeedrate ?? saved.Feedrate), 1, 9999, 0, rateSuffix);
-            rapidBox = NewNumber((decimal)saved.RapidTravelRate, 1, 9999, 0, rateSuffix);
-            pierceBox = NewNumber((decimal)saved.PierceTime.TotalSeconds, 0, 999, 1, " s");
-            heatPowerBox = NewNumber(1000, 50, 20000, 0, " W");
+            feedBox = NewNumber(saved.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rateSuffix);
+            holeFeedBox = NewNumber(saved.HoleFeedrate ?? saved.Feedrate, CutTimeEntry.MinimumRate,
+                CutTimeEntry.MaximumRate, 0, rateSuffix);
+            rapidBox = NewNumber(saved.RapidTravelRate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rateSuffix);
+            pierceBox = NewNumber(saved.PierceTime.TotalSeconds, 0, CutTimeEntry.SimulatorMaximumPierce, 1, " s");
+            (shownFeed, shownHoleFeed, shownRapid, shownPierce) = (feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value);
+            heatPowerBox = NewNumber(1000m, 50, 20000, 0, " W");
             heatPowerBox.Increment = 100;
             skipEtchBox = new CheckBox
             {
@@ -273,6 +277,12 @@ namespace OpenNest.Forms
             scope = new ValidationInspectionScope(nestForm, Close, nestForm.PlateNavigation);
             nestForm.PlateView.InspectionCloseRequested = Close;
         }
+
+        private static decimal Entered(NumericUpDown box, decimal shown) =>
+            CutTimeEntry.Entered(box.Value, shown, box.DecimalPlaces);
+
+        private static NumericUpDown NewNumber(double value, decimal min, decimal max, int decimals, string suffix) =>
+            NewNumber(CutTimeEntry.Clamp(value, min, max), min, max, decimals, suffix);
 
         private static NumericUpDown NewNumber(decimal value, decimal min, decimal max, int decimals, string suffix) =>
             new()
@@ -389,7 +399,8 @@ namespace OpenNest.Forms
             new() { Text = text, AutoSize = true, Margin = new Padding(3, 7, 0, 0), Anchor = AnchorStyles.Left };
 
         private CutParameters GetCutParameters() =>
-            CutTimeEntry.Parameters(feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value,
+            CutTimeEntry.Parameters(Entered(feedBox, shownFeed), Entered(holeFeedBox, shownHoleFeed),
+                Entered(rapidBox, shownRapid), Entered(pierceBox, shownPierce),
                 skipEtchBox.Checked, nestForm.Nest.Units, machine, process?.EtchFeedrate);
 
         private void Rebuild()

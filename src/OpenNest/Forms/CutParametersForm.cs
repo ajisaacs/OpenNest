@@ -15,6 +15,8 @@ namespace OpenNest.Forms
         private readonly Label processLabel;
         private Nest nest;
         private CutTimeProcess process;
+        // The exact values the boxes were filled with; a box rounds what it shows (see CutTimeEntry.Entered).
+        private decimal shownFeed, shownHoleFeed, shownRapid, shownPierce;
 
         public CutParametersForm()
         {
@@ -68,10 +70,10 @@ namespace OpenNest.Forms
                 processLabel.Visible = true;
                 Height += processLabel.GetPreferredSize(new Size(width, 0)).Height + processLabel.Margin.Vertical;
             }
-            numericUpDown1.Value = Clamp(numericUpDown1, saved.Feedrate);
-            holeFeedBox.Value = Clamp(holeFeedBox, saved.HoleFeedrate ?? saved.Feedrate);
-            numericUpDown2.Value = Clamp(numericUpDown2, saved.RapidTravelRate);
-            numericUpDown3.Value = Clamp(numericUpDown3, saved.PierceTime.TotalSeconds);
+            numericUpDown1.Value = shownFeed = Clamp(numericUpDown1, saved.Feedrate);
+            holeFeedBox.Value = shownHoleFeed = Clamp(holeFeedBox, saved.HoleFeedrate ?? saved.Feedrate);
+            numericUpDown2.Value = shownRapid = Clamp(numericUpDown2, saved.RapidTravelRate);
+            numericUpDown3.Value = shownPierce = Clamp(numericUpDown3, saved.PierceTime.TotalSeconds);
             skipEtchBox.Checked = saved.SkipScribe;
         }
 
@@ -121,7 +123,11 @@ namespace OpenNest.Forms
         }
 
         public CutParameters GetCutParameters() =>
-            CutTimeEntry.Parameters(numericUpDown1.Value, holeFeedBox.Value, numericUpDown2.Value,
-                numericUpDown3.Value, skipEtchBox.Checked, units, machineBox.Machine, process?.EtchFeedrate);
+            CutTimeEntry.Parameters(Entered(numericUpDown1, shownFeed), Entered(holeFeedBox, shownHoleFeed),
+                Entered(numericUpDown2, shownRapid), Entered(numericUpDown3, shownPierce), skipEtchBox.Checked, units,
+                machineBox.Machine, process?.EtchFeedrate);
+
+        private static decimal Entered(System.Windows.Forms.NumericUpDown box, decimal shown) =>
+            CutTimeEntry.Entered(box.Value, shown, box.DecimalPlaces);
     }
 }

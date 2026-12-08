@@ -19,13 +19,20 @@ A click off the toolpath does nothing.
 - **Thickness process rates.** When the nest's machine (Nest > Machine) keeps
   [process rates](machine-cutting-defaults.md#process-rates) for the nest's material and
   thickness (`MachineCuttingDefaults.Find(machine, nest)?.Process`, the same tolerant match as the
-  leads), Calculate Cut Time, both simulators, Plan Cutting's estimates and the nest report use
-  them (`CutTimeProcess`, in OpenNest.Desktop). Field by field, a rate that is set wins over this
-  PC's saved value: feed, hole feed (a blank one uses the process feed when that is set), etch
+  leads), Calculate Cut Time, both simulators and the nest report use them (`CutTimeProcess`, in
+  OpenNest.Desktop). Plan Cutting uses them only in the WinForms panel and only for the opt-in
+  heat-aware part order (`HeatStartLimit` above 0), which times with only the outside feed, rapid
+  and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), so the hole and etch feeds
+  do not reach it; plans without a start limit ignore them. Field by field, a rate that is set
+  wins over this PC's saved value: feed, hole feed (a blank one uses the process feed when that is set), etch
   feed and pierce. Unset fields fall back exactly as before; etch feed comes only from the process
   (no PC setting), so without one scribes run at the outside feed. A nest whose machine or
   thickness sets no rates gets exactly the parameters it did before. Rates are converted from the
-  machine's units to the nest's (`ProcessConfig.ConvertFeed`: 1 in/min = 25.4/60 mm/s). The
+  machine's units to the nest's (`ProcessConfig.ConvertFeed`: 1 in/min = 25.4/60 mm/s), then
+  clamped to the cut-time boxes' range (feeds 1 to 9999, pierce up to 100 s, `CutTimeEntry`) so
+  every consumer times a nest with the same values; the Process tab refuses values outside that
+  range. A box showing fewer decimals than a converted rate (40 mm/s is 94.488 in/min, shown as
+  94) keeps the exact rate until the user changes the box (`CutTimeEntry.Entered`). The
   dialogs fill their boxes with the process rates and show "Process rates from *machine* for
   *material thickness*". The boxes the process filled are never saved as this PC's values, even
   when edited: an edit times that run only, and the saved value stays as it was (the built-in
