@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Reporting;
 
 namespace OpenNest.Avalonia
 {
@@ -49,6 +50,8 @@ namespace OpenNest.Avalonia
         private readonly TextBox updateFeedUrl = new();
         private readonly ComboBox updateChannel = new() { Width = 300 };
         private readonly List<(CheckBox Enabled, string Name)> strategies = new();
+        // Part printouts are Windows-only for now; Save keeps the saved choice.
+        private PrintoutBendAngle printoutBendAngle = DesktopOptions.Defaults.PrintoutBendAngle;
 
         private OptionsDialog(string settingsPath)
         {
@@ -149,6 +152,7 @@ namespace OpenNest.Avalonia
             updateChannel.ItemsSource = UpdateChannelOption.Choices.Select(c => c.Text).ToList();
             updateChannel.SelectedIndex = UpdateChannelOption.IndexOf(options.UpdateChannel);
             createNewNest.IsChecked = options.CreateNewNestOnOpen;
+            printoutBendAngle = options.PrintoutBendAngle;
             autoSizeFactor.Value = (decimal)options.AutoSizePlateFactorForEditing;
             planningEffort.Value = (decimal)options.CuttingPlanEffortForEditing;
 
@@ -177,6 +181,7 @@ namespace OpenNest.Avalonia
             ColorScheme = colorScheme.SelectedItem as string ?? ColorSchemeRegistry.DefaultSchemeName,
             ClonePlacementOrder = ClonePlacement.At(clonePlacement.SelectedIndex),
             TemperatureUnit = TemperatureRise.At(temperatureUnit.SelectedIndex),
+            PrintoutBendAngle = printoutBendAngle,
             DisabledStrategies = strategies.Where(s => s.Enabled.IsChecked != true).Select(s => s.Name).ToList(),
         };
 

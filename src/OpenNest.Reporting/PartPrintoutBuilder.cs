@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using OpenNest.Bending;
 using OpenNest.CNC;
 using OpenNest.Converters;
 using OpenNest.Dimensions;
@@ -19,7 +20,22 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
 {
     /// <summary>The radius and diameter dimensions saved with the drawing, in its program frame.</summary>
     public ImmutableArray<PrintoutRadialDimension> RadialDimensions { get; init; } = [];
+
+    /// <summary>The drawing's bend lines, in its program frame.</summary>
+    public ImmutableArray<PrintoutBend> Bends { get; init; } = [];
+
+    /// <summary>The program's etch (scribe) marks, in its program frame.</summary>
+    public ImmutableArray<ReportContour> Marks { get; init; } = [];
+
+    /// <summary>True when the part goes to forming after cutting (<c>Drawing.IsFormed</c>).</summary>
+    public bool Formed { get; init; }
 }
+
+/// <summary>
+/// A bend line with its direction, its angle in degrees and its inside radius, each null when the
+/// drawing does not say.
+/// </summary>
+public sealed record PrintoutBend(ReportPoint Start, ReportPoint End, string? Direction, double? Angle, double? Radius);
 
 /// <summary>
 /// A saved radius or diameter dimension, resolved against the drawing: a leader at
@@ -41,8 +57,28 @@ public sealed record PartPrintoutSnapshot(string Title, string Material, double 
     /// </summary>
     public string ThicknessName { get; init; } = "";
 
+    /// <summary>Which bend angle the bend labels show; the caller supplies the user's choice.</summary>
+    public PrintoutBendAngle BendAngle { get; init; } = PrintoutBendAngle.Both;
+
     /// <summary>"lb" for inch jobs, "kg" for millimeter jobs.</summary>
     public string WeightUnits => Units == "mm" ? "kg" : "lb";
+}
+
+/// <summary>
+/// The angle a printout labels each bend with. A drawing stores the bend angle, measured from flat
+/// as SolidWorks gives it (a right-angle bend is 90, a slight bend near 0); the press brake
+/// simulator gives the included angle between the flanges, 180 less the bend angle.
+/// </summary>
+public enum PrintoutBendAngle
+{
+    /// <summary>The bend angle from flat, as SolidWorks gives it.</summary>
+    Bend,
+
+    /// <summary>The included angle between the flanges, as the press brake simulator gives it.</summary>
+    Included,
+
+    /// <summary>The bend angle, then the included angle.</summary>
+    Both,
 }
 
 public static class PartPrintoutBuilder
@@ -87,7 +123,35 @@ public static class PartPrintoutBuilder
             geometry.Bounds.Length, area, cutLength, pierces,
             System.Math.Max(drawing.Quantity.Required, 0), NestReportBuilder.PartWeight(drawing, nest, catalogDensity),
             geometry)
-        { RadialDimensions = RadialDimensions(drawing) };
+        {
+            RadialDimensions = RadialDimensions(drawing),
+            Bends = Bends(drawing),
+            Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
+            Formed = drawing.IsFormed,
+        };
+    }
+
+    /// <summary>
+    /// The drawing's bends mapped into its program frame (<c>Drawing.BendsInProgramFrame</c>), so
+    /// they land on the part even when the program is offset or rotated. Degenerate bends and
+    /// bends with nonfinite ends are left out.
+    /// </summary>
+    internal static ImmutableArray<PrintoutBend> Bends(Drawing drawing)
+    {
+        var result = ImmutableArray.CreateBuilder<PrintoutBend>();
+        foreach (var bend in drawing.BendsInProgramFrame())
+        {
+            if (bend == null || !double.IsFinite(bend.StartPoint.X) || !double.IsFinite(bend.StartPoint.Y)
+                || !double.IsFinite(bend.EndPoint.X) || !double.IsFinite(bend.EndPoint.Y)
+                || bend.Length <= OpenNest.Math.Tolerance.Epsilon)
+                continue;
+            result.Add(new PrintoutBend(new ReportPoint(bend.StartPoint.X, bend.StartPoint.Y),
+                new ReportPoint(bend.EndPoint.X, bend.EndPoint.Y),
+                bend.Direction switch { BendDirection.Up => "UP", BendDirection.Down => "DOWN", _ => null },
+                bend.Angle is { } angle && double.IsFinite(angle) ? angle : null,
+                bend.Radius is { } radius && double.IsFinite(radius) && radius > 0 ? radius : null));
+        }
+        return result.ToImmutable();
     }
 
     /// <summary>

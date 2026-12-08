@@ -20,6 +20,7 @@ public static class PartPrintoutWriter
     private const double ValueWidth = ContentWidth / 2 - LabelWidth;
     private const double DrawingPadding = 28;
     private const double FooterTop = PageHeight - Margin - 10;
+    private const double NoteHeight = 24;
 
     private static readonly XColor Ink = XColor.FromArgb(0x1a, 0x1a, 0x1a);
     private static readonly XColor Muted = XColor.FromArgb(0x64, 0x74, 0x8b);
@@ -27,6 +28,9 @@ public static class PartPrintoutWriter
     private static readonly XColor LabelFill = XColor.FromArgb(0xf8, 0xfa, 0xfc);
     // The Shape Library's dimension color.
     private static readonly XColor Dimension = XColor.FromArgb(230, 120, 20);
+    // Dark enough to read on a black-and-white printer: bends blue and dashed, etch green.
+    private static readonly XColor BendColor = XColor.FromArgb(0x1d, 0x4e, 0xd8);
+    private static readonly XColor EtchColor = XColor.FromArgb(0x15, 0x80, 0x3d);
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <summary>Thread-safe; renders are serialized with nest reports.</summary>
@@ -111,10 +115,18 @@ public static class PartPrintoutWriter
                 part.Quantity > 0 ? part.Quantity.ToString(Invariant) : "-"),
         };
         var tableTop = FooterTop - 12 - rows.Length * RowHeight;
-        var drawing = new XRect(Margin, y, ContentWidth, tableTop - 14 - y);
+        var drawingBottom = tableTop - 14;
+        if (part.Formed)
+        {
+            var note = new XRect(Margin, tableTop - 8 - NoteHeight, ContentWidth, NoteHeight);
+            DrawFormingNote(gfx, part, note);
+            drawingBottom = note.Top - 8;
+        }
+        var drawing = new XRect(Margin, y, ContentWidth, drawingBottom - y);
 
         gfx.DrawRoundedRectangle(new XPen(Line, 1.5), drawing, new XSize(10, 10));
-        DrawPart(gfx, part, units, Inset(drawing, DrawingPadding));
+        DrawPart(gfx, part, units, snapshot.BendAngle, Inset(drawing, DrawingPadding));
+        DrawLegend(gfx, part, snapshot.BendAngle, drawing);
 
         var rowTop = tableTop;
         foreach (var (l1, v1, l2, v2) in rows)
@@ -147,7 +159,7 @@ public static class PartPrintoutWriter
     /// dimensions around them, scaled uniformly and centered in the area together. Each contour is its own path so a tab gap never gets a
     /// false joining segment.
     /// </summary>
-    private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, XRect area)
+    private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, PrintoutBendAngle bendAngle, XRect area)
     {
         var labelFont = Font(8, false);
         var radials = part.RadialDimensions
@@ -167,6 +179,20 @@ public static class PartPrintoutWriter
             gfx.DrawPath(pen, path);
         }
 
+        var etchPen = new XPen(EtchColor, 0.6) { LineCap = XLineCap.Round, LineJoin = XLineJoin.Round };
+        foreach (var mark in part.Marks)
+        {
+            var path = new XGraphicsPath();
+            NestPdfWriter.AddContour(path, mark, fit);
+            if (mark.Closed)
+                path.CloseFigure();
+            gfx.DrawPath(etchPen, path);
+        }
+
+        var bendPen = BendPen();
+        foreach (var bend in part.Bends)
+            gfx.DrawLine(bendPen, fit.Point(bend.Start), fit.Point(bend.End));
+
         var dimensionPen = new XPen(Dimension, 0.75);
         var dimensionBrush = new XSolidBrush(Dimension);
         foreach (var (a, b) in layout.Lines)
@@ -178,6 +204,131 @@ public static class PartPrintoutWriter
         {
             gfx.DrawRectangle(dimensionPen, XBrushes.White, label.Box);
             gfx.DrawString(label.Text, labelFont, ink, label.Box, XStringFormats.Center);
+        }
+
+        var bendFont = Font(7, true);
+        var bendBrush = new XSolidBrush(BendColor);
+        foreach (var bend in part.Bends)
+        {
+            var text = BendText(bend, units, bendAngle);
+            if (text.Length == 0)
+                continue;
+            var a = fit.Point(bend.Start);
+            var b = fit.Point(bend.End);
+            var middle = new XPoint((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+            // Along the line, turned so it never reads upside down; a vertical label reads upward.
+            var angle = System.Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / System.Math.PI;
+            if (angle >= 90)
+                angle -= 180;
+            else if (angle < -90)
+                angle += 180;
+            var size = ReportText.Size(text, bendFont);
+            var box = new XRect(middle.X - size.Width / 2 - 2, middle.Y - size.Height / 2 - 1,
+                size.Width + 4, size.Height + 2);
+            var state = gfx.Save();
+            gfx.RotateAtTransform(angle, middle);
+            gfx.DrawRectangle(XBrushes.White, box);
+            gfx.DrawString(text, bendFont, bendBrush, box, XStringFormats.Center);
+            gfx.Restore(state);
+        }
+    }
+
+    private static XPen BendPen() => new(BendColor, 0.9) { DashStyle = XDashStyle.Dash };
+
+    /// <summary>
+    /// "UP 45° / 135° incl. R0.03"": the direction, the angle in <paramref name="style"/> and the
+    /// inside radius the drawing gives.
+    /// </summary>
+    internal static string BendText(PrintoutBend bend, string units, PrintoutBendAngle style)
+    {
+        var parts = new List<string>(3);
+        if (bend.Direction != null)
+            parts.Add(bend.Direction);
+        if (bend.Angle is { } angle)
+        {
+            var bent = Degrees(angle);
+            var included = Degrees(180 - angle) + " incl.";
+            parts.Add(style switch
+            {
+                PrintoutBendAngle.Bend => bent,
+                PrintoutBendAngle.Included => included,
+                _ => $"{bent} / {included}",
+            });
+        }
+        if (bend.Radius is { } radius)
+            parts.Add("R" + Length(radius, units, "0.0##"));
+        return string.Join(" ", parts);
+    }
+
+    private static string Degrees(double angle) => angle.ToString("0.#", Invariant) + "°";
+
+    /// <summary>
+    /// The nest report's forming note, for the shop floor: the part goes to forming after
+    /// cutting, with its bend count by direction when it has bend lines.
+    /// </summary>
+    private static void DrawFormingNote(XGraphics gfx, PrintoutPart part, XRect note)
+    {
+        gfx.DrawRectangle(new XPen(Ink, 1.5), new XSolidBrush(LabelFill), note);
+        var bold = Font(10, true);
+        var regular = Font(10, false);
+        var ink = new XSolidBrush(Ink);
+        var lead = $"{NestReportDiagram.FormedMark}  FORMED: goes to forming.";
+        var leadWidth = gfx.MeasureString(lead, bold).Width;
+        var inner = new XRect(note.X + 10, note.Y, note.Width - 20, note.Height);
+        gfx.DrawString(lead, bold, ink, inner, XStringFormats.CenterLeft);
+        var detail = FormingDetail(part);
+        if (detail.Length > 0)
+        {
+            var rest = new XRect(inner.X + leadWidth + 8, inner.Y, inner.Width - leadWidth - 8, inner.Height);
+            gfx.DrawString(Elide(gfx, detail, regular, rest.Width), regular, ink, rest, XStringFormats.CenterLeft);
+        }
+    }
+
+    /// <summary>"3 bends: 2 up, 1 down"; empty without bend lines (a rolled part).</summary>
+    internal static string FormingDetail(PrintoutPart part)
+    {
+        var count = part.Bends.Length;
+        if (count == 0)
+            return "";
+        var text = count == 1 ? "1 bend" : $"{count.ToString(Invariant)} bends";
+        var up = part.Bends.Count(bend => bend.Direction == "UP");
+        var down = part.Bends.Count(bend => bend.Direction == "DOWN");
+        var directions = new List<string>(2);
+        if (up > 0)
+            directions.Add($"{up.ToString(Invariant)} up");
+        if (down > 0)
+            directions.Add($"{down.ToString(Invariant)} down");
+        return directions.Count == 0 ? text : $"{text}: {string.Join(", ", directions)}";
+    }
+
+    /// <summary>The legend's bend key, naming the angle the labels give.</summary>
+    internal static string LegendText(PrintoutBendAngle bendAngle) => bendAngle switch
+    {
+        PrintoutBendAngle.Bend => "Bend line (bend angle)",
+        PrintoutBendAngle.Included => "Bend line (included angle)",
+        _ => "Bend line (bend angle / included angle)",
+    };
+
+    /// <summary>A key in the drawing's lower-left corner for the bend and etch lines it shows.</summary>
+    private static void DrawLegend(XGraphics gfx, PrintoutPart part, PrintoutBendAngle bendAngle, XRect drawing)
+    {
+        var keys = new List<(XPen Pen, string Text)>(2);
+        if (!part.Bends.IsDefaultOrEmpty)
+            keys.Add((BendPen(), LegendText(bendAngle)));
+        if (!part.Marks.IsDefaultOrEmpty)
+            keys.Add((new XPen(EtchColor, 0.6), "Etch"));
+        if (keys.Count == 0)
+            return;
+        var font = Font(7, false);
+        var muted = new XSolidBrush(Muted);
+        var x = drawing.X + 12;
+        var y = drawing.Bottom - 12;
+        foreach (var (pen, text) in keys)
+        {
+            gfx.DrawLine(pen, x, y, x + 18, y);
+            x += 22;
+            gfx.DrawString(text, font, muted, new XRect(x, y - 5, 100, 10), XStringFormats.CenterLeft);
+            x += ReportText.Size(text, font).Width + 14;
         }
     }
 

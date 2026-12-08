@@ -44,6 +44,9 @@ namespace OpenNest.Forms
             toolTip1.SetToolTip(clonePlacementCombo, "Where Clone Parts pushes the copy on Shift+click (part geometry) "
                 + "or Ctrl+click (bounding boxes). Every push goes toward the plate's origin corner.");
             temperatureUnitCombo = NewCombo("temperatureUnitCombo", 200);
+            printoutBendAngleCombo = NewCombo("printoutBendAngleCombo", 200);
+            toolTip1.SetToolTip(printoutBendAngleCombo, "The angle part printouts label each bend with: "
+                + "SolidWorks gives the bend angle from flat, the press brake simulator the included angle (180 less it).");
             toolTip1.SetToolTip(temperatureUnitCombo, "The unit for heat readings in the cut simulator and "
                 + "Plan Cutting's heat start limit. Settings and files keep degrees Celsius.");
 
@@ -218,6 +221,8 @@ namespace OpenNest.Forms
                 "Where Clone Parts pushes each copy. Every push goes toward the plate's origin corner.");
             AddField(fields, "Temperature unit:", temperatureUnitCombo,
                 "Heat readings and the heat start limit show in this unit.");
+            AddField(fields, "Printout bend angle:", printoutBendAngleCombo,
+                "Bend angle (SolidWorks), included angle (press brake simulator) or both on part printouts.");
             return NewPage("General", "Startup and how nests look and behave while you edit them.", fields);
         }
 
@@ -500,6 +505,7 @@ namespace OpenNest.Forms
         private ComboBox colorSchemeCombo;
         private ComboBox clonePlacementCombo;
         private ComboBox temperatureUnitCombo;
+        private ComboBox printoutBendAngleCombo;
         private Controls.NumericUpDown autoSizeFactorBox;
         private Controls.NumericUpDown planningEffortBox;
         private DataGridView strategyGrid;

@@ -59,7 +59,19 @@ offset, labeled with an `R` or
 entities with roles applied and moved into the program frame by `-Source.Offset`. A dimension
 that does not resolve, or any on a drawing whose program is rotated, is left out. Saved overall
 dimensions add nothing, since the overall dimensions are always drawn; they sit outside any
-radial label. The table shows the
+radial label. Bend lines are drawn dashed in blue at `Drawing.BendsInProgramFrame()` (so an
+offset or rotated program keeps them on the part), each labeled at its middle along the line
+(never upside down; a vertical label reads upward) with whatever the bend gives of its
+direction, angle and inside radius. The angle follows the `PrintoutBendAngle` the caller sets
+on the snapshot (WinForms reads the `PrintoutBendAngle` user setting, Tools > Options): `Bend`
+is the stored angle, measured from flat as SolidWorks gives it; `Included` is 180 less it, the
+angle between the flanges the press brake simulator gives, marked `incl.`; `Both` (the default)
+shows `45° / 135° incl.`. Degenerate or nonfinite bends are left out. The program's etch
+(scribe) moves are stroked in green apart from the contours and add nothing to the bounds. A key
+in the drawing's lower-left corner names the bend and etch lines when either is shown. A part
+with `Drawing.IsFormed` (bend lines, or an explicit formed answer for a rolled part) gets the
+nest report's formed note above the table, `F FORMED: goes to forming.`, followed by its bend
+count by direction when it has bend lines. The table shows the
 bounding box (Y extent x X extent), nest material and thickness (led by the
 thickness name, as in the nest report), cut length and
 pierce count, net area, weight

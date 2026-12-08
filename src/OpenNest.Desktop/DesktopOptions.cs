@@ -6,6 +6,7 @@ using OpenNest.Engine;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Strategies;
+using OpenNest.Reporting;
 
 namespace OpenNest.Desktop;
 
@@ -57,6 +58,9 @@ public sealed record DesktopOptions
     /// <summary>The unit heat readings and the heat start limit show in; stored values stay in °C.</summary>
     public TemperatureUnit TemperatureUnit { get; init; } = TemperatureUnit.Celsius;
 
+    /// <summary>The bend angle part printouts label bends with.</summary>
+    public PrintoutBendAngle PrintoutBendAngle { get; init; } = PrintoutBendAngle.Both;
+
     /// <summary>Fill strategies left out of the pipeline, stored comma-separated by name.</summary>
     public IReadOnlyCollection<string> DisabledStrategies { get; init; } = Array.Empty<string>();
 
@@ -82,6 +86,8 @@ public sealed record DesktopOptions
                 UserSettingText.ReadString(settings, ClonePlacementOrderName, null)),
             TemperatureUnit = TemperatureRise.Parse(
                 UserSettingText.ReadString(settings, TemperatureRise.SettingName, null)),
+            PrintoutBendAngle = PrintoutBendAngleOption.Parse(
+                UserSettingText.ReadString(settings, PrintoutBendAngleOption.SettingName, null)),
             DisabledStrategies = FillStrategyOptions.ParseDisabled(
                 UserSettingText.ReadString(settings, DisabledStrategiesName, "")),
             UpdateChannel = UpdateChannelOption.Read(
@@ -111,6 +117,7 @@ public sealed record DesktopOptions
             : ColorScheme;
         settings[ClonePlacementOrderName] = ClonePlacementOrder.ToString();
         settings[TemperatureRise.SettingName] = TemperatureUnit.ToString();
+        settings[PrintoutBendAngleOption.SettingName] = PrintoutBendAngle.ToString();
         settings[DisabledStrategiesName] = FillStrategyOptions.FormatDisabled(DisabledStrategies);
     }
 
@@ -183,6 +190,42 @@ public static class ClonePlacement
 
     /// <summary>The order at a combo index; no selection is the first choice.</summary>
     public static SettleOrder At(int index) => Choices[System.Math.Clamp(index, 0, Choices.Count - 1)].Order;
+}
+
+/// <summary>
+/// The Options choices for the angle part printouts label bends with, in combo order. SolidWorks
+/// gives the bend angle from flat; the press brake simulator gives the included angle.
+/// </summary>
+public static class PrintoutBendAngleOption
+{
+    public const string SettingName = "PrintoutBendAngle";
+
+    public static IReadOnlyList<(PrintoutBendAngle Angle, string Text)> Choices { get; } = new[]
+    {
+        (PrintoutBendAngle.Both, "Both angles"),
+        (PrintoutBendAngle.Bend, "Bend angle (SolidWorks)"),
+        (PrintoutBendAngle.Included, "Included angle (press brake)"),
+    };
+
+    /// <summary>The stored enum name's choice; an unknown name shows both angles.</summary>
+    public static PrintoutBendAngle Parse(string stored) =>
+        Enum.TryParse<PrintoutBendAngle>(stored, out var angle) && Enum.IsDefined(angle)
+            ? angle
+            : PrintoutBendAngle.Both;
+
+    /// <summary>The combo index of <paramref name="angle"/>, the first for one not listed.</summary>
+    public static int IndexOf(PrintoutBendAngle angle)
+    {
+        for (var i = 0; i < Choices.Count; i++)
+        {
+            if (Choices[i].Angle == angle)
+                return i;
+        }
+        return 0;
+    }
+
+    /// <summary>The choice at a combo index; no selection is the first choice.</summary>
+    public static PrintoutBendAngle At(int index) => Choices[System.Math.Clamp(index, 0, Choices.Count - 1)].Angle;
 }
 
 /// <summary>A fill strategy as the Options grid lists it.</summary>

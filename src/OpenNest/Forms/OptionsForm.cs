@@ -152,6 +152,11 @@ namespace OpenNest.Forms
                 temperatureUnitCombo.Items.Add(text);
             temperatureUnitCombo.SelectedIndex = TemperatureRise.IndexOf(options.TemperatureUnit);
 
+            printoutBendAngleCombo.Items.Clear();
+            foreach (var (_, text) in PrintoutBendAngleOption.Choices)
+                printoutBendAngleCombo.Items.Add(text);
+            printoutBendAngleCombo.SelectedIndex = PrintoutBendAngleOption.IndexOf(options.PrintoutBendAngle);
+
             var disabledNames = new HashSet<string>(options.DisabledStrategies, StringComparer.OrdinalIgnoreCase);
             foreach (DataGridViewRow row in strategyGrid.Rows)
                 row.Cells["Enabled"].Value = !disabledNames.Contains(
@@ -177,6 +182,7 @@ namespace OpenNest.Forms
                 ColorScheme = colorSchemeCombo.SelectedItem as string ?? ColorSchemeRegistry.DefaultSchemeName,
                 ClonePlacementOrder = ClonePlacement.At(clonePlacementCombo.SelectedIndex),
                 TemperatureUnit = TemperatureRise.At(temperatureUnitCombo.SelectedIndex),
+                PrintoutBendAngle = PrintoutBendAngleOption.At(printoutBendAngleCombo.SelectedIndex),
                 DisabledStrategies = disabledNames,
             };
             WriteOptions(options);
@@ -199,6 +205,7 @@ namespace OpenNest.Forms
             ColorScheme = Settings.Default.ActiveColorScheme,
             ClonePlacementOrder = ClonePlacement.Parse(Settings.Default.ClonePlacementOrder),
             TemperatureUnit = TemperatureRise.Parse(Settings.Default.TemperatureUnit),
+            PrintoutBendAngle = PrintoutBendAngleOption.Parse(Settings.Default.PrintoutBendAngle),
             DisabledStrategies = FillStrategyOptions.ParseDisabled(Settings.Default.DisabledStrategies),
         };
 
@@ -213,6 +220,7 @@ namespace OpenNest.Forms
             Settings.Default.ActiveColorScheme = options.ColorScheme;
             Settings.Default.ClonePlacementOrder = options.ClonePlacementOrder.ToString();
             Settings.Default.TemperatureUnit = options.TemperatureUnit.ToString();
+            Settings.Default.PrintoutBendAngle = options.PrintoutBendAngle.ToString();
             Settings.Default.DisabledStrategies = FillStrategyOptions.FormatDisabled(options.DisabledStrategies);
         }
 

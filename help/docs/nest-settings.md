@@ -70,6 +70,7 @@ saves at once; **Cancel** drops the rest.
 | **Create a new nest on startup** | Opens an empty nest with your nest defaults each time OpenNest starts. |
 | **Color scheme:** | The colors of plates, parts and cut paths. |
 | **Clone push placement:** | Where ++shift++ + click and ++ctrl++ + click [push a placed part](edit-plates.md#place-parts). Every push goes toward the plate's origin corner. **Closest to origin** tries a sideways push first and an up-or-down push first, and keeps whichever ends nearer that corner; **Push horizontally first** and **Push vertically first** always push in that order. |
+| **Printout bend angle:** | The angle [part printouts](#export) label each bend with. **Bend angle (SolidWorks)** is measured from flat, so a right-angle bend reads 90° and a slight bend reads near 0°. **Included angle (press brake)** is the angle left between the flanges, as the press brake simulator shows it: 180° less the bend angle. **Both angles** (the default) shows the bend angle, then the included angle marked *incl.* |
 
 **Nesting & Cutting**
 
@@ -152,7 +153,13 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
 - **File > Part Printouts...** opens a one-page printout for every part in the
   nest, with **Save As...** and **Print...**: the part drawn to fit the page with its
   overall dimensions, its size,
-  material, thickness, cut length, pierce count, area, weight and quantity needed. To
+  material, thickness, cut length, pierce count, area, weight and quantity needed.
+  Bend lines are drawn dashed in blue, each labeled with its direction (UP or DOWN),
+  angle and inside radius, and etch marks are drawn in green; a key in the drawing's
+  corner names them. A part that goes to forming after cutting gets the nest
+  report's **F FORMED: goes to forming.** note above the table, with its bend count.
+  Choose which bend angle the labels show under **Tools > Options > Printout bend
+  angle**. To
   print one part, right-click it in the drawing list and choose **View Part
   Printout...**.
 - Part weights use the nest's thickness and the material's density from **Tools >

@@ -543,6 +543,19 @@ namespace OpenNest.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Both")]
+        // The angle part printouts label bends with: an OpenNest.Reporting.PrintoutBendAngle name.
+        public string PrintoutBendAngle {
+            get {
+                return ((string)(this["PrintoutBendAngle"]));
+            }
+            set {
+                this["PrintoutBendAngle"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("Celsius")]
         // The unit temperature rises show in: an OpenNest.Desktop.TemperatureUnit name.
         public string TemperatureUnit {

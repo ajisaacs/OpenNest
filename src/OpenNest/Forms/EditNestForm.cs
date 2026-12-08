@@ -943,6 +943,7 @@ namespace OpenNest.Forms
             var snapshot = PartPrintoutBuilder.Capture(Nest, drawings, DateTimeOffset.Now, catalogDensity) with
             {
                 ThicknessName = NestReportExport.ThicknessName(machine, Nest),
+                BendAngle = PrintoutBendAngleOption.Parse(Settings.Default.PrintoutBendAngle),
             };
             PartPrintoutWriter.Write(snapshot, destination);
         }

@@ -137,6 +137,9 @@
     <Setting Name="TemperatureUnit" Type="System.String" Scope="User">
       <Value Profile="(Default)">Celsius</Value>
     </Setting>
+    <Setting Name="PrintoutBendAngle" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Both</Value>
+    </Setting>
     <Setting Name="CadExportFileType" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

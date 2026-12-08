@@ -1,3 +1,4 @@
+using OpenNest.Bending;
 using OpenNest.CNC;
 using OpenNest.Converters;
 using OpenNest.Dimensions;
@@ -286,6 +287,154 @@ public sealed class PartPrintoutTests : IDisposable
         var text = ReportPdf.Text(path, 1);
         Assert.Contains("Ø2.000\"", text);
         Assert.Contains("R1.000\"", text);
+    }
+
+    [Fact]
+    public void Capture_ReadsBendsInTheProgramFrame()
+    {
+        var bracket = BentBracket(out var nest);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        Assert.True(part.Formed);
+        // The degenerate bend is left out; the others move by -Source.Offset onto the part.
+        Assert.Equal(2, part.Bends.Length);
+        var up = part.Bends[0];
+        Assert.Equal(new ReportPoint(0, 3), up.Start);
+        Assert.Equal(new ReportPoint(10, 3), up.End);
+        Assert.Equal("UP", up.Direction);
+        Assert.Equal(90, up.Angle);
+        Assert.Equal(0.03, up.Radius);
+        var unknown = part.Bends[1];
+        Assert.Null(unknown.Direction);
+        Assert.Null(unknown.Angle);
+        Assert.Null(unknown.Radius);
+    }
+
+    [Fact]
+    public void Capture_TurnsBendsWithARotatedProgram()
+    {
+        var bracket = BentBracket(out var nest);
+        bracket.Program.Rotate(System.Math.PI / 2);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        // (0, 3)-(10, 3) turned a quarter about the origin lands on the turned part.
+        Assert.Equal(-3, part.Bends[0].Start.X, 6);
+        Assert.Equal(0, part.Bends[0].Start.Y, 6);
+        Assert.Equal(-3, part.Bends[0].End.X, 6);
+        Assert.Equal(10, part.Bends[0].End.Y, 6);
+        Assert.InRange(part.Bends[0].End.X, part.Geometry.Bounds.Left - 1e-6, part.Geometry.Bounds.Right + 1e-6);
+    }
+
+    [Fact]
+    public void Capture_KeepsEtchMarksApartFromTheOutline()
+    {
+        var nest = NestReportTestData.CreateNest();
+        var bracket = nest.Drawings.Single(drawing => drawing.Name == "Bracket");
+        bracket.Program.Codes.Add(new RapidMove(1, 1));
+        bracket.Program.Codes.Add(new LinearMove(3, 1) { Layer = LayerType.Scribe });
+        bracket.Program.Codes.Add(new LinearMove(3, 2) { Layer = LayerType.Scribe });
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        var mark = Assert.Single(part.Marks);
+        Assert.Equal(2, mark.Segments.Length);
+        Assert.Equal(new ReportPoint(1, 1), mark.Segments[0].Start);
+        Assert.Equal(new ReportPoint(3, 2), mark.Segments[1].End);
+        Assert.False(part.Formed);
+        Assert.Empty(part.Bends);
+        Assert.DoesNotContain(part.Geometry.Contours, contour => contour.Segments.Any(segment => segment.Start == new ReportPoint(1, 1)));
+    }
+
+    [Fact]
+    public void FormingDetail_CountsBendsByDirection()
+    {
+        var bracket = BentBracket(out var nest);
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        Assert.Equal("2 bends: 1 up", PartPrintoutWriter.FormingDetail(part));
+        Assert.Equal("", PartPrintoutWriter.BendText(part.Bends[1], "in", PrintoutBendAngle.Both));
+        // A rolled part is formed without bend lines.
+        Assert.Equal("", PartPrintoutWriter.FormingDetail(part with { Bends = [] }));
+    }
+
+    [SkippableFact]
+    public void Write_PageCarriesTheFormingNoteAndBendLabels()
+    {
+        var bracket = BentBracket(out var nest);
+        var path = Path.Combine(directory, "formed.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.Contains("FORMED: goes to forming.", text);
+        Assert.Contains("2 bends: 1 up", text);
+        Assert.Matches(@"UP\s+90°\s+/\s+90°\s+incl\.", text);
+        Assert.Contains("Bend line (bend angle / included angle)", text);
+    }
+
+    [Theory]
+    [InlineData(PrintoutBendAngle.Bend, "UP 30° R0.03\"")]
+    [InlineData(PrintoutBendAngle.Included, "UP 150° incl. R0.03\"")]
+    [InlineData(PrintoutBendAngle.Both, "UP 30° / 150° incl. R0.03\"")]
+    public void BendText_ShowsTheChosenAngle(PrintoutBendAngle style, string expected)
+    {
+        // SolidWorks gives the bend angle from flat; the press brake the included angle.
+        var bend = new PrintoutBend(new ReportPoint(0, 0), new ReportPoint(1, 0), "UP", 30, 0.03);
+
+        Assert.Equal(expected, PartPrintoutWriter.BendText(bend, "in", style));
+    }
+
+    [SkippableFact]
+    public void Write_IncludedAngleStyleLabelsTheIncludedAngle()
+    {
+        var bracket = BentBracket(out var nest);
+        bracket.Bends[0].Angle = 45;
+        var path = Path.Combine(directory, "included.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt)
+            with
+        { BendAngle = PrintoutBendAngle.Included }, path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.Matches(@"UP\s+135°\s+incl\.", text);
+        Assert.DoesNotMatch(@"UP\s+45°", text);
+        Assert.Contains("Bend line (included angle)", text);
+    }
+
+    [SkippableFact]
+    public void Write_UnformedPageHasNoFormingNote()
+    {
+        var nest = NestReportTestData.CreateNest();
+        var bracket = nest.Drawings.Single(drawing => drawing.Name == "Bracket");
+        var path = Path.Combine(directory, "flat.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.DoesNotContain("FORMED", text);
+        Assert.DoesNotContain("Bend line", text);
+    }
+
+    // Bracket with an up bend along Y = 3, a bend that says nothing and a degenerate one, stored in a
+    // source frame 100 right and 200 up of the program.
+    private static Drawing BentBracket(out Nest nest)
+    {
+        nest = NestReportTestData.CreateNest();
+        var bracket = nest.Drawings.Single(drawing => drawing.Name == "Bracket");
+        bracket.Source.Offset = new Vector(100, 200);
+        bracket.Bends =
+        [
+            new Bend
+            {
+                StartPoint = new Vector(100, 203), EndPoint = new Vector(110, 203),
+                Direction = BendDirection.Up, Angle = 90, Radius = 0.03,
+            },
+            new Bend { StartPoint = new Vector(100, 207), EndPoint = new Vector(110, 207) },
+            new Bend { StartPoint = new Vector(105, 205), EndPoint = new Vector(105, 205) },
+        ];
+        return bracket;
     }
 
     // Bracket's 1-radius hole at (5, 5), its source drawn 100 right and 200 up of the program.

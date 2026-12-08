@@ -41,35 +41,9 @@ internal static class NestReportGeometry
                 continue;
             }
 
-            ReportSegment segment;
-            switch (entity)
-            {
-                case Line line:
-                    if (line.StartPoint.X == line.EndPoint.X && line.StartPoint.Y == line.EndPoint.Y)
-                        continue;
-                    segment = new ReportSegment(Point(line.StartPoint, location, context),
-                        Point(line.EndPoint, location, context), null, 0, 0, 0);
-                    break;
-                case Arc arc:
-                    segment = new ReportSegment(Point(arc.StartPoint(), location, context),
-                        Point(arc.EndPoint(), location, context), Point(arc.Center, location, context),
-                        arc.Radius, arc.StartAngle, arc.SweepAngle() * (arc.IsReversed ? -1 : 1));
-                    break;
-                case Circle circle:
-                    Flush();
-                    var start = Point(new Vector(circle.Center.X + circle.Radius, circle.Center.Y), location, context);
-                    segment = new ReportSegment(start, start, Point(circle.Center, location, context),
-                        circle.Radius, 0, circle.Rotation == RotationType.CW ? -2 * System.Math.PI : 2 * System.Math.PI);
-                    break;
-                default:
-                    throw Error(context, $"unsupported geometry '{entity.GetType().Name}'.");
-            }
-
-            if (segment.Center != null && (!double.IsFinite(segment.Radius) || segment.Radius <= 0
-                || !double.IsFinite(segment.StartAngle) || !double.IsFinite(segment.SweepAngle)
-                || segment.SweepAngle == 0 || System.Math.Abs(segment.SweepAngle) > 2 * System.Math.PI))
-                throw Error(context, "invalid arc/circle data.");
-            if (segments.Count > 0 && !SamePoint(segments[^1].End, segment.Start))
+            if (Segment(entity, location, context) is not { } segment)
+                continue;
+            if (entity is Circle || segments.Count > 0 && !SamePoint(segments[^1].End, segment.Start))
                 Flush();
             segments.Add(segment);
             if (SamePoint(segments[0].Start, segment.End))
@@ -89,6 +63,74 @@ internal static class NestReportGeometry
         if (!double.IsFinite(right - left) || !double.IsFinite(top - bottom))
             throw Error(context, "geometry bounds are not finite.");
         return new ReportGeometry(contours.ToImmutable(), new ReportBounds(left, bottom, right, top));
+    }
+
+    /// <summary>
+    /// The program's etch (scribe) marks as strokes, joined where one move starts at the last
+    /// one's end. Call after <see cref="Capture"/>, which validates the program. Marks add
+    /// nothing to the part's bounds.
+    /// </summary>
+    internal static ImmutableArray<ReportContour> CaptureMarks(Program program, Vector location, string context)
+    {
+        var contours = ImmutableArray.CreateBuilder<ReportContour>();
+        var segments = ImmutableArray.CreateBuilder<ReportSegment>();
+
+        void Flush()
+        {
+            if (segments.Count == 0)
+                return;
+            contours.Add(new ReportContour(segments.ToImmutable(), SamePoint(segments[0].Start, segments[^1].End)));
+            segments.Clear();
+        }
+
+        foreach (var entity in ConvertProgram.ToGeometry(program))
+        {
+            if (!SpecialLayers.IsMark(entity.Layer))
+            {
+                Flush();
+                continue;
+            }
+            if (Segment(entity, location, context) is not { } segment)
+                continue;
+            if (entity is Circle || segments.Count > 0 && !SamePoint(segments[^1].End, segment.Start))
+                Flush();
+            segments.Add(segment);
+        }
+        Flush();
+        return contours.ToImmutable();
+    }
+
+    /// <summary>The entity as a report segment; null for a zero-length line.</summary>
+    private static ReportSegment? Segment(Entity entity, Vector location, string context)
+    {
+        ReportSegment segment;
+        switch (entity)
+        {
+            case Line line:
+                if (line.StartPoint.X == line.EndPoint.X && line.StartPoint.Y == line.EndPoint.Y)
+                    return null;
+                segment = new ReportSegment(Point(line.StartPoint, location, context),
+                    Point(line.EndPoint, location, context), null, 0, 0, 0);
+                break;
+            case Arc arc:
+                segment = new ReportSegment(Point(arc.StartPoint(), location, context),
+                    Point(arc.EndPoint(), location, context), Point(arc.Center, location, context),
+                    arc.Radius, arc.StartAngle, arc.SweepAngle() * (arc.IsReversed ? -1 : 1));
+                break;
+            case Circle circle:
+                var start = Point(new Vector(circle.Center.X + circle.Radius, circle.Center.Y), location, context);
+                segment = new ReportSegment(start, start, Point(circle.Center, location, context),
+                    circle.Radius, 0, circle.Rotation == RotationType.CW ? -2 * System.Math.PI : 2 * System.Math.PI);
+                break;
+            default:
+                throw Error(context, $"unsupported geometry '{entity.GetType().Name}'.");
+        }
+
+        if (segment.Center != null && (!double.IsFinite(segment.Radius) || segment.Radius <= 0
+            || !double.IsFinite(segment.StartAngle) || !double.IsFinite(segment.SweepAngle)
+            || segment.SweepAngle == 0 || System.Math.Abs(segment.SweepAngle) > 2 * System.Math.PI))
+            throw Error(context, "invalid arc/circle data.");
+        return segment;
     }
 
     private static void ValidateProgram(Program? program, ref Vector current,
