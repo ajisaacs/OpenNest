@@ -42,7 +42,7 @@ namespace OpenNest.Avalonia
             if (closed)
                 return;
             var nest = view.Tab.Document.Nest;
-            var parameters = await CutTimeDialog.ShowAsync(this, nest.Units, machines, saveSettings: !snapshotMode);
+            var parameters = await CutTimeDialog.ShowAsync(this, nest, machines, saveSettings: !snapshotMode);
             if (parameters == null || closed)
                 return;
             var plate = view.PlateView.Plate;

@@ -73,6 +73,8 @@ the nest closes it too.
 
 The time uses the same settings as Calculate Cut Time (below): the outside and hole
 feeds, the machine whose acceleration times the moves, and **Skip etch-only contours**.
+Rates the nest's machine sets for its thickness are used the same way, noted on the
+**Settings** tab.
 
 ### Heat map {#simulate-heat}
 
@@ -113,6 +115,13 @@ estimates every plate.
    and the estimated **Cut Time**.
 
 Feeds are per minute in an inch nest and per second in a millimeter nest.
+
+When the nest's machine sets [cut-time rates](machines.md#machine-process) for the nest's
+material and thickness, the boxes start at those rates and the dialog says
+**Process rates from** *machine* **for** *material and thickness*. Those rates aren't
+remembered as your own: change one and the new value is used for this estimate only, and
+nests without machine rates keep using your remembered values. An etch feed set on the
+machine times the etching; there is no box for it.
 
 !!! note "An estimate, not a quote"
     The acceleration comes from the machine in **Tools > Machine Configuration**. A

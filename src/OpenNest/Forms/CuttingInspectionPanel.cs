@@ -840,7 +840,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             // Capture on the owner thread; no worker recapture of the live plate or settings.
             var batch = CuttingPlanBatch.Capture(plates, parameters, keepOrderCheckBox.Checked, plateNumbers,
                 budgetMultiplier: CuttingPlanBatch.ClampBudgetMultiplier(Properties.Settings.Default.CuttingPlanEffort),
-                units: units, cutTimes: SavedCutParameters.Load(units),
+                units: units, cutTimes: SavedCutParameters.Load(units, SavedCutParameters.ProcessFor(editor.Nest)),
                 thermalMaterial: MachineSettings.ThermalMaterialFor(editor.Nest));
             var run = ++generation;
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

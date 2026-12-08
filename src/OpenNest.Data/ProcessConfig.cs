@@ -12,6 +12,9 @@ namespace OpenNest.Data;
 /// </summary>
 public class ProcessConfig
 {
+    private const double MillimetersPerInch = 25.4;
+    private const double SecondsPerMinute = 60;
+
     /// <summary>The feed of outside cuts (part perimeters), and of holes and etching while theirs are not set.</summary>
     public double? Feedrate { get; set; }
 
@@ -23,6 +26,17 @@ public class ProcessConfig
 
     /// <summary>The time each pierce takes, in seconds.</summary>
     public double? PierceSeconds { get; set; }
+
+    /// <summary>
+    /// <paramref name="rate"/>, a feed in <paramref name="from"/>'s units (inches per minute or
+    /// millimeters per second), in <paramref name="to"/>'s: 1 in/min is 25.4/60 mm/s.
+    /// </summary>
+    public static double ConvertFeed(double rate, UnitSystem from, Units to) => (from, to) switch
+    {
+        (UnitSystem.Inches, Units.Millimeters) => rate * MillimetersPerInch / SecondsPerMinute,
+        (UnitSystem.Millimeters, Units.Inches) => rate * SecondsPerMinute / MillimetersPerInch,
+        _ => rate,
+    };
 
     /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
     [JsonExtensionData]

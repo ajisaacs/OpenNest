@@ -37,6 +37,7 @@ namespace OpenNest.Avalonia
         private readonly TextBlock timeText, partText, drawingText, motionText;
         private readonly NumberField feed, holeFeed, rapid, pierce;
         private readonly MachineConfig machine;
+        private readonly CutTimeProcess process;
         private readonly CheckBox skipEtch;
         private readonly Units units;
         private Plate plate;
@@ -49,6 +50,7 @@ namespace OpenNest.Avalonia
             this.view = view;
             this.machine = machine;
             units = view.Tab.Document.Nest.Units;
+            process = CutTimeProcess.For(machine, view.Tab.Document.Nest);
             Title = "Cut Simulator";
             SizeToContent = SizeToContent.WidthAndHeight;
             CanResize = false;
@@ -97,7 +99,7 @@ namespace OpenNest.Avalonia
             status.HorizontalAlignment = HorizontalAlignment.Left;
 
             var saved = CutTimeSettingsFile.Read();
-            var loaded = saved.ToCutParameters(units, machine);
+            var loaded = saved.ToCutParameters(units, machine, process);
             var rate = UnitsHelper.GetShortTimeUnitPair(units);
             feed = new NumberField("Feed", loaded.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate, 130);
             holeFeed = new NumberField("HoleFeed", loaded.HoleFeedrate ?? loaded.Feedrate, CutTimeEntry.MinimumRate,
@@ -139,6 +141,18 @@ namespace OpenNest.Avalonia
             var layout = new StackPanel { Margin = new Thickness(10), Spacing = 8 };
             foreach (var part in new Control[] { transport, jumps, track, status, rates, motion })
                 layout.Children.Add(part);
+            if (process != null)
+            {
+                // The rates the machine sets for the nest's thickness, which are not remembered.
+                layout.Children.Add(new TextBlock
+                {
+                    Name = "Process",
+                    Text = process.Note,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 400,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                });
+            }
             Content = layout;
 
             restart.Click += (_, _) => playback.Restart();
@@ -175,7 +189,7 @@ namespace OpenNest.Avalonia
         /// <summary>The parameters the boxes time the cut with.</summary>
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feed.Value, holeFeed.Value, rapid.Value, pierce.Value, skipEtch.IsChecked == true,
-                units, machine);
+                units, machine, process?.EtchFeedrate);
 
         private void ApplySpeed()
         {
@@ -308,7 +322,7 @@ namespace OpenNest.Avalonia
 
         private void OnClosed(object sender, EventArgs e)
         {
-            CutTimeSettingsFile.Save(GetCutParameters());
+            CutTimeSettingsFile.Save(GetCutParameters(), process);
             timer.Stop();
             playback.Changed -= OnPlaybackChanged;
             playback.Clear();

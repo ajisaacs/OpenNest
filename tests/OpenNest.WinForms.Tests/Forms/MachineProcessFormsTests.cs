@@ -78,4 +78,13 @@ public class MachineProcessFormsTests
             }
         });
     }
+
+    private static IEnumerable<TreeNode> Descendants(TreeNodeCollection nodes) =>
+        nodes.Cast<TreeNode>().SelectMany(n => Descendants(n.Nodes).Prepend(n));
+
+    private static T Find<T>(Control root, string name) where T : Control =>
+        Assert.IsType<T>(root.Controls.Find(name, true).Single());
+
+    private static void RunSta(Action action) =>
+        StaTestThread.Run(action, TimeSpan.FromSeconds(60), "The machine Process tab test did not complete.");
 }

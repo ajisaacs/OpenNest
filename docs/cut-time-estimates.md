@@ -16,6 +16,21 @@ A click off the toolpath does nothing.
 
 - **Outside feed, hole feed, rapid and pierce** from the dialog or simulator. Inch rates are per
   minute; millimeter rates are per second (the existing `Timing.CalculateTime` convention).
+- **Thickness process rates.** When the nest's machine (Nest > Machine) keeps
+  [process rates](machine-cutting-defaults.md#process-rates) for the nest's material and
+  thickness (`MachineCuttingDefaults.Find(machine, nest)?.Process`, the same tolerant match as the
+  leads), Calculate Cut Time, both simulators, Plan Cutting's estimates and the nest report use
+  them (`CutTimeProcess`, in OpenNest.Desktop). Field by field, a rate that is set wins over this
+  PC's saved value: feed, hole feed (a blank one uses the process feed when that is set), etch
+  feed and pierce. Unset fields fall back exactly as before; etch feed comes only from the process
+  (no PC setting), so without one scribes run at the outside feed. A nest whose machine or
+  thickness sets no rates gets exactly the parameters it did before. Rates are converted from the
+  machine's units to the nest's (`ProcessConfig.ConvertFeed`: 1 in/min = 25.4/60 mm/s). The
+  dialogs fill their boxes with the process rates and show "Process rates from *machine* for
+  *material thickness*". The boxes the process filled are never saved as this PC's values, even
+  when edited: an edit times that run only, and the saved value stays as it was (the built-in
+  defaults when nothing was saved), so one thick nest does not change the times of every other
+  (`SavedCutTimeSettings.Remember`). Boxes the process left alone are saved as before.
 - **Skip etch-only contours** (on by default) leaves out contours that only scribe, as the
   CI Fiber post's `SkipScribe` does, and joins the travel around them.
 - **Acceleration** from a machine in Tools > Machine Configuration (`MachineConfig.Motion`,

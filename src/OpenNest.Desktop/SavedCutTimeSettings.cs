@@ -87,6 +87,38 @@ public sealed record SavedCutTimeSettings(
         };
     }
 
+    /// <summary>
+    /// As <see cref="ToCutParameters(Units, MachineConfig)"/>, with every rate
+    /// <paramref name="process"/> (the nest's thickness, in <paramref name="units"/>) sets in
+    /// place of the saved one; a null process gives exactly the saved parameters.
+    /// </summary>
+    public CutParameters ToCutParameters(Units units, MachineConfig machine, CutTimeProcess process)
+    {
+        var parameters = ToCutParameters(units, machine);
+        return process == null ? parameters : process.Apply(parameters);
+    }
+
+    /// <summary>
+    /// These settings with what to remember of <paramref name="entered"/>, the values a cut-time
+    /// dialog closed with: everything but the feed, hole feed and pierce time
+    /// <paramref name="process"/> filled the dialog with, which keep their saved values (the
+    /// built-in defaults when none were saved), edited or not. A null process remembers all.
+    /// </summary>
+    public SavedCutTimeSettings Remember(CutParameters entered, CutTimeProcess process)
+    {
+        ArgumentNullException.ThrowIfNull(entered);
+        var updated = With(entered);
+        if (process == null)
+            return updated;
+        var kept = IsUnset ? With(ToCutParameters(entered.Units, null)) : this;
+        return updated with
+        {
+            Feedrate = process.SuppliesFeed ? kept.Feedrate : updated.Feedrate,
+            HoleFeedrate = process.SuppliesHoleFeed ? kept.HoleFeedrate : updated.HoleFeedrate,
+            PierceSeconds = process.SuppliesPierce ? kept.PierceSeconds : updated.PierceSeconds,
+        };
+    }
+
     /// <summary>These settings with the feeds, pierce and etch choice of <paramref name="parameters"/>.</summary>
     public SavedCutTimeSettings With(CutParameters parameters)
     {

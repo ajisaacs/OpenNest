@@ -36,6 +36,7 @@ namespace OpenNest.Forms
         private readonly NumericUpDown feedBox, holeFeedBox, rapidBox, pierceBox;
         private readonly CheckBox skipEtchBox;
         private readonly MachineConfig machine;
+        private readonly CutTimeProcess process;
         private readonly Label machineLabel;
         private readonly ComboBox heatBox;
         private readonly NumericUpDown heatPowerBox;
@@ -152,8 +153,10 @@ namespace OpenNest.Forms
             // The inputs live on their own tab; the machine is the nest's (Nest > Machine).
             var units = nestForm.Nest.Units;
             var rateSuffix = " " + UnitsHelper.GetShortTimeUnitPair(units);
-            var saved = SavedCutParameters.Load(units);
+            // The rates the machine sets for the nest's thickness fill the boxes in place of the saved ones.
             machine = MachineSettings.FindMachine(nestForm.Nest.Machine);
+            process = CutTimeProcess.For(machine, nestForm.Nest);
+            var saved = SavedCutParameters.Load(units, process);
             machineLabel = new Label
             {
                 Text = machine?.Name ?? "None (full speed)",
@@ -188,6 +191,20 @@ namespace OpenNest.Forms
             });
             settings.Controls.Add(skipEtchBox);
             settings.SetColumnSpan(skipEtchBox, 2);
+            if (process != null)
+            {
+                // Wraps rather than widening the Settings tab.
+                var processLabel = new Label
+                {
+                    Name = "processLabel",
+                    Text = process.Note,
+                    AutoSize = true,
+                    MaximumSize = new Size(LogicalToDeviceUnits(380), 0),
+                    Margin = new Padding(3, 6, 3, 3),
+                };
+                settings.Controls.Add(processLabel);
+                settings.SetColumnSpan(processLabel, 4);
+            }
 
             status.Padding = new Padding(3, 6, 3, 3);
             tabs = new TabControl { Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 3) };
@@ -373,7 +390,7 @@ namespace OpenNest.Forms
 
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value,
-                skipEtchBox.Checked, nestForm.Nest.Units, machine);
+                skipEtchBox.Checked, nestForm.Nest.Units, machine, process?.EtchFeedrate);
 
         private void Rebuild()
         {
@@ -648,7 +665,7 @@ namespace OpenNest.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            SavedCutParameters.Save(GetCutParameters());
+            SavedCutParameters.Save(GetCutParameters(), process);
 
             overlay.Changed -= Overlay_Changed;
             heatRun?.Cancel();

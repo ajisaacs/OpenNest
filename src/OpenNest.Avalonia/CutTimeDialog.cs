@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -16,7 +17,8 @@ namespace OpenNest.Avalonia
     /// outside feed, rapid, pierce time, hole feed, the machine whose acceleration times the
     /// moves (or full speed) and whether etch-only contours are skipped. It opens with the values
     /// last used here, in the WinForms app or in either simulator, and saves them however it
-    /// closes, as WinForms does.
+    /// closes, as WinForms does. Rates the nest's machine sets for its thickness fill their boxes
+    /// instead, with a note, and are not saved (<see cref="CutTimeProcess"/>).
     /// </summary>
     internal sealed class CutTimeDialog : Window
     {
@@ -27,11 +29,14 @@ namespace OpenNest.Avalonia
         private readonly ComboBox machineBox;
         private readonly CheckBox skipEtch;
         private readonly Units units;
+        private readonly CutTimeProcess process;
         private readonly bool saveSettings;
 
-        private CutTimeDialog(Units units, IReadOnlyList<MachineConfig> machines, bool saveSettings)
+        private CutTimeDialog(Nest nest, IReadOnlyList<MachineConfig> machines, bool saveSettings)
         {
-            this.units = units;
+            units = nest.Units;
+            var nestMachine = nest.Machine == null ? null : machines.FirstOrDefault(m => m.Id == nest.Machine.Id);
+            process = CutTimeProcess.For(nestMachine, nest);
             this.saveSettings = saveSettings;
             Title = "Cut Parameters";
             SizeToContent = SizeToContent.WidthAndHeight;
@@ -42,7 +47,7 @@ namespace OpenNest.Avalonia
 
             var saved = CutTimeSettingsFile.Read();
             var choices = CutTimeMachineChoice.For(machines);
-            var loaded = saved.ToCutParameters(units, SavedCutTimeSettings.ChooseMachine(machines, saved.Machine));
+            var loaded = saved.ToCutParameters(units, SavedCutTimeSettings.ChooseMachine(machines, saved.Machine), process);
             var rate = UnitsHelper.GetShortTimeUnitPair(units);
             feed = new NumberField("Feed", loaded.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate);
             rapid = new NumberField("Rapid", loaded.RapidTravelRate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate);
@@ -89,6 +94,16 @@ namespace OpenNest.Avalonia
 
             var panel = new StackPanel { Margin = new Thickness(12), Spacing = 14 };
             panel.Children.Add(grid);
+            if (process != null)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Name = "Process",
+                    Text = process.Note,
+                    TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
+                    MaxWidth = 356,
+                });
+            }
             panel.Children.Add(buttons);
             Content = panel;
 
@@ -104,7 +119,7 @@ namespace OpenNest.Avalonia
             Closing += (_, _) =>
             {
                 if (this.saveSettings)
-                    CutTimeSettingsFile.Save(GetCutParameters(), Machine);
+                    CutTimeSettingsFile.Save(GetCutParameters(), Machine, process);
             };
         }
 
@@ -112,7 +127,7 @@ namespace OpenNest.Avalonia
 
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feed.Value, holeFeed.Value, rapid.Value, pierce.Value,
-                skipEtch.IsChecked == true, units, Machine);
+                skipEtch.IsChecked == true, units, Machine, process?.EtchFeedrate);
 
         private static void AddRow(Grid grid, int row, string label, Control field)
         {
@@ -125,12 +140,12 @@ namespace OpenNest.Avalonia
         }
 
         /// <summary>
-        /// The parameters entered, in <paramref name="units"/>, or null when the dialog was
-        /// cancelled. <paramref name="saveSettings"/> false leaves the remembered values alone.
+        /// The parameters entered, in the units of <paramref name="nest"/>, or null when the dialog
+        /// was cancelled. <paramref name="saveSettings"/> false leaves the remembered values alone.
         /// </summary>
         public static Task<CutParameters> ShowAsync(
-            Window owner, Units units, IReadOnlyList<MachineConfig> machines, bool saveSettings = true) =>
-            new CutTimeDialog(units, machines, saveSettings).ShowDialog<CutParameters>(owner);
+            Window owner, Nest nest, IReadOnlyList<MachineConfig> machines, bool saveSettings = true) =>
+            new CutTimeDialog(nest, machines, saveSettings).ShowDialog<CutParameters>(owner);
     }
 
     /// <summary>
@@ -195,16 +210,20 @@ namespace OpenNest.Avalonia
 
         /// <summary>
         /// Remembers the feeds, pierce and etch choice, leaving the remembered machine alone (the
-        /// simulator times with the nest's machine, not a choice of its own).
+        /// simulator times with the nest's machine, not a choice of its own), and the rates
+        /// <paramref name="process"/> filled the boxes with (see <see cref="SavedCutTimeSettings.Remember"/>).
         /// </summary>
-        public static void Save(CutParameters parameters) =>
+        public static void Save(CutParameters parameters, CutTimeProcess process) =>
             UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>
-                SavedCutTimeSettings.Read(settings).With(parameters).WriteTo(settings));
+                SavedCutTimeSettings.Read(settings).Remember(parameters, process).WriteTo(settings));
 
-        /// <summary>Remembers the feeds, pierce, etch choice and machine (null for full speed).</summary>
-        public static void Save(CutParameters parameters, MachineConfig machine) =>
+        /// <summary>
+        /// Remembers the feeds, pierce, etch choice and machine (null for full speed), but not the
+        /// rates <paramref name="process"/> filled the boxes with.
+        /// </summary>
+        public static void Save(CutParameters parameters, MachineConfig machine, CutTimeProcess process) =>
             UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>
-                (SavedCutTimeSettings.Read(settings).With(parameters) with
+                (SavedCutTimeSettings.Read(settings).Remember(parameters, process) with
                 {
                     Machine = SavedCutTimeSettings.MachineChoice(machine),
                 }).WriteTo(settings));

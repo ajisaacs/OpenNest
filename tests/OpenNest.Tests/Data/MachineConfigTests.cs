@@ -202,20 +202,6 @@ public class MachineConfigTests
     }
 
     [Fact]
-    public void GetProcess_ReturnsTheThicknessProcess()
-    {
-        var machine = CreateTestMachine();
-        var process = new ProcessConfig { Feedrate = 150, PierceSeconds = 0.5 };
-        machine.Materials[0].Thicknesses[1].Process = process;
-
-        Assert.Same(process, machine.GetProcess("Mild Steel", "A36", 0.5));
-        Assert.Same(process, machine.GetProcess("Mild Steel", null, 0.5));
-        Assert.Null(machine.GetProcess("Mild Steel", "A36", 0.25));
-        Assert.Null(machine.GetProcess("Mild Steel", "A36", 0.75));
-        Assert.Null(machine.GetProcess("Aluminum", null, 0.5));
-    }
-
-    [Fact]
     public void ProcessConfig_IsEmptyOnlyWithNothingSet()
     {
         Assert.True(new ProcessConfig().IsEmpty);

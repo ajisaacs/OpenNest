@@ -73,7 +73,8 @@ public static class NestReportExport
     /// The report captured as the desktop apps do, from machines already read: the nest's
     /// machine (by id) and every machine's materials from <paramref name="machines"/>, and the
     /// cut-time settings last used in Calculate Cut Time or the simulator
-    /// (<paramref name="userSettings"/>, the shared user settings) for the estimated cut times.
+    /// (<paramref name="userSettings"/>, the shared user settings) for the estimated cut times,
+    /// with the rates the nest's machine sets for its thickness in their place (<see cref="CutTimeProcess"/>).
     /// </summary>
     public static NestReportSnapshot Capture(
         Nest nest,
@@ -86,8 +87,9 @@ public static class NestReportExport
         ArgumentNullException.ThrowIfNull(userSettings);
         var known = machines.Where(m => m != null).ToList();
         var saved = SavedCutTimeSettings.Read(userSettings);
-        var cutParameters = saved.ToCutParameters(nest.Units, SavedCutTimeSettings.ChooseMachine(known, saved.Machine));
         var machine = nest.Machine == null ? null : known.FirstOrDefault(m => m.Id == nest.Machine.Id);
+        var cutParameters = saved.ToCutParameters(
+            nest.Units, SavedCutTimeSettings.ChooseMachine(known, saved.Machine), CutTimeProcess.For(machine, nest));
         var materials = known.SelectMany(m => m.Materials ?? new List<MaterialConfig>());
         return Capture(nest, generatedAt, machine, materials, cutParameters);
     }

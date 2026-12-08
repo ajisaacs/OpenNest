@@ -21,15 +21,17 @@ public static class CutTimeEntry
 
     /// <summary>
     /// The parameters the entered values time with in <paramref name="units"/>, with
-    /// <paramref name="machine"/>'s acceleration (null for full speed).
+    /// <paramref name="machine"/>'s acceleration (null for full speed). Etch has no box:
+    /// <paramref name="etchFeed"/> is the nest's process etch feed, or null to etch at the feed.
     /// </summary>
     public static CutParameters Parameters(
         decimal feed, decimal holeFeed, decimal rapid, decimal pierceSeconds, bool skipEtch,
-        Units units, MachineConfig machine) =>
+        Units units, MachineConfig machine, double? etchFeed = null) =>
         new()
         {
             Feedrate = (double)feed,
             HoleFeedrate = (double)holeFeed,
+            EtchFeedrate = etchFeed,
             RapidTravelRate = (double)rapid,
             PierceTime = TimeSpan.FromSeconds((double)pierceSeconds),
             SkipScribe = skipEtch,

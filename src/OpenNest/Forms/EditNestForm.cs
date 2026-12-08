@@ -919,7 +919,7 @@ namespace OpenNest.Forms
                 DateTimeOffset.Now,
                 MachineSettings.FindMachine(targets.Nest.Machine),
                 MachineSettings.LoadMaterials(),
-                SavedCutParameters.Load(targets.Nest.Units)
+                SavedCutParameters.Load(targets.Nest)
             );
             NestReportExport.Write(snapshot, destination);
         }
@@ -1219,7 +1219,7 @@ namespace OpenNest.Forms
         private void ShowCutTime(Func<CutParameters, CutTimeReport> report)
         {
             var cutParamsForm = new CutParametersForm();
-            cutParamsForm.Units = Nest.Units;
+            cutParamsForm.Nest = Nest;
 
             if (cutParamsForm.ShowDialog() == DialogResult.OK)
             {

@@ -106,8 +106,11 @@ Feeds are in the machine's units as `CutParameters.Feedrate` takes them: inches 
 an inch machine, millimeters per second on a metric one; pierce time is in seconds. A rate left
 blank (null) is not set and falls back to the cut-time settings on each PC; a blank hole or etch
 feed means the thickness's feed. Clearing every box stores `process: null`, unless it carries
-fields a newer OpenNest wrote (`Unknown`), which are kept. `MachineConfig.GetProcess(material,
-grade, thickness)` returns it for an exact thickness. The rates live apart from
+fields a newer OpenNest wrote (`Unknown`), which are kept. Cut-time estimates look the rates up
+for a nest with `MachineCuttingDefaults.Find(machine, nest)?.Process` (the nest's machine, its
+material and grade, and the thickness within tolerance, in any units) and convert them to the
+nest's units; see [cut-time estimates](cut-time-estimates.md#inputs) for how they combine with
+each PC's settings and why the dialogs never save them as that PC's values. The rates live apart from
 `ThicknessConfig.Cutting`, which the Cutting Parameters dialog rebuilds on every save
 (`WriteTo` keeps `Process` as it is), and they reach every PC in Database mode with the shared
 machine, whose replace guard refuses a save from a build that would drop them.

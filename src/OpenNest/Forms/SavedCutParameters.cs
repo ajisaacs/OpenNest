@@ -14,16 +14,33 @@ namespace OpenNest.Forms
         /// acceleration in <paramref name="units"/>. Settings never saved (1, 1, 0) would crawl, so
         /// they fall back to <see cref="CutParameters.Default"/>.
         /// </summary>
-        public static CutParameters Load(Units units)
+        public static CutParameters Load(Units units) => Load(units, null);
+
+        /// <summary>
+        /// As <see cref="Load(Units)"/> in the nest's units, with the rates the nest's machine
+        /// sets for its material and thickness in place of the saved ones.
+        /// </summary>
+        public static CutParameters Load(Nest nest) => Load(nest.Units, ProcessFor(nest));
+
+        /// <summary>As <see cref="Load(Units)"/>, with every rate <paramref name="process"/> sets in place of the saved one.</summary>
+        public static CutParameters Load(Units units, CutTimeProcess process)
         {
             var saved = Current();
             var machine = SavedCutTimeSettings.ChooseMachine(MachineSettings.LoadMachines(), saved.Machine);
-            return saved.ToCutParameters(units, machine);
+            return saved.ToCutParameters(units, machine, process);
         }
 
-        public static void Save(CutParameters parameters)
+        /// <summary>The process rates of the nest's machine for its thickness, or null.</summary>
+        public static CutTimeProcess ProcessFor(Nest nest) =>
+            nest == null ? null : CutTimeProcess.For(MachineSettings.FindMachine(nest.Machine), nest);
+
+        /// <summary>
+        /// Remembers <paramref name="parameters"/>, except the rates <paramref name="process"/>
+        /// filled the dialog with (see <see cref="SavedCutTimeSettings.Remember"/>).
+        /// </summary>
+        public static void Save(CutParameters parameters, CutTimeProcess process = null)
         {
-            var saved = Current().With(parameters);
+            var saved = Current().Remember(parameters, process);
             var settings = Properties.Settings.Default;
             settings.LastFeedrate = saved.Feedrate;
             settings.LastHoleFeedrate = saved.HoleFeedrate;
