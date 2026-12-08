@@ -41,6 +41,13 @@ public class ThicknessConfig
     /// </summary>
     public ThicknessCuttingConfig? Cutting { get; set; }
 
+    /// <summary>
+    /// Feeds and pierce time for cut-time estimates in this thickness, in the machine's units;
+    /// null uses this PC's cut-time settings. Kept apart from <see cref="Cutting"/>, which the
+    /// Cutting Parameters dialog rebuilds on each save.
+    /// </summary>
+    public ProcessConfig? Process { get; set; }
+
     /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; set; }

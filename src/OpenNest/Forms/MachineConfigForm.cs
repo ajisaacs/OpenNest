@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -720,6 +721,7 @@ namespace OpenNest.Forms
             tabs.TabPages.Add(ControlFactory.Tab("Outside Cuts", BuildOutsideCutsTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Inside Cuts", BuildInsideCutsTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Tabs & Pierce", BuildTabsPierceTab(thickness)));
+            tabs.TabPages.Add(ControlFactory.Tab("Process", BuildProcessTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Cut Off", BuildCutOffTab(thickness.CutOff)));
             tabs.TabPages.Add(ControlFactory.Tab("Spacing", BuildSpacingTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Plate Sizes", BuildPlateSizesTab(thickness)));
@@ -1009,6 +1011,77 @@ namespace OpenNest.Forms
             page.Controls.Add(CreateTabNote(
                 $"Lengths in {LengthUnitSuffix(null)}. Unchecked, nests in this thickness use the cutting settings last used on each PC."));
             return page;
+        }
+
+        // Feeds and pierce time for cut-time estimates. A blank box is not set: estimates take
+        // that value from each PC's cut-time settings, and clearing every box stores no process.
+        private Control BuildProcessTab(ThicknessConfig thickness)
+        {
+            var layout = CreateDetailLayout();
+            var row = 0;
+            var rate = RateUnitSuffix();
+
+            void Store(Action<ProcessConfig> set)
+            {
+                var process = thickness.Process ?? new ProcessConfig();
+                set(process);
+                thickness.Process = process.IsEmpty ? null : process;
+                MarkDirty();
+            }
+
+            var process = thickness.Process;
+            AddField(layout, ref row, "Feed:",
+                CreateOptionalNumber(process?.Feedrate, rate, false, v => Store(p => p.Feedrate = v)));
+            AddField(layout, ref row, "Hole feed:",
+                CreateOptionalNumber(process?.HoleFeedrate, rate, false, v => Store(p => p.HoleFeedrate = v)));
+            AddField(layout, ref row, "Etch feed:",
+                CreateOptionalNumber(process?.EtchFeedrate, rate, false, v => Store(p => p.EtchFeedrate = v)));
+            AddField(layout, ref row, "Pierce time:",
+                CreateOptionalNumber(process?.PierceSeconds, "s", true, v => Store(p => p.PierceSeconds = v)));
+
+            var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
+            panel.Controls.Add(layout);
+            panel.Controls.Add(CreateTabNote(
+                $"Cut-time estimates for this thickness. Feeds in {rate}. A blank box uses the cut-time "
+                + "settings on each PC; a blank hole or etch feed uses the feed."));
+            return panel;
+        }
+
+        // A number box that may be left blank (null). Text that is not a valid value is shown in
+        // red and stores nothing, so the last valid value stays until it is fixed.
+        private static Control CreateOptionalNumber(double? value, string suffix, bool allowZero, Action<double?> setter)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left };
+            var box = new TextBox
+            {
+                Width = NumericWidth,
+                Text = value?.ToString(CultureInfo.CurrentCulture) ?? "",
+                PlaceholderText = "Not set",
+            };
+            box.TextChanged += (s, e) =>
+            {
+                var text = box.Text.Trim();
+                if (text.Length == 0)
+                {
+                    box.ForeColor = SystemColors.WindowText;
+                    setter(null);
+                    return;
+                }
+                var valid = double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var number)
+                    && double.IsFinite(number)
+                    && (number > 0 || (allowZero && number == 0));
+                box.ForeColor = valid ? SystemColors.WindowText : Color.Red;
+                if (valid)
+                    setter(number);
+            };
+            row.Controls.Add(box);
+            row.Controls.Add(new Label
+            {
+                AutoSize = true,
+                Margin = new Padding(6, 6, 0, 0),
+                Text = suffix,
+            });
+            return row;
         }
 
         // Copies the selected thickness's tabs and pierce (or their absence) to other thicknesses
@@ -1309,6 +1382,11 @@ namespace OpenNest.Forms
 
         private string LengthUnitSuffix(object _) =>
             _currentMachine?.Units == UnitSystem.Millimeters ? "mm" : "in";
+
+        // Feeds follow the units cut-time estimates take them in: inches per minute, or
+        // millimeters per second on a metric machine.
+        private string RateUnitSuffix() =>
+            _currentMachine?.Units == UnitSystem.Millimeters ? "mm/s" : "in/min";
 
         private static GroupBox CreateGroup(string title) =>
             new()

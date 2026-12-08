@@ -42,6 +42,14 @@ public class MachineConfig
     }
 
     /// <summary>
+    /// The process rates of the thickness on file for <paramref name="material"/> (any grade
+    /// when <paramref name="grade"/> is null) and <paramref name="thickness"/>, in this machine's
+    /// <see cref="Units"/>; null when the thickness is not on file or sets none.
+    /// </summary>
+    public ProcessConfig? GetProcess(string material, string? grade, double thickness) =>
+        GetParameters(material, grade, thickness)?.Process;
+
+    /// <summary>
     /// Returns the first material matching <paramref name="name"/>, regardless of
     /// grade. Use <see cref="GetMaterial(string, string)"/> when the material may
     /// have more than one grade on file.

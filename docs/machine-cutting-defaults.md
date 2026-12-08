@@ -93,6 +93,25 @@ with no material or thickness gives it the record's (`LibraryDrawingInsert`), an
 spacing. Drawings from files carry no thickness, so they leave the nest blank. Plates are kept as they are, except
 an untouched trailing empty sheet, which follows the plate defaults.
 
+## Process rates
+
+Each thickness's Process tab can set the rates cut-time estimates use for it
+(`ThicknessConfig.Process`, a `ProcessConfig`), each optional:
+
+```json
+"process": { "feedrate": 120, "holeFeedrate": 60, "etchFeedrate": 400, "pierceSeconds": 0.8 }
+```
+
+Feeds are in the machine's units as `CutParameters.Feedrate` takes them: inches per minute on
+an inch machine, millimeters per second on a metric one; pierce time is in seconds. A rate left
+blank (null) is not set and falls back to the cut-time settings on each PC; a blank hole or etch
+feed means the thickness's feed. Clearing every box stores `process: null`, unless it carries
+fields a newer OpenNest wrote (`Unknown`), which are kept. `MachineConfig.GetProcess(material,
+grade, thickness)` returns it for an exact thickness. The rates live apart from
+`ThicknessConfig.Cutting`, which the Cutting Parameters dialog rebuilds on every save
+(`WriteTo` keeps `Process` as it is), and they reach every PC in Database mode with the shared
+machine, whose replace guard refuses a save from a build that would drop them.
+
 ## Plate sizes
 
 Each thickness's Plate Sizes tab lists the sheet sizes stocked for it: standard sizes

@@ -200,4 +200,26 @@ public class MachineConfigTests
         Assert.Equal(0.012, a36.Kerf);
         Assert.Equal(0.010, a1011.Kerf);
     }
+
+    [Fact]
+    public void GetProcess_ReturnsTheThicknessProcess()
+    {
+        var machine = CreateTestMachine();
+        var process = new ProcessConfig { Feedrate = 150, PierceSeconds = 0.5 };
+        machine.Materials[0].Thicknesses[1].Process = process;
+
+        Assert.Same(process, machine.GetProcess("Mild Steel", "A36", 0.5));
+        Assert.Same(process, machine.GetProcess("Mild Steel", null, 0.5));
+        Assert.Null(machine.GetProcess("Mild Steel", "A36", 0.25));
+        Assert.Null(machine.GetProcess("Mild Steel", "A36", 0.75));
+        Assert.Null(machine.GetProcess("Aluminum", null, 0.5));
+    }
+
+    [Fact]
+    public void ProcessConfig_IsEmptyOnlyWithNothingSet()
+    {
+        Assert.True(new ProcessConfig().IsEmpty);
+        Assert.False(new ProcessConfig { EtchFeedrate = 300 }.IsEmpty);
+        Assert.False(new ProcessConfig { PierceSeconds = 0 }.IsEmpty);
+    }
 }

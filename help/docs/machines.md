@@ -133,6 +133,15 @@ Configuration**; either way they're saved on the machine.
   lead type.
 - Plates you've already planned keep their lead-ins until you apply a new plan.
 
+## Cut-time rates from the machine {#machine-process}
+
+The **Process** tab of a thickness can set the rates cut-time estimates use for it:
+**Feed**, **Hole feed**, **Etch feed** and **Pierce time**. Feeds are in in/min on an inch
+machine and mm/s on a metric one; pierce time is in seconds. Leave a box blank to use the
+cut-time settings on each PC instead; a blank **Hole feed** or **Etch feed** uses the
+**Feed**. A box turns red when its text isn't a valid number, and keeps its last valid value
+until you fix it. **Leads & Tabs…** doesn't change these rates.
+
 ## Spacing from the machine {#machine-spacing}
 
 The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spacing**. Tick

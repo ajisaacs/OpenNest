@@ -208,4 +208,67 @@ public class LocalJsonProviderTests : IDisposable
 
         Assert.Null(provider.GetMachine(machine.Id)!.SupportGrid);
     }
+
+    [Fact]
+    public void SaveMachine_RoundTripsTheThicknessProcess()
+    {
+        var provider = CreateProvider();
+        var machine = new MachineConfig
+        {
+            Name = "Laser",
+            Units = UnitSystem.Millimeters,
+            Materials =
+            {
+                new MaterialConfig
+                {
+                    Name = "Mild Steel",
+                    Thicknesses =
+                    {
+                        new ThicknessConfig { Value = 6, Process = new ProcessConfig { Feedrate = 40, PierceSeconds = 1.5 } },
+                        new ThicknessConfig { Value = 10 },
+                    },
+                },
+            },
+        };
+
+        provider.SaveMachine(machine);
+        var thicknesses = provider.GetMachine(machine.Id)!.Materials[0].Thicknesses;
+
+        var process = thicknesses[0].Process!;
+        Assert.Equal(40, process.Feedrate);
+        Assert.Null(process.HoleFeedrate);
+        Assert.Null(process.EtchFeedrate);
+        Assert.Equal(1.5, process.PierceSeconds);
+        Assert.Null(thicknesses[1].Process);
+    }
+
+    [Fact]
+    public void Process_KeepsFieldsANewerOpenNestWrote()
+    {
+        var provider = CreateProvider();
+        var id = Guid.NewGuid();
+        File.WriteAllText(Path.Combine(_testDir, $"{id}.json"), $$"""
+            {
+              "id": "{{id}}",
+              "name": "Laser",
+              "materials": [
+                {
+                  "name": "Mild Steel",
+                  "thicknesses": [
+                    { "value": 0.25, "process": { "feedrate": 90, "rampFeed": 12 } }
+                  ]
+                }
+              ]
+            }
+            """);
+
+        var machine = provider.GetMachine(id)!;
+        var process = machine.Materials[0].Thicknesses[0].Process!;
+        Assert.False(process.IsEmpty);
+        provider.SaveMachine(machine);
+
+        var saved = File.ReadAllText(Path.Combine(_testDir, $"{id}.json"));
+        Assert.Contains("\"rampFeed\": 12", saved);
+        Assert.Equal(90, provider.GetMachine(id)!.Materials[0].Thicknesses[0].Process!.Feedrate);
+    }
 }

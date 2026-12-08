@@ -368,4 +368,27 @@ public class MachineCuttingDefaultsTests
 
         Assert.Equal(new CutOffSettings().PartClearance, settings.PartClearance);
     }
+
+    [Fact]
+    public void WriteTo_KeepsTheThicknessProcess()
+    {
+        var machine = Machine(LineArc);
+        var process = new ProcessConfig { Feedrate = 120, HoleFeedrate = 60, EtchFeedrate = 400, PierceSeconds = 0.8 };
+        machine.Materials[0].Thicknesses[0].Process = process;
+        var nest = NestOf(0.25, "A36");
+        var parameters = new CuttingParameters();
+        Assert.True(MachineCuttingDefaults.ApplyTo(parameters, machine, nest));
+        parameters.SupportTabs = true;
+        parameters.PierceDiameter = 0.1;
+
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, nest, parameters));
+
+        var thickness = machine.Materials[0].Thicknesses[0];
+        Assert.True(thickness.Cutting!.Tabs);
+        Assert.Same(process, thickness.Process);
+        Assert.Equal(120, process.Feedrate);
+        Assert.Equal(60, process.HoleFeedrate);
+        Assert.Equal(400, process.EtchFeedrate);
+        Assert.Equal(0.8, process.PierceSeconds);
+    }
 }

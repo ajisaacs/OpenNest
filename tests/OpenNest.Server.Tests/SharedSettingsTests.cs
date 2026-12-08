@@ -92,6 +92,41 @@ public sealed class SharedSettingsTests
     }
 
     [Fact]
+    public async Task Api_RoundTripsAThicknessProcessAndRefusesABuildThatWouldDropIt()
+    {
+        using var factory = new ServerFactory();
+        using var client = factory.CreateClient();
+        var machine = new MachineConfig
+        {
+            Name = "Synthetic laser",
+            Materials =
+            {
+                new MaterialConfig
+                {
+                    Name = "Mild Steel",
+                    Thicknesses = { new ThicknessConfig { Value = 0.25, Process = new ProcessConfig { Feedrate = 120, PierceSeconds = 0.6 } } },
+                },
+            },
+        };
+        var url = $"/api/settings/machine/{machine.Id}";
+        var json = SharedMachineProvider.Serialize(machine);
+        // What a build without per-thickness process rates sends back: no "process" field at all.
+        var old = json.Replace("\"process\":", "\"plateSizesNote\":", StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(url, Write(json))).StatusCode);
+        var stored = (await client.GetFromJsonAsync<SharedSettingRecord>(url))!;
+        var process = System.Text.Json.JsonSerializer.Deserialize<MachineConfig>(stored.Json, SharedJsonOptions)!
+            .Materials[0].Thicknesses[0].Process!;
+        var refused = await Put(client, url, Write(old), revision: 1);
+
+        Assert.Equal(120, process.Feedrate);
+        Assert.Equal(0.6, process.PierceSeconds);
+        Assert.Null(process.HoleFeedrate);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("process", await refused.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public void V12Upgrade_StartsWithNoSharedSettings()
     {
         using var factory = new ServerFactory();
@@ -197,6 +232,12 @@ public sealed class SharedSettingsTests
 
     private static SharedSettingsStore Store(HttpClient client, string cache, string savedBy) =>
         new(new RemoteSharedSettings(client, client.BaseAddress!.ToString()), cache, savedBy);
+
+    // The shared machine document's own options (LocalJsonProvider.JsonOptions is internal).
+    private static readonly System.Text.Json.JsonSerializerOptions SharedJsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase) },
+    };
 
     private static SharedSettingWrite Write(string json) => new() { Json = json, SavedBy = "tester" };
 

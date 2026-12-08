@@ -1,0 +1,81 @@
+using System.Globalization;
+using System.Windows.Forms;
+using OpenNest.Data;
+using OpenNest.Forms;
+using static OpenNest.WinForms.Tests.FormTesting;
+
+namespace OpenNest.WinForms.Tests.Forms;
+
+/// <summary>The Process tab of a machine thickness: optional feeds and pierce time for cut-time estimates.</summary>
+public class MachineProcessFormsTests
+{
+    [Theory]
+    [InlineData(UnitSystem.Inches, "in/min")]
+    [InlineData(UnitSystem.Millimeters, "mm/s")]
+    public void ProcessTab_StoresTypedRatesAndNullWhenEveryBoxIsBlank(UnitSystem units, string rate)
+    {
+        RunSta(() =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "OpenNestTests", Guid.NewGuid().ToString());
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var provider = new LocalJsonProvider(directory);
+                provider.SaveMachine(new MachineConfig
+                {
+                    Name = "Laser",
+                    Units = units,
+                    Materials =
+                    {
+                        new MaterialConfig
+                        {
+                            Name = "Mild Steel",
+                            Thicknesses = { new ThicknessConfig { Value = 0.25, Process = new ProcessConfig { HoleFeedrate = 50 } } },
+                        },
+                    },
+                });
+
+                using var form = new MachineConfigForm(provider);
+                var node = Descendants(Find<TreeView>(form, "_tree").Nodes).Single(n => n.Tag is ThicknessConfig);
+                typeof(MachineConfigForm)
+                    .GetMethod("Tree_AfterSelect", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
+                var shown = (ThicknessConfig)node.Tag;
+
+                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "Process");
+                var boxes = All<TextBox>(page).ToList();
+                Assert.Equal(4, boxes.Count);
+                var (feed, hole, etch, pierce) = (boxes[0], boxes[1], boxes[2], boxes[3]);
+                Assert.Equal(3, All<Label>(page).Count(l => l.Text == rate));
+                Assert.Single(All<Label>(page), l => l.Text == "s");
+                Assert.Equal(50d.ToString(CultureInfo.CurrentCulture), hole.Text);
+                Assert.Equal("", feed.Text);
+
+                feed.Text = 120.5.ToString(CultureInfo.CurrentCulture);
+                etch.Text = "400";
+                pierce.Text = "0";
+                Assert.Equal(120.5, shown.Process!.Feedrate);
+                Assert.Equal(50, shown.Process.HoleFeedrate);
+                Assert.Equal(400, shown.Process.EtchFeedrate);
+                Assert.Equal(0, shown.Process.PierceSeconds);
+
+                // Text that is not a valid rate keeps the last valid one.
+                feed.Text = "fast";
+                Assert.Equal(120.5, shown.Process.Feedrate);
+                feed.Text = "-5";
+                Assert.Equal(120.5, shown.Process.Feedrate);
+
+                feed.Text = "";
+                hole.Text = " ";
+                etch.Text = "";
+                Assert.NotNull(shown.Process);
+                pierce.Text = "";
+                Assert.Null(shown.Process);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        });
+    }
+}
