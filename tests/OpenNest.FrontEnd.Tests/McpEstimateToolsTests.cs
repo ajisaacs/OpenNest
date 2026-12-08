@@ -1,0 +1,140 @@
+using System.Text.Json;
+using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Data;
+using OpenNest.Geometry;
+using OpenNest.IO;
+using OpenNest.Mcp;
+using OpenNest.Mcp.Tools;
+
+namespace OpenNest.FrontEnd.Tests;
+
+/// <summary>MCP estimate_nest: a JSON estimate of the session's nest that leaves the session as it was.</summary>
+public sealed class McpEstimateToolsTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "opennest-mcp-estimate-" + Guid.NewGuid());
+
+    public McpEstimateToolsTests() => Directory.CreateDirectory(directory);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(directory, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static readonly MachineConfig Laser = new()
+    {
+        Name = "Laser 1",
+        Units = UnitSystem.Inches,
+        Materials =
+        {
+            new MaterialConfig
+            {
+                Name = "Mild Steel",
+                Grade = "A36",
+                Thicknesses = { new ThicknessConfig { Value = 0.25, Process = new ProcessConfig { Feedrate = 80 } } },
+            },
+        },
+    };
+
+    private static Program Square()
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(0, 10);
+        program.LineTo(10, 10);
+        program.LineTo(10, 0);
+        program.LineTo(0, 0);
+        return program;
+    }
+
+    private static NestSession Session(int required = 4)
+    {
+        var nest = new Nest("Acme estimate")
+        {
+            Thickness = 0.25,
+            Material = new Material("Mild Steel", "A36"),
+            Machine = new NestMachine(Laser.Id, Laser.Name),
+        };
+        var drawing = new Drawing("1001 A01 PT01", Square());
+        drawing.Quantity.Required = required;
+        nest.Drawings.Add(drawing);
+        var plate = new Plate(60, 60) { Quantity = 2 };
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        plate.Parts.Add(new Part(drawing, new Vector(20, 1)));
+        nest.Plates.Add(plate);
+        return new NestSession { Nest = nest };
+    }
+
+    private string Settings()
+    {
+        var path = Path.Combine(directory, "settings.json");
+        File.WriteAllText(path, CuttingParametersSerializer.Serialize(new CuttingParameters
+        {
+            ExternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            InternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            ExternalLeadOut = new NoLeadOut(),
+            InternalLeadOut = new NoLeadOut(),
+            PierceClearance = 0.05,
+        }));
+        return path;
+    }
+
+    [Fact]
+    public void EstimateNest_PlansACopy_AndReportsPerDrawingAndPlate()
+    {
+        var session = Session();
+        var tools = new EstimateTools(session, new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(cuttingParametersPath: Settings()));
+        var root = json.RootElement;
+
+        Assert.True(root.GetProperty("isComplete").GetBoolean());
+        Assert.Equal(80, root.GetProperty("cutParameters").GetProperty("feedrate").GetDouble());
+        Assert.True(root.GetProperty("cutParameters").GetProperty("acceleration").GetBoolean());
+        Assert.Equal(2, root.GetProperty("totals").GetProperty("sheets").GetInt32());
+        var drawing = Assert.Single(root.GetProperty("drawings").EnumerateArray());
+        Assert.Equal("1001 A01 PT01", drawing.GetProperty("name").GetString());
+        Assert.Equal(4, drawing.GetProperty("nested").GetInt32());
+        Assert.Equal(1, drawing.GetProperty("perPiece").GetProperty("pierces").GetDouble());
+        Assert.Equal(2, drawing.GetProperty("sheetEquivalents").GetDouble(), 6);
+        var plate = Assert.Single(root.GetProperty("plates").EnumerateArray());
+        Assert.Equal("plannedForEstimate", plate.GetProperty("plan").GetString());
+        Assert.True(plate.GetProperty("seconds").GetDouble() > 0);
+        Assert.Equal(root.GetProperty("totals").GetProperty("seconds").GetDouble(), plate.GetProperty("seconds").GetDouble(), 3);
+
+        // The session's plate was only copied.
+        var original = session.Nest!.Plates[0];
+        Assert.Null(original.CuttingPlan);
+        Assert.Null(original.CuttingParameters);
+        Assert.All(original.Parts, part => Assert.False(part.HasManualLeadIns));
+    }
+
+    [Fact]
+    public void EstimateNest_ReportsUnplacedPartsAndAMissingMachine()
+    {
+        var tools = new EstimateTools(Session(required: 6), new MachineLookup(_ => null));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false, feedrate: 150, pierceSeconds: 1));
+        var root = json.RootElement;
+
+        Assert.False(root.GetProperty("isComplete").GetBoolean());
+        Assert.Equal(2, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
+        Assert.Equal(150, root.GetProperty("cutParameters").GetProperty("feedrate").GetDouble());
+        Assert.Equal(1, root.GetProperty("cutParameters").GetProperty("pierceSeconds").GetDouble());
+        Assert.False(root.GetProperty("cutParameters").GetProperty("acceleration").GetBoolean());
+        Assert.Equal("unplanned", root.GetProperty("plates")[0].GetProperty("plan").GetString());
+        var warnings = root.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()!).ToList();
+        Assert.Contains(warnings, w => w.Contains("not on file"));
+        Assert.Contains(warnings, w => w.Contains("not placed"));
+    }
+
+    [Fact]
+    public void EstimateNest_RefusesBadInput()
+    {
+        var tools = new EstimateTools(Session(), new MachineLookup(_ => null));
+
+        Assert.Equal("Error: plate 3 not found", tools.EstimateNest(plateIndex: 3));
+        Assert.StartsWith("Error: feedrate", tools.EstimateNest(feedrate: 0));
+        Assert.StartsWith("Error: no plate has parts", new EstimateTools(new NestSession(), new MachineLookup(_ => null)).EstimateNest());
+    }
+}

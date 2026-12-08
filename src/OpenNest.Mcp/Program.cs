@@ -17,6 +17,8 @@ using var toolGate = new SessionToolGate();
 builder.Services.AddSingleton<NestSession>();
 // Database-mode tools read storage.json and the desktop settings once, at first use.
 builder.Services.AddSingleton(_ => NestServerContext.Load());
+// estimate_nest reads the nest's machine (process rates, acceleration, leads) as the desktop does.
+builder.Services.AddSingleton(_ => MachineLookup.Load());
 builder
     .Services.AddMcpServer()
     .WithRequestFilters(filters => filters.AddCallToolFilter(

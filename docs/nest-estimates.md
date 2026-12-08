@@ -49,3 +49,67 @@ has no shares; when the areas sum to zero the sheet is split equally. `Utilizati
 
 `Drawing.Area` is the outer shape minus every other shape, so it undercounts a drawing with
 several separate bodies or islands inside holes. Utilization reads it the same way.
+
+## Entry points
+
+### `OpenNest.Desktop.Estimating.NestEstimator`
+
+`NestEstimator.Estimate(nest, options, token)` times a nest per plate and per drawing, with no
+money. It runs on the caller's thread and never changes the nest.
+
+- **Parameters** (`CutParametersFor`): `options.CutParameters` (in the nest's units, or
+  `CutParameters.Default`'s values in them), with the machine's acceleration and its process
+  rates for the nest's thickness (`CutTimeProcess`), and `SkipScribe = false`. Without a
+  machine every other value is the base's.
+- **Plans.** A plate whose plan is Ready or Unverified (`PlatePlanStatus`) is timed as it is
+  (`Planned`). Any other occupied plate is planned on one in-memory copy of the whole nest
+  (`NestSnapshot.Capture(nest).Restore()`, every plate kept so indexes match) as MCP
+  `plan_cutting` and `apply_cutting_plan` plan, accepting warnings (the copy is only timed, never
+  posted), and the copy's plate is timed (`PlannedForEstimate`). The settings are
+  `options.CuttingParameters`, else the plate's saved ones, else the machine's leads for the
+  nest's thickness (`MachineCuttingDefaults.ApplyTo`). The planner's part-order timing uses the
+  estimate's parameters. A plate that cannot be planned, or with `PlanUnplanned = false`, is
+  timed as it is (`Unplanned`, with the reason): its leads are missing, so its time is low.
+- **Plates**: every occupied plate, or `options.PlateIndices`. Each gives its quantity, plan,
+  `PlateTimeBreakdown`, `PlateMaterialShare` and utilization; a plate that cannot be simulated
+  has no time.
+- **Drawings** (by reference; a copied drawing maps back to the nest's; cut-offs left out):
+  instances × plate quantity, each kind of time and pierces summed over every copy and per
+  piece, and sheet-equivalents (Σ share × plate quantity). Unplaced = required minus the copies
+  on every plate of the nest, so a plate filter does not hide them; drawings with unplaced
+  copies are listed even when no estimated plate holds them.
+- **Totals** sum the timed plates over their quantities; the drawings' totals sum to them
+  exactly unless a plate holds only cut-offs. `IsComplete` is false with any unplaced copy or
+  untimed plate. Warnings name unplanned plates, unplaced parts, untimed plates and drawings
+  with no area.
+
+### MCP `estimate_nest`
+
+Estimates the session's nest (the loaded nest, or a nest of everything in the session) and
+returns JSON; it never changes the session and never writes to the nest server. The nest's
+machine is found as the desktop finds it (`MachineLookup`: the server's shared machines in
+Database mode, else this PC's). Parameters: `plateIndex` (-1 for all), `planUnplanned`
+(default true), base `feedrate`, `holeFeedrate`, `etchFeedrate`, `rapidFeedrate`,
+`pierceSeconds` (else `CutParameters.Default`; process rates win) and
+`cuttingParametersPath` for planning. Times are seconds:
+
+```json
+{
+  "isComplete": true, "units": "in",
+  "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
+                     "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
+  "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
+              "cutOffs": 0, "clamps": 0, "sheets": 2, "unplaced": 0 },
+  "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
+                  "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
+                  "pierceCount": 4,
+                  "perPiece": { "seconds": 0, "cut": 0, "pierce": 0, "pierces": 1, "etch": 0, "travel": 0,
+                                "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 } } ],
+  "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
+                "utilization": 0.06, "timed": true,
+                "perSheet": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 2, "etch": 0, "travel": 0,
+                              "cutOffs": 0, "clamps": 0 },
+                "seconds": 0 } ],
+  "warnings": []
+}
+```

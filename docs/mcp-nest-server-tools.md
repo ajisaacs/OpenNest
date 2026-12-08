@@ -91,6 +91,16 @@ revision only when a layout was kept and every part is placed, with
 `UpdateFileAsync(id, archive, record, expectedRevision)`, so a nest saved since it was read
 is not overwritten. `save: false` only reports.
 
+## Session estimate (`estimate_nest`)
+
+`estimate_nest` (`src/OpenNest.Mcp/Tools/EstimateTools.cs`) is a local session tool, not a
+nest server tool: it estimates the nest in the MCP session (machine time and sheet use per
+plate and per drawing, no money) through `NestEstimator` and returns JSON. It writes nothing:
+plates without a current cutting plan are planned on an in-memory copy, and it reads the
+nest's machine as the desktop does (`MachineLookup`). Parameters and the JSON shape are in
+[nest estimates](nest-estimates.md#mcp-estimate_nest); tests are in
+`tests/OpenNest.FrontEnd.Tests/McpEstimateToolsTests.cs`.
+
 ## Example
 
 ```text
