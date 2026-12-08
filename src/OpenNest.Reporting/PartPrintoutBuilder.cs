@@ -24,6 +24,12 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
     /// <summary>The drawing's bend lines, in its program frame.</summary>
     public ImmutableArray<PrintoutBend> Bends { get; init; } = [];
 
+    /// <summary>
+    /// The bends the press brake forms (<c>BendGroups</c>): bend lines on one line with the same
+    /// direction, angle and radius are one bend.
+    /// </summary>
+    public ImmutableArray<PrintoutBendGroup> BendGroups { get; init; } = [];
+
     /// <summary>The program's etch (scribe) marks, in its program frame.</summary>
     public ImmutableArray<ReportContour> Marks { get; init; } = [];
 
@@ -36,6 +42,13 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
 /// drawing does not say.
 /// </summary>
 public sealed record PrintoutBend(ReportPoint Start, ReportPoint End, string? Direction, double? Angle, double? Radius);
+
+/// <summary>
+/// One bend as the press brake forms it: its direction ("UP", "DOWN" or null), its overall
+/// <paramref name="Span"/> from end to end and the <paramref name="BentLength"/> of material on it
+/// (null when unknown), which is shorter when a notch or hole interrupts the bend.
+/// </summary>
+public sealed record PrintoutBendGroup(string? Direction, double Span, double? BentLength);
 
 /// <summary>
 /// A saved radius or diameter dimension, resolved against the drawing: a leader at
@@ -126,6 +139,7 @@ public static class PartPrintoutBuilder
         {
             RadialDimensions = RadialDimensions(drawing),
             Bends = Bends(drawing),
+            BendGroups = BendGroups(drawing, nest.Units),
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
             Formed = drawing.IsFormed,
         };
@@ -147,12 +161,22 @@ public static class PartPrintoutBuilder
                 continue;
             result.Add(new PrintoutBend(new ReportPoint(bend.StartPoint.X, bend.StartPoint.Y),
                 new ReportPoint(bend.EndPoint.X, bend.EndPoint.Y),
-                bend.Direction switch { BendDirection.Up => "UP", BendDirection.Down => "DOWN", _ => null },
+                Direction(bend.Direction),
                 bend.Angle is { } angle && double.IsFinite(angle) ? angle : null,
                 bend.Radius is { } radius && double.IsFinite(radius) && radius > 0 ? radius : null));
         }
         return result.ToImmutable();
     }
+
+    /// <summary>The bends the press brake forms from the drawing's bend lines, measured on its material.</summary>
+    internal static ImmutableArray<PrintoutBendGroup> BendGroups(Drawing drawing, Units units) =>
+        [
+            .. OpenNest.Bending.BendGroups.Find(drawing, units).Select(group => new PrintoutBendGroup(
+                Direction(group.Direction), group.Span, group.BentLength)),
+        ];
+
+    private static string? Direction(BendDirection direction) =>
+        direction switch { BendDirection.Up => "UP", BendDirection.Down => "DOWN", _ => null };
 
     /// <summary>
     /// The drawing's saved radius and diameter dimensions, measured as the CAD Converter measures

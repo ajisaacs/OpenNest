@@ -353,10 +353,33 @@ public sealed class PartPrintoutTests : IDisposable
         var bracket = BentBracket(out var nest);
         var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
 
-        Assert.Equal("2 bends: 1 up", PartPrintoutWriter.FormingDetail(part));
+        Assert.Equal("2 bends: 1 up; bend lengths 10.00\" each", PartPrintoutWriter.FormingDetail(part, "in"));
         Assert.Equal("", PartPrintoutWriter.BendText(part.Bends[1], "in", PrintoutBendAngle.Both));
         // A rolled part is formed without bend lines.
-        Assert.Equal("", PartPrintoutWriter.FormingDetail(part with { Bends = [] }));
+        Assert.Equal("", PartPrintoutWriter.FormingDetail(part with { Bends = [], BendGroups = [] }, "in"));
+    }
+
+    [Fact]
+    public void FormingDetail_CountsCollinearLinesAsOneBend()
+    {
+        // The bend at Y = 5 is split by the 1-radius hole at (5, 5), its second line drawn backward:
+        // one bend, 8 of its 10 on material. The bend at Y = 2 is whole.
+        var nest = NestReportTestData.CreateNest();
+        var bracket = nest.Drawings.Single(drawing => drawing.Name == "Bracket");
+        bracket.Bends =
+        [
+            new Bend { StartPoint = new Vector(0, 5), EndPoint = new Vector(4, 5), Direction = BendDirection.Up, Angle = 90, Radius = 0.03 },
+            new Bend { StartPoint = new Vector(10, 5), EndPoint = new Vector(6, 5), Direction = BendDirection.Up, Angle = 90, Radius = 0.03 },
+            new Bend { StartPoint = new Vector(0, 2), EndPoint = new Vector(10, 2), Direction = BendDirection.Down, Angle = 90, Radius = 0.03 },
+        ];
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        Assert.Equal(3, part.Bends.Length);
+        Assert.Equal("2 bends: 1 up, 1 down; bend lengths 8.00\" (10.00\" span), 10.00\"",
+            PartPrintoutWriter.FormingDetail(part, "in"));
+        Assert.Equal("1 bend: 1 up; bend length 254.00 mm",
+            PartPrintoutWriter.FormingDetail(part with { BendGroups = [new PrintoutBendGroup("UP", 254, 254)] }, "mm"));
     }
 
     [SkippableFact]
@@ -369,7 +392,7 @@ public sealed class PartPrintoutTests : IDisposable
 
         var text = ReportPdf.Text(path, 1);
         Assert.Contains("FORMED: goes to forming.", text);
-        Assert.Contains("2 bends: 1 up", text);
+        Assert.Contains("2 bends: 1 up; bend lengths 10.00\" each", text);
         Assert.Matches(@"UP\s+90°\s+/\s+90°\s+incl\.", text);
         Assert.Contains("Bend line (bend angle / included angle)", text);
     }

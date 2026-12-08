@@ -157,7 +157,11 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   Bend lines are drawn dashed in blue, each labeled with its direction (UP or DOWN),
   angle and inside radius, and etch marks are drawn in green; a key in the drawing's
   corner names them. A part that goes to forming after cutting gets the nest
-  report's **F FORMED: goes to forming.** note above the table, with its bend count.
+  report's **F FORMED: goes to forming.** note above the table, with its bend count
+  and bend lengths. Bend lines in a straight line with the same direction, angle and
+  radius, such as one line split by a notch, count as one bend. A bend's length leaves
+  out any notch or hole it crosses; when that makes it shorter than the bend from end
+  to end, the full span follows in parentheses.
   Choose which bend angle the labels show under **Tools > Options > Printout bend
   angle**. To
   print one part, right-click it in the drawing list and choose **View Part

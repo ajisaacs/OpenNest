@@ -119,7 +119,7 @@ public static class PartPrintoutWriter
         if (part.Formed)
         {
             var note = new XRect(Margin, tableTop - 8 - NoteHeight, ContentWidth, NoteHeight);
-            DrawFormingNote(gfx, part, note);
+            DrawFormingNote(gfx, part, units, note);
             drawingBottom = note.Top - 8;
         }
         var drawing = new XRect(Margin, y, ContentWidth, drawingBottom - y);
@@ -266,7 +266,7 @@ public static class PartPrintoutWriter
     /// The nest report's forming note, for the shop floor: the part goes to forming after
     /// cutting, with its bend count by direction when it has bend lines.
     /// </summary>
-    private static void DrawFormingNote(XGraphics gfx, PrintoutPart part, XRect note)
+    private static void DrawFormingNote(XGraphics gfx, PrintoutPart part, string units, XRect note)
     {
         gfx.DrawRectangle(new XPen(Ink, 1.5), new XSolidBrush(LabelFill), note);
         var bold = Font(10, true);
@@ -276,7 +276,7 @@ public static class PartPrintoutWriter
         var leadWidth = gfx.MeasureString(lead, bold).Width;
         var inner = new XRect(note.X + 10, note.Y, note.Width - 20, note.Height);
         gfx.DrawString(lead, bold, ink, inner, XStringFormats.CenterLeft);
-        var detail = FormingDetail(part);
+        var detail = FormingDetail(part, units);
         if (detail.Length > 0)
         {
             var rest = new XRect(inner.X + leadWidth + 8, inner.Y, inner.Width - leadWidth - 8, inner.Height);
@@ -284,21 +284,46 @@ public static class PartPrintoutWriter
         }
     }
 
-    /// <summary>"3 bends: 2 up, 1 down"; empty without bend lines (a rolled part).</summary>
-    internal static string FormingDetail(PrintoutPart part)
+    /// <summary>
+    /// "3 bends: 2 up, 1 down; bend lengths 40.62" (51.25" span), 40.62" (51.25" span), 7.50"", or
+    /// "2 bends: 2 up; bend lengths 7.50" each" when they match; empty without bend
+    /// lines (a rolled part). Bend lines on one line with the same direction, angle and radius are
+    /// one bend. A bend's length is the material on it, with its span from end to end beside it
+    /// when a notch or hole makes the two differ.
+    /// </summary>
+    internal static string FormingDetail(PrintoutPart part, string units)
     {
-        var count = part.Bends.Length;
+        var groups = part.BendGroups;
+        var count = groups.Length;
         if (count == 0)
             return "";
         var text = count == 1 ? "1 bend" : $"{count.ToString(Invariant)} bends";
-        var up = part.Bends.Count(bend => bend.Direction == "UP");
-        var down = part.Bends.Count(bend => bend.Direction == "DOWN");
+        var up = groups.Count(bend => bend.Direction == "UP");
+        var down = groups.Count(bend => bend.Direction == "DOWN");
         var directions = new List<string>(2);
         if (up > 0)
             directions.Add($"{up.ToString(Invariant)} up");
         if (down > 0)
             directions.Add($"{down.ToString(Invariant)} down");
-        return directions.Count == 0 ? text : $"{text}: {string.Join(", ", directions)}";
+        if (directions.Count > 0)
+            text = $"{text}: {string.Join(", ", directions)}";
+
+        // Bends all of one length say it once.
+        var lengths = groups.Select(bend => BendLength(bend, units)).ToList();
+        if (count == 1)
+            return $"{text}; bend length {lengths[0]}";
+        return lengths.Distinct().Count() == 1
+            ? $"{text}; bend lengths {lengths[0]} each"
+            : $"{text}; bend lengths {string.Join(", ", lengths)}";
+    }
+
+    private static string BendLength(PrintoutBendGroup bend, string units)
+    {
+        var span = Length(bend.Span, units);
+        if (bend.BentLength is not { } bent)
+            return span;
+        var length = Length(bent, units);
+        return length == span ? length : $"{length} ({span} span)";
     }
 
     /// <summary>The legend's bend key, naming the angle the labels give.</summary>
