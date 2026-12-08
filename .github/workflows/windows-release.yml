@@ -17,9 +17,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    # The suites have roughly doubled since the v0.3.0 run (7.5 min); the hang
-    # guard below names a stuck test long before this cap.
-    timeout-minutes: 45
+    # The v0.8.0 candidate took 40 min (tests 35 min); the hang guard below
+    # names a stuck test long before this cap.
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
