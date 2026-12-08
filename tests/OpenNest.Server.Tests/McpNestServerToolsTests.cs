@@ -376,8 +376,23 @@ public sealed class McpNestServerToolsTests
         var reread = await server.ReadAsync(record.Id);
         Assert.Equal(("Synthetic Stainless", "Grade A", 0.25), (reread.Material.Name, reread.Material.Grade, reread.Thickness));
         Assert.Equal(2, reread.Drawings.Single(d => d.Name == "SYN-A").Quantity.Required);
+        // The drawings the nest holds follow its material, which reports and packages group by.
+        Assert.Contains("Drawings given the nest's material: 1 of 1 (SYN-A)", updated);
+        Assert.All(reread.Drawings, d => Assert.Equal(("Synthetic Stainless", "Grade A"), (d.Material.Name, d.Material.Grade)));
 
         Assert.StartsWith("Nothing to change", await server.Tools.UpdateNest(record.Id.ToString(), grade: "Grade A"));
+
+        // A nest whose own material is right but whose drawings are not is repaired by the same call.
+        var stale = await server.ReadAsync(record.Id);
+        foreach (var drawing in stale.Drawings)
+            drawing.Material = new Material("Synthetic Steel", "Grade A", drawing.Material.Density);
+        var staleBytes = SheetSizeTrials.Write(stale);
+        var staleRecord = await server.Nests.UpdateFileAsync(record.Id, staleBytes,
+            NestRecordFactory.FromNest(stale, record.Id, staleBytes.LongLength), saved.Revision);
+        var repaired = await server.Tools.UpdateNest(record.Name, material: "Synthetic Stainless", grade: "Grade A");
+        Assert.StartsWith($"Saved {record.Name} revision {staleRecord.Revision + 1}", repaired);
+        Assert.Contains("Drawings given the nest's material: 1 of 1", repaired);
+        Assert.All((await server.ReadAsync(record.Id)).Drawings, d => Assert.Equal("Synthetic Stainless", d.Material.Name));
 
         // A new thickness clears the old thickness name.
         Assert.Contains("Now: Synthetic Stainless Grade A 0.135 in", await server.Tools.UpdateNest(record.Name, thickness: 0.135));

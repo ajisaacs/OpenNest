@@ -259,7 +259,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "update_nest")]
-        [Description("Change a saved nest's material, grade and thickness on the nest server, as the desktop's Edit Nest dialog does, and save it as a new revision; refused if someone saved the nest since it was read. Omitted fields keep their current value. A new material or grade clears the plates' MaterialLedger stock codes, as does a new thickness, which also clears the thickness name unless one is given. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The nest's drawings keep their own library details; the result lists those that differ.")]
+        [Description("Change a saved nest's material, grade and thickness on the nest server, as the desktop's Edit Nest dialog does, and save it as a new revision; refused if someone saved the nest since it was read. Omitted fields keep their current value. A new material or grade clears the plates' MaterialLedger stock codes, as does a new thickness, which also clears the thickness name unless one is given. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. Every drawing the nest holds gets the nest's material and grade too (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ.")]
         public Task<string> UpdateNest(
             [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
             [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
@@ -301,11 +301,13 @@ namespace OpenNest.Mcp.Tools
                     // A new thickness clears the name of the old one, as the nest itself does.
                     ThicknessName = thicknessName?.Trim() ?? (newThickness == before.Thickness ? before.ThicknessName : ""),
                 };
-                if (values == before)
+                values.ApplyTo(read);
+                // Edit Nest changes only the nest; the drawings it holds follow here so they agree with it.
+                var drawingsChanged = NestMaterialSelection.ApplyToDrawings(read);
+                if (values == before && drawingsChanged.Count == 0)
                     return $"Nothing to change; {record.Name} stays at revision {record.Revision} "
                         + $"({Material(before.MaterialName, before.MaterialGrade, before.Thickness, read.Units)}).";
 
-                values.ApplyTo(read);
                 var bytes = SheetSizeTrials.Write(read);
                 var saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
                     NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), record.Revision, cancellationToken);
@@ -316,13 +318,16 @@ namespace OpenNest.Mcp.Tools
                     + (before.ThicknessName.Length > 0 ? $" ({before.ThicknessName})" : ""));
                 sb.AppendLine($"Now: {Material(saved.Material, saved.MaterialGrade, saved.Thickness, saved.Units)}"
                     + (saved.ThicknessName.Length > 0 ? $" ({saved.ThicknessName})" : ""));
+                if (drawingsChanged.Count > 0)
+                    sb.AppendLine($"Drawings given the nest's material: {drawingsChanged.Count} of {read.Drawings.Count} ("
+                        + string.Join(", ", drawingsChanged.Select(d => d.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)) + ").");
                 var differ = read.Drawings
                     .Where(d => !d.IsCutOff && d.Library is { } link && !SameMaterial(link, saved))
                     .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 if (differ.Count > 0)
                 {
-                    sb.AppendLine("These drawings were copied from the library with other details (update_drawing changes the library copy):");
+                    sb.AppendLine("These drawings' library links name a revision with other details (update_drawing changes the library copy):");
                     foreach (var d in differ)
                         sb.AppendLine($"- {d.Name}: {Material(d.Library.MaterialName, d.Library.MaterialGrade, d.Library.Thickness, d.Library.Units)} (library rev {d.Library.Revision})");
                 }

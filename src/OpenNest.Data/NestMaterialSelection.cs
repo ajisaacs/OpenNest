@@ -45,4 +45,29 @@ public static class NestMaterialSelection
 
         return Apply(current, recordedName, grade);
     }
+
+    /// <summary>
+    /// Gives every drawing of <paramref name="nest"/> the nest's material name and grade, so the
+    /// copies a nest holds (which reports and packages group by) agree with the nest. Each drawing
+    /// keeps its own density, as a library drawing inserted into a nest does. Returns the drawings
+    /// whose name or grade changed (matched by <see cref="SharedListNames.Key"/>).
+    /// </summary>
+    public static IReadOnlyList<Drawing> ApplyToDrawings(Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var name = nest.Material?.Name ?? "";
+        var grade = nest.Material?.Grade ?? "";
+        var changed = new List<Drawing>();
+        foreach (var drawing in nest.Drawings)
+        {
+            var current = drawing.Material;
+            if (current != null && current.Name == name && current.Grade == grade)
+                continue;
+            if (current == null || SharedListNames.Key(current.Name) != SharedListNames.Key(name)
+                || SharedListNames.Key(current.Grade) != SharedListNames.Key(grade))
+                changed.Add(drawing);
+            drawing.Material = new Material(name, grade, current?.Density ?? 0);
+        }
+        return changed;
+    }
 }
