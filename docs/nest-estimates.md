@@ -65,7 +65,7 @@ ones; tests and docs use made-up rates.
 ```json
 {
   "version": 1,
-  "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } },
+  "machines": { "Laser 1": { "hourlyRate": 100 } },
   "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
   "materialMarkup": 1.25,
   "laborRate": 40,
@@ -75,7 +75,8 @@ ones; tests and docs use made-up rates.
 ```
 
 - `machines` is keyed by machine name (matched ignoring case and repeated spaces); an hourly
-  rate of zero means none. `efficiency` (above zero, default 1) divides the estimated time.
+  rate of zero means none. Machine money is the estimated time at that rate: there is no
+  efficiency factor (an `efficiency` saved by older versions is ignored and dropped on save).
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` is stored for sheet
@@ -83,7 +84,7 @@ ones; tests and docs use made-up rates.
 - `remnantCredit` (off by default): `salvageRate` (0 to 1) and `minimumDimension` (inches,
   converted for millimeter nests).
 - Reading never throws: a missing or unreadable document is no rates; an invalid field is dropped
-  on its own (a negative rate reads as unset, an efficiency or markup not above zero as 1).
+  on its own (a negative rate reads as unset, a markup not above zero as 1).
   Unknown fields are kept on save. Desktop code reads and saves them through
   `MachineSettingsSource.LoadShopRates`/`SaveShopRates`; `SharedSettingsSource.ShopRatesSource()`
   says where they save and whether that is read-only.
@@ -129,7 +130,7 @@ Sizes leaves automatic off.
 
 `PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea)` takes the
 plate's `PlateMaterialShare`, its `PlateTimeBreakdown` (null when untimed), the `SheetCost`, plain
-`CostRates` (`HourlyRate`, `Efficiency`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`) and the
+`CostRates` (`HourlyRate`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`) and the
 drop's area:
 
 - **Remnant credit** per sheet = sheet cost × salvage rate × drop area ÷ sheet area (the formula
@@ -142,8 +143,8 @@ drop's area:
   differ from the `expectedRemnant` a plate is saved with ([nest file format](nest-file-format.md#expected-remnants)),
   which uses the nest's minimum.
 - **Material** = net sheet cost × markup × quantity, each part its area share.
-- **Machine** = the plate's whole time (cut-offs and clamps included) × quantity ÷ efficiency ×
-  hourly rate, each part its own `PartTime.Total` the same way.
+- **Machine** = the plate's whole time (cut-offs and clamps included) × quantity × hourly
+  rate, each part its own `PartTime.Total` the same way.
 - **Setup** = setup minutes ÷ 60 × hourly rate, once per distinct plate (a plate with quantity 3
   is one program run three times: one setup), each part its area share.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
@@ -215,10 +216,8 @@ It runs on the caller's thread and never changes the nest.
   copy. Unknown money is `MoneyText.Unknown` (a dash), never zero. Saving Shop Rates from it
   runs the estimate again.
 - **Shop Rates** (`ShopRatesForm`, rules in `ShopRatesEdit`) lists every machine on file, then
-  rated machines no longer on file; saves only rows that were rated or set a rate or an
-  efficiency other than 1; refuses negative values, a markup not above 0, a salvage rate outside
-  0 to 1 and an efficiency outside (0, 1.5] (`ShopRatesEdit.MaximumEfficiency`: above 1 lets a
-  machine beat the estimate, while a slip such as 8 for 0.8 is caught); keeps
+  rated machines no longer on file; saves only rows that were rated or set a rate; refuses
+  negative values, a markup not above 0 and a salvage rate outside 0 to 1; keeps
   `ShopRates.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
 - **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
   `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
@@ -252,7 +251,7 @@ rounded to four decimals and null where unknown:
   "isComplete": true, "isPlanned": true, "units": "in",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
-  "rates": { "hourlyRate": 100, "efficiency": 0.8, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0 },
+  "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0 },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
               "cutOffs": 0, "clamps": 0, "sheets": 2, "unplaced": 0,
               "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } },

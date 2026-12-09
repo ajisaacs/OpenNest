@@ -11,7 +11,7 @@ namespace OpenNest.Forms
 {
     /// <summary>
     /// Edits the shop rates cost estimates turn into money (Tools &gt; Shop Rates): per-machine
-    /// hourly rate and efficiency, material prices per pound, markup, setup, labor rate and the
+    /// hourly rate, material prices per pound, markup, setup, labor rate and the
     /// remnant credit. Saves where the rates are read (the nest server once it holds them) and
     /// keeps fields it does not know. See docs/nest-estimates.md.
     /// </summary>
@@ -92,7 +92,7 @@ namespace OpenNest.Forms
             {
                 Machines = machinesGrid.Rows.Cast<DataGridViewRow>()
                     .Where(row => !row.IsNewRow)
-                    .Select(row => new MachineRateRow(Cell(row, 0), Cell(row, 1), Cell(row, 2), row.Tag is not false))
+                    .Select(row => new MachineRateRow(Cell(row, 0), Cell(row, 1), row.Tag is not false))
                     .ToList(),
                 Materials = materialsGrid.Rows.Cast<DataGridViewRow>()
                     .Where(row => !row.IsNewRow)
@@ -112,7 +112,7 @@ namespace OpenNest.Forms
             machinesGrid.Rows.Clear();
             foreach (var machine in values.Machines)
             {
-                var index = machinesGrid.Rows.Add(machine.Machine, machine.HourlyRate, machine.Efficiency);
+                var index = machinesGrid.Rows.Add(machine.Machine, machine.HourlyRate);
                 var row = machinesGrid.Rows[index];
                 row.Tag = machine.OnFile;
                 if (!machine.OnFile)

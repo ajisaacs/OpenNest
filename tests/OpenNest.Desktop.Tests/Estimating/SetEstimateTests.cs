@@ -42,7 +42,7 @@ public class SetEstimateTests
 
     private static readonly ShopRates Rates = new()
     {
-        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, Efficiency = 0.8 } },
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100 } },
         Materials =
         {
             new MaterialPrice { Name = Steel, PricePerPound = 0.5 },

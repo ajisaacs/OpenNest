@@ -44,7 +44,7 @@ public class NestEstimatorCostTests
 
     private static ShopRates Rates(double setupMinutes = 12, bool remnantCredit = false) => new()
     {
-        Machines = { ["laser 1"] = new MachineRate { HourlyRate = 100, Efficiency = 0.8 } },
+        Machines = { ["laser 1"] = new MachineRate { HourlyRate = 100 } },
         Materials = { new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 } },
         MaterialMarkup = 1.25,
         SetupMinutes = setupMinutes,
@@ -113,7 +113,7 @@ public class NestEstimatorCostTests
         Assert.Equal(pounds * 0.5 * 1.25 * 3, first.MaterialCost!.Value, 9);
         // Bracket 100 of 400 square inches on plate 0.
         Assert.Equal(first.MaterialCost.Value * 0.25, first.Parts[0].Material!.Value, 9);
-        Assert.Equal(new CostRates { HourlyRate = 100, Efficiency = 0.8, MaterialMarkup = 1.25, SetupMinutes = 12 }, estimate.Rates);
+        Assert.Equal(new CostRates { HourlyRate = 100, MaterialMarkup = 1.25, SetupMinutes = 12 }, estimate.Rates);
         Assert.DoesNotContain(estimate.Warnings, w => w.Contains("sheet cost") || w.Contains("hourly rate"));
     }
 
@@ -126,7 +126,7 @@ public class NestEstimatorCostTests
         Assert.Equal(estimate.MachineCost!.Value, estimate.Drawings.Sum(d => d.MachineCost!.Value), 9);
         Assert.Equal(estimate.SetupCost!.Value, estimate.Drawings.Sum(d => d.SetupCost!.Value), 9);
         Assert.Equal(estimate.TotalCost!.Value, estimate.Drawings.Sum(d => d.TotalCost!.Value), 9);
-        Assert.Equal(estimate.MachineCost.Value, estimate.Total.TotalHours / 0.8 * 100, 6);
+        Assert.Equal(estimate.MachineCost.Value, estimate.Total.TotalHours * 100, 6);
         // Setup once per distinct plate (two programs), not per sheet (four).
         Assert.Equal(2 * 12 / 60.0 * 100, estimate.SetupCost.Value, 9);
         var bracket = estimate.Drawings[0];

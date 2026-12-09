@@ -98,7 +98,7 @@ public sealed record DrawingEstimate(
     /// </summary>
     public double? MaterialCost { get; init; }
 
-    /// <summary>Every instance's machine time at the hourly rate over the efficiency; null without a rate or a time.</summary>
+    /// <summary>Every instance's machine time at the hourly rate; null without a rate or a time.</summary>
     public double? MachineCost { get; init; }
 
     /// <summary>Its share of each holding plate's setup (by area); null without an hourly rate.</summary>

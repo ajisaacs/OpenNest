@@ -15,14 +15,16 @@ choose, but nothing on screen moves.
 1. Open the nest and choose **Nest > Cost Estimate...**. The estimate starts at once.
    Plates that need a plan can take a while; click **Cancel** beside the progress bar to
    stop.
-2. Read the line at the top. **Complete** means every part is placed and every plate was
-   timed with a plan. **Not complete** says why: parts not placed, plates timed without a
-   plan (their time reads low), or plates that could not be timed.
-3. The line under it shows the rates used: the machine's hourly rate and efficiency, the
+2. Read the banner at the top. Green **Complete** means every part is placed, every plate
+   was timed with a plan and every price is known. Yellow means complete, but some money
+   is unknown. Red **Not complete** says why: parts not placed, plates timed without a
+   plan (their time reads low), or plates that could not be timed. When there are
+   warnings, the **Show ... warnings** link on the right opens the **Warnings** tab.
+3. The line under it shows the rates used: the machine's hourly rate, the
    material markup, the setup minutes and the remnant credit.
-4. **Totals** lists the machine time, the number of sheets, **Sheets cost**, **Remnant
-   credit** (only while the credit is on), **Material**, **Machine**, **Setup** and
-   **Total**.
+4. **Nest totals** lists the machine time and the number of sheets, then the money:
+   **Sheets cost**, **Remnant credit** (only while the credit is on), **Material**,
+   **Machine** and **Setup**, with the **Total** in large type at the bottom.
 5. The **Drawings** tab shows each drawing's quantity, time per piece, material, machine
    and setup money, its total and its price per piece. A quantity such as **4 (1
    unplaced)** means one required copy is on no plate.
@@ -90,11 +92,11 @@ estimate turns into money. The line at the top says where they are saved: on thi
 on the nest server for every workstation ([Shared settings](nest-server.md#shared-settings)).
 While the server can't be reached the shared rates are read-only and **Save** is off.
 
-- **Machines:** an **Hourly rate** and **Efficiency** for each machine on file. The
-  hourly rate is charged for cutting and for setup; blank means none. Efficiency is the
-  share of the estimated time the machine really achieves: **0.8** charges 10 minutes of
-  estimated time as 12.5. It must be above 0 and at most 1.5. A machine no longer on file
-  keeps its row until you delete it.
+- **Machines:** an **Hourly rate** for each machine on file, charged for the estimated
+  cutting time and for setup; blank means none. A machine no longer on file keeps its row
+  until you delete it. Older versions also had an **Efficiency** for each machine; it is no
+  longer used, so if you set one, divide the hourly rate by it instead (100/h at 0.8
+  becomes 125/h).
 - **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
@@ -105,8 +107,8 @@ While the server can't be reached the shared rates are read-only and **Save** is
   the **Salvage rate** (0 to 1) of the drop's share of the sheet cost. A drop counts when
   both its sides are at least **Smallest side kept** (inches).
 
-Click **Save**. Values that aren't allowed (a negative price, an efficiency of 8 instead
-of 0.8, the same material and grade twice) are listed and nothing is saved.
+Click **Save**. Values that aren't allowed (a negative price or rate, the same material
+and grade twice) are listed and nothing is saved.
 
 !!! note "An estimate, not a quote"
     The machine time comes from the same simulation as

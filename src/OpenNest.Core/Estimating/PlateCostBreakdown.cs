@@ -78,9 +78,6 @@ public sealed record CostRates
     /// <summary>Money per machine hour, also charged for setup; null when there is none, so machine and setup money are unknown.</summary>
     public double? HourlyRate { get; init; }
 
-    /// <summary>The share of estimated time the machine achieves, above zero; machine money is time divided by it.</summary>
-    public double Efficiency { get; init; } = 1;
-
     /// <summary>What material money is multiplied by, above zero.</summary>
     public double MaterialMarkup { get; init; } = 1;
 
@@ -107,8 +104,8 @@ public sealed record PartCost(int PartIndex, Part Part, double Share, double? Ma
 /// <summary>
 /// A plate's money split over its non-cut-off parts: material is the part's
 /// <see cref="PlateMaterialShare"/> of the net sheet cost (the sheet less any remnant credit) times
-/// the markup; machine is the part's <see cref="PlateTimeBreakdown"/> time divided by the efficiency
-/// at the hourly rate; setup is <see cref="CostRates.SetupMinutes"/> at the hourly rate once for the
+/// the markup; machine is the part's <see cref="PlateTimeBreakdown"/> time at the hourly
+/// rate; setup is <see cref="CostRates.SetupMinutes"/> at the hourly rate once for the
 /// plate (one program, however many copies), spread by the same area shares. Missing inputs give
 /// null money, never zero. See docs/nest-estimates.md.
 /// </summary>
@@ -139,7 +136,7 @@ public sealed class PlateCostBreakdown
 
     /// <summary>
     /// Machine money over every copy: the plate's whole time (cut-offs and clamps included) ×
-    /// quantity ÷ efficiency at the hourly rate; null without a rate or a time.
+    /// quantity at the hourly rate; null without a rate or a time.
     /// </summary>
     public double? MachineCost { get; private init; }
 
@@ -179,7 +176,7 @@ public sealed class PlateCostBreakdown
             credit = 0;
         var net = sheet.Amount - credit;
         var perHour = rates.HourlyRate;
-        double? Machine(TimeSpan perCopy) => perHour * perCopy.TotalHours * quantity / rates.Efficiency;
+        double? Machine(TimeSpan perCopy) => perHour * perCopy.TotalHours * quantity;
         var setup = perHour * rates.SetupMinutes / 60;
 
         var times = time?.Parts.ToDictionary(part => part.PartIndex);
@@ -208,8 +205,6 @@ public sealed class PlateCostBreakdown
     {
         if (rates.HourlyRate is { } rate && !(double.IsFinite(rate) && rate >= 0))
             throw new ArgumentOutOfRangeException(nameof(rates), rate, "The hourly rate must be zero or more.");
-        if (!(double.IsFinite(rates.Efficiency) && rates.Efficiency > 0))
-            throw new ArgumentOutOfRangeException(nameof(rates), rates.Efficiency, "The efficiency must be above zero.");
         if (!(double.IsFinite(rates.MaterialMarkup) && rates.MaterialMarkup > 0))
             throw new ArgumentOutOfRangeException(nameof(rates), rates.MaterialMarkup, "The material markup must be above zero.");
         if (!(double.IsFinite(rates.SetupMinutes) && rates.SetupMinutes >= 0))

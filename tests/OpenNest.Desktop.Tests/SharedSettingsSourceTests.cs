@@ -35,7 +35,7 @@ public sealed class SharedSettingsSourceTests : IDisposable
     // Made-up rates.
     private static ShopRates Rates(double setupMinutes) => new()
     {
-        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, Efficiency = 0.8 } },
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100 } },
         Materials = { new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 } },
         SetupMinutes = setupMinutes,
     };

@@ -7,7 +7,7 @@ using OpenNest.Data;
 namespace OpenNest.Desktop.Estimating;
 
 /// <summary>One machine row of the Shop Rates dialog, as typed; <see cref="OnFile"/> is false for a rated machine no longer on file.</summary>
-public sealed record MachineRateRow(string Machine, string HourlyRate, string Efficiency, bool OnFile = true);
+public sealed record MachineRateRow(string Machine, string HourlyRate, bool OnFile = true);
 
 /// <summary>One material row of the Shop Rates dialog, as typed; an empty grade prices every grade without its own.</summary>
 public sealed record MaterialPriceRow(string Name, string Grade, string PricePerPound);
@@ -20,14 +20,6 @@ public sealed record MaterialPriceRow(string Name, string Grade, string PricePer
 /// </summary>
 public sealed record ShopRatesEdit
 {
-    /// <summary>
-    /// The highest efficiency Save takes. Efficiency is the share of the estimated time a machine
-    /// achieves, so it is normally at most 1; up to 1.5 lets a shop whose machine beats the
-    /// estimate say so, while a slip such as 8 for 0.8 (which would cut machine money by ten)
-    /// is refused.
-    /// </summary>
-    public const double MaximumEfficiency = 1.5;
-
     /// <summary>Every machine on file, then any rated machine no longer on file, each once.</summary>
     public IReadOnlyList<MachineRateRow> Machines { get; init; } = Array.Empty<MachineRateRow>();
 
@@ -93,7 +85,6 @@ public sealed record ShopRatesEdit
     private static MachineRateRow Row(string name, MachineRate rate, bool onFile, IFormatProvider provider) =>
         new(name,
             rate is { HourlyRate: > 0 } ? Number(rate.HourlyRate, provider) : "",
-            Number(rate?.Efficiency ?? 1, provider),
             onFile);
 
     // The shortest text that reads back as the same number.
@@ -102,7 +93,7 @@ public sealed record ShopRatesEdit
     /// <summary>
     /// Checks the values and, when they hold, builds the rates to save; <paramref name="errors"/>
     /// lists every problem otherwise. A machine row is saved when the original rates had it or it
-    /// sets a rate or an efficiency other than 1; blank material rows are skipped. Fields the
+    /// sets a rate; blank material rows are skipped. Fields the
     /// dialog does not know (<see cref="ShopRates.Unknown"/>) come from <paramref name="original"/>.
     /// </summary>
     public bool TryBuild(ShopRates original, out ShopRates rates, out IReadOnlyList<string> errors,
@@ -123,16 +114,9 @@ public sealed record ShopRatesEdit
                 problems.Add($"{name}: the hourly rate must be a number of zero or more.");
                 continue;
             }
-            var efficiency = 1.0;
-            if (!string.IsNullOrWhiteSpace(row.Efficiency)
-                && (!TryNumber(row.Efficiency, provider, out efficiency) || efficiency <= 0 || efficiency > MaximumEfficiency))
-            {
-                problems.Add($"{name}: the efficiency must be above 0 and at most {MaximumEfficiency.ToString(provider)} (0.8 is 80%).");
+            if (original?.FindMachine(name) == null && hourly == 0)
                 continue;
-            }
-            if (original?.FindMachine(name) == null && hourly == 0 && efficiency == 1)
-                continue;
-            rates.Machines[name] = new MachineRate { HourlyRate = hourly, Efficiency = efficiency };
+            rates.Machines[name] = new MachineRate { HourlyRate = hourly };
         }
 
         var priced = new HashSet<(string, string)>();

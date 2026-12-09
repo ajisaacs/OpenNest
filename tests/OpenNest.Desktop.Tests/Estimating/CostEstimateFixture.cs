@@ -35,7 +35,7 @@ internal static class CostEstimateFixture
 
     public static ShopRates Rates(bool remnantCredit = false) => new()
     {
-        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, Efficiency = 0.8 } },
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100 } },
         Materials = { new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 } },
         MaterialMarkup = 1.25,
         SetupMinutes = 12,

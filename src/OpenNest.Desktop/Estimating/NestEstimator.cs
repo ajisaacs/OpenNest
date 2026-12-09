@@ -176,7 +176,7 @@ public static partial class NestEstimator
     }
 
     /// <summary>
-    /// The plain rates for <paramref name="nest"/>: the hourly rate and efficiency of its machine
+    /// The plain rates for <paramref name="nest"/>: the hourly rate of its machine
     /// (<paramref name="machine"/>'s name, else the nest's saved machine name; no hourly rate when
     /// the shop rates have none above zero), the markup, setup minutes and, when the remnant credit
     /// is enabled, its salvage rate.
@@ -189,7 +189,6 @@ public static partial class NestEstimator
         return new CostRates
         {
             HourlyRate = rate is { HourlyRate: > 0 } ? rate.HourlyRate : null,
-            Efficiency = rate is { Efficiency: > 0 } && double.IsFinite(rate.Efficiency) ? rate.Efficiency : 1,
             MaterialMarkup = double.IsFinite(shopRates.MaterialMarkup) && shopRates.MaterialMarkup > 0 ? shopRates.MaterialMarkup : 1,
             SetupMinutes = double.IsFinite(shopRates.SetupMinutes) && shopRates.SetupMinutes > 0 ? shopRates.SetupMinutes : 0,
             SalvageRate = shopRates.RemnantCredit is { Enabled: true } credit && double.IsFinite(credit.SalvageRate)

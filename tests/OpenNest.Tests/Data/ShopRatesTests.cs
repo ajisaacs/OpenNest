@@ -18,7 +18,7 @@ public sealed class ShopRatesTests : IDisposable
     {
         Machines =
         {
-            ["Laser 1"] = new MachineRate { HourlyRate = 120, Efficiency = 0.85 },
+            ["Laser 1"] = new MachineRate { HourlyRate = 120 },
             ["Plasma 2"] = new MachineRate { HourlyRate = 60 },
         },
         Materials =
@@ -43,14 +43,26 @@ public sealed class ShopRatesTests : IDisposable
 
         Assert.Equal(ShopRatesStatus.Ok, status);
         Assert.Equal(Sample().ToJson(), loaded.ToJson());
-        Assert.Equal(0.85, loaded.FindMachine("Laser 1")!.Efficiency);
-        Assert.Equal(1.0, loaded.FindMachine("Plasma 2")!.Efficiency);
+        Assert.Equal(120, loaded.FindMachine("Laser 1")!.HourlyRate);
         Assert.Equal(1.2, loaded.MaterialMarkup);
         Assert.Equal(40, loaded.LaborRate);
         Assert.Equal(15, loaded.SetupMinutes);
         Assert.True(loaded.RemnantCredit.Enabled);
         Assert.Equal(0.4, loaded.RemnantCredit.SalvageRate);
         Assert.Equal(10, loaded.RemnantCredit.MinimumDimension);
+    }
+
+    [Fact]
+    public void Parse_IgnoresTheRetiredEfficiency()
+    {
+        // Rates saved before efficiency was removed still read; it is dropped and never written back.
+        var rates = ShopRates.Parse("""
+            { "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } } }
+            """, out var status);
+
+        Assert.Equal(ShopRatesStatus.Ok, status);
+        Assert.Equal(100, rates.FindMachine("Laser 1")!.HourlyRate);
+        Assert.DoesNotContain("efficiency", rates.ToJson());
     }
 
     [Fact]
@@ -72,7 +84,7 @@ public sealed class ShopRatesTests : IDisposable
     {
         var rates = ShopRates.Parse("""
             {
-              "machines": { "Laser 1": { "hourlyRate": -5, "efficiency": 0 }, "": { "hourlyRate": 9 } },
+              "machines": { "Laser 1": { "hourlyRate": -5 }, "": { "hourlyRate": 9 } },
               "materials": [ { "name": "Mild Steel", "pricePerPound": -1 }, { "name": "", "pricePerPound": 1 } ],
               "materialMarkup": 0,
               "setupMinutes": -3,
@@ -83,7 +95,7 @@ public sealed class ShopRatesTests : IDisposable
 
         Assert.Equal(ShopRatesStatus.Ok, status);
         var laser = Assert.Single(rates.Machines).Value;
-        Assert.Equal((0.0, 1.0), (laser.HourlyRate, laser.Efficiency));
+        Assert.Equal(0.0, laser.HourlyRate);
         Assert.Equal(0, Assert.Single(rates.Materials).PricePerPound);
         Assert.Equal(1.0, rates.MaterialMarkup);
         Assert.Equal(0, rates.SetupMinutes);

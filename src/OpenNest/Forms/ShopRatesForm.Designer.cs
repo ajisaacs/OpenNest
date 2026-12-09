@@ -34,7 +34,6 @@ namespace OpenNest.Forms
             this.machinesGrid = new System.Windows.Forms.DataGridView();
             this.machineColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.hourlyRateColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.efficiencyColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.materialsGroup = new System.Windows.Forms.GroupBox();
             this.materialsGrid = new System.Windows.Forms.DataGridView();
             this.materialNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -103,7 +102,7 @@ namespace OpenNest.Forms
             this.machinesGrid.AllowUserToResizeRows = false;
             this.machinesGrid.BackgroundColor = System.Drawing.SystemColors.Window;
             this.machinesGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.machinesGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { this.machineColumn, this.hourlyRateColumn, this.efficiencyColumn });
+            this.machinesGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { this.machineColumn, this.hourlyRateColumn });
             this.machinesGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             this.machinesGrid.Name = "machinesGrid";
             this.machinesGrid.RowHeadersWidth = 24;
@@ -127,15 +126,6 @@ namespace OpenNest.Forms
             this.hourlyRateColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.hourlyRateColumn.ToolTipText = "Money per machine hour, also charged for setup. Blank: none.";
             this.hourlyRateColumn.Width = 130;
-            //
-            // efficiencyColumn
-            //
-            this.efficiencyColumn.DefaultCellStyle = rightAligned;
-            this.efficiencyColumn.HeaderText = "Efficiency";
-            this.efficiencyColumn.Name = "efficiencyColumn";
-            this.efficiencyColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.efficiencyColumn.ToolTipText = "The share of the estimated time the machine achieves: 0.8 charges the time as 1/0.8 of the estimate.";
-            this.efficiencyColumn.Width = 130;
             //
             // materialsGroup
             //
@@ -425,7 +415,6 @@ namespace OpenNest.Forms
         private System.Windows.Forms.DataGridView machinesGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn machineColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn hourlyRateColumn;
-        private System.Windows.Forms.DataGridViewTextBoxColumn efficiencyColumn;
         private System.Windows.Forms.GroupBox materialsGroup;
         private System.Windows.Forms.DataGridView materialsGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn materialNameColumn;

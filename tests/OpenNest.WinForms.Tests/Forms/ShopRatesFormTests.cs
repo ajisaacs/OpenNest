@@ -11,7 +11,7 @@ public class ShopRatesFormTests
 {
     private static ShopRates Stored() => ShopRates.Parse("""
         {
-          "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } },
+          "machines": { "Laser 1": { "hourlyRate": 100 } },
           "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
           "materialMarkup": 1.25, "setupMinutes": 12,
           "futureField": 7
@@ -51,27 +51,27 @@ public class ShopRatesFormTests
         Assert.NotNull(saved);
         Assert.Equal(DialogResult.OK, form.DialogResult);
         Assert.Equal(75, saved!.FindMachine("Laser 2")!.HourlyRate);
-        Assert.Equal(0.8, saved.FindMachine("Laser 1")!.Efficiency);
+        Assert.Equal(100, saved.FindMachine("Laser 1")!.HourlyRate);
         Assert.Equal(1.25, saved.MaterialMarkup);
         using var json = JsonDocument.Parse(saved.ToJson());
         Assert.Equal(7, json.RootElement.GetProperty("futureField").GetInt32());
     });
 
     [Fact]
-    public void AnEfficiencyAboveTheLimitIsNotSaved() => RunSta(() =>
+    public void ANegativeHourlyRateIsNotSaved() => RunSta(() =>
     {
         using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
         var saved = false;
         string? message = null;
         form.SaveRates = _ => saved = true;
         form.ShowMessage = (text, _) => message = text;
-        Control<DataGridView>(form, "machinesGrid").Rows[0].Cells[2].Value = "8";
+        Control<DataGridView>(form, "machinesGrid").Rows[0].Cells[1].Value = "-8";
 
         Click(form);
 
         Assert.False(saved);
         Assert.NotEqual(DialogResult.OK, form.DialogResult);
-        Assert.Contains("Laser 1: the efficiency", message);
+        Assert.Contains("Laser 1: the hourly rate", message);
     });
 
     [Fact]

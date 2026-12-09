@@ -46,7 +46,7 @@ public class CostEstimateReportTests
         var plate = report.Plates.Single();
         Assert.Equal(("1", "2", "by weight", "No"), (plate.Plate, plate.Quantity, plate.Basis, plate.FullSheet));
         Assert.StartsWith("Unplanned", plate.Plan);
-        Assert.Contains("$100.00/h at 80% efficiency", report.RatesText);
+        Assert.Contains("Rates: $100.00/h, ", report.RatesText);
     }
 
     [Fact]

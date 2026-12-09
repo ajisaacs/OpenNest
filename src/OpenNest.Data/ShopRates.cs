@@ -21,12 +21,6 @@ public sealed class MachineRate
 {
     /// <summary>Money per machine hour; zero when not set.</summary>
     public double HourlyRate { get; set; }
-
-    /// <summary>
-    /// The share of estimated machine time the machine really achieves, above zero; machine
-    /// money is the estimated time divided by it. 1 (the default) charges the time as estimated.
-    /// </summary>
-    public double Efficiency { get; set; } = 1.0;
 }
 
 /// <summary>A material's price per pound in <see cref="ShopRates.Materials"/>.</summary>
@@ -59,7 +53,7 @@ public sealed class RemnantCreditSettings
 
 /// <summary>
 /// The shop's rates that turn a nest estimate into money: per-machine hourly rates and
-/// efficiency (keyed by machine name), material prices per pound, the material markup, the labor
+/// (keyed by machine name), material prices per pound, the material markup, the labor
 /// rate (stored for sheet handling, not used yet), setup minutes per program and the remnant
 /// credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
 /// <c>shop-rates</c> document (docs/shared-settings.md). Reading never throws: a missing or
@@ -141,7 +135,7 @@ public sealed class ShopRates
     /// <summary>
     /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
     /// negative or non-finite rate, price, labor rate or setup time is dropped (read as not set);
-    /// an efficiency or markup that is not above zero reads as 1; a salvage rate outside 0 to 1
+    /// a markup that is not above zero reads as 1; a salvage rate outside 0 to 1
     /// reads as 0.5 and a minimum dimension below zero as 12.
     /// </summary>
     public static ShopRates Parse(string? json, out ShopRatesStatus status)
@@ -171,7 +165,6 @@ public sealed class ShopRates
             rates.Machines[name] = new MachineRate
             {
                 HourlyRate = NonNegative(machine.HourlyRate),
-                Efficiency = machine.Efficiency is { } efficiency && IsPositive(efficiency) ? efficiency : 1.0,
             };
         }
         foreach (var material in dto.Materials ?? new())
@@ -214,7 +207,6 @@ public sealed class ShopRates
                 .ToDictionary(entry => entry.Key, entry => (MachineRateDto?)new MachineRateDto
                 {
                     HourlyRate = entry.Value.HourlyRate,
-                    Efficiency = entry.Value.Efficiency,
                 }),
             Materials = Materials
                 .Where(m => m != null)
@@ -260,7 +252,6 @@ public sealed class ShopRates
     private sealed record MachineRateDto
     {
         public double? HourlyRate { get; init; }
-        public double? Efficiency { get; init; }
     }
 
     private sealed record MaterialPriceDto

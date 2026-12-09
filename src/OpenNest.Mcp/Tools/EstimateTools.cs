@@ -50,7 +50,7 @@ namespace OpenNest.Mcp.Tools
                 + "per piece, over every copy of each plate. Money comes from the stored shop rates (the nest server's in "
                 + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
                 + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
-                + "less any remnant credit, times the markup; machine = its time / efficiency x the machine's hourly rate; "
+                + "less any remnant credit, times the markup; machine = its time x the machine's hourly rate; "
                 + "setup = setup minutes once per plate at the hourly rate, spread by area. A missing rate or sheet cost "
                 + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
@@ -205,7 +205,6 @@ namespace OpenNest.Mcp.Tools
                 rates = new
                 {
                     hourlyRate = estimate.Rates.HourlyRate,
-                    efficiency = estimate.Rates.Efficiency,
                     materialMarkup = estimate.Rates.MaterialMarkup,
                     setupMinutes = estimate.Rates.SetupMinutes,
                     remnantSalvageRate = estimate.Rates.SalvageRate,

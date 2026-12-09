@@ -95,7 +95,7 @@ public sealed class CostEstimateReport
         {
             var rates = Estimate.Rates ?? new CostRates();
             var hourly = rates.HourlyRate is { } rate
-                ? $"{MoneyText.Format(rate, provider)}/h at {rates.Efficiency.ToString("P0", provider)} efficiency"
+                ? $"{MoneyText.Format(rate, provider)}/h"
                 : "no hourly rate";
             var text = $"Rates: {hourly}, material markup {rates.MaterialMarkup.ToString("0.###", provider)}, "
                 + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min";

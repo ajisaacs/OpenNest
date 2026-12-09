@@ -54,15 +54,15 @@ public class PlateCostBreakdownTests
     }
 
     [Fact]
-    public void MachineIsTimeOverEfficiencyAtTheHourlyRateAndSumsOverParts()
+    public void MachineIsTimeAtTheHourlyRateAndSumsOverParts()
     {
         var plate = Plate(quantity: 2);
         var time = PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate);
 
-        var cost = Cost(plate, new CostRates { HourlyRate = 90, Efficiency = 0.75 });
+        var cost = Cost(plate, new CostRates { HourlyRate = 90 });
 
-        Assert.Equal(time.Total.TotalHours * 2 / 0.75 * 90, cost.MachineCost!.Value, 9);
-        Assert.Equal(time.Parts[0].Total.TotalHours * 2 / 0.75 * 90, cost.Parts[0].Machine!.Value, 9);
+        Assert.Equal(time.Total.TotalHours * 2 * 90, cost.MachineCost!.Value, 9);
+        Assert.Equal(time.Parts[0].Total.TotalHours * 2 * 90, cost.Parts[0].Machine!.Value, 9);
         Assert.Equal(cost.MachineCost!.Value, cost.Parts.Sum(p => p.Machine!.Value), 9);
     }
 
@@ -159,7 +159,6 @@ public class PlateCostBreakdownTests
     [Fact]
     public void InvalidRates_AreRefused()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { Efficiency = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { MaterialMarkup = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { SalvageRate = 1.5 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { HourlyRate = -5 }));

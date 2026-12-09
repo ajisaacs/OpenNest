@@ -10,7 +10,7 @@ building nests and posts the same way:
 | `post` | post type name, e.g. `OpenNest.Posts.CincinnatiCIFiber.CIFiberPostProcessor` | A post's settings, as its JSON file holds them | `%APPDATA%\OpenNest\Posts\<post>.json`, else the shipped `<post>.json` beside the post DLL in `Posts\` until the first save (an update replaces the install folder, so edits are never saved there) |
 | `clamps` | `default` | Legacy clamp settings, read only to copy them onto a machine once (machines now hold their clamps) | `%APPDATA%\OpenNest\clamps.json` |
 | `nest-defaults` | `default` | Tools > Nest Defaults: units, sheet size, quadrant, spacing, default machine, common-line usage | `%APPDATA%\OpenNest\defaults.json` |
-| `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: hourly rate and efficiency per machine name, material prices per pound, material markup, labor rate, setup minutes, remnant credit | `%APPDATA%\OpenNest\shop-rates.json` |
+| `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: hourly rate per machine name, material prices per pound, material markup, labor rate, setup minutes, remnant credit | `%APPDATA%\OpenNest\shop-rates.json` |
 
 File mode, the console, MCP and API front ends use only this PC's copies. Both desktop apps
 read these settings through `OpenNest.Desktop` (`SharedSettingsSource`, `MachineSettingsSource`); the
