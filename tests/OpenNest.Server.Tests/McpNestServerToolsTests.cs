@@ -401,6 +401,45 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task SetNestStatus_SavesARevisionWhoseArchiveAndRecordAgree_AndRefusesConflicts()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        Assert.Contains("recorded (1 nest(s))", await server.Tools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, nestAfterRelease: false));
+        var record = (await server.Nests.ListAsync()).Single();
+        Assert.Equal(NestStatus.Draft, record.Status);
+
+        Assert.StartsWith("Error: 'cut' is not a status", await server.Tools.SetNestStatus(record.Name, "cut"));
+        Assert.StartsWith("Error: '1' is not a status", await server.Tools.SetNestStatus(record.Name, "1"));
+        Assert.StartsWith("Error: No nest is named", await server.Tools.SetNestStatus("N26-NOPE", "Quote"));
+
+        // Friendly spellings read as the server's status names.
+        var result = await server.Tools.SetNestStatus(record.Name, "to be cut");
+        Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
+        Assert.Contains("Status: Draft -> To Be Cut.", result);
+        var saved = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((record.Revision + 1, NestStatus.ToBeCut), (saved.Revision, saved.Status));
+        var reread = await server.ReadAsync(record.Id);
+        Assert.Equal(NestStatus.ToBeCut, reread.Status);
+        Assert.Equal(record.Name, reread.Name);
+        Assert.Equal(2, reread.Drawings.Single(d => d.Name == "SYN-A").Quantity.Required);
+
+        Assert.StartsWith("Nothing to change", await server.Tools.SetNestStatus(record.Id.ToString(), "TOBECUT"));
+        Assert.Equal(saved.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
+
+        // A stale revision is refused by the server's If-Match and nothing is saved.
+        var stale = await server.Tools.SetNestStatus(record.Name, "has_been_cut", revision: record.Revision);
+        Assert.StartsWith($"Error: Someone saved {record.Name} since revision {record.Revision} (now revision {saved.Revision})", stale);
+        Assert.Equal((saved.Revision, NestStatus.ToBeCut), ((await server.Nests.GetMetadataAsync(record.Id))!.Revision, (await server.ReadAsync(record.Id)).Status));
+
+        var cut = await server.Tools.SetNestStatus(record.Name, "Has-Been-Cut", revision: saved.Revision);
+        Assert.Contains("Status: To Be Cut -> Has Been Cut.", cut);
+        var final = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((saved.Revision + 1, NestStatus.HasBeenCut), (final.Revision, final.Status));
+        Assert.Equal(NestStatus.HasBeenCut, (await server.ReadAsync(record.Id)).Status);
+    }
+
+    [Fact]
     public async Task MakeNests_RefusesEveryGroupWhenOneCannotBeReleased()
     {
         using var server = new Server();

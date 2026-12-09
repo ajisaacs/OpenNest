@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -333,6 +334,69 @@ namespace OpenNest.Mcp.Tools
                 }
                 return sb.ToString();
             });
+
+        [McpServerTool(Name = "set_nest_status")]
+        [Description("Set a saved nest's status on the nest server, as the desktop's Edit Nest dialog does: Draft, Quote, To Be Cut (sent out or released to the floor) or Has Been Cut (parts came back). Saves a new revision whose archive and server record both carry the new status; refused if someone saved the nest since it was read, or since the given revision. Nothing else about the nest changes.")]
+        public Task<string> SetNestStatus(
+            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
+            [Description("New status: Draft, Quote, ToBeCut or HasBeenCut; case, spaces, dashes and underscores are ignored ('to be cut', 'has-been-cut')")] string status,
+            [Description("The revision you last read (optional); refused if the nest has been saved since")] int? revision = null,
+            CancellationToken cancellationToken = default) =>
+            RunAsync(async () =>
+            {
+                if (!TryParseStatus(status, out var newStatus))
+                    return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut or HasBeenCut.");
+                var (record, error) = await ResolveNestAsync(nest, cancellationToken);
+                if (record == null)
+                    return Error(error);
+                // The server's If-Match refuses the save when the nest has moved past this revision.
+                var expected = revision ?? record.Revision;
+                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                if (archive == null)
+                    return Error($"'{record.Name}' has no archive on the server.");
+                var read = SheetSizeTrials.Read(archive);
+                var archived = read.Status;
+                var was = record.Status;
+                if (was == newStatus && archived == newStatus)
+                    return $"Nothing to change; {record.Name} is already {NestStatuses.DisplayName(newStatus)} at revision {record.Revision}.";
+
+                NestRecordFactory.ApplyMetadata(read, record);
+                var values = NestInfoValues.FromNest(read) with { Status = newStatus };
+                values.ApplyTo(read);
+                var bytes = SheetSizeTrials.Write(read);
+                NestRecord saved;
+                try
+                {
+                    saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
+                        NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), expected, cancellationToken);
+                }
+                catch (IOException)
+                {
+                    var now = await _server.Nests.GetMetadataAsync(record.Id, cancellationToken);
+                    if (now == null || now.Revision == expected)
+                        throw;
+                    return Error($"Someone saved {record.Name} since revision {expected} (now revision {now.Revision}); nothing was changed. Read it again and retry.");
+                }
+                var sb = new StringBuilder();
+                sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}).");
+                sb.AppendLine($"Status: {NestStatuses.DisplayName(was)} -> {NestStatuses.DisplayName(saved.Status)}"
+                    + (archived != was ? $" (its archive said {NestStatuses.DisplayName(archived)})" : "") + ".");
+                return sb.ToString();
+            });
+
+        /// <summary>
+        /// A status as the nest server's queries read one (letters only, case ignored), after
+        /// dropping spaces, dashes and underscores so "to be cut" reads as ToBeCut.
+        /// </summary>
+        private static bool TryParseStatus(string text, out NestStatus status)
+        {
+            status = default;
+            var letters = new string((text ?? "").Where(c => c is not (' ' or '-' or '_')).ToArray());
+            return letters.Length > 0
+                && letters.All(char.IsAsciiLetter)
+                && Enum.TryParse(letters, ignoreCase: true, out status)
+                && Enum.IsDefined(status);
+        }
 
         [McpServerTool(Name = "search_sets")]
         [Description("Search the nest server's drawing sets (assemblies/kits of library drawings) by name text and customer.")]
