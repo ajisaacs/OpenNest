@@ -437,6 +437,49 @@ public class PartLabelTests
     }
 
     [Fact]
+    public void PlanCutting_BendLabelHeight_EtchesTheLetterAtThatSize()
+    {
+        var unboxed = Panel("1234", BendAt(0));
+        unboxed.LabelBox = null;
+        var parameters = Parameters(true);
+        parameters.BendLabelHeight = 0.25;
+        var (plate, _) = PlateOf(unboxed, parameters);
+
+        var result = CuttingPlanService.Plan(CuttingPlanRequest.ForPlate(plate, Vector.Zero,
+            confirmedParameters: parameters));
+
+        Assert.Equal(CuttingPlanStatus.Ready, result.Status);
+        var marks = ScribeOf(result);
+        Assert.NotEmpty(marks);
+        // A quarter inch circle an eighth inch off the bend, which runs from (3, 3) along X on the sheet.
+        Assert.All(marks, mark => Assert.InRange(System.Math.Abs(mark.End.Y - 3), 0.125 - 1e-6, 0.125 + 0.25 + 0.02));
+    }
+
+    [Fact]
+    public void BendLabelHeight_SurvivesEveryCopyAndSave_AndIsLeftOutWhenUnset()
+    {
+        var set = Parameters(true);
+        set.BendLabelHeight = 0.3;
+
+        Assert.Equal(0, new CuttingParameters().BendLabelHeight);
+        Assert.Equal(0.3, OwnedCuttingParameters.Copy(set).BendLabelHeight);
+        var json = CuttingParametersSerializer.Serialize(set);
+        Assert.Contains("bendLabelHeight", json);
+        Assert.Equal(0.3, CuttingParametersSerializer.Deserialize(json).BendLabelHeight);
+        Assert.DoesNotContain("bendLabelHeight", CuttingParametersSerializer.Serialize(Parameters(true)));
+        Assert.Equal(0, CuttingParametersSerializer.Deserialize(json.Replace("0.3", "-1")).BendLabelHeight);
+
+        var config = MachineCuttingDefaults.ToCuttingConfig(set);
+        Assert.Equal(0.3, config.BendLabelHeight);
+        Assert.Equal(0.3, MachineCuttingDefaults.CuttingOf(config).BendLabelHeight);
+        Assert.Equal(0, MachineCuttingDefaults.CuttingOf(null).BendLabelHeight);
+
+        // Unset adds nothing to the fingerprint, so plans stamped before the setting stay current.
+        Assert.DoesNotContain("bendLabelHeight", StateFingerprint.Of(Parameters(true)));
+        Assert.NotEqual(StateFingerprint.Of(Parameters(true)), StateFingerprint.Of(set));
+    }
+
+    [Fact]
     public void PlanCutting_LabelsTheGroupsForThePartsRotationOnTheSheet()
     {
         // One bend across the grain: group A upright, group B when the part is turned a quarter.

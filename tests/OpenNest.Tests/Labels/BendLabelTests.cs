@@ -122,6 +122,45 @@ public class BendLabelTests
     }
 
     [Fact]
+    public void Diameters_SetHeightComesFirst_ThenTheSmallerStandardSizes()
+    {
+        Assert.Equal([0.5, 0.375, 0.25], BendLabels.Diameters(Units.Inches));
+        Assert.Equal([0.75, 0.5, 0.375, 0.25], BendLabels.Diameters(Units.Inches, 0.75));
+        Assert.Equal([0.3, 0.25], BendLabels.Diameters(Units.Inches, 0.3));
+        Assert.Equal([0.375, 0.25], BendLabels.Diameters(Units.Inches, 0.375));
+        Assert.Equal([12, 9, 6], BendLabels.Diameters(Units.Millimeters, double.NaN));
+        Assert.Equal([10, 9, 6], BendLabels.Diameters(Units.Millimeters, 10));
+    }
+
+    [Fact]
+    public void Diameters_SetHeightBelowTheSmallestStandardSize_IsRaisedToIt()
+    {
+        Assert.Equal(0.25, BendLabels.MinimumHeight(Units.Inches));
+        Assert.Equal(6, BendLabels.MinimumHeight(Units.Millimeters));
+        Assert.Equal([0.25], BendLabels.Diameters(Units.Inches, 0.1));
+        Assert.Equal([0.25], BendLabels.Diameters(Units.Inches, 0.0001));
+        // Half an inch typed into a millimeter nest is a 6 mm circle, not a half millimeter one.
+        Assert.Equal([6], BendLabels.Diameters(Units.Millimeters, 0.5));
+    }
+
+    [Fact]
+    public void SetHeight_SizesTheCircle_AndStillShrinksOnANarrowFlange()
+    {
+        var bend = Bend(5, 0, 5, 5, BendDirection.Down);
+
+        var smaller = Assert.Single(BendLabels.Place(Rectangle(0, 0, 10, 5), [bend], null, Units.Inches, 0.25));
+        Assert.Equal(0.25, smaller.Diameter, 9);
+        Assert.Equal(Clearance + 0.125 + 2 * Tolerance, DistanceToLine(smaller.Center, bend), 6);
+
+        var larger = Assert.Single(BendLabels.Place(Rectangle(0, 0, 10, 5), [bend], null, Units.Inches, 1));
+        Assert.Equal(1, larger.Diameter, 9);
+
+        // 0.7 either side of the bend holds no inch circle, nor a half inch one: three eighths.
+        var shrunk = Assert.Single(BendLabels.Place(Rectangle(0, 0, 1.4, 5), [Bend(0.7, 0, 0.7, 5)], null, Units.Inches, 1));
+        Assert.Equal(0.375, shrunk.Diameter, 9);
+    }
+
+    [Fact]
     public void EachBendGetsItsOwnSpot_ClearOfTheOthers_AndIsDeterministic()
     {
         // Two bends meeting at a corner, as on a part bent two ways.

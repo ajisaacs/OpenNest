@@ -43,6 +43,9 @@ public class CuttingParametersDto
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public PartLabelMode LabelMode { get; set; }
+    // The largest bend letter circle; written only when set, so files saved without it are unchanged.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double BendLabelHeight { get; set; }
     // Written only when set, so files and settings saved without it are unchanged.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double HeatStartLimit { get; set; }

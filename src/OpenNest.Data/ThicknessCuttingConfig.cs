@@ -37,6 +37,13 @@ public class ThicknessCuttingConfig
     public PartLabelMode LabelMode { get; set; }
 
     /// <summary>
+    /// The largest circle a bend group letter is etched in; 0 tries the standard half inch
+    /// (12 mm) first. Written only when set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double BendLabelHeight { get; set; }
+
+    /// <summary>
     /// Read only: the old on/off part label option, which meant the number with its bend
     /// groups. Never written; files saved with it load as <see cref="PartLabelMode.PartNumberAndBendGroups"/>.
     /// </summary>

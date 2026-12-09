@@ -119,6 +119,14 @@ namespace OpenNest.CNC.CuttingStrategy
         public PartLabelMode LabelMode { get; set; }
 
         /// <summary>
+        /// The largest circle, across, that a bend group letter is etched in. Zero, the default,
+        /// tries half an inch (12 mm) first. Where the circle does not fit, the smaller standard
+        /// sizes are tried, as with the default (see <c>BendLabels.Place</c>). A size below the
+        /// smallest standard one, a quarter inch (6 mm), is etched at that smallest size.
+        /// </summary>
+        public double BendLabelHeight { get; set; }
+
+        /// <summary>
         /// The temperature rise, in °C, above which Plan Cutting's order does not start the next part
         /// (or line of a large grid), by an estimate of the heat the parts cut before it left; it
         /// goes to the nearest part under the limit instead (see docs/plate-heat-map.md#sequencing).

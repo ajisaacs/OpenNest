@@ -130,6 +130,17 @@ A `labelMode` number that names no choice (the reader accepts numbers) loads as 
     eighth inch (3 mm) clear, as the label text sizes are (`LabelBoxOptions.Sizes`). The nest's
     units choose between them; Plan Cutting passes them (`CuttingPlanRequest.Units`,
     `CuttingPlanBatch.Capture`), inches when a caller gives none.
+    `CuttingParameters.BendLabelHeight` (**Bend letter size**, in the nest's units, kept per
+    thickness and scaled between machine and nest units like the other lengths) replaces the
+    first size when above 0: that circle is tried first, then the standard sizes smaller than it
+    (`BendLabels.Diameters`); the clearance stays an eighth inch (3 mm). A size below the
+    smallest standard one (`BendLabels.MinimumHeight`: a quarter inch, or 6 mm) is placed at
+    that smallest size, and the dialog raises it there as it is entered (`CuttingPanel.LengthUnits`,
+    set to the nest's units, or the machine's in Machine Configuration), so a letter is never too
+    small to read. 0, the default, is
+    written nowhere and adds nothing to the plan fingerprint, so earlier plans stay current;
+    any other value is fingerprinted, so changing it makes an earlier plan stale. The CAD
+    Converter's preview has no nest and always uses the standard sizes.
   - Position: for each size, beside each etch dash of an up bend long enough to have two, then the
     middle of the line, then its quarter points, on the left of the line (from its start to its
     end) and then the right. The first that fits is kept. Down bends have no dashes, so their

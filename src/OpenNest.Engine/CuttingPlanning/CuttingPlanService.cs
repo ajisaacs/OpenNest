@@ -180,7 +180,8 @@ public static class CuttingPlanService
                     if (labelMode == PartLabelMode.PartNumberAndBendGroups)
                     {
                         if (!bendSpots.TryGetValue(source.BaseDrawing, out var spots))
-                            bendSpots[source.BaseDrawing] = spots = BendLabels.Spots(source.BaseDrawing, request.Units);
+                            bendSpots[source.BaseDrawing] = spots = BendLabels.Spots(source.BaseDrawing, request.Units,
+                                request.ConfirmedParameters.BendLabelHeight);
                         BendLabels.AddTo(ownedClean, source.BaseDrawing, spots, source.Rotation, grain);
                     }
                 }

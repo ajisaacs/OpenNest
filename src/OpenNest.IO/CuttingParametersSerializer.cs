@@ -95,6 +95,7 @@ public static class CuttingParametersSerializer
             NoBedTabMaxWidth = parameters.TabSizeMaxWidth,
             SliceTippingSlugs = parameters.SliceTippingSlugs,
             LabelMode = parameters.LabelMode,
+            BendLabelHeight = parameters.BendLabelHeight,
             HeatStartLimit = parameters.HeatStartLimit,
         };
     }
@@ -132,6 +133,7 @@ public static class CuttingParametersSerializer
             TabSizeMaxWidth = dto.NoBedTabMaxWidth,
             SliceTippingSlugs = dto.SliceTippingSlugs,
             LabelMode = dto.ResolvedLabelMode,
+            BendLabelHeight = double.IsFinite(dto.BendLabelHeight) && dto.BendLabelHeight > 0 ? dto.BendLabelHeight : 0,
             HeatStartLimit = double.IsFinite(dto.HeatStartLimit) && dto.HeatStartLimit > 0 ? dto.HeatStartLimit : 0,
         };
     }

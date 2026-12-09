@@ -41,6 +41,28 @@ namespace OpenNest.Labels
         public static double SharedReach(Units units) => units == Units.Millimeters ? 300 : 12;
 
         /// <summary>
+        /// The smallest circle a set height may ask for: the smallest label text size, a quarter
+        /// inch (6 mm). A letter smaller than that is too small to read.
+        /// </summary>
+        public static double MinimumHeight(Units units) => LabelBoxOptions.Smallest(units).Height;
+
+        /// <summary>
+        /// The circle diameters to try, largest first: the label text sizes
+        /// (<see cref="LabelBoxOptions.Sizes"/>), or with a <paramref name="height"/> set (above 0)
+        /// that height, raised to <see cref="MinimumHeight"/>, then the standard sizes smaller than it.
+        /// </summary>
+        public static List<double> Diameters(Units units, double height = 0)
+        {
+            var standard = LabelBoxOptions.Sizes(units).Select(size => size.Height).ToList();
+            if (!(height > 0) || !double.IsFinite(height))
+                return standard;
+            height = System.Math.Max(height, MinimumHeight(units));
+            var diameters = new List<double> { height };
+            diameters.AddRange(standard.Where(size => size < height - Tolerance.Epsilon));
+            return diameters;
+        }
+
+        /// <summary>
         /// A spot for each bend's letter that has room for one, in the frame of
         /// <paramref name="entities"/>, <paramref name="bends"/> and <paramref name="box"/> (the
         /// part's label box, kept clear of; null when it has none).
@@ -48,7 +70,9 @@ namespace OpenNest.Labels
         /// <remarks>
         /// The circle is as big as the label text sizes (<see cref="LabelBoxOptions.Sizes"/>):
         /// half an inch across is tried first, then three eighths, then a quarter (12, 9 and
-        /// 6 mm), each an eighth inch (3 mm) clear. For each size the stations along the bend are tried in order (beside each etch dash of an up
+        /// 6 mm), each an eighth inch (3 mm) clear. A <paramref name="height"/> above 0 (at least a
+        /// quarter inch, or 6 mm) is tried first instead, then the standard sizes smaller than it
+        /// (<see cref="Diameters"/>). For each size the stations along the bend are tried in order (beside each etch dash of an up
         /// bend long enough to have two, then the middle and the quarter points), on the left of
         /// the line and then the right; the first that fits is kept. A spot fits on material a
         /// clearance inside every edge, clear of every bend's band, of scribe marks and break
@@ -57,15 +81,15 @@ namespace OpenNest.Labels
         /// <see cref="SharedReach"/> of its line: the two are always in one group, so they share it.
         /// </remarks>
         public static List<BendLabelSpot> Place(IEnumerable<Entity> entities, IReadOnlyList<Bend> bends, LabelBox box,
-            Units units = Units.Inches)
+            Units units = Units.Inches, double height = 0)
         {
             var spots = new List<BendLabelSpot>();
             if (entities == null || bends == null || bends.Count == 0)
                 return spots;
 
             var all = entities.ToList();
-            var sizes = LabelBoxOptions.Sizes(units);
-            var clearance = sizes[0].Clearance;
+            var sizes = Diameters(units, height);
+            var clearance = LabelBoxOptions.Default(units).Clearance;
             var tolerance = System.Math.Max(clearance / 20, System.Math.Pow(10, -ClipperBridge.Precision));
             var free = LabelBoxFinder.Material(all, clearance, tolerance, out _);
             if (free == null || free.Count == 0)
@@ -124,7 +148,7 @@ namespace OpenNest.Labels
                 var placed = false;
                 for (var size = 0; size < sizes.Count && !placed; size++)
                 {
-                    var diameter = sizes[size].Height;
+                    var diameter = sizes[size];
                     var radius = diameter / 2;
                     centers[size] ??= Clipper.InflatePaths(free, -radius, JoinType.Round, EndType.Polygon, 2.0,
                         ClipperBridge.Precision, tolerance);
@@ -182,8 +206,9 @@ namespace OpenNest.Labels
         /// The spots for <paramref name="drawing"/>'s bends, in its program's frame before any
         /// rotation (the source frame less the program's offset). Empty without bends or a
         /// program; a label box is only kept clear of. The same for every part of the drawing, so callers may keep it.
+        /// <paramref name="height"/> is the largest circle to try, as in <see cref="Place"/>.
         /// </summary>
-        public static List<BendLabelSpot> Spots(Drawing drawing, Units units = Units.Inches)
+        public static List<BendLabelSpot> Spots(Drawing drawing, Units units = Units.Inches, double height = 0)
         {
             if (drawing?.Program == null || drawing.Bends == null || drawing.Bends.Count == 0)
                 return new List<BendLabelSpot>();
@@ -195,7 +220,7 @@ namespace OpenNest.Labels
             var bends = drawing.BendsInProgramFrame();
             var spots = Place(ConvertProgram.ToGeometry(drawing.Program), bends,
                 box == null ? null : new LabelBox(drawing.ToProgramFrame(box.Center), box.Width, box.Height, box.Rotation + turn),
-                units);
+                units, height);
             return turn == 0 ? spots : spots.ConvertAll(spot => spot with { Center = spot.Center.Rotate(-turn) });
         }
 
