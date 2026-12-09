@@ -91,35 +91,12 @@ namespace OpenNest.Mcp.Tools
                 plates = new[] { plateIndex };
             }
 
-            var feeds = CutParameters.Default;
-            feeds.Units = nest.Units;
-            foreach (var (name, value) in new[] { ("feedrate", feedrate), ("holeFeedrate", holeFeedrate),
-                ("etchFeedrate", etchFeedrate), ("rapidFeedrate", rapidFeedrate) })
-            {
-                if (value is double rate && !(rate > 0 && double.IsFinite(rate)))
-                    return $"Error: {name} must be a positive number";
-            }
-            if (pierceSeconds is double pierce && !(pierce >= 0 && double.IsFinite(pierce)))
-                return "Error: pierceSeconds must be zero or more";
-            feeds.Feedrate = feedrate ?? feeds.Feedrate;
-            feeds.HoleFeedrate = holeFeedrate ?? feeds.HoleFeedrate;
-            feeds.EtchFeedrate = etchFeedrate ?? feeds.EtchFeedrate;
-            feeds.RapidTravelRate = rapidFeedrate ?? feeds.RapidTravelRate;
-            feeds.PierceTime = pierceSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : feeds.PierceTime;
-
-            CuttingParameters cutting = null;
-            if (cuttingParametersPath != null)
-            {
-                try
-                {
-                    cutting = CuttingParametersSerializer.DeserializeExplicit(File.ReadAllText(cuttingParametersPath));
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                    or NotSupportedException or ArgumentException)
-                {
-                    return $"Error: cannot read cutting settings '{cuttingParametersPath}': {ex.Message}";
-                }
-            }
+            var feeds = Feeds(nest.Units, feedrate, holeFeedrate, etchFeedrate, rapidFeedrate, pierceSeconds, out var error);
+            if (error != null)
+                return error;
+            var cutting = Cutting(cuttingParametersPath, out error);
+            if (error != null)
+                return error;
 
             var warnings = new List<string>();
             var machine = _machines?.Find(nest.Machine);
@@ -150,13 +127,64 @@ namespace OpenNest.Mcp.Tools
             return JsonSerializer.Serialize(Describe(nest, estimate, warnings), JsonOptions);
         }
 
+        /// <summary>
+        /// <see cref="CutParameters.Default"/> in <paramref name="units"/> with the feeds given; null
+        /// and an error when one is not a positive number (pierce: zero or more).
+        /// </summary>
+        internal static CutParameters Feeds(Units units, double? feedrate, double? holeFeedrate, double? etchFeedrate,
+            double? rapidFeedrate, double? pierceSeconds, out string error)
+        {
+            error = null;
+            var feeds = CutParameters.Default;
+            feeds.Units = units;
+            foreach (var (name, value) in new[] { ("feedrate", feedrate), ("holeFeedrate", holeFeedrate),
+                ("etchFeedrate", etchFeedrate), ("rapidFeedrate", rapidFeedrate) })
+            {
+                if (value is double rate && !(rate > 0 && double.IsFinite(rate)))
+                {
+                    error = $"Error: {name} must be a positive number";
+                    return null;
+                }
+            }
+            if (pierceSeconds is double pierce && !(pierce >= 0 && double.IsFinite(pierce)))
+            {
+                error = "Error: pierceSeconds must be zero or more";
+                return null;
+            }
+            feeds.Feedrate = feedrate ?? feeds.Feedrate;
+            feeds.HoleFeedrate = holeFeedrate ?? feeds.HoleFeedrate;
+            feeds.EtchFeedrate = etchFeedrate ?? feeds.EtchFeedrate;
+            feeds.RapidTravelRate = rapidFeedrate ?? feeds.RapidTravelRate;
+            feeds.PierceTime = pierceSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : feeds.PierceTime;
+            return feeds;
+        }
+
+        /// <summary>The cutting settings file at <paramref name="path"/>, or null for none; an error when it cannot be read.</summary>
+        internal static CuttingParameters Cutting(string path, out string error)
+        {
+            error = null;
+            if (path == null)
+                return null;
+            try
+            {
+                return CuttingParametersSerializer.DeserializeExplicit(File.ReadAllText(path));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or NotSupportedException or ArgumentException)
+            {
+                error = $"Error: cannot read cutting settings '{path}': {ex.Message}";
+                return null;
+            }
+        }
+
         /// <summary>The loaded nest when it is the whole session; otherwise a nest of everything in it.</summary>
         private Nest EstimatedNest() =>
             _session.Nest != null && _session.Plates.Count == 0 && _session.Drawings.Count == 0
                 ? _session.Nest
                 : _session.Snapshot(null);
 
-        private static object Describe(Nest nest, NestEstimate estimate, List<string> warnings)
+        /// <summary>The estimate_nest JSON object for <paramref name="estimate"/> of <paramref name="nest"/>.</summary>
+        internal static object Describe(Nest nest, NestEstimate estimate, List<string> warnings)
         {
             var parameters = estimate.CutParameters;
             return new
@@ -309,10 +337,10 @@ namespace OpenNest.Mcp.Tools
             total = Money(cost.TotalCost),
         };
 
-        private static double? Money(double? money) => money is double value ? System.Math.Round(value, 4) : null;
+        internal static double? Money(double? money) => money is double value ? System.Math.Round(value, 4) : null;
 
-        private static double Seconds(TimeSpan time) => System.Math.Round(time.TotalSeconds, 3);
+        internal static double Seconds(TimeSpan time) => System.Math.Round(time.TotalSeconds, 3);
 
-        private static double Round(double value) => System.Math.Round(value, 6);
+        internal static double Round(double value) => System.Math.Round(value, 6);
     }
 }

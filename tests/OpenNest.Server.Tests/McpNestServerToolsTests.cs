@@ -30,18 +30,19 @@ public sealed class McpNestServerToolsTests
             var directory = Path.Combine(Factory.DirectoryPath, "desktop");
             Directory.CreateDirectory(directory);
             var userSettings = Path.Combine(directory, "user-settings.json");
-            var machines = new MachineSettingsSource(
+            Machines = new MachineSettingsSource(
                 new SharedSettingsSource(() => new NestStorageSettings(), _ => throw new InvalidOperationException("File mode")),
                 new MachineUserSettingsFile(userSettings), Path.Combine(directory, "Machines"),
                 Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
                 Path.Combine(directory, "grid.json"));
-            var newNests = new NewNestSource(machines, new NewNestUserSettingsFile(userSettings), () => Nests);
+            var newNests = new NewNestSource(Machines, new NewNestUserSettingsFile(userSettings), () => Nests);
             Context = new NestServerContext(Url, Library, Sets, Nests, group => newNests.CreateAsync(group),
                 () => "Rectangles", null, "Synthetic operator");
             Tools = new NestServerTools(Context);
         }
 
         public ServerFactory Factory { get; }
+        public MachineSettingsSource Machines { get; }
         public HttpClient Client { get; }
         public string Url { get; }
         public RemoteDrawingLibrary Library { get; }
@@ -437,6 +438,41 @@ public sealed class McpNestServerToolsTests
         var final = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((saved.Revision + 1, NestStatus.HasBeenCut), (final.Revision, final.Status));
         Assert.Equal(NestStatus.HasBeenCut, (await server.ReadAsync(record.Id)).Status);
+    }
+
+    [Fact]
+    public async Task EstimateSet_QuotesALibrarySet_AndWritesNothingToTheServer()
+    {
+        using var server = new Server();
+        var a = await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        var b = await server.StoreAsync("SYN-B", 5, "Synthetic Steel");
+        var c = await server.StoreAsync("SYN-C", 6, "Synthetic Aluminum");
+        Assert.StartsWith("Created set.", await server.Tools.CreateSet("Synthetic kit",
+            new[] { Member("SYN-A", 3), Member("SYN-B", 1), Member("SYN-C", 2) }, "Synthetic set customer"));
+        var set = (await server.Sets.QueryAsync(new DrawingSetQuery { Search = "Synthetic kit" })).Items.Single();
+        var session = new mcp::OpenNest.Mcp.NestSession();
+        var tools = new EstimateSetTools(session, server.Machines, null, server.Context);
+
+        var result = await tools.EstimateSet(sets: new[] { new ReleaseSetInput { Set = "Synthetic kit", Quantity = 2 } },
+            libraryDrawings: new[] { Member("SYN-C", 1) }, engine: "Rectangles", sheetSizes: new[] { "48x96" });
+
+        using var json = System.Text.Json.JsonDocument.Parse(result);
+        var root = json.RootElement;
+        var groups = root.GetProperty("groups").EnumerateArray().ToList();
+        Assert.Equal(new[] { SetReleasePlan.GroupKey(c), SetReleasePlan.GroupKey(a) }, groups.Select(g => g.GetProperty("key").GetString()));
+        var placed = root.GetProperty("drawings").EnumerateArray()
+            .ToDictionary(d => d.GetProperty("name").GetString()!, d => d.GetProperty("placed").GetInt32());
+        Assert.Equal(new Dictionary<string, int> { ["SYN-A"] = 6, ["SYN-B"] = 2, ["SYN-C"] = 5 }, placed);
+        Assert.Equal(0, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
+
+        // A quote is not a release: no nest saved, no release recorded, nothing numbered, nothing edited.
+        Assert.Empty(await server.Nests.ListAsync());
+        Assert.Empty((await server.Sets.QueryReleasesAsync()).Items);
+        Assert.Equal(set.Revision, (await server.Sets.GetAsync(set.Id))!.Revision);
+        foreach (var drawing in new[] { a, b, c })
+            Assert.Equal(drawing.Revision, (await server.Library.GetAsync(drawing.Id))!.Revision);
+        Assert.Equal(1, await server.Nests.AllocateNestNumberAsync(DateTime.Now.Year));
+        Assert.Empty(session.AllDrawings());
     }
 
     [Fact]

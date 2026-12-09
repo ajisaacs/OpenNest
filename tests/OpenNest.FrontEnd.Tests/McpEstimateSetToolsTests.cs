@@ -1,0 +1,173 @@
+using System.Text.Json;
+using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Data;
+using OpenNest.Desktop;
+using OpenNest.Geometry;
+using OpenNest.IO;
+using OpenNest.Mcp;
+using OpenNest.Mcp.Tools;
+
+namespace OpenNest.FrontEnd.Tests;
+
+/// <summary>MCP estimate_set: a JSON quote of session drawings that saves nothing and leaves the session as it was.</summary>
+public sealed class McpEstimateSetToolsTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "opennest-mcp-estimate-set-" + Guid.NewGuid());
+
+    public McpEstimateSetToolsTests() => Directory.CreateDirectory(directory);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(directory, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static readonly MachineConfig Laser = new()
+    {
+        Name = "Laser 1",
+        Units = UnitSystem.Inches,
+        Materials =
+        {
+            new MaterialConfig
+            {
+                Name = "Mild Steel",
+                Grade = "A36",
+                Density = 0.2836,
+                Thicknesses = { new ThicknessConfig { Value = 0.25, PlateSizes = ["48x96"] } },
+            },
+            new MaterialConfig { Name = "Aluminum", Grade = "5052", Density = 0.097, Thicknesses = { new ThicknessConfig { Value = 0.125 } } },
+        },
+    };
+
+    // Made-up rates.
+    private static readonly ShopRates Rates = new()
+    {
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+        Materials =
+        {
+            new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 },
+            new MaterialPrice { Name = "Aluminum", PricePerPound = 2 },
+        },
+        SetupMinutes = 10,
+    };
+
+    private static Program Rectangle(double width, double height)
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(0, height);
+        program.LineTo(width, height);
+        program.LineTo(width, 0);
+        program.LineTo(0, 0);
+        return program;
+    }
+
+    // A loaded steel nest with one drawing and no plates, and an imported drawing beside it.
+    private static NestSession Session()
+    {
+        var nest = new Nest("Acme quote") { Thickness = 0.25, Material = new Material("Mild Steel", "A36") };
+        nest.Drawings.Add(new Drawing("1001 A01 PT01", Rectangle(10, 10)));
+        var session = new NestSession { Nest = nest };
+        session.Drawings.Add(new Drawing("1001 A01 PT02", Rectangle(12, 6)));
+        return session;
+    }
+
+    private MachineSettingsSource Settings()
+    {
+        var machines = Path.Combine(directory, "Machines");
+        new LocalJsonProvider(machines).SaveMachine(Laser);
+        var defaults = Path.Combine(directory, "defaults.json");
+        new NestDefaults { Size = new Size(48, 96), PartSpacing = 0.25, MachineId = Laser.Id }.Save(defaults);
+        return new MachineSettingsSource(
+            new SharedSettingsSource(() => new NestStorageSettings(),
+                _ => throw new InvalidOperationException("File mode never reaches the server.")),
+            new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            machines, defaults, Path.Combine(directory, "clamps.json"), Path.Combine(directory, "grid.json"));
+    }
+
+    private string Leads()
+    {
+        var path = Path.Combine(directory, "settings.json");
+        File.WriteAllText(path, CuttingParametersSerializer.Serialize(new CuttingParameters
+        {
+            ExternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            InternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            ExternalLeadOut = new NoLeadOut(),
+            InternalLeadOut = new NoLeadOut(),
+            PierceClearance = 0.05,
+        }));
+        return path;
+    }
+
+    [Fact]
+    public async Task EstimateSet_GroupsNestsAndPricesSessionDrawings_AndChangesNothing()
+    {
+        var session = Session();
+        var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
+        var leads = Leads();
+        var before = Directory.GetFileSystemEntries(directory, "*", SearchOption.AllDirectories).Order().ToList();
+
+        using var json = JsonDocument.Parse(await tools.EstimateSet(
+            drawings:
+            [
+                new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 6 },
+                new SetDrawingInput { Drawing = "1001 A01 PT02", Quantity = 3, Material = "Aluminum", Grade = "5052", Thickness = 0.125 },
+            ],
+            engine: "Rectangles", timeLimitSeconds: 20, cuttingParametersPath: leads));
+        var root = json.RootElement;
+
+        Assert.True(root.GetProperty("isComplete").GetBoolean(), root.ToString());
+        var groups = root.GetProperty("groups").EnumerateArray().ToList();
+        Assert.Equal(["Aluminum", "Mild Steel"], groups.Select(g => g.GetProperty("material").GetString()));
+        Assert.All(groups, g => Assert.Equal("Rectangles", g.GetProperty("engine").GetString()));
+        Assert.All(groups, g => Assert.Equal("plannedForEstimate",
+            g.GetProperty("estimate").GetProperty("plates")[0].GetProperty("plan").GetString()));
+        var drawings = root.GetProperty("drawings").EnumerateArray().ToList();
+        Assert.Equal(["1001 A01 PT01", "1001 A01 PT02"], drawings.Select(d => d.GetProperty("name").GetString()));
+        Assert.Equal(groups[1].GetProperty("key").GetString(), drawings[0].GetProperty("group").GetString());
+        Assert.Equal((6, 6, 0), (drawings[0].GetProperty("requested").GetInt32(), drawings[0].GetProperty("placed").GetInt32(),
+            drawings[0].GetProperty("unplaced").GetInt32()));
+        Assert.All(drawings, d => Assert.True(d.GetProperty("perPiece").GetProperty("seconds").GetDouble() > 0));
+
+        var total = root.GetProperty("totals").GetProperty("cost").GetProperty("total").GetDouble();
+        Assert.Equal(groups.Sum(g => g.GetProperty("estimate").GetProperty("totals").GetProperty("cost").GetProperty("total").GetDouble()),
+            total, 3);
+        Assert.Equal(drawings.Sum(d => d.GetProperty("perPiece").GetProperty("cost").GetDouble() * d.GetProperty("placed").GetInt32()),
+            total, 2);
+        Assert.Equal(groups.Sum(g => g.GetProperty("sheets").GetInt32()), root.GetProperty("totals").GetProperty("sheets").GetInt32());
+
+        // Nothing in the session or the settings changed.
+        Assert.Empty(session.Nest!.Plates);
+        Assert.Empty(session.Plates);
+        Assert.All(session.AllDrawings(), d => Assert.Equal((0, 0), (d.Quantity.Required, d.Quantity.Nested)));
+        Assert.Equal(before, Directory.GetFileSystemEntries(directory, "*", SearchOption.AllDirectories).Order());
+    }
+
+    [Fact]
+    public async Task EstimateSet_ReportsUnplacedParts_AndRefusesBadInput()
+    {
+        var session = Session();
+        session.Drawings.Add(new Drawing("1001 A01 PT03", Rectangle(80, 80)));
+        var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
+
+        using var json = JsonDocument.Parse(await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT03", Quantity = 2 }],
+            engine: "Rectangles", cuttingParametersPath: Leads()));
+        var root = json.RootElement;
+        Assert.False(root.GetProperty("isComplete").GetBoolean());
+        Assert.Equal(2, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
+        Assert.Contains(root.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("not placed"));
+
+        Assert.StartsWith("Error: no session drawing is named 'SYN-Z'",
+            await tools.EstimateSet(drawings: [new SetDrawingInput { Drawing = "SYN-Z" }]));
+        Assert.StartsWith("Error: Library sets and drawings need Database mode",
+            await tools.EstimateSet(sets: [new OpenNest.Mcp.Database.ReleaseSetInput { Set = "Synthetic kit" }]));
+        Assert.StartsWith("Error:", await tools.EstimateSet());
+        Assert.StartsWith("Error: Unknown engine", await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01" }], engine: "No such engine"));
+        Assert.StartsWith("Error: cut type", await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", CutType = "saw" }]));
+        Assert.StartsWith("Error:", await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 0 }], engine: "Rectangles"));
+    }
+}
