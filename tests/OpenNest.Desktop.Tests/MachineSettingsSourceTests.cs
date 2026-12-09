@@ -78,6 +78,21 @@ public sealed class MachineSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void LoadSavedMachines_WritesNothing_AndReadsWhatIsSaved()
+    {
+        var machines = Machines();
+
+        Assert.Empty(machines.LoadSavedMachines());
+        Assert.False(Directory.Exists(MachinesDirectory));
+        Directory.CreateDirectory(MachinesDirectory);
+        Assert.Empty(machines.LoadSavedMachines());
+        Assert.Empty(Directory.GetFileSystemEntries(MachinesDirectory));
+
+        SaveLocalMachine("Laser 1");
+        Assert.Equal(["Laser 1"], machines.LoadSavedMachines().Select(m => m.Name));
+    }
+
+    [Fact]
     public void LegacyClamps_GoOntoTheOnlyMachineOnce()
     {
         var only = SaveLocalMachine("Only");

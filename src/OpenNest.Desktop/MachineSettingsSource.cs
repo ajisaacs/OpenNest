@@ -247,18 +247,26 @@ public sealed class MachineSettingsSource
     /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the
     /// shared copy as last read, never waiting on the server.
     /// </summary>
-    public List<MaterialConfig> LoadSavedMaterials(bool cachedOnly = false)
+    public List<MaterialConfig> LoadSavedMaterials(bool cachedOnly = false) =>
+        LoadSavedMachines(cachedOnly).SelectMany(machine => machine.Materials).ToList();
+
+    /// <summary>
+    /// <see cref="LoadMachines"/> that writes no machine (as <see cref="FindSavedMachine"/>):
+    /// every readable saved machine, the server's when it holds any, else this PC's files, so a
+    /// PC with none gets an empty list rather than the built-in machine. <paramref name="cachedOnly"/>
+    /// reads the shared copy as last read, never waiting on the server.
+    /// </summary>
+    public List<MachineConfig> LoadSavedMachines(bool cachedOnly = false)
     {
         try
         {
-            var machines = SharedHolding(SharedSettingKinds.Machine, cachedOnly) is { } shared
+            return SharedHolding(SharedSettingKinds.Machine, cachedOnly) is { } shared
                 ? ReadMachines(() => new SharedMachineProvider(shared))
                 : LocalJsonProvider.ReadMachines(machinesDirectory);
-            return machines.SelectMany(machine => machine.Materials).ToList();
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        return new List<MaterialConfig>();
+        return new List<MachineConfig>();
     }
 
     // The store when the server holds documents of kind: re-read when stale, or as last read.
@@ -273,11 +281,18 @@ public sealed class MachineSettingsSource
     /// Assigns <paramref name="machine"/> to <paramref name="nest"/> (null for none) and gives
     /// every sheet that machine's support grid, or none when the machine gives nests no grid.
     /// </summary>
-    public void AssignMachine(Nest nest, MachineConfig machine)
+    public void AssignMachine(Nest nest, MachineConfig machine) =>
+        AssignMachine(nest, machine, LoadSupportGridSettings(machine));
+
+    /// <summary>
+    /// Assigns <paramref name="machine"/> to <paramref name="nest"/> (null for none) and gives
+    /// every sheet <paramref name="grid"/> as its support bed, or none when it is null or off.
+    /// </summary>
+    public static void AssignMachine(Nest nest, MachineConfig machine, SupportGridSettings grid)
     {
+        ArgumentNullException.ThrowIfNull(nest);
         nest.Machine = machine == null ? null : new NestMachine(machine.Id, machine.Name);
-        var grid = LoadSupportGridSettings(machine);
-        nest.SetSupportBed(grid.Enabled ? grid.BedFor(nest.Units) : null);
+        nest.SetSupportBed(grid is { Enabled: true } ? grid.BedFor(nest.Units) : null);
     }
 
     /// <summary>

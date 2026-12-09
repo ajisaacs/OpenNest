@@ -19,7 +19,7 @@ namespace OpenNest.Desktop.Estimating;
 /// <c>plan_cutting</c> and <c>apply_cutting_plan</c> plan, so the user's nest is never changed or
 /// stamped. See docs/nest-estimates.md.
 /// </summary>
-public static class NestEstimator
+public static partial class NestEstimator
 {
     /// <summary>Estimates <paramref name="nest"/>; runs on the caller's thread.</summary>
     /// <exception cref="ArgumentException">

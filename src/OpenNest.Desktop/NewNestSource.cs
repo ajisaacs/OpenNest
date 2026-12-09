@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -91,13 +92,33 @@ public sealed class NewNestSource
 
     private Nest CreateDefaultNest(SetReleaseGroup release, out string warning)
     {
-        var nest = new Nest();
         var defaults = machines.LoadNestDefaults(out warning);
+        return CreateDefaultNest(defaults, machines.LoadMachines(), release, machines.LoadSupportGridSettings);
+    }
+
+    /// <summary>
+    /// The unnamed, unnumbered nest File &gt; New makes from <paramref name="defaults"/> and
+    /// <paramref name="machines"/>: the defaults (converted to the release group's units), the
+    /// defaults' machine (<see cref="MachineSettingsSource.DefaultMachine"/>) with its clamps and
+    /// support grid, and for a release group its material, thickness and the machine's spacing
+    /// for them. Reads and writes no settings; nothing is numbered.
+    /// </summary>
+    /// <param name="supportGrid">
+    /// The support grid of a machine (null for none); null takes the machine's own
+    /// (<see cref="MachineConfig.SupportGrid"/>).
+    /// </param>
+    public static Nest CreateDefaultNest(NestDefaults defaults, IEnumerable<MachineConfig> machines,
+        SetReleaseGroup release = null, Func<MachineConfig, SupportGridSettings> supportGrid = null)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        ArgumentNullException.ThrowIfNull(machines);
+        var nest = new Nest();
         (release != null ? defaults.ConvertedTo(release.Units) : defaults).ApplyTo(nest);
         // After the defaults so the rail and grid are converted to the new nest's units.
-        var machine = MachineSettingsSource.DefaultMachine(defaults, machines.LoadMachines());
+        var machine = MachineSettingsSource.DefaultMachine(defaults, machines);
         MachineSettingsSource.LoadClampSettings(machine).ApplyToNewNest(nest);
-        machines.AssignMachine(nest, machine);
+        MachineSettingsSource.AssignMachine(nest, machine,
+            supportGrid != null ? supportGrid(machine) : machine?.SupportGrid);
         if (release != null)
         {
             nest.Material = new Material(release.MaterialName, release.MaterialGrade);
