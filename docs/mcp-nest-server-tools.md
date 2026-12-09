@@ -96,12 +96,23 @@ is not overwritten. `save: false` only reports.
 
 `estimate_nest` (`src/OpenNest.Mcp/Tools/EstimateTools.cs`) is a local session tool, not a
 nest server tool: it estimates the nest in the MCP session (machine time and sheet use per
-plate and per drawing, no money) through `NestEstimator` and returns JSON. It writes nothing:
+plate and per drawing, and money from the shop rates) through `NestEstimator` and returns JSON. It writes nothing:
 plates without a current cutting plan are planned on an in-memory copy, and it reads the
 nest's machine as the desktop does (`MachineLookup`), except that it never writes the
 built-in machine into an empty Machines folder. Parameters and the JSON shape are in
 [nest estimates](nest-estimates.md#mcp-estimate_nest); tests are in
 `tests/OpenNest.FrontEnd.Tests/McpEstimateToolsTests.cs`.
+
+## Set estimate (`estimate_set`)
+
+`estimate_set` (`src/OpenNest.Mcp/Tools/EstimateSetTools.cs`) quotes drawings as Make Nests
+would nest them, without releasing anything: session drawings by name and, in Database mode,
+library `sets` and `libraryDrawings` taken as `plan_release` takes them. For the library it only
+reads (sets, drawing records and packages): no nest is saved, no release recorded, no nest
+number allocated and no drawing or set changed. Parameters and the JSON shape are in
+[nest estimates](nest-estimates.md#mcp-estimate_set); tests are in
+`tests/OpenNest.FrontEnd.Tests/McpEstimateSetToolsTests.cs` and, against the in-process
+server, `McpNestServerToolsTests.EstimateSet_QuotesALibrarySet_AndWritesNothingToTheServer`.
 
 ## Example
 
