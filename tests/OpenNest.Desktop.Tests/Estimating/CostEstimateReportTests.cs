@@ -1,0 +1,102 @@
+using System.Globalization;
+using OpenNest.Data;
+using OpenNest.Desktop.Estimating;
+
+namespace OpenNest.Desktop.Tests.Estimating;
+
+public class CostEstimateReportTests
+{
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    [Fact]
+    public void UnknownMoneyShowsADash_NeverZero()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var report = new CostEstimateReport(
+            CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, new ShopRates()), ShopRatesStatus.Missing, Us);
+
+        foreach (var label in new[] { "Sheets cost", "Material", "Machine", "Setup", "Total" })
+            Assert.Equal(MoneyText.Unknown, report.Totals.Single(t => t.Label == label).Value);
+        var drawing = report.Drawings.Single();
+        Assert.All(new[] { drawing.Material, drawing.Machine, drawing.Setup, drawing.Total, drawing.PerPiece },
+            cell => Assert.Equal(MoneyText.Unknown, cell));
+        var plate = report.Plates.Single();
+        Assert.Equal(MoneyText.Unknown, plate.SheetCost);
+        Assert.Equal(MoneyText.Unknown, plate.Cost);
+        Assert.Equal("none", plate.Basis);
+        Assert.DoesNotContain("$0.00", report.ToTabSeparated("N26-0001"));
+        Assert.Equal("No shop rates are set: open Shop Rates to enter them.", report.Warnings[0]);
+        Assert.Contains("no hourly rate", report.RatesText);
+    }
+
+    [Fact]
+    public void PricedEstimateShowsMoneyPerDrawingAndPlate()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates());
+        var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
+
+        Assert.Equal(MoneyText.Format(estimate.TotalCost, Us), report.Totals.Single(t => t.Label == "Total").Value);
+        Assert.Equal("2", report.Totals.Single(t => t.Label == "Sheets").Value);
+        Assert.DoesNotContain(report.Totals, t => t.Label == "Remnant credit"); // credit is off
+        var drawing = report.Drawings.Single();
+        Assert.Equal("1001 A01 PT01", drawing.Drawing);
+        Assert.Equal("4 (1 unplaced)", drawing.Quantity);
+        Assert.Equal(MoneyText.Format(estimate.Drawings[0].TotalCostPerPiece, Us), drawing.PerPiece);
+        var plate = report.Plates.Single();
+        Assert.Equal(("1", "2", "by weight", "No"), (plate.Plate, plate.Quantity, plate.Basis, plate.FullSheet));
+        Assert.StartsWith("Unplanned", plate.Plan);
+        Assert.Contains("$100.00/h at 80% efficiency", report.RatesText);
+    }
+
+    [Fact]
+    public void RemnantCreditShowsOnlyWhileItIsOn()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates(remnantCredit: true));
+        var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
+
+        Assert.Equal(MoneyText.Format(estimate.RemnantCredit, Us), report.Totals.Single(t => t.Label == "Remnant credit").Value);
+        Assert.Contains("remnant credit 50%", report.RatesText);
+    }
+
+    [Fact]
+    public void StatusSaysWhyItIsNotComplete()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var report = new CostEstimateReport(
+            CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates()), ShopRatesStatus.Ok, Us);
+
+        Assert.False(report.IsComplete);
+        Assert.StartsWith("Not complete:", report.StatusText);
+        Assert.Contains("1 part(s) not placed", report.StatusText);
+        Assert.Contains("without a plan", report.StatusText);
+    }
+
+    [Fact]
+    public void UnreadableRatesAreNamed()
+    {
+        var machine = CostEstimateFixture.Laser();
+        var report = new CostEstimateReport(
+            CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, new ShopRates()), ShopRatesStatus.Invalid, Us);
+
+        Assert.Equal("The shop rates could not be read, so no money was estimated.", report.Warnings[0]);
+    }
+
+    [Fact]
+    public void CopiesAsTabSeparatedText()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var report = new CostEstimateReport(
+            CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates()), ShopRatesStatus.Ok, Us);
+
+        var lines = report.ToTabSeparated("N26-0001").Split(Environment.NewLine);
+
+        Assert.Equal("Cost estimate\tN26-0001", lines[0]);
+        Assert.Contains(string.Join("\t", CostEstimateReport.DrawingHeaders), lines);
+        Assert.Contains(string.Join("\t", CostEstimateReport.PlateHeaders), lines);
+        Assert.Contains(lines, l => l.StartsWith("1001 A01 PT01\t4 (1 unplaced)\t"));
+        Assert.Contains(lines, l => l.StartsWith("Total\t$"));
+        Assert.Contains("Warnings", lines);
+    }
+}

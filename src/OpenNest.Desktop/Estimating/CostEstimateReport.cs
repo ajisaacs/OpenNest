@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using OpenNest.Data;
+using OpenNest.Estimating;
+using OpenNest.Forms;
+
+namespace OpenNest.Desktop.Estimating;
+
+/// <summary>One line of the Cost Estimate dialog's totals.</summary>
+public sealed record CostEstimateTotal(string Label, string Value);
+
+/// <summary>One row of the Cost Estimate dialog's drawings grid, as shown.</summary>
+public sealed record CostEstimateDrawingRow(
+    string Drawing, string Quantity, string TimePerPiece, string Material, string Machine, string Setup, string Total,
+    string PerPiece);
+
+/// <summary>One row of the Cost Estimate dialog's plates grid, as shown; <see cref="PlanNote"/> explains the plan.</summary>
+public sealed record CostEstimatePlateRow(
+    string Plate, string Quantity, string Plan, string Time, string SheetCost, string Basis, string FullSheet, string Cost,
+    string PlanNote);
+
+/// <summary>
+/// What the Cost Estimate dialog shows for a <see cref="NestEstimate"/>: the totals, a row per
+/// drawing and per plate, the status line, the rates line and the warnings, worded for the
+/// shop and in the given culture (the current one by default). Unknown money is a dash
+/// (<see cref="MoneyText.Unknown"/>), never zero. Toolkit-neutral, so either desktop can show it.
+/// </summary>
+public sealed class CostEstimateReport
+{
+    private readonly IFormatProvider provider;
+
+    /// <param name="ratesStatus">How the shop rates read, so unreadable rates are named in the warnings.</param>
+    public CostEstimateReport(NestEstimate estimate, ShopRatesStatus ratesStatus = ShopRatesStatus.Ok,
+        IFormatProvider provider = null)
+    {
+        Estimate = estimate ?? throw new ArgumentNullException(nameof(estimate));
+        this.provider = provider ?? CultureInfo.CurrentCulture;
+        Totals = BuildTotals();
+        Drawings = estimate.Drawings.Select(DrawingRow).ToList();
+        Plates = estimate.Plates.Select(PlateRow).ToList();
+        var warnings = new List<string>();
+        if (ratesStatus == ShopRatesStatus.Invalid)
+            warnings.Add("The shop rates could not be read, so no money was estimated.");
+        else if (ratesStatus == ShopRatesStatus.Missing)
+            warnings.Add("No shop rates are set: open Shop Rates to enter them.");
+        warnings.AddRange(estimate.Warnings);
+        Warnings = warnings;
+    }
+
+    public NestEstimate Estimate { get; }
+
+    /// <summary>
+    /// Machine time, sheets, sheets cost, remnant credit (only while the shop's remnant credit is
+    /// on), material, machine, setup and total.
+    /// </summary>
+    public IReadOnlyList<CostEstimateTotal> Totals { get; }
+
+    public IReadOnlyList<CostEstimateDrawingRow> Drawings { get; }
+
+    public IReadOnlyList<CostEstimatePlateRow> Plates { get; }
+
+    /// <summary>Unreadable or missing rates, then the estimate's own warnings.</summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>Whether a quote can rely on it: every part placed and every plate timed with a plan.</summary>
+    public bool IsComplete => Estimate.IsComplete;
+
+    /// <summary>The status line: complete, or why not.</summary>
+    public string StatusText
+    {
+        get
+        {
+            if (Estimate.IsComplete)
+                return Estimate.TotalCost == null
+                    ? "Complete, but some money is unknown (shown as —): see the warnings."
+                    : "Complete: every part is placed and every plate was timed with a plan.";
+            var reasons = new List<string>();
+            if (Estimate.UnplacedQuantity > 0)
+                reasons.Add($"{Estimate.UnplacedQuantity} part(s) not placed");
+            if (!Estimate.IsPlanned)
+                reasons.Add("some plates timed without a plan (time is low)");
+            if (Estimate.Plates.Any(p => !p.IsTimed))
+                reasons.Add("some plates could not be timed");
+            return "Not complete: " + string.Join("; ", reasons) + ".";
+        }
+    }
+
+    /// <summary>The rates the money used, in one line.</summary>
+    public string RatesText
+    {
+        get
+        {
+            var rates = Estimate.Rates ?? new CostRates();
+            var hourly = rates.HourlyRate is { } rate
+                ? $"{MoneyText.Format(rate, provider)}/h at {rates.Efficiency.ToString("P0", provider)} efficiency"
+                : "no hourly rate";
+            var text = $"Rates: {hourly}, material markup {rates.MaterialMarkup.ToString("0.###", provider)}, "
+                + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min";
+            return rates.SalvageRate > 0
+                ? text + $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
+                : text + ", no remnant credit";
+        }
+    }
+
+    private List<CostEstimateTotal> BuildTotals()
+    {
+        var estimate = Estimate;
+        var totals = new List<CostEstimateTotal>
+        {
+            new("Machine time", CutTimeReport.FormatTime(estimate.Total)),
+            new("Sheets", estimate.Sheets.ToString(provider)),
+            new("Sheets cost", Money(estimate.SheetsCost)),
+        };
+        if (estimate.Rates?.SalvageRate > 0)
+            totals.Add(new("Remnant credit", Money(estimate.RemnantCredit)));
+        totals.Add(new("Material", Money(estimate.MaterialCost)));
+        totals.Add(new("Machine", Money(estimate.MachineCost)));
+        totals.Add(new("Setup", Money(estimate.SetupCost)));
+        totals.Add(new("Total", Money(estimate.TotalCost)));
+        return totals;
+    }
+
+    private CostEstimateDrawingRow DrawingRow(DrawingEstimate drawing)
+    {
+        var quantity = drawing.NestedQuantity.ToString(provider);
+        if (drawing.UnplacedQuantity > 0)
+            quantity += $" ({drawing.UnplacedQuantity.ToString(provider)} unplaced)";
+        return new CostEstimateDrawingRow(
+            drawing.Drawing?.Name ?? "",
+            quantity,
+            drawing.NestedQuantity > 0 ? CutTimeReport.FormatTime(drawing.TotalPerPiece) : MoneyText.Unknown,
+            Money(drawing.MaterialCost),
+            Money(drawing.MachineCost),
+            Money(drawing.SetupCost),
+            Money(drawing.TotalCost),
+            Money(drawing.TotalCostPerPiece));
+    }
+
+    private CostEstimatePlateRow PlateRow(PlateEstimate plate)
+    {
+        var cost = plate.Cost;
+        return new CostEstimatePlateRow(
+            (plate.PlateIndex + 1).ToString(provider),
+            plate.Quantity.ToString(provider),
+            PlanText(plate),
+            plate.Time is { } time ? CutTimeReport.FormatTime(time.TotalForQuantity) : MoneyText.Unknown,
+            Money(cost?.Sheet?.Amount),
+            SheetCostText.BasisText(cost?.Sheet?.Basis ?? SheetCostBasis.None),
+            cost == null ? MoneyText.Unknown : cost.ChargeFullSheet ? "Yes" : "No",
+            Money(cost?.TotalCost),
+            plate.PlanNote ?? "");
+    }
+
+    /// <summary>How a plate's time was found, in a few words.</summary>
+    public static string PlanText(PlateEstimate plate)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        var text = plate.Plan switch
+        {
+            PlateEstimatePlan.Planned => plate.PlanVerified ? "Planned" : "Planned (unverified)",
+            PlateEstimatePlan.PlannedForEstimate => "Planned for estimate",
+            PlateEstimatePlan.AsSequenced => "As sequenced",
+            _ => "Unplanned (time is low)",
+        };
+        return plate.IsTimed ? text : text + ", not timed";
+    }
+
+    private string Money(double? value) => MoneyText.Format(value, provider);
+
+    /// <summary>
+    /// The estimate as tab-separated text for a spreadsheet: the nest's name, the status and rates
+    /// lines, the totals, the drawings and plates with their headers, and the warnings.
+    /// </summary>
+    public string ToTabSeparated(string nestName = null)
+    {
+        var text = new StringBuilder();
+        void Line(params string[] cells) => text.AppendLine(string.Join("\t", cells.Select(Clean)));
+
+        if (!string.IsNullOrWhiteSpace(nestName))
+            Line("Cost estimate", nestName);
+        Line(StatusText);
+        Line(RatesText);
+        text.AppendLine();
+        foreach (var total in Totals)
+            Line(total.Label, total.Value);
+        text.AppendLine();
+        Line(DrawingHeaders);
+        foreach (var row in Drawings)
+            Line(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine, row.Setup, row.Total, row.PerPiece);
+        text.AppendLine();
+        Line(PlateHeaders);
+        foreach (var row in Plates)
+            Line(row.Plate, row.Quantity, row.Plan, row.Time, row.SheetCost, row.Basis, row.FullSheet, row.Cost);
+        if (Warnings.Count > 0)
+        {
+            text.AppendLine();
+            Line("Warnings");
+            foreach (var warning in Warnings)
+                Line(warning);
+        }
+        return text.ToString();
+    }
+
+    /// <summary>The drawings grid's column headers.</summary>
+    public static string[] DrawingHeaders { get; } =
+        { "Drawing", "Quantity", "Time per piece", "Material", "Machine", "Setup", "Total", "Per piece" };
+
+    /// <summary>The plates grid's column headers.</summary>
+    public static string[] PlateHeaders { get; } =
+        { "Plate", "Quantity", "Plan", "Time", "Sheet cost", "Basis", "Full sheet", "Cost" };
+
+    // A tab or line break would split a cell.
+    private static string Clean(string cell) =>
+        (cell ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+}

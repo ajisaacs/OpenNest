@@ -108,6 +108,24 @@ public class NestInfoValuesTests
     }
 
     [Fact]
+    public void DefaultSheetCost_RoundTripsAndIsUndoable()
+    {
+        var nest = InfoNest();
+        nest.PlateDefaults.Cost = 80;
+        var values = NestInfoValues.FromNest(nest);
+        Assert.Equal(80, values.DefaultSheetCost);
+
+        var target = new Nest();
+        values.ApplyTo(target);
+        Assert.Equal(80, target.PlateDefaults.Cost);
+
+        var before = NestInfoValues.UndoableKey(nest);
+        (values with { DefaultSheetCost = null }).ApplyTo(nest);
+        Assert.Null(nest.PlateDefaults.Cost);
+        Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
+    }
+
+    [Fact]
     public void UndoableKey_RecordsAJobNumberEdit()
     {
         var nest = InfoNest();

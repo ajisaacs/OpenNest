@@ -9,7 +9,7 @@ namespace OpenNest.Desktop;
 /// <summary>
 /// What Nest &gt; Edit (the Edit Nest dialog) edits: the nest's name, dates, thickness and its name,
 /// material and grade, customer and job number, status, author, units, notes and its plate defaults (size,
-/// part and edge spacing, quadrant). <see cref="FromNest"/> reads a nest, <see cref="CanApply"/>
+/// part and edge spacing, quadrant, default sheet cost). <see cref="FromNest"/> reads a nest, <see cref="CanApply"/>
 /// is when the dialog's Done button is enabled and <see cref="ApplyTo"/> writes the nest as
 /// Done does.
 /// </summary>
@@ -71,6 +71,12 @@ public sealed record NestInfoValues
     /// <summary>The default plate origin's quadrant, 1 to 4.</summary>
     public int Quadrant { get; init; } = 1;
 
+    /// <summary>
+    /// The nest's default sheet cost (<see cref="Nest.PlateSettings.Cost"/>): what a plate of the
+    /// default size without its own cost costs; null for none. Zero or more.
+    /// </summary>
+    public double? DefaultSheetCost { get; init; }
+
     /// <summary>The nest's current info, as the dialog opens on it.</summary>
     public static NestInfoValues FromNest(Nest nest)
     {
@@ -99,6 +105,7 @@ public sealed record NestInfoValues
             RightSpacing = defaults.EdgeSpacing.Right,
             BottomSpacing = defaults.EdgeSpacing.Bottom,
             Quadrant = defaults.Quadrant,
+            DefaultSheetCost = defaults.Cost,
             Units = nest.Units,
         };
     }
@@ -140,6 +147,7 @@ public sealed record NestInfoValues
         nest.PlateDefaults.PartSpacing = PartSpacing;
         nest.PlateDefaults.EdgeSpacing = new Spacing(LeftSpacing, BottomSpacing, RightSpacing, TopSpacing);
         nest.PlateDefaults.Quadrant = Quadrant;
+        nest.PlateDefaults.Cost = DefaultSheetCost;
     }
 
     /// <summary>
@@ -163,7 +171,8 @@ public sealed record NestInfoValues
         var defaults = nest.PlateDefaults;
         return string.Join("|", nest.Units, nest.Notes, nest.Customer, nest.JobNumber, nest.Thickness, nest.ThicknessName, nest.Material?.Name,
             nest.Material?.Grade, defaults.Size, defaults.PartSpacing, defaults.EdgeSpacing.Left,
-            defaults.EdgeSpacing.Bottom, defaults.EdgeSpacing.Right, defaults.EdgeSpacing.Top, defaults.Quadrant);
+            defaults.EdgeSpacing.Bottom, defaults.EdgeSpacing.Right, defaults.EdgeSpacing.Top, defaults.Quadrant,
+            defaults.Cost?.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>
