@@ -31,11 +31,33 @@ public class DrawingPropertiesTests
         Assert.True(properties.CutFirst);
         Assert.False(properties.AllowCommonLine);
         Assert.False(properties.Formed);
+        Assert.Null(properties.Unload);
         Assert.Equal("Drawing Properties - bracket", properties.Title);
         Assert.Equal("10 x 10", properties.SizeText);
         Assert.Equal("100", properties.AreaText);
         Assert.Equal("bracket.dxf", properties.SourceText);
         Assert.Equal("/parts/bracket.dxf", properties.SourcePath);
+    }
+
+    [Fact]
+    public void Unload_IsReadAndSaved()
+    {
+        var drawing = Square();
+        drawing.UnloadOverride = UnloadHandling.TwoPeople;
+        var properties = new DrawingProperties(drawing);
+
+        Assert.Equal(UnloadHandling.TwoPeople, properties.Unload);
+        Assert.Equal(2, DrawingProperties.UnloadChoiceIndex(properties.Unload));
+        Assert.Equal("2 people", DrawingProperties.UnloadChoices[2].Text);
+
+        properties.Unload = null;
+        properties.ApplyTo(drawing);
+        Assert.Null(drawing.UnloadOverride);
+        Assert.Equal(0, DrawingProperties.UnloadChoiceIndex(null));
+
+        properties.Unload = UnloadHandling.Crane;
+        properties.ApplyTo(drawing);
+        Assert.Equal(UnloadHandling.Crane, drawing.UnloadOverride);
     }
 
     [Fact]

@@ -45,6 +45,8 @@ namespace OpenNest.Forms
             Widen(drawingsGrid.Columns[0], 100);
             drawingsGrid.Columns[1].Width = 78;
             drawingsGrid.Columns[2].Width = 82;
+            drawingsGrid.Columns[3].Width = 90;
+            AlignLeft(drawingsGrid.Columns[3]);
             AddColumns(platesGrid, CostEstimateReport.PlateHeaders, 75);
             platesGrid.Columns[0].Width = 45;
             platesGrid.Columns[1].Width = 78;
@@ -178,9 +180,12 @@ namespace OpenNest.Forms
             drawingsGrid.Rows.Clear();
             foreach (var row in report.Drawings)
             {
-                var index = drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine,
-                    row.Setup, row.Total, row.PerPiece);
-                drawingsGrid.Rows[index].Cells[2].ToolTipText = row.TimeNote;
+                var index = drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Unload, row.Material,
+                    row.Machine, row.Setup, row.Handling, row.Total, row.PerPiece);
+                var cells = drawingsGrid.Rows[index].Cells;
+                cells[2].ToolTipText = row.TimeNote;
+                cells[3].ToolTipText = row.UnloadNote;
+                cells[7].ToolTipText = row.HandlingNote;
             }
             drawingsGrid.ClearSelection();
 

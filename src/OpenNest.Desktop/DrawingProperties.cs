@@ -39,6 +39,27 @@ public sealed class DrawingProperties
         CutFirst = drawing.CutFirst;
         AllowCommonLine = drawing.AllowCommonLine;
         Formed = drawing.IsFormed;
+        Unload = drawing.UnloadOverride;
+    }
+
+    /// <summary>The unload choices, in order: Automatic (null) first.</summary>
+    public static System.Collections.Generic.IReadOnlyList<(UnloadHandling? Handling, string Text)> UnloadChoices { get; } =
+    [
+        (null, "Automatic (shop rates)"),
+        (UnloadHandling.OnePerson, UnloadHandlingNames.Text(UnloadHandling.OnePerson)),
+        (UnloadHandling.TwoPeople, UnloadHandlingNames.Text(UnloadHandling.TwoPeople)),
+        (UnloadHandling.Crane, UnloadHandlingNames.Text(UnloadHandling.Crane)),
+    ];
+
+    /// <summary>The position of <paramref name="handling"/> in <see cref="UnloadChoices"/>.</summary>
+    public static int UnloadChoiceIndex(UnloadHandling? handling)
+    {
+        for (var i = 0; i < UnloadChoices.Count; i++)
+        {
+            if (UnloadChoices[i].Handling == handling)
+                return i;
+        }
+        return 0;
     }
 
     public Drawing Drawing { get; }
@@ -59,6 +80,9 @@ public sealed class DrawingProperties
 
     /// <summary>Formed (bent or rolled) after cutting.</summary>
     public bool Formed { get; set; }
+
+    /// <summary>How the parts are unloaded, set by hand; null lets the shop rates' limits decide.</summary>
+    public UnloadHandling? Unload { get; set; }
 
     /// <summary>The color shown; set it directly to keep a pending Automatic when it is unchanged.</summary>
     public Color Color { get; set; }
@@ -151,6 +175,7 @@ public sealed class DrawingProperties
         drawing.CutFirst = CutFirst;
         drawing.AllowCommonLine = AllowCommonLine;
         drawing.SetFormed(Formed);
+        drawing.UnloadOverride = Unload;
         if (IsAutomaticColorRequested)
         {
             if (!drawing.HasCustomColor)

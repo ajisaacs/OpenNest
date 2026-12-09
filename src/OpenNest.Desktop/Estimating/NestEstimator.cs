@@ -47,6 +47,8 @@ public static partial class NestEstimator
                 ? $"The shop rates have no hourly rate for machine '{machineName}', so machine and setup costs were not estimated."
                 : "The nest has no machine, so there is no hourly rate: machine and setup costs were not estimated.");
         var unpriced = new List<int>();
+        var limits = UnloadLimitsFor(shopRates);
+        var unloads = new Dictionary<Drawing, PartUnload>(ReferenceEqualityComparer.Instance);
 
         // Plates needing a plan are planned on one copy of the whole nest; the original is only read.
         Nest copy = null;
@@ -69,6 +71,19 @@ public static partial class NestEstimator
         // spread over the nest's plates by sheet area times copies; a plate without parts takes none.
         // Weighing against every plate, not only the estimated ones, keeps a subset to its own share.
         var setupWeight = nest.Plates.Sum(SetupWeight);
+
+        // Every part of a drawing unloads the same way; a copy's drawing is judged as its original.
+        Drawing Original(Drawing drawing) => drawingOf.TryGetValue(drawing, out var original) ? original : drawing;
+        PartUnload UnloadOf(Drawing drawing)
+        {
+            drawing = Original(drawing);
+            if (!unloads.TryGetValue(drawing, out var unload))
+            {
+                unload = UnloadFor(nest, drawing, limits, options.Machine, options.Materials);
+                unloads.Add(drawing, unload);
+            }
+            return unload;
+        }
 
         var plates = new List<PlateEstimate>(indices.Count);
         foreach (var index in indices)
@@ -152,7 +167,8 @@ public static partial class NestEstimator
             var estimate = new PlateEstimate(index, timed.Quantity, plan, verified, note, time, material)
             {
                 Cost = PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnant,
-                    setupWeight > 0 ? System.Math.Clamp(SetupWeight(original) / setupWeight, 0, 1) : 0),
+                    setupWeight > 0 ? System.Math.Clamp(SetupWeight(original) / setupWeight, 0, 1) : 0,
+                    part => UnloadOf(part.BaseDrawing).Handling),
             };
             plates.Add(estimate);
         }
@@ -162,8 +178,20 @@ public static partial class NestEstimator
                 + $"{(unpriced.Count == 1 ? "has" : "have")} no sheet cost (no plate cost, nest default sheet cost, or price "
                 + $"per pound with a density for {MaterialName(nest)}), so material cost was not estimated.");
 
-        var drawings = Drawings(nest, plates, drawingOf, warnings);
-        return new NestEstimate(parameters, process, plates, drawings, warnings, rates);
+        if (rates.LaborRate == null && plates.Any(p => p.Cost?.HandlingCost == null))
+            warnings.Add("The shop rates have no labor rate, so handling (sheet loading and part unloading) was not estimated.");
+
+        var drawings = Drawings(nest, plates, drawingOf, warnings, UnloadOf);
+        if (limits.TwoPeoplePounds > 0 || limits.CranePounds > 0)
+        {
+            foreach (var drawing in drawings)
+            {
+                if (drawing.NestedQuantity > 0 && drawing.Unload is { Overridden: false, Pounds: null })
+                    warnings.Add($"{drawing.Drawing.Name}: its weight is unknown (no density for {MaterialName(nest)} "
+                        + "or no thickness), so the weight limits could not judge how it is unloaded.");
+            }
+        }
+        return new NestEstimate(parameters, process, plates, drawings, warnings, rates, limits);
     }
 
     /// <summary>
@@ -184,8 +212,9 @@ public static partial class NestEstimator
     /// <summary>
     /// The plain rates for <paramref name="nest"/>: the hourly rate of its machine
     /// (<paramref name="machine"/>'s name, else the nest's saved machine name; no hourly rate when
-    /// the shop rates have none above zero), the markup, setup minutes and, when the remnant credit
-    /// is enabled, its salvage rate.
+    /// the shop rates have none above zero), the markup, setup minutes, when the remnant credit
+    /// is enabled its salvage rate, and the labor rate (none unless above zero) with the handling
+    /// minutes it pays for.
     /// </summary>
     public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
     {
@@ -200,7 +229,60 @@ public static partial class NestEstimator
             SalvageRate = shopRates.RemnantCredit is { Enabled: true } credit && double.IsFinite(credit.SalvageRate)
                 ? System.Math.Clamp(credit.SalvageRate, 0, 1)
                 : 0,
+            LaborRate = double.IsFinite(shopRates.LaborRate) && shopRates.LaborRate > 0 ? shopRates.LaborRate : null,
+            LoadMinutes = Positive(shopRates.Handling?.LoadMinutesPerSheet),
+            OnePersonUnloadMinutes = Positive(shopRates.Handling?.OnePersonMinutes),
+            TwoPeopleUnloadMinutes = Positive(shopRates.Handling?.TwoPeopleMinutes),
+            CraneUnloadMinutes = Positive(shopRates.Handling?.CraneMinutes),
         };
+    }
+
+    /// <summary>The shop rates' limits that pick a part's unload class (each zero when off).</summary>
+    public static UnloadLimits UnloadLimitsFor(ShopRates shopRates)
+    {
+        ArgumentNullException.ThrowIfNull(shopRates);
+        var handling = shopRates.Handling;
+        return new UnloadLimits
+        {
+            TwoPeoplePounds = Positive(handling?.TwoPeoplePounds),
+            CranePounds = Positive(handling?.CranePounds),
+            FlimsyRatio = Positive(handling?.FlimsyRatio),
+        };
+    }
+
+    /// <summary>
+    /// How <paramref name="drawing"/>'s parts are unloaded in <paramref name="nest"/>: its
+    /// <see cref="Drawing.UnloadOverride"/> when set, else by <paramref name="limits"/> from the part's
+    /// weight (<see cref="Drawing.Area"/> × nest thickness × the density a sheet is weighed with,
+    /// see <see cref="SheetCostFor"/>) and its long side (the bounding box of its material, marks
+    /// left out, as drawn) over the nest thickness.
+    /// </summary>
+    public static PartUnload UnloadFor(Nest nest, Drawing drawing, UnloadLimits limits, MachineConfig machine,
+        IEnumerable<MaterialConfig> materials = null)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(drawing);
+        ArgumentNullException.ThrowIfNull(limits);
+        var pounds = SheetCost.SheetPounds(drawing.Area, nest.Thickness, nest.Units, DensityOf(nest, machine, materials));
+        // Marks are not material: an etched label drawn apart from the part does not lengthen it.
+        var material = drawing.Program == null
+            ? new List<Geometry.Entity>()
+            : Converters.ConvertProgram.ToGeometry(drawing.Program).Where(e => SpecialLayers.IsMaterial(e.Layer)).ToList();
+        var box = material.Count == 0 ? null : Geometry.BoundingBox.GetBoundingBox(material);
+        var longSide = box == null ? 0 : System.Math.Max(box.Width, box.Length);
+        return PartUnload.Classify(pounds, longSide, nest.Thickness, limits, drawing.UnloadOverride);
+    }
+
+    // A shop-rate minute count or limit: zero unless finite and above zero.
+    private static double Positive(double? value) => value is { } v && double.IsFinite(v) && v > 0 ? v : 0;
+
+    // The density a sheet of the nest is weighed with: the nest material's, else the catalogs'.
+    private static double DensityOf(Nest nest, MachineConfig machine, IEnumerable<MaterialConfig> materials)
+    {
+        var material = nest.Material;
+        return material?.Density is > 0 and var own && double.IsFinite(own)
+            ? own
+            : MaterialDensityLookup.Resolve(material?.Name, material?.Grade, machine, materials);
     }
 
     /// <summary>
@@ -219,10 +301,7 @@ public static partial class NestEstimator
         var nestDefault = nest.PlateDefaults.Cost is { } cost && SameSize(plate.Size, nest.PlateDefaults.Size, nest.Units)
             ? cost
             : (double?)null;
-        var density = material?.Density is > 0 and var own && double.IsFinite(own)
-            ? own
-            : MaterialDensityLookup.Resolve(material?.Name, material?.Grade, machine, materials);
-        var pounds = SheetCost.SheetPounds(plate.Area(), nest.Thickness, nest.Units, density);
+        var pounds = SheetCost.SheetPounds(plate.Area(), nest.Thickness, nest.Units, DensityOf(nest, machine, materials));
         var price = shopRates?.FindMaterialPrice(material?.Name, material?.Grade)?.PricePerPound;
         return SheetCost.Resolve(plate.Cost, nestDefault, pounds, price);
     }
@@ -454,7 +533,7 @@ public static partial class NestEstimator
     }
 
     private static List<DrawingEstimate> Drawings(Nest nest, List<PlateEstimate> plates,
-        Dictionary<Drawing, Drawing> drawingOf, List<string> warnings)
+        Dictionary<Drawing, Drawing> drawingOf, List<string> warnings, Func<Drawing, PartUnload> unloadOf)
     {
         Drawing Original(Drawing drawing) => drawingOf.TryGetValue(drawing, out var original) ? original : drawing;
 
@@ -497,6 +576,8 @@ public static partial class NestEstimator
                 total.Material += part.Material;
                 total.Machine += part.Machine;
                 total.Setup += part.Setup;
+                total.Load += part.Load;
+                total.Unload += part.Unload;
             }
             if (estimate.Time == null)
                 continue;
@@ -534,6 +615,9 @@ public static partial class NestEstimator
                 MaterialCost = priced ? total.Material : null,
                 MachineCost = priced ? total.Machine : null,
                 SetupCost = priced ? total.Setup : null,
+                LoadCost = priced ? total.Load : null,
+                UnloadCost = priced ? total.Unload : null,
+                Unload = unloadOf(drawing),
             });
         }
         return result;
@@ -551,5 +635,7 @@ public static partial class NestEstimator
         public double? Material = 0;
         public double? Machine = 0;
         public double? Setup = 0;
+        public double? Load = 0;
+        public double? Unload = 0;
     }
 }

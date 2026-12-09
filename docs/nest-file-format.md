@@ -435,6 +435,17 @@ A drawing may write `cutFirst: true` to have Plan Cutting and Sequence by Path c
 before every other part (see [part sequencing](automatic-scrap-cutoffs.md#part-sequencing));
 it is omitted when false, so older readers ignore it. Split pieces keep the flag.
 
+## Drawing unload class
+
+A drawing may write `unload` (`Drawing.UnloadOverride`): `"onePerson"`, `"twoPeople"` or
+`"crane"`, how its parts are taken off the sheet, chosen by hand for the cost estimate
+([nest estimates](nest-estimates.md#unload-class-opennestestimatingpartunload)). It is omitted
+when the shop rates' weight and length limits decide; an unknown value (read
+case-insensitively) loads as omitted, and older readers ignore it. It is not
+one of the fields a library record owns, so drawing packages carry it, but
+`DrawingPackage.GeometryKey` leaves it out: pasting parts or reusing a library drawing never
+treats two drawings that differ only in it as different. Split pieces start without one.
+
 ## Drawing cut pins
 
 A drawing may carry a `cutPins` array, omitted when empty. Each pin has `x`/`y`

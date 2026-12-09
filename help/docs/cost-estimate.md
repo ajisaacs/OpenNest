@@ -1,7 +1,7 @@
 # Cost estimate
 
 **Nest > Cost Estimate...** works out what a nest costs to cut: machine time, the sheets
-it uses and the money they add up to, for the whole nest, for each drawing and for each
+it uses, the operator's time loading sheets and unloading parts, and the money they add up to, for the whole nest, for each drawing and for each
 plate. The money comes from your [shop rates](#shop-rates).
 
 The estimate never changes your nest. A plate without a cutting plan is planned on a copy
@@ -21,15 +21,19 @@ choose, but nothing on screen moves.
    plan (their time reads low), or plates that could not be timed. When there are
    warnings, the **Show ... warnings** link on the right opens the **Warnings** tab.
 3. The line under it shows the rates used: the machine's hourly rate, the
-   material markup, the setup minutes and the remnant credit.
-4. **Nest totals** lists the machine time and the number of sheets, then the money:
-   **Sheets cost**, **Remnant credit** (only while the credit is on), **Material**,
-   **Machine** and **Setup**, with the **Total** in large type at the bottom.
-5. The **Drawings** tab shows each drawing's quantity, time per piece, material, machine
-   and setup money, its total and its price per piece. A quantity such as **4 (1
-   unplaced)** means one required copy is on no plate. Point at a **Time per piece** cell
-   to see it split into cutting, holes, leads, pierces, travel and the piece's share of the
-   cut-offs and clamp removal.
+   material markup, the setup minutes, the labor rate with the minutes to load a sheet and
+   to unload a part (1 person / 2 people / crane), and the remnant credit.
+4. **Nest totals** lists the machine time, the **Handling time** (loading sheets and
+   unloading parts) and the number of sheets, then the money: **Sheets cost**,
+   **Remnant credit** (only while the credit is on), **Material**, **Machine**, **Setup**
+   and **Handling**, with the **Total** in large type at the bottom.
+5. The **Drawings** tab shows each drawing's quantity, time per piece, how its parts are
+   unloaded (**Unload**), material, machine, setup and handling money, its total and its
+   price per piece. A quantity such as **4 (1 unplaced)** means one required copy is on no
+   plate. Point at a **Time per piece** cell to see it split into cutting, holes, leads,
+   pierces, travel and the piece's share of the cut-offs and clamp removal. Point at an
+   **Unload** cell to see the part's weight and why it unloads that way (**(set)** means
+   the drawing's own choice), and at a **Handling** cell to see loading and unloading apart.
 6. The **Plates** tab shows each plate's quantity, how it was timed (**Plan**), its time
    over every copy, one sheet's cost and where that came from (**Basis**), whether the
    sheet is charged in full and the plate's cost. Point at a **Plan** cell for details.
@@ -43,7 +47,7 @@ choose, but nothing on screen moves.
 8. The **Warnings** tab lists anything the estimate could not price or time.
 
 Money shows as **—** when it can't be worked out, for example when the machine has no
-hourly rate or a plate has no sheet cost. It never shows as $0.00 unless it really is
+hourly rate, a plate has no sheet cost, or there are handling minutes but no labor rate. It never shows as $0.00 unless it really is
 free. Totals that include a **—** are **—** too.
 
 **Copy** puts the whole estimate on the clipboard as tab-separated text; paste it into a
@@ -89,6 +93,29 @@ One sheet's cost comes from the first of these that is set (**Basis**):
 Each part carries a share of its sheet in proportion to its area, so the scrap is shared
 too.
 
+## Loading and unloading {#handling}
+
+While one pallet cuts, the operator loads the next sheet and unloads the parts from the last
+one, so this time is charged at the **Labor rate**, not the machine's hourly rate:
+
+- **Loading**: the **Load per sheet** minutes for every sheet cut, so a plate cut three
+  times loads three sheets. Each part carries a share by its area, as with the sheet cost.
+- **Unloading**: each part's own minutes, by how it comes off the sheet:
+
+| Unload | When |
+| --- | --- |
+| **1 person** | Everything else. |
+| **2 people** | Heavier than **2 people above**, or long and flimsy: its longest side divided by the sheet thickness is above **Long side / thickness** (a 48" part in 0.12" sheet is 400). |
+| **Crane** | Heavier than **Crane above**. |
+
+A part's weight is its area times the nest's thickness and the material's density, as for
+a sheet's weight. When the weight isn't known (no density for the material), only the
+length can make it **2 people**, and a warning says so.
+
+To choose for a drawing yourself, double-click it on the main window's **Drawings** tab to open
+**Drawing Properties** and pick **Unload**: **1 person**, **2 people** or **Crane**.
+**Automatic (shop rates)** goes back to the limits above. The choice is saved with the nest.
+
 ### Charge full sheet {#charge-full-sheet}
 
 ![Edit Plate dialog with the Cost box](images/edit-plate-cost.png)
@@ -123,7 +150,14 @@ While the server can't be reached the shared rates are read-only and **Save** is
 - **Setup per program:** minutes charged at the hourly rate once for the whole nest, which
   posts as one program with pallet changes between sheets. The setup is shared across the
   plates by sheet area, so a layout cut three times takes three times the share.
-- **Labor rate:** saved for later; estimates don't use it yet.
+- **Labor rate:** charged for loading sheets and unloading parts (see
+  [Loading and unloading](#handling)). Leave it at 0 with handling minutes set and the
+  handling money shows **—**.
+- **Handling:** **Load per sheet**, then the minutes to unload one part by **1 person**,
+  **2 people** or **crane**. **2 people above** and **Crane above** are part weights in
+  pounds; **Long side / thickness** is the ratio above which a long, thin part takes two
+  people. **0** turns a limit off, and the crane weight must be above the two-people weight
+  when both are set.
 - **Remnant credit:** when checked, a stocked sheet that leaves a usable drop is credited
   the **Salvage rate** (0 to 1) of the drop's share of the sheet cost. A drop counts when
   both its sides are at least **Smallest side kept** (inches).

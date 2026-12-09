@@ -24,7 +24,10 @@ public class CostEstimateReportTests
         Assert.Equal(MoneyText.Unknown, plate.SheetCost);
         Assert.Equal(MoneyText.Unknown, plate.Cost);
         Assert.Equal("none", plate.Basis);
-        Assert.DoesNotContain("$0.00", report.ToTabSeparated("N26-0001"));
+        // Only handling reads zero: no handling minutes are set, so there is nothing to charge.
+        Assert.Equal("$0.00", report.Totals.Single(t => t.Label == "Handling").Value);
+        Assert.Equal("$0.00", drawing.Handling);
+        Assert.Equal(2, report.ToTabSeparated("N26-0001").Split("$0.00").Length - 1);
         Assert.Equal("No shop rates are set: open Shop Rates to enter them.", report.Warnings[0]);
         Assert.Contains("no hourly rate", report.RatesText);
     }
@@ -52,6 +55,29 @@ public class CostEstimateReportTests
         Assert.Contains("Cut, outside ", drawing.TimeNote);
         Assert.Contains("Pierce ", drawing.TimeNote);
         Assert.Equal("Total", report.TimeRows.Single(r => r.IsTotal).Cells[0]);
+    }
+
+    [Fact]
+    public void HandlingShowsInTheTotalsAndPerDrawing()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var nest = CostEstimateFixture.Nest(machine);
+        nest.Drawings.Single().UnloadOverride = UnloadHandling.Crane;
+        var rates = CostEstimateFixture.Rates();
+        rates.LaborRate = 30;
+        rates.Handling = new HandlingSettings { LoadMinutesPerSheet = 4, CraneMinutes = 6 };
+        var estimate = CostEstimateFixture.Estimate(nest, machine, rates);
+        var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
+
+        Assert.Equal(MoneyText.Format(estimate.HandlingCost, Us), report.Totals.Single(t => t.Label == "Handling").Value);
+        Assert.Equal("32m 00s", report.Totals.Single(t => t.Label == "Handling time").Value);
+        var drawing = report.Drawings.Single();
+        Assert.Equal("Crane (set)", drawing.Unload);
+        Assert.StartsWith("Set on the drawing", drawing.UnloadNote);
+        Assert.Contains("Weight 7.1 lb", drawing.UnloadNote);
+        Assert.Equal(MoneyText.Format(estimate.Drawings[0].HandlingCost, Us), drawing.Handling);
+        Assert.Contains("Unloading ", drawing.HandlingNote);
+        Assert.Contains("labor $30.00/h, load 4 min, unload 0/0/6 min", report.RatesText);
     }
 
     [Fact]

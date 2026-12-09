@@ -93,7 +93,11 @@ namespace OpenNest.IO
                     if (entry.FullName == "nest.json" && JsonNode.Parse(content) is JsonObject root)
                     {
                         foreach (var drawing in (root["drawings"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+                        {
                             (drawing["source"] as JsonObject)?.Remove("path");
+                            // How parts are unloaded is a handling choice, not geometry.
+                            drawing.Remove("unload");
+                        }
                         content = root.ToJsonString();
                     }
 

@@ -114,11 +114,30 @@ public sealed record DrawingEstimate(
     /// <summary>Its share of each holding plate's setup (by area); null without an hourly rate.</summary>
     public double? SetupCost { get; init; }
 
-    public double? TotalCost => MaterialCost + MachineCost + SetupCost;
+    /// <summary>
+    /// Its share of loading each holding plate's sheets (by area) at the labor rate; null without a
+    /// labor rate when there are load minutes.
+    /// </summary>
+    public double? LoadCost { get; init; }
+
+    /// <summary>
+    /// Unloading every instance at the labor rate, by <see cref="Unload"/>'s class; null without a
+    /// labor rate when there are unload minutes.
+    /// </summary>
+    public double? UnloadCost { get; init; }
+
+    /// <summary>How its parts are unloaded and why; null only for an estimate built without one.</summary>
+    public PartUnload Unload { get; init; }
+
+    /// <summary>Sheet loading and part unloading money.</summary>
+    public double? HandlingCost => LoadCost + UnloadCost;
+
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost;
 
     public double? MaterialCostPerPiece => PerPiece(MaterialCost);
     public double? MachineCostPerPiece => PerPiece(MachineCost);
     public double? SetupCostPerPiece => PerPiece(SetupCost);
+    public double? HandlingCostPerPiece => PerPiece(HandlingCost);
     public double? TotalCostPerPiece => PerPiece(TotalCost);
 
     private double? PerPiece(double? money) => NestedQuantity > 0 ? money / NestedQuantity : null;
@@ -131,7 +150,8 @@ public sealed record DrawingEstimate(
 public sealed class NestEstimate
 {
     internal NestEstimate(CutParameters cutParameters, CutTimeProcess process, IReadOnlyList<PlateEstimate> plates,
-        IReadOnlyList<DrawingEstimate> drawings, IReadOnlyList<string> warnings, CostRates rates)
+        IReadOnlyList<DrawingEstimate> drawings, IReadOnlyList<string> warnings, CostRates rates,
+        UnloadLimits unloadLimits = null)
     {
         CutParameters = cutParameters;
         Process = process;
@@ -139,6 +159,7 @@ public sealed class NestEstimate
         Drawings = drawings;
         Warnings = warnings;
         Rates = rates;
+        UnloadLimits = unloadLimits ?? new UnloadLimits();
     }
 
     /// <summary>
@@ -146,6 +167,9 @@ public sealed class NestEstimate
     /// <see cref="CostRates.HourlyRate"/> is null when the shop rates have none for it.
     /// </summary>
     public CostRates Rates { get; }
+
+    /// <summary>The shop rates' limits that picked each drawing's unload class.</summary>
+    public UnloadLimits UnloadLimits { get; }
 
     /// <summary>The parameters every plate was timed with.</summary>
     public CutParameters CutParameters { get; }
@@ -218,8 +242,26 @@ public sealed class NestEstimate
     /// <summary>Setup money, once for the nest's program; null without an hourly rate.</summary>
     public double? SetupCost => SumMoney(p => p.Cost?.SetupCost);
 
-    /// <summary>Material, machine and setup money; null when any of them is.</summary>
-    public double? TotalCost => MaterialCost + MachineCost + SetupCost;
+    /// <summary>Minutes loading every sheet.</summary>
+    public double LoadMinutes => Plates.Sum(p => p.Cost?.LoadMinutes ?? 0);
+
+    /// <summary>Minutes unloading every part from every sheet.</summary>
+    public double UnloadMinutes => Plates.Sum(p => p.Cost?.UnloadMinutes ?? 0);
+
+    /// <summary>Operator handling time: loading every sheet and unloading every part.</summary>
+    public TimeSpan HandlingTime => TimeSpan.FromMinutes(LoadMinutes + UnloadMinutes);
+
+    /// <summary>Loading every sheet at the labor rate; null without a labor rate when there are load minutes.</summary>
+    public double? LoadCost => SumMoney(p => p.Cost?.LoadCost);
+
+    /// <summary>Unloading every part at the labor rate; null without a labor rate when there are unload minutes.</summary>
+    public double? UnloadCost => SumMoney(p => p.Cost?.UnloadCost);
+
+    /// <summary>Sheet loading and part unloading money.</summary>
+    public double? HandlingCost => LoadCost + UnloadCost;
+
+    /// <summary>Material, machine, setup and handling money; null when any of them is.</summary>
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost;
 
     // Null when any plate's value is: a partial sum would read as a complete price.
     private double? SumMoney(Func<PlateEstimate, double?> money) =>

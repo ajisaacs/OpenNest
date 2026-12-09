@@ -13,7 +13,8 @@ public class ShopRatesFormTests
         {
           "machines": { "Laser 1": { "hourlyRate": 100 } },
           "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
-          "materialMarkup": 1.25, "setupMinutes": 12,
+          "materialMarkup": 1.25, "setupMinutes": 12, "laborRate": 40,
+          "handling": { "loadMinutesPerSheet": 3, "craneMinutes": 5, "cranePounds": 150, "flimsyRatio": 400 },
           "futureField": 7
         }
         """, out _);
@@ -30,6 +31,7 @@ public class ShopRatesFormTests
         Assert.True(Control<DataGridView>(form, "machinesGrid").ReadOnly);
         Assert.False(Control<DataGridView>(form, "materialsGrid").AllowUserToAddRows);
         Assert.False(Control<GroupBox>(form, "otherGroup").Enabled);
+        Assert.False(Control<GroupBox>(form, "handlingGroup").Enabled);
         Assert.Equal("Shared, read-only: the server cannot be reached.", Control<Label>(form, "sourceLabel").Text);
 
         Click(form);
@@ -53,6 +55,9 @@ public class ShopRatesFormTests
         Assert.Equal(75, saved!.FindMachine("Laser 2")!.HourlyRate);
         Assert.Equal(100, saved.FindMachine("Laser 1")!.HourlyRate);
         Assert.Equal(1.25, saved.MaterialMarkup);
+        Assert.Equal(40, saved.LaborRate);
+        Assert.Equal((3, 5, 150, 400.0), (saved.Handling.LoadMinutesPerSheet, saved.Handling.CraneMinutes,
+            saved.Handling.CranePounds, saved.Handling.FlimsyRatio));
         using var json = JsonDocument.Parse(saved.ToJson());
         Assert.Equal(7, json.RootElement.GetProperty("futureField").GetInt32());
     });

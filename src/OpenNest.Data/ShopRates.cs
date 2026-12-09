@@ -52,10 +52,41 @@ public sealed class RemnantCreditSettings
 }
 
 /// <summary>
+/// Operator handling charged at <see cref="ShopRates.LaborRate"/>: minutes to load each sheet and to
+/// unload each part by its class, and the limits that pick the class (zero is off). See
+/// docs/nest-estimates.md.
+/// </summary>
+public sealed class HandlingSettings
+{
+    /// <summary>Minutes to load one sheet onto the pallet.</summary>
+    public double LoadMinutesPerSheet { get; set; }
+
+    /// <summary>Minutes to unload a part one person lifts off.</summary>
+    public double OnePersonMinutes { get; set; }
+
+    /// <summary>Minutes to unload a part that takes two people.</summary>
+    public double TwoPeopleMinutes { get; set; }
+
+    /// <summary>Minutes to unload a part with a crane.</summary>
+    public double CraneMinutes { get; set; }
+
+    /// <summary>A part heavier than this (pounds) takes two people; zero is off.</summary>
+    public double TwoPeoplePounds { get; set; }
+
+    /// <summary>A part heavier than this (pounds) takes a crane; zero is off.</summary>
+    public double CranePounds { get; set; }
+
+    /// <summary>
+    /// A part whose long side divided by its thickness is above this is long and flimsy and takes
+    /// two people however light it is; zero is off.
+    /// </summary>
+    public double FlimsyRatio { get; set; }
+}
+
+/// <summary>
 /// The shop's rates that turn a nest estimate into money: per-machine hourly rates and
 /// (keyed by machine name), material prices per pound, the material markup, the labor
-/// rate (stored for sheet handling, not used yet), setup minutes per program and the remnant
-/// credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
+/// rate and the handling it pays for, setup minutes per program and the remnant credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
 /// <c>shop-rates</c> document (docs/shared-settings.md). Reading never throws: a missing or
 /// unreadable document reads as no rates, and an invalid field is dropped on its own.
 /// </summary>
@@ -78,13 +109,16 @@ public sealed class ShopRates
     /// <summary>What material money is multiplied by, above zero; 1 (the default) adds nothing.</summary>
     public double MaterialMarkup { get; set; } = 1.0;
 
-    /// <summary>Money per labor hour; stored for sheet handling and not used by estimates yet.</summary>
+    /// <summary>Money per labor hour, charged for <see cref="Handling"/>; zero when not set.</summary>
     public double LaborRate { get; set; }
 
     /// <summary>Setup minutes per program: once per nest, which posts as one program with pallet changes between sheets.</summary>
     public double SetupMinutes { get; set; }
 
     public RemnantCreditSettings RemnantCredit { get; set; } = new();
+
+    /// <summary>Sheet loading and part unloading, charged at <see cref="LaborRate"/>.</summary>
+    public HandlingSettings Handling { get; set; } = new();
 
     /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
     public Dictionary<string, JsonElement>? Unknown { get; set; }
@@ -134,7 +168,8 @@ public sealed class ShopRates
 
     /// <summary>
     /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
-    /// negative or non-finite rate, price, labor rate or setup time is dropped (read as not set);
+    /// negative or non-finite rate, price, labor rate, setup time, handling time or handling limit
+    /// is dropped (read as not set);
     /// a markup that is not above zero reads as 1; a salvage rate outside 0 to 1
     /// reads as 0.5 and a minimum dimension below zero as 12.
     /// </summary>
@@ -190,6 +225,19 @@ public sealed class ShopRates
             if (credit.MinimumDimension is { } minimum && double.IsFinite(minimum) && minimum >= 0)
                 rates.RemnantCredit.MinimumDimension = minimum;
         }
+        if (dto.Handling is { } handling)
+        {
+            rates.Handling = new HandlingSettings
+            {
+                LoadMinutesPerSheet = NonNegative(handling.LoadMinutesPerSheet),
+                OnePersonMinutes = NonNegative(handling.OnePersonMinutes),
+                TwoPeopleMinutes = NonNegative(handling.TwoPeopleMinutes),
+                CraneMinutes = NonNegative(handling.CraneMinutes),
+                TwoPeoplePounds = NonNegative(handling.TwoPeoplePounds),
+                CranePounds = NonNegative(handling.CranePounds),
+                FlimsyRatio = NonNegative(handling.FlimsyRatio),
+            };
+        }
         return rates;
     }
 
@@ -221,6 +269,18 @@ public sealed class ShopRates
                 SalvageRate = RemnantCredit?.SalvageRate ?? 0.5,
                 MinimumDimension = RemnantCredit?.MinimumDimension ?? 12,
             },
+            Handling = Handling is { } handling
+                ? new HandlingDto
+                {
+                    LoadMinutesPerSheet = handling.LoadMinutesPerSheet,
+                    OnePersonMinutes = handling.OnePersonMinutes,
+                    TwoPeopleMinutes = handling.TwoPeopleMinutes,
+                    CraneMinutes = handling.CraneMinutes,
+                    TwoPeoplePounds = handling.TwoPeoplePounds,
+                    CranePounds = handling.CranePounds,
+                    FlimsyRatio = handling.FlimsyRatio,
+                }
+                : new HandlingDto(),
             Unknown = Unknown,
         };
         return JsonSerializer.Serialize(dto, JsonOptions);
@@ -244,6 +304,7 @@ public sealed class ShopRates
         public double? LaborRate { get; init; }
         public double? SetupMinutes { get; init; }
         public RemnantCreditDto? RemnantCredit { get; init; }
+        public HandlingDto? Handling { get; init; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Unknown { get; init; }
@@ -259,6 +320,17 @@ public sealed class ShopRates
         public string? Name { get; init; }
         public string? Grade { get; init; }
         public double? PricePerPound { get; init; }
+    }
+
+    private sealed record HandlingDto
+    {
+        public double? LoadMinutesPerSheet { get; init; }
+        public double? OnePersonMinutes { get; init; }
+        public double? TwoPeopleMinutes { get; init; }
+        public double? CraneMinutes { get; init; }
+        public double? TwoPeoplePounds { get; init; }
+        public double? CranePounds { get; init; }
+        public double? FlimsyRatio { get; init; }
     }
 
     private sealed record RemnantCreditDto

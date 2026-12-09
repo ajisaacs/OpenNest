@@ -15,6 +15,8 @@ public class ShopRatesEditTests
           "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
           "materialMarkup": 1.25, "laborRate": 40, "setupMinutes": 12,
           "remnantCredit": { "enabled": true, "salvageRate": 0.4, "minimumDimension": 10 },
+          "handling": { "loadMinutesPerSheet": 3, "onePersonMinutes": 0.25, "twoPeopleMinutes": 1.5, "craneMinutes": 5,
+                        "twoPeoplePounds": 50, "cranePounds": 150, "flimsyRatio": 400 },
           "futureField": { "kept": true }
         }
         """, out _);
@@ -50,6 +52,9 @@ public class ShopRatesEditTests
         Assert.Equal(12, rates.SetupMinutes);
         Assert.True(rates.RemnantCredit.Enabled);
         Assert.Equal(10, rates.RemnantCredit.MinimumDimension);
+        var handling = rates.Handling;
+        Assert.Equal((3, 0.25, 1.5, 5.0), (handling.LoadMinutesPerSheet, handling.OnePersonMinutes, handling.TwoPeopleMinutes, handling.CraneMinutes));
+        Assert.Equal((50, 150, 400.0), (handling.TwoPeoplePounds, handling.CranePounds, handling.FlimsyRatio));
         using var json = JsonDocument.Parse(rates.ToJson());
         Assert.True(json.RootElement.GetProperty("futureField").GetProperty("kept").GetBoolean());
     }
@@ -133,5 +138,20 @@ public class ShopRatesEditTests
 
         Assert.False(edit.TryBuild(new ShopRates(), out _, out var errors, Us));
         Assert.Equal(5, errors.Count);
+    }
+
+    [Fact]
+    public void RefusesNegativeHandlingAndACraneWeightNotAboveTwoPeople()
+    {
+        Assert.False(new ShopRatesEdit { LoadMinutesPerSheet = -1, FlimsyRatio = -1 }
+            .TryBuild(new ShopRates(), out _, out var errors, Us));
+        Assert.Equal(new[] { "Handling times must be zero or more.", "Unload limits must be zero (off) or more." }, errors);
+
+        Assert.False(new ShopRatesEdit { TwoPeoplePounds = 150, CranePounds = 100 }
+            .TryBuild(new ShopRates(), out _, out errors, Us));
+        Assert.Equal("The crane weight must be above the two-people weight.", Assert.Single(errors));
+
+        // Either weight limit may be off on its own.
+        Assert.True(new ShopRatesEdit { TwoPeoplePounds = 0, CranePounds = 100 }.TryBuild(new ShopRates(), out _, out _, Us));
     }
 }

@@ -49,6 +49,8 @@ public sealed class McpEstimateSetToolsTests : IDisposable
             new MaterialPrice { Name = "Aluminum", PricePerPound = 2 },
         },
         SetupMinutes = 10,
+        LaborRate = 30,
+        Handling = new HandlingSettings { LoadMinutesPerSheet = 2, OnePersonMinutes = 0.5, TwoPeopleMinutes = 1.5 },
     };
 
     private static Program Rectangle(double width, double height)
@@ -66,7 +68,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
     private static NestSession Session()
     {
         var nest = new Nest("Acme quote") { Thickness = 0.25, Material = new Material("Mild Steel", "A36") };
-        nest.Drawings.Add(new Drawing("1001 A01 PT01", Rectangle(10, 10)));
+        nest.Drawings.Add(new Drawing("1001 A01 PT01", Rectangle(10, 10)) { UnloadOverride = UnloadHandling.TwoPeople });
         var session = new NestSession { Nest = nest };
         session.Drawings.Add(new Drawing("1001 A01 PT02", Rectangle(12, 6)));
         return session;
@@ -135,6 +137,15 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         Assert.Equal(drawings.Sum(d => d.GetProperty("perPiece").GetProperty("cost").GetDouble() * d.GetProperty("placed").GetInt32()),
             total, 2);
         Assert.Equal(groups.Sum(g => g.GetProperty("sheets").GetInt32()), root.GetProperty("totals").GetProperty("sheets").GetInt32());
+        // Handling: every sheet loaded and every part unloaded at the labor rate, the drawing's own class kept.
+        var handling = root.GetProperty("totals").GetProperty("cost").GetProperty("handling").GetDouble();
+        Assert.True(handling > 0);
+        Assert.Equal(groups.Sum(g => g.GetProperty("estimate").GetProperty("totals").GetProperty("cost").GetProperty("handling").GetDouble()),
+            handling, 3);
+        Assert.True(root.GetProperty("totals").GetProperty("handlingSeconds").GetDouble() > 0);
+        var steel = groups[1].GetProperty("estimate").GetProperty("drawings")[0];
+        Assert.Equal("twoPeople", steel.GetProperty("unload").GetProperty("handling").GetString());
+        Assert.True(steel.GetProperty("unload").GetProperty("overridden").GetBoolean());
 
         // Nothing in the session or the settings changed.
         Assert.Empty(session.Nest!.Plates);

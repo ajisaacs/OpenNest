@@ -248,6 +248,7 @@ namespace OpenNest.IO
                         CutFirst = d.CutFirst,
                         AllowCommonLine = d.AllowCommonLine,
                         Formed = d.FormedOverride,
+                        Unload = UnloadHandlingNames.Format(d.UnloadOverride),
                         Constraints = new ConstraintsDto
                         {
                             StepAngle = d.Constraints.StepAngle,

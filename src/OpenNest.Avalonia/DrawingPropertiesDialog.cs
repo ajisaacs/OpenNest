@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -50,6 +51,12 @@ namespace OpenNest.Avalonia
         };
         private readonly CheckBox cutFirst = new() { Name = "CutFirst", Content = "Cut first" };
         private readonly CheckBox allowCommonLine = new() { Name = "AllowCommonLine", Content = "Allow common line" };
+        private readonly ComboBox unload = new()
+        {
+            Name = "Unload",
+            ItemsSource = DrawingProperties.UnloadChoices.Select(choice => choice.Text).ToList(),
+            MinWidth = 180,
+        };
         private readonly TextBlock nested = new() { Name = "Nested", VerticalAlignment = VerticalAlignment.Center };
         private readonly Border colorSwatch = new()
         {
@@ -76,6 +83,7 @@ namespace OpenNest.Avalonia
             name.Text = properties.Name;
             customer.Text = properties.Customer;
             formed.IsChecked = properties.Formed;
+            unload.SelectedIndex = DrawingProperties.UnloadChoiceIndex(properties.Unload);
             quantity.Value = properties.Quantity;
             priority.Value = properties.Priority;
             cutFirst.IsChecked = properties.CutFirst;
@@ -94,6 +102,7 @@ namespace OpenNest.Avalonia
             var drawingGroup = Fields(
                 ("Name", name, null),
                 ("Customer", customer, null),
+                ("Unload", unload, null),
                 (null, formed, "Bent or rolled; marked F on the nest report"));
             var nestingGroup = Fields(
                 ("Quantity", Row(quantity, nested), null),
@@ -194,6 +203,7 @@ namespace OpenNest.Avalonia
             properties.CutFirst = cutFirst.IsChecked == true;
             properties.AllowCommonLine = allowCommonLine.IsChecked == true;
             properties.Formed = formed.IsChecked == true;
+            properties.Unload = DrawingProperties.UnloadChoices[System.Math.Max(unload.SelectedIndex, 0)].Handling;
             return properties;
         }
 

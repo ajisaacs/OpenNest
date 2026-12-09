@@ -283,6 +283,7 @@ namespace OpenNest.Mcp.Tools
                 seconds = estimate.Total is TimeSpan total ? EstimateTools.Seconds(total) : (double?)null,
                 sheets = estimate.Sheets,
                 unplaced = estimate.UnplacedQuantity,
+                handlingSeconds = estimate.HandlingTime is TimeSpan handling ? EstimateTools.Seconds(handling) : (double?)null,
                 cost = new
                 {
                     sheets = EstimateTools.Money(estimate.SheetsCost),
@@ -290,6 +291,7 @@ namespace OpenNest.Mcp.Tools
                     material = EstimateTools.Money(estimate.MaterialCost),
                     machine = EstimateTools.Money(estimate.MachineCost),
                     setup = EstimateTools.Money(estimate.SetupCost),
+                    handling = EstimateTools.Money(estimate.HandlingCost),
                     total = EstimateTools.Money(estimate.TotalCost),
                 },
             },

@@ -134,6 +134,13 @@ namespace OpenNest
         public bool IsFormed => FormedOverride ?? Bends is { Count: > 0 };
 
         /// <summary>
+        /// How this drawing's parts are unloaded, set by hand, or null to let the shop rates'
+        /// weight and length limits decide (see docs/nest-estimates.md). Only the cost estimate
+        /// reads it.
+        /// </summary>
+        public UnloadHandling? UnloadOverride { get; set; }
+
+        /// <summary>
         /// Records an answer to "formed after cutting?": an answer the bend lines already give
         /// clears <see cref="FormedOverride"/>, so later bend line edits keep deciding.
         /// </summary>

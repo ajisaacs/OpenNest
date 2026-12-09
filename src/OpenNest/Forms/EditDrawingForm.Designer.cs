@@ -65,6 +65,8 @@ namespace OpenNest.Forms
             priorityHint = new Label();
             formedBox = new CheckBox();
             formedHint = new Label();
+            unloadLabel = new Label();
+            unloadBox = new ComboBox();
             cutFirstBox = new CheckBox();
             cutFirstHint = new Label();
             allowCommonLineBox = new CheckBox();
@@ -301,11 +303,14 @@ namespace OpenNest.Forms
             drawingFields.Controls.Add(nameBox, 1, 0);
             drawingFields.Controls.Add(label3, 0, 1);
             drawingFields.Controls.Add(customerBox, 1, 1);
-            drawingFields.Controls.Add(formedBox, 1, 2);
-            drawingFields.Controls.Add(formedHint, 1, 3);
+            drawingFields.Controls.Add(unloadLabel, 0, 2);
+            drawingFields.Controls.Add(unloadBox, 1, 2);
+            drawingFields.Controls.Add(formedBox, 1, 3);
+            drawingFields.Controls.Add(formedHint, 1, 4);
             drawingFields.Dock = DockStyle.Fill;
             drawingFields.Name = "drawingFields";
-            drawingFields.RowCount = 4;
+            drawingFields.RowCount = 5;
+            drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -345,7 +350,7 @@ namespace OpenNest.Forms
             formedBox.AutoSize = true;
             formedBox.Margin = new Padding(3, 6, 3, 0);
             formedBox.Name = "formedBox";
-            formedBox.TabIndex = 2;
+            formedBox.TabIndex = 3;
             formedBox.Text = "F&ormed after cutting";
             formedBox.UseVisualStyleBackColor = true;
             //
@@ -356,6 +361,21 @@ namespace OpenNest.Forms
             formedHint.Margin = new Padding(20, 0, 3, 4);
             formedHint.Name = "formedHint";
             formedHint.Text = "Bent or rolled; marked F on the nest report";
+            //
+            // unloadLabel
+            //
+            unloadLabel.Anchor = AnchorStyles.Left;
+            unloadLabel.AutoSize = true;
+            unloadLabel.Name = "unloadLabel";
+            unloadLabel.Text = "Un&load";
+            //
+            // unloadBox
+            //
+            unloadBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            unloadBox.Margin = new Padding(3, 4, 3, 4);
+            unloadBox.Name = "unloadBox";
+            unloadBox.Size = new Size(200, 23);
+            unloadBox.TabIndex = 2;
             //
             // nestingGroup
             //
@@ -535,7 +555,7 @@ namespace OpenNest.Forms
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             CancelButton = cancelButton;
-            ClientSize = new Size(640, 520);
+            ClientSize = new Size(640, 540);
             Controls.Add(layout);
             Controls.Add(bottomPanel1);
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
@@ -606,6 +626,8 @@ namespace OpenNest.Forms
         private Label priorityHint;
         private CheckBox formedBox;
         private Label formedHint;
+        private Label unloadLabel;
+        private ComboBox unloadBox;
         private CheckBox cutFirstBox;
         private Label cutFirstHint;
         private CheckBox allowCommonLineBox;

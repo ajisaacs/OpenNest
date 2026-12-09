@@ -27,8 +27,29 @@ public sealed record ShopRatesEdit
 
     public double MaterialMarkup { get; init; } = 1;
 
-    /// <summary>Money per labor hour; stored but not used by estimates yet.</summary>
+    /// <summary>Money per labor hour, charged for sheet loading and part unloading.</summary>
     public double LaborRate { get; init; }
+
+    /// <summary>Minutes to load one sheet.</summary>
+    public double LoadMinutesPerSheet { get; init; }
+
+    /// <summary>Minutes to unload a part one person lifts off.</summary>
+    public double OnePersonMinutes { get; init; }
+
+    /// <summary>Minutes to unload a part that takes two people.</summary>
+    public double TwoPeopleMinutes { get; init; }
+
+    /// <summary>Minutes to unload a part with a crane.</summary>
+    public double CraneMinutes { get; init; }
+
+    /// <summary>Pounds above which a part takes two people; zero is off.</summary>
+    public double TwoPeoplePounds { get; init; }
+
+    /// <summary>Pounds above which a part takes a crane; zero is off.</summary>
+    public double CranePounds { get; init; }
+
+    /// <summary>Long side over thickness above which a part takes two people; zero is off.</summary>
+    public double FlimsyRatio { get; init; }
 
     public double SetupMinutes { get; init; }
 
@@ -66,6 +87,7 @@ public sealed record ShopRatesEdit
         }
 
         var credit = rates.RemnantCredit ?? new RemnantCreditSettings();
+        var handling = rates.Handling ?? new HandlingSettings();
         return new ShopRatesEdit
         {
             Machines = rows,
@@ -79,6 +101,13 @@ public sealed record ShopRatesEdit
             RemnantCreditEnabled = credit.Enabled,
             SalvageRate = credit.SalvageRate,
             MinimumDimension = credit.MinimumDimension,
+            LoadMinutesPerSheet = handling.LoadMinutesPerSheet,
+            OnePersonMinutes = handling.OnePersonMinutes,
+            TwoPeopleMinutes = handling.TwoPeopleMinutes,
+            CraneMinutes = handling.CraneMinutes,
+            TwoPeoplePounds = handling.TwoPeoplePounds,
+            CranePounds = handling.CranePounds,
+            FlimsyRatio = handling.FlimsyRatio,
         };
     }
 
@@ -155,6 +184,12 @@ public sealed record ShopRatesEdit
             problems.Add("The remnant salvage rate must be from 0 to 1.");
         if (!double.IsFinite(MinimumDimension) || MinimumDimension < 0)
             problems.Add("The remnant minimum dimension must be zero or more.");
+        if (new[] { LoadMinutesPerSheet, OnePersonMinutes, TwoPeopleMinutes, CraneMinutes }.Any(m => !double.IsFinite(m) || m < 0))
+            problems.Add("Handling times must be zero or more.");
+        if (new[] { TwoPeoplePounds, CranePounds, FlimsyRatio }.Any(m => !double.IsFinite(m) || m < 0))
+            problems.Add("Unload limits must be zero (off) or more.");
+        else if (TwoPeoplePounds > 0 && CranePounds > 0 && CranePounds <= TwoPeoplePounds)
+            problems.Add("The crane weight must be above the two-people weight.");
 
         rates.MaterialMarkup = MaterialMarkup;
         rates.LaborRate = LaborRate;
@@ -164,6 +199,16 @@ public sealed record ShopRatesEdit
             Enabled = RemnantCreditEnabled,
             SalvageRate = SalvageRate,
             MinimumDimension = MinimumDimension,
+        };
+        rates.Handling = new HandlingSettings
+        {
+            LoadMinutesPerSheet = LoadMinutesPerSheet,
+            OnePersonMinutes = OnePersonMinutes,
+            TwoPeopleMinutes = TwoPeopleMinutes,
+            CraneMinutes = CraneMinutes,
+            TwoPeoplePounds = TwoPeoplePounds,
+            CranePounds = CranePounds,
+            FlimsyRatio = FlimsyRatio,
         };
 
         errors = problems;

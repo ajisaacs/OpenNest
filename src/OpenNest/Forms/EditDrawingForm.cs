@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Desktop;
 
@@ -52,6 +53,12 @@ namespace OpenNest.Forms
         {
             get { return formedBox.Checked; }
             set { formedBox.Checked = value; }
+        }
+
+        private UnloadHandling? Unload
+        {
+            get { return DrawingProperties.UnloadChoices[System.Math.Max(unloadBox.SelectedIndex, 0)].Handling; }
+            set { unloadBox.SelectedIndex = DrawingProperties.UnloadChoiceIndex(value); }
         }
 
         private bool AllowCommonLine
@@ -125,6 +132,9 @@ namespace OpenNest.Forms
             CutFirst = properties.CutFirst;
             AllowCommonLine = properties.AllowCommonLine;
             Formed = properties.Formed;
+            if (unloadBox.Items.Count == 0)
+                unloadBox.Items.AddRange(DrawingProperties.UnloadChoices.Select(choice => (object)choice.Text).ToArray());
+            Unload = properties.Unload;
             Text = properties.Title;
             LoadDetails();
             UpdateNestedLabel();
@@ -140,6 +150,7 @@ namespace OpenNest.Forms
             properties.CutFirst = CutFirst;
             properties.AllowCommonLine = AllowCommonLine;
             properties.Formed = Formed;
+            properties.Unload = Unload;
             // The dialog's color is the one shown; a pending Automatic holds while it is unchanged.
             properties.Color = colorDialog1.Color;
             properties.ApplyTo(drawing);

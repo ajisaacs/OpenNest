@@ -14,11 +14,12 @@ public sealed record CostEstimateTotal(string Label, string Value);
 
 /// <summary>
 /// One row of the Cost Estimate dialog's drawings grid, as shown; <see cref="TimeNote"/> splits the
-/// time per piece by kind.
+/// time per piece by kind, <see cref="UnloadNote"/> says why the parts unload that way and
+/// <see cref="HandlingNote"/> splits handling into loading and unloading.
 /// </summary>
 public sealed record CostEstimateDrawingRow(
-    string Drawing, string Quantity, string TimePerPiece, string Material, string Machine, string Setup, string Total,
-    string PerPiece, string TimeNote = "");
+    string Drawing, string Quantity, string TimePerPiece, string Unload, string Material, string Machine, string Setup,
+    string Handling, string Total, string PerPiece, string TimeNote = "", string UnloadNote = "", string HandlingNote = "");
 
 /// <summary>One row of the Cost Estimate dialog's plates grid, as shown; <see cref="PlanNote"/> explains the plan.</summary>
 public sealed record CostEstimatePlateRow(
@@ -57,8 +58,8 @@ public sealed class CostEstimateReport
     public NestEstimate Estimate { get; }
 
     /// <summary>
-    /// Machine time, sheets, sheets cost, remnant credit (only while the shop's remnant credit is
-    /// on), material, machine, setup and total.
+    /// Machine time, handling time, sheets, sheets cost, remnant credit (only while the shop's
+    /// remnant credit is on), material, machine, setup, handling and total.
     /// </summary>
     public IReadOnlyList<CostEstimateTotal> Totals { get; }
 
@@ -107,8 +108,13 @@ public sealed class CostEstimateReport
             var hourly = rates.HourlyRate is { } rate
                 ? $"{MoneyText.Format(rate, provider)}/h"
                 : "no hourly rate";
+            var labor = rates.LaborRate is { } laborRate
+                ? $"labor {MoneyText.Format(laborRate, provider)}/h"
+                : "no labor rate";
             var text = $"Rates: {hourly}, material markup {rates.MaterialMarkup.ToString("0.###", provider)}, "
-                + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min";
+                + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min, {labor}, "
+                + $"load {Minutes(rates.LoadMinutes)} min, unload {Minutes(rates.OnePersonUnloadMinutes)}/"
+                + $"{Minutes(rates.TwoPeopleUnloadMinutes)}/{Minutes(rates.CraneUnloadMinutes)} min";
             return rates.SalvageRate > 0
                 ? text + $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
                 : text + ", no remnant credit";
@@ -121,6 +127,7 @@ public sealed class CostEstimateReport
         var totals = new List<CostEstimateTotal>
         {
             new("Machine time", CutTimeReport.FormatTime(estimate.Total)),
+            new("Handling time", CutTimeReport.FormatTime(estimate.HandlingTime)),
             new("Sheets", estimate.Sheets.ToString(provider)),
             new("Sheets cost", Money(estimate.SheetsCost)),
         };
@@ -129,6 +136,7 @@ public sealed class CostEstimateReport
         totals.Add(new("Material", Money(estimate.MaterialCost)));
         totals.Add(new("Machine", Money(estimate.MachineCost)));
         totals.Add(new("Setup", Money(estimate.SetupCost)));
+        totals.Add(new("Handling", Money(estimate.HandlingCost)));
         totals.Add(new("Total", Money(estimate.TotalCost)));
         return totals;
     }
@@ -142,13 +150,43 @@ public sealed class CostEstimateReport
             drawing.Drawing?.Name ?? "",
             quantity,
             drawing.NestedQuantity > 0 ? CutTimeReport.FormatTime(drawing.TotalPerPiece) : MoneyText.Unknown,
+            UnloadText(drawing.Unload),
             Money(drawing.MaterialCost),
             Money(drawing.MachineCost),
             Money(drawing.SetupCost),
+            Money(drawing.HandlingCost),
             Money(drawing.TotalCost),
             Money(drawing.TotalCostPerPiece),
-            TimeNote(drawing));
+            TimeNote(drawing),
+            UnloadNote(drawing.Unload),
+            drawing.NestedQuantity > 0
+                ? $"Sheet loading (its share) {Money(drawing.LoadCost)}{Environment.NewLine}Unloading {Money(drawing.UnloadCost)}"
+                : "");
     }
+
+    /// <summary>How a drawing's parts unload, in a few words; "(set)" marks the drawing's own choice.</summary>
+    public static string UnloadText(PartUnload unload) =>
+        unload == null ? MoneyText.Unknown
+        : UnloadHandlingNames.Text(unload.Handling) + (unload.Overridden ? " (set)" : "");
+
+    // Why the parts unload that way, for the unload cell's tooltip.
+    private string UnloadNote(PartUnload unload)
+    {
+        if (unload == null)
+            return "";
+        var lines = new List<string>
+        {
+            unload.Overridden
+                ? "Set on the drawing (Drawing Properties)."
+                : "From the shop rates' weight and length limits.",
+            unload.Pounds is { } pounds ? $"Weight {pounds.ToString("0.#", provider)} lb" : "Weight unknown",
+        };
+        if (unload.LengthRatio is { } ratio)
+            lines.Add($"Long side / thickness {ratio.ToString("0", provider)}");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private string Minutes(double minutes) => minutes.ToString("0.##", provider);
 
     // One piece's time by kind, for the time-per-piece cell's tooltip.
     private static string TimeNote(DrawingEstimate drawing)
@@ -229,7 +267,8 @@ public sealed class CostEstimateReport
         text.AppendLine();
         Line(DrawingHeaders);
         foreach (var row in Drawings)
-            Line(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine, row.Setup, row.Total, row.PerPiece);
+            Line(row.Drawing, row.Quantity, row.TimePerPiece, row.Unload, row.Material, row.Machine, row.Setup, row.Handling,
+                row.Total, row.PerPiece);
         text.AppendLine();
         Line(PlateHeaders);
         foreach (var row in Plates)
@@ -250,7 +289,7 @@ public sealed class CostEstimateReport
 
     /// <summary>The drawings grid's column headers.</summary>
     public static string[] DrawingHeaders { get; } =
-        { "Drawing", "Quantity", "Time per piece", "Material", "Machine", "Setup", "Total", "Per piece" };
+        { "Drawing", "Quantity", "Time per piece", "Unload", "Material", "Machine", "Setup", "Handling", "Total", "Per piece" };
 
     /// <summary>The plates grid's column headers.</summary>
     public static string[] PlateHeaders { get; } =

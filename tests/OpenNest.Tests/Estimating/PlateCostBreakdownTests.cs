@@ -169,6 +169,59 @@ public class PlateCostBreakdownTests
         Assert.Null(SheetCost.SheetPounds(48 * 96, 0.25, Units.Inches, 0));
     }
 
+    private static readonly CostRates Handling = new()
+    {
+        HourlyRate = 60,
+        LaborRate = 30,
+        LoadMinutes = 4,
+        OnePersonUnloadMinutes = 0.5,
+        TwoPeopleUnloadMinutes = 2,
+        CraneUnloadMinutes = 6,
+    };
+
+    [Fact]
+    public void Handling_LoadsEverySheetAndUnloadsEveryPartAtTheLaborRate()
+    {
+        var plate = Plate(quantity: 3);
+        var large = plate.Parts[0];
+        var cost = PlateCostBreakdown.From(PlateMaterialShare.From(plate),
+            PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate),
+            new SheetCost(200, SheetCostBasis.PlateCost), Handling, chargeFullSheet: false, remnantArea: 0,
+            unloadOf: part => ReferenceEquals(part, large) ? UnloadHandling.Crane : UnloadHandling.OnePerson);
+
+        // Three sheets loaded at 4 min; the crane part 6 min and the small one 0.5 min, three times each.
+        Assert.Equal(12, cost.LoadMinutes, 9);
+        Assert.Equal(3 * 6 + 3 * 0.5, cost.UnloadMinutes, 9);
+        Assert.Equal(12 / 60.0 * 30, cost.LoadCost!.Value, 9);
+        Assert.Equal(19.5 / 60 * 30, cost.UnloadCost!.Value, 9);
+        Assert.Equal(cost.LoadCost.Value + cost.UnloadCost.Value, cost.HandlingCost!.Value, 9);
+        Assert.Equal(UnloadHandling.Crane, cost.Parts[0].UnloadHandling);
+        Assert.Equal(UnloadHandling.OnePerson, cost.Parts[1].UnloadHandling);
+        // Loading follows the area shares (0.9 and 0.1); unloading is each part's own.
+        Assert.Equal(cost.LoadCost.Value * 0.9, cost.Parts[0].Load!.Value, 9);
+        Assert.Equal(18 / 60.0 * 30, cost.Parts[0].Unload!.Value, 9);
+        Assert.Equal(cost.HandlingCost.Value, cost.Parts.Sum(p => p.Handling!.Value), 9);
+        Assert.Equal(cost.TotalCost!.Value, cost.Parts.Sum(p => p.Total!.Value), 9);
+        Assert.Equal(cost.MaterialCost!.Value + cost.MachineCost!.Value + cost.SetupCost!.Value + cost.HandlingCost.Value,
+            cost.TotalCost.Value, 9);
+    }
+
+    [Fact]
+    public void Handling_WithoutALaborRate_IsUnknownOnlyWhenThereAreMinutes()
+    {
+        var noLabor = Cost(Plate(quantity: 1), Handling with { LaborRate = null });
+        var noMinutes = Cost(Plate(quantity: 1), new CostRates { HourlyRate = 60 });
+
+        Assert.Null(noLabor.LoadCost);
+        Assert.Null(noLabor.UnloadCost);
+        Assert.Null(noLabor.TotalCost);
+        Assert.All(noLabor.Parts, part => Assert.Null(part.Handling));
+        Assert.NotNull(noLabor.MaterialCost);
+        Assert.Equal(0, noMinutes.HandlingCost);
+        Assert.NotNull(noMinutes.TotalCost);
+        Assert.All(noMinutes.Parts, part => Assert.Equal(UnloadHandling.OnePerson, part.UnloadHandling));
+    }
+
     [Fact]
     public void InvalidRates_AreRefused()
     {
@@ -176,5 +229,8 @@ public class PlateCostBreakdownTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { SalvageRate = 1.5 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { HourlyRate = -5 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates(), remnantArea: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { LaborRate = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { LoadMinutes = double.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { CraneUnloadMinutes = -2 }));
     }
 }

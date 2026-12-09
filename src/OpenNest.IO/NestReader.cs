@@ -304,6 +304,7 @@ namespace OpenNest.IO
                 drawing.CutFirst = d.CutFirst;
                 drawing.AllowCommonLine = d.AllowCommonLine;
                 drawing.FormedOverride = d.Formed;
+                drawing.UnloadOverride = UnloadHandlingNames.Parse(d.Unload);
                 drawing.Constraints.StepAngle = d.Constraints.StepAngle;
                 drawing.Constraints.StartAngle = d.Constraints.StartAngle;
                 drawing.Constraints.EndAngle = d.Constraints.EndAngle;

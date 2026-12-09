@@ -51,7 +51,10 @@ namespace OpenNest.Mcp.Tools
                 + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
                 + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
                 + "less any remnant credit, times the markup; machine = its time x the machine's hourly rate; "
-                + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area. A missing rate or sheet cost "
+                + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
+                + "handling = sheet loading (minutes per sheet, every copy, spread by area) plus part unloading (minutes per part "
+                + "by its unload class: onePerson, twoPeople or crane, from the drawing's own choice or the shop rates' weight "
+                + "and long-side/thickness limits) at the labor rate. A missing rate or sheet cost "
                 + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
                 + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "
@@ -210,6 +213,20 @@ namespace OpenNest.Mcp.Tools
                     materialMarkup = estimate.Rates.MaterialMarkup,
                     setupMinutes = estimate.Rates.SetupMinutes,
                     remnantSalvageRate = estimate.Rates.SalvageRate,
+                    laborRate = estimate.Rates.LaborRate,
+                    loadMinutesPerSheet = estimate.Rates.LoadMinutes,
+                    unloadMinutes = new
+                    {
+                        onePerson = estimate.Rates.OnePersonUnloadMinutes,
+                        twoPeople = estimate.Rates.TwoPeopleUnloadMinutes,
+                        crane = estimate.Rates.CraneUnloadMinutes,
+                    },
+                    unloadLimits = new
+                    {
+                        twoPeoplePounds = estimate.UnloadLimits.TwoPeoplePounds,
+                        cranePounds = estimate.UnloadLimits.CranePounds,
+                        flimsyRatio = estimate.UnloadLimits.FlimsyRatio,
+                    },
                 },
                 totals = new
                 {
@@ -224,6 +241,11 @@ namespace OpenNest.Mcp.Tools
                     breakdown = Breakdown(estimate.Breakdown),
                     sheets = estimate.Sheets,
                     unplaced = estimate.UnplacedQuantity,
+                    handling = new
+                    {
+                        loadMinutes = Round(estimate.LoadMinutes),
+                        unloadMinutes = Round(estimate.UnloadMinutes),
+                    },
                     cost = new
                     {
                         sheets = Money(estimate.SheetsCost),
@@ -231,6 +253,9 @@ namespace OpenNest.Mcp.Tools
                         material = Money(estimate.MaterialCost),
                         machine = Money(estimate.MachineCost),
                         setup = Money(estimate.SetupCost),
+                        load = Money(estimate.LoadCost),
+                        unload = Money(estimate.UnloadCost),
+                        handling = Money(estimate.HandlingCost),
                         total = Money(estimate.TotalCost),
                     },
                 },
@@ -241,6 +266,13 @@ namespace OpenNest.Mcp.Tools
                     nested = d.NestedQuantity,
                     unplaced = d.UnplacedQuantity,
                     sheetEquivalents = Round(d.SheetEquivalents),
+                    unload = d.Unload == null ? null : new
+                    {
+                        handling = UnloadHandlingNames.Format(d.Unload.Handling),
+                        overridden = d.Unload.Overridden,
+                        pounds = d.Unload.Pounds is { } pounds ? Round(pounds) : (double?)null,
+                        lengthRatio = d.Unload.LengthRatio is { } ratio ? Round(ratio) : (double?)null,
+                    },
                     total = Times(d.Total, d.Cut, d.Pierce, d.Etch, d.Travel, d.CutOffShare, d.ClampShare),
                     pierceCount = d.PierceCount,
                     perPiece = new
@@ -260,12 +292,16 @@ namespace OpenNest.Mcp.Tools
                         material = Money(d.MaterialCost),
                         machine = Money(d.MachineCost),
                         setup = Money(d.SetupCost),
+                        load = Money(d.LoadCost),
+                        unload = Money(d.UnloadCost),
+                        handling = Money(d.HandlingCost),
                         total = Money(d.TotalCost),
                         perPiece = new
                         {
                             material = Money(d.MaterialCostPerPiece),
                             machine = Money(d.MachineCostPerPiece),
                             setup = Money(d.SetupCostPerPiece),
+                            handling = Money(d.HandlingCostPerPiece),
                             total = Money(d.TotalCostPerPiece),
                         },
                     },
@@ -353,6 +389,11 @@ namespace OpenNest.Mcp.Tools
             material = Money(cost.MaterialCost),
             machine = Money(cost.MachineCost),
             setup = Money(cost.SetupCost),
+            loadMinutes = Round(cost.LoadMinutes),
+            unloadMinutes = Round(cost.UnloadMinutes),
+            load = Money(cost.LoadCost),
+            unload = Money(cost.UnloadCost),
+            handling = Money(cost.HandlingCost),
             total = Money(cost.TotalCost),
         };
 

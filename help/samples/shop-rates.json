@@ -12,5 +12,14 @@
   "materialMarkup": 1.25,
   "laborRate": 40,
   "setupMinutes": 12,
-  "remnantCredit": { "enabled": true, "salvageRate": 0.5, "minimumDimension": 12 }
+  "remnantCredit": { "enabled": true, "salvageRate": 0.5, "minimumDimension": 12 },
+  "handling": {
+    "loadMinutesPerSheet": 3,
+    "onePersonMinutes": 0.25,
+    "twoPeopleMinutes": 1.5,
+    "craneMinutes": 5,
+    "twoPeoplePounds": 50,
+    "cranePounds": 150,
+    "flimsyRatio": 400
+  }
 }

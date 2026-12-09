@@ -48,11 +48,13 @@ public class CostEstimateFormTests
         Assert.True(Control<LinkLabel>(form, "warningsLink").Visible); // no shop rates is a warning
         var drawing = Control<DataGridView>(form, "drawingsGrid").Rows[0];
         Assert.Equal("square", drawing.Cells[0].Value);
-        Assert.Equal(MoneyText.Unknown, drawing.Cells[7].Value);
+        Assert.Equal(MoneyText.Unknown, drawing.Cells[9].Value);
         var plates = Control<DataGridView>(form, "platesGrid");
         Assert.Equal(3, plates.Rows.Count); // the occupied plates
         Assert.All(plates.Rows.Cast<DataGridViewRow>(), row => Assert.Equal(MoneyText.Unknown, row.Cells[7].Value));
-        Assert.DoesNotContain("$0.00", form.Report!.ToTabSeparated());
+        // Only handling reads zero: no handling minutes are set, so there is nothing to charge.
+        Assert.Equal("$0.00", Control<Label>(form, CostEstimateForm.TotalValueName("Handling")).Text);
+        Assert.Equal(2, form.Report!.ToTabSeparated().Split("$0.00").Length - 1); // the handling total and the drawing's
         Assert.True(Control<Button>(form, "copyButton").Enabled);
     });
 

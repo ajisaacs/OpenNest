@@ -58,7 +58,7 @@ public sealed class SetEstimateDrawing
     /// <summary>Machine time per placed piece, its share of cut-offs and clamps included.</summary>
     public TimeSpan TimePerPiece => Estimate?.TotalPerPiece ?? TimeSpan.Zero;
 
-    /// <summary>Material, machine and setup money per placed piece; null where a rate or sheet cost is missing, or nothing was placed.</summary>
+    /// <summary>Material, machine, setup and handling money per placed piece; null where a rate or sheet cost is missing, or nothing was placed.</summary>
     public double? CostPerPiece => Estimate?.TotalCostPerPiece;
 
     /// <summary>The share of a sheet each placed piece takes.</summary>
@@ -208,7 +208,13 @@ public sealed class SetEstimate
 
     public double? SetupCost => SumMoney(e => e.SetupCost);
 
-    /// <summary>Material, machine and setup money; null when any group's is unknown or a group was not nested (refused, failed or no layout kept).</summary>
+    /// <summary>Sheet loading and part unloading at the labor rate.</summary>
+    public double? HandlingCost => SumMoney(e => e.HandlingCost);
+
+    /// <summary>Every group's operator handling time; null when any group was not nested.</summary>
+    public TimeSpan? HandlingTime => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => g.Estimate == null ? null : total + g.Estimate.HandlingTime);
+
+    /// <summary>Material, machine, setup and handling money; null when any group's is unknown or a group was not nested (refused, failed or no layout kept).</summary>
     public double? TotalCost => SumMoney(e => e.TotalCost);
 
     // Null when any group's value is, or a group was not nested: a partial sum would read as a complete price.

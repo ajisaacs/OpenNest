@@ -490,6 +490,13 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public bool? Formed { get; init; }
 
+            /// <summary>
+            /// <c>Drawing.UnloadOverride</c>: <c>"onePerson"</c>, <c>"twoPeople"</c> or <c>"crane"</c>,
+            /// set by hand. Omitted when the shop rates' limits decide; an unknown value reads as omitted.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string Unload { get; init; }
+
             public ConstraintsDto Constraints { get; init; } = new();
             public MaterialDto Material { get; init; } = new();
             public SourceDto Source { get; init; } = new();

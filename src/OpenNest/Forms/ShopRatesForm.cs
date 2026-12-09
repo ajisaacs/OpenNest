@@ -11,8 +11,8 @@ namespace OpenNest.Forms
 {
     /// <summary>
     /// Edits the shop rates cost estimates turn into money (Tools &gt; Shop Rates): per-machine
-    /// hourly rate, material prices per pound, markup, setup, labor rate and the
-    /// remnant credit. Saves where the rates are read (the nest server once it holds them) and
+    /// hourly rate, material prices per pound, markup, setup, labor rate, handling (sheet
+    /// loading and part unloading) and the remnant credit. Saves where the rates are read (the nest server once it holds them) and
     /// keeps fields it does not know. See docs/nest-estimates.md.
     /// </summary>
     public partial class ShopRatesForm : Form
@@ -41,7 +41,7 @@ namespace OpenNest.Forms
             IsReadOnly = source.ReadOnly;
             saveButton.Enabled = !source.ReadOnly;
             // Nothing typed here could be saved, so show the values without inviting edits.
-            foreach (var group in new Control[] { otherGroup, remnantGroup })
+            foreach (var group in new Control[] { otherGroup, remnantGroup, handlingGroup })
                 group.Enabled = !source.ReadOnly;
             foreach (var grid in new[] { machinesGrid, materialsGrid })
             {
@@ -104,6 +104,13 @@ namespace OpenNest.Forms
                 RemnantCreditEnabled = remnantEnabledBox.Checked,
                 SalvageRate = (double)salvageBox.Value,
                 MinimumDimension = (double)minimumBox.Value,
+                LoadMinutesPerSheet = (double)loadBox.Value,
+                OnePersonMinutes = (double)onePersonBox.Value,
+                TwoPeopleMinutes = (double)twoPeopleBox.Value,
+                CraneMinutes = (double)craneBox.Value,
+                TwoPeoplePounds = (double)twoPeoplePoundsBox.Value,
+                CranePounds = (double)cranePoundsBox.Value,
+                FlimsyRatio = (double)flimsyBox.Value,
             };
         }
 
@@ -128,6 +135,13 @@ namespace OpenNest.Forms
             remnantEnabledBox.Checked = values.RemnantCreditEnabled;
             salvageBox.Value = Clamp(salvageBox, values.SalvageRate);
             minimumBox.Value = Clamp(minimumBox, values.MinimumDimension);
+            loadBox.Value = Clamp(loadBox, values.LoadMinutesPerSheet);
+            onePersonBox.Value = Clamp(onePersonBox, values.OnePersonMinutes);
+            twoPeopleBox.Value = Clamp(twoPeopleBox, values.TwoPeopleMinutes);
+            craneBox.Value = Clamp(craneBox, values.CraneMinutes);
+            twoPeoplePoundsBox.Value = Clamp(twoPeoplePoundsBox, values.TwoPeoplePounds);
+            cranePoundsBox.Value = Clamp(cranePoundsBox, values.CranePounds);
+            flimsyBox.Value = Clamp(flimsyBox, values.FlimsyRatio);
         }
 
         private static decimal Clamp(NumericUpDown box, double value) =>

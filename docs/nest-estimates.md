@@ -79,7 +79,9 @@ ones; tests and docs use made-up rates.
   "materialMarkup": 1.25,
   "laborRate": 40,
   "setupMinutes": 12,
-  "remnantCredit": { "enabled": false, "salvageRate": 0.5, "minimumDimension": 12 }
+  "remnantCredit": { "enabled": false, "salvageRate": 0.5, "minimumDimension": 12 },
+  "handling": { "loadMinutesPerSheet": 3, "onePersonMinutes": 0.25, "twoPeopleMinutes": 1.5, "craneMinutes": 5,
+                "twoPeoplePounds": 50, "cranePounds": 150, "flimsyRatio": 400 }
 }
 ```
 
@@ -88,8 +90,13 @@ ones; tests and docs use made-up rates.
   efficiency factor (an `efficiency` saved by older versions is ignored and dropped on save).
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
-- `materialMarkup` (default 1) multiplies material money. `laborRate` is stored for sheet
-  handling and not used yet. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
+- `materialMarkup` (default 1) multiplies material money. `laborRate` (zero is none) pays for
+  `handling`. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
+- `handling` (every field zero by default): minutes to load one sheet and to unload one part
+  by each class, and the limits that pick the class: `twoPeoplePounds` and `cranePounds` (part
+  weight) and `flimsyRatio` (long side ÷ thickness); zero turns a limit off. The Shop Rates
+  dialog refuses a crane weight not above a set two-people weight. Older versions keep the
+  whole `handling` object as an unknown field.
 - `remnantCredit` (off by default): `salvageRate` (0 to 1) and `minimumDimension` (inches,
   converted for millimeter nests).
 - Reading never throws: a missing or unreadable document is no rates; an invalid field is dropped
@@ -135,12 +142,28 @@ thickness (Machine Configuration):
 There is no inventory of stocked grades or sizes beyond that list, so a machine without Plate
 Sizes leaves automatic off.
 
+### Unload class (`OpenNest.Estimating.PartUnload`)
+
+Each part comes off the sheet as `UnloadHandling.OnePerson`, `TwoPeople` or `Crane`.
+`PartUnload.Classify(pounds, longSide, thickness, limits, override)` takes the drawing's
+`Drawing.UnloadOverride` when set (`Overridden`); otherwise a crane above `CranePounds`, two
+people above `TwoPeoplePounds` or when `longSide / thickness` is above `FlimsyRatio` (long and
+flimsy, however light), else one person. A limit of zero is off; a weight equal to a limit is
+not above it; an unknown weight meets no weight limit. The estimator (`NestEstimator.UnloadFor`)
+weighs a part as `SheetCost.SheetPounds(Drawing.Area, nest thickness, units, density)` with the
+density a sheet is weighed with, and takes the long side from the bounding box of the program's
+material as drawn (marks left out, so an etched label beside the part does not lengthen it), so
+the ratio is in the nest's units on both sides. Every part of a drawing unloads the same way;
+a plate of the planning copy is judged by its original drawing. When weight limits are set and
+a placed drawing's weight is unknown (no density or thickness), a warning names it.
+
 ### Plate money (`OpenNest.Estimating.PlateCostBreakdown`)
 
-`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea, setupShare)` takes the
+`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea, setupShare, unloadOf)` takes the
 plate's `PlateMaterialShare`, its `PlateTimeBreakdown` (null when untimed), the `SheetCost`, plain
-`CostRates` (`HourlyRate`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`) and the
-drop's area and the plate's share of the setup:
+`CostRates` (`HourlyRate`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`, `LaborRate`,
+`LoadMinutes` and the three unload minutes), the drop's area, the plate's share of the setup
+and each part's unload class (null: one person):
 
 - **Remnant credit** per sheet = sheet cost × salvage rate × drop area ÷ sheet area (the formula
   of Engine's `NestJobCost.NetSheetCost`), only when the salvage rate is above zero and the sheet
@@ -160,6 +183,12 @@ drop's area and the plate's share of the setup:
   many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
   of it, weighed against every plate in the nest, so estimating some plates charges only their
   share; a plate without parts carries none.
+- **Handling** = loading plus unloading at the labor rate. Loading is `LoadMinutes` × quantity
+  (every sheet cut), each part its area share. Unloading is each part's class minutes ×
+  quantity. The operator loads and unloads while the other pallet cuts, so this is labor, not
+  machine time. Minutes of zero cost zero with or without a labor rate, so a shop that sets no
+  handling keeps its totals; minutes without a labor rate give null money (and the estimator a
+  warning). `LoadMinutes`/`UnloadMinutes` report the time over every copy.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
   A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every
   total that includes it null.
@@ -207,9 +236,13 @@ It runs on the caller's thread and never changes the nest.
   `options.Materials`), `ChargesFullSheet` its choice, and each `PlateEstimate.Cost` is its
   `PlateCostBreakdown`. `DrawingEstimate` adds `MaterialCost`, `MachineCost`, `SetupCost`,
   `TotalCost` and their per-piece values (null for a drawing no estimated plate holds);
-  `NestEstimate` adds `Rates`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
-  `SetupCost` and `TotalCost`. Warnings name a machine without an hourly rate, plates without a
-  sheet cost and unreadable stored rates.
+  `NestEstimate` adds `Rates`, `UnloadLimits`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
+  `SetupCost`, `LoadMinutes`, `UnloadMinutes`, `HandlingTime`, `LoadCost`, `UnloadCost`,
+  `HandlingCost` and `TotalCost` (material, machine, setup and handling). `DrawingEstimate`
+  also carries its `Unload` (`PartUnload`), `LoadCost`, `UnloadCost`, `HandlingCost` and
+  `HandlingCostPerPiece`. Warnings name a machine without an hourly rate, plates without a
+  sheet cost, handling minutes without a labor rate, drawings whose weight is unknown while
+  weight limits are set, and unreadable stored rates.
 - **Totals** sum the timed plates over their quantities. `Breakdown` sums each timed plate's
   `Analysis.Total`: the same `CutTimeTotals` Calculate Cut Time shows, so its total and every
   kind match the timing window for the same nest and parameters. The drawings' totals sum to them
@@ -226,15 +259,17 @@ It runs on the caller's thread and never changes the nest.
   this PC's saved cut-time values (`SavedCutParameters.Load`), the nest's machine, the catalogs'
   materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
   missing or unreadable rates). What it shows comes from the toolkit-neutral
-  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (remnant credit only while the
-  credit is on), drawing rows (each time per piece split by kind in its tooltip) and plate rows,
+  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling time and money; remnant credit only while the
+  credit is on), drawing rows (each time per piece split by kind in its tooltip, the unload
+  class with its weight and ratio, handling split into loading and unloading) and plate rows,
   the Time tab's rows (`CutTimeReport.BreakdownRowsFor(estimate.Breakdown)`, the timing window's
   Breakdown tab), status and rates lines, warnings and the tab-separated
   copy. Unknown money is `MoneyText.Unknown` (a dash), never zero. Saving Shop Rates from it
   runs the estimate again.
 - **Shop Rates** (`ShopRatesForm`, rules in `ShopRatesEdit`) lists every machine on file, then
   rated machines no longer on file; saves only rows that were rated or set a rate; refuses
-  negative values, a markup not above 0 and a salvage rate outside 0 to 1; keeps
+  negative values, a markup not above 0, a salvage rate outside 0 to 1 and a crane weight
+  not above a set two-people weight; keeps
   `ShopRates.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
 - **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
   `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
@@ -243,6 +278,8 @@ It runs on the caller's thread and never changes the nest.
   and read machines without writing any (`FindSavedMachine`, `LoadSavedMaterials`). **Nest > Edit**'s Defaults tab edits
   `PlateDefaults.Cost` (`NestInfoValues.DefaultSheetCost`, part of its undo key). Both are
   recorded by the dialogs' existing undo steps.
+- **Drawing Properties** (both desktops, `DrawingProperties.Unload`) sets
+  `Drawing.UnloadOverride`: Automatic (shop rates), 1 person, 2 people or Crane.
 
 ### MCP `estimate_nest`
 
@@ -268,34 +305,42 @@ rounded to four decimals and null where unknown:
   "isComplete": true, "isPlanned": true, "units": "in",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
-  "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0 },
+  "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0,
+             "laborRate": 40, "loadMinutesPerSheet": 3,
+             "unloadMinutes": { "onePerson": 0.25, "twoPeople": 1.5, "crane": 5 },
+             "unloadLimits": { "twoPeoplePounds": 50, "cranePounds": 150, "flimsyRatio": 400 } },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
               "cutOffs": 0, "clamps": 0,
               "breakdown": { "outsideCut": 0, "holeCut": 0, "leads": 0, "pierce": 0, "pierceCount": 0, "etch": 0,
                              "travel": 0, "headRaisedTravel": 0, "headRaiseCount": 0, "clamps": 0,
                              "accelerationLoss": 0 },
               "sheets": 2, "unplaced": 0,
-              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } },
+              "handling": { "loadMinutes": 6, "unloadMinutes": 1 },
+              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0,
+                        "load": 0, "unload": 0, "handling": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
+                  "unload": { "handling": "onePerson", "overridden": false, "pounds": 7.09, "lengthRatio": 40 },
                   "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
                   "pierceCount": 4,
                   "perPiece": { "seconds": 0, "cut": 0, "pierce": 0, "pierces": 1, "etch": 0, "travel": 0,
                                 "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 },
-                  "cost": { "material": 0, "machine": 0, "setup": 0, "total": 0,
-                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "total": 0 } } } ],
+                  "cost": { "material": 0, "machine": 0, "setup": 0, "load": 0, "unload": 0, "handling": 0, "total": 0,
+                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "handling": 0, "total": 0 } } } ],
   "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
                 "utilization": 0.06, "timed": true,
                 "perSheet": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 2, "etch": 0, "travel": 0,
                               "cutOffs": 0, "clamps": 0, "breakdown": { "outsideCut": 0, "...": 0 } },
                 "seconds": 0,
                 "cost": { "sheetCost": 0, "basis": "weight", "chargeFullSheet": false, "remnantCredit": 0,
-                          "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } } ],
+                          "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "loadMinutes": 0,
+                          "unloadMinutes": 0, "load": 0, "unload": 0, "handling": 0, "total": 0 } } ],
   "warnings": []
 }
 ```
 
 `plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`; `basis` is `plateCost`,
-`nestDefault`, `weight` or `none`. `totals.breakdown` and each plate's `perSheet.breakdown` are
+`nestDefault`, `weight` or `none`; `unload.handling` is `onePerson`, `twoPeople` or `crane`
+(`pounds` and `lengthRatio` are null when unknown). `totals.breakdown` and each plate's `perSheet.breakdown` are
 the time by kind of motion as Calculate Cut Time shows it (cut-offs in their own motions, nothing
 spread); `accelerationLoss` is already inside the motion times and not added to the total.
 
@@ -391,8 +436,9 @@ without writing; money from the stored shop rates. It changes neither the sessio
 ```json
 {
   "isComplete": true,
-  "totals": { "seconds": 0, "sheets": 2, "unplaced": 0,
-              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } },
+  "totals": { "seconds": 0, "sheets": 2, "unplaced": 0, "handlingSeconds": 0,
+              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "handling": 0,
+                        "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "group": "MILD STEEL|A36|0.25|Inches|Laser", "requested": 6, "placed": 6,
                   "unplaced": 0, "sheetEquivalents": 0.2,
                   "perPiece": { "seconds": 0, "cost": 0, "sheetEquivalents": 0.0333 } } ],

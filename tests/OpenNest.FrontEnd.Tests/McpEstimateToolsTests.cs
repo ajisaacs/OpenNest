@@ -205,6 +205,47 @@ public sealed class McpEstimateToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateNest_PricesHandlingAtTheLaborRate()
+    {
+        var session = Session();
+        session.Nest!.Plates[0].Cost = 120;
+        session.Nest.Drawings.First().UnloadOverride = UnloadHandling.Crane;
+        // Made-up rates.
+        var rates = new ShopRates
+        {
+            Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+            LaborRate = 30,
+            Handling = new HandlingSettings { LoadMinutesPerSheet = 4, OnePersonMinutes = 1, CraneMinutes = 6, FlimsyRatio = 500 },
+        };
+        var tools = new EstimateTools(session, new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null),
+            new ShopRatesLookup(() => rates));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        var rateJson = root.GetProperty("rates");
+        Assert.Equal(30, rateJson.GetProperty("laborRate").GetDouble());
+        Assert.Equal(4, rateJson.GetProperty("loadMinutesPerSheet").GetDouble());
+        Assert.Equal(6, rateJson.GetProperty("unloadMinutes").GetProperty("crane").GetDouble());
+        Assert.Equal(500, rateJson.GetProperty("unloadLimits").GetProperty("flimsyRatio").GetDouble());
+        // Two sheets loaded at 4 min; four parts unloaded by crane at 6 min.
+        var totals = root.GetProperty("totals");
+        Assert.Equal(8, totals.GetProperty("handling").GetProperty("loadMinutes").GetDouble(), 4);
+        Assert.Equal(24, totals.GetProperty("handling").GetProperty("unloadMinutes").GetDouble(), 4);
+        Assert.Equal(4, totals.GetProperty("cost").GetProperty("load").GetDouble(), 4);
+        Assert.Equal(12, totals.GetProperty("cost").GetProperty("unload").GetDouble(), 4);
+        Assert.Equal(16, totals.GetProperty("cost").GetProperty("handling").GetDouble(), 4);
+        var plate = root.GetProperty("plates")[0].GetProperty("cost");
+        Assert.Equal(16, plate.GetProperty("handling").GetDouble(), 4);
+        var drawing = root.GetProperty("drawings")[0];
+        Assert.Equal("crane", drawing.GetProperty("unload").GetProperty("handling").GetString());
+        Assert.True(drawing.GetProperty("unload").GetProperty("overridden").GetBoolean());
+        Assert.Equal(40, drawing.GetProperty("unload").GetProperty("lengthRatio").GetDouble(), 4);
+        Assert.Equal(4, drawing.GetProperty("cost").GetProperty("perPiece").GetProperty("handling").GetDouble(), 4);
+        Assert.Equal(totals.GetProperty("cost").GetProperty("total").GetDouble(), drawing.GetProperty("cost").GetProperty("total").GetDouble(), 3);
+    }
+
+    [Fact]
     public void EstimateNest_WithNoStoredRates_GivesNullMoneyAndWarns()
     {
         var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));

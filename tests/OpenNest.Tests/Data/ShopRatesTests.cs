@@ -31,6 +31,16 @@ public sealed class ShopRatesTests : IDisposable
         LaborRate = 40,
         SetupMinutes = 15,
         RemnantCredit = new RemnantCreditSettings { Enabled = true, SalvageRate = 0.4, MinimumDimension = 10 },
+        Handling = new HandlingSettings
+        {
+            LoadMinutesPerSheet = 3,
+            OnePersonMinutes = 0.25,
+            TwoPeopleMinutes = 1.5,
+            CraneMinutes = 5,
+            TwoPeoplePounds = 50,
+            CranePounds = 150,
+            FlimsyRatio = 400,
+        },
     };
 
     [Fact]
@@ -50,6 +60,30 @@ public sealed class ShopRatesTests : IDisposable
         Assert.True(loaded.RemnantCredit.Enabled);
         Assert.Equal(0.4, loaded.RemnantCredit.SalvageRate);
         Assert.Equal(10, loaded.RemnantCredit.MinimumDimension);
+        var handling = loaded.Handling;
+        Assert.Equal((3, 0.25, 1.5, 5.0), (handling.LoadMinutesPerSheet, handling.OnePersonMinutes, handling.TwoPeopleMinutes, handling.CraneMinutes));
+        Assert.Equal((50, 150, 400.0), (handling.TwoPeoplePounds, handling.CranePounds, handling.FlimsyRatio));
+    }
+
+    [Fact]
+    public void Parse_DropsInvalidHandlingFieldsOneByOne()
+    {
+        var rates = ShopRates.Parse("""
+            { "handling": { "loadMinutesPerSheet": -1, "onePersonMinutes": 0.5, "craneMinutes": "slow", "cranePounds": 200 } }
+            """, out var status);
+
+        // A wrongly typed field makes the document unreadable, as for every other field.
+        Assert.Equal(ShopRatesStatus.Invalid, status);
+
+        rates = ShopRates.Parse("""
+            { "handling": { "loadMinutesPerSheet": -1, "onePersonMinutes": 0.5, "flimsyRatio": -400, "cranePounds": 200 } }
+            """, out status);
+
+        Assert.Equal(ShopRatesStatus.Ok, status);
+        Assert.Equal(0, rates.Handling.LoadMinutesPerSheet);
+        Assert.Equal(0.5, rates.Handling.OnePersonMinutes);
+        Assert.Equal(0, rates.Handling.FlimsyRatio);
+        Assert.Equal(200, rates.Handling.CranePounds);
     }
 
     [Fact]
@@ -76,6 +110,8 @@ public sealed class ShopRatesTests : IDisposable
         Assert.Equal(1.0, rates.MaterialMarkup);
         Assert.Equal(0, rates.SetupMinutes);
         Assert.False(rates.RemnantCredit.Enabled);
+        Assert.Equal(0, rates.Handling.LoadMinutesPerSheet);
+        Assert.Equal(0, rates.Handling.TwoPeoplePounds);
         Assert.False(File.Exists(Path.Combine(directory, "missing.json")));
     }
 
@@ -89,7 +125,7 @@ public sealed class ShopRatesTests : IDisposable
               "materialMarkup": 0,
               "setupMinutes": -3,
               "remnantCredit": { "enabled": true, "salvageRate": 2, "minimumDimension": -1 },
-              "handling": { "loadMinutes": 4 }
+              "quoting": { "minimumCharge": 4 }
             }
             """, out var status);
 
@@ -100,7 +136,7 @@ public sealed class ShopRatesTests : IDisposable
         Assert.Equal(1.0, rates.MaterialMarkup);
         Assert.Equal(0, rates.SetupMinutes);
         Assert.Equal((true, 0.5, 12.0), (rates.RemnantCredit.Enabled, rates.RemnantCredit.SalvageRate, rates.RemnantCredit.MinimumDimension));
-        Assert.Contains("\"handling\"", rates.ToJson());
+        Assert.Contains("\"quoting\"", rates.ToJson());
     }
 
     [Theory]
