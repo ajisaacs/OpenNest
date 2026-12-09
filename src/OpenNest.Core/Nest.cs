@@ -267,6 +267,18 @@ namespace OpenNest
             /// </summary>
             public ClampRail ClampRail { get; set; }
 
+            /// <summary>
+            /// The nest's default sheet cost (money per sheet): what a plate of the default
+            /// <see cref="Size"/> (either way round) without its own <see cref="Plate.Cost"/> costs;
+            /// null for none. New plates do not copy it. Saved with the nest.
+            /// </summary>
+            /// <exception cref="ArgumentOutOfRangeException">The cost is negative or not finite.</exception>
+            public double? Cost
+            {
+                get { return plate.Cost; }
+                set { plate.Cost = value; }
+            }
+
             public void SetFromExisting(Plate plate)
             {
                 Quadrant = plate.Quadrant;

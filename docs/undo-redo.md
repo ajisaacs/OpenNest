@@ -27,7 +27,9 @@ Everything stored in the nest:
 - plates: add, remove, remove empty plates, Duplicate Plate (Ctrl+dragging a row in the Plates
   list or its right-click menu), Move Plate (dragging a row in the Plates list or
   Alt+Up/Alt+Down), Edit Plate (its sheet outline included), rotate,
-  resize, cutting parameters, clamps and clamp rail, the support grid, the nest's default plate;
+  resize, cutting parameters, clamps and clamp rail, the support grid, the nest's default plate,
+  a sheet's cost and charge-full-sheet choice and the nest's default sheet cost (the fingerprint
+  includes them, so an editor that forgets to record one is still caught);
 - cutting: manual and automatic cut-offs and their drags, Set Sequence,
   Sequence by Path, placing and removing lead-ins, Plan Cutting's Apply, clearing lead-ins and
   cut-offs;

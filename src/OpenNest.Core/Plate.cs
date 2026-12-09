@@ -157,6 +157,33 @@ namespace OpenNest
 
         private IReadOnlyList<string> stockItemCodes = Array.Empty<string>();
 
+        /// <summary>
+        /// What one sheet of this plate costs (money, zero for a customer-supplied sheet), or null
+        /// to price it from the nest's default sheet cost or its weight (see docs/nest-estimates.md).
+        /// Kept as entered when the plate is resized or copied. Saved with the nest.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The cost is negative or not finite.</exception>
+        public double? Cost
+        {
+            get { return cost; }
+            set
+            {
+                if (value is { } amount && !(double.IsFinite(amount) && amount >= 0))
+                    throw new ArgumentOutOfRangeException(nameof(value), amount, "A sheet cost must be zero or more.");
+                cost = value;
+            }
+        }
+
+        private double? cost;
+
+        /// <summary>
+        /// Whether the whole sheet's cost goes to the plate's parts with no remnant credit (a
+        /// custom-ordered oversize sheet or a grade the shop does not stock, whose drop is not
+        /// reusable stock); null decides automatically from the shop's stocked sizes and grades.
+        /// Saved with the nest.
+        /// </summary>
+        public bool? ChargeFullSheet { get; set; }
+
         public CNC.CuttingStrategy.CuttingParameters CuttingParameters { get; set; }
 
         /// <summary>
@@ -199,7 +226,8 @@ namespace OpenNest
 
         /// <summary>
         /// A new, unowned plate with this plate's sheet and layout: size, outline, spacing,
-        /// quadrant, grain, clamps, support bed, parts (programs and lead-in state included),
+        /// quadrant, grain, clamps, support bed, sheet cost and charge-full-sheet choice, parts
+        /// (programs and lead-in state included),
         /// common-line groups and cut-off definitions, regenerated in their places in the
         /// sequence. It is one sheet (<see cref="Quantity"/> 1) with no stock item codes, since
         /// those name particular physical sheets. Adding the parts counts them as nested at once,
@@ -220,6 +248,8 @@ namespace OpenNest
                 SupportBed = SupportBed,
                 CutCommonLinesTwice = CutCommonLinesTwice,
                 CuttingPlan = CuttingPlan,
+                Cost = Cost,
+                ChargeFullSheet = ChargeFullSheet,
             };
             copy.Outline = Outline;
 

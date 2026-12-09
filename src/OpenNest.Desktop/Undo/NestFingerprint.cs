@@ -15,12 +15,15 @@ namespace OpenNest.Undo
         public static int Compute(Nest nest)
         {
             var hash = new HashCode();
+            hash.Add(nest.PlateDefaults.Cost);
             hash.Add(nest.Plates.Count);
             foreach (var plate in nest.Plates)
             {
                 hash.Add(plate.Size.Width);
                 hash.Add(plate.Size.Length);
                 hash.Add(plate.Quantity);
+                hash.Add(plate.Cost);
+                hash.Add(plate.ChargeFullSheet);
                 hash.Add(plate.PartSpacing);
                 hash.Add(RuntimeHelpers.GetHashCode(plate.CuttingParameters));
                 hash.Add(plate.ClampZones.Count);

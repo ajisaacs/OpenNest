@@ -193,6 +193,7 @@ namespace OpenNest.IO
                 },
                 ClampRail = ToDto(pd.ClampRail),
                 SupportBed = ToDto(nest.SupportBed),
+                Cost = pd.Cost,
             };
         }
 
@@ -545,6 +546,8 @@ namespace OpenNest.IO
                         StockItemCodes = plate.StockItemCodes.Count == 0 ? null : plate.StockItemCodes.ToList(),
                         ExpectedRemnant = ToDto(PlateRemnant.Expected(plate, nest.MinimumRemnantDimension)),
                         Outline = ToDto(plate.Outline),
+                        Cost = plate.Cost,
+                        ChargeFullSheet = plate.ChargeFullSheet,
                     }
                 );
             }

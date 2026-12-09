@@ -92,6 +92,15 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             [JsonConverter(typeof(LenientSupportBedConverter))]
             public SupportBedDto SupportBed { get; init; }
+
+            /// <summary>
+            /// The nest's default sheet cost (<c>Nest.PlateDefaults.Cost</c>), for plates of the
+            /// default size without their own. Omitted when none; read leniently like
+            /// <see cref="PlateDto.Cost"/>.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            [JsonConverter(typeof(LenientCostConverter))]
+            public double? Cost { get; init; }
         }
 
         /// <summary>A machine configuration's id and the name it had when the nest was saved.</summary>
@@ -664,6 +673,32 @@ namespace OpenNest.IO
             }
         }
 
+        /// <summary>
+        /// Reads only a finite JSON number of zero or more; anything else, null included, reads as
+        /// null (not set).
+        /// </summary>
+        public sealed class LenientCostConverter : JsonConverter<double?>
+        {
+            public override bool HandleNull => true;
+
+            public override double? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var value)
+                    && double.IsFinite(value) && value >= 0)
+                    return value;
+                reader.Skip();
+                return null;
+            }
+
+            public override void Write(Utf8JsonWriter writer, double? value, JsonSerializerOptions options)
+            {
+                if (value is double cost)
+                    writer.WriteNumberValue(cost);
+                else
+                    writer.WriteNullValue();
+            }
+        }
+
         public record DrawingLibraryLinkDto
         {
             public string ServerKey { get; init; } = "";
@@ -819,6 +854,22 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             [JsonConverter(typeof(LenientSheetOutlineConverter))]
             public SheetOutlineDto Outline { get; init; }
+
+            /// <summary>
+            /// What one sheet costs (<c>Plate.Cost</c>). Omitted when not set; older files have
+            /// none. Anything but a finite number of zero or more reads as not set.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            [JsonConverter(typeof(LenientCostConverter))]
+            public double? Cost { get; init; }
+
+            /// <summary>
+            /// <c>Plate.ChargeFullSheet</c>: true or false when chosen, omitted when automatic.
+            /// Anything but a boolean reads as automatic.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            [JsonConverter(typeof(LenientFlagConverter))]
+            public bool? ChargeFullSheet { get; init; }
         }
 
         /// <summary>A non-rectangular sheet: its vertices and the vertices of each obstacle.</summary>

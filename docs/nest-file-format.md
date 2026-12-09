@@ -261,6 +261,20 @@ The model drops them when they stop describing the sheet: resizing a plate
 and changing the nest's material, grade or thickness clears every plate's.
 Auto Nest assigns them only to sheets it nests on ledger stock.
 
+## Sheet costs
+
+A plate may carry `cost`, what one sheet of it costs (`Plate.Cost`, money; zero is a
+customer-supplied sheet), and `chargeFullSheet` (`Plate.ChargeFullSheet`): `true` charges the
+whole sheet to its parts with no remnant credit (a custom-ordered oversize sheet or a grade the
+shop does not stock), `false` allows the credit, and a missing key decides automatically (see
+[nest estimates](nest-estimates.md#money)). `plateDefaults.cost` is the nest's default sheet
+cost (`Nest.PlateDefaults.Cost`), for plates of the default size, either way round, without
+their own. Each key is written only when set, so files without costs are unchanged; older
+files and older readers have none. Read leniently: a cost that is not a finite number of zero
+or more, or a `chargeFullSheet` that is not a boolean, loads as not set. Undo snapshots,
+`NestSnapshot` copies and `Plate.CopyLayout` keep them; a resize keeps the cost as entered.
+An empty plate is still dropped on save whatever its cost.
+
 ## Expected remnants
 
 Each written plate may carry a derived `expectedRemnant`: `{ "width", "length",

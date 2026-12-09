@@ -754,6 +754,7 @@ namespace OpenNest.IO
                 pd.EdgeSpacing.Right,
                 pd.EdgeSpacing.Top
             );
+            nest.PlateDefaults.Cost = pd.Cost;
             var clampRail = ReadClampRail(pd.ClampRail);
             nest.PlateDefaults.ClampRail = clampRail;
             // Plates read below follow the nest's bed as they are added.
@@ -804,6 +805,8 @@ namespace OpenNest.IO
                 if (!string.IsNullOrWhiteSpace(p.PostedLayout))
                     plate.PostedLayout = p.PostedLayout;
                 plate.Outline = ReadOutline(p.Outline, p.Id);
+                plate.Cost = p.Cost;
+                plate.ChargeFullSheet = p.ChargeFullSheet;
 
                 // Clamp zones: older files have no key at all; an individually invalid
                 // entry is dropped rather than poisoning the whole nest.
