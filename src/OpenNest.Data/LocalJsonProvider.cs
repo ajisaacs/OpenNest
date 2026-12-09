@@ -49,6 +49,20 @@ public class LocalJsonProvider : IDataProvider
         return File.Exists(path) ? ReadFile(path) : null;
     }
 
+    /// <summary>
+    /// Every readable machine saved in <paramref name="directory"/>; none when it does not exist.
+    /// Only reads, as <see cref="ReadMachine"/>.
+    /// </summary>
+    public static List<MachineConfig> ReadMachines(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return new List<MachineConfig>();
+        return Directory.GetFiles(directory, "*.json")
+            .Select(ReadFile)
+            .OfType<MachineConfig>()
+            .ToList();
+    }
+
     public void SaveMachine(MachineConfig machine)
     {
         var json = JsonSerializer.Serialize(machine, JsonOptions);

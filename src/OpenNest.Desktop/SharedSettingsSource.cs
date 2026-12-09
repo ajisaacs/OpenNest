@@ -17,9 +17,10 @@ public sealed record SharedSettingUpload(string Kind, string Key, string Json, s
 /// is read from the server once it holds a copy and from this PC's own files until then.
 /// The server's copy is re-read when it is older than a few minutes, and always before
 /// posting or editing machines; while the server is unreachable the last copy read is used
-/// and nothing shared can be changed. Front ends show the texts it returns.
+/// and nothing shared can be changed. Front ends show the texts it returns. Disposing it
+/// releases the store's HTTP client.
 /// </summary>
-public sealed class SharedSettingsSource
+public sealed class SharedSettingsSource : IDisposable
 {
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan OfflineRetry = TimeSpan.FromMinutes(1);
@@ -85,25 +86,66 @@ public sealed class SharedSettingsSource
 
         lock (sync)
         {
-            if (store == null || storeUrl != settings.ServerUrl)
-            {
-                store?.Dispose();
-                store = null;
-                try
-                {
-                    store = createStore(settings.ServerUrl);
-                }
-                catch (ArgumentException)
-                {
-                    return null;
-                }
-                storeUrl = settings.ServerUrl;
-            }
+            if (!EnsureStore(settings))
+                return null;
 
             var age = now() - (store.RefreshedAt ?? DateTime.MinValue);
             if (refresh || age > (store.IsOffline ? OfflineRetry : MaxAge))
                 store.Refresh();
             return store.IsUnsupported ? null : store;
+        }
+    }
+
+    /// <summary>
+    /// The shared settings as last read, never contacting the server: the copy read this session,
+    /// else this PC's cached copy (see <see cref="SharedSettingsStore.LoadCachedCopy"/>), however
+    /// old. For reads on the UI thread that must not wait on the server, such as a dialog's
+    /// hints; null in File mode, when the server predates shared settings, or when no copy was
+    /// ever read (this PC's own settings are used then). Writes nothing.
+    /// </summary>
+    public SharedSettingsStore Cached()
+    {
+        var settings = storageSettings();
+        if (settings == null || !settings.IsDatabaseMode)
+            return null;
+
+        lock (sync)
+        {
+            if (!EnsureStore(settings))
+                return null;
+            store.LoadCachedCopy();
+            return store.IsUnsupported ? null : store;
+        }
+    }
+
+    // The store for the configured server, made (replacing one for another server) when needed.
+    // False for an invalid URL. Callers hold the lock.
+    private bool EnsureStore(NestStorageSettings settings)
+    {
+        if (store != null && storeUrl == settings.ServerUrl)
+            return true;
+        store?.Dispose();
+        store = null;
+        try
+        {
+            store = createStore(settings.ServerUrl);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        storeUrl = settings.ServerUrl;
+        return true;
+    }
+
+    /// <summary>Releases the store, and with it its HTTP client.</summary>
+    public void Dispose()
+    {
+        lock (sync)
+        {
+            store?.Dispose();
+            store = null;
+            storeUrl = null;
         }
     }
 

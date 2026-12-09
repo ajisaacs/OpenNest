@@ -223,21 +223,50 @@ public sealed class MachineSettingsSource
     /// <summary>
     /// <see cref="FindMachine"/> that writes no machine: this PC's machines are read from their
     /// files, so a PC with none is not given the built-in one and no Machines folder is created.
-    /// For front ends that only read, such as estimates.
+    /// For front ends that only read, such as estimates. <paramref name="cachedOnly"/> reads the
+    /// shared copy as last read (<see cref="SharedSettingsSource.Cached"/>), never waiting on the
+    /// server.
     /// </summary>
-    public MachineConfig FindSavedMachine(NestMachine machine)
+    public MachineConfig FindSavedMachine(NestMachine machine, bool cachedOnly = false)
     {
         if (machine == null)
             return null;
         try
         {
-            return Shared.Holding(SharedSettingKinds.Machine) is { } shared
+            return SharedHolding(SharedSettingKinds.Machine, cachedOnly) is { } shared
                 ? new SharedMachineProvider(shared).GetMachine(machine.Id)
                 : LocalJsonProvider.ReadMachine(machinesDirectory, machine.Id);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
         return null;
+    }
+
+    /// <summary>
+    /// <see cref="LoadMaterials"/> that writes no machine (as <see cref="FindSavedMachine"/>):
+    /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the
+    /// shared copy as last read, never waiting on the server.
+    /// </summary>
+    public List<MaterialConfig> LoadSavedMaterials(bool cachedOnly = false)
+    {
+        try
+        {
+            var machines = SharedHolding(SharedSettingKinds.Machine, cachedOnly) is { } shared
+                ? ReadMachines(() => new SharedMachineProvider(shared))
+                : LocalJsonProvider.ReadMachines(machinesDirectory);
+            return machines.SelectMany(machine => machine.Materials).ToList();
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return new List<MaterialConfig>();
+    }
+
+    // The store when the server holds documents of kind: re-read when stale, or as last read.
+    private SharedSettingsStore SharedHolding(string kind, bool cachedOnly)
+    {
+        if (!cachedOnly)
+            return Shared.Holding(kind);
+        return Shared.Cached() is { } cached && cached.List(kind).Count > 0 ? cached : null;
     }
 
     /// <summary>
@@ -485,12 +514,18 @@ public sealed class MachineSettingsSource
     /// The shop rates cost estimates use: the server's once it holds them (in Database mode;
     /// the last copy read while it cannot be reached), otherwise this PC's file. Read only: a
     /// missing file is never created. <paramref name="status"/> says whether they were read,
-    /// missing (no rates set) or unreadable (no rates set).
+    /// missing (no rates set) or unreadable (no rates set). <paramref name="cachedOnly"/> reads the
+    /// shared copy as last read (<see cref="SharedSettingsSource.Cached"/>), never waiting on the server.
     /// </summary>
-    public ShopRates LoadShopRates(out ShopRatesStatus status) =>
-        SharedShopRates() is { } shared
+    public ShopRates LoadShopRates(out ShopRatesStatus status, bool cachedOnly = false)
+    {
+        var shared = cachedOnly
+            ? Shared.Cached()?.Get(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey)
+            : SharedShopRates();
+        return shared != null
             ? ShopRates.Parse(shared.Json, out status)
             : ShopRates.Load(shopRatesPath, out status);
+    }
 
     /// <summary>This PC's own shop rates, shared or not, for uploading.</summary>
     public ShopRates LoadLocalShopRates() => ShopRates.Load(shopRatesPath, out _);

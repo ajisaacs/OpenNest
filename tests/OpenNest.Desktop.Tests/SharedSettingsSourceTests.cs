@@ -217,6 +217,50 @@ public sealed class SharedSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void Cached_ServesTheCopyLastReadWithoutContactingTheServer()
+    {
+        var machine = HoldServerMachine("Shared Laser");
+        server.Hold(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey, Rates(20).ToJson());
+        using (var first = server.Source(CachePath))
+            Assert.NotNull(first.Current(refresh: true));
+        var reads = server.Reads;
+
+        // A new session that has read nothing yet: the cached copy, no request.
+        using var shared = server.Source(CachePath);
+        var machines = Machines(shared);
+        var context = OpenNest.Desktop.Estimating.PlateCostContext.FromSavedSettings(
+            new Nest { Machine = new NestMachine(machine.Id, machine.Name) }, machines);
+
+        Assert.Equal(reads, server.Reads);
+        Assert.Equal("Shared Laser", context.Machine?.Name);
+        Assert.Equal(20, context.Rates.SetupMinutes);
+        Assert.Equal(20, machines.LoadShopRates(out _, cachedOnly: true).SetupMinutes);
+        Assert.Equal(reads, server.Reads);
+        Assert.False(Directory.Exists(MachinesDirectory));
+    }
+
+    [Fact]
+    public void FromSavedSettings_InFileModeReadsThisPcsFilesAndWritesNone()
+    {
+        var shared = FileMode();
+        var context = OpenNest.Desktop.Estimating.PlateCostContext.FromSavedSettings(
+            new Nest { Machine = new NestMachine(Guid.NewGuid(), "Laser 1") }, Machines(shared));
+
+        Assert.Null(context.Machine);
+        Assert.Empty(context.Materials);
+        Assert.False(Directory.Exists(MachinesDirectory));
+        Assert.False(File.Exists(RatesPath));
+
+        var local = SaveLocalMachine("Local Laser");
+        local.Materials.Add(new MaterialConfig { Name = "Mild Steel", Grade = "A36" });
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(local);
+        context = OpenNest.Desktop.Estimating.PlateCostContext.FromSavedSettings(
+            new Nest { Machine = new NestMachine(local.Id, local.Name) }, Machines(shared));
+        Assert.Equal("Local Laser", context.Machine?.Name);
+        Assert.Equal("A36", context.Materials.Single().Grade);
+    }
+
+    [Fact]
     public void Offline_WithNoCopyReadYet_UsesThisPcsOwn()
     {
         SaveLocalMachine("Local Laser");

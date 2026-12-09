@@ -42,7 +42,9 @@ asks again at the next start.
 
 The desktop keeps the last copy it read in `%APPDATA%\OpenNest\SharedSettings\<server>.json`
 and re-reads the server when that copy is more than two minutes old, every time it posts
-and when Tools > Machine Configuration opens. A request gives up after five seconds.
+and when Tools > Machine Configuration opens. A request gives up after five seconds. Dialog
+hints that must not wait on the server (Plate > Edit's sheet cost hints) read the copy as last
+read, however old, through `SharedSettingsSource.Cached()`, which never contacts the server.
 
 While the server cannot be reached, the last copy read is used (this PC's own settings when
 none has been read yet), the user is told once per session, and nothing shared can be

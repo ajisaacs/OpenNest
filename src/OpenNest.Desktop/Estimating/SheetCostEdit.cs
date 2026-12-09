@@ -72,6 +72,22 @@ public sealed class PlateCostContext
         Materials = materials;
     }
 
+    /// <summary>
+    /// The context from <paramref name="settings"/> as a dialog on the UI thread reads them: the
+    /// nest's saved machine, the shop rates and the saved machines' materials, each from the shared
+    /// copy as last read (never waiting on the nest server) or this PC's files. Writes nothing: no
+    /// machine is seeded, no settings folder or cache file is created.
+    /// </summary>
+    public static PlateCostContext FromSavedSettings(Nest nest, MachineSettingsSource settings)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(settings);
+        return new PlateCostContext(nest,
+            settings.FindSavedMachine(nest.Machine, cachedOnly: true),
+            settings.LoadShopRates(out _, cachedOnly: true),
+            settings.LoadSavedMaterials(cachedOnly: true));
+    }
+
     public Nest Nest { get; }
 
     public MachineConfig Machine { get; }

@@ -91,6 +91,19 @@ public sealed class SharedSettingsStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Serves the cached copy when nothing has been read yet, without contacting the server, so a
+    /// caller that must not wait on it still reads the last copy. Writes nothing.
+    /// </summary>
+    public void LoadCachedCopy()
+    {
+        lock (_sync)
+        {
+            if (_records is null)
+                ReadCache();
+        }
+    }
+
     /// <summary>Every document of <paramref name="kind"/>, by key.</summary>
     public IReadOnlyList<SharedSettingRecord> List(string kind)
     {

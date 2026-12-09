@@ -1144,8 +1144,8 @@ namespace OpenNest.Forms
             using var change = BeginChange("Edit Plate");
             using var form = new EditPlateForm(PlateView.Plate);
             form.Units = Nest.Units;
-            form.SetCostContext(new Desktop.Estimating.PlateCostContext(Nest, MachineSettings.FindMachine(Nest.Machine),
-                MachineSettings.LoadShopRates(out _), MachineSettings.LoadMaterials()));
+            // The hints read the settings as last read, so opening the dialog never waits on the server.
+            form.SetCostContext(Desktop.Estimating.PlateCostContext.FromSavedSettings(Nest, MachineSettings.Source));
 
             if (form.ShowDialog() == DialogResult.OK)
             {

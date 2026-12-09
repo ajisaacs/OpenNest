@@ -214,7 +214,9 @@ It runs on the caller's thread and never changes the nest.
   `ShopRates.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
 - **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
   `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
-  blank box gives (`PlateCostContext`). **Nest > Edit**'s Defaults tab edits
+  blank box gives (`PlateCostContext.FromSavedSettings`). Those hints read the shared settings as
+  last read (`SharedSettingsSource.Cached`), so opening the dialog never waits on the nest server,
+  and read machines without writing any (`FindSavedMachine`, `LoadSavedMaterials`). **Nest > Edit**'s Defaults tab edits
   `PlateDefaults.Cost` (`NestInfoValues.DefaultSheetCost`, part of its undo key). Both are
   recorded by the dialogs' existing undo steps.
 
