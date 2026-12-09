@@ -3,6 +3,8 @@ using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Engine.Jobs;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Database;
@@ -17,8 +19,14 @@ using var toolGate = new SessionToolGate();
 builder.Services.AddSingleton<NestSession>();
 // Database-mode tools read storage.json and the desktop settings once, at first use.
 builder.Services.AddSingleton(_ => NestServerContext.Load());
-// estimate_nest reads the nest's machine (process rates, acceleration, leads) as the desktop does.
-builder.Services.AddSingleton(_ => MachineLookup.Load());
+// estimate_nest reads the nest's machine (process rates, acceleration, leads) and the shop rates as
+// the desktop does, through one shared-settings source the host disposes: its copy of the server's
+// shared settings is re-read only when stale, not on every call.
+builder.Services.AddSingleton(_ => SharedSettingsSource.FromStorageFile());
+builder.Services.AddSingleton(services => new MachineSettingsSource(services.GetRequiredService<SharedSettingsSource>(),
+    new MachineUserSettingsFile(UserSettingsFile.DefaultPath)));
+builder.Services.AddSingleton(services => MachineLookup.From(services.GetRequiredService<MachineSettingsSource>()));
+builder.Services.AddSingleton(services => ShopRatesLookup.From(services.GetRequiredService<MachineSettingsSource>()));
 builder
     .Services.AddMcpServer()
     .WithRequestFilters(filters => filters.AddCallToolFilter(

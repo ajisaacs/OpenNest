@@ -139,7 +139,7 @@ public sealed class NestServerContext : IDisposable
                 token => LedgerCodesInUse.ReadAsync(nests, exclude, token));
 
         return new NestServerContext(url, library, sets, nests, group => newNests.CreateAsync(group),
-            SavedEngine, ledger, Environment.UserName, library, sets, nests);
+            SavedEngine, ledger, Environment.UserName, library, sets, nests, shared);
     }
 
     /// <summary>The engine the desktop last used, resolved against the loaded engines.</summary>

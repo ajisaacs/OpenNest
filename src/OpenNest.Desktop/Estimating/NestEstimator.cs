@@ -163,11 +163,17 @@ public static class NestEstimator
     /// <summary>
     /// The shop rates as the desktop reads them: the nest server's in Database mode (the last
     /// copy read while it cannot be reached), else this PC's file; read only, never creating a
-    /// file. A missing or unreadable document gives no rates.
+    /// file. A missing or unreadable document gives no rates. Each call reads storage.json and, in
+    /// Database mode, the server afresh (refreshing this PC's cached copy of its shared settings),
+    /// so a front end that estimates repeatedly keeps one <see cref="MachineSettingsSource"/> and
+    /// passes its rates in <see cref="NestEstimateOptions.ShopRates"/> instead.
     /// </summary>
-    public static ShopRates LoadShopRates(out ShopRatesStatus status) =>
-        new MachineSettingsSource(SharedSettingsSource.FromStorageFile(), new MachineUserSettingsFile(UserSettingsFile.DefaultPath))
+    public static ShopRates LoadShopRates(out ShopRatesStatus status)
+    {
+        using var shared = SharedSettingsSource.FromStorageFile();
+        return new MachineSettingsSource(shared, new MachineUserSettingsFile(UserSettingsFile.DefaultPath))
             .LoadShopRates(out status);
+    }
 
     /// <summary>
     /// The plain rates for <paramref name="nest"/>: the hourly rate and efficiency of its machine

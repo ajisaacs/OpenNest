@@ -215,6 +215,28 @@ public sealed class McpEstimateToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateNest_WithUnreadableStoredRates_Warns()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "OpenNest.FrontEnd.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var ratesPath = Path.Combine(directory, "shop-rates.json");
+        File.WriteAllText(ratesPath, "not json");
+        using var shared = new OpenNest.Desktop.SharedSettingsSource(() => new NestStorageSettings(),
+            _ => throw new InvalidOperationException("File mode never reaches the server."));
+        var source = new OpenNest.Desktop.MachineSettingsSource(shared,
+            new OpenNest.Desktop.MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            Path.Combine(directory, "Machines"), shopRatesPath: ratesPath);
+        var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null),
+            ShopRatesLookup.From(source));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+
+        Assert.Contains(json.RootElement.GetProperty("warnings").EnumerateArray(),
+            w => w.GetString()!.Contains("shop rates could not be read"));
+        Assert.Equal("not json", File.ReadAllText(ratesPath));
+    }
+
+    [Fact]
     public void EstimateNest_RefusesBadInput()
     {
         var tools = new EstimateTools(Session(), new MachineLookup(_ => null));

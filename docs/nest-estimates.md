@@ -180,7 +180,8 @@ It runs on the caller's thread and never changes the nest.
   copies are listed even when no estimated plate holds them.
 - **Money**: `options.ShopRates`, else the stored rates read only (`NestEstimator.LoadShopRates`:
   the server's in Database mode, the last copy read while offline, else this PC's file; never
-  created). `RatesFor` resolves the `CostRates` for the nest (`options.Machine`'s name, else the
+  created). That fallback reads storage.json and the server afresh on each call, so front ends
+  that estimate repeatedly pass rates from their own `MachineSettingsSource`. `RatesFor` resolves the `CostRates` for the nest (`options.Machine`'s name, else the
   nest's saved machine name), `SheetCostFor` each plate's sheet cost (catalog densities from
   `options.Materials`), `ChargesFullSheet` its choice, and each `PlateEstimate.Cost` is its
   `PlateCostBreakdown`. `DrawingEstimate` adds `MaterialCost`, `MachineCost`, `SetupCost`,
@@ -228,11 +229,16 @@ support bed as it was) and never writes to the nest server. The nest's machine i
 the desktop finds it (`MachineLookup`: the server's shared machines in Database mode, else
 this PC's), but without writing: `MachineSettingsSource.FindSavedMachine` reads this PC's
 machine files and, unlike the desktop, never writes the built-in machine into an empty
-Machines folder. Parameters: `plateIndex` (-1 for all), `planUnplanned`
-(default true), base `feedrate`, `holeFeedrate`, `etchFeedrate`, `rapidFeedrate`,
-`pierceSeconds` (else `CutParameters.Default`; process rates win) and
-`cuttingParametersPath` for planning. It takes no rates: money comes from the stored shop rates
-(read only). Times are seconds; money is rounded to four decimals and null where unknown:
+Machines folder. The server keeps one `SharedSettingsSource` (disposed with the host) behind
+`MachineLookup` and `ShopRatesLookup`, so the shared copy is re-read only when it is more than a
+couple of minutes old; each re-read refreshes this PC's cached copy
+(`%APPDATA%\OpenNest\SharedSettings`), as the desktop's does.
+
+Parameters: `plateIndex` (-1 for all), `planUnplanned` (default true), base `feedrate`,
+`holeFeedrate`, `etchFeedrate`, `rapidFeedrate`, `pierceSeconds` (else `CutParameters.Default`;
+process rates win) and `cuttingParametersPath` for planning. It takes no rates: money comes from
+the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is
+rounded to four decimals and null where unknown:
 
 ```json
 {

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using ModelContextProtocol.Server;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Data;
 using OpenNest.Desktop.Estimating;
 using OpenNest.Estimating;
 using OpenNest.IO;
@@ -16,7 +17,10 @@ namespace OpenNest.Mcp.Tools
     /// <summary>
     /// A cost estimate of the session's nest: machine time, sheet use and money per plate and per
     /// drawing, through <see cref="NestEstimator"/>, priced with the stored shop rates. Reads the
-    /// session; never changes it and never writes to the nest server or a settings file.
+    /// session and never changes it. It never writes to the nest server, a machine or the shop
+    /// rates; the one file it may write is this PC's cached copy of the server's shared settings
+    /// (%APPDATA%\OpenNest\SharedSettings), which reading them in Database mode refreshes, as the
+    /// desktop does, when the copy is more than a couple of minutes old.
     /// </summary>
     [McpServerToolType]
     public class EstimateTools
@@ -124,6 +128,14 @@ namespace OpenNest.Mcp.Tools
             else if (nest.Machine == null)
                 warnings.Add("The nest has no machine: no process rates or acceleration were used.");
 
+            ShopRates shopRates = null;
+            if (_rates != null)
+            {
+                shopRates = _rates.Load(out var ratesStatus);
+                if (ratesStatus == ShopRatesStatus.Invalid)
+                    warnings.Add("The shop rates could not be read, so no money was estimated.");
+            }
+
             var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions
             {
                 CutParameters = feeds,
@@ -131,7 +143,7 @@ namespace OpenNest.Mcp.Tools
                 CuttingParameters = cutting,
                 PlanUnplanned = planUnplanned,
                 PlateIndices = plates,
-                ShopRates = _rates?.Load(),
+                ShopRates = shopRates,
             }, cancellationToken);
             warnings.AddRange(estimate.Warnings);
 

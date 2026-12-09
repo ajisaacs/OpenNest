@@ -21,11 +21,6 @@ namespace OpenNest.Mcp
         /// <summary>The configuration of <paramref name="machine"/>, or null when none is assigned or found.</summary>
         public MachineConfig Find(NestMachine machine) => machine == null ? null : find(machine);
 
-        /// <summary>The desktop's machines, from storage.json and this PC's settings, read on each use.</summary>
-        public static MachineLookup Load() =>
-            From(new MachineSettingsSource(SharedSettingsSource.FromStorageFile(),
-                new MachineUserSettingsFile(UserSettingsFile.DefaultPath)));
-
         /// <summary>
         /// Finds machines in <paramref name="machines"/> without writing any
         /// (<see cref="MachineSettingsSource.FindSavedMachine"/>): unlike the desktop, a PC with no
@@ -34,7 +29,7 @@ namespace OpenNest.Mcp
         public static MachineLookup From(MachineSettingsSource machines)
         {
             ArgumentNullException.ThrowIfNull(machines);
-            return new MachineLookup(machines.FindSavedMachine);
+            return new MachineLookup(machine => machines.FindSavedMachine(machine));
         }
     }
 }
