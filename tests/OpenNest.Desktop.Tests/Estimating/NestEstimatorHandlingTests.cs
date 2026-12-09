@@ -107,39 +107,43 @@ public class NestEstimatorHandlingTests
         var nest = CostEstimateFixture.Nest(machine);
         var bracket = nest.Drawings.Single();
         nest.Plates[0].Quantity = 1;
-        for (var i = 0; i < 2; i++)
+        for (var i = 0; i < 3; i++)
         {
             var plate = new Plate(60, 120) { Quantity = 1 };
             plate.Parts.Add(new Part(bracket, new Vector(1, 1)));
             plate.Parts.Add(new Part(bracket, new Vector(15, 1)));
             nest.Plates.Add(plate);
         }
-        var untimed = nest.Plates[1];
+        // Plate 4 is last: nothing waits beside it, so it makes no idle approximate.
+        var untimed = new[] { nest.Plates[1], nest.Plates[3] };
         var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions
         {
             CutParameters = CostEstimateFixture.Feeds,
             PlanUnplanned = false,
             ShopRates = Rates(),
             Machine = machine,
-            Simulate = (plate, parameters) => ReferenceEquals(plate, untimed)
+            Simulate = (plate, parameters) => untimed.Contains(plate)
                 ? throw new InvalidOperationException("Made-up timing failure.")
                 : CutSimulation.Build(plate, parameters),
         });
 
         // While the untimed plate 2 cuts, plate 1 unloads (2 parts, 2 min) and plate 3 loads (4 min):
-        // its cut counts as zero, so all 6 min is wait, split 2 : 4 at the hourly rate.
+        // its cut counts as zero, so all 6 min is wait, split 2 : 4 at the hourly rate. Plate 3's
+        // own cut is known, so plate 4's load wait is exact.
         var plates = estimate.Plates;
         Assert.Null(plates[1].Time);
         Assert.Null(plates[1].Cost.MachineCost);
         Assert.Null(plates[1].Cost.TotalCost);
         Assert.Equal(2, plates[0].Cost.IdleMinutes!.Value, 9);
         Assert.Equal(4, plates[2].Cost.IdleMinutes!.Value, 9);
+        Assert.Null(plates[3].Time);
         Assert.Equal(2 / 60.0 * 100, plates[0].Cost.IdleCost!.Value, 9);
         Assert.NotNull(plates[0].Cost.TotalCost);
         Assert.NotNull(plates[2].Cost.TotalCost);
         Assert.Contains(estimate.Warnings, w => w.Contains("could not be timed"));
         Assert.Contains(estimate.Warnings, w => w.StartsWith("The machine idle of plates 1, 3 is approximate")
             && w.Contains("plate 2 could not be timed") && w.Contains("may be high"));
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("plates 2, 4"));
     }
 
     [Fact]

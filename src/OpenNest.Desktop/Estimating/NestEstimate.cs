@@ -269,11 +269,12 @@ public sealed class NestEstimate
 
     /// <summary>
     /// Minutes the machine waits at pallet changes for sheets to be loaded and parts unloaded
-    /// (<see cref="PalletIdle"/>); null when a cut time it depends on is unknown.
+    /// (<see cref="PalletIdle"/>). Beside a plate that could not be timed the wait is an upper
+    /// bound, and <see cref="Warnings"/> names the plates whose idle is approximate.
     /// </summary>
     public double? IdleMinutes => Plates.Aggregate((double?)0, (total, plate) => total + (plate.Cost?.IdleMinutes ?? 0));
 
-    /// <summary><see cref="IdleMinutes"/> as a time; null when unknown.</summary>
+    /// <summary><see cref="IdleMinutes"/> as a time.</summary>
     public TimeSpan? IdleTime => IdleMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
 
     /// <summary>The machine's wait at the hourly rate; null when the wait is unknown or there is a wait and no rate.</summary>

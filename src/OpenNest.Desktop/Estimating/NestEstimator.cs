@@ -575,7 +575,20 @@ public static partial class NestEstimator
 
         if (approximate.Count > 0)
         {
-            var untimed = plates.Where(p => p.Cost?.Quantity > 0 && p.Time == null).Select(p => p.PlateIndex + 1).ToList();
+            // Only untimed plates with handling beside them in the chain (as PalletIdle counts it).
+            var untimed = new List<int>();
+            var sheet = 0;
+            foreach (var plate in plates)
+            {
+                var causes = false;
+                for (var copy = 0; copy < (plate.Cost?.Quantity ?? 0); copy++, sheet++)
+                {
+                    causes |= sheets[sheet].Cut == null && sheet + 1 < sheets.Count
+                        && ((sheet > 0 && sheets[sheet - 1].UnloadMinutes > 0) || sheets[sheet + 1].LoadMinutes > 0);
+                }
+                if (causes)
+                    untimed.Add(plate.PlateIndex + 1);
+            }
             warnings.Add($"The machine idle of {(approximate.Count == 1 ? "plate" : "plates")} {string.Join(", ", approximate)} "
                 + $"is approximate: {(untimed.Count == 1 ? "plate" : "plates")} {string.Join(", ", untimed)} could not be timed, "
                 + $"so the handling beside {(untimed.Count == 1 ? "it" : "them")} was counted as all wait and the idle may be high.");
