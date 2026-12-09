@@ -279,19 +279,37 @@ rounded to four decimals and null where unknown:
 
 ## Estimating a set
 
-`NestEstimator.EstimateSet(items, options, progress, token)` (`OpenNest.Desktop.Estimating`) quotes
-drawings and quantities: a dry run of Make Nests that saves nothing. It runs on the caller's
-thread, takes `IProgress<SetEstimateProgress>` (each group's `Nesting`, then `Estimating`) and a
-cancellation token, and needs no WinForms, MCP or nest server.
+`NestEstimator.EstimateSet(items, library, options, progress, token)` (`OpenNest.Desktop.Estimating`;
+an overload takes items only) quotes drawings and quantities: a dry run of Make Nests that saves
+nothing. It runs on the caller's thread, takes `IProgress<SetEstimateProgress>` (each nested
+group's `Nesting`, then `Estimating`; `GroupIndex` and `GroupCount` count every group, refused ones
+included, though those report nothing) and a cancellation token, and needs no WinForms, MCP or
+nest server.
 
-- **Lines** (`SetEstimateItem`: a `Drawing` and a quantity). Each line's group values (material,
-  grade, thickness, units, cut type) are the ones set on the line, else the drawing's library
-  link, else its own material (thickness: none; units: inches; cut type: laser). A drawing listed
-  twice, a cut-off or a quantity Make Nests refuses throws `ArgumentException`.
-- **Grouping** is Make Nests' own: each line becomes a stand-in `DrawingLibraryRecord` and
-  `SetReleasePlan.Build` groups them, so keys (`SetReleasePlan.GroupKey`), order and refusals
-  (no material or thickness, two drawings with one name) are the same. A refused group is not
-  nested: its lines are unplaced.
+**It always nests each group fresh.** The desktop's Make Nests by default merges a group into the
+newest Draft nest of the same material and re-nests the combined demand (`ReleasePanel.TargetOf`);
+`EstimateSet` never merges, so its sheet counts can differ from what Make Nests would give for the
+same set when such a Draft exists.
+
+- **Items** (`SetEstimateItem`: a `Drawing` and a quantity), drawings outside the library such as
+  session drawings. Each item's group values (material, grade, thickness, units, cut type) are the
+  ones set on it, else the drawing's library link, else its own material (thickness: none; units:
+  inches; cut type: laser). A drawing listed twice, a cut-off or a quantity outside 1 to
+  `SetReleaseRules.MaxDrawingQuantity` throws `ArgumentException` naming the drawing.
+- **Library** (`SetEstimateLibrary`): `Sets` (`SetReleasePlanLine`, sets read from the server and
+  their kits), `Drawings` (`SetReleaseDrawingLine`, library drawings on their own), `IncludeArchived`
+  and `Packages` (each library drawing's geometry by id). They go to `SetReleasePlan.Build` exactly
+  as Make Nests passes them, so its limits and messages apply: at most `MaxSetLines` sets of at most
+  `MaxQuantity` kits, set members at their quantity times the kits with no further cap. Items count
+  with the library drawings on their own against `MaxDrawingLines`. Only the drawings of groups that
+  will be nested need a package; `NestEstimator.PlanSet(items, library)` returns the plan without
+  nesting, so a caller reads only those.
+- **Grouping** is Make Nests' own: each item becomes a stand-in `DrawingLibraryRecord`, a drawing
+  on its own, and `SetReleasePlan.Build` groups them with the library lines, so keys
+  (`SetReleasePlan.GroupKey`), order, merged quantities and refusals (no material or thickness,
+  two drawings with one name) are the same. A refused group is not nested: its lines are
+  unplaced. Each group's `SetReleaseGroup.Warnings` (archived drawings ticked back in) and the
+  archived drawings left out are in the warnings.
 - **Nests.** Each group gets a throwaway nest made as File > New makes Make Nests' nests
   (`NewNestSource.CreateDefaultNest`: the nest defaults in the group's units, the defaults'
   machine with its clamps, support grid and spacing for the group's material and thickness),
@@ -304,25 +322,34 @@ cancellation token, and needs no WinForms, MCP or nest server.
   the nest defaults' plate.
 - **Auto Nest** is `ReleaseRenest.RunHeadlessAsync` with no MaterialLedger stock (so no stock
   codes) and `Nest.DefaultMinimumRemnantDimension`, on `EngineName`, else the engine last chosen
-  on the desktop (engine-selection.json), as Make Nests uses. `TimeLimit` wraps the engine in
+  on the desktop (`EngineSelection`, else engine-selection.json), as Make Nests uses; a saved engine
+  that is not available falls back to Default with the desktop's warning. `TimeLimit` wraps the engine in
   `DeadlineNestingEngine` (each solve keeps the best valid layout found by then; Default and
   Irregular search for the whole limit); without it the result is Make Nests' own. A solve that
-  throws leaves the group without plates and its `Error` set.
+  throws (a time limit with no valid layout throws `TimeoutException`) leaves the group without
+  plates and its `Error` set; a solve that keeps no layout leaves it without plates and the reason
+  in `Note`. Either way the group is not nested: it has no estimate.
 - **Estimate.** Each group's nest is estimated with `NestEstimator.Estimate` (planned on a copy;
   the returned nest stays unplanned) with `options.Estimate` and the group's machine, so times,
   money and warnings are those of estimating that nest. Shop rates are read once when not given,
   and the machines' materials are the density catalog when none is given. `Estimate.CutParameters`
-  must be in every nested group's units (leave it null for a set mixing units).
+  must be in every nested group's units, and `Estimate.CuttingParameters`, which carry no units,
+  need every nested group in one unit system (leave them null for a set whose nested groups mix
+  units). Refused groups do not count.
 - **Settings.** `NestDefaults` and `Machines` left null are read as Make Nests reads them, without
   writing (`MachineSettingsSource.LoadSavedNestDefaults`, `LoadSavedMachines`, which never seeds
   the built-in machine; in Database mode the server's shared copies). A caller that passes
   defaults, machines, engine and shop rates reads no settings.
 - **Result** (`SetEstimate`): `Groups` (`SetEstimateGroup`: key and group values, `Refusal`,
-  `Error`, Auto Nest's `Note`, the throwaway `Nest`, its `NestEstimate`, `Sheets`, and its lines),
-  `Drawings` (`SetEstimateDrawing` per input line: requested, placed and unplaced quantity, time,
-  money and sheet-equivalents per piece, and the copy's `DrawingEstimate`), totals (time, sheets,
-  unplaced, money: null when any group's is, or a group was refused) and warnings, each prefixed
-  with its group. `IsComplete` is false with any unplaced copy, refused or failed group, or
+  `Error`, Auto Nest's `Note`, `Warnings`, the throwaway `Nest`, `IsNested`, its `NestEstimate`
+  (null when not nested, so the group shows no time or money rather than zero), `Sheets`, and its
+  lines), `Drawings` (`SetEstimateDrawing` per item, then per library drawing in the order the sets
+  and drawings on their own first list it: `Item` or `LibraryItem`, `Name`, requested, placed and
+  unplaced quantity, time, money and sheet-equivalents per piece, and the copy's
+  `DrawingEstimate`), totals (time, sheets, unplaced, money) and warnings, each prefixed with its
+  group. Time, sheets and money totals are null when any group was not nested (refused, Auto Nest
+  failed or kept no layout), and money also when any group's is unknown: a partial sum would read
+  as a complete price. `IsComplete` is false with any unplaced copy, any group not nested, or an
   incomplete group estimate. A caller may save a group's nest; nothing is saved by default.
 
 ### MCP `estimate_set`
@@ -331,11 +358,12 @@ Quotes session drawings by exact name (`drawings: [{drawing, quantity, material?
 thickness?, cutType?}]`) and, in Database mode, library `sets: [{set, quantity}]` and
 `libraryDrawings: [{drawing, quantity}]` (ids or exact names, as `plan_release` takes them;
 `includeArchived`). A session drawing's missing group values come from its library link, else its
-own material, else the session nest's (material, thickness and units). Library drawings are read
-as Make Nests reads them (`SetReleasePlan`, then each package copied as `LibraryDrawingInsert`
-copies it); the server is only read. Also `sheetSizes` (WIDTHxLENGTH for every group),
-`timeLimitSeconds`, `engine`, the feeds of `estimate_nest` (only for a set in one unit system) and
-`cuttingParametersPath`. Nest defaults and machines come from the host's `MachineSettingsSource`
+own material, else the session nest's (material, thickness and units). Library sets and drawings
+go to `SetReleasePlan` as Make Nests passes them (same limits and messages), and only the
+packages of groups that will be nested are read, each copied as `LibraryDrawingInsert` copies it;
+the server is only read. Also `sheetSizes` (WIDTHxLENGTH for every group),
+`timeLimitSeconds`, `engine`, the feeds of `estimate_nest` and `cuttingParametersPath` (both refused
+when the groups to nest mix inches and millimeters; refused groups do not count). Nest defaults and machines come from the host's `MachineSettingsSource`
 without writing; money from the stored shop rates. It changes neither the session nor the server:
 
 ```json
@@ -348,8 +376,11 @@ without writing; money from the stored shop rates. It changes neither the sessio
                   "perPiece": { "seconds": 0, "cost": 0, "sheetEquivalents": 0.0333 } } ],
   "groups": [ { "key": "MILD STEEL|A36|0.25|Inches|Laser", "material": "Mild Steel", "grade": "A36", "thickness": 0.25,
                 "units": "in", "cutType": "laser", "isComplete": true, "refusal": null, "error": null,
-                "note": "Nested on 1 sheet, 20% used.", "engine": "Default", "sheets": 1, "unplaced": 0,
+                "note": "Nested on 1 sheet, 20% used.", "nested": true, "engine": "Default", "sheets": 1, "unplaced": 0,
                 "estimate": { "...": "the estimate_nest JSON of the group's nest" } } ],
   "warnings": []
 }
 ```
+
+A group that was refused or failed to nest has `"nested": false` and `"estimate": null`, and the
+totals' `seconds`, `sheets` and `cost` values are then null.

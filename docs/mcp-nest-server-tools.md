@@ -109,7 +109,8 @@ built-in machine into an empty Machines folder. Parameters and the JSON shape ar
 would nest them, without releasing anything: session drawings by name and, in Database mode,
 library `sets` and `libraryDrawings` taken as `plan_release` takes them. For the library it only
 reads (sets, drawing records and packages): no nest is saved, no release recorded, no nest
-number allocated and no drawing or set changed. Parameters and the JSON shape are in
+number allocated and no drawing or set changed. Each group is nested fresh, never merged into a
+Draft nest as `make_nests` may, so sheet counts can differ when such a Draft exists. Parameters and the JSON shape are in
 [nest estimates](nest-estimates.md#mcp-estimate_set); tests are in
 `tests/OpenNest.FrontEnd.Tests/McpEstimateSetToolsTests.cs` and, against the in-process
 server, `McpNestServerToolsTests.EstimateSet_QuotesALibrarySet_AndWritesNothingToTheServer`.
