@@ -23,8 +23,8 @@ EXPECTED = {
     "mixed-irregular": (6, 1),
     "rotation-edge-fit": (1, 1),
     "multi-sheet": (3, 3),
-    # Irregular holds eight a sheet; Rectangles' pinwheel fits all nine on one.
-    "pinwheel-rectangles": (9, 2),
+    # Its Lattice fills find the unequal-block pinwheel, so all nine fit on one sheet.
+    "pinwheel-rectangles": (9, 1),
 }
 
 

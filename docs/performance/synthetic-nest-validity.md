@@ -35,7 +35,7 @@ Sheet dimensions below are X length by Y width (the `Size` API takes width first
 | `mixed-irregular` | one triangle, two L shapes, three pentagons | 30 × 25 | 1 |
 | `rotation-edge-fit` | one 8 × 3 rectangle that must turn to fit | 3.52 × 8.52 | 1 |
 | `multi-sheet` | three 8 × 8 squares, only one fits each sheet | 10 × 10 | 3 |
-| `pinwheel-rectangles` | nine 30.40 × 21.65 rectangles; origin-edge clamp rail (1.5 wide, 0.625 deep, centers every 20) | 120 × 60 | 2 |
+| `pinwheel-rectangles` | nine 30.40 × 21.65 rectangles; origin-edge clamp rail (1.5 wide, 0.625 deep, centers every 20) | 120 × 60 | 1 |
 
 All drawings permit automatic rotation. The edge-fit fixture deliberately leaves
 0.02 extra work-area room: it is a tight rotated fit, not an exact-contact test.
