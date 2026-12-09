@@ -27,6 +27,8 @@ and connect each PC to it with **File > Storage Mode**.
   scrap cut-offs, and what to do when a plate isn't ready.
 - **[Trim and extend cut-offs](trim-extend-cutoff.md):** shorten or lengthen cut-off
   lines where they cross, and swap which line runs through a junction.
+- **[Cost estimate](cost-estimate.md):** what a nest costs in machine time, sheets and
+  money, per drawing and per plate, and the shop rates behind it.
 - **[Check a nest](validate.md):** Overlap Check, Validate Nest and the check that runs
   before every post.
 - **[Edit a plate by hand](edit-plates.md):** add and change plates, place, fill, move

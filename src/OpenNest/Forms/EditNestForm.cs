@@ -1144,6 +1144,8 @@ namespace OpenNest.Forms
             using var change = BeginChange("Edit Plate");
             using var form = new EditPlateForm(PlateView.Plate);
             form.Units = Nest.Units;
+            form.SetCostContext(new Desktop.Estimating.PlateCostContext(Nest, MachineSettings.FindMachine(Nest.Machine),
+                MachineSettings.LoadShopRates(out _), MachineSettings.LoadMaterials()));
 
             if (form.ShowDialog() == DialogResult.OK)
             {
@@ -1215,6 +1217,16 @@ namespace OpenNest.Forms
 
         public void CalculateNestCutTime() =>
             ShowCutTime(cutparams => CutTimeReport.ForNest(Nest, cutparams));
+
+        /// <summary>
+        /// Nest &gt; Cost Estimate: times and prices the nest on a copy, so this nest is never
+        /// changed, even for plates it plans.
+        /// </summary>
+        public void ShowCostEstimate()
+        {
+            using var form = new CostEstimateForm(Nest);
+            form.ShowDialog(DialogOwner);
+        }
 
         private void ShowCutTime(Func<CutParameters, CutTimeReport> report)
         {

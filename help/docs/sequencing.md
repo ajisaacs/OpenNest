@@ -123,6 +123,9 @@ remembered as your own: change one and the new value is used for this estimate o
 nests without machine rates keep using your remembered values. An etch feed set on the
 machine times the etching; there is no box for it.
 
+To turn the time into money per drawing and per plate, use
+[**Nest > Cost Estimate...**](cost-estimate.md).
+
 !!! note "An estimate, not a quote"
     The acceleration comes from the machine in **Tools > Machine Configuration**. A
     machine shown as **(placeholder)** has no measured limits yet, so its times are

@@ -1,4 +1,4 @@
-namespace OpenNest.Forms
+﻿namespace OpenNest.Forms
 {
     partial class MainForm
     {
@@ -93,6 +93,7 @@ namespace OpenNest.Forms
             toolStripMenuItem14 = new System.Windows.Forms.ToolStripSeparator();
             mnuToolsMachineConfig = new System.Windows.Forms.ToolStripMenuItem();
             mnuToolsNestDefaults = new System.Windows.Forms.ToolStripMenuItem();
+            mnuToolsShopRates = new System.Windows.Forms.ToolStripMenuItem();
             mnuToolsSaveCurrentAsDefaults = new System.Windows.Forms.ToolStripMenuItem();
             mnuToolsOptions = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem15 = new System.Windows.Forms.ToolStripSeparator();
@@ -121,6 +122,7 @@ namespace OpenNest.Forms
             mnuNestPost = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem19 = new System.Windows.Forms.ToolStripSeparator();
             calculateCutTimeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            mnuNestCostEstimate = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem22 = new System.Windows.Forms.ToolStripSeparator();
             mnuNestAutomaticCutOff = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestPlanCutting = new System.Windows.Forms.ToolStripMenuItem();
@@ -591,7 +593,7 @@ namespace OpenNest.Forms
             // 
             // mnuTools
             // 
-            mnuTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuToolsMeasureArea, mnuToolsBestFitViewer, toolStripMenuItem14, mnuToolsMachineConfig, mnuToolsNestDefaults, mnuToolsSaveCurrentAsDefaults, mnuToolsOptions, toolStripMenuItem15, mnuSetOffsetIncrement, mnuSetRotationIncrement });
+            mnuTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuToolsMeasureArea, mnuToolsBestFitViewer, toolStripMenuItem14, mnuToolsMachineConfig, mnuToolsNestDefaults, mnuToolsShopRates, mnuToolsSaveCurrentAsDefaults, mnuToolsOptions, toolStripMenuItem15, mnuSetOffsetIncrement, mnuSetRotationIncrement });
             mnuTools.Name = "mnuTools";
             mnuTools.Size = new System.Drawing.Size(47, 20);
             mnuTools.Text = "&Tools";
@@ -650,6 +652,13 @@ namespace OpenNest.Forms
             mnuToolsNestDefaults.Text = "Nest Defaults...";
             mnuToolsNestDefaults.Click += NestDefaults_Click;
             //
+            // mnuToolsShopRates
+            //
+            mnuToolsShopRates.Name = "mnuToolsShopRates";
+            mnuToolsShopRates.Size = new System.Drawing.Size(214, 22);
+            mnuToolsShopRates.Text = "Shop Rates...";
+            mnuToolsShopRates.Click += ShopRates_Click;
+            //
             // mnuToolsSaveCurrentAsDefaults
             //
             mnuToolsSaveCurrentAsDefaults.Name = "mnuToolsSaveCurrentAsDefaults";
@@ -666,7 +675,7 @@ namespace OpenNest.Forms
             // 
             // mnuNest
             // 
-            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns });
+            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, mnuNestCostEstimate, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns });
             mnuNest.Name = "mnuNest";
             mnuNest.Size = new System.Drawing.Size(43, 20);
             mnuNest.Text = "&Nest";
@@ -822,6 +831,13 @@ namespace OpenNest.Forms
             calculateCutTimeToolStripMenuItem.Size = new System.Drawing.Size(205, 22);
             calculateCutTimeToolStripMenuItem.Text = "Calculate Cut Time";
             calculateCutTimeToolStripMenuItem.Click += CalculateNestCutTime_Click;
+            //
+            // mnuNestCostEstimate
+            //
+            mnuNestCostEstimate.Name = "mnuNestCostEstimate";
+            mnuNestCostEstimate.Size = new System.Drawing.Size(205, 22);
+            mnuNestCostEstimate.Text = "Cost Estimate...";
+            mnuNestCostEstimate.Click += CostEstimate_Click;
             //
             // toolStripMenuItem22
             //
@@ -1485,6 +1501,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolStripMenuItem mnuTools;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsMachineConfig;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsNestDefaults;
+        private System.Windows.Forms.ToolStripMenuItem mnuToolsShopRates;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsSaveCurrentAsDefaults;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsOptions;
         private System.Windows.Forms.ToolStripMenuItem mnuNest;
@@ -1569,6 +1586,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolStripButton btnSave;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem19;
         private System.Windows.Forms.ToolStripMenuItem calculateCutTimeToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem mnuNestCostEstimate;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem20;
         private System.Windows.Forms.ToolStripMenuItem calculateCutTimeToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateSimulateCutting;

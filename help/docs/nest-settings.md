@@ -36,8 +36,10 @@ Configuration...**, which opens the nest machine's settings for this material; s
 - **Units:** **Inches** or **Millimeters**.
 
 **Defaults** tab: the **Size**, **Part Spacing**, **Edge Spacing** and **Quadrant** that
-new plates in this nest get. Check **Use these defaults for new nests** to save them for
-every new nest as well. **Notes** tab: free text saved with the nest.
+new plates in this nest get, and the **Sheet cost** of one sheet of that size, which the
+[cost estimate](cost-estimate.md#sheet-cost) uses for plates of the default size without
+a cost of their own (blank for none). Check **Use these defaults for new nests** to save
+the size and spacing for every new nest as well; the sheet cost stays with this nest. **Notes** tab: free text saved with the nest.
 
 To change one plate instead, use **Plate > Edit**; see
 [Edit a plate by hand](edit-plates.md#plates).

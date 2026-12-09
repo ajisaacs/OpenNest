@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Desktop;
+using OpenNest.Desktop.Estimating;
 using OpenNest.IO;
 using Timer = System.Windows.Forms.Timer;
 
@@ -14,6 +16,10 @@ namespace OpenNest.Forms
 
         private Units units;
         private SheetOutline outline;
+        private PlateCostContext costContext;
+        // The cost the box was filled with and its text: an untouched box keeps the exact value.
+        private double? shownCost;
+        private string shownCostText = "";
 
         public EditPlateForm(Plate plate)
         {
@@ -31,6 +37,9 @@ namespace OpenNest.Forms
                 EnableCheck();
             };
             Disposed += (sender, e) => timer.Dispose();
+
+            chargeFullSheetBox.Items.AddRange(SheetCostText.ChargeFullSheetItems(null, known: false).ToArray());
+            chargeFullSheetBox.SelectedIndex = 0;
 
             Load(plate);
             EnableCheck();
@@ -122,7 +131,74 @@ namespace OpenNest.Forms
             }
         }
 
-        public void EnableCheck() => applyButton.Enabled = Values.CanApplyWithSize(SizeString, out _);
+        /// <summary>The sheet cost as typed: blank is automatic (the nest default or the sheet's weight).</summary>
+        public string CostText
+        {
+            get { return costBox.Text; }
+            set { costBox.Text = value ?? ""; }
+        }
+
+        /// <summary>Whether the sheet is charged in full: Automatic, Yes or No.</summary>
+        public ChargeFullSheetChoice ChargeFullSheet
+        {
+            get { return (ChargeFullSheetChoice)System.Math.Max(0, chargeFullSheetBox.SelectedIndex); }
+            set { chargeFullSheetBox.SelectedIndex = (int)value; }
+        }
+
+        /// <summary>
+        /// Lets the dialog show what Automatic resolves to and what a blank cost would use, for
+        /// the size typed. Without it those stay plain.
+        /// </summary>
+        public void SetCostContext(PlateCostContext context)
+        {
+            costContext = context;
+            RefreshCostHints();
+        }
+
+        public void EnableCheck()
+        {
+            applyButton.Enabled = Values.CanApplyWithSize(SizeString, out _) && TryEnteredCost(out _);
+            RefreshCostHints();
+        }
+
+        // The typed cost; the shown one when the box is untouched, so a round trip never changes it.
+        private bool TryEnteredCost(out double? cost)
+        {
+            if (costBox.Text == shownCostText)
+            {
+                cost = shownCost;
+                return true;
+            }
+            return MoneyText.TryParseCost(costBox.Text, out cost);
+        }
+
+        private void RefreshCostHints()
+        {
+            if (chargeFullSheetBox.Items.Count == 0)
+                return;
+            var size = Outline?.Size ?? (OpenNest.Geometry.Size.TryParse(SizeString, out var typed) ? typed : (OpenNest.Geometry.Size?)null);
+            Plate sheet = null;
+            if (costContext != null && size is { } known)
+                sheet = Outline != null ? new Plate { Outline = Outline } : new Plate(known);
+
+            var automatic = sheet == null
+                ? SheetCostText.AutomaticItem(null, known: false)
+                : SheetCostText.AutomaticItem(costContext.IsStocked(sheet));
+            if (!Equals(chargeFullSheetBox.Items[0], automatic))
+            {
+                // Replacing an item can clear the selection; the choice stays as it was.
+                var selected = chargeFullSheetBox.SelectedIndex;
+                chargeFullSheetBox.Items[0] = automatic;
+                chargeFullSheetBox.SelectedIndex = selected;
+            }
+
+            if (!TryEnteredCost(out var cost))
+                costHint.Text = "Enter a number of zero or more, or leave it blank.";
+            else if (cost != null)
+                costHint.Text = cost == 0 ? "Customer-supplied sheet" : "This plate's own cost";
+            else
+                costHint.Text = sheet == null ? "Blank is automatic" : SheetCostText.BlankCostText(costContext.AutomaticCost(sheet));
+        }
 
         // The values but the size, which the size box holds as typed.
         private PlateEditValues Values => new()
@@ -149,14 +225,28 @@ namespace OpenNest.Forms
             Quantity = values.Quantity;
             Quadrant = values.Quadrant;
             Outline = values.Outline;
+            shownCost = plate.Cost;
+            costBox.Text = shownCostText = MoneyText.FormatCost(plate.Cost);
+            ChargeFullSheet = SheetCostText.ChoiceOf(plate.ChargeFullSheet);
         }
 
         /// <summary>Writes the dialog's values to the plate, as Done does.</summary>
         internal void Apply() => Save();
 
-        // The outline carries its own size; a parsed size would drop it.
-        private void Save() =>
+        // The outline carries its own size; a parsed size would drop it. Done is enabled only
+        // while the cost reads.
+        private void Save()
+        {
             (Values with { Size = Outline?.Size ?? OpenNest.Geometry.Size.Parse(SizeString) }).ApplyTo(plate);
+            if (TryEnteredCost(out var cost))
+                plate.Cost = cost;
+            plate.ChargeFullSheet = SheetCostText.ValueOf(ChargeFullSheet);
+        }
+
+        private void costBox_TextChanged(object sender, EventArgs e)
+        {
+            EnableCheck();
+        }
 
         private void plateSettings_SizeTextChanged(object sender, EventArgs e)
         {

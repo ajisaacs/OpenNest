@@ -216,6 +216,18 @@ namespace OpenNest.Forms
             SaveNestDefaults(owner, defaults);
         }
 
+        /// <summary>
+        /// The shop rates cost estimates use (see <see cref="MachineSettingsSource.LoadShopRates"/>):
+        /// the server's once it holds them, otherwise this PC's file; read only.
+        /// </summary>
+        public static ShopRates LoadShopRates(out ShopRatesStatus status) => Source.LoadShopRates(out status);
+
+        /// <summary>
+        /// Saves the shop rates where they are read. Throws <see cref="System.IO.IOException"/>
+        /// when the server cannot take them.
+        /// </summary>
+        public static void SaveShopRates(ShopRates rates) => Source.SaveShopRates(rates);
+
         /// <summary>The app settings the shared rules read and save.</summary>
         private sealed class AppUserSettings : IMachineUserSettings
         {

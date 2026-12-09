@@ -316,6 +316,8 @@ namespace OpenNest.Forms
 
         private void CalculateNestCutTime_Click(object sender, EventArgs e) => WithActive(f => f.CalculateNestCutTime());
 
+        private void CostEstimate_Click(object sender, EventArgs e) => WithActive(f => f.ShowCostEstimate());
+
         private void NestRemoveLeadIns_Click(object sender, EventArgs e) => WithActive(f => f.RemoveLeadInsAllPlates());
 
         #endregion Nest Menu Events

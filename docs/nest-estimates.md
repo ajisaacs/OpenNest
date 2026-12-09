@@ -194,6 +194,30 @@ It runs on the caller's thread and never changes the nest.
   `Unplanned` plate or untimed plate, so a quote can gate on it. Warnings name unplanned
   plates, unplaced parts, untimed plates and drawings with no area.
 
+### WinForms: Nest > Cost Estimate, Tools > Shop Rates, plate costs
+
+- **Cost Estimate** (`CostEstimateForm`) captures a `NestSnapshot` of the open nest on the UI
+  thread and runs `NestEstimator.Estimate` on the restored copy with `Task.Run` (Cancel stops
+  it), so the open nest is never read off the UI thread or changed, planning included. Options:
+  this PC's saved cut-time values (`SavedCutParameters.Load`), the nest's machine, the catalogs'
+  materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
+  missing or unreadable rates). What it shows comes from the toolkit-neutral
+  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (remnant credit only while the
+  credit is on), drawing and plate rows, status and rates lines, warnings and the tab-separated
+  copy. Unknown money is `MoneyText.Unknown` (a dash), never zero. Saving Shop Rates from it
+  runs the estimate again.
+- **Shop Rates** (`ShopRatesForm`, rules in `ShopRatesEdit`) lists every machine on file, then
+  rated machines no longer on file; saves only rows that were rated or set a rate or an
+  efficiency other than 1; refuses negative values, a markup not above 0, a salvage rate outside
+  0 to 1 and an efficiency outside (0, 1.5] (`ShopRatesEdit.MaximumEfficiency`: above 1 lets a
+  machine beat the estimate, while a slip such as 8 for 0.8 is caught); keeps
+  `ShopRates.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
+- **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
+  `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
+  blank box gives (`PlateCostContext`). **Nest > Edit**'s Defaults tab edits
+  `PlateDefaults.Cost` (`NestInfoValues.DefaultSheetCost`, part of its undo key). Both are
+  recorded by the dialogs' existing undo steps.
+
 ### MCP `estimate_nest`
 
 Estimates the session's nest (the loaded nest, or a nest of everything in the session) and

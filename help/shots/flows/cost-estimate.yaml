@@ -1,0 +1,33 @@
+description: >
+  Cost estimate pictures (cost-estimate.md): Tools > Shop Rates with the made-up rates in
+  help/samples/shop-rates.json, Plate > Edit's Cost box, and Nest > Cost Estimate on the
+  tutorial nest given 1/4" Mild Steel A36, its plate planned for the estimate on a copy.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest, files: {shop-rates.json: help/samples/shop-rates.json}}
+  - wait: 2
+  - click: {menu: [Nest, Edit]}
+  - wait_window: {title: ^Edit Nest, as: edit}
+  - keys: {window: edit, id: materialBox, text: "Mild Steel{TAB}"}
+  - keys: {window: edit, id: gradeBox, text: "A36{TAB}"}
+  - keys: {window: edit, id: thicknessBox, text: "0.25{TAB}"}
+  - click: {window: edit, id: applyButton, wait: 2}
+
+  - click: {menu: [Tools, Shop Rates...]}
+  - wait_window: {title: ^Shop Rates$, as: rates}
+  - wait: 1
+  - capture: {name: shop-rates, window: rates}
+  - close_window: rates
+
+  - click: {menu: [Plate, Edit]}
+  - wait_window: {title: ^Edit Plate$, as: plate}
+  - wait: 1
+  - capture: {name: edit-plate-cost, window: plate}
+  - close_window: plate
+
+  - click: {menu: [Nest, Cost Estimate...]}
+  - wait_window: {title: ^Cost Estimate, as: estimate}
+  - wait: 60
+  - capture: {name: cost-estimate, window: estimate}
+  - select_tab: {window: estimate, tab: Plates}
+  - wait: 1
+  - capture: {name: cost-estimate-plates, window: estimate}

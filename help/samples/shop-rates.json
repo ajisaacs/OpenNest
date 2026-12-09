@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "machines": {
+    "CL-980": { "hourlyRate": 100, "efficiency": 0.8 },
+    "Generic Laser": { "hourlyRate": 90, "efficiency": 1 }
+  },
+  "materials": [
+    { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 },
+    { "name": "Mild Steel", "grade": "A36", "pricePerPound": 0.55 },
+    { "name": "Stainless", "grade": "304", "pricePerPound": 2.1 }
+  ],
+  "materialMarkup": 1.25,
+  "laborRate": 40,
+  "setupMinutes": 12,
+  "remnantCredit": { "enabled": true, "salvageRate": 0.5, "minimumDimension": 12 }
+}

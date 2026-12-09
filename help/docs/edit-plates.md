@@ -22,6 +22,10 @@ The **Plates** tab lists every sheet in the nest with its size and utilization.
 - **Plate > Edit** changes the plate's **Size**, its **Quantity** (how many sheets are
   cut with this layout), its **Part Spacing** and **Edge Spacing**, and the
   **Quadrant** its origin is in, and can give it a [sheet outline](#sheet-outline).
+  Under **Cost**, **Sheet cost** is what one sheet of this plate costs (leave it blank
+  to use the nest's default or the sheet's weight; the gray text beside it shows the cost
+  a blank box gives now), and **Charge full sheet** says whether the whole sheet goes to
+  its parts with no remnant credit; see [Cost estimate](cost-estimate.md#sheet-cost).
 - **Plate > Set as Default** makes this plate's size and spacing the default for new
   plates in this nest and for new nests; see
   [Nest settings](nest-settings.md#nest-defaults).

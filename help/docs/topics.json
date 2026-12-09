@@ -67,6 +67,8 @@
     "material-ledger": "auto-nest.html#materialledger",
     "nest-status": "nest-server.html#nest-status",
     "shared-settings": "nest-server.html#shared-settings",
-    "ledger-holds": "nest-server.html#ledger-holds"
+    "ledger-holds": "nest-server.html#ledger-holds",
+    "cost-estimate": "cost-estimate.html",
+    "shop-rates": "cost-estimate.html#shop-rates"
   }
 }

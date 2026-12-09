@@ -1,0 +1,99 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows.Forms;
+using OpenNest.Data;
+using OpenNest.Forms;
+
+namespace OpenNest.WinForms.Tests.Forms;
+
+/// <summary>Tools &gt; Shop Rates: read-only rates cannot be saved, a save keeps unknown fields, and bad values are refused.</summary>
+public class ShopRatesFormTests
+{
+    private static ShopRates Stored() => ShopRates.Parse("""
+        {
+          "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } },
+          "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
+          "materialMarkup": 1.25, "setupMinutes": 12,
+          "futureField": 7
+        }
+        """, out _);
+
+    [Fact]
+    public void ReadOnlySourceDisablesSave() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(),
+            ("Shared, read-only: the server cannot be reached.", true));
+        var saved = false;
+        form.SaveRates = _ => saved = true;
+
+        Assert.False(Control<Button>(form, "saveButton").Enabled);
+        Assert.True(Control<DataGridView>(form, "machinesGrid").ReadOnly);
+        Assert.False(Control<DataGridView>(form, "materialsGrid").AllowUserToAddRows);
+        Assert.False(Control<GroupBox>(form, "otherGroup").Enabled);
+        Assert.Equal("Shared, read-only: the server cannot be reached.", Control<Label>(form, "sourceLabel").Text);
+
+        Click(form);
+        Assert.False(saved);
+    });
+
+    [Fact]
+    public void SaveKeepsUnknownFieldsAndTheEditedRates() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1", "Laser 2" }, new[] { "Mild Steel" }, ("Saved on this PC.", false));
+        ShopRates? saved = null;
+        form.SaveRates = rates => saved = rates;
+        var grid = Control<DataGridView>(form, "machinesGrid");
+        Assert.Equal(2, grid.Rows.Count);
+        grid.Rows[1].Cells[1].Value = 75.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+        Click(form);
+
+        Assert.NotNull(saved);
+        Assert.Equal(DialogResult.OK, form.DialogResult);
+        Assert.Equal(75, saved!.FindMachine("Laser 2")!.HourlyRate);
+        Assert.Equal(0.8, saved.FindMachine("Laser 1")!.Efficiency);
+        Assert.Equal(1.25, saved.MaterialMarkup);
+        using var json = JsonDocument.Parse(saved.ToJson());
+        Assert.Equal(7, json.RootElement.GetProperty("futureField").GetInt32());
+    });
+
+    [Fact]
+    public void AnEfficiencyAboveTheLimitIsNotSaved() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        var saved = false;
+        string? message = null;
+        form.SaveRates = _ => saved = true;
+        form.ShowMessage = (text, _) => message = text;
+        Control<DataGridView>(form, "machinesGrid").Rows[0].Cells[2].Value = "8";
+
+        Click(form);
+
+        Assert.False(saved);
+        Assert.NotEqual(DialogResult.OK, form.DialogResult);
+        Assert.Contains("Laser 1: the efficiency", message);
+    });
+
+    [Fact]
+    public void ASaveTheServerRefusesShowsWhy() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Shared with every workstation on the nest server.", false));
+        string? message = null;
+        form.SaveRates = _ => throw new IOException("Someone else saved the shop rates first.");
+        form.ShowMessage = (text, _) => message = text;
+
+        Click(form);
+
+        Assert.NotEqual(DialogResult.OK, form.DialogResult);
+        Assert.Contains("Someone else saved the shop rates first.", message);
+        Assert.Null(form.SavedRates);
+    });
+
+    private static void Click(ShopRatesForm form) => UndoTestEnv.Invoke(form, "saveButton_Click", null, EventArgs.Empty);
+
+    private static T Control<T>(Form form, string name) where T : Control =>
+        Assert.IsType<T>(form.Controls.Find(name, true).Single());
+
+    private static void RunSta(Action action) =>
+        StaTestThread.Run(action, TimeSpan.FromSeconds(30), "The Shop Rates test did not complete.");
+}

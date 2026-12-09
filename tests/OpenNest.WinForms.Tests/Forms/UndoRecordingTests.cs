@@ -165,6 +165,41 @@ public class UndoRecordingTests
     });
 
     [Fact]
+    public void EditingAPlatesCostIsUndoable() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        UndoTestEnv.AcceptWhenShown<EditPlateForm>(form =>
+        {
+            form.CostText = 125.5.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            form.ChargeFullSheet = Desktop.Estimating.ChargeFullSheetChoice.Yes;
+        });
+        env.AssertOneUndoableEdit("Edit Plate", env.Editor.EditPlate);
+        Assert.Equal(125.5, env.Nest.Plates[0].Cost);
+        Assert.True(env.Nest.Plates[0].ChargeFullSheet);
+    });
+
+    [Fact]
+    public void ClearingAPlatesCostIsUndoable() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        UndoTestEnv.AcceptWhenShown<EditPlateForm>(form =>
+        {
+            Assert.Equal(Desktop.Estimating.ChargeFullSheetChoice.No, form.ChargeFullSheet);
+            form.CostText = "";
+            form.ChargeFullSheet = Desktop.Estimating.ChargeFullSheetChoice.Automatic;
+        });
+        env.AssertOneUndoableEdit("Edit Plate", env.Editor.EditPlate);
+        Assert.Null(env.Nest.Plates[0].Cost);
+        Assert.Null(env.Nest.Plates[0].ChargeFullSheet);
+    }, () =>
+    {
+        var nest = UndoTestEnv.BuildNest();
+        nest.Plates[0].Cost = 80;
+        nest.Plates[0].ChargeFullSheet = false;
+        return nest;
+    });
+
+    [Fact]
     public void CancelingEditPlateRecordsNothing() => UndoTestEnv.Run(env =>
     {
         env.Editor.PlateManager.LoadAt(2);
@@ -543,6 +578,14 @@ public class UndoRecordingTests
         });
         env.AssertOneUndoableEdit("Nest Info", () => Assert.True(env.Editor.ShowNestInfoEditorAsync().IsCompleted));
         Assert.Equal("edited", env.Nest.Notes);
+    });
+
+    [Fact]
+    public void EditingTheNestsDefaultSheetCostIsUndoable() => UndoTestEnv.Run(env =>
+    {
+        UndoTestEnv.AcceptWhenShown<EditNestInfoForm>(form => form.DefaultCostText = "80");
+        env.AssertOneUndoableEdit("Nest Info", () => Assert.True(env.Editor.ShowNestInfoEditorAsync().IsCompleted));
+        Assert.Equal(80, env.Nest.PlateDefaults.Cost);
     });
 
     [Fact]

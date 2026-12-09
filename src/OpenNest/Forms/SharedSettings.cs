@@ -49,6 +49,9 @@ namespace OpenNest.Forms
         /// </summary>
         public static (string Text, bool ReadOnly) NestDefaultsSource() => Source.NestDefaultsSource();
 
+        /// <summary>Where Tools > Shop Rates saves (the server once it holds them) and whether it can save there now.</summary>
+        public static (string Text, bool ReadOnly) ShopRatesSource() => Source.ShopRatesSource();
+
         /// <summary>The key of a post's shared settings.</summary>
         public static string PostKey(IPostProcessor postProcessor) => SharedSettingsSource.PostKey(postProcessor);
 

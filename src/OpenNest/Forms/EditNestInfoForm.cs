@@ -20,6 +20,9 @@ namespace OpenNest.Forms
         private List<MachineConfig> thicknessMachines = new();
         private string suggestedThicknessName = "";
         private double? namedThickness;
+        // The default cost the box was filled with and its text: an untouched box keeps the exact value.
+        private double? shownDefaultCost;
+        private string shownDefaultCostText = "";
 
         public EditNestInfoForm()
         {
@@ -54,6 +57,7 @@ namespace OpenNest.Forms
                 RefreshThicknessName(thicknessEdited: false);
             };
             gradeBox.TextChanged += (sender, e) => RefreshThicknessName(thicknessEdited: false);
+            defaultCostBox.TextChanged += (sender, e) => EnableCheck();
             EnableCheck();
         }
 
@@ -334,7 +338,32 @@ namespace OpenNest.Forms
             set { plateSettings.Quadrant = value; }
         }
 
-        public void EnableCheck() => applyButton.Enabled = GetValues().CanApply(thicknessBox.IsValid);
+        /// <summary>The nest's default sheet cost as typed; blank for none.</summary>
+        public string DefaultCostText
+        {
+            get { return defaultCostBox.Text; }
+            set { defaultCostBox.Text = value ?? ""; }
+        }
+
+        public void EnableCheck()
+        {
+            var costValid = TryDefaultCost(out _);
+            applyButton.Enabled = GetValues().CanApply(thicknessBox.IsValid) && costValid;
+            defaultCostHint.Text = costValid
+                ? "For plates of the default size; blank for none"
+                : "Enter a number of zero or more, or leave it blank.";
+        }
+
+        // The typed default cost; the shown one when the box is untouched, so a round trip never changes it.
+        private bool TryDefaultCost(out double? cost)
+        {
+            if (defaultCostBox.Text == shownDefaultCostText)
+            {
+                cost = shownDefaultCost;
+                return true;
+            }
+            return Desktop.Estimating.MoneyText.TryParseCost(defaultCostBox.Text, out cost);
+        }
 
         /// <summary>The values shown, as Done writes them.</summary>
         public NestInfoValues GetValues() => new()
@@ -359,6 +388,7 @@ namespace OpenNest.Forms
             RightSpacing = RightSpacing,
             BottomSpacing = BottomSpacing,
             Quadrant = Quadrant,
+            DefaultSheetCost = TryDefaultCost(out var cost) ? cost : shownDefaultCost,
         };
 
         public void LoadNestInfo(Nest nest)
@@ -386,6 +416,8 @@ namespace OpenNest.Forms
             RightSpacing = values.RightSpacing;
             BottomSpacing = values.BottomSpacing;
             Quadrant = values.Quadrant;
+            shownDefaultCost = values.DefaultSheetCost;
+            defaultCostBox.Text = shownDefaultCostText = Desktop.Estimating.MoneyText.FormatCost(values.DefaultSheetCost);
 
             SetUnits(values.Units);
         }

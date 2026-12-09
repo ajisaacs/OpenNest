@@ -62,6 +62,9 @@
             this.defaultsLabel = new System.Windows.Forms.Label();
             this.plateSettings = new OpenNest.Controls.PlateSettingsEditor();
             this.useForNewNestsBox = new System.Windows.Forms.CheckBox();
+            this.labelDefaultCost = new System.Windows.Forms.Label();
+            this.defaultCostBox = new System.Windows.Forms.TextBox();
+            this.defaultCostHint = new System.Windows.Forms.Label();
             this.notesPage = new System.Windows.Forms.TabPage();
             this.notesBox = new System.Windows.Forms.TextBox();
             this.bottomPanel1 = new OpenNest.Controls.BottomPanel();
@@ -93,7 +96,7 @@
             this.tabControl1.Location = new System.Drawing.Point(12, 12);
             this.tabControl1.Name = "tabControl1";
             this.tabControl1.SelectedIndex = 0;
-            this.tabControl1.Size = new System.Drawing.Size(576, 350);
+            this.tabControl1.Size = new System.Drawing.Size(576, 382);
             this.tabControl1.SizeMode = System.Windows.Forms.TabSizeMode.Fixed;
             this.tabControl1.TabIndex = 0;
             //
@@ -382,6 +385,9 @@
             // defaultsPage
             //
             this.defaultsPage.Controls.Add(this.useForNewNestsBox);
+            this.defaultsPage.Controls.Add(this.labelDefaultCost);
+            this.defaultsPage.Controls.Add(this.defaultCostBox);
+            this.defaultsPage.Controls.Add(this.defaultCostHint);
             this.defaultsPage.Controls.Add(this.plateSettings);
             this.defaultsPage.Controls.Add(this.defaultsLabel);
             this.defaultsPage.Name = "defaultsPage";
@@ -410,12 +416,38 @@
             // useForNewNestsBox
             //
             this.useForNewNestsBox.AutoSize = true;
-            this.useForNewNestsBox.Location = new System.Drawing.Point(12, 282);
+            this.useForNewNestsBox.Location = new System.Drawing.Point(12, 316);
             this.useForNewNestsBox.Name = "useForNewNestsBox";
-            this.useForNewNestsBox.TabIndex = 2;
+            this.useForNewNestsBox.TabIndex = 5;
             this.useForNewNestsBox.Text = "Also use these defaults for new nests";
             this.useForNewNestsBox.UseVisualStyleBackColor = true;
             this.useForNewNestsBox.Visible = false;
+            //
+            // labelDefaultCost
+            //
+            this.labelDefaultCost.AutoSize = true;
+            this.labelDefaultCost.Location = new System.Drawing.Point(12, 285);
+            this.labelDefaultCost.Name = "labelDefaultCost";
+            this.labelDefaultCost.TabIndex = 2;
+            this.labelDefaultCost.Text = "Sheet cost :";
+            //
+            // defaultCostBox
+            //
+            this.defaultCostBox.Location = new System.Drawing.Point(116, 282);
+            this.defaultCostBox.Name = "defaultCostBox";
+            this.defaultCostBox.Size = new System.Drawing.Size(110, 22);
+            this.defaultCostBox.TabIndex = 3;
+            this.toolTip.SetToolTip(this.defaultCostBox, "What one sheet of the default size costs. Plates of that size without their own cost use it.");
+            //
+            // defaultCostHint
+            //
+            this.defaultCostHint.AutoEllipsis = true;
+            this.defaultCostHint.ForeColor = System.Drawing.SystemColors.GrayText;
+            this.defaultCostHint.Location = new System.Drawing.Point(234, 285);
+            this.defaultCostHint.Name = "defaultCostHint";
+            this.defaultCostHint.Size = new System.Drawing.Size(325, 18);
+            this.defaultCostHint.TabIndex = 4;
+            this.defaultCostHint.Text = "For plates of the default size; blank for none";
             //
             // notesPage
             //
@@ -441,7 +473,7 @@
             this.bottomPanel1.Controls.Add(this.applyButton);
             this.bottomPanel1.Controls.Add(this.cancelButton);
             this.bottomPanel1.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.bottomPanel1.Location = new System.Drawing.Point(0, 370);
+            this.bottomPanel1.Location = new System.Drawing.Point(0, 402);
             this.bottomPanel1.Name = "bottomPanel1";
             this.bottomPanel1.Size = new System.Drawing.Size(600, 50);
             this.bottomPanel1.TabIndex = 1;
@@ -484,7 +516,7 @@
             //
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.CancelButton = this.cancelButton;
-            this.ClientSize = new System.Drawing.Size(600, 420);
+            this.ClientSize = new System.Drawing.Size(600, 452);
             this.Controls.Add(this.tabControl1);
             this.Controls.Add(this.bottomPanel1);
             this.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -551,6 +583,9 @@
         private System.Windows.Forms.Label defaultsLabel;
         private OpenNest.Controls.PlateSettingsEditor plateSettings;
         private System.Windows.Forms.CheckBox useForNewNestsBox;
+        private System.Windows.Forms.Label labelDefaultCost;
+        private System.Windows.Forms.TextBox defaultCostBox;
+        private System.Windows.Forms.Label defaultCostHint;
         private System.Windows.Forms.TabPage notesPage;
         private System.Windows.Forms.TextBox notesBox;
         private OpenNest.Controls.BottomPanel bottomPanel1;

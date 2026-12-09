@@ -260,6 +260,8 @@ namespace OpenNest.Forms
             }
         }
 
+        private void ShopRates_Click(object sender, EventArgs e) => ShopRatesForm.ShowAndSave(this);
+
         private void SaveCurrentAsDefaults_Click(object sender, EventArgs e)
         {
             if (activeForm == null)

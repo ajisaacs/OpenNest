@@ -125,7 +125,7 @@ internal sealed record UndoTestEnv(MainForm Host, EditNestForm Editor)
 
         Line($"machine {nest.Machine?.Id} support {nest.SupportBed != null} units {nest.Units}");
         Line($"material {nest.Material?.Name} {nest.Material?.Grade} thickness {nest.Thickness} customer {nest.Customer} notes {nest.Notes}");
-        Line($"defaults {nest.PlateDefaults.Size} {nest.PlateDefaults.PartSpacing} {nest.PlateDefaults.ClampRail != null}");
+        Line($"defaults {nest.PlateDefaults.Size} {nest.PlateDefaults.PartSpacing} {nest.PlateDefaults.ClampRail != null} cost {nest.PlateDefaults.Cost}");
         Line($"options {nest.PlateOptions.Count} salvage {nest.SalvageRate} remnant {nest.MinimumRemnantDimension}");
         foreach (var drawing in nest.Drawings.OrderBy(d => d.Name))
         {
@@ -135,6 +135,7 @@ internal sealed record UndoTestEnv(MainForm Host, EditNestForm Editor)
         foreach (var plate in nest.Plates)
         {
             Line($"plate {plate.Size} x{plate.Quantity} spacing {plate.PartSpacing} edge {plate.EdgeSpacing.Left},{plate.EdgeSpacing.Bottom},{plate.EdgeSpacing.Right},{plate.EdgeSpacing.Top} quadrant {plate.Quadrant}");
+            Line($"  cost {plate.Cost} full sheet {plate.ChargeFullSheet}");
             Line($"  params {(plate.CuttingParameters == null ? "none" : IO.CuttingParametersSerializer.Serialize(plate.CuttingParameters))}");
             var clamps = plate.ClampZones.Select(z => FormattableString.Invariant($"{z.Id}@{z.Bounds.X:F4},{z.Bounds.Y:F4},{z.Bounds.Width:F4},{z.Bounds.Length:F4}"));
             Line($"  clamps [{string.Join(";", clamps)}] removed {plate.RemovedClamps.Count} support {plate.SupportBed != null} stock {string.Join(",", plate.StockItemCodes)}");
