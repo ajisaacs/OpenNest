@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Engine.Fill;
 using OpenNest.Geometry;
@@ -22,6 +23,51 @@ namespace OpenNest.Engine.RectanglePacking
         public override void Fill(Item item)
         {
             Fill(item, int.MaxValue);
+        }
+
+        /// <summary>
+        /// The pinwheel with unequal blocks that holds the most items, up to
+        /// <paramref name="maxCount"/>, when it holds more than <paramref name="mustExceed"/>;
+        /// otherwise null. <see cref="Fill(Item, int)"/> keeps diagonal blocks equal, so it misses
+        /// layouts such as four turned and one upright along the bottom with three upright and one
+        /// turned above. This searches every pair of cuts per axis, both chiralities and a filled
+        /// center (<see cref="PinwheelPattern"/>, shared with the Rectangles engine) within its
+        /// counted evaluation budget. The bin and item sizes already include the part spacing.
+        /// </summary>
+        public static List<Item> FillUnequal(Bin bin, Item item, int maxCount, int mustExceed)
+        {
+            if (item == null || maxCount <= mustExceed)
+                return null;
+
+            // No layout holds more boxes than fit by area, so skip the search when the count in
+            // hand already reaches that bound (most fills: best fit or the spiral is area-tight).
+            var areaBound = (bin.Width * bin.Length) / (item.Width * item.Length);
+            if (areaBound + 1e-9 < mustExceed + 1)
+                return null;
+
+            // Width = Y axis, Length = X axis
+            var sheet = new MaxRectsSheet(bin.Length, bin.Width);
+            var found = PinwheelPattern.Find(
+                sheet,
+                (item.Length, item.Width),
+                (item.Width, item.Length),
+                maxCount
+            );
+
+            if (found == null || found.Boxes.Count <= mustExceed)
+                return null;
+
+            var items = new List<Item>(found.Boxes.Count);
+            foreach (var (box, size) in found.Boxes)
+            {
+                var clone = item.Clone() as Item;
+                if (size == 1)
+                    clone.Rotate();
+                clone.Location = new Vector(bin.X + box.X, bin.Y + box.Y);
+                items.Add(clone);
+            }
+
+            return items;
         }
 
         public override void Fill(Item item, int maxCount)
@@ -58,7 +104,7 @@ namespace OpenNest.Engine.RectanglePacking
             // Q4: normal orientation, diagonal from Q1
             item.Rotate();
             item.Location = new Vector(Bin.X + q23size.Length + spread.X, Bin.Y + q23size.Width + spread.Y);
-            var q4 = FillGrid(item, comboY.Count1, comboX.Count1, maxCount);
+            var q4 = FillGrid(item, comboY.Count1, comboX.Count1, maxCount - Bin.Items.Count);
             Bin.Items.AddRange(q4);
 
             // Compute center remnant — the rectangular gap between the 4 quadrants

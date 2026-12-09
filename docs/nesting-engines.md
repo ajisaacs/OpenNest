@@ -17,7 +17,7 @@ in `src/OpenNest.Engine/NestingEngines/<Name>/`, its tests in `tests/OpenNest.En
 | Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling and best-fit pairs, six whole-job strategy variants (each also keeping a stock that finished the job when the per-sheet estimate passed it over for a plan that ended up dearer) and a tail re-plan, then large-first variants that pack each sheet's large parts before any small one, then grouped variants that pack like parts together, then a banded variant that packs each sheet in full-height strips, each group as its Lattice band or each strip from the largest parts down, with the last sheet of every plan it makes its best packed again as such bands, then a sheet-reduction pass that packs edge parts first and turns a key part by its contacts, then a squeeze that packs the last sheet again, largest part first, in ever shorter strips; under a time limit it first reports a quick plan without Lattice blocks, and after its search keeps trying seeded variants until the limit |
 | Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; Default's last candidate |
 | FlatBar | Flat bar: parts about as wide as the bar | Each stock read as a bar and cut in one row: the CutList cut-list packer and a best-fill search on part lengths less their self-nesting gain, then a slide-left pass that nests shaped ends and refills freed length; stock chosen bar by bar by whole-plan cost |
-| Lattice, Strip, Vertical Remnant, Horizontal Remnant | Many copies of a few parts | The fixed placement strategies behind interactive fill; Lattice is the multi-phase lattice fill (linear, pairs, rectangle best-fit, remainder; the pairs phase fills the strip its grid leaves with rows of pairs when they hold more than single parts, and also tiles herringbone pairs: the part turned so a hull edge lies along a sheet axis, nested into its own row, with every other row reversed), and the remnant strategies run it ranked to keep the largest drop. In whole jobs, all four place a plate with any fixed or bounded part rotation by the rotation-aware ordered placer instead |
+| Lattice, Strip, Vertical Remnant, Horizontal Remnant | Many copies of a few parts | The fixed placement strategies behind interactive fill; Lattice is the multi-phase lattice fill (linear, pairs, rectangle best-fit, remainder; rectangle best-fit also tries Rectangles' unequal-block pinwheels; the pairs phase fills the strip its grid leaves with rows of pairs when they hold more than single parts, and also tiles herringbone pairs: the part turned so a hull edge lies along a sheet axis, nested into its own row, with every other row reversed), and the remnant strategies run it ranked to keep the largest drop. In whole jobs, all four place a plate with any fixed or bounded part rotation by the rotation-aware ordered placer instead |
 
 Each engine's plain description (`NestingEngineInfo.Description`) is shown beside its name in the
 desktop engine lists. The main-window selection also picks Fill Area's strategy; a selection that
@@ -140,6 +140,9 @@ prices the other packings, since its look-ahead charges the demand a packing lea
 cost per placed material among all packings offered.
 Only types of the highest priority with demand left are seeded, so higher priority numbers are
 still served first. Squeezed bins are seeded the same way.
+
+Lattice's rectangle best-fit phase runs the same search, unmemoized, on its own work area (see
+[the rectangle best-fit paragraph](#time-limits) with the other Lattice fill rules).
 
 ### Best plan so far
 
@@ -305,7 +308,15 @@ where it touches one.
 Lattice's rectangle best-fit phase compares a two-block layout with a spiral: four blocks turning
 around a center, with the center filled again. The spiral starts from the rows and columns with
 the least waste; those often overlap themselves, so it also tries every other combination of
-four non-empty blocks and uses one only if it holds more parts than both.
+four non-empty blocks and uses one only if it holds more parts than both. That spiral keeps
+diagonal blocks equal, so it cannot make a pinwheel whose rows differ, such as four turned and
+one upright along the bottom with three upright and one turned above (a 30.40 x 21.65 rectangle on
+a 60 x 120 sheet, 9 instead of 8). The phase then also runs the Rectangles engine's pinwheel
+search (`PinwheelPattern`, see [Pinwheel seeds](#pinwheel-seeds)) on its work area, with its
+evaluation limit, skipping it when the parts in hand already reach the area bound, and uses
+that pinwheel only when it holds more parts than the two-block layout and the spiral; ties keep
+them. The search answers only with a true pinwheel that beats every guillotine layout of the
+same area, so a better guillotine layout it finds is not used here.
 
 Interactive/full-area box packing uses the same 90% work-area slack allowance as Rectangles.
 A free box may absorb a slightly oversized side only at its right/top edge when that edge

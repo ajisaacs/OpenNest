@@ -29,7 +29,10 @@ namespace OpenNest.Engine.RectanglePacking
             }
 
             var winner = spiralBin.Items.Count >= bestFitBin.Items.Count ? spiralBin : bestFitBin;
-            bin.Items.AddRange(winner.Items);
+
+            // A pinwheel with unequal blocks replaces both only when it adds parts.
+            var unequal = FillSpiral.FillUnequal(bin, item, maxCount, winner.Items.Count);
+            bin.Items.AddRange(unequal ?? winner.Items);
         }
 
         public static void FillBest(Vector location, Size size, Bin target, Item item, int maxCount)

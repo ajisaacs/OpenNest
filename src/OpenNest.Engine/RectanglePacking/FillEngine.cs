@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using OpenNest.Geometry;
 
 namespace OpenNest.Engine.RectanglePacking
@@ -25,6 +25,8 @@ namespace OpenNest.Engine.RectanglePacking
         )
         {
             var items = new List<Item>();
+            if (maxCount <= 0)
+                return items;
 
             var outerCount = columnMajor ? columns : rows;
             var innerCount = columnMajor ? rows : columns;

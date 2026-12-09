@@ -44,4 +44,41 @@ public class SpiralFillTests
         Assert.Empty(NestLayoutCheck.Validate(new() { (plate, parts) },
             new Dictionary<Drawing, (string, int)> { [drawing] = ("chamfered part", 112) }));
     }
+
+    private static Drawing Rectangle(double lengthX, double widthY)
+    {
+        var program = new CNC.Program();
+        program.MoveTo(0, 0);
+        program.LineTo(lengthX, 0);
+        program.LineTo(lengthX, widthY);
+        program.LineTo(0, widthY);
+        program.LineTo(0, 0);
+        return new Drawing("plain rectangle", program);
+    }
+
+    /// <summary>
+    /// A 30.40 x 21.65 rectangle on a 60 x 120 plate: rows, columns, two blocks and a spiral of
+    /// equal blocks all hold 8; a pinwheel with unequal blocks holds 9 (four turned and one
+    /// upright along the bottom, three upright and one turned above), with or without a clamp
+    /// rail along the bottom edge.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FillFindsAPinwheelWithUnequalBlocks(bool clamps)
+    {
+        var plate = PinwheelPlate();
+        if (clamps)
+            foreach (var center in new[] { 20.0, 40, 60, 80, 100 })
+                plate.ClampZones.Add(new Clamps.ClampZone($"front-{center}", new Box(center - 0.75, 0, 1.5, 0.625)));
+        var drawing = Rectangle(30.40, 21.65);
+
+        var parts = PlateFillService.FillItem("Lattice", plate,
+            new NestItem { Drawing = drawing, Quantity = 0 }, plate.WorkArea(), null,
+            CancellationToken.None);
+
+        Assert.Equal(9, parts.Count);
+        Assert.Empty(NestLayoutCheck.Validate(new() { (plate, parts) },
+            new Dictionary<Drawing, (string, int)> { [drawing] = ("plain rectangle", 9) }));
+    }
 }
