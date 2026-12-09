@@ -12,7 +12,7 @@ in `src/OpenNest.Engine/NestingEngines/<Name>/`, its tests in `tests/OpenNest.En
 | Engine | Best for | Method |
 |---|---|---|
 | Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut; remaining ties keep the engine listed first here |
-| Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
+| Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list, plus packings seeded with a pinwheel of one part type when it holds more than any grid or guillotine layout; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
 | Circles | Round parts: blanks, washers, flanges, gears by their tip circle | Each part packed as its minimum enclosing circle at centers tangent to two of walls, placed discs and clamp keep-outs, with hexagonal and square lattice seeds; bids only when every part is round; stock chosen as Rectangles does, plus whole-job runs preferring each stock and a tail re-plan |
 | Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling and best-fit pairs, six whole-job strategy variants (each also keeping a stock that finished the job when the per-sheet estimate passed it over for a plan that ended up dearer) and a tail re-plan, then large-first variants that pack each sheet's large parts before any small one, then grouped variants that pack like parts together, then a banded variant that packs each sheet in full-height strips, each group as its Lattice band or each strip from the largest parts down, with the last sheet of every plan it makes its best packed again as such bands, then a sheet-reduction pass that packs edge parts first and turns a key part by its contacts, then a squeeze that packs the last sheet again, largest part first, in ever shorter strips; under a time limit it first reports a quick plan without Lattice blocks, and after its search keeps trying seeded variants until the limit |
 | Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; Default's last candidate |
@@ -103,6 +103,43 @@ that fails never raises the floor. With more than 2048 stack heights the walk st
 size range instead. Each probe repacks every rule and mode, so the squeeze is capped by a count of
 box placements (at most 12 probes per axis and 50,000 placements in all): a sheet finishing more
 than about 2,000 parts is not squeezed. Sheets that do not finish the job are never squeezed.
+
+#### Pinwheel seeds
+
+The free-list rules place one box at a time, so for many copies of one part they find grids and
+guillotine layouts but miss non-guillotine ones. A 30.40 x 21.65 plate on a 60 x 120 sheet at 0.25
+spacing packs 8 to a sheet greedily, and no guillotine layout does better; a pinwheel holds 9: four
+turned and one upright along the bottom, three upright above, and one turned standing on the
+bottom-right upright one, reaching into the top row.
+
+So Rectangles also searches the first-order non-guillotine patterns of each part type in its two
+turns (`PinwheelPattern`): two cuts along each axis split the bin into four blocks turning around a
+center hole, which is filled as a fifth block, in both chiralities. Each block holds the better
+single-turn grid, anchored at its lower-left corner, so every cut is a stack of the box's spaced sides
+and the cuts are drawn from those stack lengths. Cuts at the edge or equal cuts give the plain grids
+and two-block guillotine layouts, so a pattern is used only when it holds more than all of those.
+Counts are capped at the type's remaining demand, and ties keep the smallest envelope, then the first
+pattern found. Clamps at a sheet edge shrink the region searched by their depth; a clamp counts as at
+the edge when the gap between them is narrower than the part's smallest spaced side (with edge
+spacing under half the part spacing, clamp keep-outs start a little off the edge). The pattern's
+boxes are then placed on the clamped free list, which drops any box a keep-out still covers. A part
+type needs two orientations with different boxes; a curved part's turn need not swap its sides
+exactly.
+
+Each search is bounded by a count of pattern evaluations (1,000,000, about 10 ms), not a clock; a
+part small enough next to the sheet to exceed it is not searched, since such parts already pack well
+greedily. Nor is a type whose remaining demand a plain grid of the sheet already holds. Searches are
+memoized for the solve by stock, part type, squeeze limits and demand (capped at the pattern's most),
+and one solve spends at most 20,000,000 evaluations on them; once that is spent, nothing more is
+seeded. A winning pattern seeds two more packings per sheet (best short side, global, and
+bottom-left, ordered; one when the pattern meets the whole demand), which fill the rest of the sheet
+from the free list and join the plain packings in the usual choice by cost and offcut. The plain
+packings keep their order and the squeeze's probe count is set by them alone, so a job where no seed
+is produced is unchanged. When a seed is offered but loses, it can still shift how the stock loop
+prices the other packings, since its look-ahead charges the demand a packing leaves at the best
+cost per placed material among all packings offered.
+Only types of the highest priority with demand left are seeded, so higher priority numbers are
+still served first. Squeezed bins are seeded the same way.
 
 ### Best plan so far
 

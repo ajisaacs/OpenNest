@@ -33,6 +33,12 @@ public sealed class RectanglesNestingEngine : INestingEngine
 
     private static readonly PickMode[] Modes = { PickMode.Global, PickMode.Ordered };
 
+    /// <summary>Rule and mode packing the rest of the demand around a pinwheel seed.</summary>
+    private static readonly (FitRule, PickMode)[] SeedFollowUps =
+    {
+        (FitRule.BestShortSide, PickMode.Global), (FitRule.BottomLeft, PickMode.Ordered),
+    };
+
     // Instance-owned diagnostics; no process-global counters or mutable solver state.
     internal Action<PickMode>? SheetPacked { get; init; }
     internal Action<RepeatBatch>? BatchSelected { get; init; }
@@ -55,6 +61,8 @@ public sealed class RectanglesNestingEngine : INestingEngine
             if (t.Orientations.Count == 0 || !job.Plates.Any(stock => t.Orientations.Any(o => FitsStock(stock, o))))
                 remaining[t.Index] = 0;
 
+        // Memoized pinwheel searches and their evaluation budget, owned by this solve alone.
+        var pinwheels = new PinwheelSearch();
         var demand = types.Select(t => new SheetDemand(t.Index, t.Id, t.Priority, t.MaterialArea)).ToArray();
         var trace = NestTrace.Current;
         var timer = Stopwatch.StartNew();
@@ -92,7 +100,7 @@ public sealed class RectanglesNestingEngine : INestingEngine
             foreach (var plan in plans)
                 yield return Layout(plan);
             // A sheet that finishes the job is also tried squeezed into a shorter or narrower bin.
-            foreach (var plan in SheetSqueeze.Run(types, left, stock, plans,
+            foreach (var plan in SheetSqueeze.Run(types, left, stock, plans, Modes.Length * Rules.Length,
                          (width, height) => PackAll(stock, left, width, height), token))
                 yield return Layout(plan);
         }
@@ -107,6 +115,20 @@ public sealed class RectanglesNestingEngine : INestingEngine
                     packs++;
                     SheetPacked?.Invoke(mode);
                 }
+            // Pinwheel seeds, after the plain packings so those keep their order: each type of the
+            // highest tier with demand whose pinwheel beats every guillotine layout of it.
+            var tier = types.Where(t => left[t.Index] > 0).Select(t => (int?)t.Priority).Max();
+            foreach (var t in types)
+            {
+                if (left[t.Index] == 0 || t.Priority != tier)
+                    continue;
+                foreach (var plan in SheetPacker.PackSeeded(types, left, stock, t.Index, SeedFollowUps, pinwheels, token, width, height))
+                {
+                    plans.Add(plan);
+                    packs++;
+                    SheetPacked?.Invoke(plan.Mode);
+                }
+            }
             return plans;
         }
 

@@ -64,8 +64,88 @@ internal static class SheetPacker
         FitRule rule, PickMode mode, CancellationToken token,
         double? maxBinWidth = null, double? maxBinHeight = null)
     {
-        var work = stock.WorkArea;
-        var s = stock.PartSpacing;
+        var (sheet, packTypes) = Prepare(types, stock, maxBinWidth, maxBinHeight);
+        var placed = MaxRectsPacker.Pack(packTypes, remaining.ToArray(), sheet, rule, mode, token);
+        return ToPlan(types, stock, placed, rule, mode);
+    }
+
+    /// <summary>
+    /// Packings seeded with a pinwheel of one type (<see cref="PinwheelPattern"/>): the pattern's
+    /// boxes go on the sheet first, then each follow-up rule and mode packs the remaining demand
+    /// into what is left. Yields nothing when the type has no second orientation or its pinwheel
+    /// holds no more boxes than a guillotine layout; yields one plan when the seed meets all the
+    /// demand, since every follow-up would then repeat it. The caller keeps the priority rule by
+    /// seeding only a type of the highest tier with demand.
+    /// </summary>
+    public static IEnumerable<SheetPlan> PackSeeded(
+        IReadOnlyList<BoxType> types, IReadOnlyList<int> remaining, NestPlateStock stock, int type,
+        IReadOnlyList<(FitRule Rule, PickMode Mode)> followUps, PinwheelSearch search, CancellationToken token,
+        double? maxBinWidth = null, double? maxBinHeight = null)
+    {
+        if (remaining[type] <= 0 || Turn(types[type]) is not { } pair)
+            yield break;
+        var (first, turn) = pair;
+        var packTypes = PackTypes(types, stock);
+        var sizes = packTypes[type].Sizes;
+        var seed = search.Find(stock.Id, type, maxBinWidth, maxBinHeight,
+            () => NewSheet(stock, maxBinWidth, maxBinHeight), sizes[first], sizes[turn], remaining[type]);
+        if (seed == null)
+            yield break;
+
+        foreach (var (rule, mode) in followUps)
+        {
+            token.ThrowIfCancellationRequested();
+            var sheet = NewSheet(stock, maxBinWidth, maxBinHeight);
+            var left = remaining.ToArray();
+            var placed = new List<PackPlacement>();
+            foreach (var (box, size) in seed.Boxes)
+            {
+                sheet.Place(box);
+                left[type]--;
+                placed.Add(new PackPlacement(type, size == 0 ? first : turn, box.X, box.Y));
+            }
+            var done = left.All(n => n == 0);
+            if (!done)
+                placed.AddRange(MaxRectsPacker.Pack(packTypes, left, sheet, rule, mode, token));
+            yield return ToPlan(types, stock, placed, rule, mode);
+            if (done)
+                yield break;
+        }
+    }
+
+    /// <summary>
+    /// The first orientation and the one whose box differs from it most (the first such on a tie),
+    /// or null when every orientation has the same box (a square, or a type that may not turn).
+    /// The pattern takes each orientation's sides as they are, so a turn need not swap the sides
+    /// exactly: curved parts widen their arc sides slightly per orientation.
+    /// </summary>
+    private static (int First, int Turn)? Turn(BoxType type)
+    {
+        if (type.Orientations.Count < 2)
+            return null;
+        var o = type.Orientations[0];
+        var (turn, most) = (-1, TurnTie);
+        for (var i = 1; i < type.Orientations.Count; i++)
+        {
+            var t = type.Orientations[i];
+            var difference = System.Math.Max(System.Math.Abs(t.Width - o.Width), System.Math.Abs(t.Height - o.Height));
+            if (difference > most)
+                (turn, most) = (i, difference);
+        }
+        return turn < 0 ? null : (0, turn);
+    }
+
+    /// <summary>Orientations whose sides agree this closely hold the same box.</summary>
+    private const double TurnTie = 1e-7;
+
+    /// <summary>An empty sheet for the stock with its clamps blocked, and the types' packing sizes.</summary>
+    private static (MaxRectsSheet Sheet, List<PackType> Types) Prepare(
+        IReadOnlyList<BoxType> types, NestPlateStock stock, double? maxBinWidth, double? maxBinHeight) =>
+        (NewSheet(stock, maxBinWidth, maxBinHeight), PackTypes(types, stock));
+
+    /// <summary>An empty sheet for the stock, squeezed to the limits when given, with its clamps blocked.</summary>
+    private static MaxRectsSheet NewSheet(NestPlateStock stock, double? maxBinWidth, double? maxBinHeight)
+    {
         var (binWidth, binHeight) = BinSize(stock);
         // A squeeze packs a smaller bin from the same corner, exactly as on a smaller sheet (the
         // contact rule scores its edges too); the overhang allowance and clamp side choice still
@@ -73,8 +153,16 @@ internal static class SheetPacker
         var sheet = new MaxRectsSheet(
             maxBinWidth is double w && w < binWidth ? w : binWidth,
             maxBinHeight is double h && h < binHeight ? h : binHeight);
-        BlockClamps(sheet, stock, work, s, binWidth, binHeight);
-        var packTypes = types
+        BlockClamps(sheet, stock, stock.WorkArea, stock.PartSpacing, binWidth, binHeight);
+        return sheet;
+    }
+
+    /// <summary>Each type's packing sizes: its orientations grown by the part spacing.</summary>
+    private static List<PackType> PackTypes(IReadOnlyList<BoxType> types, NestPlateStock stock)
+    {
+        var s = stock.PartSpacing;
+        var (binWidth, binHeight) = BinSize(stock);
+        return types
             .Select(t => new PackType(
                 t.Priority,
                 t.Orientations
@@ -82,8 +170,14 @@ internal static class SheetPacker
                     .ToList(),
                 t.BoxArea))
             .ToList();
-        var placed = MaxRectsPacker
-            .Pack(packTypes, remaining.ToArray(), sheet, rule, mode, token)
+    }
+
+    private static SheetPlan ToPlan(
+        IReadOnlyList<BoxType> types, NestPlateStock stock, IEnumerable<PackPlacement> packed,
+        FitRule rule, PickMode mode)
+    {
+        var work = stock.WorkArea;
+        var placed = packed
             .Select(p => new Placed(types[p.Type], types[p.Type].Orientations[p.Size], p.X, p.Y))
             .ToList();
 

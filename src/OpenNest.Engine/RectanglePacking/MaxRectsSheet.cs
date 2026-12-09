@@ -50,6 +50,7 @@ internal sealed class MaxRectsSheet
 
     private readonly List<Rect> free = new();
     private readonly List<Rect> used = new();
+    private readonly List<Rect> blocked = new();
     private readonly double rightSlack;
     private readonly double topSlack;
 
@@ -65,6 +66,18 @@ internal sealed class MaxRectsSheet
     public double Width { get; }
     public double Height { get; }
     public IReadOnlyList<Rect> Used => used;
+
+    /// <summary>Keep-outs carved by <see cref="Block"/>, as given (they may extend past the bin).</summary>
+    public IReadOnlyList<Rect> Blocked => blocked;
+
+    /// <summary>Whether <paramref name="item"/> lies wholly inside one free rectangle, so it can be placed as is.</summary>
+    public bool IsFree(Rect item)
+    {
+        foreach (var f in free)
+            if (f.Contains(item))
+                return true;
+        return false;
+    }
 
     /// <summary>Best position for a w-by-h item under the rule, or null when nothing holds it.</summary>
     public (Rect Place, double Primary, double Secondary)? FindBest(double w, double h, FitRule rule)
@@ -102,7 +115,11 @@ internal sealed class MaxRectsSheet
     /// item - it consumes no material and contributes nothing to contact scoring. The
     /// rectangle may extend past the bin; only interior intersections count.
     /// </summary>
-    public void Block(Rect keepOut) => Split(keepOut);
+    public void Block(Rect keepOut)
+    {
+        Split(keepOut);
+        blocked.Add(keepOut);
+    }
 
     private void Split(Rect item)
     {

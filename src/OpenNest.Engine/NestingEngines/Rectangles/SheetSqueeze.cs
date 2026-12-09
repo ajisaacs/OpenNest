@@ -49,10 +49,12 @@ internal static class SheetSqueeze
     private const double ProbeMargin = 1e-10;
 
     /// <param name="plans">The unsqueezed layouts of <paramref name="remaining"/> on this stock.</param>
+    /// <param name="variants">Plain rule/mode packings per probe; the probe count divides the
+    /// placement budget by these alone, so pinwheel-seeded plans never make the squeeze shallower.</param>
     /// <param name="packAll">Every rule and mode packed under a bin limit (width, height).</param>
     public static IEnumerable<SheetPlan> Run(
         IReadOnlyList<BoxType> types, IReadOnlyList<int> remaining, NestPlateStock stock,
-        IReadOnlyList<SheetPlan> plans, Func<double?, double?, IReadOnlyList<SheetPlan>> packAll,
+        IReadOnlyList<SheetPlan> plans, int variants, Func<double?, double?, IReadOnlyList<SheetPlan>> packAll,
         CancellationToken token)
     {
         var demand = remaining.Sum();
@@ -61,7 +63,7 @@ internal static class SheetSqueeze
         if (demand == 0 || complete.Count == 0)
             yield break;
 
-        var probes = (int)System.Math.Min(MaxProbes, PlacementBudget / (2L * demand * plans.Count));
+        var probes = (int)System.Math.Min(MaxProbes, PlacementBudget / (2L * demand * variants));
         if (probes == 0)
             yield break;
 
