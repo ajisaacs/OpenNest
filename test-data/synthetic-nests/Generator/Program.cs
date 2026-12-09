@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using OpenNest;
+using OpenNest.Clamps;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using CncProgram = OpenNest.CNC.Program;
@@ -28,6 +29,11 @@ internal static class Program
         Write(output, "rotation-edge-fit", new Size(8.52, 3.52),
             Drawing("long-bar", Rectangle(8, 3), 1));
         Write(output, "multi-sheet", new Size(10, 10), Drawing("square", Rectangle(8, 8), 3));
+        // Nine plates fit one clamped 120 x 60 sheet only as a pinwheel; grids and guillotine
+        // layouts hold eight.
+        Write(output, "pinwheel-rectangles", new Size(60, 120),
+            new ClampRail(1.5, 0.625, [20, 40, 60, 80, 100, 120]),
+            Drawing("plate", Rectangle(30.40, 21.65), 9));
     }
 
     private static CncProgram Ell() =>
@@ -54,13 +60,18 @@ internal static class Program
         return drawing;
     }
 
-    private static void Write(string output, string name, Size size, params Drawing[] drawings)
+    private static void Write(string output, string name, Size size, params Drawing[] drawings) =>
+        Write(output, name, size, null, drawings);
+
+    private static void Write(string output, string name, Size size, ClampRail rail, params Drawing[] drawings)
     {
         var nest = new Nest(name) { SalvageRate = 0, Units = Units.Inches };
         nest.PlateDefaults.Size = size;
         nest.PlateDefaults.Quadrant = 1;
         nest.PlateDefaults.PartSpacing = 0.25;
         nest.PlateDefaults.EdgeSpacing = new Spacing(0.25, 0.25);
+        if (rail != null)
+            nest.SetClampRail(rail);
         foreach (var drawing in drawings)
             nest.Drawings.Add(drawing);
         var path = Path.Combine(output, name + ".nest");

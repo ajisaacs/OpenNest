@@ -35,9 +35,9 @@ class SyntheticGateTests(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
-    def test_exact_six_and_baseline_filter(self):
+    def test_exact_fixture_set_and_baseline_filter(self):
         self.write_csv(self.rows + [dict(self.rows[0], Engine="Baseline", Valid="False")])
-        self.assertEqual(6, len(gate.check_csv(self.csv)))
+        self.assertEqual(len(gate.EXPECTED), len(gate.check_csv(self.csv)))
 
     def test_fail_closed_result_cases(self):
         cases = {
@@ -72,7 +72,7 @@ class SyntheticGateTests(unittest.TestCase):
         self.assertEqual(1, gate.main(["--fixtures", str(self.root)]))
 
     def test_committed_fixtures_are_complete_and_synthetic(self):
-        self.assertEqual(6, len(gate.check_fixtures(gate.ROOT / "test-data/synthetic-nests")))
+        self.assertEqual(len(gate.EXPECTED), len(gate.check_fixtures(gate.ROOT / "test-data/synthetic-nests")))
 
     def test_concurrency_and_watchdog_are_bounded(self):
         for args in (["--parallel", "0"], ["--parallel", "5"], ["--timeout", "301"]):

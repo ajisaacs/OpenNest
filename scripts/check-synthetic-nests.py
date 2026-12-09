@@ -23,6 +23,8 @@ EXPECTED = {
     "mixed-irregular": (6, 1),
     "rotation-edge-fit": (1, 1),
     "multi-sheet": (3, 3),
+    # Irregular holds eight a sheet; Rectangles' pinwheel fits all nine on one.
+    "pinwheel-rectangles": (9, 2),
 }
 
 
@@ -34,7 +36,7 @@ def check_fixtures(directory):
     files = list(directory.rglob("*.nest"))
     names = [path.stem for path in files]
     if len(names) != len(EXPECTED) or set(names) != set(EXPECTED):
-        raise GateError(f"Expected exactly six fixtures {sorted(EXPECTED)}; found {sorted(names)}")
+        raise GateError(f"Expected exactly {len(EXPECTED)} fixtures {sorted(EXPECTED)}; found {sorted(names)}")
     if list(directory.rglob("*.manifest.json")):
         raise GateError("Unexpected manifest in synthetic fixture directory")
     hashes = {}
@@ -171,7 +173,7 @@ def main(argv=None):
         for row in sorted(outcomes, key=lambda row: row["Job"]):
             print(f"PASS {row['Job']}: {row['PartsPlaced']}/{row['PartsRequested']} parts, "
                   f"{row['PlatesUsed']} sheet(s)")
-        print("PASS: exactly six Irregular results, all valid and fully placed")
+        print(f"PASS: exactly {len(EXPECTED)} Irregular results, all valid and fully placed")
         return 0
     except KeyboardInterrupt:
         print("FAIL: canceled; owned subprocess tree terminated", file=sys.stderr)

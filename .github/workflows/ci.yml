@@ -49,7 +49,7 @@ jobs:
       - name: Run OpenNest.FrontEnd.Tests
         if: ${{ !cancelled() }}
         run: dotnet test tests/OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj -c Release
-      - name: Check six synthetic Irregular nests
+      - name: Check seven synthetic Irregular nests
         if: ${{ !cancelled() }}
         timeout-minutes: 6
         run: |

@@ -20,7 +20,7 @@ Default concurrency is two; `--parallel 1` is serial and `--parallel 4` is the u
 bound for a machine with adequate resources. Do not use the override to oversubscribe
 CI or a busy host.
 
-## The six committed fixtures
+## The seven committed fixtures
 
 These are wholly synthetic, generated from CNC polylines through `Drawing`, `Nest`
 and `NestWriter`. No drawing archives or customer jobs are involved. All use inches,
@@ -35,6 +35,7 @@ Sheet dimensions below are X length by Y width (the `Size` API takes width first
 | `mixed-irregular` | one triangle, two L shapes, three pentagons | 30 × 25 | 1 |
 | `rotation-edge-fit` | one 8 × 3 rectangle that must turn to fit | 3.52 × 8.52 | 1 |
 | `multi-sheet` | three 8 × 8 squares, only one fits each sheet | 10 × 10 | 3 |
+| `pinwheel-rectangles` | nine 30.40 × 21.65 rectangles; origin-edge clamp rail (1.5 wide, 0.625 deep, centers every 20) | 120 × 60 | 2 |
 
 All drawings permit automatic rotation. The edge-fit fixture deliberately leaves
 0.02 extra work-area room: it is a tight rotated fit, not an exact-contact test.
@@ -44,7 +45,7 @@ assert which internal candidate won; the existing pair/block unit tests retain t
 contracts. These are ordinary solid contours, not acceptance of future hole nesting,
 containment sequencing or shop-use safety.
 
-To regenerate the six archives through the repository's IO APIs:
+To regenerate the seven archives through the repository's IO APIs:
 
 ```sh
 dotnet run --project test-data/synthetic-nests/Generator/Generator.csproj -- test-data/synthetic-nests
@@ -56,7 +57,7 @@ DXFs. Fixtures contain demand and plate defaults, not prepacked layouts.
 
 ## Fail-closed result checking
 
-The runner requires exactly the six expected input files, known positive demand and
+The runner requires exactly the seven expected input files, known positive demand and
 exactly one Irregular result for each. `Baseline` rows are ignored, not accepted as
 engine results. Unknown engines/jobs, duplicates, missing results, empty output,
 invalid layouts, crashes, timeout notes, incomplete fulfillment, changed inputs and
@@ -73,7 +74,7 @@ The unit checks use labeled synthetic CSV rows and a real watchdog process-tree
 probe. The end-to-end command uses actual benchmark results and the production
 independent layout validator. This gate supplements, never replaces, the existing
 geometry, contract, cancellation, sequencing, posting and cross-platform unit suites.
-GitHub's cross-platform workflow runs both the checker tests and the six-fixture gate
+GitHub's cross-platform workflow runs both the checker tests and the seven-fixture gate
 in a separate job, concurrently with four independent unit-suite jobs (main, Engine,
 IO and Server). Unit jobs retain the default Debug configuration and do not cancel
 siblings on failure. The final `tests` check requires the entire unit matrix and
