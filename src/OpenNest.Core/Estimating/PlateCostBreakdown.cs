@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OpenNest.Estimating;
+
+/// <summary>Where a sheet's cost came from, in the order it is looked for.</summary>
+public enum SheetCostBasis
+{
+    /// <summary>No cost: the estimate reports only each part's share of the sheet, with no money.</summary>
+    None,
+
+    /// <summary>The plate's own <see cref="Plate.Cost"/>.</summary>
+    PlateCost,
+
+    /// <summary>The nest's default sheet cost (<see cref="Nest.PlateSettings.Cost"/>).</summary>
+    NestDefault,
+
+    /// <summary>The sheet's weight times the material's price per pound.</summary>
+    Weight,
+}
+
+/// <summary>
+/// What one sheet costs (money) and where that came from; <see cref="Amount"/> is null when the
+/// <see cref="Basis"/> is <see cref="SheetCostBasis.None"/>.
+/// </summary>
+public sealed record SheetCost(double? Amount, SheetCostBasis Basis)
+{
+    private const double CubicInchesPerCubicMillimeter = 1 / 16387.064;
+
+    public static SheetCost None { get; } = new(null, SheetCostBasis.None);
+
+    /// <summary>
+    /// The first usable cost, in order: <paramref name="plateCost"/>, <paramref name="nestDefault"/>
+    /// (each a finite amount of zero or more), then <paramref name="sheetPounds"/> times
+    /// <paramref name="pricePerPound"/> (both positive and finite); otherwise <see cref="None"/>.
+    /// </summary>
+    public static SheetCost Resolve(double? plateCost, double? nestDefault, double? sheetPounds, double? pricePerPound)
+    {
+        if (plateCost is { } plate && IsAmount(plate))
+            return new SheetCost(plate, SheetCostBasis.PlateCost);
+        if (nestDefault is { } nest && IsAmount(nest))
+            return new SheetCost(nest, SheetCostBasis.NestDefault);
+        if (sheetPounds is { } pounds && IsPositive(pounds) && pricePerPound is { } price && IsPositive(price)
+            && pounds * price is var weight && double.IsFinite(weight))
+            return new SheetCost(weight, SheetCostBasis.Weight);
+        return None;
+    }
+
+    /// <summary>
+    /// A sheet's weight in pounds: <paramref name="area"/> times <paramref name="thickness"/> (both in
+    /// <paramref name="units"/>) times <paramref name="poundsPerCubicInch"/>, the density unit of the
+    /// machine material catalog; a millimeter volume is converted to cubic inches first. Null when
+    /// any input is not positive and finite.
+    /// </summary>
+    public static double? SheetPounds(double area, double thickness, Units units, double poundsPerCubicInch)
+    {
+        if (!IsPositive(area) || !IsPositive(thickness) || !IsPositive(poundsPerCubicInch))
+            return null;
+        var volume = area * thickness;
+        if (units == Units.Millimeters)
+            volume *= CubicInchesPerCubicMillimeter;
+        var pounds = volume * poundsPerCubicInch;
+        return double.IsFinite(pounds) ? pounds : null;
+    }
+
+    private static bool IsAmount(double value) => double.IsFinite(value) && value >= 0;
+
+    private static bool IsPositive(double value) => double.IsFinite(value) && value > 0;
+}
+
+/// <summary>
+/// The plain rates a <see cref="PlateCostBreakdown"/> multiplies by. Money has no currency here:
+/// the caller's rates decide it.
+/// </summary>
+public sealed record CostRates
+{
+    /// <summary>Money per machine hour, also charged for setup; null when there is none, so machine and setup money are unknown.</summary>
+    public double? HourlyRate { get; init; }
+
+    /// <summary>The share of estimated time the machine achieves, above zero; machine money is time divided by it.</summary>
+    public double Efficiency { get; init; } = 1;
+
+    /// <summary>What material money is multiplied by, above zero.</summary>
+    public double MaterialMarkup { get; init; } = 1;
+
+    /// <summary>Setup minutes per program: once per distinct plate, whatever its quantity.</summary>
+    public double SetupMinutes { get; init; }
+
+    /// <summary>
+    /// The fraction of a remnant's share of the sheet cost credited back, 0 to 1; 0 (the default)
+    /// gives no remnant credit.
+    /// </summary>
+    public double SalvageRate { get; init; }
+}
+
+/// <summary>
+/// One part's money on a plate, over every copy of the plate (<see cref="PlateCostBreakdown.Quantity"/>)
+/// except <see cref="Setup"/>, which the plate pays once. A value is null when its rate or input is
+/// missing; <see cref="Total"/> is then null too.
+/// </summary>
+public sealed record PartCost(int PartIndex, Part Part, double Share, double? Material, double? Machine, double? Setup)
+{
+    public double? Total => Material + Machine + Setup;
+}
+
+/// <summary>
+/// A plate's money split over its non-cut-off parts: material is the part's
+/// <see cref="PlateMaterialShare"/> of the net sheet cost (the sheet less any remnant credit) times
+/// the markup; machine is the part's <see cref="PlateTimeBreakdown"/> time divided by the efficiency
+/// at the hourly rate; setup is <see cref="CostRates.SetupMinutes"/> at the hourly rate once for the
+/// plate (one program, however many copies), spread by the same area shares. Missing inputs give
+/// null money, never zero. See docs/nest-estimates.md.
+/// </summary>
+public sealed class PlateCostBreakdown
+{
+    private PlateCostBreakdown() { }
+
+    /// <summary>What one sheet costs before any credit, and where that came from.</summary>
+    public SheetCost Sheet { get; private init; }
+
+    /// <summary>Whether the sheet is charged in full, with no remnant credit.</summary>
+    public bool ChargeFullSheet { get; private init; }
+
+    /// <summary>The remnant area the credit was figured on (zero when no credit applies).</summary>
+    public double RemnantArea { get; private init; }
+
+    /// <summary>The credit per sheet: zero when none applies, null without a sheet cost.</summary>
+    public double? RemnantCredit { get; private init; }
+
+    /// <summary>One sheet's cost less <see cref="RemnantCredit"/>, before the markup; null without a sheet cost.</summary>
+    public double? NetSheetCost { get; private init; }
+
+    /// <summary>The plate's <see cref="Plate.Quantity"/>.</summary>
+    public int Quantity { get; private init; }
+
+    /// <summary>Material money over every copy: net sheet cost × markup × quantity.</summary>
+    public double? MaterialCost { get; private init; }
+
+    /// <summary>
+    /// Machine money over every copy: the plate's whole time (cut-offs and clamps included) ×
+    /// quantity ÷ efficiency at the hourly rate; null without a rate or a time.
+    /// </summary>
+    public double? MachineCost { get; private init; }
+
+    /// <summary>Setup money, once for the plate; null without an hourly rate.</summary>
+    public double? SetupCost { get; private init; }
+
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost;
+
+    /// <summary>The plate's non-cut-off parts in plate order; their values sum to the plate's when it has any.</summary>
+    public IReadOnlyList<PartCost> Parts { get; private init; }
+
+    /// <param name="material">The plate's area shares.</param>
+    /// <param name="time">The plate's time split, or null when it could not be timed.</param>
+    /// <param name="sheet">What one sheet costs.</param>
+    /// <param name="rates">The rates.</param>
+    /// <param name="chargeFullSheet">True charges the whole sheet: no remnant credit.</param>
+    /// <param name="remnantArea">
+    /// The area of the drop the plate leaves (<see cref="PlateRemnant.Expected"/>), in the plate's
+    /// units squared; it earns <see cref="CostRates.SalvageRate"/> of its share of the sheet cost.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">A rate or the remnant area is out of range.</exception>
+    public static PlateCostBreakdown From(PlateMaterialShare material, PlateTimeBreakdown time, SheetCost sheet,
+        CostRates rates, bool chargeFullSheet, double remnantArea)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        ArgumentNullException.ThrowIfNull(sheet);
+        ArgumentNullException.ThrowIfNull(rates);
+        Validate(rates);
+        if (!double.IsFinite(remnantArea) || remnantArea < 0)
+            throw new ArgumentOutOfRangeException(nameof(remnantArea), remnantArea, "The remnant area must be zero or more.");
+
+        var quantity = material.Quantity;
+        var credits = !chargeFullSheet && rates.SalvageRate > 0 && material.PlateArea > 0 && remnantArea > 0;
+        var creditedArea = credits ? System.Math.Min(remnantArea, material.PlateArea) : 0;
+        double? credit = sheet.Amount is { } amount ? amount * rates.SalvageRate * creditedArea / material.PlateArea : null;
+        if (!credits && sheet.Amount != null)
+            credit = 0;
+        var net = sheet.Amount - credit;
+        var perHour = rates.HourlyRate;
+        double? Machine(TimeSpan perCopy) => perHour * perCopy.TotalHours * quantity / rates.Efficiency;
+        var setup = perHour * rates.SetupMinutes / 60;
+
+        var times = time?.Parts.ToDictionary(part => part.PartIndex);
+        var parts = material.Parts.Select(share => new PartCost(share.PartIndex, share.Part, share.Share,
+                net * rates.MaterialMarkup * share.Share * quantity,
+                times != null && times.TryGetValue(share.PartIndex, out var partTime) ? Machine(partTime.Total) : null,
+                setup * share.Share))
+            .ToList();
+
+        return new PlateCostBreakdown
+        {
+            Sheet = sheet,
+            ChargeFullSheet = chargeFullSheet,
+            RemnantArea = creditedArea,
+            RemnantCredit = credit,
+            NetSheetCost = net,
+            Quantity = quantity,
+            MaterialCost = net * rates.MaterialMarkup * quantity,
+            MachineCost = time == null ? null : Machine(time.Total),
+            SetupCost = setup,
+            Parts = parts,
+        };
+    }
+
+    private static void Validate(CostRates rates)
+    {
+        if (rates.HourlyRate is { } rate && !(double.IsFinite(rate) && rate >= 0))
+            throw new ArgumentOutOfRangeException(nameof(rates), rate, "The hourly rate must be zero or more.");
+        if (!(double.IsFinite(rates.Efficiency) && rates.Efficiency > 0))
+            throw new ArgumentOutOfRangeException(nameof(rates), rates.Efficiency, "The efficiency must be above zero.");
+        if (!(double.IsFinite(rates.MaterialMarkup) && rates.MaterialMarkup > 0))
+            throw new ArgumentOutOfRangeException(nameof(rates), rates.MaterialMarkup, "The material markup must be above zero.");
+        if (!(double.IsFinite(rates.SetupMinutes) && rates.SetupMinutes >= 0))
+            throw new ArgumentOutOfRangeException(nameof(rates), rates.SetupMinutes, "The setup minutes must be zero or more.");
+        if (!(double.IsFinite(rates.SalvageRate) && rates.SalvageRate is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(rates), rates.SalvageRate, "The salvage rate must be from 0 to 1.");
+    }
+}

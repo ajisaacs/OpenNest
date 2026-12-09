@@ -1,0 +1,168 @@
+using OpenNest.CNC;
+using OpenNest.Estimating;
+using OpenNest.Geometry;
+
+namespace OpenNest.Tests.Estimating;
+
+/// <summary>Money per part on a plate, from plain made-up rates.</summary>
+public class PlateCostBreakdownTests
+{
+    private static readonly CutParameters Parameters = new()
+    {
+        Feedrate = 100,
+        RapidTravelRate = 600,
+        PierceTime = TimeSpan.FromSeconds(1),
+        Units = Units.Inches,
+    };
+
+    private static Program Rectangle(double width, double height)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.Add(new LinearMove(width, 0));
+        program.Codes.Add(new LinearMove(width, height));
+        program.Codes.Add(new LinearMove(0, height));
+        program.Codes.Add(new LinearMove(0, 0));
+        return program;
+    }
+
+    // A 30x30 part and a 10x10 part (shares 0.9 and 0.1) on a 100x100 sheet.
+    private static Plate Plate(int quantity)
+    {
+        var plate = new Plate(100, 100) { Quantity = quantity };
+        plate.Parts.Add(new Part(new Drawing("1001 A01 PT01", Rectangle(30, 30)), new Vector(1, 1)));
+        plate.Parts.Add(new Part(new Drawing("1001 A01 PT02", Rectangle(10, 10)), new Vector(40, 1)));
+        return plate;
+    }
+
+    private static PlateCostBreakdown Cost(Plate plate, CostRates rates, SheetCost sheet = null, bool chargeFullSheet = false,
+        double remnantArea = 0, bool timed = true) =>
+        PlateCostBreakdown.From(PlateMaterialShare.From(plate),
+            timed ? PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate) : null,
+            sheet ?? new SheetCost(200, SheetCostBasis.PlateCost), rates, chargeFullSheet, remnantArea);
+
+    [Fact]
+    public void MaterialFollowsTheAreaSharesTimesTheMarkupAndQuantity()
+    {
+        var cost = Cost(Plate(quantity: 3), new CostRates { HourlyRate = 60, MaterialMarkup = 1.5 });
+
+        Assert.Equal(200 * 1.5 * 3, cost.MaterialCost!.Value, 9);
+        Assert.Equal(200 * 1.5 * 3 * 0.9, cost.Parts[0].Material!.Value, 9);
+        Assert.Equal(200 * 1.5 * 3 * 0.1, cost.Parts[1].Material!.Value, 9);
+        Assert.Equal(cost.MaterialCost!.Value, cost.Parts.Sum(p => p.Material!.Value), 9);
+        Assert.Equal(1, cost.Parts.Sum(p => p.Share), 12);
+    }
+
+    [Fact]
+    public void MachineIsTimeOverEfficiencyAtTheHourlyRateAndSumsOverParts()
+    {
+        var plate = Plate(quantity: 2);
+        var time = PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate);
+
+        var cost = Cost(plate, new CostRates { HourlyRate = 90, Efficiency = 0.75 });
+
+        Assert.Equal(time.Total.TotalHours * 2 / 0.75 * 90, cost.MachineCost!.Value, 9);
+        Assert.Equal(time.Parts[0].Total.TotalHours * 2 / 0.75 * 90, cost.Parts[0].Machine!.Value, 9);
+        Assert.Equal(cost.MachineCost!.Value, cost.Parts.Sum(p => p.Machine!.Value), 9);
+    }
+
+    [Fact]
+    public void SetupIsChargedOncePerPlateWhateverItsQuantity()
+    {
+        var rates = new CostRates { HourlyRate = 120, SetupMinutes = 15 };
+
+        var one = Cost(Plate(quantity: 1), rates);
+        var three = Cost(Plate(quantity: 3), rates);
+
+        Assert.Equal(30, one.SetupCost!.Value, 9);
+        Assert.Equal(30, three.SetupCost!.Value, 9);
+        Assert.Equal(27, three.Parts[0].Setup!.Value, 9);
+        Assert.Equal(3, three.Parts[1].Setup!.Value, 9);
+        Assert.Equal(three.MaterialCost + three.MachineCost + three.SetupCost, three.TotalCost);
+    }
+
+    [Fact]
+    public void RemnantCreditTakesTheSalvageRateOfTheDropsShare()
+    {
+        var cost = Cost(Plate(quantity: 2), new CostRates { HourlyRate = 60, SalvageRate = 0.5 }, remnantArea: 2500);
+
+        // A quarter of the sheet at half its value: 200 x 0.5 x 0.25.
+        Assert.Equal(25, cost.RemnantCredit!.Value, 9);
+        Assert.Equal(175, cost.NetSheetCost!.Value, 9);
+        Assert.Equal(350, cost.MaterialCost!.Value, 9);
+        Assert.Equal(2500, cost.RemnantArea);
+    }
+
+    [Fact]
+    public void ChargeFullSheet_SkipsTheRemnantCredit()
+    {
+        var cost = Cost(Plate(quantity: 1), new CostRates { SalvageRate = 0.5 }, chargeFullSheet: true, remnantArea: 2500);
+
+        Assert.True(cost.ChargeFullSheet);
+        Assert.Equal(0, cost.RemnantCredit);
+        Assert.Equal(0, cost.RemnantArea);
+        Assert.Equal(200, cost.MaterialCost!.Value, 9);
+    }
+
+    [Fact]
+    public void NoSalvageRate_GivesNoCredit()
+    {
+        var cost = Cost(Plate(quantity: 1), new CostRates(), remnantArea: 2500);
+
+        Assert.Equal(0, cost.RemnantCredit);
+        Assert.Equal(200, cost.NetSheetCost);
+    }
+
+    [Fact]
+    public void MissingInputs_GiveNullMoneyNotZero()
+    {
+        var noRate = Cost(Plate(quantity: 1), new CostRates { SetupMinutes = 10 }, SheetCost.None);
+        var untimed = Cost(Plate(quantity: 1), new CostRates { HourlyRate = 60 }, timed: false);
+
+        Assert.Null(noRate.MaterialCost);
+        Assert.Null(noRate.RemnantCredit);
+        Assert.Null(noRate.MachineCost);
+        Assert.Null(noRate.SetupCost);
+        Assert.Null(noRate.TotalCost);
+        Assert.All(noRate.Parts, part => Assert.Null(part.Total));
+        Assert.Null(untimed.MachineCost);
+        Assert.All(untimed.Parts, part => Assert.Null(part.Machine));
+        Assert.NotNull(untimed.MaterialCost);
+        Assert.Equal(0, untimed.SetupCost);
+    }
+
+    [Fact]
+    public void SheetCost_TakesThePlateCostThenTheNestDefaultThenTheWeight()
+    {
+        Assert.Equal(new SheetCost(10, SheetCostBasis.PlateCost), SheetCost.Resolve(10, 20, 100, 0.5));
+        Assert.Equal(new SheetCost(0, SheetCostBasis.PlateCost), SheetCost.Resolve(0, 20, 100, 0.5));
+        Assert.Equal(new SheetCost(20, SheetCostBasis.NestDefault), SheetCost.Resolve(null, 20, 100, 0.5));
+        Assert.Equal(new SheetCost(50, SheetCostBasis.Weight), SheetCost.Resolve(null, null, 100, 0.5));
+        Assert.Equal(SheetCost.None, SheetCost.Resolve(null, null, 100, null));
+        Assert.Equal(SheetCost.None, SheetCost.Resolve(null, null, null, 0.5));
+        Assert.Equal(SheetCost.None, SheetCost.Resolve(-1, double.NaN, 0, 0.5));
+    }
+
+    [Fact]
+    public void SheetPounds_ConvertMillimetersToCubicInches()
+    {
+        // 48 x 96 x 0.25 in of steel at 0.2836 lb/in^3.
+        var inches = SheetCost.SheetPounds(48 * 96, 0.25, Units.Inches, 0.2836)!.Value;
+        var millimeters = SheetCost.SheetPounds(48 * 25.4 * 96 * 25.4, 0.25 * 25.4, Units.Millimeters, 0.2836)!.Value;
+
+        Assert.Equal(48 * 96 * 0.25 * 0.2836, inches, 9);
+        Assert.Equal(inches, millimeters, 6);
+        Assert.Null(SheetCost.SheetPounds(48 * 96, 0, Units.Inches, 0.2836));
+        Assert.Null(SheetCost.SheetPounds(48 * 96, 0.25, Units.Inches, 0));
+    }
+
+    [Fact]
+    public void InvalidRates_AreRefused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { Efficiency = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { MaterialMarkup = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { SalvageRate = 1.5 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { HourlyRate = -5 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates(), remnantArea: -1));
+    }
+}
