@@ -62,7 +62,12 @@ dimensions add nothing, since the overall dimensions are always drawn; they sit 
 radial label. Bend lines are drawn dashed in blue at `Drawing.BendsInProgramFrame()` (so an
 offset or rotated program keeps them on the part), each labeled at its middle along the line
 (never upside down; a vertical label reads upward) with whatever the bend gives of its
-direction, angle and inside radius. The angle follows the `PrintoutBendAngle` the caller sets
+direction, angle and inside radius. A label stays on its line only when the line is at least as
+long as the label and the label's white box keeps clear of the contours, etch, other bend lines
+and labels; otherwise (`BendLabelPlacement`) it is set level beside the bend, clear of all of
+those and of the dimensions, inside the drawing frame above the key, with a thin leader to a dot
+at the bend's middle. The spot chosen keeps the leader short, nearly square to the bend and off
+other lines; a label with no clear spot stays on its line. The angle follows the `PrintoutBendAngle` the caller sets
 on the snapshot (WinForms reads the `PrintoutBendAngle` user setting, Tools > Options): `Bend`
 is the stored angle, measured from flat as SolidWorks gives it; `Included` is 180 less it, the
 angle between the flanges the press brake simulator gives, marked `incl.`; `Both` (the default)

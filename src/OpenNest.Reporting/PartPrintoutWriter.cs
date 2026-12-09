@@ -125,7 +125,7 @@ public static class PartPrintoutWriter
         var drawing = new XRect(Margin, y, ContentWidth, drawingBottom - y);
 
         gfx.DrawRoundedRectangle(new XPen(Line, 1.5), drawing, new XSize(10, 10));
-        DrawPart(gfx, part, units, snapshot.BendAngle, Inset(drawing, DrawingPadding));
+        DrawPart(gfx, part, units, snapshot.BendAngle, Inset(drawing, DrawingPadding), LabelBounds(drawing));
         DrawLegend(gfx, part, snapshot.BendAngle, drawing);
 
         var rowTop = tableTop;
@@ -159,7 +159,8 @@ public static class PartPrintoutWriter
     /// dimensions around them, scaled uniformly and centered in the area together. Each contour is its own path so a tab gap never gets a
     /// false joining segment.
     /// </summary>
-    private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, PrintoutBendAngle bendAngle, XRect area)
+    private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, PrintoutBendAngle bendAngle, XRect area,
+        XRect labelBounds)
     {
         var labelFont = Font(8, false);
         var radials = part.RadialDimensions
@@ -206,31 +207,59 @@ public static class PartPrintoutWriter
             gfx.DrawString(label.Text, labelFont, ink, label.Box, XStringFormats.Center);
         }
 
+        DrawBendLabels(gfx, part, units, bendAngle, layout, labelBounds);
+    }
+
+    /// <summary>
+    /// Each bend's label, on its line when it fits there clear of the part, otherwise level beside
+    /// the bend with a leader to it (<see cref="BendLabelPlacement"/>).
+    /// </summary>
+    private static void DrawBendLabels(XGraphics gfx, PrintoutPart part, string units, PrintoutBendAngle bendAngle,
+        PrintoutDrawingLayout layout, XRect bounds)
+    {
+        var fit = layout.Fit;
         var bendFont = Font(7, true);
         var bendBrush = new XSolidBrush(BendColor);
-        foreach (var bend in part.Bends)
+        var texts = part.Bends.Select(bend => BendText(bend, units, bendAngle)).ToList();
+        var bends = part.Bends.Select((bend, i) =>
         {
-            var text = BendText(bend, units, bendAngle);
-            if (text.Length == 0)
+            if (texts[i].Length == 0)
+                return (fit.Point(bend.Start), fit.Point(bend.End), new XSize());
+            var size = ReportText.Size(texts[i], bendFont);
+            return (fit.Point(bend.Start), fit.Point(bend.End), new XSize(size.Width + 4, size.Height + 2));
+        }).ToList();
+        var lines = part.Geometry.Contours.Concat(part.Marks)
+            .Select(contour => BendLabelPlacement.Polyline(contour, fit))
+            .Concat(layout.Lines.Select(line => (IReadOnlyList<XPoint>)[line.A, line.B]))
+            .ToList();
+        var spots = BendLabelPlacement.Place(bends, lines, [.. layout.Labels.Select(label => label.Box)], bounds);
+
+        var leaderPen = new XPen(BendColor, 0.6);
+        // Leaders first, so a label's box is never painted over by another's leader.
+        foreach (var leader in spots.Select(spot => spot?.Leader).OfType<(XPoint From, XPoint To)>())
+        {
+            gfx.DrawLine(leaderPen, leader.From, leader.To);
+            gfx.DrawEllipse(bendBrush, leader.From.X - 1.2, leader.From.Y - 1.2, 2.4, 2.4);
+        }
+        for (var i = 0; i < spots.Count; i++)
+        {
+            if (spots[i] is not { } spot)
                 continue;
-            var a = fit.Point(bend.Start);
-            var b = fit.Point(bend.End);
-            var middle = new XPoint((a.X + b.X) / 2, (a.Y + b.Y) / 2);
-            // Along the line, turned so it never reads upside down; a vertical label reads upward.
-            var angle = System.Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / System.Math.PI;
-            if (angle >= 90)
-                angle -= 180;
-            else if (angle < -90)
-                angle += 180;
-            var size = ReportText.Size(text, bendFont);
-            var box = new XRect(middle.X - size.Width / 2 - 2, middle.Y - size.Height / 2 - 1,
-                size.Width + 4, size.Height + 2);
             var state = gfx.Save();
-            gfx.RotateAtTransform(angle, middle);
-            gfx.DrawRectangle(XBrushes.White, box);
-            gfx.DrawString(text, bendFont, bendBrush, box, XStringFormats.Center);
+            gfx.RotateAtTransform(spot.Angle, spot.Center);
+            gfx.DrawRectangle(XBrushes.White, spot.Box);
+            gfx.DrawString(texts[i], bendFont, bendBrush, spot.Box, XStringFormats.Center);
             gfx.Restore(state);
         }
+    }
+
+    /// <summary>Where a bend label moved off its line may go: the drawing's frame, above the legend.</summary>
+    private static XRect LabelBounds(XRect drawing)
+    {
+        const double inset = 6;
+        const double legend = 22;
+        return new XRect(drawing.X + inset, drawing.Y + inset, drawing.Width - 2 * inset,
+            System.Math.Max(0, drawing.Height - inset - legend));
     }
 
     private static XPen BendPen() => new(BendColor, 0.9) { DashStyle = XDashStyle.Dash };
