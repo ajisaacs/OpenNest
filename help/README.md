@@ -78,7 +78,7 @@ window's elements with their ids, names and positions.
 
 | Step | Fields |
 | --- | --- |
-| `launch` | `mode`* (`file` or `database`), `server` (database; default `http://127.0.0.1:8095`, this PC only), `nest` (a `.nest` under the repository, opened instead of a new nest), `size` (`[1280, 820]`), `settings` (user-settings values), `exe` |
+| `launch` | `mode`* (`file` or `database`), `server` (database; default `http://127.0.0.1:8095`, this PC only), `nest` (a `.nest` under the repository, opened instead of a new nest), `size` (`[1280, 820]`), `settings` (user-settings values), `files` (settings-folder names mapped to repository files copied over them, such as made-up shop rates), `exe` |
 | `wait_window` | `title`* (regex), `timeout` (30 s), `as` |
 | `wait` | `seconds`*, `window` (until it opens), `element` (until it shows in `window`), `gone` (until a title regex closes), `timeout` |
 | `click` | a selector, `menu: [path]` (clicks the last item), `double`, `right`, `wait`, `window` |

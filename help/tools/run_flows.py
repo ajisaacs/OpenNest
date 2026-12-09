@@ -37,7 +37,7 @@ import hidden  # noqa: E402
 # or "main" (the default).
 SELECTORS = {"button", "control", "id", "type", "index", "menu", "at", "tab"}
 STEPS = {
-    "launch": {"mode", "server", "nest", "size", "settings", "exe"},
+    "launch": {"mode", "server", "nest", "size", "settings", "files", "exe"},
     "wait_window": {"title", "timeout", "as"},
     "wait": {"seconds", "window", "element", "gone", "timeout"},
     "click": SELECTORS | {"window", "double", "right", "wait"},
@@ -229,10 +229,16 @@ class Runner:
                 nest = (REPO / nest).resolve()
                 if not nest.is_file():
                     raise FlowError(f"start nest {nest} not found")
+            files = {}
+            for name, source in (f.get("files") or {}).items():
+                path = (REPO / source).resolve()
+                if not path.is_file():
+                    raise FlowError(f"settings file {path} not found")
+                files[name] = path
             if self.app:
                 self.app.close()
             self.app = hidden.launch(f.get("exe") or self.exe, server_url=server, settings=f.get("settings"),
-                                     width=width, height=height, nest=nest)
+                                     width=width, height=height, nest=nest, files=files)
             self.aliases = {}
         elif kind == "wait_window":
             hwnd = hidden.window(f["title"], self.app.pid, timeout=f.get("timeout", 30))

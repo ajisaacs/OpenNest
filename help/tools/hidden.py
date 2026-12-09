@@ -140,11 +140,12 @@ class App:
             self.process.wait(10)
 
 
-def seed_appdata(target, server_url=None, settings=None):
+def seed_appdata(target, server_url=None, settings=None, files=None):
     """Copies your %APPDATA%\\OpenNest into target and sets its storage mode.
 
     File mode by default; Database mode only for a server on this PC. Your own folder is
     only read. settings overrides user-settings.json values (text, as the app stores them).
+    files maps names in the folder to files copied over them (made-up shop rates, say).
     """
     target = Path(target)
     source = Path(os.environ["APPDATA"]) / "OpenNest"
@@ -169,11 +170,15 @@ def seed_appdata(target, server_url=None, settings=None):
     values.update(CreateNewNestOnOpen="True", MainWindowState="Normal")
     values.update(settings or {})
     path.write_text(json.dumps(values, indent=2), encoding="utf-8")
+    for name, source in (files or {}).items():
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
     return target
 
 
 def launch(exe=None, server_url=None, appdata=None, settings=None, width=1280, height=820, timeout=90,
-           nest=None):
+           nest=None, files=None):
     """Starts OpenNest with a private settings folder and waits for its main window.
 
     exe defaults to $OPENNEST_EXE, else this checkout's Release build. appdata defaults to
@@ -189,7 +194,7 @@ def launch(exe=None, server_url=None, appdata=None, settings=None, width=1280, h
     temporary = appdata is None
     if nest:
         settings = dict(settings or {}, CreateNewNestOnOpen="False")
-    appdata = seed_appdata(appdata or tempfile.mkdtemp(prefix="opennest-capture-"), server_url, settings)
+    appdata = seed_appdata(appdata or tempfile.mkdtemp(prefix="opennest-capture-"), server_url, settings, files)
     env = dict(os.environ, OPENNEST_APPDATA=str(appdata), OPENNEST_HELP_DIR=str(HELP / "site"))
     process = subprocess.Popen([str(exe)], env=env, cwd=str(exe.parent))
     app = App(process, None, appdata)
