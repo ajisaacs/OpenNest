@@ -196,7 +196,7 @@ public sealed class SetReleasePlan
             var set = line?.Set ?? throw new ArgumentException("Every line needs a set.", nameof(lines));
             if (line.Quantity < 1 || line.Quantity > SetReleaseRules.MaxQuantity)
                 throw new ArgumentOutOfRangeException(nameof(lines), line.Quantity,
-                    $"The quantity of a set must be between 1 and {SetReleaseRules.MaxQuantity}.");
+                    $"The quantity of set '{set.Name}' must be between 1 and {SetReleaseRules.MaxQuantity}.");
             if (set.Id == Guid.Empty || set.Revision < 1)
                 throw new ArgumentException("Only a set read from the server can be released.", nameof(lines));
             if (!seenSets.Add(set.Id))
@@ -212,7 +212,7 @@ public sealed class SetReleasePlan
             var drawing = line?.Drawing ?? throw new ArgumentException("Every drawing line needs a drawing.", nameof(drawings));
             if (line.Quantity < 1 || line.Quantity > SetReleaseRules.MaxDrawingQuantity)
                 throw new ArgumentOutOfRangeException(nameof(drawings), line.Quantity,
-                    $"The quantity must be between 1 and {SetReleaseRules.MaxDrawingQuantity}.");
+                    $"The quantity of '{drawing.Name}' must be between 1 and {SetReleaseRules.MaxDrawingQuantity}.");
             if (drawing.Id == Guid.Empty || drawing.Revision < 1)
                 throw new ArgumentException("Only a drawing read from the library can be released.", nameof(drawings));
             if (!seenDrawings.Add(drawing.Id))
