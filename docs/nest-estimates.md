@@ -196,9 +196,12 @@ and each part's unload class (null: one person):
   waits the difference. The first sheet loads before the program (setup) and the last sheet
   unloads after it, so neither makes the machine wait. Each wait is charged to the sheets that
   caused it, split by the unload and load minutes: a plate's load wait goes to its parts by area,
-  its unload wait by each part's unload minutes. `IdleMinutes` is over every copy; an unknown cut
-  time next to handling makes the wait unknown (null minutes and money), and a wait without an
-  hourly rate gives null money. No handling minutes means no wait. Estimating some plates
+  its unload wait by each part's unload minutes. `IdleMinutes` is over every copy. A sheet whose
+  cut time is unknown (its plate could not be timed) counts as cutting in no time, so the
+  handling beside it is all wait: an upper bound, never an understatement, that keeps the
+  neighbors' costs known (`PalletSheetIdle.Approximate`), and a warning names the plates whose
+  idle is approximate and may be high. The untimed plate's own machine cost and total stay null.
+  A wait without an hourly rate gives null money. No handling minutes means no wait. Estimating some plates
   (`PlateIndices`, MCP `plates`) runs only those sheets in the chain, as if they were their own
   program; plates left out do not separate them.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
@@ -254,7 +257,8 @@ It runs on the caller's thread and never changes the nest.
   setup, handling and idle). `DrawingEstimate` also carries its `Unload` (`PartUnload`),
   `LoadCost`, `UnloadCost`, `HandlingCost`, `HandlingCostPerPiece`, `IdleCost` and
   `IdleCostPerPiece`. Warnings name a machine without an hourly rate, plates without a
-  sheet cost, handling minutes without a labor rate, drawings whose weight is unknown while
+  sheet cost, handling minutes without a labor rate, plates whose idle is approximate beside an
+  untimed plate, drawings whose weight is unknown while
   weight limits are set, and unreadable stored rates.
 - **Totals** sum the timed plates over their quantities. `Breakdown` sums each timed plate's
   `Analysis.Total`: the same `CutTimeTotals` Calculate Cut Time shows, so its total and every

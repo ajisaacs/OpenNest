@@ -216,8 +216,8 @@ public sealed class PlateCostBreakdown
 
     /// <summary>
     /// Minutes over every copy the machine waits for this plate's sheets to be loaded and its parts
-    /// unloaded (<see cref="PalletIdle"/>); zero until <see cref="WithIdle"/>, null when a cut time
-    /// it depends on is unknown.
+    /// unloaded (<see cref="PalletIdle"/>); zero until <see cref="WithIdle"/>, null when it was
+    /// given as unknown.
     /// </summary>
     public double? IdleMinutes { get; private init; } = 0;
 

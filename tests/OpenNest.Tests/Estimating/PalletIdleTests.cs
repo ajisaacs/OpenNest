@@ -37,12 +37,24 @@ public class PalletIdleTests
     }
 
     [Fact]
-    public void AnUnknownCutMakesItsWaitUnknown()
+    public void AnUnknownCutCountsAsZeroAndMarksItsNeighborsApproximate()
     {
-        var idle = PalletIdle.For([new PalletSheet(null, 1, 1), Sheet(5, 1, 1)]);
+        // While the untimed sheet 1 cuts, sheet 0 unloads (3 min) and sheet 2 loads (1 min): the
+        // cut counts as zero, so the whole 4 min is wait, split 3 : 1. The pallet change after
+        // sheet 0 (cut 10, load 2) is known and leaves no wait.
+        var idle = PalletIdle.For([Sheet(10, 2, 3), new PalletSheet(null, 2, 3), Sheet(10, 1, 3)]);
 
-        Assert.Equal(new PalletSheetIdle(0, 0), idle[0]);
-        Assert.Equal(new PalletSheetIdle(null, 0), idle[1]);
+        Assert.Equal(new PalletSheetIdle(0, 3, Approximate: true), idle[0]);
+        Assert.Equal(new PalletSheetIdle(0, 0), idle[1]);
+        Assert.Equal(new PalletSheetIdle(1, 0, Approximate: true), idle[2]);
+    }
+
+    [Fact]
+    public void AnUnknownCutWithNoHandlingBesideItIsNotApproximate()
+    {
+        var idle = PalletIdle.For([Sheet(5, 0, 0), new PalletSheet(null, 0, 0), Sheet(5, 0, 0)]);
+
+        Assert.All(idle, sheet => Assert.Equal(new PalletSheetIdle(0, 0), sheet));
     }
 
     [Fact]

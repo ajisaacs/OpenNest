@@ -12,9 +12,10 @@ public readonly record struct PalletSheet(TimeSpan? Cut, double LoadMinutes, dou
 /// <summary>
 /// The machine idle a sheet's handling causes, in minutes: <see cref="Load"/> while the machine
 /// waits for it to be loaded, <see cref="Unload"/> while it waits for its parts to be unloaded.
-/// Null when a cut time it depends on is unknown.
+/// <see cref="Approximate"/> is true when a wait it shares in ran beside a sheet of unknown cut
+/// time: that cut counts as zero, so the minutes are an upper bound.
 /// </summary>
-public readonly record struct PalletSheetIdle(double? Load, double? Unload);
+public readonly record struct PalletSheetIdle(double Load, double Unload, bool Approximate = false);
 
 /// <summary>
 /// Machine idle on a two-pallet (shuttle) table. While sheet <c>k</c> cuts, the operator unloads
@@ -22,7 +23,10 @@ public readonly record struct PalletSheetIdle(double? Load, double? Unload);
 /// than sheet <c>k</c>'s cut, the machine waits the difference before the pallet change. The first
 /// sheet is loaded before the program starts and the last sheet's parts are unloaded after it
 /// ends, so neither holds up the machine. Each wait is split over the unload and the load that
-/// caused it, in proportion to their minutes. See docs/nest-estimates.md.
+/// caused it, in proportion to their minutes. A sheet whose cut time is unknown counts as cutting
+/// in no time, so the handling beside it is all wait: an upper bound, flagged
+/// <see cref="PalletSheetIdle.Approximate"/>, rather than an unknown that would blank its
+/// neighbors' costs or a zero that would read as certain. See docs/nest-estimates.md.
 /// </summary>
 public static class PalletIdle
 {
@@ -37,13 +41,9 @@ public static class PalletIdle
                 throw new ArgumentOutOfRangeException(nameof(sheets), "Handling minutes must be zero or more.");
         }
 
-        var load = new double?[sheets.Count];
-        var unload = new double?[sheets.Count];
-        for (var i = 0; i < sheets.Count; i++)
-        {
-            load[i] = 0;
-            unload[i] = 0;
-        }
+        var load = new double[sheets.Count];
+        var unload = new double[sheets.Count];
+        var approximate = new bool[sheets.Count];
 
         // The pallet change after sheet k cuts.
         for (var k = 0; k + 1 < sheets.Count; k++)
@@ -53,15 +53,13 @@ public static class PalletIdle
             var work = unloading + loading;
             if (work <= 0)
                 continue;
-            if (sheets[k].Cut is not { } cut)
-            {
-                if (unloading > 0)
-                    unload[k - 1] = null;
-                if (loading > 0)
-                    load[k + 1] = null;
-                continue;
-            }
-            var idle = work - cut.TotalMinutes;
+            // An unknown cut counts as zero: the whole handling is wait, an upper bound.
+            var known = sheets[k].Cut.HasValue;
+            var idle = work - (sheets[k].Cut?.TotalMinutes ?? 0);
+            if (unloading > 0)
+                approximate[k - 1] |= !known;
+            if (loading > 0)
+                approximate[k + 1] |= !known;
             if (!(idle > 0))
                 continue;
             if (unloading > 0)
@@ -72,7 +70,7 @@ public static class PalletIdle
 
         var result = new PalletSheetIdle[sheets.Count];
         for (var i = 0; i < sheets.Count; i++)
-            result[i] = new PalletSheetIdle(load[i], unload[i]);
+            result[i] = new PalletSheetIdle(load[i], unload[i], approximate[i]);
         return result;
     }
 

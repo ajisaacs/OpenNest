@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
 
@@ -46,4 +48,10 @@ public sealed record NestEstimateOptions
     /// only those.
     /// </summary>
     public IEnumerable<MaterialConfig> Materials { get; init; }
+
+    /// <summary>
+    /// Builds a plate's cut simulation; null uses <see cref="CutSimulation.Build"/>. Tests set it
+    /// to make a plate fail to time.
+    /// </summary>
+    internal Func<Plate, CutParameters, CutSimulation> Simulate { get; init; }
 }

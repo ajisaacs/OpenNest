@@ -149,7 +149,7 @@ public static partial class NestEstimator
             PlateTimeBreakdown time = null;
             try
             {
-                time = PlateTimeBreakdown.From(CutSimulation.Build(timed, parameters), timed);
+                time = PlateTimeBreakdown.From((options.Simulate ?? CutSimulation.Build)(timed, parameters), timed);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -173,7 +173,7 @@ public static partial class NestEstimator
             plates.Add(estimate);
         }
 
-        plates = WithPalletIdle(plates, rates);
+        plates = WithPalletIdle(plates, rates, warnings);
 
         if (unpriced.Count > 0)
             warnings.Add($"{(unpriced.Count == 1 ? "Plate" : "Plates")} {string.Join(", ", unpriced)} "
@@ -536,7 +536,9 @@ public static partial class NestEstimator
 
     // The estimated plates' sheets in cut order (plate order, each plate's copies together) on a
     // two-pallet table: each plate's cost gains the machine idle its loading and unloading causes.
-    private static List<PlateEstimate> WithPalletIdle(List<PlateEstimate> plates, CostRates rates)
+    // An untimed plate's cut counts as zero (PalletIdle), so the idle beside it is an upper bound
+    // and a warning names the plates it touches, rather than leaving their costs unknown.
+    private static List<PlateEstimate> WithPalletIdle(List<PlateEstimate> plates, CostRates rates, List<string> warnings)
     {
         var sheets = new List<PalletSheet>();
         foreach (var plate in plates)
@@ -548,6 +550,7 @@ public static partial class NestEstimator
         var idle = PalletIdle.For(sheets);
 
         var result = new List<PlateEstimate>(plates.Count);
+        var approximate = new List<int>();
         var next = 0;
         foreach (var plate in plates)
         {
@@ -556,14 +559,26 @@ public static partial class NestEstimator
                 result.Add(plate);
                 continue;
             }
-            double? load = 0;
-            double? unload = 0;
+            var load = 0.0;
+            var unload = 0.0;
+            var isApproximate = false;
             for (var copy = 0; copy < plate.Cost.Quantity; copy++, next++)
             {
                 load += idle[next].Load;
                 unload += idle[next].Unload;
+                isApproximate |= idle[next].Approximate;
             }
+            if (isApproximate)
+                approximate.Add(plate.PlateIndex + 1);
             result.Add(plate with { Cost = plate.Cost.WithIdle(load, unload, rates) });
+        }
+
+        if (approximate.Count > 0)
+        {
+            var untimed = plates.Where(p => p.Cost?.Quantity > 0 && p.Time == null).Select(p => p.PlateIndex + 1).ToList();
+            warnings.Add($"The machine idle of {(approximate.Count == 1 ? "plate" : "plates")} {string.Join(", ", approximate)} "
+                + $"is approximate: {(untimed.Count == 1 ? "plate" : "plates")} {string.Join(", ", untimed)} could not be timed, "
+                + $"so the handling beside {(untimed.Count == 1 ? "it" : "them")} was counted as all wait and the idle may be high.");
         }
         return result;
     }
