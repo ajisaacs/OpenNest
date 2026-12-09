@@ -8,16 +8,23 @@ owns them.
 
 ## Per-part time (`OpenNest.Estimating.PlateTimeBreakdown`)
 
-`PlateTimeBreakdown.From(simulation, plate)` splits one copy of a plate's simulated time over its
-parts. The simulation must come from that plate (same part count, or `ArgumentException`).
+`PlateTimeBreakdown.From(simulation, plate)` splits one copy of a plate's time over its parts for
+costing. The simulation must come from that plate (same part count, or `ArgumentException`). It
+is summed by Calculate Cut Time's own analysis ([time breakdown](cut-time-estimates.md#time-breakdown)),
+kept as `Analysis` (a `PlateCutTime`: cut-offs as their own parts, common lines with the part
+that cuts them, nothing spread); the simulation itself is read only to split common lines and is
+not kept. The spreading below happens here, in the costing layer, never in `CutTimeAnalysis`.
+`Quantity` is the plate's when it was timed.
 
-- **Own steps.** Each step's duration goes to the part named by its `PartIndex`, by kind: `Cut`,
-  `Pierce` (with a count), `Etch` (scribe moves) and `Travel` (rapids). Travel into a part is the
-  part's; the first part carries the rapid from the origin.
+- **Own time.** Each part's `PartTime.Own` is a copy of its `PartCutTime.Time` (`CutTimeTotals`):
+  outside and hole cutting, leads, pierces (with a count), etch, travel and head-raised travel,
+  with their distances. `Cut` (outside, holes and leads), `Pierce`, `Etch` and `Travel` (both
+  kinds) read from it. Travel into a part is the part's; the first part carries the rapid from
+  the origin.
 - **Etch** is whatever the simulation timed: with `CutParameters.SkipScribe` the etch-only
   contours are not in the simulation, so `Etch` is zero. An estimate times them
   (`SkipScribe = false`) because they cost machine time; Calculate Cut Time skips them by default.
-- **Cut-offs** get no line. Their steps (cuts, pierces and travel) are reported as `CutOffs`
+- **Cut-offs** get no line. Their time (cuts, pierces and travel) is reported as `CutOffs`
   and spread over the plate's other parts in proportion to `Drawing.Area` (`CutOffShare`).
 - **Clamp removal** (`Plate.ClampRemovalMinutes`, which `Timing.CalculateTime` adds once per
   sheet) is reported as `Clamps` and spread the same way (`ClampShare`).
@@ -31,17 +38,19 @@ parts. The simulation must come from that plate (same part count, or `ArgumentEx
   cutting steps (`Cut`, `Display` or `CommonLine` layer; leads and arcs never count) of the span's
   two parts: a compensated edge lies half a kerf off the span's centerline, an older program's
   `CommonLine` cut on it, both within `CommonLineGeometry.GapTolerance`. The overlapping fraction
-  of the step's duration is shared, and half of it (whole ticks, the odd tick staying) moves from
-  the cutting part's `Cut` to its partner's. Two copies of one drawing are two parts and split the
+  of the step's duration and length is shared, and half of it (whole ticks, the odd tick staying)
+  moves from the cutting part's outside cut (or hole cut, for a step the simulation marks as a
+  hole) to its partner's; `Analysis` keeps the time where the program cuts it. Two copies of one drawing are two parts and split the
   same way. On a plate that cuts its lines twice each member cuts its own edge, so the halves
   swap and roughly cancel. Pierces and leads stay with the part that makes them. Only derived
   spans are split: pocket and notch edges the owner cuts as its holes stay the owner's, and a
   step only partly on a span shares only that part.
 - **Quantity.** Every time is per copy. `Quantity` is the plate's; `TotalForQuantity` and
   `PartTotalForQuantity(part)` multiply by it.
-- **Invariant.** The parts' totals sum exactly (in ticks) to `Total` = the simulation's
-  `TotalTime` plus `Clamps`, and `Total × Quantity` equals `Timing.CalculateTime(plate, parameters)`
-  for the parameters the simulation was built with.
+- **Invariant.** The parts' totals sum exactly (in ticks) to `Total` = `Analysis.PerSheet.Total`
+  (the simulation's `TotalTime` plus `Clamps`), and `Total × Quantity` equals
+  `Timing.CalculateTime(plate, parameters)` and Calculate Cut Time's total for the same
+  parameters.
 
 ## Material share (`OpenNest.Estimating.PlateMaterialShare`)
 
@@ -182,8 +191,8 @@ It runs on the caller's thread and never changes the nest.
   regenerated when the copy is read. A plate of the copy whose drawings do not each match one
   of the nest's (or whose part count differs) is not planned: it is timed as it is
   (`Unplanned`) with a warning. Per drawing:
-  instances × plate quantity, each kind of time and pierces summed over every copy and per
-  piece, and sheet-equivalents (Σ share × plate quantity). Unplaced = required minus the copies
+  instances × plate quantity, `Time` (the parts' `Own` times by kind, summed over every copy),
+  the cut-off and clamp shares, per-piece values, and sheet-equivalents (Σ share × plate quantity). Unplaced = required minus the copies
   on every plate of the nest, so a plate filter does not hide them; drawings with unplaced
   copies are listed even when no estimated plate holds them.
 - **Money**: `options.ShopRates`, else the stored rates read only (`NestEstimator.LoadShopRates`:
@@ -197,7 +206,9 @@ It runs on the caller's thread and never changes the nest.
   `NestEstimate` adds `Rates`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
   `SetupCost` and `TotalCost`. Warnings name a machine without an hourly rate, plates without a
   sheet cost and unreadable stored rates.
-- **Totals** sum the timed plates over their quantities; the drawings' totals sum to them
+- **Totals** sum the timed plates over their quantities. `Breakdown` sums each timed plate's
+  `Analysis.Total`: the same `CutTimeTotals` Calculate Cut Time shows, so its total and every
+  kind match the timing window for the same nest and parameters. The drawings' totals sum to them
   exactly unless a plate holds only cut-offs. `IsPlanned` is false when any plate is
   `Unplanned` (timed without leads, so low); `IsComplete` is false with any unplaced copy,
   `Unplanned` plate or untimed plate, so a quote can gate on it. Warnings name unplanned
@@ -212,7 +223,9 @@ It runs on the caller's thread and never changes the nest.
   materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
   missing or unreadable rates). What it shows comes from the toolkit-neutral
   `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (remnant credit only while the
-  credit is on), drawing and plate rows, status and rates lines, warnings and the tab-separated
+  credit is on), drawing rows (each time per piece split by kind in its tooltip) and plate rows,
+  the Time tab's rows (`CutTimeReport.BreakdownRowsFor(estimate.Breakdown)`, the timing window's
+  Breakdown tab), status and rates lines, warnings and the tab-separated
   copy. Unknown money is `MoneyText.Unknown` (a dash), never zero. Saving Shop Rates from it
   runs the estimate again.
 - **Shop Rates** (`ShopRatesForm`, rules in `ShopRatesEdit`) lists every machine on file, then
@@ -253,7 +266,11 @@ rounded to four decimals and null where unknown:
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
   "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0 },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
-              "cutOffs": 0, "clamps": 0, "sheets": 2, "unplaced": 0,
+              "cutOffs": 0, "clamps": 0,
+              "breakdown": { "outsideCut": 0, "holeCut": 0, "leads": 0, "pierce": 0, "pierceCount": 0, "etch": 0,
+                             "travel": 0, "headRaisedTravel": 0, "headRaiseCount": 0, "clamps": 0,
+                             "accelerationLoss": 0 },
+              "sheets": 2, "unplaced": 0,
               "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
                   "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
@@ -265,7 +282,7 @@ rounded to four decimals and null where unknown:
   "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
                 "utilization": 0.06, "timed": true,
                 "perSheet": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 2, "etch": 0, "travel": 0,
-                              "cutOffs": 0, "clamps": 0 },
+                              "cutOffs": 0, "clamps": 0, "breakdown": { "outsideCut": 0, "...": 0 } },
                 "seconds": 0,
                 "cost": { "sheetCost": 0, "basis": "weight", "chargeFullSheet": false, "remnantCredit": 0,
                           "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } } ],
@@ -274,7 +291,9 @@ rounded to four decimals and null where unknown:
 ```
 
 `plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`; `basis` is `plateCost`,
-`nestDefault`, `weight` or `none`.
+`nestDefault`, `weight` or `none`. `totals.breakdown` and each plate's `perSheet.breakdown` are
+the time by kind of motion as Calculate Cut Time shows it (cut-offs in their own motions, nothing
+spread); `accelerationLoss` is already inside the motion times and not added to the total.
 
 ## Estimating a set
 

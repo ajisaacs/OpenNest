@@ -58,7 +58,9 @@ namespace OpenNest.Mcp.Tools
                 + "changed); one whose parts already have lead-ins is timed as sequenced (asSequenced), and one that "
                 + "cannot be planned is timed as it is and marked unplanned (no leads, so its time is low). Returns JSON "
                 + "with isComplete (false with unplaced parts, an unplanned plate or an untimed plate), isPlanned and "
-                + "warnings. Times are in seconds; "
+                + "warnings. totals.breakdown and each plate's perSheet.breakdown split the time by kind of motion as "
+                + "Calculate Cut Time does (outside and hole cutting, leads, pierces, etch, travel, head-raised travel, "
+                + "clamps; accelerationLoss is already inside the motion times). Times are in seconds; "
                 + "plate indexes are 0-based as in get_plate_info, while warnings number plates from 1."
         )]
         public string EstimateNest(
@@ -219,6 +221,7 @@ namespace OpenNest.Mcp.Tools
                     travel = Seconds(estimate.Travel),
                     cutOffs = Seconds(estimate.CutOffs),
                     clamps = Seconds(estimate.Clamps),
+                    breakdown = Breakdown(estimate.Breakdown),
                     sheets = estimate.Sheets,
                     unplaced = estimate.UnplacedQuantity,
                     cost = new
@@ -312,6 +315,23 @@ namespace OpenNest.Mcp.Tools
             travel = Seconds(Sum(time, t => t.Travel)),
             cutOffs = Seconds(time.CutOffs),
             clamps = Seconds(time.Clamps),
+            breakdown = Breakdown(time.Analysis.PerSheet),
+        };
+
+        // Time by kind of motion as Calculate Cut Time shows it: cut-offs in their own motions, nothing spread.
+        private static object Breakdown(CutTimeTotals t) => new
+        {
+            outsideCut = Seconds(t.OutsideCut),
+            holeCut = Seconds(t.HoleCut),
+            leads = Seconds(t.Leads),
+            pierce = Seconds(t.Pierce),
+            pierceCount = t.PierceCount,
+            etch = Seconds(t.Etch),
+            travel = Seconds(t.Travel),
+            headRaisedTravel = Seconds(t.HeadRaisedTravel),
+            headRaiseCount = t.HeadRaiseCount,
+            clamps = Seconds(t.Clamps),
+            accelerationLoss = Seconds(t.AccelerationLoss),
         };
 
         private static TimeSpan Sum(PlateTimeBreakdown time, Func<PartTime, TimeSpan> select) =>

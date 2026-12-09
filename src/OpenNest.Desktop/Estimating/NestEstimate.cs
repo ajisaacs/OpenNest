@@ -56,24 +56,34 @@ public sealed record PlateEstimate(
 
 /// <summary>
 /// One drawing's share of an estimate, summed over every instance on the estimated plates and
-/// every copy of each plate. Per-piece values divide by <see cref="NestedQuantity"/>.
+/// every copy of each plate. <see cref="Time"/> is its parts' own time by kind of motion (common
+/// lines split with the partner); the cut-off and clamp shares come on top. Per-piece values
+/// divide by <see cref="NestedQuantity"/>.
 /// </summary>
 public sealed record DrawingEstimate(
     Drawing Drawing,
     int RequiredQuantity,
     int NestedQuantity,
     int UnplacedQuantity,
-    TimeSpan Cut,
-    TimeSpan Pierce,
-    int PierceCount,
-    TimeSpan Etch,
-    TimeSpan Travel,
+    CutTimeTotals Time,
     TimeSpan CutOffShare,
     TimeSpan ClampShare,
     double SheetEquivalents)
 {
+    /// <summary>Cutting through material: outside, holes and leads.</summary>
+    public TimeSpan Cut => Time.Cut;
+
+    public TimeSpan Pierce => Time.Pierce;
+
+    public int PierceCount => Time.PierceCount;
+
+    public TimeSpan Etch => Time.Etch;
+
+    /// <summary>All travel, head raised or not.</summary>
+    public TimeSpan Travel => Time.AllTravel;
+
     /// <summary>Every instance's time.</summary>
-    public TimeSpan Total => Cut + Pierce + Etch + Travel + CutOffShare + ClampShare;
+    public TimeSpan Total => Time.Total + CutOffShare + ClampShare;
 
     public TimeSpan TotalPerPiece => PerPiece(Total);
     public TimeSpan CutPerPiece => PerPiece(Cut);
@@ -165,6 +175,13 @@ public sealed class NestEstimate
 
     /// <summary>Every timed plate's time over its quantity.</summary>
     public TimeSpan Total => Sum(p => p.Time.TotalForQuantity);
+
+    /// <summary>
+    /// Every timed plate's time by kind of motion over its quantity, as Calculate Cut Time shows it
+    /// (cut-offs in their own motions, clamp removal on its own line); its total is <see cref="Total"/>.
+    /// </summary>
+    public CutTimeTotals Breakdown => Plates.Where(p => p.IsTimed)
+        .Aggregate(new CutTimeTotals(), (total, plate) => total.Plus(plate.Time.Analysis.Total));
 
     public TimeSpan Cut => SumParts(t => t.Cut);
     public TimeSpan Pierce => SumParts(t => t.Pierce);

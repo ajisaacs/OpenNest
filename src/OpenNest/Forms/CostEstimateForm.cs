@@ -21,6 +21,7 @@ namespace OpenNest.Forms
     {
         private readonly Nest nest;
         private readonly Font totalFont;
+        private readonly Font boldFont;
         private CancellationTokenSource cancellation;
 
         public CostEstimateForm(Nest nest)
@@ -30,13 +31,16 @@ namespace OpenNest.Forms
             this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
             Text = $"Cost Estimate - {nest.Name}";
             totalFont = new Font(Font.FontFamily, 14F, FontStyle.Bold);
+            boldFont = new Font(Font, FontStyle.Bold);
             Disposed += (_, _) =>
             {
                 totalFont.Dispose();
+                boldFont.Dispose();
                 statusIcon.Image?.Dispose();
             };
             StyleGrid(drawingsGrid);
             StyleGrid(platesGrid);
+            StyleGrid(timeGrid);
             AddColumns(drawingsGrid, CostEstimateReport.DrawingHeaders, 70);
             Widen(drawingsGrid.Columns[0], 100);
             drawingsGrid.Columns[1].Width = 78;
@@ -50,6 +54,9 @@ namespace OpenNest.Forms
             platesGrid.Columns[6].Width = 70;
             AlignLeft(platesGrid.Columns[2]);
             AlignLeft(platesGrid.Columns[5]);
+            AddColumns(timeGrid, CutTimeReport.BreakdownColumns.ToArray(), 110);
+            Widen(timeGrid.Columns[0], 200);
+            timeGrid.Columns[3].Width = 170;
             Prepare = PrepareFromSettings;
             ShowStatus(StatusKind.Running, statusLabel.Text);
         }
@@ -170,8 +177,11 @@ namespace OpenNest.Forms
 
             drawingsGrid.Rows.Clear();
             foreach (var row in report.Drawings)
-                drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine, row.Setup,
-                    row.Total, row.PerPiece);
+            {
+                var index = drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine,
+                    row.Setup, row.Total, row.PerPiece);
+                drawingsGrid.Rows[index].Cells[2].ToolTipText = row.TimeNote;
+            }
             drawingsGrid.ClearSelection();
 
             platesGrid.Rows.Clear();
@@ -182,6 +192,18 @@ namespace OpenNest.Forms
                 platesGrid.Rows[index].Cells[2].ToolTipText = row.PlanNote;
             }
             platesGrid.ClearSelection();
+
+            timeGrid.Rows.Clear();
+            foreach (var row in report.TimeRows)
+            {
+                var index = timeGrid.Rows.Add(row.Cells.Cast<object>().ToArray());
+                if (row.IsTotal)
+                    timeGrid.Rows[index].DefaultCellStyle.Font = boldFont;
+            }
+            // The last line is already inside the motion times above it.
+            if (timeGrid.Rows.Count > 0)
+                timeGrid.Rows[timeGrid.Rows.Count - 1].DefaultCellStyle.ForeColor = SystemColors.GrayText;
+            timeGrid.ClearSelection();
 
             var count = report.Warnings.Count;
             warningsBox.Text = count == 0
@@ -201,6 +223,7 @@ namespace OpenNest.Forms
             ClearTotals();
             drawingsGrid.Rows.Clear();
             platesGrid.Rows.Clear();
+            timeGrid.Rows.Clear();
             ratesLabel.Text = "";
             warningsBox.Text = "";
             warningsPage.Text = "Warnings";

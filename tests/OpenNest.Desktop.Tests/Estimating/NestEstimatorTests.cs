@@ -159,6 +159,29 @@ public class NestEstimatorTests
     }
 
     [Fact]
+    public void TheEstimatesTime_MatchesCalculateCutTime_KindByKind()
+    {
+        var nest = Sequenced();
+        var parameters = NestEstimator.CutParametersFor(nest, Feeds, null);
+
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions { CutParameters = Feeds, CuttingParameters = Leads() });
+        var timing = OpenNest.Forms.CutTimeReport.ForNest(nest, parameters);
+
+        Assert.All(estimate.Plates, plate => Assert.Equal(PlateEstimatePlan.AsSequenced, plate.Plan));
+        Assert.Equal(timing.CutTime, estimate.Total);
+        Assert.Equal(Timing.CalculateTime(nest, parameters), estimate.Total);
+        Assert.Equal(timing.Analysis.Total.Total, estimate.Breakdown.Total);
+        Assert.True(estimate.Breakdown.Leads > TimeSpan.Zero);
+        // The Cost Estimate's Time tab shows the same lines as Calculate Cut Time's Breakdown tab.
+        var report = new CostEstimateReport(estimate);
+        Assert.Equal(timing.BreakdownRows.Select(r => string.Join("|", r.Cells)),
+            report.TimeRows.Select(r => string.Join("|", r.Cells)));
+        // Costing spreads the same time over the drawings without losing or adding any.
+        Assert.Equal(estimate.Total, estimate.Drawings.Aggregate(TimeSpan.Zero, (sum, d) => sum + d.Total));
+        Assert.Equal(estimate.Breakdown.PierceCount, estimate.Drawings.Sum(d => d.PierceCount));
+    }
+
+    [Fact]
     public void LeadInsWithoutAPlan_AreTimedAsSequenced_NotReplanned()
     {
         var nest = Sequenced();

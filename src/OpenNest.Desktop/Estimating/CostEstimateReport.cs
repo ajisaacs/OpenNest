@@ -12,10 +12,13 @@ namespace OpenNest.Desktop.Estimating;
 /// <summary>One line of the Cost Estimate dialog's totals.</summary>
 public sealed record CostEstimateTotal(string Label, string Value);
 
-/// <summary>One row of the Cost Estimate dialog's drawings grid, as shown.</summary>
+/// <summary>
+/// One row of the Cost Estimate dialog's drawings grid, as shown; <see cref="TimeNote"/> splits the
+/// time per piece by kind.
+/// </summary>
 public sealed record CostEstimateDrawingRow(
     string Drawing, string Quantity, string TimePerPiece, string Material, string Machine, string Setup, string Total,
-    string PerPiece);
+    string PerPiece, string TimeNote = "");
 
 /// <summary>One row of the Cost Estimate dialog's plates grid, as shown; <see cref="PlanNote"/> explains the plan.</summary>
 public sealed record CostEstimatePlateRow(
@@ -41,6 +44,7 @@ public sealed class CostEstimateReport
         Totals = BuildTotals();
         Drawings = estimate.Drawings.Select(DrawingRow).ToList();
         Plates = estimate.Plates.Select(PlateRow).ToList();
+        TimeRows = CutTimeReport.BreakdownRowsFor(estimate.Breakdown, estimate.CutParameters?.Units ?? Units.Inches);
         var warnings = new List<string>();
         if (ratesStatus == ShopRatesStatus.Invalid)
             warnings.Add("The shop rates could not be read, so no money was estimated.");
@@ -61,6 +65,12 @@ public sealed class CostEstimateReport
     public IReadOnlyList<CostEstimateDrawingRow> Drawings { get; }
 
     public IReadOnlyList<CostEstimatePlateRow> Plates { get; }
+
+    /// <summary>
+    /// The machine time by kind of motion over every timed sheet, as Calculate Cut Time's Breakdown
+    /// tab shows it (<see cref="CutTimeReport.BreakdownColumns"/>).
+    /// </summary>
+    public IReadOnlyList<CutTimeRow> TimeRows { get; }
 
     /// <summary>Unreadable or missing rates, then the estimate's own warnings.</summary>
     public IReadOnlyList<string> Warnings { get; }
@@ -136,7 +146,36 @@ public sealed class CostEstimateReport
             Money(drawing.MachineCost),
             Money(drawing.SetupCost),
             Money(drawing.TotalCost),
-            Money(drawing.TotalCostPerPiece));
+            Money(drawing.TotalCostPerPiece),
+            TimeNote(drawing));
+    }
+
+    // One piece's time by kind, for the time-per-piece cell's tooltip.
+    private static string TimeNote(DrawingEstimate drawing)
+    {
+        var pieces = drawing.NestedQuantity;
+        if (pieces <= 0)
+            return "";
+        string Each(TimeSpan time) => CutTimeReport.DetailTime(TimeSpan.FromTicks(time.Ticks / pieces));
+        var t = drawing.Time;
+        var lines = new List<string>
+        {
+            "Per piece:",
+            $"Cut, outside {Each(t.OutsideCut)}",
+            $"Cut, holes {Each(t.HoleCut)}",
+            $"Lead-ins and lead-outs {Each(t.Leads)}",
+            $"Pierce {Each(t.Pierce)}",
+        };
+        if (t.Etch > TimeSpan.Zero)
+            lines.Add($"Etch {Each(t.Etch)}");
+        lines.Add($"Travel {Each(t.Travel)}");
+        if (t.HeadRaisedTravel > TimeSpan.Zero)
+            lines.Add($"Travel, head raised {Each(t.HeadRaisedTravel)}");
+        if (drawing.CutOffShare > TimeSpan.Zero)
+            lines.Add($"Share of cut-offs {Each(drawing.CutOffShare)}");
+        if (drawing.ClampShare > TimeSpan.Zero)
+            lines.Add($"Share of clamp removal {Each(drawing.ClampShare)}");
+        return string.Join(Environment.NewLine, lines);
     }
 
     private CostEstimatePlateRow PlateRow(PlateEstimate plate)
@@ -172,7 +211,8 @@ public sealed class CostEstimateReport
 
     /// <summary>
     /// The estimate as tab-separated text for a spreadsheet: the nest's name, the status and rates
-    /// lines, the totals, the drawings and plates with their headers, and the warnings.
+    /// lines, the totals, the drawings and plates with their headers, the time by kind of motion
+    /// and the warnings.
     /// </summary>
     public string ToTabSeparated(string nestName = null)
     {
@@ -194,6 +234,10 @@ public sealed class CostEstimateReport
         Line(PlateHeaders);
         foreach (var row in Plates)
             Line(row.Plate, row.Quantity, row.Plan, row.Time, row.SheetCost, row.Basis, row.FullSheet, row.Cost);
+        text.AppendLine();
+        Line(CutTimeReport.BreakdownColumns.ToArray());
+        foreach (var row in TimeRows)
+            Line(row.Cells.ToArray());
         if (Warnings.Count > 0)
         {
             text.AppendLine();

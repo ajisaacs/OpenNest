@@ -31,3 +31,6 @@ steps:
   - select_tab: {window: estimate, tab: Plates}
   - wait: 1
   - capture: {name: cost-estimate-plates, window: estimate}
+  - select_tab: {window: estimate, tab: Time}
+  - wait: 1
+  - capture: {name: cost-estimate-time, window: estimate}

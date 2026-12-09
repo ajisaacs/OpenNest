@@ -27,11 +27,20 @@ choose, but nothing on screen moves.
    **Machine** and **Setup**, with the **Total** in large type at the bottom.
 5. The **Drawings** tab shows each drawing's quantity, time per piece, material, machine
    and setup money, its total and its price per piece. A quantity such as **4 (1
-   unplaced)** means one required copy is on no plate.
+   unplaced)** means one required copy is on no plate. Point at a **Time per piece** cell
+   to see it split into cutting, holes, leads, pierces, travel and the piece's share of the
+   cut-offs and clamp removal.
 6. The **Plates** tab shows each plate's quantity, how it was timed (**Plan**), its time
    over every copy, one sheet's cost and where that came from (**Basis**), whether the
    sheet is charged in full and the plate's cost. Point at a **Plan** cell for details.
-7. The **Warnings** tab lists anything the estimate could not price or time.
+7. The **Time** tab splits the machine time by what the machine is doing: cutting outside
+   and holes, lead-ins and lead-outs, pierces, etching, travel, travel with the head raised
+   and clamp removal. It shows the same lines as the **Breakdown** tab of
+   [Calculate Cut Time](sequencing.md#cut-time) for the plan and settings the estimate
+   used. Calculate Cut Time can read differently: it skips etch-only contours unless you
+   untick that box, times a plate without a plan as it is (no leads), and uses the feeds
+   you last entered there.
+8. The **Warnings** tab lists anything the estimate could not price or time.
 
 Money shows as **—** when it can't be worked out, for example when the machine has no
 hourly rate or a plate has no sheet cost. It never shows as $0.00 unless it really is
@@ -53,6 +62,17 @@ the estimate runs again.
 | **Unplanned** | The plate could not be planned and was timed without leads, so its time is low. |
 
 Etching is always timed, because it takes machine time.
+
+### Where the time goes {#time}
+
+![The Time tab of the Cost Estimate dialog](images/cost-estimate-time.png)
+
+The **Time** tab lists the machine time over every sheet by what the machine is doing, with
+each line's share of the total and its distance or count. **Of which acceleration and
+corners** is the time lost speeding up and slowing down; it is already inside the lines
+above it, so it is not added again. The cost of each drawing spreads the same total: each
+piece carries its own cutting and travel, a share of any cut-offs and clamp removal by its
+area, and half of any common line it shares.
 
 ## Sheet cost {#sheet-cost}
 

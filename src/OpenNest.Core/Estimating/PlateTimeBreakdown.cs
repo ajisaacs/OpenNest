@@ -8,46 +8,55 @@ using OpenNest.Geometry;
 namespace OpenNest.Estimating;
 
 /// <summary>
-/// One part's share of a sheet's machine time, for one copy of the plate. <see cref="Cut"/>,
-/// <see cref="Pierce"/>, <see cref="Etch"/> and <see cref="Travel"/> come from the part's own
-/// simulation steps (travel into the part is charged to it), with common-line time split with the
-/// partner; <see cref="CutOffShare"/> and <see cref="ClampShare"/> are its area-weighted shares of
-/// the sheet's cut-offs and clamp removal. See docs/nest-estimates.md.
+/// One part's share of a sheet's machine time, for one copy of the plate. <see cref="Own"/> is the
+/// part's own time by kind of motion from <see cref="CutTimeAnalysis"/> (travel into the part is
+/// charged to it), with common-line cutting split with the partner; <see cref="CutOffShare"/> and
+/// <see cref="ClampShare"/> are its area-weighted shares of the sheet's cut-offs and clamp removal.
+/// See docs/nest-estimates.md.
 /// </summary>
-public sealed record PartTime(
-    int PartIndex,
-    Part Part,
-    TimeSpan Cut,
-    TimeSpan Pierce,
-    int PierceCount,
-    TimeSpan Etch,
-    TimeSpan Travel,
-    TimeSpan CutOffShare,
-    TimeSpan ClampShare)
+public sealed record PartTime(int PartIndex, Part Part, CutTimeTotals Own, TimeSpan CutOffShare, TimeSpan ClampShare)
 {
+    /// <summary>Cutting through material: outside, holes and leads.</summary>
+    public TimeSpan Cut => Own.Cut;
+
+    public TimeSpan Pierce => Own.Pierce;
+
+    public int PierceCount => Own.PierceCount;
+
+    public TimeSpan Etch => Own.Etch;
+
+    /// <summary>All travel into and within the part, head raised or not.</summary>
+    public TimeSpan Travel => Own.AllTravel;
+
     /// <summary>Everything charged to the part on one copy of the plate.</summary>
-    public TimeSpan Total => Cut + Pierce + Etch + Travel + CutOffShare + ClampShare;
+    public TimeSpan Total => Own.Total + CutOffShare + ClampShare;
 }
 
 /// <summary>
-/// A plate's machine time split over its parts, built from a finished <see cref="CutSimulation"/>.
-/// Times are per copy of the plate; multiply by <see cref="Quantity"/> (or use
-/// <see cref="TotalForQuantity"/> and <see cref="PartTotalForQuantity"/>) for every copy.
-/// The parts' totals sum exactly to <see cref="Total"/> whenever the plate has a real
-/// (non-cut-off) part; with none, <see cref="Parts"/> is empty and the cut-off and clamp time stay
-/// unspread. See docs/nest-estimates.md.
+/// A plate's machine time split over its parts for costing, built on Calculate Cut Time's
+/// <see cref="PlateCutTime"/>: each part keeps its own times by kind, common-line cutting is split
+/// with the partner, and the cut-offs and clamp removal are spread over the parts by area. Times are
+/// per copy of the plate; multiply by <see cref="Quantity"/> (or use <see cref="TotalForQuantity"/>
+/// and <see cref="PartTotalForQuantity"/>) for every copy. The parts' totals sum exactly to
+/// <see cref="Total"/> whenever the plate has a real (non-cut-off) part; with none,
+/// <see cref="Parts"/> is empty and the cut-off and clamp time stay unspread. See
+/// docs/nest-estimates.md.
 /// </summary>
 public sealed class PlateTimeBreakdown
 {
-    private PlateTimeBreakdown(IReadOnlyList<PartTime> parts, TimeSpan cutOffs, TimeSpan clamps, TimeSpan total,
-        int quantity)
+    private PlateTimeBreakdown(PlateCutTime analysis, IReadOnlyList<PartTime> parts, TimeSpan cutOffs)
     {
+        Analysis = analysis;
         Parts = parts;
         CutOffs = cutOffs;
-        Clamps = clamps;
-        Total = total;
-        Quantity = quantity;
+        Quantity = analysis.Quantity;
     }
+
+    /// <summary>
+    /// The plate's time by kind of motion as Calculate Cut Time shows it: cut-offs as their own
+    /// parts, common lines with the part that cuts them, nothing spread.
+    /// </summary>
+    public PlateCutTime Analysis { get; }
 
     /// <summary>The plate's non-cut-off parts in plate order, one line each.</summary>
     public IReadOnlyList<PartTime> Parts { get; }
@@ -56,17 +65,19 @@ public sealed class PlateTimeBreakdown
     public TimeSpan CutOffs { get; }
 
     /// <summary>Clamp-removal time on one copy (<see cref="Plate.ClampRemovalMinutes"/>), before spreading.</summary>
-    public TimeSpan Clamps { get; }
+    public TimeSpan Clamps => Analysis.PerSheet.Clamps;
 
-    /// <summary>One copy's time: the simulation's total plus <see cref="Clamps"/>.</summary>
-    public TimeSpan Total { get; }
+    /// <summary>One copy's time: every part's, the cut-offs' and clamp removal.</summary>
+    public TimeSpan Total => Analysis.PerSheet.Total;
 
-    /// <summary>The plate's <see cref="Plate.Quantity"/>: how many identical sheets are cut.</summary>
+    /// <summary>
+    /// The plate's <see cref="Plate.Quantity"/> when it was timed: how many identical sheets are cut.
+    /// </summary>
     public int Quantity { get; }
 
     /// <summary>
     /// Every copy's time: equals <see cref="Timing.CalculateTime(Plate, CutParameters)"/> for the
-    /// parameters the simulation was built with.
+    /// parameters the analysis was built with.
     /// </summary>
     public TimeSpan TotalForQuantity => Total * Quantity;
 
@@ -79,55 +90,38 @@ public sealed class PlateTimeBreakdown
 
     /// <summary>
     /// Splits <paramref name="simulation"/>, built from <paramref name="plate"/>, over the plate's
-    /// parts.
+    /// parts: Calculate Cut Time's <see cref="CutTimeAnalysis"/> of it, with the costing rules on
+    /// top. The simulation is read here only, never kept.
     /// </summary>
     /// <exception cref="ArgumentException">The simulation was built from a plate with a different part count.</exception>
     public static PlateTimeBreakdown From(CutSimulation simulation, Plate plate)
     {
         ArgumentNullException.ThrowIfNull(simulation);
         ArgumentNullException.ThrowIfNull(plate);
-        var parts = plate.Parts;
-        if (simulation.PartCount != parts.Count)
+        if (simulation.PartCount != plate.Parts.Count)
             throw new ArgumentException("The simulation was not built from this plate.", nameof(simulation));
-
+        var analysis = CutTimeAnalysis.Analyze(plate, simulation, 1);
+        var parts = plate.Parts;
         var count = parts.Count;
-        var cut = new long[count];
-        var pierce = new long[count];
-        var pierces = new int[count];
-        var etch = new long[count];
-        var travel = new long[count];
-        foreach (var step in simulation.Steps)
-        {
-            var i = step.PartIndex;
-            switch (step.Kind)
-            {
-                case CutSimulationStepKind.Rapid:
-                    travel[i] += step.Duration.Ticks;
-                    break;
-                case CutSimulationStepKind.Pierce:
-                    pierce[i] += step.Duration.Ticks;
-                    pierces[i]++;
-                    break;
-                case CutSimulationStepKind.Cut:
-                    cut[i] += step.Duration.Ticks;
-                    break;
-                case CutSimulationStepKind.Scribe:
-                    etch[i] += step.Duration.Ticks;
-                    break;
-            }
-        }
 
-        SplitCommonLines(simulation, plate, cut);
+        // Copies, so splitting common lines leaves the analysis as Calculate Cut Time shows it.
+        var own = new CutTimeTotals[count];
+        foreach (var part in analysis.Parts)
+            own[part.PartIndex] = new CutTimeTotals().Plus(part.Time);
+        for (var i = 0; i < count; i++)
+            own[i] ??= new CutTimeTotals();
+
+        SplitCommonLines(simulation, plate, own);
 
         var isCutOff = parts.Select(part => part.BaseDrawing?.IsCutOff == true).ToArray();
         var cutOffTicks = 0L;
         for (var i = 0; i < count; i++)
         {
             if (isCutOff[i])
-                cutOffTicks += cut[i] + pierce[i] + etch[i] + travel[i];
+                cutOffTicks += own[i].Total.Ticks;
         }
 
-        var clamps = TimeSpan.FromMinutes(plate.ClampRemovalMinutes);
+        var clamps = analysis.PerSheet.Clamps;
         var real = Enumerable.Range(0, count).Where(i => !isCutOff[i]).ToArray();
         var areas = real.Select(i => UsableArea(parts[i].BaseDrawing)).ToArray();
         var cutOffShares = Spread(cutOffTicks, areas);
@@ -137,13 +131,11 @@ public sealed class PlateTimeBreakdown
         for (var k = 0; k < real.Length; k++)
         {
             var i = real[k];
-            lines.Add(new PartTime(i, parts[i], TimeSpan.FromTicks(cut[i]), TimeSpan.FromTicks(pierce[i]), pierces[i],
-                TimeSpan.FromTicks(etch[i]), TimeSpan.FromTicks(travel[i]), TimeSpan.FromTicks(cutOffShares[k]),
+            lines.Add(new PartTime(i, parts[i], own[i], TimeSpan.FromTicks(cutOffShares[k]),
                 TimeSpan.FromTicks(clampShares[k])));
         }
 
-        return new PlateTimeBreakdown(lines, TimeSpan.FromTicks(cutOffTicks), clamps, simulation.TotalTime + clamps,
-            plate.Quantity);
+        return new PlateTimeBreakdown(analysis, lines, TimeSpan.FromTicks(cutOffTicks));
     }
 
     // A drawing's material area for weighting; an unreadable area weighs nothing.
@@ -181,14 +173,14 @@ public sealed class PlateTimeBreakdown
     }
 
     /// <summary>
-    /// Moves half of each shared common-line span's cutting time from the part whose program cuts
-    /// it to its partner. A straight cut counts toward a span where it lies along it: half a kerf off
+    /// Moves half of each shared common-line span's cutting time and length from the part whose
+    /// program cuts it to its partner. A straight cut counts toward a span where it lies along it: half a kerf off
     /// the span's centerline for a compensated edge (the member's own perimeter), on the centerline
     /// for an older program's <see cref="LayerType.CommonLine"/> cut, both within
     /// <see cref="CommonLineGeometry.GapTolerance"/>. Only the overlapping fraction of the cut moves;
     /// leads and pierces stay with the part that makes them.
     /// </summary>
-    private static void SplitCommonLines(CutSimulation simulation, Plate plate, long[] cut)
+    private static void SplitCommonLines(CutSimulation simulation, Plate plate, CutTimeTotals[] own)
     {
         if (plate.CommonLines is not { Count: > 0 } groups)
             return;
@@ -231,8 +223,8 @@ public sealed class PlateTimeBreakdown
                 var shared = (long)System.Math.Round(step.Duration.Ticks * fraction);
                 var half = shared / 2;
                 var partner = step.PartIndex == first ? second : first;
-                cut[step.PartIndex] -= half;
-                cut[partner] += half;
+                own[step.PartIndex].MoveCut(own[partner], step.IsHole, TimeSpan.FromTicks(half),
+                    step.Length * fraction / 2);
             }
         }
     }

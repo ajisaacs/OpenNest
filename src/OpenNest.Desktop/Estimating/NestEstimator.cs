@@ -489,11 +489,7 @@ public static partial class NestEstimator
             foreach (var part in estimate.Time.Parts)
             {
                 var total = For(Original(part.Part.BaseDrawing));
-                total.Cut += part.Cut * quantity;
-                total.Pierce += part.Pierce * quantity;
-                total.Pierces += part.PierceCount * quantity;
-                total.Etch += part.Etch * quantity;
-                total.Travel += part.Travel * quantity;
+                total.Time = total.Time.Plus(part.Own, quantity);
                 total.CutOffs += part.CutOffShare * quantity;
                 total.Clamps += part.ClampShare * quantity;
             }
@@ -518,8 +514,8 @@ public static partial class NestEstimator
             if (!(drawing.Area > 0) || !double.IsFinite(drawing.Area))
                 warnings.Add($"{drawing.Name} has no area, so it takes no share of the sheet, cut-offs or clamps.");
             var priced = total.Nested > 0;
-            result.Add(new DrawingEstimate(drawing, required, total.Nested, unplaced, total.Cut, total.Pierce,
-                total.Pierces, total.Etch, total.Travel, total.CutOffs, total.Clamps, total.Sheets)
+            result.Add(new DrawingEstimate(drawing, required, total.Nested, unplaced, total.Time, total.CutOffs,
+                total.Clamps, total.Sheets)
             {
                 MaterialCost = priced ? total.Material : null,
                 MachineCost = priced ? total.Machine : null,
@@ -533,11 +529,7 @@ public static partial class NestEstimator
     {
         public int Nested;
         public double Sheets;
-        public TimeSpan Cut;
-        public TimeSpan Pierce;
-        public int Pierces;
-        public TimeSpan Etch;
-        public TimeSpan Travel;
+        public CutTimeTotals Time = new();
         public TimeSpan CutOffs;
         public TimeSpan Clamps;
 

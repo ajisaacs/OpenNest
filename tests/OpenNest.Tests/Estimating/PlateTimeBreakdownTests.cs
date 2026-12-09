@@ -185,6 +185,22 @@ public class PlateTimeBreakdownTests
     }
 
     [Fact]
+    public void ASharedHoleCutMovesHoleTime()
+    {
+        // A common-line step the simulation counted as a hole cut moves as hole time, not outside time.
+        var owner = new CutTimeTotals();
+        owner.Add(new CutSimulationStep { Kind = CutSimulationStepKind.Cut, Layer = LayerType.Cut, Length = 4, IsHole = true, Duration = TimeSpan.FromSeconds(2) });
+        var partner = new CutTimeTotals();
+
+        owner.MoveCut(partner, hole: true, TimeSpan.FromSeconds(1), 2);
+
+        Assert.Equal((TimeSpan.FromSeconds(1), 2.0), (owner.HoleCut, owner.HoleCutLength));
+        Assert.Equal((TimeSpan.FromSeconds(1), 2.0), (partner.HoleCut, partner.HoleCutLength));
+        Assert.Equal(TimeSpan.Zero, owner.OutsideCut);
+        Assert.Equal(TimeSpan.Zero, partner.OutsideCut);
+    }
+
+    [Fact]
     public void CommonLineTimeIsSplitEvenlyBetweenPartners()
     {
         // Two copies of one drawing one kerf apart: the first cuts its whole perimeter, including the
@@ -212,6 +228,11 @@ public class PlateTimeBreakdownTests
         var half = TimeSpan.FromSeconds(1.5);
         Assert.Equal(ownEdges + half, breakdown.Parts[0].Cut);
         Assert.Equal(ownEdges + half, breakdown.Parts[1].Cut);
+        // The split moves outside-cut time and length, and leaves the analysis as Calculate Cut Time shows it.
+        Assert.Equal(ownEdges + half, breakdown.Parts[0].Own.OutsideCut);
+        Assert.Equal(25 + 2.5, breakdown.Parts[1].Own.OutsideCutLength, 6);
+        Assert.Equal(ownEdges + 2 * half, breakdown.Analysis.Parts[0].Time.OutsideCut);
+        Assert.Equal(ownEdges, breakdown.Analysis.Parts[1].Time.OutsideCut);
         AssertSumsExactly(breakdown, simulation, plate, Parameters);
     }
 

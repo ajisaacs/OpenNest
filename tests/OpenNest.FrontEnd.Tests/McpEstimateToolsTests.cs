@@ -102,6 +102,13 @@ public sealed class McpEstimateToolsTests : IDisposable
         Assert.Equal("plannedForEstimate", plate.GetProperty("plan").GetString());
         Assert.True(plate.GetProperty("seconds").GetDouble() > 0);
         Assert.Equal(root.GetProperty("totals").GetProperty("seconds").GetDouble(), plate.GetProperty("seconds").GetDouble(), 3);
+        // The time by kind, as Calculate Cut Time splits it: the planned copy has leads.
+        var breakdown = root.GetProperty("totals").GetProperty("breakdown");
+        Assert.True(breakdown.GetProperty("leads").GetDouble() > 0);
+        Assert.Equal(4, breakdown.GetProperty("pierceCount").GetInt32());
+        var perSheet = plate.GetProperty("perSheet").GetProperty("breakdown");
+        Assert.Equal(2, perSheet.GetProperty("pierceCount").GetInt32());
+        Assert.True(perSheet.GetProperty("outsideCut").GetDouble() > 0);
 
         // The session's plate was only copied.
         var original = session.Nest!.Plates[0];

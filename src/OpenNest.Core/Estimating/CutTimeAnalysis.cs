@@ -115,6 +115,36 @@ public sealed class CutTimeTotals
 
     internal void AddClamps(TimeSpan clamps) => Clamps += clamps;
 
+    /// <summary>A new total: these times plus <paramref name="other"/> <paramref name="times"/> times over.</summary>
+    public CutTimeTotals Plus(CutTimeTotals other, int times = 1)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        var sum = new CutTimeTotals();
+        sum.Add(this);
+        sum.Add(other, times);
+        return sum;
+    }
+
+    /// <summary>
+    /// Moves cutting time and length, outside or <paramref name="hole"/>, to <paramref name="to"/>:
+    /// the partner's half of a shared common-line span.
+    /// </summary>
+    internal void MoveCut(CutTimeTotals to, bool hole, TimeSpan time, double length)
+    {
+        if (hole)
+        {
+            HoleCut -= time;
+            HoleCutLength -= length;
+            to.HoleCut += time;
+            to.HoleCutLength += length;
+            return;
+        }
+        OutsideCut -= time;
+        OutsideCutLength -= length;
+        to.OutsideCut += time;
+        to.OutsideCutLength += length;
+    }
+
     /// <summary>Adds <paramref name="other"/> <paramref name="times"/> times over.</summary>
     internal void Add(CutTimeTotals other, int times = 1)
     {
@@ -220,9 +250,12 @@ public sealed class CutTimeAnalysis
         return new CutTimeAnalysis(nest.Plates.Select((plate, i) => Analyze(plate, parameters, i + 1)).ToList());
     }
 
-    private static PlateCutTime Analyze(Plate plate, CutParameters parameters, int plateNumber)
+    private static PlateCutTime Analyze(Plate plate, CutParameters parameters, int plateNumber) =>
+        Analyze(plate, CutSimulation.Build(plate, parameters), plateNumber);
+
+    /// <summary>Sums <paramref name="simulation"/>, built from <paramref name="plate"/>, by part and kind.</summary>
+    internal static PlateCutTime Analyze(Plate plate, CutSimulation simulation, int plateNumber)
     {
-        var simulation = CutSimulation.Build(plate, parameters);
         var byPart = new CutTimeTotals[plate.Parts.Count];
         foreach (var step in simulation.Steps)
             (byPart[step.PartIndex] ??= new CutTimeTotals()).Add(step);

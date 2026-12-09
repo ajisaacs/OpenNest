@@ -101,6 +101,7 @@ It sums the same simulation steps by kind, so its total equals `Timing.Calculate
 
 Each part's line holds its own program's steps, travel into it included; cut-offs are listed as
 parts and marked, and common-line spans stay with the part that cuts them. The cost estimate's
-`PlateTimeBreakdown` instead spreads cut-offs and clamps over the parts and splits common lines.
+`PlateTimeBreakdown` is built on this analysis and, on top of it, spreads cut-offs and clamps over
+the parts and splits common lines ([nest estimates](nest-estimates.md)).
 Plate lines show one sheet and the total over the plate's quantity; each table copies as
 tab-separated text.

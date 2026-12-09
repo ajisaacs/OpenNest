@@ -84,29 +84,33 @@ namespace OpenNest.Forms
         /// pierces, etching, travel, head-raised travel and clamp removal, then the total, and last
         /// the acceleration and corner time already inside the motion lines.
         /// </summary>
-        public IReadOnlyList<CutTimeRow> BreakdownRows
+        public IReadOnlyList<CutTimeRow> BreakdownRows => BreakdownRowsFor(Analysis.Total, Units);
+
+        /// <summary>
+        /// <see cref="BreakdownRows"/> for any <paramref name="t"/>, such as a cost estimate's, with
+        /// distances in <paramref name="units"/>.
+        /// </summary>
+        public static IReadOnlyList<CutTimeRow> BreakdownRowsFor(CutTimeTotals t, Units units)
         {
-            get
+            ArgumentNullException.ThrowIfNull(t);
+            var total = t.Total;
+            string Length(double length) => LengthText(length, units);
+            CutTimeRow Line(string name, TimeSpan time, string amount) =>
+                new(new[] { name, DetailTime(time), Share(time, total), amount });
+            return new[]
             {
-                var t = Analysis.Total;
-                var total = t.Total;
-                CutTimeRow Line(string name, TimeSpan time, string amount) =>
-                    new(new[] { name, DetailTime(time), Share(time, total), amount });
-                return new[]
-                {
-                    Line("Cut, outside", t.OutsideCut, Length(t.OutsideCutLength)),
-                    Line("Cut, holes", t.HoleCut, Length(t.HoleCutLength)),
-                    Line("Lead-ins and lead-outs", t.Leads, Length(t.LeadLength)),
-                    Line("Pierce", t.Pierce, Count(t.PierceCount, "pierce")),
-                    Line("Etch", t.Etch, Length(t.EtchLength)),
-                    Line("Travel (rapid)", t.Travel, Length(t.TravelLength)),
-                    Line("Travel, head raised", t.HeadRaisedTravel,
-                        t.HeadRaiseCount == 0 ? Count(0, "raise") : $"{Count(t.HeadRaiseCount, "raise")}, {Length(t.HeadRaisedTravelLength)}"),
-                    Line("Clamp removal", t.Clamps, string.Empty),
-                    new CutTimeRow(new[] { "Total", DetailTime(total), Share(total, total), string.Empty }, IsTotal: true),
-                    Line("Of which acceleration and corners", t.AccelerationLoss, string.Empty),
-                };
-            }
+                Line("Cut, outside", t.OutsideCut, Length(t.OutsideCutLength)),
+                Line("Cut, holes", t.HoleCut, Length(t.HoleCutLength)),
+                Line("Lead-ins and lead-outs", t.Leads, Length(t.LeadLength)),
+                Line("Pierce", t.Pierce, Count(t.PierceCount, "pierce")),
+                Line("Etch", t.Etch, Length(t.EtchLength)),
+                Line("Travel (rapid)", t.Travel, Length(t.TravelLength)),
+                Line("Travel, head raised", t.HeadRaisedTravel,
+                    t.HeadRaiseCount == 0 ? Count(0, "raise") : $"{Count(t.HeadRaiseCount, "raise")}, {Length(t.HeadRaisedTravelLength)}"),
+                Line("Clamp removal", t.Clamps, string.Empty),
+                new CutTimeRow(new[] { "Total", DetailTime(total), Share(total, total), string.Empty }, IsTotal: true),
+                Line("Of which acceleration and corners", t.AccelerationLoss, string.Empty),
+            };
         }
 
         /// <summary>The columns of <see cref="PlateRows"/>.</summary>
@@ -195,8 +199,10 @@ namespace OpenNest.Forms
             return string.Join(Environment.NewLine, lines) + Environment.NewLine;
         }
 
-        private string Length(double length) =>
-            string.Format(CultureInfo.CurrentCulture, "{0:0.##} {1}", length, UnitsHelper.GetShortString(Units));
+        private string Length(double length) => LengthText(length, Units);
+
+        private static string LengthText(double length, Units units) =>
+            string.Format(CultureInfo.CurrentCulture, "{0:0.##} {1}", length, UnitsHelper.GetShortString(units));
 
         private static string Count(int count, string noun) =>
             string.Format(CultureInfo.CurrentCulture, "{0} {1}{2}", count, noun, count == 1 ? "" : "s");

@@ -47,6 +47,11 @@ public class CostEstimateReportTests
         Assert.Equal(("1", "2", "by weight", "No"), (plate.Plate, plate.Quantity, plate.Basis, plate.FullSheet));
         Assert.StartsWith("Unplanned", plate.Plan);
         Assert.Contains("Rates: $100.00/h, ", report.RatesText);
+        // Point at the time per piece: it is split by kind.
+        Assert.StartsWith("Per piece:", drawing.TimeNote);
+        Assert.Contains("Cut, outside ", drawing.TimeNote);
+        Assert.Contains("Pierce ", drawing.TimeNote);
+        Assert.Equal("Total", report.TimeRows.Single(r => r.IsTotal).Cells[0]);
     }
 
     [Fact]

@@ -44,6 +44,8 @@ namespace OpenNest.Forms
             this.drawingsGrid = new System.Windows.Forms.DataGridView();
             this.platesPage = new System.Windows.Forms.TabPage();
             this.platesGrid = new System.Windows.Forms.DataGridView();
+            this.timePage = new System.Windows.Forms.TabPage();
+            this.timeGrid = new System.Windows.Forms.DataGridView();
             this.warningsPage = new System.Windows.Forms.TabPage();
             this.warningsBox = new System.Windows.Forms.TextBox();
             this.bottomPanel1 = new OpenNest.Controls.BottomPanel();
@@ -60,6 +62,8 @@ namespace OpenNest.Forms
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).BeginInit();
             this.platesPage.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.platesGrid)).BeginInit();
+            this.timePage.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.timeGrid)).BeginInit();
             this.warningsPage.SuspendLayout();
             this.bottomPanel1.SuspendLayout();
             this.SuspendLayout();
@@ -197,6 +201,7 @@ namespace OpenNest.Forms
             //
             this.tabControl.Controls.Add(this.drawingsPage);
             this.tabControl.Controls.Add(this.platesPage);
+            this.tabControl.Controls.Add(this.timePage);
             this.tabControl.Controls.Add(this.warningsPage);
             this.tabControl.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tabControl.Name = "tabControl";
@@ -232,12 +237,26 @@ namespace OpenNest.Forms
             this.platesGrid.Name = "platesGrid";
             this.platesGrid.TabIndex = 0;
             //
+            // timePage
+            //
+            this.timePage.Controls.Add(this.timeGrid);
+            this.timePage.Name = "timePage";
+            this.timePage.TabIndex = 2;
+            this.timePage.Text = "Time";
+            this.timePage.UseVisualStyleBackColor = true;
+            //
+            // timeGrid
+            //
+            this.timeGrid.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.timeGrid.Name = "timeGrid";
+            this.timeGrid.TabIndex = 0;
+            //
             // warningsPage
             //
             this.warningsPage.Controls.Add(this.warningsBox);
             this.warningsPage.Name = "warningsPage";
             this.warningsPage.Padding = new System.Windows.Forms.Padding(8);
-            this.warningsPage.TabIndex = 2;
+            this.warningsPage.TabIndex = 3;
             this.warningsPage.Text = "Warnings";
             this.warningsPage.UseVisualStyleBackColor = true;
             //
@@ -335,6 +354,8 @@ namespace OpenNest.Forms
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).EndInit();
             this.platesPage.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.platesGrid)).EndInit();
+            this.timePage.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.timeGrid)).EndInit();
             this.warningsPage.ResumeLayout(false);
             this.warningsPage.PerformLayout();
             this.bottomPanel1.ResumeLayout(false);
@@ -361,6 +382,8 @@ namespace OpenNest.Forms
         private System.Windows.Forms.DataGridView drawingsGrid;
         private System.Windows.Forms.TabPage platesPage;
         private System.Windows.Forms.DataGridView platesGrid;
+        private System.Windows.Forms.TabPage timePage;
+        private System.Windows.Forms.DataGridView timeGrid;
         private System.Windows.Forms.TabPage warningsPage;
         private System.Windows.Forms.TextBox warningsBox;
         private OpenNest.Controls.BottomPanel bottomPanel1;
