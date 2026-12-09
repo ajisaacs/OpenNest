@@ -211,14 +211,14 @@ public sealed class ShopRates
             Version = CurrentVersion,
             Machines = Machines
                 .Where(entry => !string.IsNullOrWhiteSpace(entry.Key) && entry.Value != null)
-                .ToDictionary(entry => entry.Key, entry => new MachineRateDto
+                .ToDictionary(entry => entry.Key, entry => (MachineRateDto?)new MachineRateDto
                 {
                     HourlyRate = entry.Value.HourlyRate,
                     Efficiency = entry.Value.Efficiency,
                 }),
             Materials = Materials
                 .Where(m => m != null)
-                .Select(m => new MaterialPriceDto { Name = m.Name ?? "", Grade = m.Grade ?? "", PricePerPound = m.PricePerPound })
+                .Select(m => (MaterialPriceDto?)new MaterialPriceDto { Name = m.Name ?? "", Grade = m.Grade ?? "", PricePerPound = m.PricePerPound })
                 .ToList(),
             MaterialMarkup = MaterialMarkup,
             LaborRate = LaborRate,

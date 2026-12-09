@@ -46,6 +46,12 @@ public sealed record PlateEstimate(
 
     /// <summary>Part area over sheet area (<see cref="Plate.Utilization"/>).</summary>
     public double Utilization => Material.Utilization;
+
+    /// <summary>
+    /// The plate's money: sheet cost and its basis, remnant credit, and material, machine and setup
+    /// money split over its parts. Values are null where a rate or cost is missing.
+    /// </summary>
+    public PlateCostBreakdown Cost { get; init; }
 }
 
 /// <summary>
@@ -85,23 +91,51 @@ public sealed record DrawingEstimate(
 
     private TimeSpan PerPiece(TimeSpan time) =>
         NestedQuantity > 0 ? TimeSpan.FromTicks(time.Ticks / NestedQuantity) : TimeSpan.Zero;
+
+    /// <summary>
+    /// Every instance's share of its sheets' net cost times the markup; null when a plate holding it
+    /// has no sheet cost, or when no plate holds it.
+    /// </summary>
+    public double? MaterialCost { get; init; }
+
+    /// <summary>Every instance's machine time at the hourly rate over the efficiency; null without a rate or a time.</summary>
+    public double? MachineCost { get; init; }
+
+    /// <summary>Its share of each holding plate's setup (by area); null without an hourly rate.</summary>
+    public double? SetupCost { get; init; }
+
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost;
+
+    public double? MaterialCostPerPiece => PerPiece(MaterialCost);
+    public double? MachineCostPerPiece => PerPiece(MachineCost);
+    public double? SetupCostPerPiece => PerPiece(SetupCost);
+    public double? TotalCostPerPiece => PerPiece(TotalCost);
+
+    private double? PerPiece(double? money) => NestedQuantity > 0 ? money / NestedQuantity : null;
 }
 
 /// <summary>
-/// A nest's machine time and sheet use per plate and per drawing, with no money. See
+/// A nest's machine time, sheet use and money per plate and per drawing. See
 /// docs/nest-estimates.md.
 /// </summary>
 public sealed class NestEstimate
 {
     internal NestEstimate(CutParameters cutParameters, CutTimeProcess process, IReadOnlyList<PlateEstimate> plates,
-        IReadOnlyList<DrawingEstimate> drawings, IReadOnlyList<string> warnings)
+        IReadOnlyList<DrawingEstimate> drawings, IReadOnlyList<string> warnings, CostRates rates)
     {
         CutParameters = cutParameters;
         Process = process;
         Plates = plates;
         Drawings = drawings;
         Warnings = warnings;
+        Rates = rates;
     }
+
+    /// <summary>
+    /// The rates the money was figured with, resolved from the shop rates for the nest's machine;
+    /// <see cref="CostRates.HourlyRate"/> is null when the shop rates have none for it.
+    /// </summary>
+    public CostRates Rates { get; }
 
     /// <summary>The parameters every plate was timed with.</summary>
     public CutParameters CutParameters { get; }
@@ -151,6 +185,28 @@ public sealed class NestEstimate
 
     /// <summary>Copies the nest's drawings require that no plate holds.</summary>
     public int UnplacedQuantity => Drawings.Sum(d => d.UnplacedQuantity);
+
+    /// <summary>Every sheet's cost before credit (per-sheet cost × quantity); null when a plate has none.</summary>
+    public double? SheetsCost => SumMoney(p => p.Cost?.Sheet.Amount * p.Quantity);
+
+    /// <summary>Every sheet's remnant credit; null when a plate has no sheet cost.</summary>
+    public double? RemnantCredit => SumMoney(p => p.Cost?.RemnantCredit * p.Quantity);
+
+    /// <summary>Material money over every sheet; null when a plate has no sheet cost.</summary>
+    public double? MaterialCost => SumMoney(p => p.Cost?.MaterialCost);
+
+    /// <summary>Machine money over every sheet; null without an hourly rate or when a plate was not timed.</summary>
+    public double? MachineCost => SumMoney(p => p.Cost?.MachineCost);
+
+    /// <summary>Setup money, once per plate; null without an hourly rate.</summary>
+    public double? SetupCost => SumMoney(p => p.Cost?.SetupCost);
+
+    /// <summary>Material, machine and setup money; null when any of them is.</summary>
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost;
+
+    // Null when any plate's value is: a partial sum would read as a complete price.
+    private double? SumMoney(Func<PlateEstimate, double?> money) =>
+        Plates.Aggregate((double?)0, (total, plate) => total + money(plate));
 
     private TimeSpan Sum(Func<PlateEstimate, TimeSpan> time) =>
         Plates.Where(p => p.IsTimed).Aggregate(TimeSpan.Zero, (total, plate) => total + time(plate));

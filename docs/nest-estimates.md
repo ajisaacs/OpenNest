@@ -1,8 +1,9 @@
 # Nest estimates
 
 A nest's cost estimate is built from pure Core pieces that take plain inputs (a plate, a finished
-`CutSimulation`, `CutParameters`); they never read machine, material or shop-rate configuration,
-which the desktop layer resolves into those inputs. This page holds the rules each piece follows.
+`CutSimulation`, `CutParameters`, `CostRates`); they never read machine, material or shop-rate
+configuration, which the desktop layer resolves into those inputs. This page holds the rules each
+piece follows. Minimum charges, adjustments and quotes are not here: LaserQuote owns them.
 
 ## Per-part time (`OpenNest.Estimating.PlateTimeBreakdown`)
 
@@ -52,12 +53,102 @@ has no shares; when the areas sum to zero the sheet is split equally. `Utilizati
 `Drawing.Area` is the outer shape minus every other shape, so it undercounts a drawing with
 several separate bodies or islands inside holes. Utilization reads it the same way.
 
+## Money
+
+### Rates (`OpenNest.Data.ShopRates`)
+
+The shop's rates are a [shared setting](shared-settings.md) (`shop-rates`, key `default`; in
+File mode `%APPDATA%\OpenNest\shop-rates.json`). Values are the shop's own: never commit real
+ones; tests and docs use made-up rates.
+
+```json
+{
+  "version": 1,
+  "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } },
+  "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
+  "materialMarkup": 1.25,
+  "laborRate": 40,
+  "setupMinutes": 12,
+  "remnantCredit": { "enabled": false, "salvageRate": 0.5, "minimumDimension": 12 }
+}
+```
+
+- `machines` is keyed by machine name (matched ignoring case and repeated spaces); an hourly
+  rate of zero means none. `efficiency` (above zero, default 1) divides the estimated time.
+- `materials`: a price per pound per material and grade; an empty grade prices every grade of
+  that material without its own (`FindMaterialPrice`).
+- `materialMarkup` (default 1) multiplies material money. `laborRate` is stored for sheet
+  handling and not used yet. `setupMinutes` is per program.
+- `remnantCredit` (off by default): `salvageRate` (0 to 1) and `minimumDimension` (inches,
+  converted for millimeter nests).
+- Reading never throws: a missing or unreadable document is no rates; an invalid field is dropped
+  on its own (a negative rate reads as unset, an efficiency or markup not above zero as 1).
+  Unknown fields are kept on save. Desktop code reads and saves them through
+  `MachineSettingsSource.LoadShopRates`/`SaveShopRates`; `SharedSettingsSource.ShopRatesSource()`
+  says where they save and whether that is read-only.
+
+### Sheet cost (`OpenNest.Estimating.SheetCost`)
+
+One sheet's cost comes from the first of (`SheetCostBasis`):
+
+1. `PlateCost`: the plate's own `Plate.Cost` (zero is a customer-supplied sheet);
+2. `NestDefault`: the nest's `PlateDefaults.Cost`, only for a plate of the default size either way
+   round (within 0.01 in), since a per-sheet price does not fit another size;
+3. `Weight`: sheet area (`Plate.Area()`, inside an outline) × nest thickness × density × the
+   material's price per pound. Density is the nest material's own, else the machine catalogs'
+   for its name and grade (`MaterialDensityLookup`, the nest report's sheet weight); it is pounds
+   per cubic inch, so a millimeter volume is converted to cubic inches first;
+4. `None`: no money for the plate's material, only its area shares, and a warning.
+
+The nest's stock-option prices (`plateOptions[].cost`) are not used: they are Auto Nest
+scores in caller-consistent units, not necessarily money.
+
+### Charge full sheet and stocked sheets
+
+A sheet charged in full gives its parts its whole cost, with no remnant credit: its drop is not
+reusable stock (a custom-ordered oversize sheet or a grade the shop does not stock).
+`Plate.ChargeFullSheet` decides when set; when null (automatic, `NestEstimator.ChargesFullSheet`)
+it is on only when `NestEstimator.IsStockedSheet` is false. A stocked sheet is judged from the
+only stock list OpenNest has, the Plate Sizes the nest's machine lists for its material and
+thickness (Machine Configuration):
+
+- unknown (null, so automatic is off) without a machine or a material, or when the machine lists
+  sizes for no grade of the material in that thickness;
+- not stocked when it lists sizes for another grade but none for the nest's grade (or the grade is
+  not on file), or when the plate's size, either way round (0.01 in), is not one of the grade's
+  sizes;
+- stocked otherwise.
+
+There is no inventory of stocked grades or sizes beyond that list, so a machine without Plate
+Sizes leaves automatic off.
+
+### Plate money (`OpenNest.Estimating.PlateCostBreakdown`)
+
+`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea)` takes the
+plate's `PlateMaterialShare`, its `PlateTimeBreakdown` (null when untimed), the `SheetCost`, plain
+`CostRates` (`HourlyRate`, `Efficiency`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`) and the
+drop's area:
+
+- **Remnant credit** per sheet = sheet cost × salvage rate × drop area ÷ sheet area (the formula
+  of Engine's `NestJobCost.NetSheetCost`), only when the salvage rate is above zero and the sheet
+  is not charged in full; zero otherwise. The estimator takes the drop from
+  `PlateRemnant.Expected` (a full-span cut-off's drop, else the largest edge offcut; an outlined
+  sheet has none), both sides at least the minimum dimension. Net sheet cost = cost − credit.
+- **Material** = net sheet cost × markup × quantity, each part its area share.
+- **Machine** = the plate's whole time (cut-offs and clamps included) × quantity ÷ efficiency ×
+  hourly rate, each part its own `PartTime.Total` the same way.
+- **Setup** = setup minutes ÷ 60 × hourly rate, once per distinct plate (a plate with quantity 3
+  is one program run three times: one setup), each part its area share.
+- A part's values are over every copy, setup once; they sum to the plate's when it has parts.
+  A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every
+  total that includes it null.
+
 ## Entry points
 
 ### `OpenNest.Desktop.Estimating.NestEstimator`
 
-`NestEstimator.Estimate(nest, options, token)` times a nest per plate and per drawing, with no
-money. It runs on the caller's thread and never changes the nest.
+`NestEstimator.Estimate(nest, options, token)` times and prices a nest per plate and per drawing.
+It runs on the caller's thread and never changes the nest.
 
 - **Parameters** (`CutParametersFor`): `options.CutParameters` (in the nest's units, or
   `CutParameters.Default`'s values in them), with the machine's acceleration and its process
@@ -87,6 +178,16 @@ money. It runs on the caller's thread and never changes the nest.
   piece, and sheet-equivalents (Σ share × plate quantity). Unplaced = required minus the copies
   on every plate of the nest, so a plate filter does not hide them; drawings with unplaced
   copies are listed even when no estimated plate holds them.
+- **Money**: `options.ShopRates`, else the stored rates read only (`NestEstimator.LoadShopRates`:
+  the server's in Database mode, the last copy read while offline, else this PC's file; never
+  created). `RatesFor` resolves the `CostRates` for the nest (`options.Machine`'s name, else the
+  nest's saved machine name), `SheetCostFor` each plate's sheet cost (catalog densities from
+  `options.Materials`), `ChargesFullSheet` its choice, and each `PlateEstimate.Cost` is its
+  `PlateCostBreakdown`. `DrawingEstimate` adds `MaterialCost`, `MachineCost`, `SetupCost`,
+  `TotalCost` and their per-piece values (null for a drawing no estimated plate holds);
+  `NestEstimate` adds `Rates`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
+  `SetupCost` and `TotalCost`. Warnings name a machine without an hourly rate, plates without a
+  sheet cost and unreadable stored rates.
 - **Totals** sum the timed plates over their quantities; the drawings' totals sum to them
   exactly unless a plate holds only cut-offs. `IsPlanned` is false when any plate is
   `Unplanned` (timed without leads, so low); `IsComplete` is false with any unplaced copy,
@@ -104,27 +205,35 @@ machine files and, unlike the desktop, never writes the built-in machine into an
 Machines folder. Parameters: `plateIndex` (-1 for all), `planUnplanned`
 (default true), base `feedrate`, `holeFeedrate`, `etchFeedrate`, `rapidFeedrate`,
 `pierceSeconds` (else `CutParameters.Default`; process rates win) and
-`cuttingParametersPath` for planning. Times are seconds:
+`cuttingParametersPath` for planning. It takes no rates: money comes from the stored shop rates
+(read only). Times are seconds; money is rounded to four decimals and null where unknown:
 
 ```json
 {
   "isComplete": true, "isPlanned": true, "units": "in",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
+  "rates": { "hourlyRate": 100, "efficiency": 0.8, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0 },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
-              "cutOffs": 0, "clamps": 0, "sheets": 2, "unplaced": 0 },
+              "cutOffs": 0, "clamps": 0, "sheets": 2, "unplaced": 0,
+              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
                   "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
                   "pierceCount": 4,
                   "perPiece": { "seconds": 0, "cut": 0, "pierce": 0, "pierces": 1, "etch": 0, "travel": 0,
-                                "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 } } ],
+                                "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 },
+                  "cost": { "material": 0, "machine": 0, "setup": 0, "total": 0,
+                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "total": 0 } } } ],
   "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
                 "utilization": 0.06, "timed": true,
                 "perSheet": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 2, "etch": 0, "travel": 0,
                               "cutOffs": 0, "clamps": 0 },
-                "seconds": 0 } ],
+                "seconds": 0,
+                "cost": { "sheetCost": 0, "basis": "weight", "chargeFullSheet": false, "remnantCredit": 0,
+                          "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "total": 0 } } ],
   "warnings": []
 }
 ```
 
-`plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`.
+`plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`; `basis` is `plateCost`,
+`nestDefault`, `weight` or `none`.

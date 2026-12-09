@@ -13,9 +13,9 @@ using OpenNest.IO;
 namespace OpenNest.Desktop.Estimating;
 
 /// <summary>
-/// Times a nest per plate and per drawing for a cost estimate, with no money: machine time by
-/// kind and each drawing's share of the sheets. A plate without a current cutting plan is
-/// planned headless on an in-memory copy of the nest (<see cref="NestSnapshot"/>), as MCP
+/// Times and prices a nest per plate and per drawing for a cost estimate: machine time by kind,
+/// each drawing's share of the sheets, and money from the shop rates. A plate without a current
+/// cutting plan is planned headless on an in-memory copy of the nest (<see cref="NestSnapshot"/>), as MCP
 /// <c>plan_cutting</c> and <c>apply_cutting_plan</c> plan, so the user's nest is never changed or
 /// stamped. See docs/nest-estimates.md.
 /// </summary>
@@ -34,6 +34,19 @@ public static class NestEstimator
         var process = CutTimeProcess.For(options.Machine, nest);
         var parameters = CutParametersFor(nest, options.CutParameters, options.Machine);
         var warnings = new List<string>();
+        var shopRates = options.ShopRates;
+        if (shopRates == null)
+        {
+            shopRates = LoadShopRates(out var ratesStatus);
+            if (ratesStatus == ShopRatesStatus.Invalid)
+                warnings.Add("The shop rates could not be read, so no money was estimated.");
+        }
+        var rates = RatesFor(shopRates, nest, options.Machine);
+        if (rates.HourlyRate == null)
+            warnings.Add(MachineName(nest, options.Machine) is { } machineName
+                ? $"The shop rates have no hourly rate for machine '{machineName}', so machine and setup costs were not estimated."
+                : "The nest has no machine, so there is no hourly rate: machine and setup costs were not estimated.");
+        var unpriced = new List<int>();
 
         // Plates needing a plan are planned on one copy of the whole nest; the original is only read.
         Nest copy = null;
@@ -123,13 +136,141 @@ public static class NestEstimator
                 warnings.Add($"Plate {index + 1} could not be timed: {ex.Message}");
             }
 
-            var estimate = new PlateEstimate(index, timed.Quantity, plan, verified, note, time,
-                PlateMaterialShare.From(timed));
+            var material = PlateMaterialShare.From(timed);
+            var sheet = SheetCostFor(nest, original, shopRates, options.Machine, options.Materials);
+            if (sheet.Amount == null)
+                unpriced.Add(index + 1);
+            var chargeFullSheet = ChargesFullSheet(nest, original, options.Machine);
+            var remnant = rates.SalvageRate > 0 && !chargeFullSheet
+                ? PlateRemnant.Expected(timed, RemnantMinimum(shopRates, nest))?.Box.Area() ?? 0
+                : 0;
+            var estimate = new PlateEstimate(index, timed.Quantity, plan, verified, note, time, material)
+            {
+                Cost = PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnant),
+            };
             plates.Add(estimate);
         }
 
+        if (unpriced.Count > 0)
+            warnings.Add($"{(unpriced.Count == 1 ? "Plate" : "Plates")} {string.Join(", ", unpriced)} "
+                + $"{(unpriced.Count == 1 ? "has" : "have")} no sheet cost (no plate cost, nest default sheet cost, or price "
+                + $"per pound with a density for {MaterialName(nest)}), so material cost was not estimated.");
+
         var drawings = Drawings(nest, plates, drawingOf, warnings);
-        return new NestEstimate(parameters, process, plates, drawings, warnings);
+        return new NestEstimate(parameters, process, plates, drawings, warnings, rates);
+    }
+
+    /// <summary>
+    /// The shop rates as the desktop reads them: the nest server's in Database mode (the last
+    /// copy read while it cannot be reached), else this PC's file; read only, never creating a
+    /// file. A missing or unreadable document gives no rates.
+    /// </summary>
+    public static ShopRates LoadShopRates(out ShopRatesStatus status) =>
+        new MachineSettingsSource(SharedSettingsSource.FromStorageFile(), new MachineUserSettingsFile(UserSettingsFile.DefaultPath))
+            .LoadShopRates(out status);
+
+    /// <summary>
+    /// The plain rates for <paramref name="nest"/>: the hourly rate and efficiency of its machine
+    /// (<paramref name="machine"/>'s name, else the nest's saved machine name; no hourly rate when
+    /// the shop rates have none above zero), the markup, setup minutes and, when the remnant credit
+    /// is enabled, its salvage rate.
+    /// </summary>
+    public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(shopRates);
+        ArgumentNullException.ThrowIfNull(nest);
+        var rate = shopRates.FindMachine(MachineName(nest, machine));
+        return new CostRates
+        {
+            HourlyRate = rate is { HourlyRate: > 0 } ? rate.HourlyRate : null,
+            Efficiency = rate is { Efficiency: > 0 } && double.IsFinite(rate.Efficiency) ? rate.Efficiency : 1,
+            MaterialMarkup = double.IsFinite(shopRates.MaterialMarkup) && shopRates.MaterialMarkup > 0 ? shopRates.MaterialMarkup : 1,
+            SetupMinutes = double.IsFinite(shopRates.SetupMinutes) && shopRates.SetupMinutes > 0 ? shopRates.SetupMinutes : 0,
+            SalvageRate = shopRates.RemnantCredit is { Enabled: true } credit && double.IsFinite(credit.SalvageRate)
+                ? System.Math.Clamp(credit.SalvageRate, 0, 1)
+                : 0,
+        };
+    }
+
+    /// <summary>
+    /// What one sheet of <paramref name="plate"/> costs, in order: its own <see cref="Plate.Cost"/>;
+    /// the nest's default sheet cost when the plate is the default size (either way round); its
+    /// weight (sheet area × nest thickness × density, as the nest report weighs sheets: the nest
+    /// material's density, else the catalogs' for its name and grade) times the shop's price per
+    /// pound for the nest's material and grade; else <see cref="SheetCost.None"/>.
+    /// </summary>
+    public static SheetCost SheetCostFor(Nest nest, Plate plate, ShopRates shopRates, MachineConfig machine,
+        IEnumerable<MaterialConfig> materials = null)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(plate);
+        var material = nest.Material;
+        var nestDefault = nest.PlateDefaults.Cost is { } cost && SameSize(plate.Size, nest.PlateDefaults.Size, nest.Units)
+            ? cost
+            : (double?)null;
+        var density = material?.Density is > 0 and var own && double.IsFinite(own)
+            ? own
+            : MaterialDensityLookup.Resolve(material?.Name, material?.Grade, machine, materials);
+        var pounds = SheetCost.SheetPounds(plate.Area(), nest.Thickness, nest.Units, density);
+        var price = shopRates?.FindMaterialPrice(material?.Name, material?.Grade)?.PricePerPound;
+        return SheetCost.Resolve(plate.Cost, nestDefault, pounds, price);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="plate"/>'s whole sheet goes to its parts with no remnant credit:
+    /// its own <see cref="Plate.ChargeFullSheet"/>, else true when it is not a stocked sheet
+    /// (<see cref="IsStockedSheet"/> is false), else false.
+    /// </summary>
+    public static bool ChargesFullSheet(Nest nest, Plate plate, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        return plate.ChargeFullSheet ?? IsStockedSheet(nest, plate, machine) == false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="plate"/> is a sheet the shop stocks, judged from the Plate Sizes the
+    /// machine lists for the nest's material and thickness: null (unknown) when there is no
+    /// machine or it lists sizes for no grade of that material in that thickness; false when it
+    /// lists sizes for another grade but none for the nest's (a grade the shop does not stock), or
+    /// when the plate's size, either way round, is not one of the nest grade's sizes; else true.
+    /// </summary>
+    public static bool? IsStockedSheet(Nest nest, Plate plate, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(plate);
+        var name = nest.Material?.Name;
+        if (machine == null || string.IsNullOrWhiteSpace(name))
+            return null;
+        var anyGradeListsSizes = machine.GetGrades(name).Any(grade =>
+            MachineCuttingDefaults.Find(machine, grade.Name, grade.Grade, nest.Thickness, nest.Units)?.PlateSizes is { Count: > 0 });
+        if (!anyGradeListsSizes)
+            return null;
+        var sizes = MachineCuttingDefaults.PlateOptionsFor(machine, nest);
+        return sizes.Any(option => SameSize(plate.Size, new Geometry.Size(option.Width, option.Length), nest.Units));
+    }
+
+    // Either way round, within a hundredth of an inch.
+    private static bool SameSize(Geometry.Size a, Geometry.Size b, Units units)
+    {
+        var tolerance = units == Units.Millimeters ? 0.254 : 0.01;
+        bool Near(double x, double y) => System.Math.Abs(x - y) <= tolerance;
+        return Near(a.Width, b.Width) && Near(a.Length, b.Length) || Near(a.Width, b.Length) && Near(a.Length, b.Width);
+    }
+
+    // The shop's minimum remnant side (inches) in the nest's units.
+    private static double RemnantMinimum(ShopRates shopRates, Nest nest) =>
+        (shopRates.RemnantCredit?.MinimumDimension ?? 0) * (nest.Units == Units.Millimeters ? 25.4 : 1);
+
+    private static string MachineName(Nest nest, MachineConfig machine) =>
+        !string.IsNullOrWhiteSpace(machine?.Name) ? machine.Name
+        : !string.IsNullOrWhiteSpace(nest.Machine?.Name) ? nest.Machine.Name
+        : null;
+
+    private static string MaterialName(Nest nest)
+    {
+        var material = nest.Material;
+        var text = $"{material?.Name} {material?.Grade}".Trim();
+        return text.Length == 0 ? "the nest's material (none is set)" : text;
     }
 
     /// <summary>
@@ -325,6 +466,13 @@ public static class NestEstimator
                 total.Nested += quantity;
                 total.Sheets += share.Share * quantity;
             }
+            foreach (var part in estimate.Cost?.Parts ?? [])
+            {
+                var total = For(Original(part.Part.BaseDrawing));
+                total.Material += part.Material;
+                total.Machine += part.Machine;
+                total.Setup += part.Setup;
+            }
             if (estimate.Time == null)
                 continue;
             foreach (var part in estimate.Time.Parts)
@@ -358,8 +506,14 @@ public static class NestEstimator
                 warnings.Add($"{drawing.Name}: {unplaced} of {required} required not placed.");
             if (!(drawing.Area > 0) || !double.IsFinite(drawing.Area))
                 warnings.Add($"{drawing.Name} has no area, so it takes no share of the sheet, cut-offs or clamps.");
+            var priced = total.Nested > 0;
             result.Add(new DrawingEstimate(drawing, required, total.Nested, unplaced, total.Cut, total.Pierce,
-                total.Pierces, total.Etch, total.Travel, total.CutOffs, total.Clamps, total.Sheets));
+                total.Pierces, total.Etch, total.Travel, total.CutOffs, total.Clamps, total.Sheets)
+            {
+                MaterialCost = priced ? total.Material : null,
+                MachineCost = priced ? total.Machine : null,
+                SetupCost = priced ? total.Setup : null,
+            });
         }
         return result;
     }
@@ -375,5 +529,10 @@ public static class NestEstimator
         public TimeSpan Travel;
         public TimeSpan CutOffs;
         public TimeSpan Clamps;
+
+        // Null once any instance's value is unknown.
+        public double? Material = 0;
+        public double? Machine = 0;
+        public double? Setup = 0;
     }
 }

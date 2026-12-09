@@ -4,7 +4,7 @@ using OpenNest.Data;
 
 namespace OpenNest.Desktop.Estimating;
 
-/// <summary>What <see cref="NestEstimator.Estimate"/> times a nest with. See docs/nest-estimates.md.</summary>
+/// <summary>What <see cref="NestEstimator.Estimate"/> times and prices a nest with. See docs/nest-estimates.md.</summary>
 public sealed record NestEstimateOptions
 {
     /// <summary>
@@ -32,4 +32,18 @@ public sealed record NestEstimateOptions
 
     /// <summary>The zero-based plates to estimate; null estimates every plate.</summary>
     public IReadOnlyList<int> PlateIndices { get; init; }
+
+    /// <summary>
+    /// The shop rates money comes from; null reads the stored ones as the desktop does
+    /// (<see cref="NestEstimator.LoadShopRates"/>: the nest server's in Database mode, else this
+    /// PC's file), read only. Pass an empty <see cref="ShopRates"/> for no money.
+    /// </summary>
+    public ShopRates ShopRates { get; init; }
+
+    /// <summary>
+    /// Material catalogs (every machine's materials) a sheet's density is looked up in after the
+    /// nest's material and <see cref="Machine"/>'s, as the nest report weighs sheets; null uses
+    /// only those.
+    /// </summary>
+    public IEnumerable<MaterialConfig> Materials { get; init; }
 }

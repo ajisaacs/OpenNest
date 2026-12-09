@@ -14,9 +14,9 @@ using OpenNest.IO;
 namespace OpenNest.Mcp.Tools
 {
     /// <summary>
-    /// A cost estimate's inputs for the session's nest: machine time and sheet use per plate and per
-    /// drawing (no money), through <see cref="NestEstimator"/>. Reads the session; never changes it
-    /// and never writes to the nest server.
+    /// A cost estimate of the session's nest: machine time, sheet use and money per plate and per
+    /// drawing, through <see cref="NestEstimator"/>, priced with the stored shop rates. Reads the
+    /// session; never changes it and never writes to the nest server or a settings file.
     /// </summary>
     [McpServerToolType]
     public class EstimateTools
@@ -29,18 +29,26 @@ namespace OpenNest.Mcp.Tools
 
         private readonly NestSession _session;
         private readonly MachineLookup _machines;
+        private readonly ShopRatesLookup _rates;
 
-        public EstimateTools(NestSession session, MachineLookup machines)
+        /// <param name="rates">The shop rates; null reads the stored ones on each estimate.</param>
+        public EstimateTools(NestSession session, MachineLookup machines, ShopRatesLookup rates = null)
         {
             _session = session;
             _machines = machines;
+            _rates = rates;
         }
 
         [McpServerTool(Name = "estimate_nest")]
         [Description(
-            "Estimate the session's nest for a quote, without money: machine time (cut, pierce, etch, travel, and "
-                + "each part's share of cut-offs and clamp removal) and sheet use per plate and per drawing, totals and "
-                + "per piece, over every copy of each plate. Feeds come from the nest machine's process rates for the "
+            "Estimate the session's nest for a quote: machine time (cut, pierce, etch, travel, and "
+                + "each part's share of cut-offs and clamp removal), sheet use and money per plate and per drawing, totals and "
+                + "per piece, over every copy of each plate. Money comes from the stored shop rates (the nest server's in "
+                + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
+                + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
+                + "less any remnant credit, times the markup; machine = its time / efficiency x the machine's hourly rate; "
+                + "setup = setup minutes once per plate at the hourly rate, spread by area. A missing rate or sheet cost "
+                + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
                 + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "
                 + "changed); one whose parts already have lead-ins is timed as sequenced (asSequenced), and one that "
@@ -123,6 +131,7 @@ namespace OpenNest.Mcp.Tools
                 CuttingParameters = cutting,
                 PlanUnplanned = planUnplanned,
                 PlateIndices = plates,
+                ShopRates = _rates?.Load(),
             }, cancellationToken);
             warnings.AddRange(estimate.Warnings);
 
@@ -153,6 +162,14 @@ namespace OpenNest.Mcp.Tools
                     acceleration = parameters.Motion != null,
                     processRates = estimate.Process?.Note,
                 },
+                rates = new
+                {
+                    hourlyRate = estimate.Rates.HourlyRate,
+                    efficiency = estimate.Rates.Efficiency,
+                    materialMarkup = estimate.Rates.MaterialMarkup,
+                    setupMinutes = estimate.Rates.SetupMinutes,
+                    remnantSalvageRate = estimate.Rates.SalvageRate,
+                },
                 totals = new
                 {
                     seconds = Seconds(estimate.Total),
@@ -165,6 +182,15 @@ namespace OpenNest.Mcp.Tools
                     clamps = Seconds(estimate.Clamps),
                     sheets = estimate.Sheets,
                     unplaced = estimate.UnplacedQuantity,
+                    cost = new
+                    {
+                        sheets = Money(estimate.SheetsCost),
+                        remnantCredit = Money(estimate.RemnantCredit),
+                        material = Money(estimate.MaterialCost),
+                        machine = Money(estimate.MachineCost),
+                        setup = Money(estimate.SetupCost),
+                        total = Money(estimate.TotalCost),
+                    },
                 },
                 drawings = estimate.Drawings.Select(d => new
                 {
@@ -187,6 +213,20 @@ namespace OpenNest.Mcp.Tools
                         clampShare = Seconds(d.ClampSharePerPiece),
                         sheetEquivalents = Round(d.SheetEquivalentsPerPiece),
                     },
+                    cost = new
+                    {
+                        material = Money(d.MaterialCost),
+                        machine = Money(d.MachineCost),
+                        setup = Money(d.SetupCost),
+                        total = Money(d.TotalCost),
+                        perPiece = new
+                        {
+                            material = Money(d.MaterialCostPerPiece),
+                            machine = Money(d.MachineCostPerPiece),
+                            setup = Money(d.SetupCostPerPiece),
+                            total = Money(d.TotalCostPerPiece),
+                        },
+                    },
                 }),
                 plates = estimate.Plates.Select(p => new
                 {
@@ -205,6 +245,7 @@ namespace OpenNest.Mcp.Tools
                     timed = p.IsTimed,
                     perSheet = p.Time == null ? null : PlateTimes(p.Time),
                     seconds = p.Time == null ? (double?)null : Seconds(p.Time.TotalForQuantity),
+                    cost = p.Cost == null ? null : PlateCost(p.Cost),
                 }),
                 warnings,
             };
@@ -236,6 +277,27 @@ namespace OpenNest.Mcp.Tools
 
         private static TimeSpan Sum(PlateTimeBreakdown time, Func<PartTime, TimeSpan> select) =>
             time.Parts.Aggregate(TimeSpan.Zero, (total, part) => total + select(part));
+
+        private static object PlateCost(PlateCostBreakdown cost) => new
+        {
+            sheetCost = Money(cost.Sheet.Amount),
+            basis = cost.Sheet.Basis switch
+            {
+                SheetCostBasis.PlateCost => "plateCost",
+                SheetCostBasis.NestDefault => "nestDefault",
+                SheetCostBasis.Weight => "weight",
+                _ => "none",
+            },
+            chargeFullSheet = cost.ChargeFullSheet,
+            remnantCredit = Money(cost.RemnantCredit),
+            netSheetCost = Money(cost.NetSheetCost),
+            material = Money(cost.MaterialCost),
+            machine = Money(cost.MachineCost),
+            setup = Money(cost.SetupCost),
+            total = Money(cost.TotalCost),
+        };
+
+        private static double? Money(double? money) => money is double value ? System.Math.Round(value, 4) : null;
 
         private static double Seconds(TimeSpan time) => System.Math.Round(time.TotalSeconds, 3);
 

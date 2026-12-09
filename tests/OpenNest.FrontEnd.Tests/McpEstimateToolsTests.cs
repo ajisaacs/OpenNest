@@ -165,6 +165,56 @@ public sealed class McpEstimateToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateNest_PricesWithTheShopRates()
+    {
+        var session = Session();
+        session.Nest!.Plates[0].Cost = 120;
+        // Made-up rates.
+        var rates = new ShopRates
+        {
+            Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+            MaterialMarkup = 1.5,
+            SetupMinutes = 10,
+        };
+        var tools = new EstimateTools(session, new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null),
+            new ShopRatesLookup(() => rates));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(90, root.GetProperty("rates").GetProperty("hourlyRate").GetDouble());
+        var plate = root.GetProperty("plates")[0].GetProperty("cost");
+        Assert.Equal("plateCost", plate.GetProperty("basis").GetString());
+        Assert.Equal(120, plate.GetProperty("sheetCost").GetDouble());
+        Assert.False(plate.GetProperty("chargeFullSheet").GetBoolean());
+        Assert.Equal(120 * 1.5 * 2, plate.GetProperty("material").GetDouble(), 4);
+        Assert.Equal(15, plate.GetProperty("setup").GetDouble(), 4);
+        var totals = root.GetProperty("totals").GetProperty("cost");
+        Assert.Equal(240, totals.GetProperty("sheets").GetDouble(), 4);
+        Assert.Equal(plate.GetProperty("total").GetDouble(), totals.GetProperty("total").GetDouble(), 4);
+        var drawing = root.GetProperty("drawings")[0].GetProperty("cost");
+        Assert.Equal(totals.GetProperty("total").GetDouble(), drawing.GetProperty("total").GetDouble(), 3);
+        Assert.Equal(drawing.GetProperty("total").GetDouble() / 4, drawing.GetProperty("perPiece").GetProperty("total").GetDouble(), 3);
+    }
+
+    [Fact]
+    public void EstimateNest_WithNoStoredRates_GivesNullMoneyAndWarns()
+    {
+        var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("totals").GetProperty("cost").GetProperty("total").ValueKind);
+        Assert.Equal("none", root.GetProperty("plates")[0].GetProperty("cost").GetProperty("basis").GetString());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("drawings")[0].GetProperty("cost").GetProperty("perPiece")
+            .GetProperty("total").ValueKind);
+        var warnings = root.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()!).ToList();
+        Assert.Contains(warnings, w => w.Contains("no hourly rate"));
+        Assert.Contains(warnings, w => w.Contains("no sheet cost"));
+    }
+
+    [Fact]
     public void EstimateNest_RefusesBadInput()
     {
         var tools = new EstimateTools(Session(), new MachineLookup(_ => null));
