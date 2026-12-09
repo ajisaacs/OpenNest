@@ -77,6 +77,8 @@ A cut-off starts only where an edge is certain. The origin-side edge always is. 
 
 **Lock head height and overcut the far edge by** in the automatic cut-off dialog (also opened from Plan Cutting's cut-off settings) turns on a head-locked overcut for cut-offs created afterwards: automatic, Plan Cutting's staged cut-offs, and the manual **Sheet Cut-Off** tool. The choice and amount (1.5 in, or 38.1 mm in a metric nest, by default) are kept between sessions. Existing cut-offs keep theirs; delete and re-add one to change it. Each cut-off stores its own overcut (`CutOff.HeadLockOvercut`), so loading a nest regenerates it exactly.
 
+**Plate > Rotate** turns the cut-offs with the sheet: each line keeps its place on the material, its limits and gaps follow it (a quarter turn makes a vertical line horizontal), and the segments are regenerated in their sequence places, starting again at the origin-side edge. A line that ran from the origin edge to an interior limit can reach the far edge after a turn, and it then gets its head-locked overcut there; the reverse turns the overcut off. A turn clears Plan Cutting's choice to cut the far-edge segment from the far edge, and the plan goes out of date.
+
 Only the segment that reaches the far edge is affected, and only when no limit stops the line short of it. The overcut replaces **Overtravel** there.
 
 - Cut toward the far edge (the default): rapid to the segment's start, cut to the nominal far edge, lock the head height, cut on past the edge by the overcut, unlock.

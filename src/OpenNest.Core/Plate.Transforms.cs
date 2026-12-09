@@ -1,3 +1,5 @@
+using System.Linq;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -11,6 +13,12 @@ namespace OpenNest
         /// <param name="rotationDirection"></param>
         /// <param name="keepSameQuadrant"></param>
         public void Rotate90(RotationType rotationDirection, bool keepSameQuadrant = true)
+        {
+            TurnQuarter(rotationDirection, keepSameQuadrant);
+            RegenerateTurnedCutOffs();
+        }
+
+        private void TurnQuarter(RotationType rotationDirection, bool keepSameQuadrant)
         {
             const double oneAndHalfPI = System.Math.PI * 1.5;
 
@@ -26,26 +34,26 @@ namespace OpenNest
             // Convention: Length = X axis, Width = Y axis.
             if (rotationDirection == RotationType.CW)
             {
-                Rotate(oneAndHalfPI);
+                RotateContents(oneAndHalfPI, Vector.Zero);
 
                 if (keepSameQuadrant)
                 {
                     switch (Quadrant)
                     {
                         case 1:
-                            Offset(0, Size.Width);
+                            OffsetContents(new Vector(0, Size.Width));
                             break;
 
                         case 2:
-                            Offset(-Size.Length, 0);
+                            OffsetContents(new Vector(-Size.Length, 0));
                             break;
 
                         case 3:
-                            Offset(0, -Size.Width);
+                            OffsetContents(new Vector(0, -Size.Width));
                             break;
 
                         case 4:
-                            Offset(Size.Length, 0);
+                            OffsetContents(new Vector(Size.Length, 0));
                             break;
 
                         default:
@@ -59,26 +67,26 @@ namespace OpenNest
             }
             else
             {
-                Rotate(Angle.HalfPI);
+                RotateContents(Angle.HalfPI, Vector.Zero);
 
                 if (keepSameQuadrant)
                 {
                     switch (Quadrant)
                     {
                         case 1:
-                            Offset(Size.Length, 0);
+                            OffsetContents(new Vector(Size.Length, 0));
                             break;
 
                         case 2:
-                            Offset(0, Size.Width);
+                            OffsetContents(new Vector(0, Size.Width));
                             break;
 
                         case 3:
-                            Offset(-Size.Length, 0);
+                            OffsetContents(new Vector(-Size.Length, 0));
                             break;
 
                         case 4:
-                            Offset(0, -Size.Width);
+                            OffsetContents(new Vector(0, -Size.Width));
                             break;
 
                         default:
@@ -111,6 +119,12 @@ namespace OpenNest
         /// <param name="keepSameQuadrant"></param>
         public void Rotate180(bool keepSameQuadrant = true)
         {
+            TurnHalf(keepSameQuadrant);
+            RegenerateTurnedCutOffs();
+        }
+
+        private void TurnHalf(bool keepSameQuadrant)
+        {
             if (keepSameQuadrant)
             {
                 Vector centerpt;
@@ -137,101 +151,139 @@ namespace OpenNest
                         return;
                 }
 
-                Rotate(System.Math.PI, centerpt);
+                RotateContents(System.Math.PI, centerpt);
                 Outline = Outline?.Rotated180();
             }
             else
             {
-                Rotate(System.Math.PI);
+                RotateContents(System.Math.PI, Vector.Zero);
                 Outline = Outline?.Rotated180();
-                Quadrant = (Quadrant + 2) % 4;
-
-                if (Quadrant == 0)
-                    Quadrant = 4;
+                // The Quadrant setter turns 0 into 1, so wrap before assigning.
+                var quadrant = (Quadrant + 2) % 4;
+                Quadrant = quadrant == 0 ? 4 : quadrant;
             }
         }
 
         /// <summary>
-        /// Rotates the parts on the plate.
+        /// Rebuilds the cut-offs after a turn of the whole sheet, each segment keeping its place in
+        /// the cut sequence: a cut-off starts at the origin-side edge, which a turn moves, so the
+        /// turned segments would start at the wrong edge and trim around the parts' old places.
+        /// </summary>
+        private void RegenerateTurnedCutOffs()
+        {
+            if (CutOffs.Count > 0 || Parts.Any(part => part.BaseDrawing.IsCutOff))
+                RegenerateCutOffs(CutOffSettings ?? new CutOffSettings());
+        }
+
+        /// <summary>
+        /// Rotates the parts on the plate. Cut-off parts are removed; regenerate the cut-offs
+        /// once the plate is where it belongs.
         /// </summary>
         /// <param name="angle"></param>
         public void Rotate(double angle)
         {
-            for (var i = Parts.Count - 1; i >= 0; i--)
-            {
-                if (Parts[i].BaseDrawing.IsCutOff)
-                    Parts.RemoveAt(i);
-            }
-
+            RemoveCutOffParts();
             for (var i = 0; i < Parts.Count; ++i)
-            {
-                var part = Parts[i];
-                part.Rotate(angle);
-            }
-
-            foreach (var cutoff in CutOffs)
-                cutoff.Position = cutoff.Position.Rotate(angle);
+                Parts[i].Rotate(angle);
+            TransformCutOffs(point => point.Rotate(angle));
         }
 
         /// <summary>
-        /// Rotates the parts on the plate around the specified origin.
+        /// Rotates the parts on the plate around the specified origin. Cut-off parts are removed;
+        /// regenerate the cut-offs once the plate is where it belongs.
         /// </summary>
         /// <param name="angle"></param>
         /// <param name="origin"></param>
         public void Rotate(double angle, Vector origin)
         {
-            for (var i = Parts.Count - 1; i >= 0; i--)
-            {
-                if (Parts[i].BaseDrawing.IsCutOff)
-                    Parts.RemoveAt(i);
-            }
-
-            for (var i = 0; i < Parts.Count; ++i)
-            {
-                var part = Parts[i];
-                part.Rotate(angle, origin);
-            }
-
-            foreach (var cutoff in CutOffs)
-            {
-                var pos = cutoff.Position - origin;
-                pos = pos.Rotate(angle);
-                cutoff.Position = pos + origin;
-            }
+            RemoveCutOffParts();
+            RotateContents(angle, origin);
         }
 
         /// <summary>
-        /// Offsets the parts on the plate.
+        /// Offsets the parts on the plate. Cut-off parts are removed; regenerate the cut-offs
+        /// once the plate is where it belongs.
         /// </summary>
         /// <param name="x"></param>
         /// <param name="y"></param>
         public void Offset(double x, double y) => Offset(new Vector(x, y));
 
         /// <summary>
-        /// Offsets the parts on the plate.
+        /// Offsets the parts on the plate. Cut-off parts are removed; regenerate the cut-offs
+        /// once the plate is where it belongs.
         /// </summary>
         /// <param name="voffset"></param>
         public void Offset(Vector voffset)
         {
-            // Remove cut-off parts before transforming
+            RemoveCutOffParts();
+            OffsetContents(voffset);
+        }
+
+        private void RemoveCutOffParts()
+        {
             for (var i = Parts.Count - 1; i >= 0; i--)
             {
                 if (Parts[i].BaseDrawing.IsCutOff)
                     Parts.RemoveAt(i);
             }
+        }
 
+        // Every part, cut-off segments included, and the cut-off lines, turned together. The
+        // segments stay so regeneration can keep each one's place in the cut sequence.
+        private void RotateContents(double angle, Vector origin)
+        {
             for (var i = 0; i < Parts.Count; ++i)
-            {
-                var part = Parts[i];
-                part.Offset(voffset);
-            }
+                Parts[i].Rotate(angle, origin);
+            TransformCutOffs(point => (point - origin).Rotate(angle) + origin);
+        }
 
-            // Transform cut-off positions
+        private void OffsetContents(Vector offset)
+        {
+            for (var i = 0; i < Parts.Count; ++i)
+                Parts[i].Offset(offset);
+            TransformCutOffs(point => point + offset);
+        }
+
+        /// <summary>
+        /// Moves each cut-off line by <paramref name="map"/>: its position, its axis (a quarter
+        /// turn makes a vertical line horizontal) and its limits and gaps, which are coordinates
+        /// along the axis. Where the map reverses the axis the limits swap ends, so a line that ran
+        /// to a sheet edge still does. A turn clears <see cref="CutOff.FarEdgeFirst"/>, a planner
+        /// choice made for the old far edge.
+        /// </summary>
+        private void TransformCutOffs(System.Func<Vector, Vector> map)
+        {
             foreach (var cutoff in CutOffs)
-                cutoff.Position = new Vector(
-                    cutoff.Position.X + voffset.X,
-                    cutoff.Position.Y + voffset.Y
-                );
+            {
+                var position = cutoff.Position;
+                var vertical = cutoff.Axis == CutOffAxis.Vertical;
+                Vector On(double along) => vertical ? new Vector(position.X, along) : new Vector(along, position.Y);
+
+                var newPosition = map(position);
+                var direction = map(On(1)) - map(On(0));
+                var nowVertical = System.Math.Abs(direction.Y) > System.Math.Abs(direction.X);
+                double Along(double value)
+                {
+                    var point = map(On(value));
+                    return nowVertical ? point.Y : point.X;
+                }
+                var reversed = (nowVertical ? direction.Y : direction.X) < 0;
+
+                var start = cutoff.StartLimit is double s ? Along(s) : (double?)null;
+                var end = cutoff.EndLimit is double e ? Along(e) : (double?)null;
+                var gaps = cutoff.Gaps.Select(g => new CutOffGap(
+                    System.Math.Min(Along(g.Start), Along(g.End)),
+                    System.Math.Max(Along(g.Start), Along(g.End)))).ToList();
+
+                cutoff.Position = newPosition;
+                cutoff.Axis = nowVertical ? CutOffAxis.Vertical : CutOffAxis.Horizontal;
+                (cutoff.StartLimit, cutoff.EndLimit) = reversed ? (end, start) : (start, end);
+                if (cutoff.Gaps.Count > 0)
+                    cutoff.Gaps = gaps;
+                // Plan Cutting chose which end to start from for the old far edge; a turn moves it.
+                if (reversed || nowVertical != vertical)
+                    cutoff.FarEdgeFirst = false;
+            }
         }
     }
 }
