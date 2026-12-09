@@ -29,7 +29,8 @@ namespace OpenNest.Geometry
                 for (var j = i - 1; j >= 0; j--)
                 {
                     if (
-                        circles[i].Center.DistanceTo(circles[j].Center) <= Tolerance.Epsilon
+                        IsSameColor(circles[i], circles[j])
+                        && circles[i].Center.DistanceTo(circles[j].Center) <= Tolerance.Epsilon
                         && circles[i].Radius.IsEqualTo(circles[j].Radius)
                     )
                     {
@@ -47,7 +48,8 @@ namespace OpenNest.Geometry
                 for (var j = arcs.Count - 1; j >= 0; j--)
                 {
                     if (
-                        arcs[j].Center.DistanceTo(circles[i].Center) <= Tolerance.Epsilon
+                        IsSameColor(arcs[j], circles[i])
+                        && arcs[j].Center.DistanceTo(circles[i].Center) <= Tolerance.Epsilon
                         && arcs[j].Radius.IsEqualTo(circles[i].Radius)
                         && arcs[j].IsFullCircle()
                     )
@@ -59,7 +61,7 @@ namespace OpenNest.Geometry
         }
 
         /// <summary>
-        /// Replaces arcs of one center, radius and layer that together cover the whole circle with
+        /// Replaces arcs of one center, radius, layer and color that together cover the whole circle with
         /// a <see cref="Circle"/>. CAM exports often overshoot the seam of a hole and return along
         /// a short chord; such a line, lying wholly on the overlap, goes with the arcs. Arcs that
         /// leave a gap, or overlap by more than <see cref="MaxSeamOverlap"/>, are left alone.
@@ -111,8 +113,20 @@ namespace OpenNest.Geometry
         /// <summary>The most the arcs of a joined circle may overlap, in radians: 30 degrees.</summary>
         public const double MaxSeamOverlap = System.Math.PI / 6;
 
+        /// <summary>
+        /// Whether two entities share a layer and a color, so one may merge into or replace the
+        /// other. Colors compare by ARGB value: a known color and the same value made with
+        /// <see cref="System.Drawing.Color.FromArgb(int, int, int)"/> are unequal under ==.
+        /// </summary>
+        public static bool IsSameStyle(Entity a, Entity b) =>
+            a.Layer?.Name == b.Layer?.Name && IsSameColor(a, b);
+
+        // Duplicate circles on different layers have always collapsed to one; only a color
+        // difference, which the Colors filter can hide, keeps both.
+        private static bool IsSameColor(Entity a, Entity b) => a.Color.ToArgb() == b.Color.ToArgb();
+
         private static bool IsSameCircle(Arc a, Arc b) =>
-            a.Layer?.Name == b.Layer?.Name
+            IsSameStyle(a, b)
             && a.Center.DistanceTo(b.Center) <= Tolerance.ChainTolerance
             && System.Math.Abs(a.Radius - b.Radius) <= Tolerance.ChainTolerance;
 
@@ -140,7 +154,7 @@ namespace OpenNest.Geometry
             double tolerance
         )
         {
-            if (line.Layer?.Name != circle.Layer?.Name)
+            if (!IsSameStyle(line, circle))
                 return false;
 
             var center = circle.Center;
@@ -210,7 +224,7 @@ namespace OpenNest.Geometry
             if (line1 == line2)
                 return false;
 
-            if (line1.Layer?.Name != line2.Layer?.Name)
+            if (!IsSameStyle(line1, line2))
                 return false;
 
             if (!line1.IsCollinearTo(line2))
@@ -276,7 +290,7 @@ namespace OpenNest.Geometry
             if (arc1 == arc2)
                 return false;
 
-            if (arc1.Layer?.Name != arc2.Layer?.Name)
+            if (!IsSameStyle(arc1, arc2))
                 return false;
 
             if (arc1.Center != arc2.Center)

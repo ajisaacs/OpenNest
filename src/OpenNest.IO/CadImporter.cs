@@ -368,7 +368,7 @@ namespace OpenNest.IO
             {
                 foreach (var circle in circles)
                 {
-                    if (arc.Layer?.Name != circle.Layer?.Name)
+                    if (!GeometryOptimizer.IsSameStyle(arc, circle))
                         continue;
 
                     if (!arc.Center.DistanceTo(circle.Center).IsEqualTo(0))
