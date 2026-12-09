@@ -65,6 +65,11 @@ public static partial class NestEstimator
             }
         }
 
+        // The nest posts as one program, the sheets fed by pallet changes, so setup is paid once and
+        // spread over the nest's plates by sheet area times copies; a plate without parts takes none.
+        // Weighing against every plate, not only the estimated ones, keeps a subset to its own share.
+        var setupWeight = nest.Plates.Sum(SetupWeight);
+
         var plates = new List<PlateEstimate>(indices.Count);
         foreach (var index in indices)
         {
@@ -146,7 +151,8 @@ public static partial class NestEstimator
                 : 0;
             var estimate = new PlateEstimate(index, timed.Quantity, plan, verified, note, time, material)
             {
-                Cost = PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnant),
+                Cost = PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnant,
+                    setupWeight > 0 ? System.Math.Clamp(SetupWeight(original) / setupWeight, 0, 1) : 0),
             };
             plates.Add(estimate);
         }
@@ -397,6 +403,14 @@ public static partial class NestEstimator
 
     private static List<Part> Uncut(Plate plate) =>
         plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }).ToList();
+
+    private static double SetupWeight(Plate plate)
+    {
+        if (!plate.Parts.Any(part => part.BaseDrawing is { IsCutOff: false }))
+            return 0;
+        var weight = plate.Area() * plate.Quantity;
+        return double.IsFinite(weight) && weight > 0 ? weight : 0;
+    }
 
     private sealed record PlanOutcome(bool Installed, bool Verified, string Note);
 

@@ -127,10 +127,36 @@ public class NestEstimatorCostTests
         Assert.Equal(estimate.SetupCost!.Value, estimate.Drawings.Sum(d => d.SetupCost!.Value), 9);
         Assert.Equal(estimate.TotalCost!.Value, estimate.Drawings.Sum(d => d.TotalCost!.Value), 9);
         Assert.Equal(estimate.MachineCost.Value, estimate.Total.TotalHours * 100, 6);
-        // Setup once per distinct plate (two programs), not per sheet (four).
-        Assert.Equal(2 * 12 / 60.0 * 100, estimate.SetupCost.Value, 9);
+        // Setup once for the nest (one program with pallet changes), not per plate or sheet.
+        Assert.Equal(12 / 60.0 * 100, estimate.SetupCost.Value, 9);
         var bracket = estimate.Drawings[0];
         Assert.Equal(bracket.TotalCost!.Value / bracket.NestedQuantity, bracket.TotalCostPerPiece!.Value, 9);
+    }
+
+    [Fact]
+    public void Setup_IsSpreadOverThePlatesBySheetAreaTimesCopies()
+    {
+        var estimate = Estimate(TwoPlates(), Rates());
+
+        // 60 x 60 x 3 copies against 60 x 120 x 1: 10800 and 7200 of 18000 square inches.
+        Assert.Equal(20 * 0.6, estimate.Plates[0].Cost.SetupCost!.Value, 9);
+        Assert.Equal(20 * 0.4, estimate.Plates[1].Cost.SetupCost!.Value, 9);
+    }
+
+    [Fact]
+    public void Setup_EstimatingOnePlateChargesOnlyItsShare()
+    {
+        var nest = TwoPlates();
+        var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions
+        {
+            CutParameters = Feeds,
+            PlanUnplanned = false,
+            PlateIndices = [1],
+            ShopRates = Rates(),
+            Machine = Laser("60x120"),
+        });
+
+        Assert.Equal(20 * 0.4, estimate.SetupCost!.Value, 9);
     }
 
     [Fact]

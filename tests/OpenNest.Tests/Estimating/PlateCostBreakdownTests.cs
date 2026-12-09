@@ -67,7 +67,7 @@ public class PlateCostBreakdownTests
     }
 
     [Fact]
-    public void SetupIsChargedOncePerPlateWhateverItsQuantity()
+    public void SetupIsChargedOnceWhateverThePlatesQuantity()
     {
         var rates = new CostRates { HourlyRate = 120, SetupMinutes = 15 };
 
@@ -79,6 +79,19 @@ public class PlateCostBreakdownTests
         Assert.Equal(27, three.Parts[0].Setup!.Value, 9);
         Assert.Equal(3, three.Parts[1].Setup!.Value, 9);
         Assert.Equal(three.MaterialCost + three.MachineCost + three.SetupCost, three.TotalCost);
+    }
+
+    [Fact]
+    public void SetupShareChargesThePlatesPartOfTheProgramsSetup()
+    {
+        var plate = Plate(quantity: 3);
+        var cost = PlateCostBreakdown.From(PlateMaterialShare.From(plate), null, new SheetCost(200, SheetCostBasis.PlateCost),
+            new CostRates { HourlyRate = 120, SetupMinutes = 15 }, chargeFullSheet: false, remnantArea: 0, setupShare: 0.25);
+
+        Assert.Equal(7.5, cost.SetupCost!.Value, 9);
+        Assert.Equal(cost.SetupCost.Value, cost.Parts.Sum(p => p.Setup!.Value), 9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => PlateCostBreakdown.From(PlateMaterialShare.From(plate), null,
+            SheetCost.None, new CostRates(), chargeFullSheet: false, remnantArea: 0, setupShare: 1.5));
     }
 
     [Fact]

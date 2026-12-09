@@ -51,7 +51,7 @@ namespace OpenNest.Mcp.Tools
                 + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
                 + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
                 + "less any remnant credit, times the markup; machine = its time x the machine's hourly rate; "
-                + "setup = setup minutes once per plate at the hourly rate, spread by area. A missing rate or sheet cost "
+                + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area. A missing rate or sheet cost "
                 + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
                 + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "

@@ -89,7 +89,7 @@ ones; tests and docs use made-up rates.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` is stored for sheet
-  handling and not used yet. `setupMinutes` is per program.
+  handling and not used yet. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
 - `remnantCredit` (off by default): `salvageRate` (0 to 1) and `minimumDimension` (inches,
   converted for millimeter nests).
 - Reading never throws: a missing or unreadable document is no rates; an invalid field is dropped
@@ -137,10 +137,10 @@ Sizes leaves automatic off.
 
 ### Plate money (`OpenNest.Estimating.PlateCostBreakdown`)
 
-`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea)` takes the
+`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea, setupShare)` takes the
 plate's `PlateMaterialShare`, its `PlateTimeBreakdown` (null when untimed), the `SheetCost`, plain
 `CostRates` (`HourlyRate`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`) and the
-drop's area:
+drop's area and the plate's share of the setup:
 
 - **Remnant credit** per sheet = sheet cost × salvage rate × drop area ÷ sheet area (the formula
   of Engine's `NestJobCost.NetSheetCost`), only when the salvage rate is above zero and the sheet
@@ -154,8 +154,12 @@ drop's area:
 - **Material** = net sheet cost × markup × quantity, each part its area share.
 - **Machine** = the plate's whole time (cut-offs and clamps included) × quantity × hourly
   rate, each part its own `PartTime.Total` the same way.
-- **Setup** = setup minutes ÷ 60 × hourly rate, once per distinct plate (a plate with quantity 3
-  is one program run three times: one setup), each part its area share.
+- **Setup** = setup minutes ÷ 60 × hourly rate × the plate's `setupShare` (0 to 1, default 1),
+  each part its area share. The estimator charges setup once per nest: the post writes the whole
+  nest as one program and the operator confirms each pallet change, so there is one setup however
+  many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
+  of it, weighed against every plate in the nest, so estimating some plates charges only their
+  share; a plate without parts carries none.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
   A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every
   total that includes it null.

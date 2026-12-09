@@ -215,7 +215,7 @@ public sealed class NestEstimate
     /// <summary>Machine money over every sheet; null without an hourly rate or when a plate was not timed.</summary>
     public double? MachineCost => SumMoney(p => p.Cost?.MachineCost);
 
-    /// <summary>Setup money, once per plate; null without an hourly rate.</summary>
+    /// <summary>Setup money, once for the nest's program; null without an hourly rate.</summary>
     public double? SetupCost => SumMoney(p => p.Cost?.SetupCost);
 
     /// <summary>Material, machine and setup money; null when any of them is.</summary>

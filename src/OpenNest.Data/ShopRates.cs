@@ -81,7 +81,7 @@ public sealed class ShopRates
     /// <summary>Money per labor hour; stored for sheet handling and not used by estimates yet.</summary>
     public double LaborRate { get; set; }
 
-    /// <summary>Setup minutes per program: once per distinct plate, whatever its quantity.</summary>
+    /// <summary>Setup minutes per program: once per nest, which posts as one program with pallet changes between sheets.</summary>
     public double SetupMinutes { get; set; }
 
     public RemnantCreditSettings RemnantCredit { get; set; } = new();

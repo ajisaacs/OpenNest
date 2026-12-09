@@ -120,8 +120,9 @@ While the server can't be reached the shared rates are read-only and **Save** is
 - **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
-- **Setup per program:** minutes charged at the hourly rate once per plate, however many
-  sheets are cut with that layout.
+- **Setup per program:** minutes charged at the hourly rate once for the whole nest, which
+  posts as one program with pallet changes between sheets. The setup is shared across the
+  plates by sheet area, so a layout cut three times takes three times the share.
 - **Labor rate:** saved for later; estimates don't use it yet.
 - **Remnant credit:** when checked, a stocked sheet that leaves a usable drop is credited
   the **Salvage rate** (0 to 1) of the drop's share of the sheet cost. A drop counts when

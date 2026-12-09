@@ -81,7 +81,10 @@ public sealed record CostRates
     /// <summary>What material money is multiplied by, above zero.</summary>
     public double MaterialMarkup { get; init; } = 1;
 
-    /// <summary>Setup minutes per program: once per distinct plate, whatever its quantity.</summary>
+    /// <summary>
+    /// Setup minutes per program. A nest posts as one program (pallet changes between sheets), so
+    /// the estimator charges it once per nest and spreads it over the plates by sheet area.
+    /// </summary>
     public double SetupMinutes { get; init; }
 
     /// <summary>
@@ -93,7 +96,7 @@ public sealed record CostRates
 
 /// <summary>
 /// One part's money on a plate, over every copy of the plate (<see cref="PlateCostBreakdown.Quantity"/>)
-/// except <see cref="Setup"/>, which the plate pays once. A value is null when its rate or input is
+/// except <see cref="Setup"/>, which is paid once for the program. A value is null when its rate or input is
 /// missing; <see cref="Total"/> is then null too.
 /// </summary>
 public sealed record PartCost(int PartIndex, Part Part, double Share, double? Material, double? Machine, double? Setup)
@@ -105,8 +108,9 @@ public sealed record PartCost(int PartIndex, Part Part, double Share, double? Ma
 /// A plate's money split over its non-cut-off parts: material is the part's
 /// <see cref="PlateMaterialShare"/> of the net sheet cost (the sheet less any remnant credit) times
 /// the markup; machine is the part's <see cref="PlateTimeBreakdown"/> time at the hourly
-/// rate; setup is <see cref="CostRates.SetupMinutes"/> at the hourly rate once for the
-/// plate (one program, however many copies), spread by the same area shares. Missing inputs give
+/// rate; setup is the plate's share of <see cref="CostRates.SetupMinutes"/> at the hourly rate
+/// (the program is set up once, however many copies or plates it cuts), spread by the same area
+/// shares. Missing inputs give
 /// null money, never zero. See docs/nest-estimates.md.
 /// </summary>
 public sealed class PlateCostBreakdown
@@ -140,7 +144,7 @@ public sealed class PlateCostBreakdown
     /// </summary>
     public double? MachineCost { get; private init; }
 
-    /// <summary>Setup money, once for the plate; null without an hourly rate.</summary>
+    /// <summary>The plate's share of the program's setup money (paid once); null without an hourly rate.</summary>
     public double? SetupCost { get; private init; }
 
     public double? TotalCost => MaterialCost + MachineCost + SetupCost;
@@ -157,9 +161,13 @@ public sealed class PlateCostBreakdown
     /// The area of the drop the plate leaves (<see cref="PlateRemnant.Expected"/>), in the plate's
     /// units squared; it earns <see cref="CostRates.SalvageRate"/> of its share of the sheet cost.
     /// </param>
-    /// <exception cref="ArgumentOutOfRangeException">A rate or the remnant area is out of range.</exception>
+    /// <param name="setupShare">
+    /// The fraction (0 to 1) of the program's setup this plate carries: 1 when the plate is the whole
+    /// program.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">A rate, the remnant area or the setup share is out of range.</exception>
     public static PlateCostBreakdown From(PlateMaterialShare material, PlateTimeBreakdown time, SheetCost sheet,
-        CostRates rates, bool chargeFullSheet, double remnantArea)
+        CostRates rates, bool chargeFullSheet, double remnantArea, double setupShare = 1)
     {
         ArgumentNullException.ThrowIfNull(material);
         ArgumentNullException.ThrowIfNull(sheet);
@@ -167,6 +175,8 @@ public sealed class PlateCostBreakdown
         Validate(rates);
         if (!double.IsFinite(remnantArea) || remnantArea < 0)
             throw new ArgumentOutOfRangeException(nameof(remnantArea), remnantArea, "The remnant area must be zero or more.");
+        if (!(double.IsFinite(setupShare) && setupShare is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(setupShare), setupShare, "The setup share must be from 0 to 1.");
 
         var quantity = material.Quantity;
         var credits = !chargeFullSheet && rates.SalvageRate > 0 && material.PlateArea > 0 && remnantArea > 0;
@@ -177,7 +187,7 @@ public sealed class PlateCostBreakdown
         var net = sheet.Amount - credit;
         var perHour = rates.HourlyRate;
         double? Machine(TimeSpan perCopy) => perHour * perCopy.TotalHours * quantity;
-        var setup = perHour * rates.SetupMinutes / 60;
+        var setup = perHour * rates.SetupMinutes / 60 * setupShare;
 
         var times = time?.Parts.ToDictionary(part => part.PartIndex);
         var parts = material.Parts.Select(share => new PartCost(share.PartIndex, share.Part, share.Share,
