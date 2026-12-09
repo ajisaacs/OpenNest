@@ -24,6 +24,8 @@ public class SharedSettingsTests
     [InlineData("clamps", "default", "default")]
     [InlineData("clamps", "other", null)]
     [InlineData("nest-defaults", "default", "default")]
+    [InlineData("shop-rates", "default", "default")]
+    [InlineData("shop-rates", "Laser 1", null)]
     [InlineData("unknown", "default", null)]
     public void NormalizeKey_AcceptsOnlyEachKindsKeys(string kind, string key, string? expected) =>
         Assert.Equal(expected, SharedSettingRules.NormalizeKey(kind, key));
@@ -41,6 +43,8 @@ public class SharedSettingsTests
         Assert.NotNull(SharedSettingRules.GetError("post", "Synthetic.Post", Write("")));
         Assert.NotNull(SharedSettingRules.GetError("post", "Synthetic.Post", Write(new string(' ', SharedSettingRules.MaxJsonLength + 1))));
         Assert.Null(SharedSettingRules.GetError("post", "Synthetic.Post", Write("{}")));
+        Assert.Null(SharedSettingRules.GetError("shop-rates", "default", Write(new ShopRates().ToJson())));
+        Assert.NotNull(SharedSettingRules.GetError("shop-rates", "default", Write("""{"setupMinutes":"ten"}""")));
     }
 
     [Fact]

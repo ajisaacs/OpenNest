@@ -26,8 +26,19 @@ public sealed class SharedSettingsSourceTests : IDisposable
 
     private string DefaultsPath => Path.Combine(directory, "defaults.json");
 
+    private string RatesPath => Path.Combine(directory, "shop-rates.json");
+
     private MachineSettingsSource Machines(SharedSettingsSource shared) =>
-        new(shared, user, MachinesDirectory, DefaultsPath, Path.Combine(directory, "clamps.json"), Path.Combine(directory, "grid.json"));
+        new(shared, user, MachinesDirectory, DefaultsPath, Path.Combine(directory, "clamps.json"), Path.Combine(directory, "grid.json"),
+            RatesPath);
+
+    // Made-up rates.
+    private static ShopRates Rates(double setupMinutes) => new()
+    {
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, Efficiency = 0.8 } },
+        Materials = { new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 } },
+        SetupMinutes = setupMinutes,
+    };
 
     private static SharedSettingsSource FileMode() =>
         new(() => new NestStorageSettings { Mode = NestStorageMode.File, ServerUrl = FakeSettingsServer.Url },
@@ -153,6 +164,59 @@ public sealed class SharedSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void ShopRates_FileModeReadsAndSavesThisPcsFileAndNeverCreatesOneOnRead()
+    {
+        var shared = FileMode();
+        var machines = Machines(shared);
+
+        var none = machines.LoadShopRates(out var missing);
+        Assert.Equal(ShopRatesStatus.Missing, missing);
+        Assert.Empty(none.Machines);
+        Assert.False(File.Exists(RatesPath));
+        Assert.Equal(("Saved on this PC.", false), shared.ShopRatesSource());
+
+        machines.SaveShopRates(Rates(10));
+
+        Assert.Equal(10, machines.LoadShopRates(out var status).SetupMinutes);
+        Assert.Equal(ShopRatesStatus.Ok, status);
+    }
+
+    [Fact]
+    public void ShopRates_TheServersCopyWinsAndSavesGoBackToIt()
+    {
+        Rates(10).Save(RatesPath);
+        server.Hold(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey, Rates(20).ToJson());
+        var shared = server.Source(CachePath);
+        var machines = Machines(shared);
+
+        Assert.Equal(20, machines.LoadShopRates(out _).SetupMinutes);
+        Assert.Equal(10, machines.LoadLocalShopRates().SetupMinutes);
+        Assert.Equal(("Shared with every workstation on the nest server.", false), shared.ShopRatesSource());
+
+        machines.SaveShopRates(Rates(30));
+
+        var stored = server.Records.Single(r => r.Kind == SharedSettingKinds.ShopRates);
+        Assert.Equal(30, ShopRates.Parse(stored.Json, out _).SetupMinutes);
+        Assert.Equal(10, ShopRates.Load(RatesPath, out _).SetupMinutes);
+    }
+
+    [Fact]
+    public void ShopRates_OfflineUseTheLastCopyReadReadOnly()
+    {
+        server.Hold(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey, Rates(20).ToJson());
+        Assert.NotNull(server.Source(CachePath).Current(refresh: true));
+        server.Online = false;
+
+        var shared = server.Source(CachePath);
+        var machines = Machines(shared);
+
+        Assert.Equal(20, machines.LoadShopRates(out _).SetupMinutes);
+        Assert.Equal(("Shared, read-only: the server cannot be reached.", true), shared.ShopRatesSource());
+        Assert.Throws<IOException>(() => machines.SaveShopRates(Rates(30)));
+        Assert.False(File.Exists(RatesPath));
+    }
+
+    [Fact]
     public void Offline_WithNoCopyReadYet_UsesThisPcsOwn()
     {
         SaveLocalMachine("Local Laser");
@@ -204,16 +268,17 @@ public sealed class SharedSettingsSourceTests : IDisposable
     {
         SaveLocalMachine("Local Laser");
         new NestDefaults { PartSpacing = 2 }.Save(DefaultsPath);
+        Rates(10).Save(RatesPath);
         var post = new JsonPost();
         var shared = server.Source(CachePath);
         var machines = Machines(shared);
 
         var uploads = machines.PendingUploads(shared.Current(refresh: true), [post]);
 
-        Assert.Equal(["Machine: Local Laser", "Post settings: Json Post", "Nest defaults"], uploads.Select(u => u.Label));
+        Assert.Equal(["Machine: Local Laser", "Post settings: Json Post", "Nest defaults", "Shop rates"], uploads.Select(u => u.Label));
         Assert.Contains("• Machine: Local Laser", SharedSettingsSource.DescribeUploads(uploads));
         Assert.Null(SharedSettingsSource.Upload(shared.Current(), uploads));
-        Assert.Equal(3, server.Records.Count);
+        Assert.Equal(4, server.Records.Count);
         Assert.IsType<SharedMachineProvider>(machines.CreateMachineProvider());
         Assert.Empty(machines.PendingUploads(shared.Current(refresh: true), [post]));
     }

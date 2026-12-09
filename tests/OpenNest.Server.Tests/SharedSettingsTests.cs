@@ -141,6 +141,24 @@ public sealed class SharedSettingsTests
     }
 
     [Fact]
+    public async Task Api_StoresShopRatesUnderTheDefaultKeyOnly()
+    {
+        using var factory = new ServerFactory();
+        using var client = factory.CreateClient();
+        // Made-up rates.
+        var json = new ShopRates { SetupMinutes = 12, Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } } }.ToJson();
+
+        var created = await client.PostAsJsonAsync("/api/settings/shop-rates/default", Write(json));
+        var otherKey = await client.PostAsJsonAsync("/api/settings/shop-rates/Laser1", Write(json));
+        var invalid = await client.PostAsJsonAsync("/api/settings/shop-rates/default", Write("""{"setupMinutes":"ten"}"""));
+        var stored = await client.GetFromJsonAsync<SharedSettingRecord>("/api/settings/shop-rates/default");
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest),
+            (created.StatusCode, otherKey.StatusCode, invalid.StatusCode));
+        Assert.Equal(12, ShopRates.Parse(stored!.Json, out _).SetupMinutes);
+    }
+
+    [Fact]
     public async Task Api_FollowsTheCreateAndIfMatchContract()
     {
         using var factory = new ServerFactory();

@@ -1,0 +1,279 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace OpenNest.Data;
+
+/// <summary>Outcome of reading <see cref="ShopRates"/>.</summary>
+public enum ShopRatesStatus
+{
+    /// <summary>Rates were read (invalid fields are dropped individually).</summary>
+    Ok,
+
+    /// <summary>No document exists; no rates are set.</summary>
+    Missing,
+
+    /// <summary>The document exists but could not be read or parsed; no rates are set.</summary>
+    Invalid,
+}
+
+/// <summary>One machine's rate in <see cref="ShopRates.Machines"/>.</summary>
+public sealed class MachineRate
+{
+    /// <summary>Money per machine hour; zero when not set.</summary>
+    public double HourlyRate { get; set; }
+
+    /// <summary>
+    /// The share of estimated machine time the machine really achieves, above zero; machine
+    /// money is the estimated time divided by it. 1 (the default) charges the time as estimated.
+    /// </summary>
+    public double Efficiency { get; set; } = 1.0;
+}
+
+/// <summary>A material's price per pound in <see cref="ShopRates.Materials"/>.</summary>
+public sealed class MaterialPrice
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>The grade this price is for; empty prices every grade of the material without its own.</summary>
+    public string Grade { get; set; } = "";
+
+    /// <summary>Money per pound; zero when not set.</summary>
+    public double PricePerPound { get; set; }
+}
+
+/// <summary>
+/// Credit for the drop a sheet leaves (off by default): the sheet's cost times
+/// <see cref="SalvageRate"/> times the drop's share of the sheet, for drops with both sides at least
+/// <see cref="MinimumDimension"/>. See docs/nest-estimates.md.
+/// </summary>
+public sealed class RemnantCreditSettings
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>The fraction of a drop's share of the sheet cost credited back, 0 to 1.</summary>
+    public double SalvageRate { get; set; } = 0.5;
+
+    /// <summary>The smallest side, in inches, of a drop worth keeping.</summary>
+    public double MinimumDimension { get; set; } = 12;
+}
+
+/// <summary>
+/// The shop's rates that turn a nest estimate into money: per-machine hourly rates and
+/// efficiency (keyed by machine name), material prices per pound, the material markup, the labor
+/// rate (stored for sheet handling, not used yet), setup minutes per program and the remnant
+/// credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
+/// <c>shop-rates</c> document (docs/shared-settings.md). Reading never throws: a missing or
+/// unreadable document reads as no rates, and an invalid field is dropped on its own.
+/// </summary>
+public sealed class ShopRates
+{
+    public const int CurrentVersion = 1;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    /// <summary>Rates by machine name (matched ignoring case and repeated spaces, as <see cref="FindMachine"/>).</summary>
+    public Dictionary<string, MachineRate> Machines { get; set; } = new();
+
+    public List<MaterialPrice> Materials { get; set; } = new();
+
+    /// <summary>What material money is multiplied by, above zero; 1 (the default) adds nothing.</summary>
+    public double MaterialMarkup { get; set; } = 1.0;
+
+    /// <summary>Money per labor hour; stored for sheet handling and not used by estimates yet.</summary>
+    public double LaborRate { get; set; }
+
+    /// <summary>Setup minutes per program: once per distinct plate, whatever its quantity.</summary>
+    public double SetupMinutes { get; set; }
+
+    public RemnantCreditSettings RemnantCredit { get; set; } = new();
+
+    /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
+    public Dictionary<string, JsonElement>? Unknown { get; set; }
+
+    /// <summary>%APPDATA%\OpenNest\shop-rates.json.</summary>
+    public static string DefaultPath => AppDataDirectory.Combine("shop-rates.json");
+
+    /// <summary>
+    /// The rate of the machine named <paramref name="machineName"/> (ignoring case and repeated
+    /// spaces), or null when there is none.
+    /// </summary>
+    public MachineRate? FindMachine(string? machineName)
+    {
+        if (string.IsNullOrWhiteSpace(machineName))
+            return null;
+        var key = SharedListNames.Key(machineName);
+        return Machines.FirstOrDefault(entry => SharedListNames.Key(entry.Key) == key).Value;
+    }
+
+    /// <summary>
+    /// The price of <paramref name="name"/> in <paramref name="grade"/>: the entry for that grade,
+    /// else the material's entry with an empty grade; null when neither has a positive price.
+    /// Names and grades match ignoring case and repeated spaces.
+    /// </summary>
+    public MaterialPrice? FindMaterialPrice(string? name, string? grade)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        var nameKey = SharedListNames.Key(name);
+        var priced = Materials.Where(m => m != null && SharedListNames.Key(m.Name) == nameKey && IsPositive(m.PricePerPound)).ToList();
+        if (!string.IsNullOrWhiteSpace(grade)
+            && priced.FirstOrDefault(m => SharedListNames.Key(m.Grade) == SharedListNames.Key(grade)) is { } exact)
+            return exact;
+        return priced.FirstOrDefault(m => string.IsNullOrWhiteSpace(m.Grade));
+    }
+
+    /// <summary>Reads the file at <paramref name="path"/>; never throws.</summary>
+    public static ShopRates Load(string path, out ShopRatesStatus status)
+    {
+        if (!SettingsFile.TryReadText(path, out var json, out var missing))
+        {
+            status = missing ? ShopRatesStatus.Missing : ShopRatesStatus.Invalid;
+            return new ShopRates();
+        }
+        return Parse(json, out status);
+    }
+
+    /// <summary>
+    /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
+    /// negative or non-finite rate, price, labor rate or setup time is dropped (read as not set);
+    /// an efficiency or markup that is not above zero reads as 1; a salvage rate outside 0 to 1
+    /// reads as 0.5 and a minimum dimension below zero as 12.
+    /// </summary>
+    public static ShopRates Parse(string? json, out ShopRatesStatus status)
+    {
+        ShopRatesDto? dto;
+        try
+        {
+            dto = JsonSerializer.Deserialize<ShopRatesDto>(json ?? "", JsonOptions);
+        }
+        catch (Exception ex) when (SettingsFile.IsUnreadableFile(ex))
+        {
+            status = ShopRatesStatus.Invalid;
+            return new ShopRates();
+        }
+        if (dto is null)
+        {
+            status = ShopRatesStatus.Invalid;
+            return new ShopRates();
+        }
+
+        status = ShopRatesStatus.Ok;
+        var rates = new ShopRates { Unknown = dto.Unknown is { Count: > 0 } unknown ? unknown : null };
+        foreach (var (name, machine) in dto.Machines ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(name) || machine is null)
+                continue;
+            rates.Machines[name] = new MachineRate
+            {
+                HourlyRate = NonNegative(machine.HourlyRate),
+                Efficiency = machine.Efficiency is { } efficiency && IsPositive(efficiency) ? efficiency : 1.0,
+            };
+        }
+        foreach (var material in dto.Materials ?? new())
+        {
+            if (material is null || string.IsNullOrWhiteSpace(material.Name))
+                continue;
+            rates.Materials.Add(new MaterialPrice
+            {
+                Name = material.Name,
+                Grade = material.Grade ?? "",
+                PricePerPound = NonNegative(material.PricePerPound),
+            });
+        }
+        if (dto.MaterialMarkup is { } markup && IsPositive(markup))
+            rates.MaterialMarkup = markup;
+        rates.LaborRate = NonNegative(dto.LaborRate);
+        rates.SetupMinutes = NonNegative(dto.SetupMinutes);
+        if (dto.RemnantCredit is { } credit)
+        {
+            rates.RemnantCredit.Enabled = credit.Enabled == true;
+            if (credit.SalvageRate is { } salvage && double.IsFinite(salvage) && salvage is >= 0 and <= 1)
+                rates.RemnantCredit.SalvageRate = salvage;
+            if (credit.MinimumDimension is { } minimum && double.IsFinite(minimum) && minimum >= 0)
+                rates.RemnantCredit.MinimumDimension = minimum;
+        }
+        return rates;
+    }
+
+    /// <summary>Writes the file (creating the parent directory), as <see cref="NestDefaults.Save"/> does.</summary>
+    public void Save(string path, int maxRetries = 3) => SettingsFile.Write(path, ToJson(), maxRetries);
+
+    /// <summary>The rates as <see cref="Save"/> writes them, for the shared copy.</summary>
+    public string ToJson()
+    {
+        var dto = new ShopRatesDto
+        {
+            Version = CurrentVersion,
+            Machines = Machines
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.Key) && entry.Value != null)
+                .ToDictionary(entry => entry.Key, entry => new MachineRateDto
+                {
+                    HourlyRate = entry.Value.HourlyRate,
+                    Efficiency = entry.Value.Efficiency,
+                }),
+            Materials = Materials
+                .Where(m => m != null)
+                .Select(m => new MaterialPriceDto { Name = m.Name ?? "", Grade = m.Grade ?? "", PricePerPound = m.PricePerPound })
+                .ToList(),
+            MaterialMarkup = MaterialMarkup,
+            LaborRate = LaborRate,
+            SetupMinutes = SetupMinutes,
+            RemnantCredit = new RemnantCreditDto
+            {
+                Enabled = RemnantCredit?.Enabled ?? false,
+                SalvageRate = RemnantCredit?.SalvageRate ?? 0.5,
+                MinimumDimension = RemnantCredit?.MinimumDimension ?? 12,
+            },
+            Unknown = Unknown,
+        };
+        return JsonSerializer.Serialize(dto, JsonOptions);
+    }
+
+    private static bool IsPositive(double value) => double.IsFinite(value) && value > 0;
+
+    private static double NonNegative(double? value) =>
+        value is { } number && double.IsFinite(number) && number >= 0 ? number : 0;
+
+    /// <summary>
+    /// Wire format. Every field is nullable so a partial document reads field by field; unknown
+    /// fields (a newer version's) are kept.
+    /// </summary>
+    private sealed record ShopRatesDto
+    {
+        public int? Version { get; init; } = CurrentVersion;
+        public Dictionary<string, MachineRateDto?>? Machines { get; init; }
+        public List<MaterialPriceDto?>? Materials { get; init; }
+        public double? MaterialMarkup { get; init; }
+        public double? LaborRate { get; init; }
+        public double? SetupMinutes { get; init; }
+        public RemnantCreditDto? RemnantCredit { get; init; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; init; }
+    }
+
+    private sealed record MachineRateDto
+    {
+        public double? HourlyRate { get; init; }
+        public double? Efficiency { get; init; }
+    }
+
+    private sealed record MaterialPriceDto
+    {
+        public string? Name { get; init; }
+        public string? Grade { get; init; }
+        public double? PricePerPound { get; init; }
+    }
+
+    private sealed record RemnantCreditDto
+    {
+        public bool? Enabled { get; init; }
+        public double? SalvageRate { get; init; }
+        public double? MinimumDimension { get; init; }
+    }
+}

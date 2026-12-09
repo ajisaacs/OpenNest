@@ -37,6 +37,7 @@ public sealed class MachineSettingsSource
     private readonly string nestDefaultsPath;
     private readonly string legacyClampsPath;
     private readonly string legacySupportGridPath;
+    private readonly string shopRatesPath;
     private bool defaultsWarned;
     private bool clampMigrationAsked;
 
@@ -46,13 +47,15 @@ public sealed class MachineSettingsSource
     /// <param name="nestDefaultsPath">This PC's nest defaults; defaults to <see cref="NestDefaults.DefaultPath"/>.</param>
     /// <param name="legacyClampsPath">The pre-machine clamps.json; defaults to <see cref="ClampSettings.DefaultPath"/>.</param>
     /// <param name="legacySupportGridPath">The pre-machine support-grid.json; defaults to <see cref="SupportGridSettings.DefaultPath"/>.</param>
+    /// <param name="shopRatesPath">This PC's shop rates; defaults to <see cref="ShopRates.DefaultPath"/>.</param>
     public MachineSettingsSource(
         SharedSettingsSource shared,
         IMachineUserSettings user,
         string machinesDirectory = null,
         string nestDefaultsPath = null,
         string legacyClampsPath = null,
-        string legacySupportGridPath = null)
+        string legacySupportGridPath = null,
+        string shopRatesPath = null)
     {
         Shared = shared ?? throw new ArgumentNullException(nameof(shared));
         this.user = user ?? throw new ArgumentNullException(nameof(user));
@@ -60,6 +63,7 @@ public sealed class MachineSettingsSource
         this.nestDefaultsPath = nestDefaultsPath ?? NestDefaults.DefaultPath;
         this.legacyClampsPath = legacyClampsPath ?? ClampSettings.DefaultPath;
         this.legacySupportGridPath = legacySupportGridPath ?? SupportGridSettings.DefaultPath;
+        this.shopRatesPath = shopRatesPath ?? ShopRates.DefaultPath;
     }
 
     /// <summary>%APPDATA%\OpenNest\Machines.</summary>
@@ -70,6 +74,9 @@ public sealed class MachineSettingsSource
 
     /// <summary>This PC's nest defaults file.</summary>
     public string NestDefaultsPath => nestDefaultsPath;
+
+    /// <summary>This PC's shop rates file.</summary>
+    public string ShopRatesPath => shopRatesPath;
 
     /// <summary>
     /// The machine configurations edited in Tools > Machine Configuration: the server's when
@@ -468,10 +475,52 @@ public sealed class MachineSettingsSource
     /// </summary>
     public IReadOnlyList<SharedSettingUpload> PendingUploads(SharedSettingsStore current, IEnumerable<IPostProcessor> postProcessors) =>
         SharedSettingsSource.PendingUploads(current, LoadLocalMachines, postProcessors,
-            () => File.Exists(nestDefaultsPath) ? LoadLocalNestDefaults().ToJson() : null);
+            () => File.Exists(nestDefaultsPath) ? LoadLocalNestDefaults().ToJson() : null,
+            LocalShopRatesJson);
 
     private SharedSettingRecord SharedNestDefaults() =>
         Shared.Find(SharedSettingKinds.NestDefaults, SharedSettingKinds.DefaultKey);
+
+    /// <summary>
+    /// The shop rates cost estimates use: the server's once it holds them (in Database mode;
+    /// the last copy read while it cannot be reached), otherwise this PC's file. Read only: a
+    /// missing file is never created. <paramref name="status"/> says whether they were read,
+    /// missing (no rates set) or unreadable (no rates set).
+    /// </summary>
+    public ShopRates LoadShopRates(out ShopRatesStatus status) =>
+        SharedShopRates() is { } shared
+            ? ShopRates.Parse(shared.Json, out status)
+            : ShopRates.Load(shopRatesPath, out status);
+
+    /// <summary>This PC's own shop rates, shared or not, for uploading.</summary>
+    public ShopRates LoadLocalShopRates() => ShopRates.Load(shopRatesPath, out _);
+
+    /// <summary>
+    /// Saves the shop rates where they are read: the server once it holds them, otherwise this
+    /// PC's file. Throws <see cref="IOException"/> when the server cannot take them (offline,
+    /// a conflict); the shared copy is read-only while the server cannot be reached.
+    /// </summary>
+    public void SaveShopRates(ShopRates rates)
+    {
+        ArgumentNullException.ThrowIfNull(rates);
+        if (Shared.Current() is { } current
+            && current.Get(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey) != null)
+            current.Save(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey, rates.ToJson());
+        else
+            rates.Save(shopRatesPath);
+    }
+
+    // The file as it is: rates that cannot be read are not offered for upload.
+    private string LocalShopRatesJson()
+    {
+        if (!File.Exists(shopRatesPath))
+            return null;
+        var rates = ShopRates.Load(shopRatesPath, out var status);
+        return status == ShopRatesStatus.Ok ? rates.ToJson() : null;
+    }
+
+    private SharedSettingRecord SharedShopRates() =>
+        Shared.Find(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey);
 }
 
 /// <summary>

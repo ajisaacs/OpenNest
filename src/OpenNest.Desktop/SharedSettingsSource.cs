@@ -13,7 +13,7 @@ public sealed record SharedSettingUpload(string Kind, string Key, string Json, s
 
 /// <summary>
 /// The settings every workstation shares through the nest server in Database mode: machines,
-/// post settings, clamp settings and nest defaults (see docs/shared-settings.md). Each kind
+/// post settings, clamp settings, nest defaults and shop rates (see docs/shared-settings.md). Each kind
 /// is read from the server once it holds a copy and from this PC's own files until then.
 /// The server's copy is re-read when it is older than a few minutes, and always before
 /// posting or editing machines; while the server is unreachable the last copy read is used
@@ -131,7 +131,7 @@ public sealed class SharedSettingsSource
         var copy = current.ReadAt is { } readAt
             ? $"the copy read {readAt:g}"
             : "this PC's own settings (no copy of the shared ones has been read yet)";
-        return $"The nest server could not be reached, so machines, post settings, clamps and nest defaults come from {copy}. "
+        return $"The nest server could not be reached, so machines, post settings, clamps, nest defaults and shop rates come from {copy}. "
             + "They cannot be changed until the server is back.\n\n" + current.LastError?.Message;
     }
 
@@ -149,6 +149,19 @@ public sealed class SharedSettingsSource
     public (string Text, bool ReadOnly) NestDefaultsSource()
     {
         if (Find(SharedSettingKinds.NestDefaults, SharedSettingKinds.DefaultKey) == null)
+            return (Current() == null ? "Saved on this PC." : "Saved on this PC only: not shared on the server yet.", false);
+        return store?.IsOffline == true
+            ? ("Shared, read-only: the server cannot be reached.", true)
+            : ("Shared with every workstation on the nest server.", false);
+    }
+
+    /// <summary>
+    /// Where the shop rates are saved (the server once it holds them) and whether they can be
+    /// saved there now, for a rates dialog.
+    /// </summary>
+    public (string Text, bool ReadOnly) ShopRatesSource()
+    {
+        if (Find(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey) == null)
             return (Current() == null ? "Saved on this PC." : "Saved on this PC only: not shared on the server yet.", false);
         return store?.IsOffline == true
             ? ("Shared, read-only: the server cannot be reached.", true)
@@ -201,15 +214,17 @@ public sealed class SharedSettingsSource
     }
 
     /// <summary>
-    /// This PC's machines (with their clamps; only while the server holds none), post settings
-    /// and nest defaults (when <paramref name="localDefaultsJson"/> gives them) that
-    /// <paramref name="current"/> does not hold yet. Documents the server holds are never listed.
+    /// This PC's machines (with their clamps; only while the server holds none), post settings,
+    /// nest defaults (when <paramref name="localDefaultsJson"/> gives them) and shop rates (when
+    /// <paramref name="localShopRatesJson"/> gives them) that <paramref name="current"/> does not
+    /// hold yet. Documents the server holds are never listed.
     /// </summary>
     public static IReadOnlyList<SharedSettingUpload> PendingUploads(
         SharedSettingsStore current,
         Func<IEnumerable<MachineConfig>> localMachines,
         IEnumerable<IPostProcessor> postProcessors,
-        Func<string> localDefaultsJson)
+        Func<string> localDefaultsJson,
+        Func<string> localShopRatesJson = null)
     {
         var uploads = new List<SharedSettingUpload>();
         if (current.List(SharedSettingKinds.Machine).Count == 0)
@@ -226,6 +241,10 @@ public sealed class SharedSettingsSource
         if (current.Get(SharedSettingKinds.NestDefaults, SharedSettingKinds.DefaultKey) == null
             && localDefaultsJson() is { } defaults)
             uploads.Add(new(SharedSettingKinds.NestDefaults, SharedSettingKinds.DefaultKey, defaults, "Nest defaults"));
+        if (localShopRatesJson != null
+            && current.Get(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey) == null
+            && localShopRatesJson() is { } rates)
+            uploads.Add(new(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey, rates, "Shop rates"));
         return uploads;
     }
 

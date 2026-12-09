@@ -4,8 +4,8 @@ namespace OpenNest.Data;
 
 /// <summary>
 /// One settings document every workstation shares through the nest server
-/// (<c>/api/settings</c>): a machine configuration, a post's settings, the clamp rail or the
-/// nest defaults. <see cref="Json"/> is the document exactly as its owner serializes it;
+/// (<c>/api/settings</c>): a machine configuration, a post's settings, the clamp rail, the
+/// nest defaults or the shop rates. <see cref="Json"/> is the document exactly as its owner serializes it;
 /// <see cref="Revision"/> guards every change.
 /// </summary>
 public sealed class SharedSettingRecord
@@ -49,10 +49,13 @@ public static class SharedSettingKinds
     /// <summary>The <see cref="NestDefaults"/> new nests start from, under <see cref="DefaultKey"/>.</summary>
     public const string NestDefaults = "nest-defaults";
 
-    /// <summary>The key of the clamp settings and nest defaults documents.</summary>
+    /// <summary>The <see cref="Data.ShopRates"/> cost estimates use, under <see cref="DefaultKey"/>.</summary>
+    public const string ShopRates = "shop-rates";
+
+    /// <summary>The key of the clamp settings, nest defaults and shop rates documents.</summary>
     public const string DefaultKey = "default";
 
-    public static IReadOnlyList<string> All { get; } = [Machine, Post, Clamps, NestDefaults];
+    public static IReadOnlyList<string> All { get; } = [Machine, Post, Clamps, NestDefaults, ShopRates];
 
     public static bool IsKnown(string? kind) => kind is not null && All.Contains(kind);
 }
@@ -80,7 +83,7 @@ public static class SharedSettingRules
             return null;
         if (kind == SharedSettingKinds.Machine)
             return Guid.TryParse(key, out var id) && id != Guid.Empty ? id.ToString("D") : null;
-        if (kind is SharedSettingKinds.Clamps or SharedSettingKinds.NestDefaults)
+        if (kind is SharedSettingKinds.Clamps or SharedSettingKinds.NestDefaults or SharedSettingKinds.ShopRates)
             return key == SharedSettingKinds.DefaultKey ? key : null;
         return key.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '+') ? key : null;
     }
@@ -118,6 +121,12 @@ public static class SharedSettingRules
             catch (JsonException) { return "The machine configuration is not valid."; }
             if (machine is null || machine.Id.ToString("D") != normalized)
                 return "The machine configuration's id does not match its key.";
+        }
+        if (kind == SharedSettingKinds.ShopRates)
+        {
+            Data.ShopRates.Parse(write.Json, out var status);
+            if (status != ShopRatesStatus.Ok)
+                return "The shop rates are not valid.";
         }
         return null;
     }
