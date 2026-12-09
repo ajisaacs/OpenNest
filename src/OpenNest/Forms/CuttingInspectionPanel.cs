@@ -1359,6 +1359,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         {
             MachineLeads = MachineSettings.HasMachineThickness(editor.Nest),
             Source = MachineSettings.DescribeCuttingSource(editor.Nest),
+            LengthUnits = editor.Nest.Units,
         };
         dialog.LoadParameters(parameters);
         if ((ShowCuttingSettings?.Invoke(dialog) ?? dialog.ShowDialog(this)) != DialogResult.OK || closed || closeRequested)

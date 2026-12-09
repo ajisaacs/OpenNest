@@ -123,6 +123,78 @@ public class CuttingPanelTests
     }
 
     [Fact]
+    public void BendLabelHeight_RoundTrips_AndIsEditableOnlyWithBendGroups()
+    {
+        StaTestThread.Run(() =>
+        {
+            using var panel = new CuttingPanel();
+            panel.LoadFromParameters(new CuttingParameters());
+            Assert.Equal(0, panel.BuildParameters().BendLabelHeight);
+            Assert.False(panel.BendLabelHeightBox.Enabled);
+
+            panel.LoadFromParameters(new CuttingParameters
+            { LabelMode = PartLabelMode.PartNumberAndBendGroups, BendLabelHeight = 0.375 });
+            Assert.True(panel.BendLabelHeightBox.Enabled);
+            Assert.Equal(0.375, panel.BuildParameters().BendLabelHeight);
+
+            panel.BendLabelHeightBox.Value = 0.25m;
+            Assert.Equal(0.25, panel.BuildParameters().BendLabelHeight);
+        }, TimeSpan.FromSeconds(30), "The cutting panel did not round-trip the bend letter size.");
+    }
+
+    [Fact]
+    public void BendLabelHeight_BelowTheMinimum_IsRaisedToIt_ButZeroStaysAutomatic()
+    {
+        StaTestThread.Run(() =>
+        {
+            using var panel = new CuttingPanel();
+            panel.LoadFromParameters(new CuttingParameters { LabelMode = PartLabelMode.PartNumberAndBendGroups });
+
+            // A small size typed from above the minimum goes up to it.
+            panel.BendLabelHeightBox.Value = 0.5m;
+            panel.BendLabelHeightBox.Value = 0.125m;
+            Assert.Equal(0.25m, panel.BendLabelHeightBox.Value);
+            Assert.Equal(0.25, panel.BuildParameters().BendLabelHeight);
+
+            // A step down from the minimum reaches 0, automatic, so the arrows can get there.
+            panel.BendLabelHeightBox.DownButton();
+            Assert.Equal(0m, panel.BendLabelHeightBox.Value);
+            Assert.Equal(0, panel.BuildParameters().BendLabelHeight);
+
+            // And a step up from 0 goes to the minimum.
+            panel.BendLabelHeightBox.UpButton();
+            Assert.Equal(0.25m, panel.BendLabelHeightBox.Value);
+
+            // In millimeters the minimum is 6 mm.
+            panel.LengthUnits = Units.Millimeters;
+            panel.BendLabelHeightBox.Value = 8;
+            panel.BendLabelHeightBox.Value = 0.5m;
+            Assert.Equal(6, panel.BuildParameters().BendLabelHeight);
+            panel.BendLabelHeightBox.Value = 8;
+            Assert.Equal(8, panel.BuildParameters().BendLabelHeight);
+        }, TimeSpan.FromSeconds(30), "The cutting panel did not hold the bend letter size's minimum.");
+    }
+
+    [Fact]
+    public void BendLabelHeight_LoadedJustUnderTheMinimum_ShowsRaisedButSavesUnchanged()
+    {
+        StaTestThread.Run(() =>
+        {
+            // 6 mm from a millimeter machine, scaled into an inch nest: just under a quarter inch.
+            var scaled = 6 / 25.4;
+            using var panel = new CuttingPanel();
+            panel.LoadFromParameters(new CuttingParameters
+            { LabelMode = PartLabelMode.PartNumberAndBendGroups, BendLabelHeight = scaled });
+
+            Assert.Equal(0.25m, panel.BendLabelHeightBox.Value);
+            Assert.Equal(scaled, panel.BuildParameters().BendLabelHeight);
+
+            panel.BendLabelHeightBox.Value = 0.5m;
+            Assert.Equal(0.5, panel.BuildParameters().BendLabelHeight);
+        }, TimeSpan.FromSeconds(30), "The cutting panel rewrote an unedited bend letter size.");
+    }
+
+    [Fact]
     public void LabelMode_ThatNamesNoChoice_ShowsAsOff()
     {
         StaTestThread.Run(() =>

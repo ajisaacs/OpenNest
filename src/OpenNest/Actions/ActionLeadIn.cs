@@ -105,6 +105,7 @@ namespace OpenNest.Actions
             cuttingPanel.ParametersChanged += OnToolParametersChanged;
 
             cuttingPanel.MachineLeads = MachineSettings.HasMachineThickness(form.Nest);
+            cuttingPanel.LengthUnits = form.Nest.Units;
             cuttingPanel.Source = MachineSettings.DescribeCuttingSource(form.Nest);
             cuttingPanel.LoadFromParameters(MachineSettings.CuttingParametersFor(plateView.Plate, form.Nest));
             loadedParameters = CuttingParametersSerializer.Serialize(cuttingPanel.BuildParameters());

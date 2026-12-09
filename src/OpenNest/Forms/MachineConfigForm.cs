@@ -979,6 +979,7 @@ namespace OpenNest.Forms
             {
                 Dock = DockStyle.Fill,
                 Enabled = useBox.Checked,
+                LengthUnits = _currentMachine?.Units == UnitSystem.Millimeters ? Units.Millimeters : Units.Inches,
             };
             panel.LoadFromParameters(MachineCuttingDefaults.CuttingOf(thickness.Cutting));
             panel.ParametersChanged += (s, e) =>

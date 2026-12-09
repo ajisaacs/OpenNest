@@ -38,6 +38,7 @@ namespace OpenNest.Controls
         private readonly NumericUpDown nudTabSizeMax;
         private readonly CheckBox chkSliceSlugs;
         private readonly ComboBox cboLabelMode;
+        private readonly NumericUpDown nudBendLabelHeight;
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
         private readonly NumericUpDown nudHeatStartLimit;
@@ -48,6 +49,12 @@ namespace OpenNest.Controls
             TemperatureRise.Parse(Properties.Settings.Default.TemperatureUnit);
 
         private CuttingParameters loaded;
+
+        // The units of the lengths shown, which set the bend letter size's minimum.
+        private Units lengthUnits = Units.Inches;
+
+        // The bend letter size last shown, to tell a step down from a step up.
+        private decimal shownBendLabelHeight;
 
         private readonly Label sourceLabel;
         private bool machineLeads;
@@ -305,8 +312,39 @@ namespace OpenNest.Controls
                 + "alone or with each bend's group letter beside its bend line "
                 + "(A across the grain, B with it, then C and on). "
                 + "Parts with no label box get no part number.");
+
+            // 0 keeps the standard sizes: a half inch (12 mm) circle first.
+            nudBendLabelHeight = CreateNumeric(0, 0.0625);
+            nudBendLabelHeight.Enabled = false;
+            // The hint sits beside the box: the label list above widens the grid's hint column.
+            AddRow(marksGrid, "Bend letter size:", CreateInline(nudBendLabelHeight, CreateHint("0 = auto")), 0);
+            toolTip.SetToolTip(nudBendLabelHeight,
+                "The largest circle, across, a bend group letter is etched in, at least 1/4 inch (6 mm). "
+                + "Where it does not fit, the standard smaller sizes are tried (3/8 and 1/4 inch, or 9 and 6 mm). "
+                + "0 tries 1/2 inch (12 mm) first.");
             column.Controls.Add(marksGrid);
-            cboLabelMode.SelectedIndexChanged += (s, e) => OnParametersChanged();
+            cboLabelMode.SelectedIndexChanged += (s, e) =>
+            {
+                nudBendLabelHeight.Enabled = cboLabelMode.SelectedIndex == (int)PartLabelMode.PartNumberAndBendGroups;
+                OnParametersChanged();
+            };
+            nudBendLabelHeight.ValueChanged += (s, e) =>
+            {
+                // 0 is automatic; any other size is at least the smallest standard one. A value
+                // below it goes up to it, or, when stepped down from the minimum itself, on to 0,
+                // so the arrows reach automatic. Changing the value fires this again, with nothing
+                // left to change.
+                var value = nudBendLabelHeight.Value;
+                var previous = shownBendLabelHeight;
+                shownBendLabelHeight = value;
+                var minimum = BendLabelMinimum;
+                if (value > 0 && value < minimum)
+                {
+                    nudBendLabelHeight.Value = previous == minimum ? 0 : minimum;
+                    return;
+                }
+                OnParametersChanged();
+            };
 
             // Pierce
             AddSection("Pierce");
@@ -385,6 +423,27 @@ namespace OpenNest.Controls
             }
         }
 
+        /// <summary>
+        /// The units the lengths are in (the nest's, or the machine's in Machine Configuration),
+        /// which set the bend letter size's minimum: a quarter inch, or 6 mm. Inches by default.
+        /// </summary>
+        public Units LengthUnits
+        {
+            get => lengthUnits;
+            set
+            {
+                lengthUnits = value;
+                // A size already shown below the new minimum is raised to it.
+                if (nudBendLabelHeight.Value > 0 && nudBendLabelHeight.Value < BendLabelMinimum)
+                {
+                    shownBendLabelHeight = BendLabelMinimum;
+                    nudBendLabelHeight.Value = BendLabelMinimum;
+                }
+            }
+        }
+
+        private decimal BendLabelMinimum => (decimal)Labels.BendLabels.MinimumHeight(lengthUnits);
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
@@ -416,6 +475,7 @@ namespace OpenNest.Controls
             parameters.TabSizeMaxWidth = (double)nudTabSizeMax.Value;
             parameters.SliceTippingSlugs = chkSliceSlugs.Checked;
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
+            parameters.BendLabelHeight = BendLabelHeight(parameters.BendLabelHeight);
             parameters.HeatStartLimit = HeatStartLimitCelsius(parameters.HeatStartLimit);
             return parameters;
         }
@@ -444,6 +504,9 @@ namespace OpenNest.Controls
             chkSliceSlugs.Checked = p.SliceTippingSlugs;
             // A mode the list does not offer (set in code; files load it as Off) shows as Off.
             cboLabelMode.SelectedIndex = System.Enum.IsDefined(p.LabelMode) ? (int)p.LabelMode : (int)PartLabelMode.Off;
+            nudBendLabelHeight.Value = ShownBendLabelHeight(p.BendLabelHeight);
+            shownBendLabelHeight = nudBendLabelHeight.Value;
+            nudBendLabelHeight.Enabled = cboLabelMode.SelectedIndex == (int)PartLabelMode.PartNumberAndBendGroups;
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
             nudHeatStartLimit.Value = ShownHeatStartLimit(p.HeatStartLimit);
@@ -463,6 +526,23 @@ namespace OpenNest.Controls
         }
 
         internal NumericUpDown HeatStartLimitBox => nudHeatStartLimit;
+
+        internal NumericUpDown BendLabelHeightBox => nudBendLabelHeight;
+
+        // The size as the box shows it: raised to the minimum, as placement raises it.
+        private decimal ShownBendLabelHeight(double size)
+        {
+            var shown = Clamp(nudBendLabelHeight, size);
+            return shown > 0 && shown < BendLabelMinimum ? BendLabelMinimum : shown;
+        }
+
+        // A box still showing the loaded size keeps it exactly: a size scaled from the machine's
+        // units can fall just under the minimum, and raising it would rewrite the machine's value
+        // when nothing was edited. Placement raises it all the same.
+        private double BendLabelHeight(double loadedSize) =>
+            loaded != null && nudBendLabelHeight.Value == ShownBendLabelHeight(loadedSize)
+                ? loadedSize
+                : (double)nudBendLabelHeight.Value;
 
         // The limit in the box's unit, rounded as the box shows it.
         private decimal ShownHeatStartLimit(double celsius) =>

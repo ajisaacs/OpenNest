@@ -175,12 +175,13 @@ the sheet, so it's worked out when the cutting is planned.
 
 - The letter sits just off the bend line, clear of the band the bend forms, of edges,
   holes, other marks and the label box. It's the largest of the label sizes that fits; a
-  bend with no room for one gets none.
+  bend with no room for one gets none. To etch larger or smaller letters, set **Bend
+  letter size** in the [cutting settings](cutting-planner.md#part-labels).
 - Parallel bends within 12 in (300 mm) of each other share one letter.
 - Bend letters don't need a label box. A drawing without one still gets its bend
   letters, just no number.
 - The CAD Converter previews the letters beside the bend lines, as they'd be for the
-  part cut unturned on a sheet whose grain runs along X.
+  part cut unturned on a sheet whose grain runs along X, at the standard sizes.
 
 ## Files with several parts {#separate}
 

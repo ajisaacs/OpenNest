@@ -158,6 +158,11 @@ cuts:
 - **Part number and bend groups**: the number, and each bend's
   [group letter](cad-converter.md#bend-groups) in a circle beside its bend line.
 
+With bend groups chosen, **Bend letter size** sets how big the circle around each letter
+is, at least 1/4 in (6 mm): a smaller number is raised to that. Where the size doesn't fit
+beside a bend, the smaller standard sizes (3/8 and 1/4 in, or 9 and 6 mm) are tried. Leave
+it at 0 to start at the standard 1/2 in (12 mm).
+
 The etching counts in the cut time and is kept for each thickness. Parts already planned
 get labels only when they're planned again. Nothing is etched on parts whose cutting is
 locked or left out of the plan, or on parts joined on a common line. If you change the

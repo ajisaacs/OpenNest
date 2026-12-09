@@ -89,6 +89,13 @@ namespace OpenNest.Forms
             set => cuttingPanel.MachineLeads = value;
         }
 
+        /// <summary>The nest's units (see <see cref="CuttingPanel.LengthUnits"/>).</summary>
+        public Units LengthUnits
+        {
+            get => cuttingPanel.LengthUnits;
+            set => cuttingPanel.LengthUnits = value;
+        }
+
         public void LoadParameters(CuttingParameters parameters)
         {
             cuttingPanel.LoadFromParameters(parameters);
