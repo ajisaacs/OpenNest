@@ -19,7 +19,8 @@ public sealed record CostEstimateTotal(string Label, string Value);
 /// </summary>
 public sealed record CostEstimateDrawingRow(
     string Drawing, string Quantity, string TimePerPiece, string Unload, string Material, string Machine, string Setup,
-    string Handling, string Total, string PerPiece, string TimeNote = "", string UnloadNote = "", string HandlingNote = "");
+    string Handling, string Idle, string Total, string PerPiece, string TimeNote = "", string UnloadNote = "",
+    string HandlingNote = "");
 
 /// <summary>One row of the Cost Estimate dialog's plates grid, as shown; <see cref="PlanNote"/> explains the plan.</summary>
 public sealed record CostEstimatePlateRow(
@@ -58,8 +59,8 @@ public sealed class CostEstimateReport
     public NestEstimate Estimate { get; }
 
     /// <summary>
-    /// Machine time, handling time, sheets, sheets cost, remnant credit (only while the shop's
-    /// remnant credit is on), material, machine, setup, handling and total.
+    /// Machine time, handling time, idle time, sheets, sheets cost, remnant credit (only while the
+    /// shop's remnant credit is on), material, machine, setup, handling, idle and total.
     /// </summary>
     public IReadOnlyList<CostEstimateTotal> Totals { get; }
 
@@ -128,6 +129,7 @@ public sealed class CostEstimateReport
         {
             new("Machine time", CutTimeReport.FormatTime(estimate.Total)),
             new("Handling time", CutTimeReport.FormatTime(estimate.HandlingTime)),
+            new("Idle time", estimate.IdleTime is { } idle ? CutTimeReport.FormatTime(idle) : MoneyText.Unknown),
             new("Sheets", estimate.Sheets.ToString(provider)),
             new("Sheets cost", Money(estimate.SheetsCost)),
         };
@@ -137,6 +139,7 @@ public sealed class CostEstimateReport
         totals.Add(new("Machine", Money(estimate.MachineCost)));
         totals.Add(new("Setup", Money(estimate.SetupCost)));
         totals.Add(new("Handling", Money(estimate.HandlingCost)));
+        totals.Add(new("Idle", Money(estimate.IdleCost)));
         totals.Add(new("Total", Money(estimate.TotalCost)));
         return totals;
     }
@@ -155,6 +158,7 @@ public sealed class CostEstimateReport
             Money(drawing.MachineCost),
             Money(drawing.SetupCost),
             Money(drawing.HandlingCost),
+            Money(drawing.IdleCost),
             Money(drawing.TotalCost),
             Money(drawing.TotalCostPerPiece),
             TimeNote(drawing),
@@ -268,7 +272,7 @@ public sealed class CostEstimateReport
         Line(DrawingHeaders);
         foreach (var row in Drawings)
             Line(row.Drawing, row.Quantity, row.TimePerPiece, row.Unload, row.Material, row.Machine, row.Setup, row.Handling,
-                row.Total, row.PerPiece);
+                row.Idle, row.Total, row.PerPiece);
         text.AppendLine();
         Line(PlateHeaders);
         foreach (var row in Plates)
@@ -289,7 +293,10 @@ public sealed class CostEstimateReport
 
     /// <summary>The drawings grid's column headers.</summary>
     public static string[] DrawingHeaders { get; } =
-        { "Drawing", "Quantity", "Time per piece", "Unload", "Material", "Machine", "Setup", "Handling", "Total", "Per piece" };
+        {
+            "Drawing", "Quantity", "Time per piece", "Unload", "Material", "Machine", "Setup", "Handling", "Idle", "Total",
+            "Per piece",
+        };
 
     /// <summary>The plates grid's column headers.</summary>
     public static string[] PlateHeaders { get; } =

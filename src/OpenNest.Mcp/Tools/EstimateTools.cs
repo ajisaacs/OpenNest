@@ -54,7 +54,9 @@ namespace OpenNest.Mcp.Tools
                 + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
                 + "handling = sheet loading (minutes per sheet, every copy, spread by area) plus part unloading (minutes per part "
                 + "by its unload class: onePerson, twoPeople or crane, from the drawing's own choice or the shop rates' weight "
-                + "and long-side/thickness limits) at the labor rate. A missing rate or sheet cost "
+                + "and long-side/thickness limits) at the labor rate; idle = the machine's wait at pallet changes when "
+                + "unloading the previous sheet and loading the next take longer than the sheet cutting (idleMinutes), at "
+                + "the hourly rate, charged to the sheets and parts whose handling caused it. A missing rate or sheet cost "
                 + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "
                 + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
                 + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "
@@ -246,6 +248,7 @@ namespace OpenNest.Mcp.Tools
                         loadMinutes = Round(estimate.LoadMinutes),
                         unloadMinutes = Round(estimate.UnloadMinutes),
                     },
+                    idleMinutes = estimate.IdleMinutes is { } idleMinutes ? Round(idleMinutes) : (double?)null,
                     cost = new
                     {
                         sheets = Money(estimate.SheetsCost),
@@ -256,6 +259,7 @@ namespace OpenNest.Mcp.Tools
                         load = Money(estimate.LoadCost),
                         unload = Money(estimate.UnloadCost),
                         handling = Money(estimate.HandlingCost),
+                        idle = Money(estimate.IdleCost),
                         total = Money(estimate.TotalCost),
                     },
                 },
@@ -295,6 +299,7 @@ namespace OpenNest.Mcp.Tools
                         load = Money(d.LoadCost),
                         unload = Money(d.UnloadCost),
                         handling = Money(d.HandlingCost),
+                        idle = Money(d.IdleCost),
                         total = Money(d.TotalCost),
                         perPiece = new
                         {
@@ -302,6 +307,7 @@ namespace OpenNest.Mcp.Tools
                             machine = Money(d.MachineCostPerPiece),
                             setup = Money(d.SetupCostPerPiece),
                             handling = Money(d.HandlingCostPerPiece),
+                            idle = Money(d.IdleCostPerPiece),
                             total = Money(d.TotalCostPerPiece),
                         },
                     },
@@ -394,6 +400,8 @@ namespace OpenNest.Mcp.Tools
             load = Money(cost.LoadCost),
             unload = Money(cost.UnloadCost),
             handling = Money(cost.HandlingCost),
+            idleMinutes = cost.IdleMinutes is { } idleMinutes ? Round(idleMinutes) : (double?)null,
+            idle = Money(cost.IdleCost),
             total = Money(cost.TotalCost),
         };
 

@@ -207,6 +207,42 @@ public class PlateCostBreakdownTests
     }
 
     [Fact]
+    public void Idle_SpreadsTheLoadWaitByAreaAndTheUnloadWaitByUnloadMinutes()
+    {
+        var plate = Plate(quantity: 3);
+        var large = plate.Parts[0];
+        var cost = PlateCostBreakdown.From(PlateMaterialShare.From(plate),
+            PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate),
+            new SheetCost(200, SheetCostBasis.PlateCost), Handling, chargeFullSheet: false, remnantArea: 0,
+            unloadOf: part => ReferenceEquals(part, large) ? UnloadHandling.Crane : UnloadHandling.OnePerson)
+            .WithIdle(loadIdleMinutes: 2, unloadIdleMinutes: 13, Handling);
+
+        Assert.Equal(15, cost.IdleMinutes!.Value, 9);
+        Assert.Equal(15 / 60.0 * 60, cost.IdleCost!.Value, 9);
+        // Load wait by area (0.9); unload wait by unload minutes (crane 6 of 6.5 per copy).
+        Assert.Equal(2 / 60.0 * 60 * 0.9 + 13 / 60.0 * 60 * 6 / 6.5, cost.Parts[0].Idle!.Value, 9);
+        Assert.Equal(cost.IdleCost.Value, cost.Parts.Sum(p => p.Idle!.Value), 9);
+        Assert.Equal(cost.TotalCost!.Value, cost.Parts.Sum(p => p.Total!.Value), 9);
+        Assert.Equal(cost.MaterialCost!.Value + cost.MachineCost!.Value + cost.SetupCost!.Value + cost.HandlingCost!.Value
+            + cost.IdleCost.Value, cost.TotalCost.Value, 9);
+    }
+
+    [Fact]
+    public void Idle_UnknownOrWithoutAnHourlyRate_IsNullMoney()
+    {
+        var unknown = Cost(Plate(quantity: 1), Handling).WithIdle(null, 0, Handling);
+        var noRate = Cost(Plate(quantity: 1), Handling with { HourlyRate = null })
+            .WithIdle(1, 0, Handling with { HourlyRate = null });
+        var none = Cost(Plate(quantity: 1), Handling).WithIdle(0, 0, Handling);
+
+        Assert.Null(unknown.IdleMinutes);
+        Assert.Null(unknown.TotalCost);
+        Assert.Null(noRate.IdleCost);
+        Assert.Equal(0, none.IdleCost);
+        Assert.NotNull(none.TotalCost);
+    }
+
+    [Fact]
     public void Handling_WithoutALaborRate_IsUnknownOnlyWhenThereAreMinutes()
     {
         var noLabor = Cost(Plate(quantity: 1), Handling with { LaborRate = null });

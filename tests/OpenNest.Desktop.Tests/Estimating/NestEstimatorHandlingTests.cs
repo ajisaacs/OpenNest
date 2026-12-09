@@ -54,8 +54,48 @@ public class NestEstimatorHandlingTests
         Assert.Equal(estimate.HandlingCost!.Value, bracket.HandlingCost!.Value, 9);
         Assert.Equal(estimate.TotalCost!.Value, bracket.TotalCost!.Value, 9);
         Assert.Equal(estimate.MaterialCost!.Value + estimate.MachineCost!.Value + estimate.SetupCost!.Value
-            + estimate.HandlingCost.Value, estimate.TotalCost.Value, 9);
+            + estimate.HandlingCost.Value + estimate.IdleCost!.Value, estimate.TotalCost.Value, 9);
         Assert.Equal(bracket.HandlingCost.Value / 4, bracket.HandlingCostPerPiece!.Value, 9);
+    }
+
+    [Fact]
+    public void TheMachineWaitsWhenLoadingTheNextSheetOutlastsTheCut()
+    {
+        var estimate = Estimate(Rates());
+
+        // Two sheets: the second loads (4 min) while the first cuts, so the machine waits the rest
+        // at the hourly rate. The first sheet loads before the program and the last unloads after it.
+        var cut = estimate.Plates.Single().Time.Total.TotalMinutes;
+        Assert.InRange(cut, 0.01, 3.99);
+        Assert.Equal(4 - cut, estimate.IdleMinutes!.Value, 9);
+        Assert.Equal(TimeSpan.FromMinutes(4 - cut), estimate.IdleTime);
+        Assert.Equal((4 - cut) / 60 * 100, estimate.IdleCost!.Value, 9);
+        var bracket = estimate.Drawings.Single();
+        Assert.Equal(estimate.IdleCost.Value, bracket.IdleCost!.Value, 9);
+        Assert.Equal(estimate.TotalCost!.Value, bracket.TotalCost!.Value, 9);
+    }
+
+    [Fact]
+    public void NoHandlingMinutesMeansNoWait()
+    {
+        var rates = Rates();
+        rates.Handling = new HandlingSettings();
+        var estimate = Estimate(rates);
+
+        Assert.Equal(0, estimate.IdleMinutes);
+        Assert.Equal(0, estimate.IdleCost);
+    }
+
+    [Fact]
+    public void AWaitWithoutAnHourlyRateIsUnknownMoney()
+    {
+        var rates = Rates();
+        rates.Machines.Clear();
+        var estimate = Estimate(rates);
+
+        Assert.True(estimate.IdleMinutes > 0);
+        Assert.Null(estimate.IdleCost);
+        Assert.Null(estimate.Drawings.Single().IdleCost);
     }
 
     [Fact]

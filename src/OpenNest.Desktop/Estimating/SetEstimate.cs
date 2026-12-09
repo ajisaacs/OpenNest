@@ -214,7 +214,13 @@ public sealed class SetEstimate
     /// <summary>Every group's operator handling time; null when any group was not nested.</summary>
     public TimeSpan? HandlingTime => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => g.Estimate == null ? null : total + g.Estimate.HandlingTime);
 
-    /// <summary>Material, machine, setup and handling money; null when any group's is unknown or a group was not nested (refused, failed or no layout kept).</summary>
+    /// <summary>The machine's wait at pallet changes for handling, at the hourly rate.</summary>
+    public double? IdleCost => SumMoney(e => e.IdleCost);
+
+    /// <summary>Every group's machine wait for handling; null when any group was not nested or its wait is unknown.</summary>
+    public TimeSpan? IdleTime => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => total + g.Estimate?.IdleTime);
+
+    /// <summary>Material, machine, setup, handling and idle money; null when any group's is unknown or a group was not nested (refused, failed or no layout kept).</summary>
     public double? TotalCost => SumMoney(e => e.TotalCost);
 
     // Null when any group's value is, or a group was not nested: a partial sum would read as a complete price.

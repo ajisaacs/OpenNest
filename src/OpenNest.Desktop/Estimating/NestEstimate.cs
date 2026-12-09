@@ -132,8 +132,15 @@ public sealed record DrawingEstimate(
     /// <summary>Sheet loading and part unloading money.</summary>
     public double? HandlingCost => LoadCost + UnloadCost;
 
-    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost;
+    /// <summary>
+    /// Its share of the machine's wait for sheets to be loaded and parts unloaded (see
+    /// <see cref="PalletIdle"/>) at the hourly rate; null when that wait or the rate is unknown.
+    /// </summary>
+    public double? IdleCost { get; init; }
 
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost + IdleCost;
+
+    public double? IdleCostPerPiece => PerPiece(IdleCost);
     public double? MaterialCostPerPiece => PerPiece(MaterialCost);
     public double? MachineCostPerPiece => PerPiece(MachineCost);
     public double? SetupCostPerPiece => PerPiece(SetupCost);
@@ -260,8 +267,20 @@ public sealed class NestEstimate
     /// <summary>Sheet loading and part unloading money.</summary>
     public double? HandlingCost => LoadCost + UnloadCost;
 
-    /// <summary>Material, machine, setup and handling money; null when any of them is.</summary>
-    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost;
+    /// <summary>
+    /// Minutes the machine waits at pallet changes for sheets to be loaded and parts unloaded
+    /// (<see cref="PalletIdle"/>); null when a cut time it depends on is unknown.
+    /// </summary>
+    public double? IdleMinutes => Plates.Aggregate((double?)0, (total, plate) => total + (plate.Cost?.IdleMinutes ?? 0));
+
+    /// <summary><see cref="IdleMinutes"/> as a time; null when unknown.</summary>
+    public TimeSpan? IdleTime => IdleMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
+
+    /// <summary>The machine's wait at the hourly rate; null when the wait is unknown or there is a wait and no rate.</summary>
+    public double? IdleCost => SumMoney(p => p.Cost?.IdleCost);
+
+    /// <summary>Material, machine, setup, handling and idle money; null when any of them is.</summary>
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost + IdleCost;
 
     // Null when any plate's value is: a partial sum would read as a complete price.
     private double? SumMoney(Func<PlateEstimate, double?> money) =>

@@ -146,7 +146,13 @@ public sealed record PartCost(int PartIndex, Part Part, double Share, double? Ma
     /// <summary>Sheet loading and part unloading: <see cref="Load"/> plus <see cref="Unload"/>.</summary>
     public double? Handling => Load + Unload;
 
-    public double? Total => Material + Machine + Setup + Handling;
+    /// <summary>
+    /// Its share of the machine's wait while its plate's sheets load (by area) and while it is
+    /// unloaded (by its unload minutes), at the hourly rate. See <see cref="PalletIdle"/>.
+    /// </summary>
+    public double? Idle { get; init; } = 0;
+
+    public double? Total => Material + Machine + Setup + Handling + Idle;
 }
 
 /// <summary>
@@ -208,7 +214,20 @@ public sealed class PlateCostBreakdown
     /// <summary>Sheet loading and part unloading money.</summary>
     public double? HandlingCost => LoadCost + UnloadCost;
 
-    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost;
+    /// <summary>
+    /// Minutes over every copy the machine waits for this plate's sheets to be loaded and its parts
+    /// unloaded (<see cref="PalletIdle"/>); zero until <see cref="WithIdle"/>, null when a cut time
+    /// it depends on is unknown.
+    /// </summary>
+    public double? IdleMinutes { get; private init; } = 0;
+
+    /// <summary>
+    /// <see cref="IdleMinutes"/> at the hourly rate: zero without idle, null when the idle is unknown
+    /// or there is idle and no hourly rate.
+    /// </summary>
+    public double? IdleCost { get; private init; } = 0;
+
+    public double? TotalCost => MaterialCost + MachineCost + SetupCost + HandlingCost + IdleCost;
 
     /// <summary>The plate's non-cut-off parts in plate order; their values sum to the plate's when it has any.</summary>
     public IReadOnlyList<PartCost> Parts { get; private init; }
@@ -286,6 +305,58 @@ public sealed class PlateCostBreakdown
             UnloadMinutes = parts.Sum(part => rates.UnloadMinutesFor(part.UnloadHandling) * quantity),
             LoadCost = load,
             UnloadCost = parts.Aggregate((double?)0, (total, part) => total + part.Unload),
+            Parts = parts,
+        };
+    }
+
+    /// <summary>
+    /// This breakdown with the machine idle its handling causes over every copy:
+    /// <paramref name="loadIdleMinutes"/> waiting for its sheets to be loaded, spread over the parts
+    /// by area as loading is, and <paramref name="unloadIdleMinutes"/> waiting for its parts to be
+    /// unloaded, spread by each part's unload minutes; both at <paramref name="rates"/>' hourly rate.
+    /// A null minute count is unknown idle, so the idle money and the totals are null.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A minute count is negative or not finite.</exception>
+    public PlateCostBreakdown WithIdle(double? loadIdleMinutes, double? unloadIdleMinutes, CostRates rates)
+    {
+        ArgumentNullException.ThrowIfNull(rates);
+        if (loadIdleMinutes is { } loadValue && !(double.IsFinite(loadValue) && loadValue >= 0))
+            throw new ArgumentOutOfRangeException(nameof(loadIdleMinutes), loadValue, "Idle minutes must be zero or more.");
+        if (unloadIdleMinutes is { } unloadValue && !(double.IsFinite(unloadValue) && unloadValue >= 0))
+            throw new ArgumentOutOfRangeException(nameof(unloadIdleMinutes), unloadValue, "Idle minutes must be zero or more.");
+
+        double? Money(double? minutes) => minutes is { } value
+            ? value > 0 ? rates.HourlyRate * value / 60 : 0
+            : null;
+        var loadIdle = Money(loadIdleMinutes);
+        var unloadIdle = Money(unloadIdleMinutes);
+        var unloadPerCopy = Parts.Sum(part => rates.UnloadMinutesFor(part.UnloadHandling));
+        var parts = Parts.Select(part => part with
+        {
+            Idle = loadIdle * part.Share
+                    + (unloadPerCopy > 0
+                        ? unloadIdle * rates.UnloadMinutesFor(part.UnloadHandling) / unloadPerCopy
+                        : unloadIdle * part.Share),
+        })
+            .ToList();
+
+        return new PlateCostBreakdown
+        {
+            Sheet = Sheet,
+            ChargeFullSheet = ChargeFullSheet,
+            RemnantArea = RemnantArea,
+            RemnantCredit = RemnantCredit,
+            NetSheetCost = NetSheetCost,
+            Quantity = Quantity,
+            MaterialCost = MaterialCost,
+            MachineCost = MachineCost,
+            SetupCost = SetupCost,
+            LoadMinutes = LoadMinutes,
+            UnloadMinutes = UnloadMinutes,
+            LoadCost = LoadCost,
+            UnloadCost = UnloadCost,
+            IdleMinutes = loadIdleMinutes + unloadIdleMinutes,
+            IdleCost = loadIdle + unloadIdle,
             Parts = parts,
         };
     }

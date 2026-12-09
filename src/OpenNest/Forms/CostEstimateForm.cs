@@ -181,11 +181,12 @@ namespace OpenNest.Forms
             foreach (var row in report.Drawings)
             {
                 var index = drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Unload, row.Material,
-                    row.Machine, row.Setup, row.Handling, row.Total, row.PerPiece);
+                    row.Machine, row.Setup, row.Handling, row.Idle, row.Total, row.PerPiece);
                 var cells = drawingsGrid.Rows[index].Cells;
                 cells[2].ToolTipText = row.TimeNote;
                 cells[3].ToolTipText = row.UnloadNote;
                 cells[7].ToolTipText = row.HandlingNote;
+                cells[8].ToolTipText = IdleNote;
             }
             drawingsGrid.ClearSelection();
 
@@ -297,6 +298,9 @@ namespace OpenNest.Forms
                 summaryTable.SetColumnSpan(rule, 2);
             }
         }
+
+        private const string IdleNote = "The machine waiting at pallet changes because loading the next sheet and "
+            + "unloading the last one take longer than the sheet now cutting, at the hourly rate.";
 
         /// <summary>The name of the label holding a total's value, such as "Total" or "Machine time".</summary>
         internal static string TotalValueName(string label) => "totalValue:" + label;

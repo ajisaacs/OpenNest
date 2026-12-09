@@ -173,6 +173,8 @@ public static partial class NestEstimator
             plates.Add(estimate);
         }
 
+        plates = WithPalletIdle(plates, rates);
+
         if (unpriced.Count > 0)
             warnings.Add($"{(unpriced.Count == 1 ? "Plate" : "Plates")} {string.Join(", ", unpriced)} "
                 + $"{(unpriced.Count == 1 ? "has" : "have")} no sheet cost (no plate cost, nest default sheet cost, or price "
@@ -532,6 +534,40 @@ public static partial class NestEstimator
         return MachineCuttingDefaults.ApplyTo(parameters, machine, nest) ? parameters : null;
     }
 
+    // The estimated plates' sheets in cut order (plate order, each plate's copies together) on a
+    // two-pallet table: each plate's cost gains the machine idle its loading and unloading causes.
+    private static List<PlateEstimate> WithPalletIdle(List<PlateEstimate> plates, CostRates rates)
+    {
+        var sheets = new List<PalletSheet>();
+        foreach (var plate in plates)
+        {
+            var quantity = plate.Cost?.Quantity ?? 0;
+            for (var copy = 0; copy < quantity; copy++)
+                sheets.Add(new PalletSheet(plate.Time?.Total, rates.LoadMinutes, plate.Cost.UnloadMinutes / quantity));
+        }
+        var idle = PalletIdle.For(sheets);
+
+        var result = new List<PlateEstimate>(plates.Count);
+        var next = 0;
+        foreach (var plate in plates)
+        {
+            if (plate.Cost == null)
+            {
+                result.Add(plate);
+                continue;
+            }
+            double? load = 0;
+            double? unload = 0;
+            for (var copy = 0; copy < plate.Cost.Quantity; copy++, next++)
+            {
+                load += idle[next].Load;
+                unload += idle[next].Unload;
+            }
+            result.Add(plate with { Cost = plate.Cost.WithIdle(load, unload, rates) });
+        }
+        return result;
+    }
+
     private static List<DrawingEstimate> Drawings(Nest nest, List<PlateEstimate> plates,
         Dictionary<Drawing, Drawing> drawingOf, List<string> warnings, Func<Drawing, PartUnload> unloadOf)
     {
@@ -578,6 +614,7 @@ public static partial class NestEstimator
                 total.Setup += part.Setup;
                 total.Load += part.Load;
                 total.Unload += part.Unload;
+                total.Idle += part.Idle;
             }
             if (estimate.Time == null)
                 continue;
@@ -617,6 +654,7 @@ public static partial class NestEstimator
                 SetupCost = priced ? total.Setup : null,
                 LoadCost = priced ? total.Load : null,
                 UnloadCost = priced ? total.Unload : null,
+                IdleCost = priced ? total.Idle : null,
                 Unload = unloadOf(drawing),
             });
         }
@@ -637,5 +675,6 @@ public static partial class NestEstimator
         public double? Setup = 0;
         public double? Load = 0;
         public double? Unload = 0;
+        public double? Idle = 0;
     }
 }

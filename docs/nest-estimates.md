@@ -189,6 +189,18 @@ and each part's unload class (null: one person):
   machine time. Minutes of zero cost zero with or without a labor rate, so a shop that sets no
   handling keeps its totals; minutes without a labor rate give null money (and the estimator a
   warning). `LoadMinutes`/`UnloadMinutes` report the time over every copy.
+- **Idle** = the machine's wait at pallet changes when handling outlasts a cut, at the hourly
+  rate (`PalletIdle`, applied by `PlateCostBreakdown.WithIdle`). The estimated plates' sheets
+  run in plate order, each plate's copies together. While sheet k cuts, the operator unloads
+  sheet k − 1 and loads sheet k + 1; when that takes longer than sheet k's cut, the machine
+  waits the difference. The first sheet loads before the program (setup) and the last sheet
+  unloads after it, so neither makes the machine wait. Each wait is charged to the sheets that
+  caused it, split by the unload and load minutes: a plate's load wait goes to its parts by area,
+  its unload wait by each part's unload minutes. `IdleMinutes` is over every copy; an unknown cut
+  time next to handling makes the wait unknown (null minutes and money), and a wait without an
+  hourly rate gives null money. No handling minutes means no wait. Estimating some plates
+  (`PlateIndices`, MCP `plates`) runs only those sheets in the chain, as if they were their own
+  program; plates left out do not separate them.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
   A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every
   total that includes it null.
@@ -238,9 +250,10 @@ It runs on the caller's thread and never changes the nest.
   `TotalCost` and their per-piece values (null for a drawing no estimated plate holds);
   `NestEstimate` adds `Rates`, `UnloadLimits`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
   `SetupCost`, `LoadMinutes`, `UnloadMinutes`, `HandlingTime`, `LoadCost`, `UnloadCost`,
-  `HandlingCost` and `TotalCost` (material, machine, setup and handling). `DrawingEstimate`
-  also carries its `Unload` (`PartUnload`), `LoadCost`, `UnloadCost`, `HandlingCost` and
-  `HandlingCostPerPiece`. Warnings name a machine without an hourly rate, plates without a
+  `HandlingCost`, `IdleMinutes`, `IdleTime`, `IdleCost` and `TotalCost` (material, machine,
+  setup, handling and idle). `DrawingEstimate` also carries its `Unload` (`PartUnload`),
+  `LoadCost`, `UnloadCost`, `HandlingCost`, `HandlingCostPerPiece`, `IdleCost` and
+  `IdleCostPerPiece`. Warnings name a machine without an hourly rate, plates without a
   sheet cost, handling minutes without a labor rate, drawings whose weight is unknown while
   weight limits are set, and unreadable stored rates.
 - **Totals** sum the timed plates over their quantities. `Breakdown` sums each timed plate's
@@ -259,9 +272,9 @@ It runs on the caller's thread and never changes the nest.
   this PC's saved cut-time values (`SavedCutParameters.Load`), the nest's machine, the catalogs'
   materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
   missing or unreadable rates). What it shows comes from the toolkit-neutral
-  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling time and money; remnant credit only while the
+  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling and idle time and money; remnant credit only while the
   credit is on), drawing rows (each time per piece split by kind in its tooltip, the unload
-  class with its weight and ratio, handling split into loading and unloading) and plate rows,
+  class with its weight and ratio, handling split into loading and unloading, idle money) and plate rows,
   the Time tab's rows (`CutTimeReport.BreakdownRowsFor(estimate.Breakdown)`, the timing window's
   Breakdown tab), status and rates lines, warnings and the tab-separated
   copy. Unknown money is `MoneyText.Unknown` (a dash), never zero. Saving Shop Rates from it
@@ -315,17 +328,19 @@ rounded to four decimals and null where unknown:
                              "travel": 0, "headRaisedTravel": 0, "headRaiseCount": 0, "clamps": 0,
                              "accelerationLoss": 0 },
               "sheets": 2, "unplaced": 0,
-              "handling": { "loadMinutes": 6, "unloadMinutes": 1 },
+              "handling": { "loadMinutes": 6, "unloadMinutes": 1 }, "idleMinutes": 0,
               "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0,
-                        "load": 0, "unload": 0, "handling": 0, "total": 0 } },
+                        "load": 0, "unload": 0, "handling": 0, "idle": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
                   "unload": { "handling": "onePerson", "overridden": false, "pounds": 7.09, "lengthRatio": 40 },
                   "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
                   "pierceCount": 4,
                   "perPiece": { "seconds": 0, "cut": 0, "pierce": 0, "pierces": 1, "etch": 0, "travel": 0,
                                 "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 },
-                  "cost": { "material": 0, "machine": 0, "setup": 0, "load": 0, "unload": 0, "handling": 0, "total": 0,
-                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "handling": 0, "total": 0 } } } ],
+                  "cost": { "material": 0, "machine": 0, "setup": 0, "load": 0, "unload": 0, "handling": 0, "idle": 0,
+                            "total": 0,
+                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "handling": 0, "idle": 0,
+                                          "total": 0 } } } ],
   "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
                 "utilization": 0.06, "timed": true,
                 "perSheet": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 2, "etch": 0, "travel": 0,
@@ -333,7 +348,8 @@ rounded to four decimals and null where unknown:
                 "seconds": 0,
                 "cost": { "sheetCost": 0, "basis": "weight", "chargeFullSheet": false, "remnantCredit": 0,
                           "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "loadMinutes": 0,
-                          "unloadMinutes": 0, "load": 0, "unload": 0, "handling": 0, "total": 0 } } ],
+                          "unloadMinutes": 0, "load": 0, "unload": 0, "handling": 0, "idleMinutes": 0, "idle": 0,
+                          "total": 0 } } ],
   "warnings": []
 }
 ```
@@ -436,9 +452,9 @@ without writing; money from the stored shop rates. It changes neither the sessio
 ```json
 {
   "isComplete": true,
-  "totals": { "seconds": 0, "sheets": 2, "unplaced": 0, "handlingSeconds": 0,
+  "totals": { "seconds": 0, "sheets": 2, "unplaced": 0, "handlingSeconds": 0, "idleSeconds": 0,
               "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "handling": 0,
-                        "total": 0 } },
+                        "idle": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "group": "MILD STEEL|A36|0.25|Inches|Laser", "requested": 6, "placed": 6,
                   "unplaced": 0, "sheetEquivalents": 0.2,
                   "perPiece": { "seconds": 0, "cost": 0, "sheetEquivalents": 0.0333 } } ],

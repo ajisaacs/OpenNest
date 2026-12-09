@@ -52,9 +52,11 @@ public class CostEstimateFormTests
         var plates = Control<DataGridView>(form, "platesGrid");
         Assert.Equal(3, plates.Rows.Count); // the occupied plates
         Assert.All(plates.Rows.Cast<DataGridViewRow>(), row => Assert.Equal(MoneyText.Unknown, row.Cells[7].Value));
-        // Only handling reads zero: no handling minutes are set, so there is nothing to charge.
+        // Only handling and idle read zero: no handling minutes are set, so there is nothing to charge.
         Assert.Equal("$0.00", Control<Label>(form, CostEstimateForm.TotalValueName("Handling")).Text);
-        Assert.Equal(2, form.Report!.ToTabSeparated().Split("$0.00").Length - 1); // the handling total and the drawing's
+        Assert.Equal("$0.00", Control<Label>(form, CostEstimateForm.TotalValueName("Idle")).Text);
+        Assert.Equal("$0.00", drawing.Cells[8].Value); // idle
+        Assert.Equal(4, form.Report!.ToTabSeparated().Split("$0.00").Length - 1); // handling and idle, total and the drawing's
         Assert.True(Control<Button>(form, "copyButton").Enabled);
     });
 

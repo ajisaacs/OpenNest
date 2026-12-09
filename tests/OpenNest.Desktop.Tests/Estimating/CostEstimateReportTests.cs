@@ -24,10 +24,13 @@ public class CostEstimateReportTests
         Assert.Equal(MoneyText.Unknown, plate.SheetCost);
         Assert.Equal(MoneyText.Unknown, plate.Cost);
         Assert.Equal("none", plate.Basis);
-        // Only handling reads zero: no handling minutes are set, so there is nothing to charge.
+        // Only handling and idle read zero: no handling minutes are set, so there is nothing to charge.
         Assert.Equal("$0.00", report.Totals.Single(t => t.Label == "Handling").Value);
+        Assert.Equal("$0.00", report.Totals.Single(t => t.Label == "Idle").Value);
+        Assert.Equal("00s", report.Totals.Single(t => t.Label == "Idle time").Value);
         Assert.Equal("$0.00", drawing.Handling);
-        Assert.Equal(2, report.ToTabSeparated("N26-0001").Split("$0.00").Length - 1);
+        Assert.Equal("$0.00", drawing.Idle);
+        Assert.Equal(4, report.ToTabSeparated("N26-0001").Split("$0.00").Length - 1);
         Assert.Equal("No shop rates are set: open Shop Rates to enter them.", report.Warnings[0]);
         Assert.Contains("no hourly rate", report.RatesText);
     }

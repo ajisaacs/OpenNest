@@ -24,11 +24,12 @@ choose, but nothing on screen moves.
    material markup, the setup minutes, the labor rate with the minutes to load a sheet and
    to unload a part (1 person / 2 people / crane), and the remnant credit.
 4. **Nest totals** lists the machine time, the **Handling time** (loading sheets and
-   unloading parts) and the number of sheets, then the money: **Sheets cost**,
-   **Remnant credit** (only while the credit is on), **Material**, **Machine**, **Setup**
-   and **Handling**, with the **Total** in large type at the bottom.
+   unloading parts), the **Idle time** (the machine waiting on handling, see
+   [Loading and unloading](#handling)) and the number of sheets, then the money: **Sheets cost**,
+   **Remnant credit** (only while the credit is on), **Material**, **Machine**, **Setup**,
+   **Handling** and **Idle**, with the **Total** in large type at the bottom.
 5. The **Drawings** tab shows each drawing's quantity, time per piece, how its parts are
-   unloaded (**Unload**), material, machine, setup and handling money, its total and its
+   unloaded (**Unload**), material, machine, setup, handling and idle money, its total and its
    price per piece. A quantity such as **4 (1 unplaced)** means one required copy is on no
    plate. Point at a **Time per piece** cell to see it split into cutting, holes, leads,
    pierces, travel and the piece's share of the cut-offs and clamp removal. Point at an
@@ -115,6 +116,16 @@ length can make it **2 people**, and a warning says so.
 To choose for a drawing yourself, double-click it on the main window's **Drawings** tab to open
 **Drawing Properties** and pick **Unload**: **1 person**, **2 people** or **Crane**.
 **Automatic (shop rates)** goes back to the limits above. The choice is saved with the nest.
+
+### Machine waiting on handling {#idle}
+
+When loading the next sheet and unloading the last one take longer than the sheet now
+cutting, the machine sits waiting for the pallet change. That wait is the **Idle time**,
+charged at the machine's hourly rate as **Idle**. For example, a sheet that cuts in 4
+minutes while its neighbor's 30 parts take 15 minutes to unload leaves the machine idle
+about 11 minutes, plus the time to load the next sheet. The first sheet is loaded before the program starts and the last sheet
+is unloaded after it ends, so neither makes the machine wait. The wait is charged to the
+parts whose loading and unloading caused it: slow-to-unload parts carry more of it.
 
 ### Charge full sheet {#charge-full-sheet}
 
