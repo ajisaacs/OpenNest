@@ -276,6 +276,9 @@ public class SetEstimateTests
         Assert.Throws<ArgumentException>(() =>
             NestEstimator.EstimateSet([items[0], items[0] with { Quantity = 2 }], Options()));
         Assert.Throws<ArgumentException>(() => NestEstimator.EstimateSet(items, Options([new Size(0, 96)])));
+        // Inch feeds cannot time a millimeter group.
+        Assert.Throws<ArgumentException>(() =>
+            NestEstimator.EstimateSet([items[0] with { Units = Units.Millimeters }], Options()));
         Assert.ThrowsAny<ArgumentException>(() => NestEstimator.EstimateSet([items[0] with { Quantity = 0 }], Options()));
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();

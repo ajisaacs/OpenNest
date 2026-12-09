@@ -23,7 +23,8 @@ public static partial class NestEstimator
     /// </summary>
     /// <exception cref="ArgumentException">
     /// A line has no drawing, lists a drawing listed before or a cut-off, or a quantity, sheet
-    /// size, engine name or time limit is not valid; or there are more lines than Make Nests takes.
+    /// size, engine name or time limit is not valid; the estimate's cut parameters are not in a
+    /// group's units; or there are more lines than Make Nests takes.
     /// </exception>
     public static SetEstimate EstimateSet(IReadOnlyList<SetEstimateItem> items, SetEstimateOptions options = null,
         IProgress<SetEstimateProgress> progress = null, CancellationToken token = default)
@@ -61,6 +62,10 @@ public static partial class NestEstimator
         var plan = SetReleasePlan.Build(Array.Empty<SetReleasePlanLine>(),
             records.Select((record, index) => new SetReleaseDrawingLine(record, items[index].Quantity)).ToList(),
             includeArchived: true);
+        if (estimateOptions.CutParameters is { } feeds
+            && plan.Groups.FirstOrDefault(g => g.CanRelease && g.Units != feeds.Units) is { } other)
+            throw new ArgumentException($"The cut parameters are in {feeds.Units}, but {Describe(other)} is in {other.Units}.",
+                nameof(options));
 
         var lines = new SetEstimateDrawing[items.Count];
         var groups = new List<SetEstimateGroup>(plan.Groups.Count);
@@ -178,7 +183,7 @@ public static partial class NestEstimator
         SetSettings(SetEstimateOptions options, List<string> warnings)
     {
         if (options.NestDefaults != null && options.Machines != null)
-            return (options.NestDefaults, options.Machines, null);
+            return (options.NestDefaults, options.Machines, options.SupportGrid);
         using var shared = SharedSettingsSource.FromStorageFile();
         var source = new MachineSettingsSource(shared, new MachineUserSettingsFile(UserSettingsFile.DefaultPath));
         var defaults = options.NestDefaults;
@@ -189,8 +194,8 @@ public static partial class NestEstimator
                 warnings.Add("The nest defaults could not be read, so built-in defaults were used.");
         }
         return options.Machines != null
-            ? (defaults, options.Machines, null)
-            : (defaults, source.LoadSavedMachines(), source.LoadSupportGridSettings);
+            ? (defaults, options.Machines, options.SupportGrid)
+            : (defaults, source.LoadSavedMachines(), options.SupportGrid ?? source.LoadSupportGridSettings);
     }
 
     // A library record standing for the line, carrying what Make Nests groups by.

@@ -64,6 +64,13 @@ public sealed record SetEstimateOptions
     /// </summary>
     public IReadOnlyList<MachineConfig> Machines { get; init; }
 
+    /// <summary>
+    /// A machine's support grid (null for none), as <see cref="MachineSettingsSource.LoadSupportGridSettings"/>
+    /// reads it; null takes the machine's own (<see cref="MachineConfig.SupportGrid"/>), or, when
+    /// <see cref="Machines"/> is null too, the stored settings' (with the legacy file's fallback).
+    /// </summary>
+    public Func<MachineConfig, SupportGridSettings> SupportGrid { get; init; }
+
     /// <summary>The whole-job engine; null uses the engine last chosen on the desktop, as Make Nests does.</summary>
     public string EngineName { get; init; }
 
@@ -88,7 +95,8 @@ public sealed record SetEstimateOptions
     /// <summary>
     /// How each group's nest is timed and priced (<see cref="NestEstimator.Estimate"/>): feeds,
     /// Plan Cutting settings, shop rates and material catalogs. Its machine and plate indices are
-    /// ignored: each group uses its own machine and every plate.
+    /// ignored: each group uses its own machine and every plate. Its cut parameters, when set, must
+    /// be in every nested group's units; leave them null for a set mixing units.
     /// </summary>
     public NestEstimateOptions Estimate { get; init; }
 }
