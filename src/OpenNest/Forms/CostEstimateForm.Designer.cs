@@ -28,12 +28,17 @@ namespace OpenNest.Forms
         /// </summary>
         private void InitializeComponent()
         {
+            this.statusPanel = new System.Windows.Forms.Panel();
+            this.statusIcon = new System.Windows.Forms.PictureBox();
             this.statusLabel = new System.Windows.Forms.Label();
+            this.warningsLink = new System.Windows.Forms.LinkLabel();
             this.ratesLabel = new System.Windows.Forms.Label();
             this.progressBar = new System.Windows.Forms.ProgressBar();
             this.stopButton = new System.Windows.Forms.Button();
-            this.totalsGroup = new System.Windows.Forms.GroupBox();
-            this.totalsGrid = new System.Windows.Forms.DataGridView();
+            this.bodyLayout = new System.Windows.Forms.TableLayoutPanel();
+            this.summaryPanel = new System.Windows.Forms.Panel();
+            this.summaryTable = new System.Windows.Forms.TableLayoutPanel();
+            this.summaryCaption = new System.Windows.Forms.Label();
             this.tabControl = new System.Windows.Forms.TabControl();
             this.drawingsPage = new System.Windows.Forms.TabPage();
             this.drawingsGrid = new System.Windows.Forms.DataGridView();
@@ -46,8 +51,10 @@ namespace OpenNest.Forms
             this.shopRatesButton = new System.Windows.Forms.Button();
             this.copyButton = new System.Windows.Forms.Button();
             this.closeButton = new System.Windows.Forms.Button();
-            this.totalsGroup.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.totalsGrid)).BeginInit();
+            this.statusPanel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.statusIcon)).BeginInit();
+            this.bodyLayout.SuspendLayout();
+            this.summaryPanel.SuspendLayout();
             this.tabControl.SuspendLayout();
             this.drawingsPage.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).BeginInit();
@@ -57,17 +64,52 @@ namespace OpenNest.Forms
             this.bottomPanel1.SuspendLayout();
             this.SuspendLayout();
             //
+            // statusPanel
+            //
+            this.statusPanel.Controls.Add(this.statusIcon);
+            this.statusPanel.Controls.Add(this.statusLabel);
+            this.statusPanel.Controls.Add(this.warningsLink);
+            this.statusPanel.Controls.Add(this.ratesLabel);
+            this.statusPanel.Controls.Add(this.progressBar);
+            this.statusPanel.Controls.Add(this.stopButton);
+            this.statusPanel.Dock = System.Windows.Forms.DockStyle.Top;
+            this.statusPanel.Location = new System.Drawing.Point(0, 0);
+            this.statusPanel.Name = "statusPanel";
+            this.statusPanel.Size = new System.Drawing.Size(900, 66);
+            this.statusPanel.TabIndex = 0;
+            //
+            // statusIcon
+            //
+            this.statusIcon.Location = new System.Drawing.Point(14, 11);
+            this.statusIcon.Name = "statusIcon";
+            this.statusIcon.Size = new System.Drawing.Size(24, 24);
+            this.statusIcon.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
+            this.statusIcon.TabStop = false;
+            //
             // statusLabel
             //
             this.statusLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
             this.statusLabel.AutoEllipsis = true;
             this.statusLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.statusLabel.Location = new System.Drawing.Point(12, 10);
+            this.statusLabel.Location = new System.Drawing.Point(46, 13);
             this.statusLabel.Name = "statusLabel";
-            this.statusLabel.Size = new System.Drawing.Size(876, 20);
+            this.statusLabel.Size = new System.Drawing.Size(682, 20);
             this.statusLabel.TabIndex = 0;
             this.statusLabel.Text = "Estimating...";
+            //
+            // warningsLink
+            //
+            this.warningsLink.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.warningsLink.Location = new System.Drawing.Point(734, 13);
+            this.warningsLink.Name = "warningsLink";
+            this.warningsLink.Size = new System.Drawing.Size(154, 20);
+            this.warningsLink.TabIndex = 1;
+            this.warningsLink.TabStop = true;
+            this.warningsLink.Text = "Show warnings";
+            this.warningsLink.TextAlign = System.Drawing.ContentAlignment.TopRight;
+            this.warningsLink.Visible = false;
+            this.warningsLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.warningsLink_LinkClicked);
             //
             // ratesLabel
             //
@@ -75,129 +117,126 @@ namespace OpenNest.Forms
             | System.Windows.Forms.AnchorStyles.Right)));
             this.ratesLabel.AutoEllipsis = true;
             this.ratesLabel.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.ratesLabel.Location = new System.Drawing.Point(12, 34);
+            this.ratesLabel.Location = new System.Drawing.Point(46, 37);
             this.ratesLabel.Name = "ratesLabel";
-            this.ratesLabel.Size = new System.Drawing.Size(876, 18);
-            this.ratesLabel.TabIndex = 1;
+            this.ratesLabel.Size = new System.Drawing.Size(842, 18);
+            this.ratesLabel.TabIndex = 2;
             //
             // progressBar
             //
             this.progressBar.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.progressBar.Location = new System.Drawing.Point(12, 58);
+            this.progressBar.Location = new System.Drawing.Point(46, 39);
             this.progressBar.MarqueeAnimationSpeed = 30;
             this.progressBar.Name = "progressBar";
-            this.progressBar.Size = new System.Drawing.Size(780, 22);
+            this.progressBar.Size = new System.Drawing.Size(746, 14);
             this.progressBar.Style = System.Windows.Forms.ProgressBarStyle.Marquee;
-            this.progressBar.TabIndex = 2;
+            this.progressBar.TabIndex = 3;
             //
             // stopButton
             //
             this.stopButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.stopButton.Location = new System.Drawing.Point(798, 55);
+            this.stopButton.Location = new System.Drawing.Point(798, 32);
             this.stopButton.Name = "stopButton";
             this.stopButton.Size = new System.Drawing.Size(90, 28);
-            this.stopButton.TabIndex = 3;
+            this.stopButton.TabIndex = 4;
             this.stopButton.Text = "Cancel";
             this.stopButton.UseVisualStyleBackColor = true;
             this.stopButton.Click += new System.EventHandler(this.stopButton_Click);
             //
-            // totalsGroup
+            // bodyLayout
             //
-            this.totalsGroup.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
-            | System.Windows.Forms.AnchorStyles.Left)));
-            this.totalsGroup.Controls.Add(this.totalsGrid);
-            this.totalsGroup.Location = new System.Drawing.Point(12, 90);
-            this.totalsGroup.Name = "totalsGroup";
-            this.totalsGroup.Padding = new System.Windows.Forms.Padding(8, 4, 8, 8);
-            this.totalsGroup.Size = new System.Drawing.Size(260, 410);
-            this.totalsGroup.TabIndex = 4;
-            this.totalsGroup.TabStop = false;
-            this.totalsGroup.Text = "Totals";
+            this.bodyLayout.ColumnCount = 2;
+            this.bodyLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 262F));
+            this.bodyLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.bodyLayout.Controls.Add(this.summaryPanel, 0, 0);
+            this.bodyLayout.Controls.Add(this.tabControl, 1, 0);
+            this.bodyLayout.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.bodyLayout.Location = new System.Drawing.Point(0, 66);
+            this.bodyLayout.Name = "bodyLayout";
+            this.bodyLayout.Padding = new System.Windows.Forms.Padding(9, 9, 9, 6);
+            this.bodyLayout.RowCount = 1;
+            this.bodyLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.bodyLayout.Size = new System.Drawing.Size(900, 444);
+            this.bodyLayout.TabIndex = 1;
             //
-            // totalsGrid
+            // summaryPanel
             //
-            this.totalsGrid.AllowUserToAddRows = false;
-            this.totalsGrid.AllowUserToDeleteRows = false;
-            this.totalsGrid.AllowUserToResizeRows = false;
-            this.totalsGrid.BackgroundColor = System.Drawing.SystemColors.Window;
-            this.totalsGrid.BorderStyle = System.Windows.Forms.BorderStyle.None;
-            this.totalsGrid.ColumnHeadersVisible = false;
-            this.totalsGrid.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.totalsGrid.Name = "totalsGrid";
-            this.totalsGrid.ReadOnly = true;
-            this.totalsGrid.RowHeadersVisible = false;
-            this.totalsGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.totalsGrid.StandardTab = true;
-            this.totalsGrid.TabIndex = 0;
+            this.summaryPanel.BackColor = System.Drawing.SystemColors.Window;
+            this.summaryPanel.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.summaryPanel.Controls.Add(this.summaryTable);
+            this.summaryPanel.Controls.Add(this.summaryCaption);
+            this.summaryPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.summaryPanel.Margin = new System.Windows.Forms.Padding(3, 3, 9, 3);
+            this.summaryPanel.Name = "summaryPanel";
+            this.summaryPanel.Padding = new System.Windows.Forms.Padding(14, 12, 14, 12);
+            this.summaryPanel.TabIndex = 0;
+            //
+            // summaryTable
+            //
+            this.summaryTable.AutoSize = true;
+            this.summaryTable.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.summaryTable.ColumnCount = 2;
+            this.summaryTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.summaryTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            this.summaryTable.Dock = System.Windows.Forms.DockStyle.Top;
+            this.summaryTable.Name = "summaryTable";
+            this.summaryTable.TabIndex = 1;
+            //
+            // summaryCaption
+            //
+            this.summaryCaption.Dock = System.Windows.Forms.DockStyle.Top;
+            this.summaryCaption.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.summaryCaption.ForeColor = System.Drawing.SystemColors.GrayText;
+            this.summaryCaption.Name = "summaryCaption";
+            this.summaryCaption.Size = new System.Drawing.Size(230, 28);
+            this.summaryCaption.TabIndex = 0;
+            this.summaryCaption.Text = "Nest totals";
             //
             // tabControl
             //
-            this.tabControl.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
-            | System.Windows.Forms.AnchorStyles.Left)
-            | System.Windows.Forms.AnchorStyles.Right)));
             this.tabControl.Controls.Add(this.drawingsPage);
             this.tabControl.Controls.Add(this.platesPage);
             this.tabControl.Controls.Add(this.warningsPage);
-            this.tabControl.Location = new System.Drawing.Point(282, 94);
+            this.tabControl.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tabControl.Name = "tabControl";
+            this.tabControl.Padding = new System.Drawing.Point(12, 4);
             this.tabControl.SelectedIndex = 0;
-            this.tabControl.Size = new System.Drawing.Size(606, 406);
-            this.tabControl.TabIndex = 5;
+            this.tabControl.TabIndex = 1;
             //
             // drawingsPage
             //
             this.drawingsPage.Controls.Add(this.drawingsGrid);
             this.drawingsPage.Name = "drawingsPage";
-            this.drawingsPage.Padding = new System.Windows.Forms.Padding(3);
             this.drawingsPage.TabIndex = 0;
             this.drawingsPage.Text = "Drawings";
             this.drawingsPage.UseVisualStyleBackColor = true;
             //
             // drawingsGrid
             //
-            this.drawingsGrid.AllowUserToAddRows = false;
-            this.drawingsGrid.AllowUserToDeleteRows = false;
-            this.drawingsGrid.AllowUserToResizeRows = false;
-            this.drawingsGrid.BackgroundColor = System.Drawing.SystemColors.Window;
-            this.drawingsGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.drawingsGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             this.drawingsGrid.Name = "drawingsGrid";
-            this.drawingsGrid.ReadOnly = true;
-            this.drawingsGrid.RowHeadersVisible = false;
-            this.drawingsGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.drawingsGrid.StandardTab = true;
             this.drawingsGrid.TabIndex = 0;
             //
             // platesPage
             //
             this.platesPage.Controls.Add(this.platesGrid);
             this.platesPage.Name = "platesPage";
-            this.platesPage.Padding = new System.Windows.Forms.Padding(3);
             this.platesPage.TabIndex = 1;
             this.platesPage.Text = "Plates";
             this.platesPage.UseVisualStyleBackColor = true;
             //
             // platesGrid
             //
-            this.platesGrid.AllowUserToAddRows = false;
-            this.platesGrid.AllowUserToDeleteRows = false;
-            this.platesGrid.AllowUserToResizeRows = false;
-            this.platesGrid.BackgroundColor = System.Drawing.SystemColors.Window;
-            this.platesGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.platesGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             this.platesGrid.Name = "platesGrid";
-            this.platesGrid.ReadOnly = true;
-            this.platesGrid.RowHeadersVisible = false;
-            this.platesGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.platesGrid.StandardTab = true;
             this.platesGrid.TabIndex = 0;
             //
             // warningsPage
             //
             this.warningsPage.Controls.Add(this.warningsBox);
             this.warningsPage.Name = "warningsPage";
-            this.warningsPage.Padding = new System.Windows.Forms.Padding(3);
+            this.warningsPage.Padding = new System.Windows.Forms.Padding(8);
             this.warningsPage.TabIndex = 2;
             this.warningsPage.Text = "Warnings";
             this.warningsPage.UseVisualStyleBackColor = true;
@@ -205,6 +244,7 @@ namespace OpenNest.Forms
             // warningsBox
             //
             this.warningsBox.BackColor = System.Drawing.SystemColors.Window;
+            this.warningsBox.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.warningsBox.Dock = System.Windows.Forms.DockStyle.Fill;
             this.warningsBox.Multiline = true;
             this.warningsBox.Name = "warningsBox";
@@ -222,7 +262,7 @@ namespace OpenNest.Forms
             this.bottomPanel1.Location = new System.Drawing.Point(0, 510);
             this.bottomPanel1.Name = "bottomPanel1";
             this.bottomPanel1.Size = new System.Drawing.Size(900, 50);
-            this.bottomPanel1.TabIndex = 6;
+            this.bottomPanel1.TabIndex = 2;
             //
             // helpLink
             //
@@ -273,13 +313,9 @@ namespace OpenNest.Forms
             //
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.CancelButton = this.closeButton;
-            this.ClientSize = new System.Drawing.Size(900, 560);
-            this.Controls.Add(this.statusLabel);
-            this.Controls.Add(this.ratesLabel);
-            this.Controls.Add(this.progressBar);
-            this.Controls.Add(this.stopButton);
-            this.Controls.Add(this.totalsGroup);
-            this.Controls.Add(this.tabControl);
+            this.ClientSize = new System.Drawing.Size(1000, 580);
+            this.Controls.Add(this.bodyLayout);
+            this.Controls.Add(this.statusPanel);
             this.Controls.Add(this.bottomPanel1);
             this.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.MinimizeBox = false;
@@ -289,15 +325,15 @@ namespace OpenNest.Forms
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Cost Estimate";
-            this.totalsGroup.ResumeLayout(false);
-            this.totalsGroup.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.totalsGrid)).EndInit();
+            this.statusPanel.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.statusIcon)).EndInit();
+            this.bodyLayout.ResumeLayout(false);
+            this.summaryPanel.ResumeLayout(false);
+            this.summaryPanel.PerformLayout();
             this.tabControl.ResumeLayout(false);
             this.drawingsPage.ResumeLayout(false);
-            this.drawingsPage.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).EndInit();
             this.platesPage.ResumeLayout(false);
-            this.platesPage.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.platesGrid)).EndInit();
             this.warningsPage.ResumeLayout(false);
             this.warningsPage.PerformLayout();
@@ -309,12 +345,17 @@ namespace OpenNest.Forms
 
         #endregion
 
+        private System.Windows.Forms.Panel statusPanel;
+        private System.Windows.Forms.PictureBox statusIcon;
         private System.Windows.Forms.Label statusLabel;
+        private System.Windows.Forms.LinkLabel warningsLink;
         private System.Windows.Forms.Label ratesLabel;
         private System.Windows.Forms.ProgressBar progressBar;
         private System.Windows.Forms.Button stopButton;
-        private System.Windows.Forms.GroupBox totalsGroup;
-        private System.Windows.Forms.DataGridView totalsGrid;
+        private System.Windows.Forms.TableLayoutPanel bodyLayout;
+        private System.Windows.Forms.Panel summaryPanel;
+        private System.Windows.Forms.TableLayoutPanel summaryTable;
+        private System.Windows.Forms.Label summaryCaption;
         private System.Windows.Forms.TabControl tabControl;
         private System.Windows.Forms.TabPage drawingsPage;
         private System.Windows.Forms.DataGridView drawingsGrid;

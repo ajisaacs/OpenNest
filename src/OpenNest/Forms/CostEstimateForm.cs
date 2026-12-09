@@ -20,6 +20,7 @@ namespace OpenNest.Forms
     public partial class CostEstimateForm : Form
     {
         private readonly Nest nest;
+        private readonly Font totalFont;
         private CancellationTokenSource cancellation;
 
         public CostEstimateForm(Nest nest)
@@ -28,23 +29,29 @@ namespace OpenNest.Forms
 
             this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
             Text = $"Cost Estimate - {nest.Name}";
-            AddColumns(totalsGrid, new[] { "Total", "Value" });
-            totalsGrid.Columns[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            totalsGrid.Columns[1].Width = 110;
-            totalsGrid.Columns[1].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            totalFont = new Font(Font.FontFamily, 14F, FontStyle.Bold);
+            Disposed += (_, _) =>
+            {
+                totalFont.Dispose();
+                statusIcon.Image?.Dispose();
+            };
+            StyleGrid(drawingsGrid);
+            StyleGrid(platesGrid);
             AddColumns(drawingsGrid, CostEstimateReport.DrawingHeaders, 70);
             Widen(drawingsGrid.Columns[0], 100);
-            drawingsGrid.Columns[1].Width = 60;
+            drawingsGrid.Columns[1].Width = 78;
+            drawingsGrid.Columns[2].Width = 82;
             AddColumns(platesGrid, CostEstimateReport.PlateHeaders, 75);
             platesGrid.Columns[0].Width = 45;
-            platesGrid.Columns[1].Width = 60;
-            Widen(platesGrid.Columns[2], 100);
+            platesGrid.Columns[1].Width = 78;
+            Widen(platesGrid.Columns[2], 150);
             platesGrid.Columns[3].Width = 70;
             platesGrid.Columns[4].Width = 80;
             platesGrid.Columns[6].Width = 70;
-            platesGrid.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            platesGrid.Columns[5].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            AlignLeft(platesGrid.Columns[2]);
+            AlignLeft(platesGrid.Columns[5]);
             Prepare = PrepareFromSettings;
+            ShowStatus(StatusKind.Running, statusLabel.Text);
         }
 
         private CostEstimateForm() => InitializeComponent();
@@ -103,15 +110,17 @@ namespace OpenNest.Forms
             catch (OperationCanceledException)
             {
                 if (!IsDisposed && cancellation == run)
-                    statusLabel.Text = "Estimate canceled.";
+                    ShowStatus(StatusKind.Stopped, Report == null
+                        ? "Estimate canceled."
+                        : "Estimate canceled: the figures shown are from the last estimate.");
+                warningsLink.Visible = Report?.Warnings.Count > 0;
             }
             catch (Exception ex)
             {
                 if (!IsDisposed && cancellation == run)
                 {
-                    Report = null;
-                    copyButton.Enabled = false;
-                    statusLabel.Text = "The estimate failed: " + ex.Message;
+                    ClearReport();
+                    ShowStatus(StatusKind.Problem, "The estimate failed: " + ex.Message);
                 }
             }
             finally
@@ -143,32 +152,27 @@ namespace OpenNest.Forms
         {
             progressBar.Visible = running;
             stopButton.Visible = running;
+            ratesLabel.Visible = !running;
             stopButton.Enabled = running;
             shopRatesButton.Enabled = !running;
             copyButton.Enabled = !running && Report != null;
             if (running)
-                statusLabel.Text = "Estimating... plates without a cutting plan are planned on a copy, which can take a while.";
+                ShowStatus(StatusKind.Running,
+                    "Estimating... plates without a cutting plan are planned on a copy, which can take a while.");
         }
 
         private void ShowReport(CostEstimateReport report)
         {
             Report = report;
-            statusLabel.Text = report.StatusText;
-            statusLabel.ForeColor = report.IsComplete ? SystemColors.ControlText : Color.DarkRed;
+            ShowStatus(StatusOf(report), report.StatusText);
             ratesLabel.Text = report.RatesText;
-
-            totalsGrid.Rows.Clear();
-            foreach (var total in report.Totals)
-            {
-                var index = totalsGrid.Rows.Add(total.Label, total.Value);
-                if (total.Label == "Total")
-                    totalsGrid.Rows[index].DefaultCellStyle.Font = new Font(totalsGrid.Font, FontStyle.Bold);
-            }
+            ShowTotals(report);
 
             drawingsGrid.Rows.Clear();
             foreach (var row in report.Drawings)
                 drawingsGrid.Rows.Add(row.Drawing, row.Quantity, row.TimePerPiece, row.Material, row.Machine, row.Setup,
                     row.Total, row.PerPiece);
+            drawingsGrid.ClearSelection();
 
             platesGrid.Rows.Clear();
             foreach (var row in report.Plates)
@@ -177,10 +181,164 @@ namespace OpenNest.Forms
                     row.FullSheet, row.Cost);
                 platesGrid.Rows[index].Cells[2].ToolTipText = row.PlanNote;
             }
+            platesGrid.ClearSelection();
 
-            warningsBox.Text = report.Warnings.Count == 0 ? "No warnings." : string.Join(Environment.NewLine, report.Warnings);
-            warningsPage.Text = report.Warnings.Count == 0 ? "Warnings" : $"Warnings ({report.Warnings.Count})";
+            var count = report.Warnings.Count;
+            warningsBox.Text = count == 0
+                ? "No warnings."
+                : string.Join(Environment.NewLine + Environment.NewLine, report.Warnings.Select(w => "\u2022  " + w));
+            warningsPage.Text = count == 0 ? "Warnings" : $"Warnings ({count})";
+            warningsLink.Text = count == 1 ? "Show the warning" : $"Show {count} warnings";
+            warningsLink.Visible = count > 0;
             copyButton.Enabled = true;
+        }
+
+        // A failed run leaves nothing on screen that could pass for its result.
+        private void ClearReport()
+        {
+            Report = null;
+            copyButton.Enabled = false;
+            ClearTotals();
+            drawingsGrid.Rows.Clear();
+            platesGrid.Rows.Clear();
+            ratesLabel.Text = "";
+            warningsBox.Text = "";
+            warningsPage.Text = "Warnings";
+            warningsLink.Visible = false;
+        }
+
+        private void ClearTotals()
+        {
+            foreach (var control in summaryTable.Controls.Cast<Control>().ToList())
+                control.Dispose();
+            summaryTable.Controls.Clear();
+            summaryTable.RowStyles.Clear();
+            summaryTable.RowCount = 0;
+        }
+
+        /// <summary>
+        /// The totals as a receipt: machine time and sheets, a rule, the money that adds up, a rule
+        /// and the total in large type. Unknown money is a gray dash.
+        /// </summary>
+        private void ShowTotals(CostEstimateReport report)
+        {
+            summaryTable.SuspendLayout();
+            ClearTotals();
+
+            foreach (var total in report.Totals)
+            {
+                var isTotal = total.Label == "Total";
+                if (total.Label == "Sheets cost" || isTotal)
+                    AddRule();
+                var font = isTotal ? totalFont : Font;
+                var row = summaryTable.RowCount++;
+                summaryTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                summaryTable.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    Text = total.Label,
+                    Font = font,
+                    Margin = new Padding(0, isTotal ? 4 : 3, 8, 3),
+                }, 0, row);
+                summaryTable.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    Anchor = AnchorStyles.Right,
+                    Name = TotalValueName(total.Label),
+                    Text = total.Value,
+                    Font = font,
+                    ForeColor = total.Value == MoneyText.Unknown ? SystemColors.GrayText : SystemColors.ControlText,
+                    Margin = new Padding(0, isTotal ? 4 : 3, 0, 3),
+                }, 1, row);
+            }
+            summaryTable.ResumeLayout();
+
+            void AddRule()
+            {
+                var row = summaryTable.RowCount++;
+                summaryTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 11F));
+                var rule = new Label
+                {
+                    AutoSize = false,
+                    Height = 1,
+                    Dock = DockStyle.Fill,
+                    BackColor = SystemColors.ControlLight,
+                    Margin = new Padding(0, 5, 0, 5),
+                };
+                summaryTable.Controls.Add(rule, 0, row);
+                summaryTable.SetColumnSpan(rule, 2);
+            }
+        }
+
+        /// <summary>The name of the label holding a total's value, such as "Total" or "Machine time".</summary>
+        internal static string TotalValueName(string label) => "totalValue:" + label;
+
+        private enum StatusKind { Running, Stopped, Good, Caution, Problem }
+
+        // Complete with every price known is good; complete with unknown money needs a look at the
+        // warnings; not complete means the numbers can't be quoted as they are.
+        private static StatusKind StatusOf(CostEstimateReport report) =>
+            !report.IsComplete ? StatusKind.Problem
+            : report.Estimate.TotalCost == null ? StatusKind.Caution
+            : StatusKind.Good;
+
+        private void ShowStatus(StatusKind kind, string text)
+        {
+            statusLabel.Text = text;
+            var (back, icon) = kind switch
+            {
+                StatusKind.Good => (Color.FromArgb(230, 244, 234), SystemIcons.Information),
+                StatusKind.Caution => (Color.FromArgb(255, 244, 206), SystemIcons.Warning),
+                StatusKind.Problem => (Color.FromArgb(253, 231, 233), SystemIcons.Error),
+                _ => (SystemColors.Control, null),
+            };
+            statusPanel.BackColor = back;
+            var old = statusIcon.Image;
+            statusIcon.Image = icon?.ToBitmap();
+            old?.Dispose();
+            statusIcon.Visible = icon != null;
+            if (kind is StatusKind.Running or StatusKind.Stopped)
+                warningsLink.Visible = false;
+        }
+
+        private void warningsLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e) =>
+            tabControl.SelectedTab = warningsPage;
+
+        // Read-only report grids: flat headers, light horizontal rules, banded rows and unknown
+        // money in gray, so the figures stand out rather than the grid.
+        private static void StyleGrid(DataGridView grid)
+        {
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            grid.AllowUserToResizeRows = false;
+            grid.ReadOnly = true;
+            grid.RowHeadersVisible = false;
+            grid.StandardTab = true;
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.BackgroundColor = SystemColors.Window;
+            grid.BorderStyle = BorderStyle.None;
+            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            grid.GridColor = Color.FromArgb(226, 226, 226);
+            grid.EnableHeadersVisualStyles = false;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            var header = grid.ColumnHeadersDefaultCellStyle;
+            header.BackColor = Color.FromArgb(243, 243, 243);
+            header.ForeColor = SystemColors.ControlText;
+            header.SelectionBackColor = header.BackColor;
+            header.SelectionForeColor = header.ForeColor;
+            header.Padding = new Padding(4, 6, 4, 6);
+            header.WrapMode = DataGridViewTriState.True;
+            grid.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 228, 247);
+            grid.DefaultCellStyle.SelectionForeColor = SystemColors.ControlText;
+            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
+            grid.RowTemplate.Height = 26;
+            grid.CellFormatting += (_, e) =>
+            {
+                if (e.Value is string text && text == MoneyText.Unknown)
+                    e.CellStyle.ForeColor = SystemColors.GrayText;
+            };
         }
 
         // The name or plan column takes the room the others leave.
@@ -188,6 +346,12 @@ namespace OpenNest.Forms
         {
             column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             column.MinimumWidth = minimum;
+        }
+
+        private static void AlignLeft(DataGridViewColumn column)
+        {
+            column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
         }
 
         private static void AddColumns(DataGridView grid, string[] headers, int width = 90)
@@ -203,7 +367,10 @@ namespace OpenNest.Forms
                 };
                 // Names stay left; numbers and money line up on the right.
                 if (i > 0)
+                {
                     column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
                 grid.Columns.Add(column);
             }
         }

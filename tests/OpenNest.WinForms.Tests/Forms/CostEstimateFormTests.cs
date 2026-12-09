@@ -44,9 +44,8 @@ public class CostEstimateFormTests
 
         ShowAndWait(form);
 
-        var totals = Control<DataGridView>(form, "totalsGrid");
-        var total = totals.Rows.Cast<DataGridViewRow>().Single(r => (string)r.Cells[0].Value == "Total");
-        Assert.Equal(MoneyText.Unknown, total.Cells[1].Value);
+        Assert.Equal(MoneyText.Unknown, Control<Label>(form, CostEstimateForm.TotalValueName("Total")).Text);
+        Assert.True(Control<LinkLabel>(form, "warningsLink").Visible); // no shop rates is a warning
         var drawing = Control<DataGridView>(form, "drawingsGrid").Rows[0];
         Assert.Equal("square", drawing.Cells[0].Value);
         Assert.Equal(MoneyText.Unknown, drawing.Cells[7].Value);
@@ -76,6 +75,24 @@ public class CostEstimateFormTests
         Wait(form);
 
         Assert.Equal(2, runs);
+    });
+
+    [Fact]
+    public void AFailedRerunClearsTheLastFigures() => RunSta(() =>
+    {
+        using var form = new CostEstimateForm(UndoTestEnv.BuildNest()) { Prepare = NoRates };
+        ShowAndWait(form);
+        Assert.NotEmpty(form.Controls.Find(CostEstimateForm.TotalValueName("Total"), true));
+
+        form.Estimator = (_, _, _) => throw new InvalidOperationException("No machine.");
+        form.Rerun();
+        Wait(form);
+
+        Assert.Null(form.Report);
+        Assert.Empty(form.Controls.Find(CostEstimateForm.TotalValueName("Total"), true));
+        Assert.Empty(Control<DataGridView>(form, "drawingsGrid").Rows.Cast<DataGridViewRow>());
+        Assert.False(Control<LinkLabel>(form, "warningsLink").Visible);
+        Assert.StartsWith("The estimate failed", Control<Label>(form, "statusLabel").Text);
     });
 
     [Fact]
