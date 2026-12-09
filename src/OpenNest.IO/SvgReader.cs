@@ -17,7 +17,8 @@ namespace OpenNest.IO
 {
     /// <summary>
     /// Converts an SVG file's path geometry into entities: centerlines only, since stroke
-    /// widths and fills do not describe a cut. Anything else is reported as a warning.
+    /// widths and fills do not describe a cut. Each entity keeps its stroke color, which
+    /// generators use to tell kinds of line apart. Anything else is reported as a warning.
     /// </summary>
     internal sealed class SvgReader
     {
@@ -71,6 +72,20 @@ namespace OpenNest.IO
         private readonly List<Bend> bends = new List<Bend>();
         private readonly List<LabeledRegion> labels = new List<LabeledRegion>();
         private readonly HashSet<XElement> activeUses = new HashSet<XElement>();
+        private readonly SvgStrokes strokes;
+
+        // Boxes.py strokes etching green and deep etching cyan (its ColorMode), so in its files
+        // those strokes import as etch marks rather than cuts.
+        private readonly bool boxesPy;
+        private static readonly Color[] BoxesPyEtchStrokes =
+        {
+            Color.FromArgb(0, 255, 0),
+            Color.FromArgb(0, 255, 255),
+        };
+
+        // The stroke color of the element being read, inherited down the tree; null when none
+        // is set, so its entities take their layer's color.
+        private Color? stroke;
 
         private SvgReader(XElement root, double tolerance)
         {
@@ -82,6 +97,21 @@ namespace OpenNest.IO
                 .Where(e => e.Attribute("id") != null)
                 .GroupBy(e => e.Attribute("id").Value)
                 .ToDictionary(g => g.Key, g => g.First());
+            strokes = new SvgStrokes(root);
+            boxesPy = IsBoxesPy(root);
+        }
+
+        /// <summary>
+        /// Boxes.py writes "Created with Boxes.py" in a comment and in its metadata's description;
+        /// either may survive an editor's resave.
+        /// </summary>
+        private static bool IsBoxesPy(XElement root)
+        {
+            const string signature = "Created with Boxes.py";
+            return root.Nodes().OfType<XComment>().Any(c => c.Value.Contains(signature, StringComparison.Ordinal))
+                || root.Elements()
+                    .Where(e => e.Name.LocalName == "metadata")
+                    .Any(m => m.Value.Contains(signature, StringComparison.Ordinal));
         }
 
         public static DxfImportResult Read(string path, CadImportOptions options)
@@ -234,6 +264,7 @@ namespace OpenNest.IO
 
         private DxfImportResult Convert(SvgTransform transform)
         {
+            stroke = strokes.Resolve(root, null);
             WalkChildren(root, transform, Layer.Default);
 
             var raw = new List<Entity>();
@@ -303,6 +334,20 @@ namespace OpenNest.IO
             if (IgnoredElements.Contains(name) || IsHidden(element) || captions.Contains(element))
                 return;
 
+            var inherited = stroke;
+            stroke = strokes.Resolve(element, inherited);
+            try
+            {
+                WalkTitled(element, name, parent, parentLayer);
+            }
+            finally
+            {
+                stroke = inherited;
+            }
+        }
+
+        private void WalkTitled(XElement element, string name, SvgTransform parent, Layer parentLayer)
+        {
             var title = element.Element(svgNamespace + "title")?.Value;
             if (string.IsNullOrWhiteSpace(title))
                 title = GroupCaption(element, name);
@@ -1068,12 +1113,29 @@ namespace OpenNest.IO
             }
         }
 
-        private static T Tag<T>(T entity, Layer layer)
+        private T Tag<T>(T entity, Layer layer)
             where T : Entity
         {
-            entity.Layer = layer;
-            entity.Color = layer.Color;
+            entity.Layer = IsBoxesPyEtch() ? EtchLayer() : layer;
+            // Black is a page's default ink, as a DXF's color 7 is, so like it black takes the
+            // layer's white and stays visible on the CAD Converter's dark view.
+            entity.Color = stroke is { } color && (color.ToArgb() & 0xFFFFFF) != 0 ? color : layer.Color;
             return entity;
+        }
+
+        private bool IsBoxesPyEtch() =>
+            boxesPy && stroke is { } color && BoxesPyEtchStrokes.Any(e => e.ToArgb() == color.ToArgb());
+
+        private Layer EtchLayer()
+        {
+            const string name = "ETCH";
+            if (!layers.TryGetValue(name, out var layer))
+            {
+                layer = new Layer(name) { Color = Color.White, IsVisible = true };
+                layers.Add(name, layer);
+            }
+
+            return layer;
         }
 
         /// <summary>Reads SVG's number grammar, where separators are optional ("1-2.5.5").</summary>

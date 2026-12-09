@@ -516,6 +516,141 @@ namespace OpenNest.Tests.IO
             Assert.All(result.Entities, e => Assert.True(e.Layer.IsVisible));
         }
 
+        private static int StrokeOf(CadImportResult result, double radius) =>
+            result.Entities.OfType<Circle>().Single(c => System.Math.Abs(c.Radius - radius) < 1e-6)
+                .Color.ToArgb() & 0xFFFFFF;
+
+        [Fact]
+        public void EntitiesKeepTheirStrokeColor()
+        {
+            var result = Import(Svg(
+                "<style>/* .a { stroke: red } */ .a { stroke: #00ff00 } .b, .c { stroke-width: 2; stroke: rgb(0 0 255 / 50%) }</style>"
+                + "<g stroke='rgb(0,0,255)'>"
+                + "<circle r='0.1'/>"
+                + "<circle r='0.2' stroke='#f80'/>"
+                + "<circle r='0.3' stroke='black' style='stroke-width:1;stroke:#00ff00 !important'/>"
+                + "<g style='stroke:magenta'><circle r='0.4'/></g>"
+                + "<circle r='0.5' class='x a' stroke='black'/>"
+                + "<circle r='0.6' class='c'/>"
+                + "<circle r='0.7' stroke='url(#gradient)'/>"
+                + "</g>"
+                + "<circle r='0.8'/>"
+                + "<circle r='0.9' stroke='none'/>"
+            ));
+
+            Assert.Equal(0x0000FF, StrokeOf(result, 0.1));
+            Assert.Equal(0xFF8800, StrokeOf(result, 0.2));
+            // The inline style beats the attribute, and a class rule beats the attribute.
+            Assert.Equal(0x00FF00, StrokeOf(result, 0.3));
+            Assert.Equal(0xFF00FF, StrokeOf(result, 0.4));
+            Assert.Equal(0x00FF00, StrokeOf(result, 0.5));
+            Assert.Equal(0x0000FF, StrokeOf(result, 0.6));
+            // A stroke OpenNest cannot read inherits; no stroke at all takes the layer's color.
+            Assert.Equal(0x0000FF, StrokeOf(result, 0.7));
+            Assert.Equal(0xFFFFFF, StrokeOf(result, 0.8));
+            Assert.Equal(0xFFFFFF, StrokeOf(result, 0.9));
+        }
+
+        [Fact]
+        public void RootStrokeIsInheritedAndBlackTakesTheLayerColor()
+        {
+            var result = Import(Svg(
+                "<circle r='0.1'/><circle r='0.2' stroke='#000'/>",
+                "width='10in' height='10in' viewBox='0 0 10 10' stroke='green'"));
+
+            Assert.Equal(0x008000, StrokeOf(result, 0.1));
+            Assert.Equal(0xFFFFFF, StrokeOf(result, 0.2));
+        }
+
+        [Fact]
+        public void UseTakesTheStrokeOfItsUseElement()
+        {
+            var result = Import(Svg(
+                "<defs><circle id='hole' r='0.1'/><circle id='ring' r='0.2' stroke='blue'/></defs>"
+                + "<use href='#hole' stroke='red'/><use href='#ring' stroke='red'/>"
+            ));
+
+            Assert.Equal(0xFF0000, StrokeOf(result, 0.1));
+            Assert.Equal(0x0000FF, StrokeOf(result, 0.2));
+        }
+
+        private const string RingedHoles =
+            "<g id='p-0' style='fill:none'>"
+            + "<path d='M0 0H10V10H0Z' stroke='rgb(0,0,0)'/>"
+            + "<circle cx='5' cy='5' r='0.1' stroke='rgb(0,0,255)'/>"
+            + "<circle cx='5' cy='5' r='0.2' stroke='rgb(0,255,0)'/>"
+            + "<circle cx='5' cy='5' r='0.3' stroke='rgb(0,255,255)'/>"
+            + "</g>";
+
+        [Theory]
+        [InlineData("<!-- PenHolderBox\nCreated with Boxes.py (https://boxes.hackerspace-bamberg.de/) -->")]
+        [InlineData("<metadata><description>Created with Boxes.py (https://boxes.hackerspace-bamberg.de/)</description></metadata>")]
+        public void BoxesPyEtchStrokesImportAsEtch(string signature)
+        {
+            var result = Import(Svg(signature + RingedHoles));
+
+            var layerOf = result.Entities.OfType<Circle>().ToDictionary(c => System.Math.Round(c.Radius, 3), c => c.Layer.Name);
+            Assert.Equal("p-0", layerOf[0.1]);
+            Assert.Equal("ETCH", layerOf[0.2]);
+            Assert.Equal("ETCH", layerOf[0.3]);
+            Assert.Equal(0x00FF00, StrokeOf(result, 0.2));
+            Assert.All(result.Entities.Where(e => e.Layer.Name == "ETCH"),
+                e => Assert.True(OpenNest.Converters.ScribeLayerRepair.IsMarkLayer(e.Layer)));
+        }
+
+        [Fact]
+        public void GreenStaysACutOutsideBoxesPyFiles()
+        {
+            var result = Import(Svg("<!-- Created with Inkscape -->" + RingedHoles));
+
+            Assert.All(result.Entities, e => Assert.Equal("p-0", e.Layer.Name));
+        }
+
+        [Theory]
+        [InlineData("#0f0", 0x00FF00)]
+        [InlineData("#0f08", 0x00FF00)]
+        [InlineData("#12AB34", 0x12AB34)]
+        [InlineData("#12ab34ff", 0x12AB34)]
+        [InlineData("rgb(0,255,0)", 0x00FF00)]
+        [InlineData("RGBA(0, 255, 0, 0.5)", 0x00FF00)]
+        [InlineData("rgb(100% 0% 50%)", 0xFF0080)]
+        [InlineData("rgb(300,-5,0)", 0xFF0000)]
+        [InlineData("Lime", 0x00FF00)]
+        [InlineData("rebeccapurple", 0x663399)]
+        [InlineData("DarkSlateGrey", 0x2F4F4F)]
+        public void StrokeColorsParse(string text, int expected)
+        {
+            var color = SvgStrokes.ParseColor(text);
+
+            Assert.NotNull(color);
+            Assert.Equal(expected, color.Value.ToArgb() & 0xFFFFFF);
+            Assert.Equal(255, color.Value.A);
+        }
+
+        [Theory]
+        [InlineData("currentColor")]
+        [InlineData("inherit")]
+        [InlineData("Window")]
+        [InlineData("url(#gradient)")]
+        [InlineData("#12345")]
+        [InlineData("rgb(1,2)")]
+        [InlineData("notacolor")]
+        public void UnreadableStrokeColorsAreNull(string text) =>
+            Assert.Null(SvgStrokes.ParseColor(text));
+
+        [Fact]
+        public void TouchingCollinearLinesOfDifferentStrokesStaySeparate()
+        {
+            var result = Import(Svg("<path d='M1 5H5' stroke='red'/><path d='M5 5H9' stroke='blue'/>"));
+
+            var lines = result.Entities.OfType<Line>().OrderBy(l => l.BoundingBox.Left).ToList();
+            Assert.Equal(2, lines.Count);
+            Assert.Equal(0xFF0000, lines[0].Color.ToArgb() & 0xFFFFFF);
+            Assert.Equal(0x0000FF, lines[1].Color.ToArgb() & 0xFFFFFF);
+            Assert.Equal(4, lines[0].Length, 6);
+            Assert.Equal(4, lines[1].Length, 6);
+        }
+
         [Fact]
         public void NonCutLayersAreDropped()
         {

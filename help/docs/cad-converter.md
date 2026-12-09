@@ -16,7 +16,8 @@ nest: what you see in the preview is what will be cut.
    contours OpenNest will cut, in order (see [below](#program)).
 3. **Layers**, **Colors** and **Line Types** in the file. Untick one to leave
    everything on it out of the drawing: dimensions, title blocks, notes or a border.
-   **All** and **None** tick or untick every layer.
+   **All** and **None** tick or untick every layer. An SVG file's colors are its line
+   colors. In a Boxes.py file, green and cyan lines come in on the **ETCH** layer as etch marks.
 4. **Bend Lines**, **Breakoffs**, **Tabbed Cutouts** and **Dimensions.** Expand a section
    to see or add them. Bend lines are found in the file when it's imported.
 5. **Preview.** Scroll to zoom, drag with the middle button to pan, and double-click

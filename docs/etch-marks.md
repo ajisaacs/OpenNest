@@ -8,7 +8,8 @@ outside it.
 ## Import
 
 - DXF and SVG imports keep geometry on `ETCH` and `SCRIBE` layers (any case) as etch, and
-  `ENGRAVE` as before. Text objects (`TEXT`, `MTEXT`) and block inserts are not imported: explode
+  `ENGRAVE` as before. In a Boxes.py SVG, green and cyan strokes (its etching and deep etching)
+  import on `ETCH` too, whatever their group; see [SVG import](svg-import-export.md). Text objects (`TEXT`, `MTEXT`) and block inserts are not imported: explode
   labels into lines, arcs or polylines first.
 - Marks are added after every other entity, so the cut geometry keeps the entity IDs it had when
   imports dropped marks.
