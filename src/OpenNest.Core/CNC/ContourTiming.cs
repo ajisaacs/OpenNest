@@ -120,7 +120,7 @@ namespace OpenNest.CNC
                 if (step.Kind == CutSimulationStepKind.Rapid)
                 {
                     if (at.DistanceTo(step.End) > Math.Tolerance.Epsilon)
-                        joined.Add(Travel(at, step.End, step.PartIndex));
+                        joined.Add(Travel(at, step.End, step.PartIndex, step.HeadRaised));
                     at = step.End;
                     continue;
                 }
@@ -134,9 +134,10 @@ namespace OpenNest.CNC
             return true;
         }
 
-        private static CutSimulationStep Travel(Vector from, Vector to, int partIndex) =>
+        private static CutSimulationStep Travel(Vector from, Vector to, int partIndex, bool headRaised = false) =>
             new()
             {
+                HeadRaised = headRaised,
                 Kind = CutSimulationStepKind.Rapid,
                 PartIndex = partIndex,
                 Start = from,

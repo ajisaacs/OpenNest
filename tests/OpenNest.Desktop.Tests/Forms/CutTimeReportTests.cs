@@ -88,6 +88,73 @@ public sealed class CutTimeReportTests : IDisposable
         Assert.Equal("01s", report.PierceTimeText);
     }
 
+    // Each sheet: 40 s of outside cut, 2 s of pierce and the 20 in rapid between the squares (2 s),
+    // 44 s; two sheets, 88 s.
+    [Fact]
+    public void BreakdownRows_SplitTheTimeOverEverySheet()
+    {
+        var nest = TwoSquares();
+        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches);
+
+        var rows = report.BreakdownRows.ToDictionary(r => r.Cells[0]);
+
+        Assert.Equal(["Cut, outside", "01m 20.0s", "90.9%", "160 in"], rows["Cut, outside"].Cells);
+        Assert.Equal(["Pierce", "4.0s", "4.5%", "4 pierces"], rows["Pierce"].Cells);
+        Assert.Equal(["Travel (rapid)", "4.0s", "4.5%", "40 in"], rows["Travel (rapid)"].Cells);
+        Assert.Equal(["Travel, head raised", "0.0s", "0.0%", "0 raises"], rows["Travel, head raised"].Cells);
+        Assert.Equal(["Total", "01m 28.0s", "100.0%", ""], rows["Total"].Cells);
+        Assert.True(rows["Total"].IsTotal);
+        Assert.Equal(report.CutTime, report.Analysis.Total.Total);
+    }
+
+    [Fact]
+    public void PlateRows_OnePlateHasNoTotalLine_SeveralDo()
+    {
+        var nest = TwoSquares();
+        var single = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches, plateNumber: 1);
+
+        var row = Assert.Single(single.PlateRows);
+        Assert.Equal(["1", "2", "2", "40.0s", "2.0s", "0.0s", "2.0s", "0.0s", "0.0s", "44.0s", "01m 28.0s", "100.0%"], row.Cells);
+
+        var second = TestNests.TwoSquares().Plates[0];
+        second.Quantity = 1;
+        nest.Plates.Add(second);
+        var rows = CutTimeReport.ForNest(nest, Entered()).PlateRows;
+        Assert.Equal(["1", "2", "Total"], rows.Select(r => r.Cells[0]));
+        Assert.Equal(["Total", "3", "", "", "", "", "", "", "", "", "02m 12.0s", "100.0%"], rows[^1].Cells);
+    }
+
+    [Fact]
+    public void PartRows_GiveEachPartsTimeOnOneSheet()
+    {
+        var nest = TwoSquares();
+        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches, plateNumber: 3);
+
+        var rows = report.PartRows;
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(["3", "1", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "0.0s", "0.0s", "21.0s", "47.7%"], rows[0].Cells);
+        // The rapid to the second square is charged to it.
+        Assert.Equal(["3", "2", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "2.0s", "0.0s", "23.0s", "52.3%"], rows[1].Cells);
+    }
+
+    [Fact]
+    public void ToTabSeparated_HeaderThenRows()
+    {
+        var text = CutTimeReport.ToTabSeparated(["A", "B"], [new CutTimeRow(["1", "2"]), new CutTimeRow(["3", "4"], true)]);
+
+        Assert.Equal($"A\tB{Environment.NewLine}1\t2{Environment.NewLine}3\t4{Environment.NewLine}", text);
+    }
+
+    [Theory]
+    [InlineData(3.44, "3.4s")]
+    [InlineData(0, "0.0s")]
+    [InlineData(125.26, "02m 05.3s")]
+    [InlineData(3723, "1h 02m 03s")]
+    [InlineData(3599.96, "1h 00m 00s")]
+    public void DetailTime_ToATenth(double seconds, string expected) =>
+        Assert.Equal(expected, CutTimeReport.DetailTime(TimeSpan.FromSeconds(seconds)));
+
     [Fact]
     public void Millimeters_ReadPerSecond()
     {

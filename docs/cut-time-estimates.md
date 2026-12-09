@@ -82,3 +82,25 @@ a known program against the machine's own run time.
 The plate time is the simulation total plus clamp-removal minutes, times the plate quantity.
 Distances and counts in the timing dialog still come from `Timing.GetTimingInfo`, which counts
 only Cut-layer moves as cut distance.
+
+## Time breakdown
+
+The timing window's Breakdown, Plates and Parts tabs come from `CutTimeAnalysis`
+(`src/OpenNest.Core/Estimating/CutTimeAnalysis.cs`), worded by `CutTimeReport` for both desktops.
+It sums the same simulation steps by kind, so its total equals `Timing.CalculateTime` exactly:
+
+- **Cut, outside** and **Cut, holes**: cutting moves by the perimeter rule above, leads excluded.
+- **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their contour's feed.
+- **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel**.
+- **Travel, head raised**: rapids marked with `HeadRaise.Marker` (or the arrival of a marked
+  sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. The timeline has no
+  Z axis, so this is their XY travel only; the raise and lower themselves add no time.
+- **Clamp removal**, once per sheet.
+- **Of which acceleration and corners**: each motion step's time over its distance at the
+  programmed feed. It is already inside the lines above and is not added to the total.
+
+Each part's line holds its own program's steps, travel into it included; cut-offs are listed as
+parts and marked, and common-line spans stay with the part that cuts them. The cost estimate's
+`PlateTimeBreakdown` instead spreads cut-offs and clamps over the parts and splits common lines.
+Plate lines show one sheet and the total over the plate's quantity; each table copies as
+tab-separated text.

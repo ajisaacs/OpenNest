@@ -41,6 +41,13 @@ namespace OpenNest.CNC
         public LayerType Layer { get; init; }
 
         /// <summary>
+        /// True for travel made with the head raised over parts already cut: a rapid marked with
+        /// <see cref="HeadRaise.Marker"/>, or the arrival rapid of a marked sub-program call. The
+        /// raise and lower themselves take no time here, since the timeline has no Z axis.
+        /// </summary>
+        public bool HeadRaised { get; init; }
+
+        /// <summary>
         /// The contour this move or pierce belongs to, numbered in cutting order; -1 for travel.
         /// </summary>
         public int ContourIndex { get; internal set; } = -1;
@@ -398,6 +405,8 @@ namespace OpenNest.CNC
             private Vector tool = Vector.Zero;
             private bool torchOn;
 
+            // A marked sub-program call raises the head for the travel to its first move.
+            private bool raiseNext;
 
             public List<CutSimulationStep> Steps { get; } = new();
             public int PartIndex { get; set; }
@@ -409,19 +418,26 @@ namespace OpenNest.CNC
 
                 for (var i = 0; i < program.Length; i++)
                 {
+                    // Posts raise the head for the rapid or call directly after a marker.
+                    var raised = i > 0 && HeadRaise.IsMarker(program[i - 1]);
                     switch (program[i])
                     {
                         case SubProgramCall { Program: { } sub } call:
+                            raiseNext |= raised;
                             var savedMode = mode;
                             var subOrigin = frameOrigin + call.Offset;
                             pos = subOrigin;
                             AddProgram(sub, subOrigin, ref mode, ref pos);
+                            // A call that made no travel (empty or all suppressed) raises nothing after it.
+                            raiseNext = false;
                             mode = savedMode;
                             break;
 
                         case RapidMove rapid:
                             var rapidEnd = Resolve(rapid.EndPoint, mode, pos, frameOrigin);
+                            raiseNext |= raised;
                             AddTravel(tool, rapidEnd);
+                            raiseNext = false;
                             torchOn = false; // A rapid in place still ends the cut.
                             pos = rapidEnd;
                             break;
@@ -470,6 +486,7 @@ namespace OpenNest.CNC
 
                 // A program that begins cutting away from the tool reaches its start head-up.
                 AddTravel(tool, start);
+                raiseNext = false;
 
                 if (!torchOn && kind == CutSimulationStepKind.Cut)
                 {
@@ -547,7 +564,9 @@ namespace OpenNest.CNC
                     Start = start,
                     End = end,
                     Length = distance,
+                    HeadRaised = raiseNext,
                 });
+                raiseNext = false;
             }
 
             private void Add(CutSimulationStep step)

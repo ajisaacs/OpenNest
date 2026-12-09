@@ -1213,7 +1213,8 @@ namespace OpenNest.Forms
         public void RemoveEmptyPlates() => PlateCommands.RemoveEmptyPlates(Nest, label => BeginChange(label));
 
         public void CalculateCurrentPlateCutTime() =>
-            ShowCutTime(cutparams => CutTimeReport.ForPlate(PlateView.Plate, cutparams, Nest.Units));
+            ShowCutTime(cutparams => CutTimeReport.ForPlate(PlateView.Plate, cutparams, Nest.Units,
+                Nest.Plates.IndexOf(PlateView.Plate) + 1));
 
         public void CalculateNestCutTime() =>
             ShowCutTime(cutparams => CutTimeReport.ForNest(Nest, cutparams));
@@ -1235,7 +1236,7 @@ namespace OpenNest.Forms
 
             if (cutParamsForm.ShowDialog() == DialogResult.OK)
             {
-                var timingForm = new TimingForm();
+                using var timingForm = new TimingForm();
                 timingForm.SetReport(report(cutParamsForm.GetCutParameters()));
                 timingForm.ShowDialog();
             }

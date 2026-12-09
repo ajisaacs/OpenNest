@@ -50,7 +50,7 @@ namespace OpenNest.Avalonia
                 return;
             var report = wholeNest
                 ? CutTimeReport.ForNest(nest, parameters)
-                : CutTimeReport.ForPlate(plate, parameters, nest.Units);
+                : CutTimeReport.ForPlate(plate, parameters, nest.Units, nest.Plates.IndexOf(plate) + 1);
             await TimingDialog.ShowAsync(this, report);
         }
 

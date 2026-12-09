@@ -111,8 +111,20 @@ estimates every plate.
 1. Enter the **Feedrate** (outside contours and cut-offs), **Hole feed**, **Rapid
    Feedrate** and **Pierce Time**, and pick the machine for **Acceleration**. The
    choices are remembered.
-2. Click **Accept**. The result lists the cut and rapid distances, the number of pierces
-   and the estimated **Cut Time**.
+2. Click **Accept**. The **Summary** tab lists the cut and rapid distances, the number
+   of pierces and the estimated **Cut Time**.
+3. The other tabs show where the time goes:
+    - **Breakdown**: the whole time split into outside cutting, hole cutting, lead-ins and
+      lead-outs, pierces, etching, travel, travel with the head raised over cut parts, and
+      clamp removal, each with its share, distance or count. The last line is how much of
+      it the machine spends speeding up and slowing down for corners.
+    - **Plates**: each plate's time for one sheet and for all its sheets.
+    - **Parts**: each part's time on one sheet, including the travel to reach it, and its
+      share of the sheet. Cut-offs are listed too.
+
+    **Copy** puts the open table on the clipboard, ready to paste into a spreadsheet.
+
+Head raises count only their travel: the time to lift and lower the head isn't included.
 
 Feeds are per minute in an inch nest and per second in a millimeter nest.
 
