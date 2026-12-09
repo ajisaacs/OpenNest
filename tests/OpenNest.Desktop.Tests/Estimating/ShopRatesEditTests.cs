@@ -72,6 +72,36 @@ public class ShopRatesEditTests
     }
 
     [Theory]
+    [InlineData("en-US", "1,5", "0.8")]
+    [InlineData("en-US", "90", "0,8")]
+    [InlineData("de-DE", "1.5", "0,8")]
+    public void RefusesMisplacedGroupSeparators(string culture, string hourly, string efficiency)
+    {
+        var edit = new ShopRatesEdit { Machines = new[] { new MachineRateRow("Laser 1", hourly, efficiency) } };
+
+        Assert.False(edit.TryBuild(new ShopRates(), out var rates, out _, CultureInfo.GetCultureInfo(culture)));
+        Assert.Null(rates);
+    }
+
+    [Theory]
+    [InlineData("en-US", "1,250.50", "0.8", "0.55")]
+    [InlineData("de-DE", "1.250,50", "0,8", "0,55")]
+    public void ReadsRatesInTheirCulture(string culture, string hourly, string efficiency, string price)
+    {
+        var edit = new ShopRatesEdit
+        {
+            Machines = new[] { new MachineRateRow("Laser 1", hourly, efficiency) },
+            Materials = new[] { new MaterialPriceRow("Mild Steel", "", price) },
+        };
+
+        Assert.True(edit.TryBuild(new ShopRates(), out var rates, out var errors, CultureInfo.GetCultureInfo(culture)),
+            string.Join("; ", errors));
+        Assert.Equal(1250.5, rates!.FindMachine("Laser 1")!.HourlyRate);
+        Assert.Equal(0.8, rates.FindMachine("Laser 1")!.Efficiency);
+        Assert.Equal(0.55, rates.FindMaterialPrice("Mild Steel", "")!.PricePerPound);
+    }
+
+    [Theory]
     [InlineData("1.5")]
     [InlineData("0.05")]
     [InlineData("")]

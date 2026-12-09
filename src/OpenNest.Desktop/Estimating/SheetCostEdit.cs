@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using OpenNest.Data;
 using OpenNest.Estimating;
 
@@ -35,17 +36,69 @@ public static class MoneyText
 
     /// <summary>
     /// Reads a sheet cost typed in a box: blank is null (automatic); otherwise a finite number of
-    /// zero or more, a currency symbol and group separators allowed. False for anything else.
+    /// zero or more (<see cref="TryParseAmount"/>). False for anything else.
     /// </summary>
     public static bool TryParseCost(string text, out double? cost, IFormatProvider provider = null)
     {
         cost = null;
         if (string.IsNullOrWhiteSpace(text))
             return true;
-        if (!double.TryParse(text.Trim(), NumberStyles.Currency, provider ?? CultureInfo.CurrentCulture, out var value)
-            || !double.IsFinite(value) || value < 0)
+        if (!TryParseAmount(text, out var value, provider) || value < 0)
             return false;
         cost = value;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads a finite number typed as money in the given culture: a currency symbol is allowed, and
+    /// so are group separators, but only between whole digit groups ("1,234.50" in en-US,
+    /// "1.234,50" in de-DE). A misplaced one ("0,55" in en-US, "1.5" in de-DE) is refused, since it
+    /// is most likely a decimal separator from another culture and reading it as grouping would
+    /// multiply the amount.
+    /// </summary>
+    public static bool TryParseAmount(string text, out double value, IFormatProvider provider = null)
+    {
+        var format = NumberFormatInfo.GetInstance(provider ?? CultureInfo.CurrentCulture);
+        var trimmed = (text ?? "").Trim();
+        return double.TryParse(trimmed, NumberStyles.Currency, format, out value)
+            && double.IsFinite(value)
+            && GroupsArePlaced(trimmed, format);
+    }
+
+    // The whole-number digits' group separators, if any, split them into groups of the culture's
+    // sizes (counted from the decimal separator); the leftmost group may be shorter.
+    private static bool GroupsArePlaced(string text, NumberFormatInfo format)
+    {
+        var decimalAt = new[] { format.CurrencyDecimalSeparator, format.NumberDecimalSeparator }
+            .Where(separator => !string.IsNullOrEmpty(separator))
+            .Select(separator => text.IndexOf(separator, StringComparison.Ordinal))
+            .Where(index => index >= 0)
+            .DefaultIfEmpty(text.Length)
+            .Min();
+        var whole = text[..decimalAt];
+        var first = whole.IndexOfAny("0123456789".ToCharArray());
+        if (first < 0)
+            return true;
+        var last = whole.LastIndexOfAny("0123456789".ToCharArray());
+        var digits = whole[first..(last + 1)];
+        var groups = digits
+            .Replace(format.NumberGroupSeparator, format.CurrencyGroupSeparator, StringComparison.Ordinal)
+            .Split(format.CurrencyGroupSeparator);
+        if (groups.Length == 1)
+            return true;
+
+        var sizes = format.CurrencyGroupSizes;
+        if (sizes.Length == 0)
+            return false;
+        for (var i = groups.Length - 1; i >= 0; i--)
+        {
+            var size = sizes[System.Math.Min(groups.Length - 1 - i, sizes.Length - 1)];
+            var group = groups[i];
+            if (size <= 0 || group.Length == 0 || !group.All(char.IsAsciiDigit))
+                return false;
+            if (i > 0 ? group.Length != size : group.Length > size)
+                return false;
+        }
         return true;
     }
 

@@ -192,6 +192,7 @@ public sealed record ShopRatesEdit
     private static string MaterialLabel(MaterialPriceRow row) =>
         string.IsNullOrWhiteSpace(row.Grade) ? $"{row.Name.Trim()} (any grade)" : $"{row.Name.Trim()} {row.Grade.Trim()}";
 
+    // See MoneyText.TryParseAmount: a misplaced group separator is refused, never read as grouping.
     private static bool TryNumber(string text, IFormatProvider provider, out double value) =>
-        double.TryParse((text ?? "").Trim(), NumberStyles.Currency, provider, out value) && double.IsFinite(value);
+        MoneyText.TryParseAmount(text, out value, provider);
 }

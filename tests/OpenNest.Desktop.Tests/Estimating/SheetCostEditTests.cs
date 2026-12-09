@@ -46,6 +46,33 @@ public class SheetCostEditTests
     public void NegativeOrUnreadableCostIsRefused(string text) =>
         Assert.False(MoneyText.TryParseCost(text, out _, Us));
 
+    [Theory]
+    [InlineData("en-US", "1,234.50", 1234.5)]
+    [InlineData("en-US", "$1,234,567", 1234567.0)]
+    [InlineData("en-US", "12,345", 12345.0)]
+    [InlineData("de-DE", "1.234,50", 1234.5)]
+    [InlineData("de-DE", "1.234,50 €", 1234.5)]
+    [InlineData("de-DE", "0,55", 0.55)]
+    [InlineData("de-DE", "1234,5", 1234.5)]
+    public void WellPlacedGroupSeparatorsRead(string culture, string text, double expected)
+    {
+        Assert.True(MoneyText.TryParseCost(text, out var cost, CultureInfo.GetCultureInfo(culture)));
+        Assert.Equal(expected, cost);
+    }
+
+    // A decimal separator from another culture is not grouping: reading it as one multiplies.
+    [Theory]
+    [InlineData("en-US", "0,55")]
+    [InlineData("en-US", "1,5")]
+    [InlineData("en-US", "1,23,456")]
+    [InlineData("en-US", "1234,56.7")]
+    [InlineData("en-US", ",5")]
+    [InlineData("de-DE", "1.5")]
+    [InlineData("de-DE", "0.55")]
+    [InlineData("de-DE", "12.34,5")]
+    public void MisplacedGroupSeparatorsAreRefused(string culture, string text) =>
+        Assert.False(MoneyText.TryParseCost(text, out _, CultureInfo.GetCultureInfo(culture)));
+
     [Fact]
     public void CostTextRoundTripsExactly()
     {
