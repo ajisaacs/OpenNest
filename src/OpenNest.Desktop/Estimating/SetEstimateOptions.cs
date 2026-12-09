@@ -30,6 +30,28 @@ public sealed record SetEstimateItem(Drawing Drawing, int Quantity)
     public CutType? CutType { get; init; }
 }
 
+/// <summary>
+/// The library part of a set to estimate, as Make Nests takes it: sets read from the server
+/// with how many kits of each, and library drawings on their own with how many of each. They are
+/// grouped by <see cref="SetReleasePlan.Build(IReadOnlyList{SetReleasePlanLine}, IReadOnlyList{SetReleaseDrawingLine}, bool)"/>
+/// with Make Nests' own limits: a drawing listed by several sets, or by a set and on its own,
+/// is one line with the quantities summed.
+/// </summary>
+/// <param name="Sets">Sets read from the server, so every member carries its drawing's current record; may be empty.</param>
+/// <param name="Drawings">Library drawings on their own, as read from the library; may be empty.</param>
+public sealed record SetEstimateLibrary(IReadOnlyList<SetReleasePlanLine> Sets, IReadOnlyList<SetReleaseDrawingLine> Drawings)
+{
+    /// <summary>Include archived library drawings; false leaves them out, as Make Nests does unless they are ticked back in.</summary>
+    public bool IncludeArchived { get; init; }
+
+    /// <summary>
+    /// Each library drawing's geometry read from its package, by library drawing id (as
+    /// <see cref="LibraryDrawingInsert"/> reads it). Every drawing of a group that will be nested
+    /// needs one; a group that is refused needs none (see <see cref="NestEstimator.PlanSet"/>).
+    /// </summary>
+    public IReadOnlyDictionary<Guid, Drawing> Packages { get; init; }
+}
+
 /// <summary>Where a set estimate is.</summary>
 public enum SetEstimateStage
 {
@@ -40,7 +62,12 @@ public enum SetEstimateStage
     Estimating,
 }
 
-/// <summary>Progress of <see cref="NestEstimator.EstimateSet"/>: which group (zero-based, of the releasable ones) and what it is doing.</summary>
+/// <summary>
+/// Progress of <see cref="NestEstimator.EstimateSet"/>: which group and what it is doing.
+/// <see cref="GroupIndex"/> is zero-based over every group in <see cref="SetEstimate.Groups"/>
+/// order and <see cref="GroupCount"/> counts them all, refused groups included, though a refused
+/// group reports nothing.
+/// </summary>
 public sealed record SetEstimateProgress(int GroupIndex, int GroupCount, string GroupKey, SetEstimateStage Stage);
 
 /// <summary>
@@ -75,6 +102,13 @@ public sealed record SetEstimateOptions
     public string EngineName { get; init; }
 
     /// <summary>
+    /// The desktop's engine choice used when <see cref="EngineName"/> is null; null reads the
+    /// stored one (<see cref="EngineSelectionSettings.DefaultPath"/>). An engine it names that is
+    /// not available falls back to Default with a warning, as the desktop does.
+    /// </summary>
+    public EngineSelectionSettings EngineSelection { get; init; }
+
+    /// <summary>
     /// A wall-clock limit for each Auto Nest solve, keeping the best valid layout found by then
     /// (<see cref="Engine.NestingEngines.DeadlineNestingEngine"/>); null runs the engine to the
     /// end, as Make Nests does. A limited solve depends on the clock.
@@ -96,7 +130,8 @@ public sealed record SetEstimateOptions
     /// How each group's nest is timed and priced (<see cref="NestEstimator.Estimate"/>): feeds,
     /// Plan Cutting settings, shop rates and material catalogs. Its machine and plate indices are
     /// ignored: each group uses its own machine and every plate. Its cut parameters, when set, must
-    /// be in every nested group's units; leave them null for a set mixing units.
+    /// be in every nested group's units, and its cutting parameters (which carry no units) need
+    /// every nested group in one unit system; leave both null for a set whose nested groups mix units.
     /// </summary>
     public NestEstimateOptions Estimate { get; init; }
 }

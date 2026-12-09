@@ -156,7 +156,12 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         var root = json.RootElement;
         Assert.False(root.GetProperty("isComplete").GetBoolean());
         Assert.Equal(2, root.GetProperty("totals").GetProperty("unplaced").GetInt32());
-        Assert.Contains(root.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("not placed"));
+        // Nothing fits, so Auto Nest keeps no layout: the group is not nested and shows no price.
+        var group = Assert.Single(root.GetProperty("groups").EnumerateArray());
+        Assert.False(group.GetProperty("nested").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, group.GetProperty("estimate").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("totals").GetProperty("cost").GetProperty("total").ValueKind);
+        Assert.Contains(root.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("could not keep a layout"));
 
         Assert.StartsWith("Error: no session drawing is named 'SYN-Z'",
             await tools.EstimateSet(drawings: [new SetDrawingInput { Drawing = "SYN-Z" }]));
@@ -169,5 +174,41 @@ public sealed class McpEstimateSetToolsTests : IDisposable
             drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", CutType = "saw" }]));
         Assert.StartsWith("Error:", await tools.EstimateSet(
             drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 0 }], engine: "Rectangles"));
+    }
+
+    [Fact]
+    public async Task EstimateSet_RefusesFeedsAndLeadsOnlyWhenTheGroupsToNestMixUnits()
+    {
+        // No session material or thickness: a millimeter library drawing with none is refused, so not nested.
+        var nest = new Nest("Acme quote");
+        nest.Drawings.Add(new Drawing("1001 A01 PT01", Rectangle(10, 10)));
+        var session = new NestSession { Nest = nest };
+        var metric = new Drawing("1001 A01 PT02", Rectangle(100, 50))
+        {
+            Library = new DrawingLibraryLink("http://nest-server.test", Guid.NewGuid(), 1, CutType.Laser, 0, "", "",
+                Units.Millimeters, "", ""),
+        };
+        session.Drawings.Add(metric);
+        var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
+        var inch = new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 2, Material = "Mild Steel", Grade = "A36", Thickness = 0.25 };
+
+        using var json = JsonDocument.Parse(await tools.EstimateSet(
+            drawings: [inch, new SetDrawingInput { Drawing = "1001 A01 PT02" }],
+            engine: "Rectangles", feedrate: 100, cuttingParametersPath: Leads()));
+        var root = json.RootElement;
+        var groups = root.GetProperty("groups").EnumerateArray().ToList();
+        Assert.True(groups[0].GetProperty("nested").GetBoolean());
+        Assert.False(groups[1].GetProperty("nested").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, groups[1].GetProperty("estimate").ValueKind);
+        Assert.False(root.GetProperty("isComplete").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("totals").GetProperty("seconds").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("totals").GetProperty("cost").GetProperty("total").ValueKind);
+
+        // Given a material and thickness, the millimeter drawing is nested beside the inch one.
+        var nested = new SetDrawingInput { Drawing = "1001 A01 PT02", Material = "Aluminum", Grade = "5052", Thickness = 3 };
+        Assert.StartsWith("Error: the cutting settings file has no units", await tools.EstimateSet(
+            drawings: [inch, nested], engine: "Rectangles", cuttingParametersPath: Leads()));
+        Assert.StartsWith("Error: feeds are in one unit system", await tools.EstimateSet(
+            drawings: [inch, nested], engine: "Rectangles", feedrate: 100));
     }
 }

@@ -68,7 +68,8 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "estimate_set")]
         [Description(
             "Quote a set of drawings: a dry run of Make Nests that saves nothing. The drawings are grouped as Make "
-                + "Nests groups them (material, grade, thickness, units, cut type), each group is nested on a throwaway "
+                + "Nests groups them (material, grade, thickness, units, cut type), each group is nested fresh (never merged "
+                + "into a Draft nest, as Make Nests may) on a throwaway "
                 + "nest made from the nest defaults with the desktop's engine, on the machine's Plate Sizes for its "
                 + "material and thickness (else the nest defaults' plate) unless sheetSizes are given, then planned on a "
                 + "copy and timed and priced as estimate_nest does. Drawings come from the session (loaded nest or "
@@ -77,8 +78,9 @@ namespace OpenNest.Mcp.Tools
                 + "input, else its library link, else its own material, else the session nest's. Returns JSON: "
                 + "isComplete (false with any unplaced part, refused or failed group, or unplanned plate), totals, each "
                 + "drawing's requested, placed and unplaced quantity with time, money and sheet share per piece, and each "
-                + "group with its key, sheets and the estimate_nest JSON of its nest. Times in seconds; money is null "
-                + "where a rate or sheet cost is missing.")]
+                + "group with its key, sheets and the estimate_nest JSON of its nest (null when it was not nested). Times "
+                + "in seconds; money is null where a rate or sheet cost is missing, and the totals' time, sheets and money "
+                + "are null when a group was refused or failed to nest.")]
         public async Task<string> EstimateSet(
             [Description("Session drawings: [{\"drawing\": exact name, \"quantity\": n, \"material\"?, \"grade\"?, \"thickness\"?, \"cutType\"?: laser|waterjet|plasma}] (optional)")]
                 SetDrawingInput[] drawings = null,
@@ -113,25 +115,27 @@ namespace OpenNest.Mcp.Tools
                     return error;
                 items.Add(item);
             }
+            SetEstimateLibrary library = null;
+            NestServerTools libraryTools = null;
             if ((sets?.Length ?? 0) + (libraryDrawings?.Length ?? 0) > 0)
             {
                 if (_server == null || _server.Error != null)
                     return "Error: " + (_server?.Error ?? "Library sets and drawings need Database mode.");
+                libraryTools = new NestServerTools(_server);
                 try
                 {
-                    var (library, libraryWarnings, error) = await new NestServerTools(_server)
-                        .LibraryItemsAsync(sets, libraryDrawings, includeArchived, cancellationToken);
-                    if (library == null)
+                    var (lines, error) = await libraryTools.LibraryLinesAsync(sets, libraryDrawings, includeArchived,
+                        cancellationToken);
+                    if (lines == null)
                         return "Error: " + error;
-                    items.AddRange(library);
-                    warnings.AddRange(libraryWarnings);
+                    library = lines;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     return "Error: the library could not be read: " + ex.Message;
                 }
             }
-            if (items.Count == 0)
+            if (items.Count == 0 && library == null)
                 return "Error: give at least one session drawing, set or library drawing to estimate.";
 
             var sizes = SheetSizes.Parse(sheetSizes, out var sizeError);
@@ -148,20 +152,55 @@ namespace OpenNest.Mcp.Tools
                         + string.Join(", ", NestingEngineRegistry.AvailableEngines.Select(e => e.Name)) + ".";
             }
 
+            // Make Nests' groups decide which units the feeds and leads meet and which packages are read:
+            // a refused group is not nested, so it needs neither.
+            SetReleasePlan plan;
+            try
+            {
+                plan = NestEstimator.PlanSet(items, library);
+            }
+            catch (ArgumentException ex)
+            {
+                return "Error: " + ex.Message;
+            }
+            var nested = plan.Groups.Where(g => g.CanRelease).ToList();
+            var units = nested.Select(g => g.Units).Distinct().ToList();
             CutParameters feeds = null;
             if (feedrate != null || holeFeedrate != null || etchFeedrate != null || rapidFeedrate != null || pierceSeconds != null)
             {
-                var units = items.Select(UnitsOf).Distinct().ToList();
                 if (units.Count > 1)
-                    return "Error: feeds are in one unit system, but the drawings are in inches and millimeters; omit the feeds.";
-                feeds = EstimateTools.Feeds(units[0], feedrate, holeFeedrate, etchFeedrate, rapidFeedrate, pierceSeconds,
-                    out var feedError);
+                    return "Error: feeds are in one unit system, but the groups to nest are in inches and millimeters; omit the feeds.";
+                feeds = EstimateTools.Feeds(units.FirstOrDefault(), feedrate, holeFeedrate, etchFeedrate, rapidFeedrate,
+                    pierceSeconds, out var feedError);
                 if (feeds == null)
                     return feedError;
             }
             var cutting = EstimateTools.Cutting(cuttingParametersPath, out var cuttingError);
             if (cuttingError != null)
                 return cuttingError;
+            if (cutting != null && units.Count > 1)
+                return "Error: the cutting settings file has no units, but the groups to nest are in inches and millimeters; "
+                    + "omit cuttingParametersPath.";
+
+            if (library != null)
+            {
+                var libraryIds = library.Sets.SelectMany(l => l.Set.Members.Select(m => m.DrawingId))
+                    .Concat(library.Drawings.Select(d => d.Drawing.Id)).ToHashSet();
+                try
+                {
+                    var (packages, packageWarnings, error) = await libraryTools.LibraryPackagesAsync(
+                        nested.SelectMany(g => g.Items).Select(i => i.Drawing).Where(r => libraryIds.Contains(r.Id)),
+                        cancellationToken);
+                    if (packages == null)
+                        return "Error: " + error;
+                    library = library with { Packages = packages };
+                    warnings.AddRange(packageWarnings);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return "Error: the library could not be read: " + ex.Message;
+                }
+            }
 
             var defaults = _settings.LoadSavedNestDefaults(out var defaultsStatus);
             if (defaultsStatus == NestDefaultsStatus.Invalid)
@@ -177,7 +216,7 @@ namespace OpenNest.Mcp.Tools
             SetEstimate estimate;
             try
             {
-                estimate = NestEstimator.EstimateSet(items, new SetEstimateOptions
+                estimate = NestEstimator.EstimateSet(items, library, new SetEstimateOptions
                 {
                     NestDefaults = defaults,
                     Machines = _settings.LoadSavedMachines(),
@@ -236,14 +275,12 @@ namespace OpenNest.Mcp.Tools
 
         private static bool Blank(string text) => string.IsNullOrWhiteSpace(text);
 
-        private static Units UnitsOf(SetEstimateItem item) => item.Units ?? item.Drawing.Library?.Units ?? Units.Inches;
-
         private static object Describe(SetEstimate estimate, List<string> warnings) => new
         {
             isComplete = estimate.IsComplete,
             totals = new
             {
-                seconds = EstimateTools.Seconds(estimate.Total),
+                seconds = estimate.Total is TimeSpan total ? EstimateTools.Seconds(total) : (double?)null,
                 sheets = estimate.Sheets,
                 unplaced = estimate.UnplacedQuantity,
                 cost = new
@@ -258,7 +295,7 @@ namespace OpenNest.Mcp.Tools
             },
             drawings = estimate.Drawings.Select(d => new
             {
-                name = d.Drawing.Name,
+                name = d.Name,
                 group = d.GroupKey,
                 requested = d.RequestedQuantity,
                 placed = d.PlacedQuantity,
@@ -283,6 +320,7 @@ namespace OpenNest.Mcp.Tools
                 refusal = g.Refusal.Length == 0 ? null : g.Refusal,
                 error = g.Error.Length == 0 ? null : g.Error,
                 note = g.Note.Length == 0 ? null : g.Note,
+                nested = g.IsNested,
                 engine = g.EngineName,
                 sheets = g.Sheets,
                 unplaced = g.UnplacedQuantity,

@@ -792,38 +792,47 @@ namespace OpenNest.Mcp.Tools
             });
 
         /// <summary>
-        /// The library drawings of <paramref name="sets"/> and <paramref name="drawings"/> as Make Nests
-        /// reads them (<see cref="SetReleasePlan"/>, then each drawing's package copied in as
-        /// <see cref="LibraryDrawingInsert"/> copies it, onto a blank nest of its units), as set
-        /// estimate lines with their summed quantities. Only reads the server; null and an error when
-        /// a set, drawing or package cannot be read. The warnings name archived drawings left out.
+        /// The library <paramref name="sets"/> and <paramref name="drawings"/> as Make Nests takes
+        /// them (resolved by id or exact name and checked by <see cref="SetReleasePlan"/>), for a set
+        /// estimate, without packages. Only reads the server; null and an error when a set or
+        /// drawing cannot be read or the lines break Make Nests' limits.
         /// </summary>
-        internal async Task<(List<Desktop.Estimating.SetEstimateItem> Items, List<string> Warnings, string Error)> LibraryItemsAsync(
+        internal async Task<(Desktop.Estimating.SetEstimateLibrary Library, string Error)> LibraryLinesAsync(
             ReleaseSetInput[] sets, DrawingQuantityInput[] drawings, bool includeArchived, CancellationToken cancellationToken)
         {
             if (_server.Error != null)
-                return (null, null, _server.Error);
+                return (null, _server.Error);
             var (plan, error) = await BuildPlanAsync(sets, drawings, includeArchived, cancellationToken);
             if (plan == null)
-                return (null, null, error);
-            var warnings = plan.SkippedArchived
-                .Select(m => $"'{m.Drawing?.Name ?? m.DrawingId.ToString()}' is archived in the library, so it was left out.")
-                .ToList();
-            var items = new List<Desktop.Estimating.SetEstimateItem>();
-            foreach (var item in plan.Groups.SelectMany(g => g.Items))
+                return (null, error);
+            return (new Desktop.Estimating.SetEstimateLibrary(plan.Lines, plan.Drawings) { IncludeArchived = includeArchived }, null);
+        }
+
+        /// <summary>
+        /// Each of <paramref name="records"/>' packages read as Make Nests reads it (copied in as
+        /// <see cref="LibraryDrawingInsert"/> copies it, onto a blank nest of its units), by drawing
+        /// id. Only reads the server; null and an error when a package cannot be read.
+        /// </summary>
+        internal async Task<(Dictionary<Guid, Drawing> Packages, List<string> Warnings, string Error)> LibraryPackagesAsync(
+            IEnumerable<DrawingLibraryRecord> records, CancellationToken cancellationToken)
+        {
+            var packages = new Dictionary<Guid, Drawing>();
+            var warnings = new List<string>();
+            foreach (var record in records)
             {
-                var record = item.Drawing;
+                if (packages.ContainsKey(record.Id))
+                    continue;
                 var bytes = await _server.Library.GetRevisionPackageAsync(record.Id, record.Revision, cancellationToken);
                 if (bytes == null)
                     return (null, null, $"'{record.Name}' revision {record.Revision} is no longer in the library.");
                 var insert = LibraryDrawingInsert.Plan(new Nest { Units = record.Units }, _server.ServerUrl, record,
-                    ReadPackage(bytes), item.Quantity);
+                    ReadPackage(bytes), 1);
                 if (insert.IsRefused)
                     return (null, null, insert.Refusal);
                 warnings.AddRange(insert.Warnings);
-                items.Add(new Desktop.Estimating.SetEstimateItem(insert.Drawing, item.Quantity));
+                packages.Add(record.Id, insert.Drawing);
             }
-            return (items, warnings, null);
+            return (packages, warnings, null);
         }
 
         private async Task<(SetReleasePlan Plan, string Error)> BuildPlanAsync(ReleaseSetInput[] sets,

@@ -476,6 +476,31 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task EstimateSet_TakesASetAsMakeNestsDoes_NotAsDrawingsOnTheirOwn()
+    {
+        using var server = new Server();
+        // No material: Make Nests refuses its group, so it is not nested and its package is not read.
+        await server.StoreAsync("SYN-D", 4, "");
+        Assert.StartsWith("Created set.", await server.Tools.CreateSet("Synthetic big kit", new[] { Member("SYN-D", 200) },
+            "Synthetic set customer"));
+        var tools = new EstimateSetTools(new mcp::OpenNest.Mcp.NestSession(), server.Machines, null, server.Context);
+
+        // 200 in each of 1000 kits is 200,000: more than a drawing on its own may ask for, as in Make Nests.
+        using var json = System.Text.Json.JsonDocument.Parse(await tools.EstimateSet(
+            sets: new[] { new ReleaseSetInput { Set = "Synthetic big kit", Quantity = 1000 } }, engine: "Rectangles"));
+        var root = json.RootElement;
+        var drawing = Assert.Single(root.GetProperty("drawings").EnumerateArray());
+        Assert.Equal((200_000, 0), (drawing.GetProperty("requested").GetInt32(), drawing.GetProperty("placed").GetInt32()));
+        var group = Assert.Single(root.GetProperty("groups").EnumerateArray());
+        Assert.Equal(SetReleasePlan.UnassignedKey, group.GetProperty("key").GetString());
+        Assert.False(group.GetProperty("nested").GetBoolean());
+
+        // Make Nests' own limit on kits, naming the set.
+        Assert.StartsWith("Error: The quantity of set 'Synthetic big kit'", await tools.EstimateSet(
+            sets: new[] { new ReleaseSetInput { Set = "Synthetic big kit", Quantity = 1001 } }, engine: "Rectangles"));
+    }
+
+    [Fact]
     public async Task MakeNests_RefusesEveryGroupWhenOneCannotBeReleased()
     {
         using var server = new Server();

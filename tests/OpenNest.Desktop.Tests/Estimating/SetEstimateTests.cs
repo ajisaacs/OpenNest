@@ -2,6 +2,7 @@ using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
 using OpenNest.Desktop.Estimating;
+using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 using OpenNest.IO;
 
@@ -160,7 +161,8 @@ public class SetEstimateTests
             Assert.All(group.Estimate!.Plates, p => Assert.Equal(PlateEstimatePlan.PlannedForEstimate, p.Plan));
             Assert.Equal(group.Estimate.Sheets, group.Sheets);
         }
-        Assert.Equal(estimate.Groups.Sum(g => g.Sheets), estimate.Sheets);
+        Assert.Equal((int?)estimate.Groups.Sum(g => g.Sheets), estimate.Sheets);
+        Assert.Equal(estimate.Groups.Aggregate(TimeSpan.Zero, (t, g) => t + g.Estimate!.Total), estimate.Total);
         Assert.Equal([0, 0, 1, 1], progress.Select(p => p.GroupIndex));
         Assert.Equal([SetEstimateStage.Nesting, SetEstimateStage.Estimating, SetEstimateStage.Nesting, SetEstimateStage.Estimating],
             progress.Select(p => p.Stage));
@@ -241,6 +243,9 @@ public class SetEstimateTests
         Assert.Equal(3, estimate.Drawings[2].UnplacedQuantity);
         Assert.Null(estimate.Drawings[2].CostPerPiece);
         Assert.Null(estimate.TotalCost);
+        Assert.Null(estimate.Total);
+        Assert.Null(estimate.Sheets);
+        Assert.False(refused.IsNested);
         Assert.Contains(estimate.Warnings, w => w.Contains("1001 A01 PT04: 2 of 2 required not placed."));
         Assert.Contains(estimate.Warnings, w => w.StartsWith("No material or thickness: not nested"));
     }
@@ -285,8 +290,200 @@ public class SetEstimateTests
         Assert.ThrowsAny<OperationCanceledException>(() => NestEstimator.EstimateSet(items, Options(), token: canceled.Token));
     }
 
+    // A library drawing record as the server returns it.
+    private static DrawingLibraryRecord Record(string name, string material = "", double thickness = 0, bool archived = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        Revision = 1,
+        Name = name,
+        Customer = "Acme",
+        MaterialName = material,
+        MaterialGrade = material.Length == 0 ? "" : "A36",
+        Thickness = thickness,
+        Units = Units.Inches,
+        CutType = CutType.Laser,
+        Archived = archived,
+    };
+
+    // A set as the server returns it, every member carrying its drawing's record.
+    private static DrawingSetRecord Set(string name, params (DrawingLibraryRecord Drawing, int Quantity)[] members) => new()
+    {
+        Id = Guid.NewGuid(),
+        Revision = 1,
+        Name = name,
+        Customer = "Acme",
+        Members = members.Select(m => new DrawingSetMember { DrawingId = m.Drawing.Id, Quantity = m.Quantity, Drawing = m.Drawing })
+            .ToList(),
+    };
+
+    [Fact]
+    public void LibrarySets_AreGroupedAsMakeNestsGroupsThem_WithMembersSummedAndOnlyNestedPackagesNeeded()
+    {
+        var a = Record("1001 A01 PT01", Steel, 0.25);
+        var b = Record("1001 A01 PT02", Steel, 0.25);
+        var loose = Record("1001 A01 PT05");
+        var archived = Record("1001 A01 PT06", Steel, 0.25, archived: true);
+        var set = Set("Acme kit", (a, 2), (b, 1), (loose, 4), (archived, 1));
+        var part = Part("1001 A01 PT07", 6, 6, Steel, "A36");
+        part.Customer = "Acme";
+        var item = new SetEstimateItem(part, 2) { Thickness = 0.25 };
+        var library = new SetEstimateLibrary([new SetReleasePlanLine(set, 3)], [new SetReleaseDrawingLine(a, 1)])
+        {
+            // No package for the unassigned drawing: its group is refused, so it is never read.
+            Packages = new Dictionary<Guid, Drawing>
+            {
+                [a.Id] = Part(a.Name, 10, 10, "", ""),
+                [b.Id] = Part(b.Name, 20, 10, "", ""),
+            },
+        };
+
+        var estimate = NestEstimator.EstimateSet([item], library, Options());
+
+        Assert.Equal(["1001 A01 PT07", "1001 A01 PT01", "1001 A01 PT02", "1001 A01 PT05"], estimate.Drawings.Select(d => d.Name));
+        Assert.Equal([2, 7, 3, 12], estimate.Drawings.Select(d => d.RequestedQuantity));
+        Assert.Same(item, estimate.Drawings[0].Item);
+        Assert.Same(a, estimate.Drawings[1].LibraryItem!.Drawing);
+        Assert.Null(estimate.Drawings[3].Drawing);
+        var steel = estimate.Groups[0];
+        Assert.True(steel.IsComplete, string.Join("\n", estimate.Warnings));
+        Assert.Equal([2, 7, 3], estimate.Drawings.Take(3).Select(d => d.PlacedQuantity));
+        Assert.Equal("Acme", steel.Nest!.Customer);
+        Assert.Equal(SetReleasePlan.UnassignedKey, estimate.Groups[1].Key);
+        Assert.Contains(estimate.Warnings, w => w == "'1001 A01 PT06' is archived in the library, so it was left out.");
+
+        // A nested library drawing needs its package.
+        Assert.Throws<ArgumentException>(() => NestEstimator.EstimateSet([], library with
+        {
+            Packages = new Dictionary<Guid, Drawing> { [a.Id] = Part(a.Name, 10, 10, "", "") },
+        }, Options()));
+
+        // Ticked back in, the archived drawing is nested, with Make Nests' note on its group.
+        var included = NestEstimator.PlanSet([], library with { IncludeArchived = true });
+        Assert.Contains("'1001 A01 PT06' is archived in the library.", included.Groups[0].Warnings);
+        var withArchived = NestEstimator.EstimateSet([], library with
+        {
+            IncludeArchived = true,
+            Packages = new Dictionary<Guid, Drawing>(library.Packages!) { [archived.Id] = Part(archived.Name, 5, 5, "", "") },
+        }, Options());
+        Assert.Contains(withArchived.Warnings, w => w.EndsWith(": '1001 A01 PT06' is archived in the library."));
+        Assert.Equal(["'1001 A01 PT06' is archived in the library."], withArchived.Groups[0].Warnings);
+    }
+
+    [Fact]
+    public void LibrarySets_TakeMakeNestsLimits_NotTheLimitsOfDrawingsOnTheirOwn()
+    {
+        // Two sets of 300 members: 600 drawings, more than may be released on their own.
+        var first = Set("Acme kit 1", Enumerable.Range(0, 300).Select(i => (Record($"1001 A01 P{i:000}"), 1)).ToArray());
+        var second = Set("Acme kit 2", Enumerable.Range(0, 300).Select(i => (Record($"1001 A02 P{i:000}"), 1)).ToArray());
+        var two = NestEstimator.EstimateSet([], new SetEstimateLibrary([new(first, 1), new(second, 1)], []), Options());
+        Assert.Equal(600, two.Drawings.Count);
+        Assert.Equal(600, two.UnplacedQuantity);
+
+        // A member of 200 in 1000 kits: 200,000, more than one drawing on its own may ask for.
+        var kit = Set("Acme kit 3", (Record("1001 A03 PT01"), 200));
+        var many = NestEstimator.EstimateSet([], new SetEstimateLibrary([new(kit, 1000)], []), Options());
+        Assert.Equal(200_000, Assert.Single(many.Drawings).RequestedQuantity);
+
+        // Make Nests' own limits still hold, and the message names what is wrong.
+        var tooMany = Assert.ThrowsAny<ArgumentException>(() =>
+            NestEstimator.EstimateSet([], new SetEstimateLibrary([new(kit, 1001)], []), Options()));
+        Assert.Contains("set 'Acme kit 3'", tooMany.Message);
+        var item = new SetEstimateItem(Part("1001 A01 PT01", 10, 10, Steel, "A36"), 100_001) { Thickness = 0.25 };
+        Assert.Contains("'1001 A01 PT01'", Assert.ThrowsAny<ArgumentException>(() => NestEstimator.EstimateSet([item], Options())).Message);
+        var loose = Enumerable.Range(0, 300).Select(i => new SetReleaseDrawingLine(Record($"1001 A04 P{i:000}"), 1)).ToList();
+        var items = Enumerable.Range(0, 201).Select(i => new SetEstimateItem(Part($"1001 A05 P{i:000}", 1, 1, "", ""), 1)).ToList();
+        Assert.Contains("drawings outside sets", Assert.Throws<ArgumentException>(() =>
+            NestEstimator.EstimateSet(items, new SetEstimateLibrary([], loose), Options())).Message);
+    }
+
+    [Fact]
+    public void AGroupWhoseEngineThrows_IsNotNested_AndTheTotalsShowNoPrice()
+    {
+        var engine = "SetEstimateTests throwing " + Guid.NewGuid();
+        NestingEngineRegistry.Register(engine, "test", () => new Engine((_, _) => throw new InvalidOperationException("synthetic failure")));
+        var items = TwoMaterials();
+
+        var estimate = NestEstimator.EstimateSet(items, Options() with { EngineName = engine });
+
+        Assert.False(estimate.IsComplete);
+        Assert.All(estimate.Groups, g =>
+        {
+            Assert.False(g.IsNested);
+            Assert.Null(g.Estimate);
+            Assert.Contains("synthetic failure", g.Error);
+            Assert.Empty(g.Nest!.Plates);
+        });
+        Assert.All(estimate.Drawings, d => Assert.Null(d.CostPerPiece));
+        Assert.Null(estimate.TotalCost);
+        Assert.Null(estimate.MaterialCost);
+        Assert.Null(estimate.Total);
+        Assert.Null(estimate.Sheets);
+        Assert.Equal(items.Sum(i => i.Quantity), estimate.UnplacedQuantity);
+    }
+
+    [Fact]
+    public void AGroupThatTimesOutWithNoLayout_IsNotNested()
+    {
+        var engine = "SetEstimateTests waiting " + Guid.NewGuid();
+        NestingEngineRegistry.Register(engine, "test", () => new Engine((_, token) =>
+        {
+            token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("The time limit never came.");
+        }));
+        var items = new List<SetEstimateItem> { new(Part("1001 A01 PT01", 10, 10, Steel, "A36"), 2) { Thickness = 0.25 } };
+
+        var estimate = NestEstimator.EstimateSet(items, Options() with { EngineName = engine, TimeLimit = TimeSpan.FromMilliseconds(200) });
+
+        var group = Assert.Single(estimate.Groups);
+        Assert.False(group.IsNested);
+        Assert.Contains("time limit", group.Error);
+        Assert.Null(estimate.TotalCost);
+        Assert.False(estimate.IsComplete);
+    }
+
+    [Fact]
+    public void AnUnavailableSavedEngine_FallsBackToDefault_WithAWarningOnly()
+    {
+        var items = new List<SetEstimateItem> { new(Part("1001 A01 PT01", 10, 10, Steel, "A36"), 1) { Thickness = 0.25 } };
+        var options = Options() with
+        {
+            EngineName = null,
+            EngineSelection = new EngineSelectionSettings { EngineName = "No such plug-in" },
+            TimeLimit = TimeSpan.FromSeconds(2),
+        };
+
+        var estimate = NestEstimator.EstimateSet(items, options);
+
+        Assert.Equal(EngineSelectionSettings.DefaultEngineName, Assert.Single(estimate.Groups).EngineName);
+        Assert.Contains("Saved Auto Nest engine 'No such plug-in' is unavailable. Using Default.", estimate.Warnings);
+        Assert.True(estimate.IsComplete, string.Join("\n", estimate.Warnings));
+    }
+
+    [Fact]
+    public void CuttingParameters_NeedTheNestedGroupsInOneUnitSystem()
+    {
+        var inch = new SetEstimateItem(Part("1001 A01 PT01", 10, 10, Steel, "A36"), 1) { Thickness = 0.25 };
+        var metric = new SetEstimateItem(Part("1001 A01 PT02", 100, 100, Steel, "A36"), 1) { Thickness = 6, Units = Units.Millimeters };
+        var leadsOnly = Options() with { Estimate = new NestEstimateOptions { CuttingParameters = Leads(), ShopRates = Rates } };
+
+        Assert.Contains("carry no units", Assert.Throws<ArgumentException>(() =>
+            NestEstimator.EstimateSet([inch, metric], leadsOnly)).Message);
+
+        // A refused millimeter line is not nested, so it does not count.
+        var refused = NestEstimator.EstimateSet([inch, metric with { Thickness = null }], leadsOnly);
+        Assert.True(refused.Groups[0].IsNested);
+        Assert.False(refused.Groups[1].IsNested);
+    }
+
     private sealed class SyncProgress(Action<SetEstimateProgress> report) : IProgress<SetEstimateProgress>
     {
         public void Report(SetEstimateProgress value) => report(value);
+    }
+
+    private sealed class Engine(Func<NestJob, CancellationToken, NestJobResult> solve) : INestingEngine
+    {
+        public NestJobResult Solve(NestJob job, IProgress<NestJobProgress>? progress = null, CancellationToken token = default) =>
+            solve(job, token);
     }
 }

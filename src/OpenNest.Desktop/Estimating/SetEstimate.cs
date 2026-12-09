@@ -5,38 +5,55 @@ using System.Linq;
 namespace OpenNest.Desktop.Estimating;
 
 /// <summary>
-/// One input line of a set estimate: what was asked for, what the group's nest placed, and its
-/// time, money and sheet share per piece from the group's <see cref="NestEstimate"/>.
+/// One line of a set estimate, a session item or a library drawing: what was asked for, what
+/// the group's nest placed, and its time, money and sheet share per piece from the group's
+/// <see cref="NestEstimate"/>.
 /// </summary>
 public sealed class SetEstimateDrawing
 {
-    internal SetEstimateDrawing(SetEstimateItem item, string groupKey, DrawingEstimate estimate)
+    internal SetEstimateDrawing(SetEstimateItem item, Data.SetReleaseItem libraryItem, Drawing drawing, string groupKey,
+        DrawingEstimate estimate)
     {
         Item = item;
+        LibraryItem = libraryItem;
+        Drawing = drawing;
         GroupKey = groupKey;
         Estimate = estimate;
     }
 
-    /// <summary>The line as given.</summary>
+    /// <summary>The item as given; null for a library drawing.</summary>
     public SetEstimateItem Item { get; }
 
-    /// <summary>The input drawing (never changed; its copy is in the group's nest).</summary>
-    public Drawing Drawing => Item.Drawing;
+    /// <summary>
+    /// The library drawing as Make Nests releases it, its quantity summed over every set that
+    /// lists it (kits included) and the drawing on its own; null for an item.
+    /// </summary>
+    public Data.SetReleaseItem LibraryItem { get; }
+
+    /// <summary>
+    /// The item's drawing, or the library drawing's package (<see cref="SetEstimateLibrary.Packages"/>),
+    /// never changed: its copy is in the group's nest. Null for a library drawing whose group
+    /// was refused and whose package was not given.
+    /// </summary>
+    public Drawing Drawing { get; }
+
+    /// <summary>The drawing's name, or the library record's when there is no drawing.</summary>
+    public string Name => Drawing?.Name ?? LibraryItem?.Drawing.Name ?? "";
 
     /// <summary>The Make Nests group it nests in (<see cref="Data.SetReleasePlan.GroupKey"/>, or <see cref="Data.SetReleasePlan.UnassignedKey"/>).</summary>
     public string GroupKey { get; }
 
     /// <summary>
     /// The drawing's share of its group's estimate (its copy's <see cref="DrawingEstimate"/>);
-    /// null when the group was refused, so nothing was nested.
+    /// null when the group was not nested (refused, or Auto Nest failed or kept no layout).
     /// </summary>
     public DrawingEstimate Estimate { get; }
 
-    public int RequestedQuantity => Item.Quantity;
+    public int RequestedQuantity => Item?.Quantity ?? LibraryItem.Quantity;
 
     public int PlacedQuantity => Estimate?.NestedQuantity ?? 0;
 
-    public int UnplacedQuantity => Estimate?.UnplacedQuantity ?? Item.Quantity;
+    public int UnplacedQuantity => Estimate?.UnplacedQuantity ?? RequestedQuantity;
 
     /// <summary>Machine time per placed piece, its share of cut-offs and clamps included.</summary>
     public TimeSpan TimePerPiece => Estimate?.TotalPerPiece ?? TimeSpan.Zero;
@@ -58,7 +75,7 @@ public sealed class SetEstimateDrawing
 public sealed class SetEstimateGroup
 {
     internal SetEstimateGroup(Data.SetReleaseGroup group, IReadOnlyList<SetEstimateDrawing> drawings, Nest nest,
-        NestEstimate estimate, string engineName, string note, string error)
+        NestEstimate estimate, string engineName, string note, string error, IReadOnlyList<string> warnings)
     {
         Key = group.Key;
         IsUnassigned = group.IsUnassigned;
@@ -74,6 +91,7 @@ public sealed class SetEstimateGroup
         EngineName = engineName;
         Note = note ?? "";
         Error = error ?? "";
+        Warnings = warnings ?? Array.Empty<string>();
     }
 
     /// <summary>The group's key, as <see cref="Data.SetReleasePlan.GroupKey"/> spells it.</summary>
@@ -102,6 +120,15 @@ public sealed class SetEstimateGroup
     /// <summary>Auto Nest's note: sheets and utilization, copies it could not place, or why no layout was kept.</summary>
     public string Note { get; }
 
+    /// <summary>Make Nests' notes on the group that do not stop it, such as archived drawings ticked back in.</summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>
+    /// Auto Nest ran and kept a layout, so the group has an <see cref="Estimate"/>; false when it
+    /// was refused, Auto Nest failed (<see cref="Error"/>) or it kept no layout (<see cref="Note"/>).
+    /// </summary>
+    public bool IsNested => Estimate != null;
+
     /// <summary>The engine the group was nested with; null when it was refused.</summary>
     public string EngineName { get; }
 
@@ -110,11 +137,15 @@ public sealed class SetEstimateGroup
 
     /// <summary>
     /// The throwaway nest Auto Nest filled (copies of the input drawings), not planned or saved:
-    /// the estimate planned a copy of it. Null when the group was refused.
+    /// the estimate planned a copy of it. Null when the group was refused; without plates when
+    /// Auto Nest failed or kept no layout.
     /// </summary>
     public Nest Nest { get; }
 
-    /// <summary>The nest's estimate (<see cref="NestEstimator.Estimate"/>); null when the group was refused.</summary>
+    /// <summary>
+    /// The nest's estimate (<see cref="NestEstimator.Estimate"/>); null when the group was not
+    /// nested (refused, Auto Nest failed or kept no layout), so it shows no money or time rather than zero.
+    /// </summary>
     public NestEstimate Estimate { get; }
 
     /// <summary>Physical sheets.</summary>
@@ -124,7 +155,7 @@ public sealed class SetEstimateGroup
     public int UnplacedQuantity => Drawings.Sum(d => d.UnplacedQuantity);
 
     /// <summary>Nested without error, every copy placed and every plate planned and timed.</summary>
-    public bool IsComplete => Refusal.Length == 0 && Error.Length == 0 && Estimate is { IsComplete: true } && UnplacedQuantity == 0;
+    public bool IsComplete => IsNested && Refusal.Length == 0 && Error.Length == 0 && Estimate.IsComplete && UnplacedQuantity == 0;
 }
 
 /// <summary>
@@ -144,21 +175,28 @@ public sealed class SetEstimate
     /// <summary>The groups in Make Nests' order (material, grade, thickness, units, cut type; unassigned last).</summary>
     public IReadOnlyList<SetEstimateGroup> Groups { get; }
 
-    /// <summary>Every input line, in input order.</summary>
+    /// <summary>
+    /// Every line: the items in input order, then the library drawings in the order the sets
+    /// and the drawings on their own first list them.
+    /// </summary>
     public IReadOnlyList<SetEstimateDrawing> Drawings { get; }
 
-    /// <summary>Refused and failed groups, unread settings, and each group's estimate warnings, named by group.</summary>
+    /// <summary>
+    /// Refused and failed groups, unread settings, an unavailable saved engine, archived library
+    /// drawings left out or ticked back in, and each group's estimate warnings, named by group.
+    /// </summary>
     public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>False when any copy is unplaced, any group was refused or failed, or any plate was not planned and timed.</summary>
     public bool IsComplete => Groups.All(g => g.IsComplete);
 
-    public int Sheets => Groups.Sum(g => g.Sheets);
+    /// <summary>Physical sheets of every group; null when any group was not nested.</summary>
+    public int? Sheets => Groups.Any(g => !g.IsNested) ? null : Groups.Sum(g => g.Sheets);
 
     public int UnplacedQuantity => Drawings.Sum(d => d.UnplacedQuantity);
 
-    /// <summary>Every group's machine time over every sheet.</summary>
-    public TimeSpan Total => Groups.Aggregate(TimeSpan.Zero, (total, g) => total + (g.Estimate?.Total ?? TimeSpan.Zero));
+    /// <summary>Every group's machine time over every sheet; null when any group was not nested.</summary>
+    public TimeSpan? Total => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => g.Estimate == null ? null : total + g.Estimate.Total);
 
     public double? SheetsCost => SumMoney(e => e.SheetsCost);
 
@@ -170,10 +208,10 @@ public sealed class SetEstimate
 
     public double? SetupCost => SumMoney(e => e.SetupCost);
 
-    /// <summary>Material, machine and setup money; null when any group's is unknown or a group was refused.</summary>
+    /// <summary>Material, machine and setup money; null when any group's is unknown or a group was not nested (refused, failed or no layout kept).</summary>
     public double? TotalCost => SumMoney(e => e.TotalCost);
 
-    // Null when any group's value is, or a group has no estimate: a partial sum would read as a complete price.
+    // Null when any group's value is, or a group was not nested: a partial sum would read as a complete price.
     private double? SumMoney(Func<NestEstimate, double?> money) =>
         Groups.Aggregate((double?)0, (total, group) => group.Estimate == null ? null : total + money(group.Estimate));
 }
