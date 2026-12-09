@@ -190,6 +190,21 @@ public class NestEstimatorCostTests
         Assert.Null(NestEstimator.IsStockedSheet(nest, nest.Plates[plate], null));
     }
 
+    // An ungraded nest is judged by every grade's sizes, never by the first grade's alone.
+    [Theory]
+    [InlineData(new string[0], new[] { "60x120" }, 1, true)] // only the second grade lists it
+    [InlineData(new[] { "60x60" }, new[] { "60x120" }, 0, true)] // only the first grade lists it
+    [InlineData(new[] { "60x60" }, new[] { "60x60" }, 1, false)] // sizes listed, none this one
+    [InlineData(new string[0], new string[0], 1, null)] // no grade lists sizes: unknown
+    public void StockedSheets_OfAnUngradedNest_AnyGradesSizes(string[] a36Sizes, string[] a572Sizes, int plate, bool? stocked)
+    {
+        var nest = TwoPlates("");
+        var machine = Laser(a36Sizes);
+        machine.Materials[1].Thicknesses[0].PlateSizes = a572Sizes.ToList();
+
+        Assert.Equal(stocked, NestEstimator.IsStockedSheet(nest, nest.Plates[plate], machine));
+    }
+
     [Fact]
     public void RemnantCredit_GoesOnlyToStockedSheetsNotChargedInFull()
     {

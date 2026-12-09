@@ -250,17 +250,28 @@ public static class MachineCuttingDefaults
     public static List<PlateOption> PlateOptionsFor(MachineConfig? machine, Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
+        return PlateOptionsFor(machine, nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
+    }
+
+    /// <summary>
+    /// <see cref="PlateOptionsFor(MachineConfig?, Nest)"/> for <paramref name="materialName"/>
+    /// (<paramref name="grade"/> when set, otherwise the first grade on file) and
+    /// <paramref name="thickness"/>, in <paramref name="units"/>.
+    /// </summary>
+    public static List<PlateOption> PlateOptionsFor(MachineConfig? machine, string? materialName, string? grade,
+        double thickness, Units units)
+    {
         var options = new List<PlateOption>();
-        if (Find(machine, nest)?.PlateSizes is not { Count: > 0 } labels)
+        if (Find(machine, materialName, grade, thickness, units)?.PlateSizes is not { Count: > 0 } labels)
             return options;
 
         foreach (var label in labels)
         {
             double width, length, scale;
             if (OpenNest.Shapes.PlateSizes.TryGet(label, out var standard))
-                (width, length, scale) = (standard.Width, standard.Length, Scale(Units.Inches, nest.Units));
+                (width, length, scale) = (standard.Width, standard.Length, Scale(Units.Inches, units));
             else if (TryParsePlateSize(label, out width, out length))
-                scale = Scale(machine!.Units, nest.Units);
+                scale = Scale(machine!.Units, units);
             else
                 continue;
 
@@ -275,7 +286,7 @@ public static class MachineCuttingDefaults
 
     /// <summary>
     /// Gives the nest the machine's plate sizes for its material and thickness as its plate-size
-    /// options (<see cref="PlateOptionsFor"/>), replacing any it had, so Auto Nest chooses among
+    /// options (<see cref="PlateOptionsFor(MachineConfig?, Nest)"/>), replacing any it had, so Auto Nest chooses among
     /// them. Returns false, changing nothing, when the machine lists none for the nest.
     /// </summary>
     public static bool ApplyPlateSizesTo(Nest nest, MachineConfig? machine)

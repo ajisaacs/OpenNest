@@ -236,9 +236,10 @@ public static class NestEstimator
     /// <summary>
     /// Whether <paramref name="plate"/> is a sheet the shop stocks, judged from the Plate Sizes the
     /// machine lists for the nest's material and thickness: null (unknown) when there is no
-    /// machine or it lists sizes for no grade of that material in that thickness; false when it
-    /// lists sizes for another grade but none for the nest's (a grade the shop does not stock), or
-    /// when the plate's size, either way round, is not one of the nest grade's sizes; else true.
+    /// machine or it lists sizes for no grade of that material in that thickness. A graded nest's
+    /// sheet is stocked when its size, either way round, is one of that grade's sizes (so false
+    /// when only other grades list sizes: a grade the shop does not stock). An ungraded nest's
+    /// sheet is stocked when any grade lists its size.
     /// </summary>
     public static bool? IsStockedSheet(Nest nest, Plate plate, MachineConfig machine)
     {
@@ -247,11 +248,16 @@ public static class NestEstimator
         var name = nest.Material?.Name;
         if (machine == null || string.IsNullOrWhiteSpace(name))
             return null;
-        var anyGradeListsSizes = machine.GetGrades(name).Any(grade =>
-            MachineCuttingDefaults.Find(machine, grade.Name, grade.Grade, nest.Thickness, nest.Units)?.PlateSizes is { Count: > 0 });
-        if (!anyGradeListsSizes)
+        var gradeSizes = machine.GetGrades(name)
+            .Select(grade => MachineCuttingDefaults.PlateOptionsFor(machine, grade.Name, grade.Grade, nest.Thickness, nest.Units))
+            .Where(sizes => sizes.Count > 0)
+            .ToList();
+        if (gradeSizes.Count == 0)
             return null;
-        var sizes = MachineCuttingDefaults.PlateOptionsFor(machine, nest);
+        // Without a grade, any grade's sizes count; never only the first grade's.
+        var sizes = string.IsNullOrWhiteSpace(nest.Material.Grade)
+            ? gradeSizes.SelectMany(options => options)
+            : MachineCuttingDefaults.PlateOptionsFor(machine, nest);
         return sizes.Any(option => SameSize(plate.Size, new Geometry.Size(option.Width, option.Length), nest.Units));
     }
 

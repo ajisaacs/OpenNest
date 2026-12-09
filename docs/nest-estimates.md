@@ -114,9 +114,11 @@ thickness (Machine Configuration):
 
 - unknown (null, so automatic is off) without a machine or a material, or when the machine lists
   sizes for no grade of the material in that thickness;
-- not stocked when it lists sizes for another grade but none for the nest's grade (or the grade is
-  not on file), or when the plate's size, either way round (0.01 in), is not one of the grade's
-  sizes;
+- for a graded nest, not stocked when it lists sizes for another grade but none for the nest's
+  grade (or the grade is not on file), or when the plate's size, either way round (0.01 in), is
+  not one of the grade's sizes;
+- for an ungraded nest, not stocked when the plate's size is not one of any grade's sizes (never
+  judged by the first grade alone);
 - stocked otherwise.
 
 There is no inventory of stocked grades or sizes beyond that list, so a machine without Plate
