@@ -19,5 +19,6 @@ build and capture steps. The repository's root AGENTS.md also applies.
   Database-mode screens). Never capture from the visible desktop or point a flow at
   another server. Mask personal, customer or job data in captures; never invent
   people's names (keep the seed data's `SAVED_BY` initials or leave them blank).
+- The private settings copy is the capturer's own `%APPDATA%\OpenNest`, so screens listing machines (Shop Rates, for one) show their machine names: check them before committing.
 - Commit raw captures and manifests, never `docs/images/`, `site/` or `dist/`.
 - Commit page changes together with the app change they describe.

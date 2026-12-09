@@ -3,7 +3,8 @@
 A nest's cost estimate is built from pure Core pieces that take plain inputs (a plate, a finished
 `CutSimulation`, `CutParameters`, `CostRates`); they never read machine, material or shop-rate
 configuration, which the desktop layer resolves into those inputs. This page holds the rules each
-piece follows. Minimum charges, adjustments and quotes are not here: LaserQuote owns them.
+piece follows. Minimum charges, adjustments and quotes are not here: a separate quoting system
+owns them.
 
 ## Per-part time (`OpenNest.Estimating.PlateTimeBreakdown`)
 
@@ -136,6 +137,10 @@ drop's area:
   is not charged in full; zero otherwise. The estimator takes the drop from
   `PlateRemnant.Expected` (a full-span cut-off's drop, else the largest edge offcut; an outlined
   sheet has none), both sides at least the minimum dimension. Net sheet cost = cost − credit.
+  The salvage rate and minimum dimension are the shop rates' `remnantCredit` settings, not the
+  nest's own `SalvageRate` and `MinimumRemnantDimension` (Auto Nest's), so the credited drop can
+  differ from the `expectedRemnant` a plate is saved with ([nest file format](nest-file-format.md#expected-remnants)),
+  which uses the nest's minimum.
 - **Material** = net sheet cost × markup × quantity, each part its area share.
 - **Machine** = the plate's whole time (cut-offs and clamps included) × quantity ÷ efficiency ×
   hourly rate, each part its own `PartTime.Total` the same way.
