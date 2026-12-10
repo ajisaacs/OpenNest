@@ -18,7 +18,8 @@ to check the rapids.
 | **Manual Sequence** | You click the parts one at a time. |
 | **Sequence by Path** | You draw lines over the plate, and parts are cut in the order the lines pass them. |
 
-Turn on **View > Draw Rapids** to see the route between parts.
+Turn on **View > Draw Rapids** to see the route between parts. Rapids the head makes
+raised are drawn as a bolder green dash-dot line, as in the cut simulator.
 
 ### Manual sequence {#manual-sequence}
 

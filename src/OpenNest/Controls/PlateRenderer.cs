@@ -681,11 +681,26 @@ namespace OpenNest.Controls
             }
         }
 
+        // The cut simulator's head-raised travel color (CutSimulationOverlay.TrailPens.RaisedRapid).
+        private static readonly Color RaisedRapidColor = Color.FromArgb(220, 0, 170, 110);
+
         private void DrawRapids(Graphics g)
         {
             var pen = view.ColorScheme.Gdi().RapidPen;
-            foreach (var segment in RapidEnumerator.Enumerate(view.DisplayPlate.Parts))
-                DrawLine(g, segment.From, segment.To, pen);
+            var segments = RapidEnumerator.Enumerate(view.DisplayPlate.Parts);
+            foreach (var segment in segments)
+            {
+                if (!segment.HeadRaised)
+                    DrawLine(g, segment.From, segment.To, pen);
+            }
+
+            // Head-raised travel on top, green and dash-dotted as the cut simulator draws it.
+            using var raisedPen = new Pen(RaisedRapidColor, 2f) { DashStyle = DashStyle.DashDot };
+            foreach (var segment in segments)
+            {
+                if (segment.HeadRaised)
+                    DrawLine(g, segment.From, segment.To, raisedPen);
+            }
         }
 
         private void DrawAllPiercePoints(Graphics g)

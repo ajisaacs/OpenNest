@@ -5,7 +5,12 @@ namespace OpenNest.CNC
 {
     public static class RapidEnumerator
     {
-        public readonly record struct Segment(Vector From, Vector To);
+        /// <summary>
+        /// One rapid. <paramref name="HeadRaised"/> marks travel made with the head raised: a rapid,
+        /// or the arrival of a sub-program call, directly after a <see cref="HeadRaise"/> marker,
+        /// as <see cref="CutSimulationStep.HeadRaised"/> reads it.
+        /// </summary>
+        public readonly record struct Segment(Vector From, Vector To, bool HeadRaised = false);
 
         /// <summary>
         /// Enumerates plate rapids in cutting order, advancing through all cutting
@@ -39,7 +44,7 @@ namespace OpenNest.CNC
             // first rapid must remain visible. Walk starts at the program origin,
             // so an incremental initial rapid is not applied twice.
             var firstPierce = FirstPiercePoint(pgm, basePos);
-            results.Add(new Segment(startPos, firstPierce));
+            results.Add(new Segment(startPos, firstPierce, FirstRapidRaised(pgm)));
 
             var pos = basePos;
             Walk(pgm, basePos, ref pos, skipFirst: StartsWithRapidOrCall(pgm), results);
@@ -58,6 +63,21 @@ namespace OpenNest.CNC
                     return motion is RapidMove ? motion.EndPoint + basePos : basePos;
             }
             return basePos;
+        }
+
+        // Whether the program's first travel (its first rapid, or a call's arrival) is marked raised;
+        // a call's arrival is also raised when the sub-program marks its own first rapid.
+        private static bool FirstRapidRaised(Program pgm)
+        {
+            for (var i = 0; i < pgm.Length; i++)
+            {
+                var marked = i > 0 && HeadRaise.IsMarker(pgm[i - 1]);
+                if (pgm[i] is SubProgramCall { Program: { } sub })
+                    return marked || FirstRapidRaised(sub);
+                if (pgm[i] is Motion motion)
+                    return motion is RapidMove && marked;
+            }
+            return false;
         }
 
         private static bool StartsWithRapidOrCall(Program pgm)
@@ -85,6 +105,7 @@ namespace OpenNest.CNC
             for (var i = 0; i < pgm.Length; ++i)
             {
                 var code = pgm[i];
+                var marked = i > 0 && HeadRaise.IsMarker(pgm[i - 1]);
 
                 if (code is SubProgramCall { Program: { } program } call)
                 {
@@ -94,7 +115,7 @@ namespace OpenNest.CNC
                     if (!skipped)
                         skipped = true;
                     else
-                        results.Add(new Segment(pos, firstPierce));
+                        results.Add(new Segment(pos, firstPierce, marked || FirstRapidRaised(program)));
 
                     var subPos = holeBase;
                     Walk(program, holeBase, ref subPos, skipFirst: StartsWithRapidOrCall(program), results);
@@ -112,7 +133,7 @@ namespace OpenNest.CNC
                         if (!skipped)
                             skipped = true;
                         else
-                            results.Add(new Segment(pos, endpt));
+                            results.Add(new Segment(pos, endpt, marked));
                     }
 
                     pos = endpt;

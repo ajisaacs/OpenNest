@@ -1,3 +1,4 @@
+using System.Linq;
 using OpenNest.CNC;
 using OpenNest.Geometry;
 using Xunit;
@@ -121,6 +122,43 @@ namespace OpenNest.Tests.CNC
             Assert.Equal(4, segments.Count);
             Assert.Equal(new RapidEnumerator.Segment(new Vector(11, 20), new Vector(12, 21)), segments[1]);
             Assert.Equal(new RapidEnumerator.Segment(new Vector(31, 40), new Vector(32, 41)), segments[3]);
+        }
+
+        [Fact]
+        public void Enumerate_MarkedRapidsAndCalls_AreHeadRaised()
+        {
+            var hole = new Program(Mode.Incremental);
+            hole.Codes.Add(new RapidMove(1, 0));
+            hole.Codes.Add(new LinearMove(0, 1));
+            var pgm = new Program(Mode.Absolute);
+            pgm.Codes.Add(new Comment(HeadRaise.Marker));
+            pgm.Codes.Add(new RapidMove(1, 0));
+            pgm.Codes.Add(new LinearMove(2, 0));
+            pgm.Codes.Add(new RapidMove(3, 0));
+            pgm.Codes.Add(new LinearMove(4, 0));
+            pgm.Codes.Add(new Comment(HeadRaise.SafetyMarker));
+            pgm.Codes.Add(new SubProgramCall { Id = 1, Program = hole, Offset = new Vector(5, 5) });
+
+            var segments = RapidEnumerator.Enumerate(pgm, Vector.Zero, Vector.Zero);
+
+            Assert.Equal(new[] { true, false, true }, segments.Select(s => s.HeadRaised));
+        }
+
+        [Fact]
+        public void Enumerate_SubProgramMarkingItsFirstRapid_RaisesTheArrival()
+        {
+            var hole = new Program(Mode.Incremental);
+            hole.Codes.Add(new Comment(HeadRaise.Marker));
+            hole.Codes.Add(new RapidMove(1, 0));
+            hole.Codes.Add(new LinearMove(0, 1));
+            var pgm = new Program(Mode.Absolute);
+            pgm.Codes.Add(new RapidMove(1, 0));
+            pgm.Codes.Add(new LinearMove(2, 0));
+            pgm.Codes.Add(new SubProgramCall { Id = 1, Program = hole, Offset = new Vector(5, 5) });
+
+            var segments = RapidEnumerator.Enumerate(pgm, Vector.Zero, Vector.Zero);
+
+            Assert.Equal(new[] { false, true }, segments.Select(s => s.HeadRaised));
         }
 
         [Fact]

@@ -1048,7 +1048,18 @@ namespace OpenNest.Avalonia.Controls
                     return;
                 using var pen = Stroke(scene.Palette.Rapid, 1, new float[] { 10, 10 });
                 foreach (var segment in scene.Rapids)
-                    canvas.DrawLine(Screen(segment.From), Screen(segment.To), pen);
+                {
+                    if (!segment.HeadRaised)
+                        canvas.DrawLine(Screen(segment.From), Screen(segment.To), pen);
+                }
+
+                // Head-raised travel on top, green and dash-dotted as the cut simulator draws it.
+                using var raisedPen = Stroke(TrailRaisedRapid, 2, new float[] { 12, 4, 4, 4 });
+                foreach (var segment in scene.Rapids)
+                {
+                    if (segment.HeadRaised)
+                        canvas.DrawLine(Screen(segment.From), Screen(segment.To), raisedPen);
+                }
             }
 
             private void DrawPiercePoints()
