@@ -112,11 +112,36 @@ public sealed class McpNestServerToolsTests
         var stored = (await server.Sets.GetAsync(set.Id))!;
         Assert.Equal(("Changed notes", "Synthetic set customer", 5), (stored.Notes, stored.Customer, stored.Members.Single().Quantity));
 
-        Assert.StartsWith("Archived 'Synthetic kit'", await server.Tools.ArchiveSet(set.Id.ToString()));
+        Assert.Contains("- Notes: \"Synthetic notes\" -> \"Changed notes\"", updated);
+        Assert.Contains("- Members: 2 (4 per kit) -> 1 (5 per kit)", updated);
+        Assert.StartsWith("Nothing to change; 'Synthetic kit' stays at revision 2.",
+            await server.Tools.UpdateSet("synthetic kit", notes: "Changed notes", archived: false));
+        Assert.Equal(2, (await server.Sets.GetAsync(set.Id))!.Revision);
+
+        var archivedResult = await server.Tools.UpdateSet(set.Id.ToString(), archived: true);
+        Assert.StartsWith("Saved revision 3.", archivedResult);
+        Assert.Contains("- Archived: no -> yes", archivedResult);
         Assert.True((await server.Sets.GetAsync(set.Id))!.Archived);
-        Assert.Contains("already archived", await server.Tools.ArchiveSet("Synthetic kit"));
-        Assert.StartsWith("Restored 'Synthetic kit'", await server.Tools.RestoreSet("Synthetic kit"));
-        Assert.False((await server.Sets.GetAsync(set.Id))!.Archived);
+        Assert.StartsWith("Nothing to change; 'Synthetic kit' stays at revision 3 (archived).",
+            await server.Tools.UpdateSet("Synthetic kit", archived: true));
+        Assert.StartsWith("Error: 'Synthetic kit' is archived; pass archived: false",
+            await server.Tools.UpdateSet("Synthetic kit", customer: "Acme"));
+        Assert.Equal(3, (await server.Sets.GetAsync(set.Id))!.Revision);
+
+        // Restoring and editing in one call: the restore comes first, since the server edits only a live set.
+        var restored = await server.Tools.UpdateSet("Synthetic kit", customer: "Acme", archived: false);
+        Assert.StartsWith("Saved revision 5.", restored);
+        Assert.Contains("- Customer: \"Synthetic set customer\" -> \"Acme\"", restored);
+        Assert.Contains("- Archived: yes -> no", restored);
+        var live = (await server.Sets.GetAsync(set.Id))!;
+        Assert.Equal((false, "Acme", 5), (live.Archived, live.Customer, live.Members.Single().Quantity));
+
+        // Editing and archiving in one call: the edit is saved, then archived.
+        var both = await server.Tools.UpdateSet("Synthetic kit", notes: "Archived notes", archived: true);
+        Assert.StartsWith("Saved revision 7.", both);
+        var final = (await server.Sets.GetAsync(set.Id))!;
+        Assert.Equal((true, "Archived notes"), (final.Archived, final.Notes));
+        Assert.StartsWith("Saved revision 8.", await server.Tools.UpdateSet("Synthetic kit", archived: false));
 
         var found = await server.Tools.SearchDrawings(search: "SYN", material: "Synthetic Steel");
         Assert.StartsWith("2 of 2 drawings", found);

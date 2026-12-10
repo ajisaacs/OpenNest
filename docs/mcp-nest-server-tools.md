@@ -40,8 +40,7 @@ name is refused with the ids to choose from, and an unknown one lists similar na
 | `search_sets` | no | Set query: text, customer, `includeArchived`, paging. |
 | `get_set` | no | One set with each member's drawing and quantity per kit. |
 | `create_set` | yes | New set from `members: [{drawing, quantity}]`; refuses a name another set has, an unknown drawing or one listed twice. |
-| `update_set` | yes | Next revision: omitted fields keep their value, `members` replaces the list. The `If-Match` revision is the one just read. |
-| `archive_set`, `restore_set` | yes | Archive or restore at the current revision. |
+| `update_set` | yes | Next revision: omitted fields keep their value, `members` replaces the list, and `archived` archives (`true`) or restores (`false`) the set through the server's archive and restore, so releases already made are kept. The `If-Match` revision is the one just read. The server edits only a live set, so an archived set's details change only with `archived: false` (restored first); details plus `archived: true` save the edit, then the archive. Nothing is saved when nothing differs; the result lists each changed field, old -> new. |
 | `plan_release` | no | `sets: [{set, quantity}]` (kits) and `drawings: [{drawing, quantity}]` (on their own) into material groups (`SetReleasePlan.Build`): each group's key, parts, warnings, refusal, and the Draft nests it could merge into (`SetReleasePlan.FindDraftsAsync`). |
 | `make_nests` | yes | The release; see below. |
 | `renest_nest` | yes | Re-nest a saved Draft or Quote nest; see below. |

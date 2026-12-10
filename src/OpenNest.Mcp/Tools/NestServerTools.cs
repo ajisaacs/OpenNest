@@ -505,13 +505,14 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "update_set")]
-        [Description("Save a new revision of a drawing set: rename it or change its customer, notes or members. Omitted fields keep their current value; members, when given, replace the whole list.")]
+        [Description("Change a drawing set: rename it, change its customer, notes or members, or archive or restore it. Omitted fields keep their current value; members, when given, replace the whole list. Archiving hides the set by default and keeps releases already made. An archived set's details can be changed only together with archived: false, which restores it first; details and archiving together save two revisions (the edit, then the archive). Nothing is saved when nothing differs. The result lists each field that changed, old -> new.")]
         public Task<string> UpdateSet(
             [Description("Set id, or its exact name")] string set,
             [Description("New name (optional)")] string name = null,
             [Description("New customer (optional)")] string customer = null,
             [Description("New notes (optional)")] string notes = null,
             [Description("New member list, replacing the current one: [{\"drawing\": id or exact name, \"quantity\": per kit}] (optional)")] DrawingQuantityInput[] members = null,
+            [Description("true archives the set, false restores it; omit to leave it as it is (optional)")] bool? archived = null,
             CancellationToken cancellationToken = default) =>
             RunAsync(async () =>
             {
@@ -532,33 +533,50 @@ namespace OpenNest.Mcp.Tools
                     newMembers = resolved;
                 }
 
-                var saved = await _server.Sets.UpdateAsync(current.Id, new DrawingSetRecord
-                {
-                    Id = current.Id,
-                    Name = name?.Trim() ?? current.Name,
-                    Customer = customer?.Trim() ?? current.Customer,
-                    Notes = notes ?? current.Notes,
-                    Archived = current.Archived,
-                    SavedBy = _server.UserName,
-                    Members = newMembers,
-                }, current.Revision, cancellationToken);
+                var newName = name?.Trim() ?? current.Name;
+                var newCustomer = customer?.Trim() ?? current.Customer;
+                var newNotes = notes ?? current.Notes;
+                var changes = new List<string>();
+                if (newName != current.Name)
+                    changes.Add($"- Name: {Quoted(current.Name)} -> {Quoted(newName)}");
+                if (newCustomer != current.Customer)
+                    changes.Add($"- Customer: {Quoted(current.Customer)} -> {Quoted(newCustomer)}");
+                if (newNotes != current.Notes)
+                    changes.Add($"- Notes: {Quoted(current.Notes)} -> {Quoted(newNotes)}");
+                if (!newMembers.Select(m => (m.DrawingId, m.Quantity)).SequenceEqual(current.Members.Select(m => (m.DrawingId, m.Quantity))))
+                    changes.Add($"- Members: {current.Members.Count} ({current.Members.Sum(m => m.Quantity)} per kit) -> "
+                        + $"{newMembers.Count} ({newMembers.Sum(m => m.Quantity)} per kit)");
+                var archive = archived ?? current.Archived;
+                var archiveChanged = archive != current.Archived;
+                if (changes.Count == 0 && !archiveChanged)
+                    return $"Nothing to change; '{current.Name}' stays at revision {current.Revision}"
+                        + (current.Archived ? " (archived)." : ".");
+                if (changes.Count > 0 && archive && current.Archived)
+                    return Error($"'{current.Name}' is archived; pass archived: false to restore it and change its details.");
+
+                // The server edits only a live set: restore before an edit, archive after one.
+                var saved = current;
+                if (archiveChanged && !archive)
+                    saved = await _server.Sets.RestoreAsync(saved.Id, saved.Revision, cancellationToken);
+                if (changes.Count > 0)
+                    saved = await _server.Sets.UpdateAsync(saved.Id, new DrawingSetRecord
+                    {
+                        Id = saved.Id,
+                        Name = newName,
+                        Customer = newCustomer,
+                        Notes = newNotes,
+                        Archived = saved.Archived,
+                        SavedBy = _server.UserName,
+                        Members = newMembers,
+                    }, saved.Revision, cancellationToken);
+                if (archiveChanged && archive)
+                    saved = await _server.Sets.ArchiveAsync(saved.Id, saved.Revision, cancellationToken);
+                if (archiveChanged)
+                    changes.Add($"- Archived: {(current.Archived ? "yes" : "no")} -> {(archive ? "yes" : "no")}");
+
                 var stored = await _server.Sets.GetAsync(saved.Id, cancellationToken) ?? saved;
-                return $"Saved revision {stored.Revision}.\n" + FormatSet(stored);
+                return $"Saved revision {stored.Revision}.\n" + string.Join("\n", changes) + "\n" + FormatSet(stored);
             });
-
-        [McpServerTool(Name = "archive_set")]
-        [Description("Archive a drawing set so it no longer shows by default. Releases already made are kept.")]
-        public Task<string> ArchiveSet(
-            [Description("Set id, or its exact name")] string set,
-            CancellationToken cancellationToken = default) =>
-            SetArchivedAsync(set, archive: true, cancellationToken);
-
-        [McpServerTool(Name = "restore_set")]
-        [Description("Restore an archived drawing set.")]
-        public Task<string> RestoreSet(
-            [Description("Set id, or its exact name")] string set,
-            CancellationToken cancellationToken = default) =>
-            SetArchivedAsync(set, archive: false, cancellationToken);
 
         [McpServerTool(Name = "plan_release")]
         [Description("Read-only preview of a release (Make Nests): sets x kits plus drawings on their own x quantity, split into material groups (material, grade, thickness, units, cut type) with each group's parts and quantities, refusals, warnings and the Draft nests it could merge into. Nothing is created.")]
@@ -818,20 +836,6 @@ namespace OpenNest.Mcp.Tools
             });
 
         // --- Shared steps ---
-
-        private Task<string> SetArchivedAsync(string set, bool archive, CancellationToken cancellationToken) =>
-            RunAsync(async () =>
-            {
-                var (current, error) = await ResolveSetAsync(set, cancellationToken);
-                if (current == null)
-                    return Error(error);
-                if (current.Archived == archive)
-                    return $"'{current.Name}' is already {(archive ? "archived" : "not archived")} (revision {current.Revision}).";
-                var saved = archive
-                    ? await _server.Sets.ArchiveAsync(current.Id, current.Revision, cancellationToken)
-                    : await _server.Sets.RestoreAsync(current.Id, current.Revision, cancellationToken);
-                return $"{(archive ? "Archived" : "Restored")} '{saved.Name}' (id {saved.Id}, revision {saved.Revision}).";
-            });
 
         /// <summary>
         /// The library <paramref name="sets"/> and <paramref name="drawings"/> as Make Nests takes
