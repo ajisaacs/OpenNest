@@ -17,16 +17,41 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
-        [McpServerTool(Name = "get_plate_info")]
+        [McpServerTool(Name = "inspect_plate")]
         [Description(
-            "Get detailed information about a plate including dimensions, part count, utilization, remnants, and drawing breakdown."
+            "Read-only: get detailed information about a plate including dimensions, part count, utilization, "
+                + "remnants, and drawing breakdown. Optionally list its placed parts (index, drawing name, location, "
+                + "rotation, bounding box) and check it for overlapping parts, reported as pairs by part index."
         )]
-        public string GetPlateInfo([Description("Index of the plate")] int plateIndex)
+        public string InspectPlate(
+            [Description("Index of the plate")] int plateIndex,
+            [Description("Also list the placed parts")] bool includeParts = false,
+            [Description("Maximum number of parts to list when includeParts is true (default 50)")]
+                int maxParts = 50,
+            [Description("Also check the plate for overlapping parts")] bool checkOverlaps = false
+        )
         {
             var plate = _session.GetPlate(plateIndex);
             if (plate == null)
                 return $"Error: plate {plateIndex} not found";
 
+            var sb = new StringBuilder(PlateInfo(plateIndex, plate));
+            if (includeParts)
+                AppendSection(sb, Parts(plateIndex, plate, maxParts));
+            if (checkOverlaps)
+                AppendSection(sb, Overlaps(plateIndex, plate));
+            return sb.ToString();
+        }
+
+        private static void AppendSection(StringBuilder sb, string section)
+        {
+            sb.Append(section);
+            if (!section.EndsWith('\n'))
+                sb.AppendLine();
+        }
+
+        private string PlateInfo(int plateIndex, Plate plate)
+        {
             var work = plate.WorkArea();
             var remnants = RemnantFinder.FromPlate(plate).FindRemnants();
 
@@ -67,19 +92,8 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "get_parts")]
-        [Description(
-            "List placed parts on a plate with index, drawing name, location, rotation, and bounding box."
-        )]
-        public string GetParts(
-            [Description("Index of the plate")] int plateIndex,
-            [Description("Maximum number of parts to list (default 50)")] int limit = 50
-        )
+        private static string Parts(int plateIndex, Plate plate, int limit)
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-
             if (plate.Parts.Count == 0)
                 return $"Plate {plateIndex} has no parts";
 
@@ -108,14 +122,8 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "check_overlaps")]
-        [Description("Check a plate for overlapping parts. Reports the overlapping pairs by part index if any.")]
-        public string CheckOverlaps([Description("Index of the plate")] int plateIndex)
+        private static string Overlaps(int plateIndex, Plate plate)
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-
             if (plate.Parts.Count < 2)
                 return $"Plate {plateIndex}: no overlaps possible (fewer than 2 parts)";
 

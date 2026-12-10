@@ -66,7 +66,7 @@ namespace OpenNest.Mcp.Tools
                 + "warnings. totals.breakdown and each plate's perSheet.breakdown split the time by kind of motion as "
                 + "Calculate Cut Time does (outside and hole cutting, leads, pierces, etch, travel, head-raised travel, "
                 + "clamps; accelerationLoss is already inside the motion times). Times are in seconds; "
-                + "plate indexes are 0-based as in get_plate_info, while warnings number plates from 1."
+                + "plate indexes are 0-based as in inspect_plate, while warnings number plates from 1."
         )]
         public string EstimateNest(
             [Description("Index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,

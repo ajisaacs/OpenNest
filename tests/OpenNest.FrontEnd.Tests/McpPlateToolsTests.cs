@@ -81,7 +81,7 @@ public class McpPlateToolsTests : IDisposable
         Assert.Single(session.Nest.Plates);
         Assert.Same(appended, session.GetPlate(1));
         Assert.Null(session.GetPlate(2));
-        Assert.Contains("60.0 x 70.0", new InspectionTools(session).GetPlateInfo(1));
+        Assert.Contains("60.0 x 70.0", new InspectionTools(session).InspectPlate(1));
         Assert.Equal(2, drawing.Quantity.Nested);
 
         var path = Path.Combine(directory, "cleaned.nest");
