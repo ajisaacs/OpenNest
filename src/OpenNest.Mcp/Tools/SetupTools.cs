@@ -70,7 +70,7 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"Deleted plate {plateIndex}. Plates: {oldCount} -> {oldCount - 1}.");
             for (var oldIndex = plateIndex + 1; oldIndex < oldCount; oldIndex++)
                 sb.AppendLine($"  {oldIndex} -> {oldIndex - 1}");
-            sb.AppendLine("Use get_plate_info with the new indices before further operations.");
+            sb.AppendLine("Use inspect_plate with the new indices before further operations.");
             return sb.ToString();
         }
 

@@ -67,8 +67,8 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         var tools = new NestingTools(session);
         Assert.Contains("consumed", Repeat(session, 1, "B", 1));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1));
-        Assert.Contains("consumed", tools.FillArea(1, "B", 0, 0, 3, 3, 1));
-        Assert.Contains("consumed", tools.FillRemnants(1, "B", 1));
+        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
+        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, remnants: true));
         Assert.Contains("consumed", tools.PackPlate(1, "B", "1"));
         Assert.Contains("consumed", tools.AutoNestPlate(1, "B", "1", allow_invalid: true));
         Assert.Contains("Nothing committed", Repeat(session, 2, "B"));
