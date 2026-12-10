@@ -159,6 +159,8 @@ While the server can't be reached the shared rates are read-only and **Save** is
   longer used, so if you set one, divide the hourly rate by it instead (100/h at 0.8
   becomes 125/h). While a machine's rates still hold one, Shop Rates says so under
   **Machines** and estimates warn; click **Fold into hourly rate** there, then **Save**.
+  The folded rate also prices setup and machine idle, which the old efficiency never
+  touched, so those come out slightly higher than before.
 - **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.

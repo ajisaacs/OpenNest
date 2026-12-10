@@ -222,4 +222,19 @@ public class ShopRatesEditTests
         Assert.Equal("fast", folded.Machines[0].HourlyRate);
         Assert.Equal(0.8, without.FindMachine("Laser 1")!.StoredEfficiency);
     }
+    [Fact]
+    public void NoticesFollowTheRowsShown_RatesTypedAndMachinesDeleted()
+    {
+        var stored = WithEfficiency();
+        var edit = ShopRatesEdit.From(stored, new[] { "Laser 1" }, Us);
+
+        Assert.Equal(new[] { ShopRatesEdit.EfficiencyNotice("Laser 1", stored.FindMachine("Laser 1"), Us) },
+            edit.EfficiencyNotices(stored, Us));
+
+        var retyped = edit with { Machines = [edit.Machines[0] with { HourlyRate = "80" }, .. edit.Machines.Skip(1)] };
+        Assert.Contains("(80 / 0.8 = 100)", Assert.Single(retyped.EfficiencyNotices(stored, Us)));
+
+        var deleted = edit with { Machines = edit.Machines.Skip(1).ToList() };
+        Assert.Empty(deleted.EfficiencyNotices(stored, Us));
+    }
 }

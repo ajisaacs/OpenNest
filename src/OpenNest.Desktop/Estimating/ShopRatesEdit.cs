@@ -124,12 +124,33 @@ public sealed record ShopRatesEdit
     /// (<see cref="MachineRate.StoredEfficiency"/>), which estimates no longer apply, with the
     /// hourly rate it folds into; null when it holds none.
     /// </summary>
-    public static string EfficiencyNotice(string machine, MachineRate rate, IFormatProvider provider = null)
+    public static string EfficiencyNotice(string machine, MachineRate rate, IFormatProvider provider = null) =>
+        rate?.StoredEfficiency is { } efficiency ? EfficiencyNotice(machine, rate.HourlyRate, efficiency, provider) : null;
+
+    /// <summary>
+    /// The notices for the rows shown whose machine's stored rate in <paramref name="original"/>
+    /// still holds an older version's efficiency, each figured from the rate as typed (what
+    /// <see cref="FoldEfficiencies"/> would fold); a machine without a row has none.
+    /// </summary>
+    public IReadOnlyList<string> EfficiencyNotices(ShopRates original, IFormatProvider provider = null)
     {
-        if (rate?.StoredEfficiency is not { } efficiency)
-            return null;
         provider ??= CultureInfo.CurrentCulture;
-        var hourly = rate.HourlyRate;
+        var notices = new List<string>();
+        foreach (var row in Machines)
+        {
+            var stored = string.IsNullOrWhiteSpace(row?.Machine) || original == null ? null : original.FindMachine(row.Machine.Trim());
+            if (stored?.StoredEfficiency is not { } efficiency)
+                continue;
+            var hourly = string.IsNullOrWhiteSpace(row.HourlyRate) ? 0
+                : TryNumber(row.HourlyRate, provider, out var typed) ? typed : double.NaN;
+            notices.Add(EfficiencyNotice(row.Machine.Trim(), hourly, efficiency, provider));
+        }
+        return notices;
+    }
+
+    private static string EfficiencyNotice(string machine, double hourly, double efficiency, IFormatProvider provider)
+    {
+        provider ??= CultureInfo.CurrentCulture;
         var fold = double.IsFinite(hourly) && hourly > 0
             ? $"({Number(hourly, provider)} / {Number(efficiency, provider)} = {Number(FoldedRate(hourly, efficiency), provider)})"
             : $"(divide the rate by {Number(efficiency, provider)})";

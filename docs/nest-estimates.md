@@ -94,6 +94,8 @@ ones; tests and docs use made-up rates.
   ("Shop rates for 'Laser 1' still hold efficiency 0.8, which estimates no longer apply; fold it
   into the hourly rate (100 / 0.8 = 125).", `NestEstimator.EfficiencyWarning`) without
   touching `IsComplete`, and Shop Rates shows the same notice with **Fold into hourly rate**.
+  Folding is close to, not exactly, the old money: older versions divided only the cutting time
+  by efficiency, while the folded rate also prices setup and idle, so those come out higher.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero

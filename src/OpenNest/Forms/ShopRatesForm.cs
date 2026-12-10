@@ -55,7 +55,12 @@ namespace OpenNest.Forms
             UpdateEfficiencyNotice();
         }
 
-        private ShopRatesForm() => InitializeComponent();
+        private ShopRatesForm()
+        {
+            InitializeComponent();
+            machinesGrid.CellEndEdit += (_, _) => UpdateEfficiencyNotice();
+            machinesGrid.UserDeletedRow += (_, _) => UpdateEfficiencyNotice();
+        }
 
         /// <summary>Whether the rates are shown read-only (the shared copy while the server cannot be reached).</summary>
         public bool IsReadOnly { get; }
@@ -193,11 +198,9 @@ namespace OpenNest.Forms
         // An older version's efficiency is kept but no longer applied: say so, without a modal.
         private void UpdateEfficiencyNotice()
         {
-            var notices = original.Machines
-                .OrderBy(entry => entry.Key, StringComparer.CurrentCultureIgnoreCase)
-                .Select(entry => ShopRatesEdit.EfficiencyNotice(entry.Key, entry.Value))
-                .Where(notice => notice != null)
-                .ToList();
+            // Figured from the rows and rates as shown, so a rename, delete or retyped rate shows
+            // what Fold would do rather than the stored math.
+            var notices = GetValues().EfficiencyNotices(original);
             efficiencyNotice.Text = string.Join(" ", notices);
             efficiencyPanel.Visible = notices.Count > 0;
         }
