@@ -31,6 +31,11 @@ namespace OpenNest.Forms
             foreach (var name in PostProcessorMaterials.Names)
                 materialBox.Items.Add(name);
 
+            statusBox.Format += (sender, e) =>
+            {
+                if (e.ListItem is NestStatus status)
+                    e.Value = NestStatuses.DisplayName(status);
+            };
             foreach (var status in NestStatuses.WorkflowOrder)
                 statusBox.Items.Add(status);
             statusBox.SelectedItem = NestStatus.Quote;

@@ -29,9 +29,9 @@ Configuration...**, which opens the nest machine's settings for this material; s
   By** starts with your name: the one you last typed there, or your Windows user name.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
-- **Material**, **Grade** and **Thickness.** The material list includes every material
-  in **Tools > Machine Configuration**, and the grade list shows the grades on file for
-  the chosen material. Together with the [machine](machines.md), they decide the
+- **Material:** **Type**, **Grade**, **Thickness** and its **Name**. The type list
+  includes every material in **Tools > Machine Configuration**, and the grade list shows
+  the grades on file for the chosen type. Together with the [machine](machines.md), they decide the
   starting lead-ins, kerf and cut-off settings.
 - **Units:** **Inches** or **Millimeters**.
 

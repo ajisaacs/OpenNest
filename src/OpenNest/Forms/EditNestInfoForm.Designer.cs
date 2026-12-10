@@ -293,10 +293,10 @@
             this.materialTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.materialTable.Controls.Add(this.labelMaterial, 0, 0);
             this.materialTable.Controls.Add(this.materialBox, 1, 0);
-            this.materialTable.Controls.Add(this.labelGrade, 2, 0);
-            this.materialTable.Controls.Add(this.gradeBox, 3, 0);
-            this.materialTable.Controls.Add(this.labelThickness, 0, 1);
-            this.materialTable.Controls.Add(this.thicknessBox, 1, 1);
+            this.materialTable.Controls.Add(this.labelGrade, 0, 1);
+            this.materialTable.Controls.Add(this.gradeBox, 1, 1);
+            this.materialTable.Controls.Add(this.labelThickness, 2, 0);
+            this.materialTable.Controls.Add(this.thicknessBox, 3, 0);
             this.materialTable.Controls.Add(this.labelThicknessName, 2, 1);
             this.materialTable.Controls.Add(this.thicknessNameBox, 3, 1);
             this.materialTable.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -312,7 +312,7 @@
             this.labelMaterial.AutoSize = true;
             this.labelMaterial.Name = "labelMaterial";
             this.labelMaterial.TabIndex = 0;
-            this.labelMaterial.Text = "Material :";
+            this.labelMaterial.Text = "Type :";
             //
             // materialBox
             //
@@ -326,7 +326,6 @@
             //
             this.labelGrade.Anchor = System.Windows.Forms.AnchorStyles.Left;
             this.labelGrade.AutoSize = true;
-            this.labelGrade.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
             this.labelGrade.Name = "labelGrade";
             this.labelGrade.TabIndex = 2;
             this.labelGrade.Text = "Grade :";
@@ -343,6 +342,7 @@
             //
             this.labelThickness.Anchor = System.Windows.Forms.AnchorStyles.Left;
             this.labelThickness.AutoSize = true;
+            this.labelThickness.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
             this.labelThickness.Name = "labelThickness";
             this.labelThickness.TabIndex = 4;
             this.labelThickness.Text = "Thickness :";
