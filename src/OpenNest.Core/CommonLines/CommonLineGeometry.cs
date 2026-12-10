@@ -132,7 +132,10 @@ namespace OpenNest.CommonLines
         /// The move that puts <paramref name="moving"/> one kerf from <paramref name="anchor"/> along
         /// their best facing edge pair: the longest overlap, then the smallest gap. Only pairs closer
         /// than <paramref name="maxGap"/> (or already overlapping by up to that much) are considered;
-        /// null when there are none.
+        /// null when there are none. The move also slides along the pair when a facing pair across
+        /// it (a Z or L step) can land one kerf apart too, or else when an end of the moving edge
+        /// lies within <see cref="MinSharedLength"/> of the same end of the anchor edge, so the
+        /// corners line up and the shared line runs the whole edge.
         /// </summary>
         public static Vector? JoinOffset(Part anchor, Part moving, double kerf, double maxGap)
         {
@@ -152,7 +155,34 @@ namespace OpenNest.CommonLines
                 return null;
             var shift = kerf - chosen.Gap;
             var offset = new Vector(chosen.First.Outward.X * shift, chosen.First.Outward.Y * shift);
-            return Slide(anchorEdges, movingEdges, chosen, offset, kerf, maxGap) ?? offset;
+            return Slide(anchorEdges, movingEdges, chosen, offset, kerf, maxGap)
+                ?? Align(chosen, offset)
+                ?? offset;
+        }
+
+        // The offset slid along the chosen edge pair so that an end of the moving edge meets the
+        // same end of the anchor edge, when it is short of or past it by less than the shortest
+        // span: left there, the shared line would stop just short of the corner and leave a sliver
+        // to cut on its own. The smaller slide wins, so an end already lined up stays put; null
+        // when neither end is that close. Sliding along the pair keeps its gap and never shortens
+        // its overlap.
+        private static Vector? Align(Facing chosen, Vector offset)
+        {
+            var along = chosen.First.Direction;
+            var t0 = Dot(chosen.Second.Start - chosen.First.Start, along);
+            var t1 = Dot(chosen.Second.End - chosen.First.Start, along);
+            var ends = new[]
+            {
+                -System.Math.Min(t0, t1), chosen.First.Length - System.Math.Max(t0, t1),
+            };
+            var nearest = ends
+                .Where(candidate => System.Math.Abs(candidate) < MinSharedLength)
+                .OrderBy(candidate => System.Math.Abs(candidate))
+                .Cast<double?>()
+                .FirstOrDefault();
+            return nearest is { } slide
+                ? new Vector(offset.X + along.X * slide, offset.Y + along.Y * slide)
+                : null;
         }
 
         // The offset slid along the chosen edge pair so that a facing pair across it (the step of a

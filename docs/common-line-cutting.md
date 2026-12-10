@@ -132,7 +132,11 @@ head on the second. Changing the setting after planning makes the plan stale.
   normal of its best facing edge pair (the longest overlap, then the smallest move) to the part it
   is closest to joining. It then slides along that edge when a facing pair across it (the step of a
   Z or L) is within reach, so that pair lands one kerf apart too and the shared line runs through
-  the corner. Facing edges up to four part spacings apart (at least 1) qualify. A part
+  the corner. Otherwise, when an end of its edge lies within `MinSharedLength` of the same end of
+  the other part's edge (short of it or past it), it slides along the edge until those ends meet,
+  so the corners line up and the shared line runs the whole edge instead of leaving a sliver to
+  cut on its own; the nearer end wins, so an end already lined up stays put. Ends further apart
+  keep their offset. Facing edges up to four part spacings apart (at least 1) qualify. A part
   already in a group brings its whole group, which moves as one and merges into the new group.
   The kerf is the plate's cutting kerf for the nest's material and thickness (the machine's, see
   [machine cutting defaults](machine-cutting-defaults.md)). With no kerf, or any part left without

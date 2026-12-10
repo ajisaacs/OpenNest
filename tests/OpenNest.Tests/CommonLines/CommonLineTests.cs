@@ -65,7 +65,7 @@ public class CommonLineTests
     public void Join_SlidesPartsToOneKerf_AndGroupsThem()
     {
         var a = Chamfered(0, 0);
-        var b = Chamfered(Width + 0.25, 0.1);
+        var b = Chamfered(Width + 0.25, 1);
         var plate = Plate(a, b);
 
         var result = CommonLineJoiner.Join(plate, new[] { b, a }, Kerf, 1);
@@ -73,9 +73,72 @@ public class CommonLineTests
         Assert.True(result.Succeeded, result.Failure);
         Assert.Same(result.Group, Assert.Single(plate.CommonLines));
         Assert.Equal(Width + Kerf, b.Location.X, 9);
-        Assert.Equal(0.1, b.Location.Y, 9);
+        Assert.Equal(1, b.Location.Y, 9);
         Assert.Equal(Vector.Zero, a.Location);
         Assert.True(CommonLineGeometry.Check(result.Group).IsIntact);
+    }
+
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(-0.2)]
+    public void Join_NearlyAlignedEdges_LineUpTheCorners(double offset)
+    {
+        // Left offset, the shared line would stop short of the corners and leave a sliver cut.
+        var a = Chamfered(0, 1);
+        var b = Chamfered(Width + 0.25, 1 + offset);
+        var plate = Plate(a, b);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(0, b.Location.DistanceTo(new Vector(Width + Kerf, 1)), 9);
+        var span = Assert.Single(CommonLineGeometry.Check(result.Group).Spans);
+        Assert.Equal(Height - 2 * Chamfer, span.Length, 9);
+    }
+
+    [Fact]
+    public void Join_EdgesOffsetByMoreThanTheShortestSpan_KeepTheOffset()
+    {
+        var a = Chamfered(0, 1);
+        var b = Chamfered(Width + 0.25, 1.3);
+        var plate = Plate(a, b);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(0, b.Location.DistanceTo(new Vector(Width + Kerf, 1.3)), 9);
+    }
+
+    [Fact]
+    public void Join_ShorterPartNearlyAtTheCorner_LinesUpWithIt()
+    {
+        // A 6 x 4 rectangle 0.1 above the corner of a 6 x 12.44 one lines up with its bottom edge.
+        var a = new Part(new Drawing("TALL", Rectangle(Width, Height)));
+        a.Offset(0, 1);
+        var b = new Part(new Drawing("SHORT", Rectangle(Width, 4)));
+        b.Offset(Width + 0.25, 1.1);
+        var plate = Plate(a, b);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(0, b.Location.DistanceTo(new Vector(Width + Kerf, 1)), 9);
+    }
+
+    [Fact]
+    public void Join_OneEndAlreadyLinedUp_StaysLinedUp()
+    {
+        // The bottoms line up; the tops are 0.1 apart and cannot both line up.
+        var a = new Part(new Drawing("TALL", Rectangle(Width, 4.1)));
+        a.Offset(0, 1);
+        var b = new Part(new Drawing("SHORT", Rectangle(Width, 4)));
+        b.Offset(Width + 0.25, 1);
+        var plate = Plate(a, b);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(0, b.Location.DistanceTo(new Vector(Width + Kerf, 1)), 9);
     }
 
     [Fact]
