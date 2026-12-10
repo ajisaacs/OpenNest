@@ -46,6 +46,8 @@ public static partial class NestEstimator
             warnings.Add(MachineName(nest, options.Machine) is { } machineName
                 ? $"The shop rates have no hourly rate for machine '{machineName}', so machine and setup costs were not estimated."
                 : "The nest has no machine, so there is no hourly rate: machine and setup costs were not estimated.");
+        if (EfficiencyWarning(shopRates, nest, options.Machine) is { } efficiency)
+            warnings.Add(efficiency);
         var unpriced = new List<int>();
         var limits = UnloadLimitsFor(shopRates);
         var unloads = new Dictionary<Drawing, PartUnload>(ReferenceEqualityComparer.Instance);
@@ -220,7 +222,8 @@ public static partial class NestEstimator
     /// is enabled its salvage rate, and the labor rate with the handling minutes it pays for. A labor
     /// rate of zero (which is also how <see cref="ShopRates"/> reads one not set) charges no separate
     /// labor, so handling money is zero; there is none (handling money unknown) only when the rate
-    /// is negative or not a number.
+    /// is negative or not a number. A machine's stored efficiency is never applied
+    /// (<see cref="EfficiencyWarning"/>).
     /// </summary>
     public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
     {
@@ -241,6 +244,19 @@ public static partial class NestEstimator
             TwoPeopleUnloadMinutes = Positive(shopRates.Handling?.TwoPeopleMinutes),
             CraneUnloadMinutes = Positive(shopRates.Handling?.CraneMinutes),
         };
+    }
+
+    /// <summary>
+    /// A notice when the shop rates for <paramref name="nest"/>'s machine (<paramref name="machine"/>'s
+    /// name, else the nest's saved machine name) still hold an older version's efficiency other
+    /// than 1 (<see cref="MachineRate.StoredEfficiency"/>), which estimates no longer apply; null
+    /// otherwise. It is informational: it does not change <see cref="NestEstimate.IsComplete"/>.
+    /// </summary>
+    public static string EfficiencyWarning(ShopRates shopRates, Nest nest, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var name = MachineName(nest, machine);
+        return shopRates?.FindMachine(name) is { } rate ? ShopRatesEdit.EfficiencyNotice(name, rate) : null;
     }
 
     /// <summary>The shop rates' limits that pick a part's unload class (each zero when off).</summary>

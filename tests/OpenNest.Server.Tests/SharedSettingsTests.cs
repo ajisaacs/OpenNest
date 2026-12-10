@@ -159,6 +159,25 @@ public sealed class SharedSettingsTests
     }
 
     [Fact]
+    public async Task Api_AcceptsShopRatesThatStillHoldAnEfficiency()
+    {
+        using var factory = new ServerFactory();
+        using var client = factory.CreateClient();
+        // Made-up rates, as an older version saved them.
+        const string json = """{ "version": 1, "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } } }""";
+
+        var created = await client.PostAsJsonAsync("/api/settings/shop-rates/default", Write(json));
+        var stored = await client.GetFromJsonAsync<SharedSettingRecord>("/api/settings/shop-rates/default");
+        // A save from this version writes the efficiency back, and the server takes that too.
+        var resaved = ShopRates.Parse(stored!.Json, out _).ToJson();
+        var updated = await Put(client, "/api/settings/shop-rates/default", Write(resaved), stored.Revision);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(0.8, ShopRates.Parse(stored.Json, out _).FindMachine("Laser 1")!.StoredEfficiency);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+    }
+
+    [Fact]
     public async Task Api_FollowsTheCreateAndIfMatchContract()
     {
         using var factory = new ServerFactory();

@@ -120,10 +120,74 @@ public sealed record ShopRatesEdit
     private static string Number(double value, IFormatProvider provider) => value.ToString(provider);
 
     /// <summary>
+    /// The notice for a machine whose rate still holds an older version's efficiency
+    /// (<see cref="MachineRate.StoredEfficiency"/>), which estimates no longer apply, with the
+    /// hourly rate it folds into; null when it holds none.
+    /// </summary>
+    public static string EfficiencyNotice(string machine, MachineRate rate, IFormatProvider provider = null)
+    {
+        if (rate?.StoredEfficiency is not { } efficiency)
+            return null;
+        provider ??= CultureInfo.CurrentCulture;
+        var hourly = rate.HourlyRate;
+        var fold = double.IsFinite(hourly) && hourly > 0
+            ? $"({Number(hourly, provider)} / {Number(efficiency, provider)} = {Number(FoldedRate(hourly, efficiency), provider)})"
+            : $"(divide the rate by {Number(efficiency, provider)})";
+        return $"Shop rates for '{machine}' still hold efficiency {Number(efficiency, provider)}, which estimates no longer "
+            + $"apply; fold it into the hourly rate {fold}.";
+    }
+
+    /// <summary>An hourly rate with an efficiency folded in: rate / efficiency, to the cent.</summary>
+    public static double FoldedRate(double hourlyRate, double efficiency) =>
+        System.Math.Round(hourlyRate / efficiency, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Folds each machine's stored efficiency (<see cref="MachineRate.StoredEfficiency"/> in
+    /// <paramref name="original"/>) into its row's hourly rate as typed (<see cref="FoldedRate"/>;
+    /// a blank rate stays blank) and gives, in <paramref name="folded"/>, the rates to pass to
+    /// <see cref="TryBuild"/> in place of <paramref name="original"/>: the same, without those
+    /// efficiencies. A row whose rate does not read keeps its efficiency. Nothing is saved, and
+    /// <paramref name="original"/> is not changed.
+    /// </summary>
+    public ShopRatesEdit FoldEfficiencies(ShopRates original, out ShopRates folded, IFormatProvider provider = null)
+    {
+        provider ??= CultureInfo.CurrentCulture;
+        original ??= new ShopRates();
+        folded = new ShopRates
+        {
+            Machines = new Dictionary<string, MachineRate>(original.Machines),
+            Materials = original.Materials,
+            MaterialMarkup = original.MaterialMarkup,
+            LaborRate = original.LaborRate,
+            SetupMinutes = original.SetupMinutes,
+            RemnantCredit = original.RemnantCredit,
+            Handling = original.Handling,
+            Unknown = original.Unknown,
+        };
+        var rows = new List<MachineRateRow>(Machines.Count);
+        foreach (var row in Machines)
+        {
+            var stored = string.IsNullOrWhiteSpace(row?.Machine) ? null : original.FindMachine(row.Machine.Trim());
+            var hourly = 0.0;
+            if (stored?.StoredEfficiency is not { } efficiency
+                || !string.IsNullOrWhiteSpace(row.HourlyRate) && (!TryNumber(row.HourlyRate, provider, out hourly) || hourly < 0))
+            {
+                rows.Add(row);
+                continue;
+            }
+            var key = original.Machines.First(entry => ReferenceEquals(entry.Value, stored)).Key;
+            folded.Machines[key] = stored.WithoutEfficiency(stored.HourlyRate);
+            rows.Add(hourly > 0 ? row with { HourlyRate = Number(FoldedRate(hourly, efficiency), provider) } : row);
+        }
+        return this with { Machines = rows };
+    }
+
+    /// <summary>
     /// Checks the values and, when they hold, builds the rates to save; <paramref name="errors"/>
     /// lists every problem otherwise. A machine row is saved when the original rates had it or it
-    /// sets a rate; blank material rows are skipped. Fields the
-    /// dialog does not know (<see cref="ShopRates.Unknown"/>) come from <paramref name="original"/>.
+    /// sets a rate; blank material rows are skipped. Fields the dialog does not know
+    /// (<see cref="ShopRates.Unknown"/> and each machine's <see cref="MachineRate.Unknown"/>, such
+    /// as an older version's efficiency) come from <paramref name="original"/>.
     /// </summary>
     public bool TryBuild(ShopRates original, out ShopRates rates, out IReadOnlyList<string> errors,
         IFormatProvider provider = null)
@@ -143,9 +207,10 @@ public sealed record ShopRatesEdit
                 problems.Add($"{name}: the hourly rate must be a number of zero or more.");
                 continue;
             }
-            if (original?.FindMachine(name) == null && hourly == 0)
+            var stored = original?.FindMachine(name);
+            if (stored == null && hourly == 0)
                 continue;
-            rates.Machines[name] = new MachineRate { HourlyRate = hourly };
+            rates.Machines[name] = new MachineRate { HourlyRate = hourly, Unknown = stored?.Unknown };
         }
 
         var priced = new HashSet<(string, string)>();

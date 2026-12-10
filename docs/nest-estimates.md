@@ -87,7 +87,13 @@ ones; tests and docs use made-up rates.
 
 - `machines` is keyed by machine name (matched ignoring case and repeated spaces); an hourly
   rate of zero means none. Machine money is the estimated time at that rate: there is no
-  efficiency factor (an `efficiency` saved by older versions is ignored and dropped on save).
+  efficiency factor. An `efficiency` saved by older versions (which divided the time by it) is
+  kept in `MachineRate.Unknown` on load and save but never applied, so a shop's old rate is not
+  lost before anyone folds it in. While a machine's rate holds one that older versions applied
+  (`MachineRate.StoredEfficiency`: finite, above zero and not 1), the estimate warns
+  ("Shop rates for 'Laser 1' still hold efficiency 0.8, which estimates no longer apply; fold it
+  into the hourly rate (100 / 0.8 = 125).", `NestEstimator.EfficiencyWarning`) without
+  touching `IsComplete`, and Shop Rates shows the same notice with **Fold into hourly rate**.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
@@ -298,7 +304,11 @@ It runs on the caller's thread and never changes the nest.
   rated machines no longer on file; saves only rows that were rated or set a rate; refuses
   negative values, a markup not above 0, a salvage rate outside 0 to 1 and a crane weight
   not above a set two-people weight; keeps
-  `ShopRates.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
+  `ShopRates.Unknown` and each machine's `MachineRate.Unknown`; and is read-only, Save disabled, when `ShopRatesSource()` says so.
+  While a machine's rate holds a stored efficiency it shows the notice under **Machines** (a
+  label, hidden otherwise) with **Fold into hourly rate**, which sets each such machine's typed
+  rate to rate ÷ efficiency to the cent and drops the key (`ShopRatesEdit.FoldEfficiencies`);
+  nothing is saved until Save.
 - **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
   `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
   blank box gives (`PlateCostContext.FromSavedSettings`). Those hints read the shared settings as

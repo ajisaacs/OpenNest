@@ -21,6 +21,49 @@ public sealed class MachineRate
 {
     /// <summary>Money per machine hour; zero when not set.</summary>
     public double HourlyRate { get; set; }
+
+    /// <summary>
+    /// Fields of this machine's rate that this version does not read, kept so saving does not drop
+    /// them: a newer version's, and the <c>efficiency</c> older versions divided machine time by,
+    /// which estimates no longer apply (<see cref="StoredEfficiency"/>).
+    /// </summary>
+    public Dictionary<string, JsonElement>? Unknown { get; set; }
+
+    /// <summary>The key older versions stored the efficiency under in <see cref="Unknown"/>.</summary>
+    public const string EfficiencyKey = "efficiency";
+
+    /// <summary>
+    /// The efficiency an older version stored (<see cref="Unknown"/>'s <c>efficiency</c>, any case)
+    /// when it would have changed machine money: a finite number above zero other than 1. Null
+    /// otherwise, as older versions read anything else as 1. Estimates never apply it.
+    /// </summary>
+    public double? StoredEfficiency
+    {
+        get
+        {
+            foreach (var (key, value) in Unknown ?? new Dictionary<string, JsonElement>())
+            {
+                if (!string.Equals(key, EfficiencyKey, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var efficiency)
+                    && double.IsFinite(efficiency) && efficiency > 0 && efficiency != 1)
+                    return efficiency;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A copy with <paramref name="hourlyRate"/> and without the stored efficiency (every case of
+    /// its key); other unknown fields stay.
+    /// </summary>
+    public MachineRate WithoutEfficiency(double hourlyRate)
+    {
+        var kept = Unknown?
+            .Where(entry => !string.Equals(entry.Key, EfficiencyKey, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+        return new MachineRate { HourlyRate = hourlyRate, Unknown = kept is { Count: > 0 } ? kept : null };
+    }
 }
 
 /// <summary>A material's price per pound in <see cref="ShopRates.Materials"/>.</summary>
@@ -173,7 +216,9 @@ public sealed class ShopRates
     /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
     /// negative or non-finite rate, price, labor rate, setup time, handling time or handling limit
     /// is dropped (read as not set);
-    /// a markup that is not above zero reads as 1; a salvage rate outside 0 to 1
+    /// a markup that is not above zero reads as 1; a machine's fields this version does not read
+    /// (an older version's <c>efficiency</c> among them) are kept in <see cref="MachineRate.Unknown"/>,
+    /// never applied; a salvage rate outside 0 to 1
     /// reads as 0.5 and a minimum dimension below zero as 12.
     /// </summary>
     public static ShopRates Parse(string? json, out ShopRatesStatus status)
@@ -203,6 +248,7 @@ public sealed class ShopRates
             rates.Machines[name] = new MachineRate
             {
                 HourlyRate = NonNegative(machine.HourlyRate),
+                Unknown = machine.Unknown is { Count: > 0 } kept ? kept : null,
             };
         }
         foreach (var material in dto.Materials ?? new())
@@ -258,6 +304,7 @@ public sealed class ShopRates
                 .ToDictionary(entry => entry.Key, entry => (MachineRateDto?)new MachineRateDto
                 {
                     HourlyRate = entry.Value.HourlyRate,
+                    Unknown = entry.Value.Unknown,
                 }),
             Materials = Materials
                 .Where(m => m != null)
@@ -316,6 +363,9 @@ public sealed class ShopRates
     private sealed record MachineRateDto
     {
         public double? HourlyRate { get; init; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; init; }
     }
 
     private sealed record MaterialPriceDto

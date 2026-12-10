@@ -34,6 +34,9 @@ namespace OpenNest.Forms
             this.machinesGrid = new System.Windows.Forms.DataGridView();
             this.machineColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.hourlyRateColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.efficiencyPanel = new System.Windows.Forms.Panel();
+            this.efficiencyNotice = new System.Windows.Forms.Label();
+            this.foldEfficiencyButton = new System.Windows.Forms.Button();
             this.materialsGroup = new System.Windows.Forms.GroupBox();
             this.materialsGrid = new System.Windows.Forms.DataGridView();
             this.materialNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -75,6 +78,7 @@ namespace OpenNest.Forms
             this.cancelButton = new System.Windows.Forms.Button();
             this.machinesGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.machinesGrid)).BeginInit();
+            this.efficiencyPanel.SuspendLayout();
             this.materialsGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.materialsGrid)).BeginInit();
             this.otherGroup.SuspendLayout();
@@ -111,6 +115,7 @@ namespace OpenNest.Forms
             this.machinesGroup.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
             this.machinesGroup.Controls.Add(this.machinesGrid);
+            this.machinesGroup.Controls.Add(this.efficiencyPanel);
             this.machinesGroup.Location = new System.Drawing.Point(12, 34);
             this.machinesGroup.Name = "machinesGroup";
             this.machinesGroup.Padding = new System.Windows.Forms.Padding(8, 4, 8, 8);
@@ -150,6 +155,39 @@ namespace OpenNest.Forms
             this.hourlyRateColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.hourlyRateColumn.ToolTipText = "Money per machine hour, also charged for setup. Blank: none.";
             this.hourlyRateColumn.Width = 130;
+            //
+            // efficiencyPanel
+            //
+            this.efficiencyPanel.Controls.Add(this.efficiencyNotice);
+            this.efficiencyPanel.Controls.Add(this.foldEfficiencyButton);
+            this.efficiencyPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.efficiencyPanel.Name = "efficiencyPanel";
+            this.efficiencyPanel.Size = new System.Drawing.Size(600, 44);
+            this.efficiencyPanel.TabIndex = 1;
+            this.efficiencyPanel.Visible = false;
+            //
+            // efficiencyNotice
+            //
+            this.efficiencyNotice.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
+            | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.efficiencyNotice.AutoEllipsis = true;
+            this.efficiencyNotice.ForeColor = System.Drawing.Color.DarkRed;
+            this.efficiencyNotice.Location = new System.Drawing.Point(0, 4);
+            this.efficiencyNotice.Name = "efficiencyNotice";
+            this.efficiencyNotice.Size = new System.Drawing.Size(446, 40);
+            this.efficiencyNotice.TabIndex = 0;
+            //
+            // foldEfficiencyButton
+            //
+            this.foldEfficiencyButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.foldEfficiencyButton.Location = new System.Drawing.Point(452, 8);
+            this.foldEfficiencyButton.Name = "foldEfficiencyButton";
+            this.foldEfficiencyButton.Size = new System.Drawing.Size(148, 28);
+            this.foldEfficiencyButton.TabIndex = 1;
+            this.foldEfficiencyButton.Text = "Fold into hourly rate";
+            this.foldEfficiencyButton.UseVisualStyleBackColor = true;
+            this.foldEfficiencyButton.Click += new System.EventHandler(this.foldEfficiencyButton_Click);
             //
             // materialsGroup
             //
@@ -576,6 +614,7 @@ namespace OpenNest.Forms
             this.machinesGroup.ResumeLayout(false);
             this.machinesGroup.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.machinesGrid)).EndInit();
+            this.efficiencyPanel.ResumeLayout(false);
             this.materialsGroup.ResumeLayout(false);
             this.materialsGroup.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.materialsGrid)).EndInit();
@@ -610,6 +649,9 @@ namespace OpenNest.Forms
         private System.Windows.Forms.DataGridView machinesGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn machineColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn hourlyRateColumn;
+        private System.Windows.Forms.Panel efficiencyPanel;
+        private System.Windows.Forms.Label efficiencyNotice;
+        private System.Windows.Forms.Button foldEfficiencyButton;
         private System.Windows.Forms.GroupBox materialsGroup;
         private System.Windows.Forms.DataGridView materialsGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn materialNameColumn;

@@ -269,4 +269,44 @@ public class NestEstimatorCostTests
 
         Assert.Equal(60 * 120 * 0.25 * SteelDensity * 0.5, estimate.Plates[0].Cost.Sheet.Amount!.Value, 6);
     }
+
+    // The fixture's rates with Laser 1's rate as an older version saved it.
+    private static ShopRates RatesWithEfficiency(string efficiency)
+    {
+        var rates = CostEstimateFixture.Rates();
+        rates.Machines["Laser 1"] = ShopRates.Parse(
+            $$"""{ "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": {{efficiency}} } } }""", out _).FindMachine("Laser 1")!;
+        return rates;
+    }
+
+    [Fact]
+    public void AStoredEfficiency_IsWarnedButNeverApplied()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var plain = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates());
+        var rates = RatesWithEfficiency("0.8");
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, rates);
+
+        var warning = Assert.Single(estimate.Warnings, w => w.StartsWith("Shop rates for 'Laser 1' still hold efficiency"));
+        Assert.Equal(ShopRatesEdit.EfficiencyNotice("Laser 1", rates.FindMachine("Laser 1")), warning);
+        Assert.EndsWith("fold it into the hourly rate (100 / " + 0.8.ToString(System.Globalization.CultureInfo.CurrentCulture)
+            + " = 125).", warning);
+        // Machine money stays at the hourly rate, and the notice does not make the estimate incomplete.
+        Assert.Equal(100, estimate.Rates.HourlyRate);
+        Assert.Equal(plain.MachineCost, estimate.MachineCost);
+        Assert.Equal(plain.TotalCost, estimate.TotalCost);
+        Assert.Equal(plain.IsComplete, estimate.IsComplete);
+        Assert.DoesNotContain(plain.Warnings, w => w.Contains("efficiency"));
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("0")]
+    public void AnEfficiencyOlderVersionsReadAsOne_IsNotWarned(string efficiency)
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, RatesWithEfficiency(efficiency));
+
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("efficiency"));
+    }
 }

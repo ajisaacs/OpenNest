@@ -273,6 +273,26 @@ public sealed class McpEstimateToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateNest_WarnsOfAStoredEfficiencyWithoutApplyingIt()
+    {
+        var session = Session();
+        session.Nest!.Plates[0].Cost = 120;
+        // Made-up rates as an older version saved them.
+        var rates = ShopRates.Parse("""{ "machines": { "Laser 1": { "hourlyRate": 90, "efficiency": 0.75 } } }""", out _);
+        var tools = new EstimateTools(session, new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null),
+            new ShopRatesLookup(() => rates));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(90, root.GetProperty("rates").GetProperty("hourlyRate").GetDouble());
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        Assert.Contains(root.GetProperty("warnings").EnumerateArray(), w => w.GetString() ==
+            $"Shop rates for 'Laser 1' still hold efficiency {0.75.ToString(culture)}, which estimates no longer apply; "
+            + "fold it into the hourly rate (90 / " + 0.75.ToString(culture) + " = 120).");
+    }
+
+    [Fact]
     public void EstimateNest_WithNoStoredRates_GivesNullMoneyAndWarns()
     {
         var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));

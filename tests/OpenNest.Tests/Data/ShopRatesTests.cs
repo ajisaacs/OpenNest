@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OpenNest.Data;
 
 namespace OpenNest.Tests.Data;
@@ -87,16 +88,54 @@ public sealed class ShopRatesTests : IDisposable
     }
 
     [Fact]
-    public void Parse_IgnoresTheRetiredEfficiency()
+    public void Parse_KeepsTheRetiredEfficiencyWithoutApplyingIt()
     {
-        // Rates saved before efficiency was removed still read; it is dropped and never written back.
+        // Rates saved before efficiency was removed still read; it is kept (until folded into the
+        // hourly rate) so a save does not lose it before anyone notices, but never applied.
         var rates = ShopRates.Parse("""
-            { "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } } }
+            { "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8, "futureField": 3 } } }
             """, out var status);
 
         Assert.Equal(ShopRatesStatus.Ok, status);
         Assert.Equal(100, rates.FindMachine("Laser 1")!.HourlyRate);
-        Assert.DoesNotContain("efficiency", rates.ToJson());
+        Assert.Equal(0.8, rates.FindMachine("Laser 1")!.StoredEfficiency);
+
+        var path = Path.Combine(directory, "shop-rates.json");
+        rates.Save(path);
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        var machine = json.RootElement.GetProperty("machines").GetProperty("Laser 1");
+        Assert.Equal(0.8, machine.GetProperty("efficiency").GetDouble());
+        Assert.Equal(3, machine.GetProperty("futureField").GetInt32());
+        Assert.Equal(100, machine.GetProperty("hourlyRate").GetDouble());
+        var loaded = ShopRates.Load(path, out _);
+        Assert.Equal(0.8, loaded.FindMachine("Laser 1")!.StoredEfficiency);
+        Assert.Equal(100, loaded.FindMachine("Laser 1")!.HourlyRate);
+    }
+
+    [Theory]
+    [InlineData("0.8", 0.8)]
+    [InlineData("1.25", 1.25)]
+    [InlineData("1", null)]
+    [InlineData("0", null)]
+    [InlineData("-2", null)]
+    [InlineData("\"0.8\"", null)]
+    public void StoredEfficiency_IsReportedOnlyWhenItWouldHaveChangedMoney(string json, double? expected)
+    {
+        var rates = ShopRates.Parse($$"""{ "machines": { "Laser 1": { "hourlyRate": 100, "Efficiency": {{json}} } } }""", out _);
+
+        Assert.Equal(expected, rates.FindMachine("Laser 1")!.StoredEfficiency);
+    }
+
+    [Fact]
+    public void WithoutEfficiency_KeepsOtherUnknownFields()
+    {
+        var rates = ShopRates.Parse("""{ "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8, "futureField": 3 } } }""", out _);
+
+        var folded = rates.FindMachine("Laser 1")!.WithoutEfficiency(125);
+
+        Assert.Equal(125, folded.HourlyRate);
+        Assert.Equal(new[] { "futureField" }, folded.Unknown!.Keys);
+        Assert.Equal(0.8, rates.FindMachine("Laser 1")!.StoredEfficiency);
     }
 
     [Fact]

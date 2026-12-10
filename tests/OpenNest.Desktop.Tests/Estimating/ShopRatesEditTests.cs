@@ -154,4 +154,72 @@ public class ShopRatesEditTests
         // Either weight limit may be off on its own.
         Assert.True(new ShopRatesEdit { TwoPeoplePounds = 0, CranePounds = 100 }.TryBuild(new ShopRates(), out _, out _, Us));
     }
+
+    // Made-up rates as an older version saved them, with an efficiency on one machine.
+    private static ShopRates WithEfficiency() => ShopRates.Parse("""
+        {
+          "machines": { "laser 1": { "hourlyRate": 100, "efficiency": 0.8, "futureField": 3 }, "Old Laser": { "hourlyRate": 60 } },
+          "laborRate": 40,
+          "handling": { "loadMinutesPerSheet": 3 },
+          "futureField": { "kept": true }
+        }
+        """, out _);
+
+    [Fact]
+    public void AStoredEfficiencyIsNoticedWithTheRateItFoldsInto()
+    {
+        var stored = WithEfficiency();
+
+        Assert.Equal("Shop rates for 'laser 1' still hold efficiency 0.8, which estimates no longer apply; fold it into "
+            + "the hourly rate (100 / 0.8 = 125).", ShopRatesEdit.EfficiencyNotice("laser 1", stored.FindMachine("Laser 1"), Us));
+        Assert.Null(ShopRatesEdit.EfficiencyNotice("Old Laser", stored.FindMachine("Old Laser"), Us));
+        Assert.Equal(105.88, ShopRatesEdit.FoldedRate(90, 0.85));
+    }
+
+    [Fact]
+    public void AnUntouchedSaveKeepsTheEfficiency()
+    {
+        var stored = WithEfficiency();
+
+        Assert.True(ShopRatesEdit.From(stored, new[] { "Laser 1" }, Us).TryBuild(stored, out var rates, out _, Us));
+
+        Assert.Equal(0.8, rates!.FindMachine("Laser 1")!.StoredEfficiency);
+        Assert.Equal(100, rates.FindMachine("Laser 1")!.HourlyRate);
+    }
+
+    [Fact]
+    public void FoldingSetsTheTypedRateOverTheEfficiencyAndDropsIt()
+    {
+        var stored = WithEfficiency();
+        var edit = ShopRatesEdit.From(stored, new[] { "Laser 1", "Laser 2" }, Us);
+
+        var folded = edit.FoldEfficiencies(stored, out var without, Us);
+
+        Assert.Equal("125", folded.Machines[0].HourlyRate);
+        Assert.Equal(edit.Machines.Skip(1), folded.Machines.Skip(1));
+        Assert.Null(without.FindMachine("Laser 1")!.StoredEfficiency);
+        // The rates read are left as they were until saved.
+        Assert.Equal(0.8, stored.FindMachine("Laser 1")!.StoredEfficiency);
+        Assert.True(folded.TryBuild(without, out var rates, out var errors, Us), string.Join("; ", errors));
+        Assert.Equal(125, rates!.FindMachine("Laser 1")!.HourlyRate);
+        Assert.Equal(new[] { "futureField" }, rates.FindMachine("Laser 1")!.Unknown!.Keys);
+        Assert.Equal(60, rates.FindMachine("Old Laser")!.HourlyRate);
+        Assert.Equal(3, rates.Handling.LoadMinutesPerSheet);
+        using var json = JsonDocument.Parse(rates.ToJson());
+        Assert.False(json.RootElement.GetProperty("machines").GetProperty("Laser 1").TryGetProperty("efficiency", out _));
+        Assert.True(json.RootElement.TryGetProperty("futureField", out _));
+    }
+
+    [Fact]
+    public void FoldingLeavesARateThatDoesNotReadAndItsEfficiency()
+    {
+        var stored = WithEfficiency();
+        var edit = ShopRatesEdit.From(stored, new[] { "Laser 1" }, Us);
+        edit = edit with { Machines = [edit.Machines[0] with { HourlyRate = "fast" }, .. edit.Machines.Skip(1)] };
+
+        var folded = edit.FoldEfficiencies(stored, out var without, Us);
+
+        Assert.Equal("fast", folded.Machines[0].HourlyRate);
+        Assert.Equal(0.8, without.FindMachine("Laser 1")!.StoredEfficiency);
+    }
 }

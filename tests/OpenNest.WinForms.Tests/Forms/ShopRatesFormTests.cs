@@ -94,6 +94,69 @@ public class ShopRatesFormTests
         Assert.Null(form.SavedRates);
     });
 
+    // Made-up rates as an older version saved them.
+    private static ShopRates WithEfficiency() => ShopRates.Parse("""
+        {
+          "machines": { "Laser 1": { "hourlyRate": 100, "efficiency": 0.8 } },
+          "laborRate": 40,
+          "futureField": 7
+        }
+        """, out _);
+
+    [Fact]
+    public void AStoredEfficiencyIsNoticedAndFoldsIntoTheHourlyRate() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(WithEfficiency(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        ShopRates? saved = null;
+        form.SaveRates = rates => saved = rates;
+        FormTesting.Show(form);
+        var notice = Control<Label>(form, "efficiencyNotice");
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+
+        Assert.True(Control<Panel>(form, "efficiencyPanel").Visible);
+        Assert.True(Control<Button>(form, "foldEfficiencyButton").Enabled);
+        Assert.Equal($"Shop rates for 'Laser 1' still hold efficiency {0.8.ToString(culture)}, which estimates no longer apply; "
+            + $"fold it into the hourly rate (100 / {0.8.ToString(culture)} = 125).", notice.Text);
+
+        UndoTestEnv.Invoke(form, "foldEfficiencyButton_Click", null, EventArgs.Empty);
+
+        Assert.Equal(125.ToString(culture), Control<DataGridView>(form, "machinesGrid").Rows[0].Cells[1].Value);
+        Assert.False(Control<Panel>(form, "efficiencyPanel").Visible);
+        // Folding saves nothing: the user saves as usual.
+        Assert.Null(saved);
+
+        Click(form);
+
+        Assert.Equal(125, saved!.FindMachine("Laser 1")!.HourlyRate);
+        Assert.Null(saved.FindMachine("Laser 1")!.StoredEfficiency);
+        using var json = JsonDocument.Parse(saved.ToJson());
+        Assert.False(json.RootElement.GetProperty("machines").GetProperty("Laser 1").TryGetProperty("efficiency", out _));
+        Assert.Equal(7, json.RootElement.GetProperty("futureField").GetInt32());
+    });
+
+    [Fact]
+    public void SavingWithoutFoldingKeepsTheEfficiency() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(WithEfficiency(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        ShopRates? saved = null;
+        form.SaveRates = rates => saved = rates;
+
+        Click(form);
+
+        Assert.Equal(100, saved!.FindMachine("Laser 1")!.HourlyRate);
+        Assert.Equal(0.8, saved.FindMachine("Laser 1")!.StoredEfficiency);
+    });
+
+    [Fact]
+    public void RatesWithoutAnEfficiencyShowNoNotice() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        FormTesting.Show(form);
+
+        Assert.False(Control<Panel>(form, "efficiencyPanel").Visible);
+        Assert.Equal("", Control<Label>(form, "efficiencyNotice").Text);
+    });
+
     private static void Click(ShopRatesForm form) => UndoTestEnv.Invoke(form, "saveButton_Click", null, EventArgs.Empty);
 
     private static T Control<T>(Form form, string name) where T : Control =>

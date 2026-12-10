@@ -17,7 +17,8 @@ namespace OpenNest.Forms
     /// </summary>
     public partial class ShopRatesForm : Form
     {
-        private readonly ShopRates original;
+        // The rates Save keeps unknown fields from; Fold into hourly rate replaces it.
+        private ShopRates original;
         private readonly string[] materialNames;
 
         /// <param name="rates">The rates as read; fields this dialog does not know are kept on save.</param>
@@ -49,7 +50,9 @@ namespace OpenNest.Forms
                 grid.AllowUserToDeleteRows = !source.ReadOnly;
             }
             materialsGrid.AllowUserToAddRows = !source.ReadOnly;
+            foldEfficiencyButton.Enabled = !source.ReadOnly;
             UpdateRemnantBoxes();
+            UpdateEfficiencyNotice();
         }
 
         private ShopRatesForm() => InitializeComponent();
@@ -185,6 +188,31 @@ namespace OpenNest.Forms
                 ShowMessage(text, icon);
             else
                 MessageBox.Show(this, text, "Shop Rates", MessageBoxButtons.OK, icon);
+        }
+
+        // An older version's efficiency is kept but no longer applied: say so, without a modal.
+        private void UpdateEfficiencyNotice()
+        {
+            var notices = original.Machines
+                .OrderBy(entry => entry.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(entry => ShopRatesEdit.EfficiencyNotice(entry.Key, entry.Value))
+                .Where(notice => notice != null)
+                .ToList();
+            efficiencyNotice.Text = string.Join(" ", notices);
+            efficiencyPanel.Visible = notices.Count > 0;
+        }
+
+        // Folds each stored efficiency into the rate typed for its machine; Save stores it.
+        private void foldEfficiencyButton_Click(object sender, EventArgs e)
+        {
+            if (IsReadOnly)
+                return;
+            var values = GetValues().FoldEfficiencies(original, out var folded);
+            original = folded;
+            var rows = machinesGrid.Rows.Cast<DataGridViewRow>().Where(row => !row.IsNewRow).ToList();
+            for (var i = 0; i < rows.Count && i < values.Machines.Count; i++)
+                rows[i].Cells[1].Value = values.Machines[i].HourlyRate;
+            UpdateEfficiencyNotice();
         }
 
         private void remnantEnabledBox_CheckedChanged(object sender, EventArgs e) => UpdateRemnantBoxes();
