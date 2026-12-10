@@ -90,8 +90,10 @@ ones; tests and docs use made-up rates.
   efficiency factor (an `efficiency` saved by older versions is ignored and dropped on save).
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
-- `materialMarkup` (default 1) multiplies material money. `laborRate` (zero is none) pays for
-  `handling`. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
+- `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
+  means labor is not charged separately (handling money is zero, not unknown), for shops whose
+  hourly rates already pay the operators. `ShopRates.LaborRate` is a plain number, so a missing,
+  negative or non-numeric `laborRate` reads as zero too: "not set" and zero are the same. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
 - `handling` (every field zero by default): minutes to load one sheet and to unload one part
   by each class, and the limits that pick the class: `twoPeoplePounds` and `cranePounds` (part
   weight) and `flimsyRatio` (long side ÷ thickness); zero turns a limit off. The Shop Rates
@@ -187,8 +189,12 @@ and each part's unload class (null: one person):
   (every sheet cut), each part its area share. Unloading is each part's class minutes ×
   quantity. The operator loads and unloads while the other pallet cuts, so this is labor, not
   machine time. Minutes of zero cost zero with or without a labor rate, so a shop that sets no
-  handling keeps its totals; minutes without a labor rate give null money (and the estimator a
-  warning). `LoadMinutes`/`UnloadMinutes` report the time over every copy.
+  handling keeps its totals. A labor rate of zero charges nothing for the minutes (money zero,
+  totals stay numbers); the estimator says so in an informational warning ("Labor rate is 0:
+  loading and unloading are not charged separately.") that does not touch `IsComplete`. Only
+  minutes without a labor rate (`CostRates.LaborRate` null, which `RatesFor` gives only for a
+  negative or non-finite rate) give null money and a warning. `LoadMinutes`/`UnloadMinutes`
+  report the time over every copy.
 - **Idle** = the machine's wait at pallet changes when handling outlasts a cut, at the hourly
   rate (`PalletIdle`, applied by `PlateCostBreakdown.WithIdle`). The estimated plates' sheets
   run in plate order, each plate's copies together. While sheet k cuts, the operator unloads
@@ -258,7 +264,7 @@ It runs on the caller's thread and never changes the nest.
   setup, handling and idle). `DrawingEstimate` also carries its `Unload` (`PartUnload`),
   `LoadCost`, `UnloadCost`, `HandlingCost`, `HandlingCostPerPiece`, `IdleCost` and
   `IdleCostPerPiece`. Warnings name a machine without an hourly rate, plates without a
-  sheet cost, handling minutes without a labor rate, plates whose idle is approximate beside an
+  sheet cost, handling minutes without a usable labor rate or at a labor rate of zero, plates whose idle is approximate beside an
   untimed plate, drawings whose weight is unknown while
   weight limits are set, and unreadable stored rates.
 - **Totals** sum the timed plates over their quantities. `Breakdown` sums each timed plate's

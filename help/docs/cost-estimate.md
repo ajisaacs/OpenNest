@@ -51,8 +51,8 @@ choose, but nothing on screen moves.
 8. The **Warnings** tab lists anything the estimate could not price or time.
 
 Money shows as **—** when it can't be worked out, for example when the machine has no
-hourly rate, a plate has no sheet cost, or there are handling minutes but no labor rate. It never shows as $0.00 unless it really is
-free. Totals that include a **—** are **—** too.
+hourly rate or a plate has no sheet cost. It never shows as $0.00 unless it really is
+free, or the labor rate is 0 (see **Labor rate** under [Shop rates](#shop-rates)). Totals that include a **—** are **—** too.
 
 **Copy** puts the whole estimate on the clipboard as tab-separated text; paste it into a
 spreadsheet. **Shop Rates...** opens the [shop rates](#shop-rates); after you save them
@@ -165,8 +165,9 @@ While the server can't be reached the shared rates are read-only and **Save** is
   posts as one program with pallet changes between sheets. The setup is shared across the
   plates by sheet area, so a layout cut three times takes three times the share.
 - **Labor rate:** charged for loading sheets and unloading parts (see
-  [Loading and unloading](#handling)). Leave it at 0 with handling minutes set and the
-  handling money shows **—**.
+  [Loading and unloading](#handling)). Leave it at **0** if your hourly rates already pay
+  the operators: loading and unloading are then not charged separately (handling money is
+  $0.00), and the **Warnings** tab says so.
 - **Handling:** **Load per sheet**, then the minutes to unload one part by **1 person**,
   **2 people** or **crane**. **2 people above** and **Crane above** are part weights in
   pounds; **Long side / thickness** is the ratio above which a long, thin part takes two

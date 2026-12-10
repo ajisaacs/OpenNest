@@ -246,6 +246,33 @@ public sealed class McpEstimateToolsTests : IDisposable
     }
 
     [Fact]
+    public void EstimateNest_AtALaborRateOfZero_ChargesNoHandlingAndSaysSo()
+    {
+        var session = Session();
+        session.Nest!.Plates[0].Cost = 120;
+        // Made-up rates: the operators are paid in the hourly rate.
+        var rates = new ShopRates
+        {
+            Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+            LaborRate = 0,
+            Handling = new HandlingSettings { LoadMinutesPerSheet = 4, OnePersonMinutes = 1 },
+        };
+        var tools = new EstimateTools(session, new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null),
+            new ShopRatesLookup(() => rates));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(0, root.GetProperty("rates").GetProperty("laborRate").GetDouble());
+        var totals = root.GetProperty("totals");
+        Assert.Equal(8, totals.GetProperty("handling").GetProperty("loadMinutes").GetDouble(), 4);
+        Assert.Equal(0, totals.GetProperty("cost").GetProperty("handling").GetDouble());
+        Assert.Equal(JsonValueKind.Number, totals.GetProperty("cost").GetProperty("total").ValueKind);
+        Assert.Contains(root.GetProperty("warnings").EnumerateArray(),
+            w => w.GetString() == "Labor rate is 0: loading and unloading are not charged separately.");
+    }
+
+    [Fact]
     public void EstimateNest_WithNoStoredRates_GivesNullMoneyAndWarns()
     {
         var tools = new EstimateTools(Session(), new MachineLookup(machine => machine.Id == Laser.Id ? Laser : null));

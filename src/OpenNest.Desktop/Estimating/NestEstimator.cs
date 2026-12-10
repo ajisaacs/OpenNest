@@ -181,7 +181,9 @@ public static partial class NestEstimator
                 + $"per pound with a density for {MaterialName(nest)}), so material cost was not estimated.");
 
         if (rates.LaborRate == null && plates.Any(p => p.Cost?.HandlingCost == null))
-            warnings.Add("The shop rates have no labor rate, so handling (sheet loading and part unloading) was not estimated.");
+            warnings.Add("The shop rates have no usable labor rate, so handling (sheet loading and part unloading) was not estimated.");
+        else if (rates.LaborRate == 0 && plates.Any(p => p.Cost is { } cost && cost.LoadMinutes + cost.UnloadMinutes > 0))
+            warnings.Add("Labor rate is 0: loading and unloading are not charged separately.");
 
         var drawings = Drawings(nest, plates, drawingOf, warnings, UnloadOf);
         if (limits.TwoPeoplePounds > 0 || limits.CranePounds > 0)
@@ -215,8 +217,10 @@ public static partial class NestEstimator
     /// The plain rates for <paramref name="nest"/>: the hourly rate of its machine
     /// (<paramref name="machine"/>'s name, else the nest's saved machine name; no hourly rate when
     /// the shop rates have none above zero), the markup, setup minutes, when the remnant credit
-    /// is enabled its salvage rate, and the labor rate (none unless above zero) with the handling
-    /// minutes it pays for.
+    /// is enabled its salvage rate, and the labor rate with the handling minutes it pays for. A labor
+    /// rate of zero (which is also how <see cref="ShopRates"/> reads one not set) charges no separate
+    /// labor, so handling money is zero; there is none (handling money unknown) only when the rate
+    /// is negative or not a number.
     /// </summary>
     public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
     {
@@ -231,7 +235,7 @@ public static partial class NestEstimator
             SalvageRate = shopRates.RemnantCredit is { Enabled: true } credit && double.IsFinite(credit.SalvageRate)
                 ? System.Math.Clamp(credit.SalvageRate, 0, 1)
                 : 0,
-            LaborRate = double.IsFinite(shopRates.LaborRate) && shopRates.LaborRate > 0 ? shopRates.LaborRate : null,
+            LaborRate = double.IsFinite(shopRates.LaborRate) && shopRates.LaborRate >= 0 ? shopRates.LaborRate : null,
             LoadMinutes = Positive(shopRates.Handling?.LoadMinutesPerSheet),
             OnePersonUnloadMinutes = Positive(shopRates.Handling?.OnePersonMinutes),
             TwoPeopleUnloadMinutes = Positive(shopRates.Handling?.TwoPeopleMinutes),

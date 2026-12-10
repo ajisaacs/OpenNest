@@ -109,7 +109,10 @@ public sealed class ShopRates
     /// <summary>What material money is multiplied by, above zero; 1 (the default) adds nothing.</summary>
     public double MaterialMarkup { get; set; } = 1.0;
 
-    /// <summary>Money per labor hour, charged for <see cref="Handling"/>; zero when not set.</summary>
+    /// <summary>
+    /// Money per labor hour, charged for <see cref="Handling"/>. Zero, which is also what a missing
+    /// or invalid stored value reads as, means labor is not charged separately (handling costs nothing).
+    /// </summary>
     public double LaborRate { get; set; }
 
     /// <summary>Setup minutes per program: once per nest, which posts as one program with pallet changes between sheets.</summary>

@@ -128,9 +128,12 @@ public sealed class CostEstimateReport
             var hourly = rates.HourlyRate is { } rate
                 ? $"{MoneyText.Format(rate, provider)}/h"
                 : "no hourly rate";
-            var labor = rates.LaborRate is { } laborRate
-                ? $"labor {MoneyText.Format(laborRate, provider)}/h"
-                : "no labor rate";
+            var labor = rates.LaborRate switch
+            {
+                null => "no labor rate",
+                0 => "no separate labor charge",
+                { } laborRate => $"labor {MoneyText.Format(laborRate, provider)}/h",
+            };
             var text = $"Rates: {hourly}, material markup {rates.MaterialMarkup.ToString("0.###", provider)}, "
                 + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min, {labor}, "
                 + $"load {Minutes(rates.LoadMinutes)} min, unload {Minutes(rates.OnePersonUnloadMinutes)}/"

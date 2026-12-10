@@ -192,10 +192,46 @@ public class NestEstimatorHandlingTests
         Assert.All(estimate.Plates.Single().Cost.Parts, part => Assert.Equal(UnloadHandling.Crane, part.UnloadHandling));
     }
 
+    private const string LaborNotCharged = "Labor rate is 0: loading and unloading are not charged separately.";
+
     [Fact]
-    public void WithoutALaborRate_HandlingIsUnknownAndWarned()
+    public void ALaborRateOfZero_ChargesNoSeparateLaborAndSaysSo()
     {
+        var charged = Estimate(Rates());
         var estimate = Estimate(Rates(laborRate: 0));
+
+        Assert.Equal(0, estimate.Rates.LaborRate);
+        Assert.Equal(0, estimate.LoadCost);
+        Assert.Equal(0, estimate.UnloadCost);
+        Assert.Equal(0, estimate.HandlingCost);
+        Assert.NotNull(estimate.TotalCost);
+        Assert.NotNull(estimate.Drawings.Single().TotalCost);
+        Assert.Equal(TimeSpan.FromMinutes(12), estimate.HandlingTime);
+        Assert.Contains(LaborNotCharged, estimate.Warnings);
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("no usable labor rate"));
+        // The note is informational: the estimate is as complete as one with a labor rate.
+        Assert.Equal(charged.IsComplete, estimate.IsComplete);
+        Assert.DoesNotContain(LaborNotCharged, charged.Warnings);
+    }
+
+    [Fact]
+    public void ALaborRateNotSet_ReadsAsZero()
+    {
+        var stored = ShopRates.Parse(Rates().ToJson().Replace("\"laborRate\": 30", "\"laborRate\": null"), out var status);
+
+        Assert.Equal(ShopRatesStatus.Ok, status);
+        Assert.Equal(0, stored.LaborRate);
+        var estimate = Estimate(stored);
+        Assert.Equal(0, estimate.HandlingCost);
+        Assert.Contains(LaborNotCharged, estimate.Warnings);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    public void AnInvalidLaborRate_LeavesHandlingUnknownAndWarned(double laborRate)
+    {
+        var estimate = Estimate(Rates(laborRate: laborRate));
 
         Assert.Null(estimate.Rates.LaborRate);
         Assert.Null(estimate.HandlingCost);
@@ -203,7 +239,8 @@ public class NestEstimatorHandlingTests
         Assert.Null(estimate.Drawings.Single().TotalCost);
         Assert.NotNull(estimate.MaterialCost);
         Assert.Equal(TimeSpan.FromMinutes(12), estimate.HandlingTime);
-        Assert.Contains(estimate.Warnings, w => w.Contains("no labor rate"));
+        Assert.Contains(estimate.Warnings, w => w.Contains("no usable labor rate"));
+        Assert.DoesNotContain(LaborNotCharged, estimate.Warnings);
     }
 
     [Fact]
@@ -213,7 +250,7 @@ public class NestEstimatorHandlingTests
 
         Assert.Equal(0, estimate.HandlingCost);
         Assert.NotNull(estimate.TotalCost);
-        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("labor rate"));
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("labor rate", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

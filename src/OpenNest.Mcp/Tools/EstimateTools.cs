@@ -54,7 +54,7 @@ namespace OpenNest.Mcp.Tools
                 + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
                 + "handling = sheet loading (minutes per sheet, every copy, spread by area) plus part unloading (minutes per part "
                 + "by its unload class: onePerson, twoPeople or crane, from the drawing's own choice or the shop rates' weight "
-                + "and long-side/thickness limits) at the labor rate; idle = the machine's wait at pallet changes when "
+                + "and long-side/thickness limits) at the labor rate (0: not charged separately, so handling money is 0); idle = the machine's wait at pallet changes when "
                 + "unloading the previous sheet and loading the next take longer than the sheet cutting (idleMinutes), at "
                 + "the hourly rate, charged to the sheets and parts whose handling caused it. A missing rate or sheet cost "
                 + "gives null money and a warning, never zero. Feeds come from the nest machine's process rates for the "

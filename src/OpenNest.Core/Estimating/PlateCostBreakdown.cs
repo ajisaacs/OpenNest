@@ -95,8 +95,9 @@ public sealed record CostRates
 
     /// <summary>
     /// Money per labor hour, charged for sheet loading and part unloading (the operator handles
-    /// sheets while the other pallet cuts, so it is not machine time); null when there is none, so
-    /// handling money is unknown whenever there are handling minutes to charge.
+    /// sheets while the other pallet cuts, so it is not machine time). Zero charges no separate
+    /// labor (handling money is zero); null when there is none, so handling money is unknown
+    /// whenever there are handling minutes to charge.
     /// </summary>
     public double? LaborRate { get; init; }
 

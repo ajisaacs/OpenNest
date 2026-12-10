@@ -113,7 +113,7 @@ public class NestEstimatorCostTests
         Assert.Equal(pounds * 0.5 * 1.25 * 3, first.MaterialCost!.Value, 9);
         // Bracket 100 of 400 square inches on plate 0.
         Assert.Equal(first.MaterialCost.Value * 0.25, first.Parts[0].Material!.Value, 9);
-        Assert.Equal(new CostRates { HourlyRate = 100, MaterialMarkup = 1.25, SetupMinutes = 12 }, estimate.Rates);
+        Assert.Equal(new CostRates { HourlyRate = 100, MaterialMarkup = 1.25, SetupMinutes = 12, LaborRate = 0 }, estimate.Rates);
         Assert.DoesNotContain(estimate.Warnings, w => w.Contains("sheet cost") || w.Contains("hourly rate"));
     }
 

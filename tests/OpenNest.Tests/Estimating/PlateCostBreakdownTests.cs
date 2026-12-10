@@ -259,6 +259,19 @@ public class PlateCostBreakdownTests
     }
 
     [Fact]
+    public void Handling_AtALaborRateOfZero_CostsNothing()
+    {
+        var free = Cost(Plate(quantity: 1), Handling with { LaborRate = 0 });
+
+        Assert.True(free.LoadMinutes + free.UnloadMinutes > 0);
+        Assert.Equal(0, free.LoadCost);
+        Assert.Equal(0, free.UnloadCost);
+        Assert.Equal(0, free.HandlingCost);
+        Assert.NotNull(free.TotalCost);
+        Assert.All(free.Parts, part => Assert.Equal(0, part.Handling));
+    }
+
+    [Fact]
     public void InvalidRates_AreRefused()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Cost(Plate(1), new CostRates { MaterialMarkup = -1 }));

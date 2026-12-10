@@ -84,6 +84,20 @@ public class CostEstimateReportTests
     }
 
     [Fact]
+    public void ALaborRateOfZeroReadsAsNoSeparateCharge()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var rates = CostEstimateFixture.Rates();
+        rates.LaborRate = 0;
+        rates.Handling = new HandlingSettings { LoadMinutesPerSheet = 4 };
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, rates);
+        var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
+
+        Assert.Contains(", no separate labor charge, ", report.RatesText);
+        Assert.Equal(MoneyText.Format(0, Us), report.Totals.Single(t => t.Label == "Handling").Value);
+    }
+
+    [Fact]
     public void RemnantCreditShowsOnlyWhileItIsOn()
     {
         var machine = CostEstimateFixture.Laser("60x120");
