@@ -17,15 +17,26 @@ public sealed class NestBrowseSession : BrowseSession<NestPage, NestSortField>
         _repository = repository;
     }
 
+    /// <summary>Whether superseded nests (parts moved into another nest) are left out.</summary>
+    public bool HideSuperseded { get; private set; }
+
     /// <inheritdoc />
     public override string Summary =>
-        PageSummary("nests", Search.Length == 0 ? "No nests on the server." : "No nests match the filter.");
+        PageSummary("nests", Search.Length == 0 && !HideSuperseded ? "No nests on the server." : "No nests match the filter.");
+
+    /// <summary>Shows or hides superseded nests and returns to the first page.</summary>
+    public Task<bool> SetHideSupersededAsync(bool hide)
+    {
+        HideSuperseded = hide;
+        return FirstPageAsync();
+    }
 
     protected override Task<NestPage> QueryAsync(CancellationToken cancellationToken) =>
         _repository.QueryAsync(
             new NestQuery
             {
                 Search = Search,
+                HideSuperseded = HideSuperseded,
                 Sort = Sort,
                 Descending = Descending,
                 Offset = Offset,

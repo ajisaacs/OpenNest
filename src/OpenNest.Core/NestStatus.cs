@@ -20,6 +20,13 @@ namespace OpenNest
         /// drawing set before it has been nested and checked. Comes before Quote.
         /// </summary>
         Draft,
+
+        /// <summary>
+        /// Will never be cut as saved: its parts were moved into another nest (such as onto a
+        /// drop sheet) or another nest replaced it. Its notes say which nest took over
+        /// (<see cref="NestStatuses.MergedIntoNote"/>). Not open work, so lists can hide it.
+        /// </summary>
+        Superseded,
     }
 
     public static class NestStatuses
@@ -31,6 +38,7 @@ namespace OpenNest
             NestStatus.Quote,
             NestStatus.ToBeCut,
             NestStatus.HasBeenCut,
+            NestStatus.Superseded,
         };
 
         /// <summary>The name shown to the operator, such as "To Be Cut".</summary>
@@ -40,7 +48,18 @@ namespace OpenNest
             NestStatus.Quote => "Quote",
             NestStatus.ToBeCut => "To Be Cut",
             NestStatus.HasBeenCut => "Has Been Cut",
+            NestStatus.Superseded => "Superseded",
             _ => status.ToString(),
         };
+
+        /// <summary>
+        /// The notes line recording which nest took over a superseded nest's parts, such as
+        /// "Superseded: merged into N26-0002".
+        /// </summary>
+        public static string MergedIntoNote(string nestName)
+        {
+            System.ArgumentException.ThrowIfNullOrWhiteSpace(nestName);
+            return "Superseded: merged into " + nestName.Trim();
+        }
     }
 }

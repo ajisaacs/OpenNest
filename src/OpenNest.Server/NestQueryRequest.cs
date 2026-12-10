@@ -12,7 +12,7 @@ internal static class NestQueryRequest
 {
     private static readonly string[] Keys =
     {
-        "search", "sort", "order", "offset", "limit", "status", "material", "materialGrade", "thickness",
+        "search", "sort", "order", "offset", "limit", "status", "hideSuperseded", "material", "materialGrade", "thickness",
     };
 
     public static bool TryParse(IQueryCollection values, out NestQuery query, out string error)
@@ -60,10 +60,18 @@ internal static class NestQueryRequest
         {
             if (!DrawingLibraryRequest.TryEnumName<NestStatus>(statusText.ToString(), out var parsed))
             {
-                error = "status must be draft, quote, toBeCut or hasBeenCut.";
+                error = "status must be draft, quote, toBeCut, hasBeenCut or superseded.";
                 return false;
             }
             status = parsed;
+        }
+
+        var hideSuperseded = false;
+        if (values.TryGetValue("hideSuperseded", out var hideText)
+            && !bool.TryParse(hideText.ToString(), out hideSuperseded))
+        {
+            error = "hideSuperseded must be true or false.";
+            return false;
         }
 
         double? thickness = null;
@@ -88,6 +96,7 @@ internal static class NestQueryRequest
         {
             Search = values["search"].ToString(),
             Status = status,
+            HideSuperseded = hideSuperseded,
             // Present but blank is a filter too: a blank grade asks for nests without one.
             Material = values.TryGetValue("material", out var material) ? material.ToString() : null,
             MaterialGrade = values.TryGetValue("materialGrade", out var grade) ? grade.ToString() : null,

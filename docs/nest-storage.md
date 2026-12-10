@@ -73,9 +73,9 @@ with enums serialized as strings (`JsonSerializerDefaults.Web` +
 `JsonStringEnumConverter(JsonNamingPolicy.CamelCase)`), matching the rest of
 `OpenNest.Data`'s local JSON stores. Uploaded metadata (POST and both PUTs) must
 carry string text fields (`null` is 400) and a defined `status`: a name, or for
-existing callers its integer value (0 quote, 1 toBeCut, 2 hasBeenCut, 3 draft); an
-undefined value is 400 and stores nothing. A server older than `draft` refuses it,
-so upgrade the server before desktops that can set it.
+existing callers its integer value (0 quote, 1 toBeCut, 2 hasBeenCut, 3 draft, 4 superseded); an
+undefined value is 400 and stores nothing. A server older than `draft` or `superseded` refuses
+that status, so upgrade the server before desktops that can set it.
 An uploaded `file` (POST and PUT `/file`) must be a `.nest` archive with a readable
 `nest.json`, or the request is 400 and stores nothing. The server reads only that
 entry, never programs or geometry, and takes the archive-derived fields below from it.
@@ -92,7 +92,7 @@ entry, never programs or geometry, and takes the archive-derived fields below fr
 | `jobNumber` | string | Optional; default blank. The job number, or several separated by commas, kept apart from `customer`; the server stores it as the client does, each number trimmed and joined with `", "`. Older servers drop it. See [Job numbers](#job-numbers). |
 | `thicknessName` | string | Optional; default blank. The shop's name for the thickness ("10 ga"), from the client like `materialGrade`. Older servers drop it. A blank name is filled in for display only (see [Thickness names](#thickness-names)). |
 | `units` | `"inches"` \| `"millimeters"` | The nest's units, which `thickness` is in. Server-computed from the uploaded archive (absent or unknown values are inches, as `NestReader` reads them); ignored on upload and kept by a metadata-only PUT. Schema v12 read every stored archive, current and historical, to fill it. Older servers omit it, which readers take as inches. |
-| `status` | `"draft"` \| `"quote"` \| `"toBeCut"` \| `"hasBeenCut"` | Default `quote`. |
+| `status` | `"draft"` \| `"quote"` \| `"toBeCut"` \| `"hasBeenCut"` \| `"superseded"` | Default `quote`. `superseded`: the parts were moved into another nest, which the notes name. |
 | `plateCount` / `partCount` | integer | Server-computed from the uploaded archive (non-cutoff parts only; a trailing plate with no parts or cut-offs is not counted); ignored on upload and kept by a metadata-only PUT. |
 | `comments` | string | |
 | `madeBy` | string | |
@@ -108,7 +108,7 @@ entry, never programs or geometry, and takes the archive-derived fields below fr
 |---|---|---|---|
 | GET | `/healthz` | — | 200 `{ "status": "ok" }` after a live database query; 503 `{ "status": "unavailable" }` on storage failure (no internal details) |
 | GET | `/api/nests` | — | `NestRecord[]`, newest `savedAt` first. Full, unbounded enumeration for backup manifests, restore checks and the container smoke; browsing uses `/api/nests/query` |
-| GET | `/api/nests/query?search=&status=&material=&materialGrade=&thickness=&sort=&order=&offset=&limit=` | — | `{ "items": NestRecord[], "total", "offset", "limit" }`: one bounded page filtered in SQL (see below), or 400 for an invalid parameter |
+| GET | `/api/nests/query?search=&status=&hideSuperseded=&material=&materialGrade=&thickness=&sort=&order=&offset=&limit=` | — | `{ "items": NestRecord[], "total", "offset", "limit" }`: one bounded page filtered in SQL (see below), or 400 for an invalid parameter |
 | GET | `/api/nests/{id}` | — | `NestRecord` or 404 |
 | GET | `/api/nests/{id}/file` | — | `.nest` archive bytes (`application/zip`) or 404 |
 | GET | `/api/nests/{id}/sheets` | — | `{ "nestId", "revision", "sheets": [{ "width", "length", "quantity" }], "parts": [{ "name", "required", "nested" }], "plates": [{ "index", "width", "length", "quantity", "stockItemCodes", "expectedRemnant" }] }` read from the current archive (see below), 404, or 500 problem when the stored archive is unreadable |
@@ -276,7 +276,9 @@ only the requested page of metadata (never archive bytes):
   `%`, `_` and `\` are literal. Dates and numbers are not matched as text.
   Case folding is ASCII-only (SQLite `LIKE`).
 - Exact filters (optional, all must match; used to find draft nests a release
-  can merge into): `status` (`draft`, `quote`, `toBeCut` or `hasBeenCut`),
+  can merge into): `status` (`draft`, `quote`, `toBeCut`, `hasBeenCut` or `superseded`),
+  `hideSuperseded` (`true` leaves superseded nests out; the Open window's
+  **Hide superseded** box),
   `material` and `materialGrade` (compared by `SharedListNames.Key`, so case and
   spacing are ignored; a present but blank `materialGrade` asks for nests with no
   grade) and `thickness` (a number, zero or greater, matched at four decimals in

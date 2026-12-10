@@ -79,6 +79,8 @@ public sealed class RemoteNestRepository : NestServerClient, INestRepository
             + "&limit=" + query.Limit.ToString(CultureInfo.InvariantCulture);
         if (query.Status is { } status)
             text += "&status=" + JsonNamingPolicy.CamelCase.ConvertName(status.ToString());
+        if (query.HideSuperseded)
+            text += "&hideSuperseded=true";
         if (query.Material is not null)
             text += "&material=" + Uri.EscapeDataString(query.Material);
         if (query.MaterialGrade is not null)

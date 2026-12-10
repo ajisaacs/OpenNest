@@ -219,6 +219,22 @@ public sealed class NestQueryTests : IDisposable
     }
 
     [Fact]
+    public async Task Query_HideSuperseded_LeavesOutOnlySupersededNests()
+    {
+        var seeded = Seed(20);
+        var expected = Ordered(seeded.Where(r => r.Status != NestStatus.Superseded)).Select(r => r.Id);
+        Assert.Contains(seeded, r => r.Status == NestStatus.Superseded);
+
+        var page = await _repository.QueryAsync(new NestQuery { HideSuperseded = true, Limit = NestQuery.MaxLimit });
+        var superseded = await _repository.QueryAsync(new NestQuery { Status = NestStatus.Superseded });
+
+        Assert.Equal(expected, page.Items.Select(r => r.Id));
+        Assert.Equal(seeded.Count(r => r.Status == NestStatus.Superseded), superseded.Total);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync("/api/nests/query?hideSuperseded=maybe")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/nests/query?hideSuperseded=FALSE")).StatusCode);
+    }
+
+    [Fact]
     public async Task Query_DoesNotMatchDatesOrNumbers()
     {
         Seed(12);

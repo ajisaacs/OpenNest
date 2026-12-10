@@ -101,6 +101,21 @@ public class NestStatusSerializationTests
         Assert.Equal(1, (int)NestStatus.ToBeCut);
         Assert.Equal(2, (int)NestStatus.HasBeenCut);
         Assert.Equal(3, (int)NestStatus.Draft);
+        Assert.Equal(4, (int)NestStatus.Superseded);
+    }
+
+    [Fact]
+    public void RoundTrip_Superseded_PreservedWithItsNote()
+    {
+        var nest = CreateMinimalNest();
+        nest.Status = NestStatus.Superseded;
+        nest.Notes = NestStatuses.MergedIntoNote(" N26-0002 ");
+
+        var loaded = RoundTrip(nest);
+
+        Assert.Equal(NestStatus.Superseded, loaded.Status);
+        Assert.Equal("Superseded: merged into N26-0002", loaded.Notes);
+        Assert.Equal("Superseded", NestStatuses.DisplayName(NestStatus.Superseded));
     }
 
     [Fact]

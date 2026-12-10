@@ -617,6 +617,7 @@ public sealed partial class NestDatabase : IDisposable
     // Thickness matches when both round to the same four decimals, as drawing thicknesses are stored.
     private static string FilterPredicate(NestQuery query) =>
         (query.Status is null ? "" : " AND status=$status")
+        + (query.HideSuperseded ? " AND status<>'Superseded'" : "")
         + (query.Material is null ? "" : " AND shared_key(material)=$materialKey")
         + (query.MaterialGrade is null ? "" : " AND shared_key(materialGrade)=$gradeKey")
         + (query.Thickness is null ? "" : " AND ABS(ROUND(thickness, 4) - $thickness) < 0.000001");

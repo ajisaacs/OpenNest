@@ -59,7 +59,8 @@ public static class SetReleaseText
 
     /// <summary>
     /// How far the release's nests have got, such as "2 of 3 cut" or "1 of 2 cut, 1 deleted",
-    /// or "Undone". Deleted nests are left out of the count.
+    /// or "Undone". Deleted and superseded nests (parts moved into another nest) are left out
+    /// of the count.
     /// </summary>
     public static string Progress(SetReleaseRecord release)
     {
@@ -68,12 +69,15 @@ public static class SetReleaseText
             return "Undone";
         var nests = release.Nests ?? Array.Empty<SetReleaseNest>();
         var deleted = nests.Count(IsDeleted);
-        var active = nests.Count - deleted;
-        if (active == 0)
+        if (deleted == nests.Count)
             return nests.Count == 1 ? "Its nest was deleted" : "All nests deleted";
 
+        var superseded = nests.Count(n => !IsDeleted(n) && n.Nest?.Status == NestStatus.Superseded);
+        var active = nests.Count - deleted - superseded;
         var cut = nests.Count(n => !IsDeleted(n) && n.Nest?.Status == NestStatus.HasBeenCut);
         var text = $"{cut} of {active} cut";
+        if (superseded > 0)
+            text += $", {superseded} superseded";
         return deleted == 0 ? text : $"{text}, {deleted} deleted";
     }
 

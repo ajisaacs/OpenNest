@@ -27,6 +27,10 @@ public class SetReleaseTextTests
         {
             Nests = new[] { Nest(NestStatus.ToBeCut), Nest(NestStatus.HasBeenCut, deleted: true), Nest(NestStatus.Quote, joined: false) },
         }));
+        Assert.Equal("1 of 1 cut, 1 superseded, 1 deleted", SetReleaseText.Progress(new SetReleaseRecord
+        {
+            Nests = new[] { Nest(NestStatus.HasBeenCut), Nest(NestStatus.Superseded), Nest(NestStatus.Draft, deleted: true) },
+        }));
         Assert.Equal("All nests deleted", SetReleaseText.Progress(new SetReleaseRecord
         {
             Nests = new[] { Nest(NestStatus.Draft, deleted: true), Nest(NestStatus.Draft, deleted: true) },

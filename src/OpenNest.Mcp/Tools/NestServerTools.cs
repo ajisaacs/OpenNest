@@ -260,7 +260,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "update_nest")]
-        [Description("Change any of a saved nest's plain fields on the nest server in one call, as the desktop's Edit Nest dialog does: status, notes, customer, job number, name, material, grade, thickness and thickness name. Saves one new revision whose archive (nest.json) and server record agree on every field; nothing is saved when nothing differs. Omitted fields keep their current value. Refused if someone saved the nest since it was read or since the given revision, and a new name is refused when another nest already has it. Only material, grade, thickness and thickness name touch anything beyond the nest's own fields: a new material, grade or thickness clears the plates' MaterialLedger stock codes, a new thickness clears the thickness name unless one is given, and every drawing the nest holds gets the nest's material and grade (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The result lists each field that changed, old -> new.")]
+        [Description("Change any of a saved nest's plain fields on the nest server in one call, as the desktop's Edit Nest dialog does: status, notes, customer, job number, name, material, grade, thickness and thickness name. When a nest's parts were moved into another nest, give mergedInto to mark it Superseded and note which nest took them. Saves one new revision whose archive (nest.json) and server record agree on every field; nothing is saved when nothing differs. Omitted fields keep their current value. Refused if someone saved the nest since it was read or since the given revision, and a new name is refused when another nest already has it. Only material, grade, thickness and thickness name touch anything beyond the nest's own fields: a new material, grade or thickness clears the plates' MaterialLedger stock codes, a new thickness clears the thickness name unless one is given, and every drawing the nest holds gets the nest's material and grade (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The result lists each field that changed, old -> new.")]
         public Task<string> UpdateNest(
             [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
             [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
@@ -268,26 +268,36 @@ namespace OpenNest.Mcp.Tools
             [Description("New thickness in the nest's units, greater than zero (optional)")] double? thickness = null,
             [Description("The shop's name for the thickness, e.g. '10 ga'; empty string clears it (optional)")] string thicknessName = null,
             [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
-            [Description("New status: Draft, Quote, ToBeCut (sent out or released to the floor) or HasBeenCut (parts came back); case, spaces, dashes and underscores are ignored ('to be cut') (optional)")] string status = null,
+            [Description("New status: Draft, Quote, ToBeCut (sent out or released to the floor), HasBeenCut (parts came back) or Superseded (parts moved into another nest, or another nest replaced it; never cut as saved); case, spaces, dashes and underscores are ignored ('to be cut') (optional)")] string status = null,
             [Description("New notes (job, PO, parts list...), replacing the current notes; empty string clears them (optional)")] string notes = null,
             [Description("New customer; empty string clears it (optional)")] string customer = null,
             [Description("New job number, or several separated by commas; empty string clears it (optional)")] string jobNumber = null,
             [Description("New nest name; refused if another nest already has it (optional)")] string name = null,
             [Description("The revision you last read (optional); refused if the nest has been saved since")] int? revision = null,
+            [Description("Id or exact name of the live nest this one's parts were moved into (optional). Sets the status to Superseded and adds the line 'Superseded: merged into <name>' to the notes (after any new notes given); refused with any other status, or when that nest is not on the server")] string mergedInto = null,
             CancellationToken cancellationToken = default) =>
             RunAsync(async () =>
             {
                 var materialGiven = material != null || grade != null || thickness != null || thicknessName != null;
-                if (!materialGiven && status == null && notes == null && customer == null && jobNumber == null && name == null)
-                    return Error("Give a field to change: status, notes, customer, jobNumber, name, material, grade, thickness or thicknessName.");
+                if (!materialGiven && status == null && notes == null && customer == null && jobNumber == null && name == null
+                    && mergedInto == null)
+                    return Error("Give a field to change: status, notes, customer, jobNumber, name, material, grade, thickness, thicknessName or mergedInto.");
                 if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
                     return Error("thickness must be a number greater than zero.");
                 NestStatus? newStatus = null;
                 if (status != null)
                 {
                     if (!TryParseStatus(status, out var parsed))
-                        return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut or HasBeenCut.");
+                        return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut, HasBeenCut or Superseded.");
                     newStatus = parsed;
+                }
+                if (mergedInto != null)
+                {
+                    if (string.IsNullOrWhiteSpace(mergedInto))
+                        return Error("mergedInto cannot be blank.");
+                    if (newStatus is { } other && other != NestStatus.Superseded)
+                        return Error($"mergedInto marks the nest Superseded; it cannot also be {NestStatuses.DisplayName(other)}.");
+                    newStatus = NestStatus.Superseded;
                 }
                 var newName = name?.Trim();
                 if (newName is { Length: 0 })
@@ -298,6 +308,16 @@ namespace OpenNest.Mcp.Tools
                     return Error(error);
                 if (revision is { } expected && expected != record.Revision)
                     return Error(SavedSince(record.Name, expected, record.Revision));
+                string mergedNote = null;
+                if (mergedInto != null)
+                {
+                    var (target, targetError) = await ResolveNestAsync(mergedInto.Trim(), cancellationToken);
+                    if (target == null)
+                        return Error($"mergedInto: {targetError}");
+                    if (target.Id == record.Id)
+                        return Error("mergedInto names this same nest.");
+                    mergedNote = NestStatuses.MergedIntoNote(target.Name);
+                }
                 if (newName != null && !string.Equals(newName, record.Name, StringComparison.OrdinalIgnoreCase))
                 {
                     var clash = await FindNestNamedAsync(newName, record.Id, cancellationToken);
@@ -321,6 +341,8 @@ namespace OpenNest.Mcp.Tools
                     JobNumber = jobNumber?.Trim() ?? before.JobNumber,
                     Name = newName ?? before.Name,
                 };
+                if (mergedNote != null)
+                    values = values with { Notes = AppendNoteLine(values.Notes, mergedNote) };
                 if (material != null || grade != null)
                 {
                     var choices = await DrawingLibraryChoices.LoadAsync(_server.Library, read.Units, null, null, cancellationToken);
@@ -357,7 +379,7 @@ namespace OpenNest.Mcp.Tools
                     NestStatuses.DisplayName(before.Status), NestStatuses.DisplayName(values.Status));
                 Compare("Customer", customer != null, Quoted(archived.Customer), Quoted(before.Customer), Quoted(values.Customer));
                 Compare("Job number", jobNumber != null, Quoted(archived.JobNumber), Quoted(before.JobNumber), Quoted(values.JobNumber));
-                Compare("Notes", notes != null, Quoted(archived.Notes), Quoted(before.Notes), Quoted(values.Notes));
+                Compare("Notes", notes != null || mergedNote != null, Quoted(archived.Notes), Quoted(before.Notes), Quoted(values.Notes));
                 Compare("Material", material != null, Quoted(archived.MaterialName), Quoted(before.MaterialName), Quoted(values.MaterialName));
                 Compare("Grade", grade != null, Quoted(archived.MaterialGrade), Quoted(before.MaterialGrade), Quoted(values.MaterialGrade));
                 Compare("Thickness", thickness != null, Thick(archived.Thickness), Thick(before.Thickness), Thick(values.Thickness));
@@ -415,6 +437,15 @@ namespace OpenNest.Mcp.Tools
 
         private static string SavedSince(string name, int expected, int now) =>
             $"Someone saved {name} since revision {expected} (now revision {now}); nothing was changed. Read it again and retry.";
+
+        // Adds a line to the notes unless they already hold it, so a repeated call changes nothing.
+        private static string AppendNoteLine(string notes, string line)
+        {
+            var current = (notes ?? "").TrimEnd();
+            if (current.Split('\n').Any(l => string.Equals(l.Trim(), line, StringComparison.OrdinalIgnoreCase)))
+                return notes;
+            return current.Length == 0 ? line : current + Environment.NewLine + line;
+        }
 
         private static string Quoted(string text) => string.IsNullOrEmpty(text) ? "(blank)" : $"\"{text}\"";
 

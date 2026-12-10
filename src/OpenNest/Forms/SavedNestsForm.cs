@@ -62,6 +62,7 @@ public sealed class SavedNestsForm : Form
     private readonly Label plateLabel;
     private readonly Label detailsStatus;
     private readonly TextBox searchBox;
+    private readonly CheckBox hideSupersededBox;
     private readonly Timer searchTimer;
     private readonly Timer detailsTimer;
     private readonly Button previousButton;
@@ -346,6 +347,16 @@ public sealed class SavedNestsForm : Form
         findBar.Controls.Add(new Label { Text = "Find:", AutoSize = true, Margin = new Padding(3, 8, 0, 0) });
         findBar.Controls.Add(searchBox);
         findBar.Controls.Add(refreshButton);
+        // Off by default: servers that predate the filter refuse it.
+        hideSupersededBox = new CheckBox
+        {
+            Text = "Hide superseded",
+            AutoSize = true,
+            Margin = new Padding(9, 7, 3, 0),
+        };
+        hideSupersededBox.CheckedChanged += async (_, _) =>
+            await RunAsync(() => session.SetHideSupersededAsync(hideSupersededBox.Checked));
+        findBar.Controls.Add(hideSupersededBox);
         var recoveryButton = new Button { Text = "Deleted nests...", AutoSize = true };
         recoveryButton.Click += async (_, _) => await ShowDeletedAsync();
         findBar.Controls.Add(recoveryButton);

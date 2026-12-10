@@ -65,7 +65,7 @@ public sealed class NestUploadValidationTests
     [InlineData("""{"name":"A","madeBy":null}""")]
     [InlineData("""{"name":"A","status":99}""")]
     [InlineData("""{"name":"A","status":"cancelled"}""")]
-    [InlineData("""{"name":"A","status":4}""")]
+    [InlineData("""{"name":"A","status":5}""")]
     public async Task Create_WithInvalidMetadata_Returns400AndStoresNothing(string metadata)
     {
         using var factory = new ServerFactory();

@@ -20,6 +20,13 @@ public sealed class NestQuery
     public NestStatus? Status { get; init; }
 
     /// <summary>
+    /// Leave out <see cref="NestStatus.Superseded"/> nests (parts moved into another nest), so
+    /// a list shows only nests still worth acting on. Sent only when true, so plain queries
+    /// still work against servers that predate it.
+    /// </summary>
+    public bool HideSuperseded { get; init; }
+
+    /// <summary>
     /// Only nests of this material name, compared by <see cref="SharedListNames.Key"/>
     /// (case and spacing ignored); null means any.
     /// </summary>

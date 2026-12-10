@@ -227,6 +227,7 @@ the Open window:
 | **Quote** | Nested to price a job. New nests start here. |
 | **To Be Cut** | Ready for the machine. |
 | **Has Been Cut** | Cut and done. |
+| **Superseded** | Won't be cut as saved: its parts were moved into another nest, such as onto a drop sheet. Say which nest in **Notes** ("Superseded: merged into N26-0002"). Check **Hide superseded** in the Open window to leave these nests out of the list. |
 
 ## Shared settings {#shared-settings}
 

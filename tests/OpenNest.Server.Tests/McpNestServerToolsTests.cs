@@ -469,6 +469,43 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task UpdateNest_MergedInto_MarksSupersededAndNotesTheOtherNest()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-B", 4, "Synthetic Stainless");
+        await server.Tools.MakeNests(drawings: new[] { Member("SYN-A", 2), Member("SYN-B", 2) }, nestAfterRelease: false);
+        var nests = (await server.Nests.ListAsync()).OrderBy(n => n.Name, StringComparer.Ordinal).ToList();
+        Assert.Equal(2, nests.Count);
+        var (merged, target) = (nests[0], nests[1]);
+
+        Assert.StartsWith("Error: mergedInto marks the nest Superseded",
+            await server.Tools.UpdateNest(merged.Name, status: "Quote", mergedInto: target.Name));
+        Assert.StartsWith("Error: mergedInto: No nest is named",
+            await server.Tools.UpdateNest(merged.Name, mergedInto: "N26-NOPE"));
+        Assert.StartsWith("Error: mergedInto names this same nest",
+            await server.Tools.UpdateNest(merged.Name, mergedInto: merged.Id.ToString()));
+        Assert.Equal(merged.Revision, (await server.Nests.GetMetadataAsync(merged.Id))!.Revision);
+
+        var result = await server.Tools.UpdateNest(merged.Name, notes: "Synthetic note", mergedInto: target.Name.ToLowerInvariant());
+        Assert.Contains("- Status: Draft -> Superseded", result);
+        var note = NestStatuses.MergedIntoNote(target.Name);
+        var saved = (await server.Nests.GetMetadataAsync(merged.Id))!;
+        Assert.Equal(NestStatus.Superseded, saved.Status);
+        Assert.Equal("Synthetic note" + Environment.NewLine + note, saved.Comments);
+        var reread = await server.ReadAsync(merged.Id);
+        Assert.Equal((NestStatus.Superseded, saved.Comments), (reread.Status, reread.Notes));
+
+        // Repeating it changes nothing; the target nest is left alone.
+        Assert.StartsWith("Nothing to change", await server.Tools.UpdateNest(merged.Name, mergedInto: target.Id.ToString()));
+        Assert.Equal(NestStatus.Draft, (await server.Nests.GetMetadataAsync(target.Id))!.Status);
+
+        // Superseded nests drop out of a list that hides them.
+        var active = await server.Nests.QueryAsync(new NestQuery { HideSuperseded = true });
+        Assert.Equal(target.Id, Assert.Single(active.Items).Id);
+    }
+
+    [Fact]
     public async Task UpdateNest_WritesNotesCustomerAndJobNumberToArchiveAndRecord_WithoutTouchingPlatesOrDrawings()
     {
         using var server = new Server();

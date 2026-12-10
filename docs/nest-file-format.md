@@ -8,7 +8,9 @@ opening and saving with an older application loses that state.
 
 `nest.json` carries the workflow fields shown in the nest info dialog:
 `name`, `customer`, `dateCreated`, `dateLastModified`, `notes`, `material`,
-`thickness`, plus `status` (`"Draft"`, `"Quote"`, `"ToBeCut"`, `"HasBeenCut"`) and `madeBy`.
+`thickness`, plus `status` (`"Draft"`, `"Quote"`, `"ToBeCut"`, `"HasBeenCut"`, `"Superseded"`) and `madeBy`.
+`Superseded` marks a nest whose parts were moved into another nest; its `notes` name that
+nest with a line such as `Superseded: merged into N26-0002` (`NestStatuses.MergedIntoNote`).
 `thicknessName` is the shop's name for the thickness ("10 ga", `Nest.ThicknessName`); it
 is omitted when blank, older files have none, and older readers ignore it. A new
 thickness value clears it, so a reader sets it after the thickness.
@@ -17,7 +19,8 @@ commas and stored as `"1001-88R, 1002-02"`; it is omitted when blank, older file
 none, and older readers ignore it.
 Status and made-by are additive: files written before them load as Quote with an
 empty maker, and an unrecognized status value likewise falls back to Quote. Builds
-before `Draft` therefore open a Draft nest as Quote, and saving it there keeps Quote.
+before `Draft` therefore open a Draft nest as Quote, and saving it there keeps Quote; builds
+before `Superseded` do the same with a Superseded nest.
 
 `machine` optionally names the machine the nest is cut on: `id` (its machine
 configuration's GUID) and `name` (the configuration's name when assigned, so the nest
