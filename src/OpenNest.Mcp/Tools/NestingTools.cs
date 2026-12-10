@@ -44,18 +44,45 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
+        internal const string FillRegionConflictMessage =
+            "Error: give either area or remnants, not both. Nothing committed.";
+
         [McpServerTool(Name = "fill_plate")]
         [Description(
-            "Fill an entire plate with a single drawing. Returns parts added and utilization."
+            "Fill a plate with a single drawing: the whole plate by default, one rectangle with area, "
+                + "or each empty remnant region with remnants (area and remnants cannot be combined). "
+                + "Returns parts added and utilization."
         )]
         public string FillPlate(
             [Description("Index of the plate to fill")] int plateIndex,
             [Description("Name of the drawing to fill with")] string drawingName,
-            [Description("Maximum quantity to place (0 = unlimited)")] int quantity = 0,
+            [Description("Maximum quantity to place (0 = unlimited); with remnants, the maximum per remnant")]
+                int quantity = 0,
             [Description(FillStrategies)]
-                string engine = null
-        ) =>
-            FillWithDrawing(
+                string engine = null,
+            [Description("Optional rectangle to fill instead of the whole plate: x, y origin, width and length")]
+                FillAreaInput area = null,
+            [Description("Fill each empty remnant region the plate's parts leave instead of the whole plate")]
+                bool remnants = false
+        )
+        {
+            if (area != null && remnants)
+                return FillRegionConflictMessage;
+            if (remnants)
+                return FillRemnants(plateIndex, drawingName, quantity, engine);
+            if (area != null)
+            {
+                var (x, y, width, length) = (area.X, area.Y, area.Width, area.Length);
+                return FillWithDrawing(
+                    plateIndex,
+                    drawingName,
+                    quantity,
+                    engine,
+                    _ => new Box(x, y, width, length),
+                    $"area ({x:F1},{y:F1} {width:F1}x{length:F1}) on plate {plateIndex}"
+                );
+            }
+            return FillWithDrawing(
                 plateIndex,
                 drawingName,
                 quantity,
@@ -63,28 +90,7 @@ namespace OpenNest.Mcp.Tools
                 plate => plate.WorkArea(),
                 $"plate {plateIndex}"
             );
-
-        [McpServerTool(Name = "fill_area")]
-        [Description("Fill a specific rectangular area on a plate with a single drawing.")]
-        public string FillArea(
-            [Description("Index of the plate")] int plateIndex,
-            [Description("Name of the drawing to fill with")] string drawingName,
-            [Description("X origin of the area")] double x,
-            [Description("Y origin of the area")] double y,
-            [Description("Width of the area")] double width,
-            [Description("Length of the area")] double length,
-            [Description("Maximum quantity to place (0 = unlimited)")] int quantity = 0,
-            [Description(FillStrategies)]
-                string engine = null
-        ) =>
-            FillWithDrawing(
-                plateIndex,
-                drawingName,
-                quantity,
-                engine,
-                _ => new Box(x, y, width, length),
-                $"area ({x:F1},{y:F1} {width:F1}x{length:F1}) on plate {plateIndex}"
-            );
+        }
 
         private string FillWithDrawing(
             int plateIndex,
@@ -134,15 +140,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "fill_remnants")]
-        [Description("Find empty remnant regions on a plate and fill each with a drawing.")]
-        public string FillRemnants(
-            [Description("Index of the plate")] int plateIndex,
-            [Description("Name of the drawing to fill with")] string drawingName,
-            [Description("Maximum quantity per remnant (0 = unlimited)")] int quantity = 0,
-            [Description(FillStrategies)]
-                string engine = null
-        )
+        private string FillRemnants(int plateIndex, string drawingName, int quantity, string engine)
         {
             var plate = _session.GetPlate(plateIndex);
             if (plate == null)
@@ -277,7 +275,7 @@ namespace OpenNest.Mcp.Tools
             if (_session.IsConsumedStockPlate(plate))
                 return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
             if (plate.Parts.Count > 0)
-                return "Error: autonest cannot use an occupied plate. Use fill_area or fill_remnants for existing obstacles.";
+                return "Error: autonest cannot use an occupied plate. Use fill_plate with area or remnants for existing obstacles.";
             if (string.IsNullOrWhiteSpace(drawingNames))
                 return "Error: drawingNames is required";
             if (string.IsNullOrWhiteSpace(quantities))

@@ -605,8 +605,8 @@ public class McpWholeJobTests : IDisposable
         // Explicitly selecting the consumed placeholder must not resurrect it either.
         Assert.Contains("Nothing committed", Call(new NestingTools(session), 1, "B", "1", "Rectangles", noNew: true));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1));
-        Assert.Contains("consumed", tools.FillArea(1, "B", 0, 0, 3, 3, 1));
-        Assert.Contains("consumed", tools.FillRemnants(1, "B", 1));
+        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
+        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, remnants: true));
         Assert.Contains("consumed", tools.PackPlate(1, "B", "1"));
         Assert.Contains("consumed", tools.AutoNestPlate(1, "B", "1", allow_invalid: true));
         Assert.Empty(consumed.Parts);
