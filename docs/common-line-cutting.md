@@ -137,6 +137,13 @@ head on the second. Changing the setting after planning makes the plan stale.
   The kerf is the plate's cutting kerf for the nest's material and thickness (the machine's, see
   [machine cutting defaults](machine-cutting-defaults.md)). With no kerf, or any part left without
   a facing partner, nothing moves.
+- **Join never collides.** After sliding, Join runs the plate's overlap, part-spacing and edge
+  scans (`PlateOverlapAnalyzer`, as the desktop overlap check does) over the moved parts and the
+  parts near them. It refuses, moving nothing, when a moved part would overlap another part or a clamp,
+  come closer than the part spacing to a part outside the new group (members are held to the
+  kerf), or leave the sheet or its edge spacing. The message names the first such part. A
+  problem the part already had where it started, or one between parts that do not move, does
+  not block the join.
 - **Plate > Arrange > Remove Common Line** removes the selected parts' groups. The parts stay put
   and are then held to the part spacing again.
 - **Right-click a part** for the same Join Common Line and Remove Common Line commands on the

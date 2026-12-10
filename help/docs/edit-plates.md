@@ -182,7 +182,10 @@ by hand.
 
 - **Plate > Arrange > Join Common Line** slides the selected parts together, one kerf
   apart, so their facing edges share a cut. The kerf is the machine's for the nest's
-  material and thickness. If any part has no edge to share, nothing moves.
+  material and thickness. If any part has no edge to share, nothing moves. Nothing
+  moves either if a part would land on another part or a clamp, come closer than the
+  part spacing to a part that isn't joined, or leave the plate or its edge spacing: the
+  message names the part in the way. Make room, then join again.
 - **Plate > Arrange > Remove Common Line** separates them again. The parts stay where
   they are and are held to the part spacing again.
 

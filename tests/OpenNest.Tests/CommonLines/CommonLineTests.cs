@@ -125,6 +125,114 @@ public class CommonLineTests
     }
 
     [Fact]
+    public void Join_IntoAnUnselectedPart_IsRefused_AndMovesNothing()
+    {
+        // b slides 0.588 left onto a; c sits above a, 0.3 left of b's edge, so b would land on it.
+        var a = Chamfered(0, 0);
+        var b = Chamfered(Width + 0.6, 5);
+        var c = Chamfered(0.3, Height + 0.3);
+        var plate = Plate(a, b, c);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("'PT42' overlaps 'PT42'", result.Failure);
+        Assert.Equal(0, new Vector(Width + 0.6, 5).DistanceTo(b.Location), 12);
+        Assert.Empty(plate.CommonLines);
+    }
+
+    [Fact]
+    public void Join_InsideThePartSpacingOfAnUnselectedPart_IsRefused()
+    {
+        // As above with c 0.6 left of b's edge: b would stop 0.012 from it, inside the 0.25
+        // spacing.
+        var a = Chamfered(0, 0);
+        var b = Chamfered(Width + 0.6, 5);
+        var c = Chamfered(0, Height + 0.3);
+        var plate = Plate(a, b, c);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("part spacing", result.Failure);
+        Assert.Equal(Width + 0.6, b.Location.X, 12);
+        Assert.Empty(plate.CommonLines);
+    }
+
+    [Fact]
+    public void Join_GroupPushedOffThePlate_IsRefused()
+    {
+        // b and the wide strip d above it are already joined; sliding them onto a pushes d past
+        // x = 0.
+        var a = Chamfered(0, 19);
+        var b = Chamfered(Width + 0.5, 20);
+        var d = new Part(new Drawing("STRIP", Rectangle(13, 2)));
+        d.Offset(0.1, 20 + Height + Kerf);
+        var plate = Plate(a, b, d);
+        plate.JoinCommonLine(new[] { b, d }, Kerf);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("'STRIP' runs", result.Failure);
+        Assert.Contains("past the plate's", result.Failure);
+        Assert.Equal(0.1, d.Location.X, 12);
+        Assert.Equal(2, Assert.Single(plate.CommonLines).Members.Count);
+    }
+
+    [Fact]
+    public void Join_IntoAClamp_IsRefused()
+    {
+        var a = Chamfered(0, 0);
+        var b = Chamfered(Width + 0.6, 2);
+        var plate = Plate(a, b);
+        // The clamp sits just above a, 0.2 left of b's edge, where b's left edge would land.
+        var clamp = new Box(Width + 0.1, Height + 0.5, 0.3, 2);
+        plate.ClampZones.Add(new OpenNest.Clamps.ClampZone("C1", clamp));
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("clamp", result.Failure);
+        Assert.Equal(Width + 0.6, b.Location.X, 12);
+    }
+
+    [Fact]
+    public void Join_ProblemsElsewhereOnThePlate_DoNotBlockIt()
+    {
+        // e and f already overlap far away, and c sits too close to a: none of it involves a
+        // moved part.
+        var a = Chamfered(0, 0);
+        var b = Chamfered(Width + 0.25, 0);
+        var c = Chamfered(-Width - 0.1, 0);
+        var e = Chamfered(40, 0);
+        var f = Chamfered(41, 1);
+        var plate = Plate(a, b, c, e, f);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(Width + Kerf, b.Location.X, 9);
+    }
+
+    [Fact]
+    public void Join_AProblemTheMovedPartAlreadyHad_DoesNotBlockIt()
+    {
+        // The strip c already sits 0.1 under b, inside the spacing; b slides left and stays 0.1
+        // above it.
+        var a = Chamfered(0, 5);
+        var b = Chamfered(Width + 0.25, 5);
+        var c = new Part(new Drawing("STRIP", Rectangle(6, 2)));
+        c.Offset(Width + 0.3, 2.9);
+        var plate = Plate(a, b, c);
+
+        var result = CommonLineJoiner.Join(plate, new[] { a, b }, Kerf, 1);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal(Width + Kerf, b.Location.X, 9);
+    }
+
+    [Fact]
     public void Join_ZeroKerf_IsRefused()
     {
         var a = Chamfered(0, 0);
@@ -256,13 +364,15 @@ public class CommonLineTests
         Assert.Contains("runs into", finding.Message);
     }
 
-    private static Program Rectangle()
+    private static Program Rectangle() => Rectangle(Width, Height);
+
+    private static Program Rectangle(double width, double height)
     {
         var program = new Program();
         program.Codes.Add(new RapidMove(0, 0));
-        program.Codes.Add(new LinearMove(Width, 0));
-        program.Codes.Add(new LinearMove(Width, Height));
-        program.Codes.Add(new LinearMove(0, Height));
+        program.Codes.Add(new LinearMove(width, 0));
+        program.Codes.Add(new LinearMove(width, height));
+        program.Codes.Add(new LinearMove(0, height));
         program.Codes.Add(new LinearMove(0, 0));
         return program;
     }
