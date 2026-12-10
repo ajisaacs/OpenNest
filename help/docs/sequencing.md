@@ -58,6 +58,11 @@ right-click) removes them all and puts the order back as it was when you started
 the plate view: the head moves along each lead-in, cut and rapid in order, and parts
 not reached yet are drawn faded.
 
+Rapids are drawn as thin blue dashes. A rapid made with the head raised (over parts
+already cut, out of a cutout's slug, or longer than **Safety raise rapids over** in
+[Cutting Parameters](cutting-planner.md#cutting-settings)) is drawn as a thicker green
+dash-dot line, so raised travel stands out.
+
 - **Play / pause** (++space++), **Restart** (++home++) and **Jump to end**.
 - **◀◀ Part** and **Part ▶▶** (++page-up++, ++page-down++) go to the previous and next
   part; **◀ Cutout** and **Cutout ▶** (++ctrl+left++, ++ctrl+right++) go to the previous

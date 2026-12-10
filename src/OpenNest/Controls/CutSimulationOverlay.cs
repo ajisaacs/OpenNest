@@ -270,10 +270,10 @@ internal sealed class CutSimulationOverlay : IDisposable
                 switch (step.Kind)
                 {
                     case CutSimulationStepKind.Rapid when !step.IsArc:
-                        DrawRapid(graphics, pens.Rapid, partial[0], partial[^1], graphics.VisibleClipBounds);
+                        DrawRapid(graphics, pens.RapidOf(step), partial[0], partial[^1], graphics.VisibleClipBounds);
                         break;
                     case CutSimulationStepKind.Rapid:
-                        graphics.DrawLines(pens.Rapid, partial);
+                        graphics.DrawLines(pens.RapidOf(step), partial);
                         break;
                     case CutSimulationStepKind.Scribe:
                         graphics.DrawLines(pens.Scribe, partial);
@@ -685,7 +685,8 @@ internal sealed class CutSimulationOverlay : IDisposable
         using var cuts = new GraphicsPath();
         using var scribes = new GraphicsPath();
         using var travel = new GraphicsPath();
-        int lastCut = -2, lastScribe = -2, lastTravel = -2;
+        using var raisedTravel = new GraphicsPath();
+        int lastCut = -2, lastScribe = -2, lastTravel = -2, lastRaised = -2;
         var smoothing = graphics.SmoothingMode;
         graphics.SmoothingMode = SmoothingMode.HighSpeed;
 
@@ -697,7 +698,7 @@ internal sealed class CutSimulationOverlay : IDisposable
 
             if (step.Kind == CutSimulationStepKind.Rapid && !step.IsArc)
             {
-                DrawRapid(graphics, pens.Rapid, view.PointWorldToGraph(step.Start), view.PointWorldToGraph(step.End), clip);
+                DrawRapid(graphics, pens.RapidOf(step), view.PointWorldToGraph(step.Start), view.PointWorldToGraph(step.End), clip);
                 continue;
             }
 
@@ -712,6 +713,9 @@ internal sealed class CutSimulationOverlay : IDisposable
                 case CutSimulationStepKind.Scribe:
                     AddStep(scribes, step, i, ref lastScribe);
                     break;
+                case CutSimulationStepKind.Rapid when step.HeadRaised:
+                    AddStep(raisedTravel, step, i, ref lastRaised);
+                    break;
                 default:
                     AddStep(travel, step, i, ref lastTravel);
                     break;
@@ -720,6 +724,7 @@ internal sealed class CutSimulationOverlay : IDisposable
 
         graphics.SmoothingMode = smoothing;
         Stroke(graphics, pens.Rapid, travel);
+        Stroke(graphics, pens.RaisedRapid, raisedTravel);
         Stroke(graphics, pens.Glow, cuts);
         Stroke(graphics, pens.Cut, cuts);
         Stroke(graphics, pens.Scribe, scribes);
@@ -748,8 +753,9 @@ internal sealed class CutSimulationOverlay : IDisposable
         var skipped = 0f;
         if (clip is { } rect && !ClipLine(ref a, ref b, rect, out skipped))
             return;
-        // Keep the dash pattern fixed to the line while it pans; DashStyle.Dash repeats every 4 widths.
-        pen.DashOffset = skipped / pen.Width % 4;
+        // Keep the dash pattern fixed to the line while it pans; DashStyle.Dash repeats every 4
+        // widths, DashDot every 6.
+        pen.DashOffset = skipped / pen.Width % (pen.DashStyle == DashStyle.DashDot ? 6 : 4);
         graphics.DrawLine(pen, a, b);
         pen.DashOffset = 0;
     }
@@ -902,6 +908,12 @@ internal sealed class CutSimulationOverlay : IDisposable
     private sealed class TrailPens(float dpi) : IDisposable
     {
         public Pen Rapid { get; } = new(Color.FromArgb(150, 70, 150, 255), 1 * dpi) { DashStyle = DashStyle.Dash };
+
+        // Travel made with the head raised (CutSimulationStep.HeadRaised): bolder, green and
+        // dash-dotted so it stands out from head-down travel.
+        public Pen RaisedRapid { get; } = new(Color.FromArgb(220, 0, 170, 110), 2 * dpi) { DashStyle = DashStyle.DashDot };
+
+        public Pen RapidOf(CutSimulationStep step) => step.HeadRaised ? RaisedRapid : Rapid;
         public Pen Glow { get; } = new(Color.FromArgb(70, 255, 140, 0), 6 * dpi) { LineJoin = LineJoin.Round };
         public Pen Cut { get; } = new(Color.OrangeRed, 2 * dpi) { LineJoin = LineJoin.Round };
         public Pen Scribe { get; } = new(Color.MediumOrchid, 1.5f * dpi);
@@ -909,6 +921,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         public void Dispose()
         {
             Rapid.Dispose();
+            RaisedRapid.Dispose();
             Glow.Dispose();
             Cut.Dispose();
             Scribe.Dispose();

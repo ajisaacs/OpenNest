@@ -78,7 +78,7 @@ namespace OpenNest.Avalonia.Controls
                 var path = new SKPath();
                 path.MoveTo((float)step.Start.X, (float)step.Start.Y);
                 AddMove(path, step, fraction);
-                scene.Current = (path, step.Kind);
+                scene.Current = (path, step.Kind, step.HeadRaised);
             }
             scene.Head = new SimulationHead(step.PointAt(fraction), step.Kind, fraction);
         }
@@ -114,6 +114,9 @@ namespace OpenNest.Avalonia.Controls
             public readonly SKPath Cuts = new();
             public readonly SKPath Scribes = new();
             public readonly SKPath Travel = new();
+
+            /// <summary>Travel made with the head raised (<see cref="CutSimulationStep.HeadRaised"/>).</summary>
+            public readonly SKPath RaisedTravel = new();
         }
 
         /// <summary>
@@ -153,7 +156,7 @@ namespace OpenNest.Avalonia.Controls
             private TrailChunk Build(int from, int to)
             {
                 var chunk = new TrailChunk { Start = from, End = to };
-                int lastCut = -2, lastScribe = -2, lastTravel = -2;
+                int lastCut = -2, lastScribe = -2, lastTravel = -2, lastRaised = -2;
                 for (var i = from; i < to; i++)
                 {
                     var step = Simulation.Steps[i];
@@ -166,6 +169,9 @@ namespace OpenNest.Avalonia.Controls
                             break;
                         case CutSimulationStepKind.Scribe:
                             Add(chunk.Scribes, step, i, ref lastScribe);
+                            break;
+                        case CutSimulationStepKind.Rapid when step.HeadRaised:
+                            Add(chunk.RaisedTravel, step, i, ref lastRaised);
                             break;
                         default:
                             Add(chunk.Travel, step, i, ref lastTravel);
@@ -188,7 +194,7 @@ namespace OpenNest.Avalonia.Controls
         {
             public readonly List<Line> MutedCutOffStrokes = new();
             public IReadOnlyList<TrailChunk> Trail;
-            public (SKPath Path, CutSimulationStepKind Kind)? Current;
+            public (SKPath Path, CutSimulationStepKind Kind, bool HeadRaised)? Current;
             public SimulationHead Head;
         }
 
@@ -198,6 +204,8 @@ namespace OpenNest.Avalonia.Controls
             private static readonly SKColor MutedLine = new(128, 128, 128); // Gray
             private static readonly SKColor MutedLabel = new(105, 105, 105); // DimGray
             private static readonly SKColor TrailRapid = new(70, 150, 255, 150);
+            // Head-raised travel: bolder, green and dash-dotted, as in the WinForms simulator.
+            private static readonly SKColor TrailRaisedRapid = new(0, 170, 110, 220);
             private static readonly SKColor TrailGlow = new(255, 140, 0, 70);
             private static readonly SKColor TrailCut = new(255, 69, 0); // OrangeRed
             private static readonly SKColor TrailScribe = new(186, 85, 211); // MediumOrchid
@@ -219,6 +227,7 @@ namespace OpenNest.Avalonia.Controls
                 if (scene.Head == null)
                     return;
                 using var rapid = WorldStroke(TrailRapid, 1, new float[] { 3, 1 });
+                using var raisedRapid = WorldStroke(TrailRaisedRapid, 2, new float[] { 6, 2, 2, 2 });
                 using var glow = RoundStroke(TrailGlow, 6);
                 using var cut = RoundStroke(TrailCut, 2);
                 using var scribe = WorldStroke(TrailScribe, 1.5f);
@@ -228,7 +237,10 @@ namespace OpenNest.Avalonia.Controls
                 if (scene.Trail != null)
                 {
                     foreach (var chunk in scene.Trail)
+                    {
                         canvas.DrawPath(chunk.Travel, rapid);
+                        canvas.DrawPath(chunk.RaisedTravel, raisedRapid);
+                    }
                     foreach (var chunk in scene.Trail)
                     {
                         canvas.DrawPath(chunk.Cuts, glow);
@@ -249,7 +261,7 @@ namespace OpenNest.Avalonia.Controls
                             canvas.DrawPath(current.Path, scribe);
                             break;
                         default:
-                            canvas.DrawPath(current.Path, rapid);
+                            canvas.DrawPath(current.Path, current.HeadRaised ? raisedRapid : rapid);
                             break;
                     }
                 }
