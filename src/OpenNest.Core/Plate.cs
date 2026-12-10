@@ -58,6 +58,7 @@ namespace OpenNest
             Parts.ItemRemoved += Parts_PartRemoved;
             CutOffs = new ObservableList<CutOff>();
             CommonLines = new ObservableList<CommonLineGroup>();
+            CommonLines.ItemAdded += CommonLines_ItemAdded;
             ClampZones = new ObservableList<ClampZone>();
             ClampZones.ItemAdded += (_, _) => OnClampZonesChanged();
             ClampZones.ItemRemoved += (_, _) => OnClampZonesChanged();
@@ -246,6 +247,7 @@ namespace OpenNest
                 GrainAngle = GrainAngle,
                 CuttingParameters = CuttingParameters,
                 SupportBed = SupportBed,
+                Units = Units,
                 CutCommonLinesTwice = CutCommonLinesTwice,
                 CuttingPlan = CuttingPlan,
                 Cost = Cost,

@@ -35,11 +35,13 @@ namespace OpenNest
             e.Item.Parts.Clear();
         }
 
-        // Every sheet of the nest rests on the same machine bed.
+        // Every sheet of the nest rests on the same machine bed and is drawn in the nest's units.
         private void Plates_PlateAdded(object sender, ItemAddedEventArgs<Plate> e)
         {
-            if (e.Item != null)
-                e.Item.SupportBed = SupportBed;
+            if (e.Item == null)
+                return;
+            e.Item.SupportBed = SupportBed;
+            e.Item.Units = Units;
         }
 
         public string Name { get; set; }
@@ -145,7 +147,23 @@ namespace OpenNest
                 plate.StockItemCodes = Array.Empty<string>();
         }
 
-        public Units Units { get; set; }
+        /// <summary>
+        /// The units of the nest's geometry; every plate follows it (<see cref="Plate.Units"/>).
+        /// </summary>
+        public Units Units
+        {
+            get => units;
+            set
+            {
+                units = value;
+                // Plates is a public field a caller may have replaced.
+                foreach (var plate in Plates ?? Enumerable.Empty<Plate>())
+                    if (plate != null)
+                        plate.Units = value;
+            }
+        }
+
+        private Units units;
 
         /// <summary>The machine this nest is cut on, or null when none is assigned.</summary>
         public NestMachine Machine { get; set; }

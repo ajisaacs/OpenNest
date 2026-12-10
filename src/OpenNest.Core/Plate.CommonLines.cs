@@ -14,6 +14,30 @@ namespace OpenNest
         /// </summary>
         public ObservableList<CommonLineGroup> CommonLines { get; }
 
+        /// <summary>
+        /// The units of the plate's geometry: its nest's (<see cref="Nest.Units"/>), inches for a
+        /// plate on its own. Its common-line groups follow it, so they are held to tolerances in
+        /// these units.
+        /// </summary>
+        public Units Units
+        {
+            get => units;
+            set
+            {
+                units = value;
+                foreach (var group in CommonLines)
+                    group.Units = value;
+            }
+        }
+
+        private Units units;
+
+        private void CommonLines_ItemAdded(object sender, ItemAddedEventArgs<CommonLineGroup> e)
+        {
+            if (e.Item != null)
+                e.Item.Units = Units;
+        }
+
         /// <summary>The common-line group holding <paramref name="part"/>, or null.</summary>
         public CommonLineGroup CommonLineGroupOf(Part part) =>
             CommonLines.FirstOrDefault(group => group.Contains(part));

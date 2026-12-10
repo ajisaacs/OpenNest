@@ -51,17 +51,12 @@ namespace OpenNest.CommonLines
     /// <summary>
     /// Derives common-line spans from placed parts' clean perimeters (leads excluded, holes never
     /// share). Two straight perimeter edges share a span when they face each other (antiparallel,
-    /// outward normals opposed), lie one kerf apart within <see cref="GapTolerance"/> and overlap
-    /// along the line by at least <see cref="MinSharedLength"/>. Arcs never share.
+    /// outward normals opposed), lie one kerf apart within the gap tolerance and overlap along the
+    /// line by at least the shortest span (<see cref="CommonLineTolerances"/>, in the group's or
+    /// caller's units; inches by default). Arcs never share.
     /// </summary>
     public static class CommonLineGeometry
     {
-        /// <summary>How far a shared edge pair's gap may differ from the group's kerf (inches).</summary>
-        public const double GapTolerance = 0.0005;
-
-        /// <summary>The shortest overlap that counts as a shared span (inches).</summary>
-        public const double MinSharedLength = 0.25;
-
         private const double ParallelTolerance = 1e-6;
 
         /// <summary>A placed perimeter edge with its outward unit normal.</summary>
@@ -74,22 +69,31 @@ namespace OpenNest.CommonLines
             public double Overlap => To - From;
         }
 
-        /// <summary>The spans <paramref name="first"/> and <paramref name="second"/> share at <paramref name="kerf"/>.</summary>
-        public static IReadOnlyList<CommonLineSpan> Spans(Part first, Part second, double kerf)
+        /// <summary>
+        /// The spans <paramref name="first"/> and <paramref name="second"/> share at
+        /// <paramref name="kerf"/>, held to <paramref name="tolerances"/> (inches when null).
+        /// </summary>
+        public static IReadOnlyList<CommonLineSpan> Spans(Part first, Part second, double kerf,
+            CommonLineTolerances? tolerances = null)
         {
             ArgumentNullException.ThrowIfNull(first);
             ArgumentNullException.ThrowIfNull(second);
+            var fit = tolerances ?? CommonLineTolerances.Inches;
             var cache = new ProfileCache();
-            return Spans(first, Edges(first, cache), second, Edges(second, cache), kerf);
+            var a = Edges(first, cache, fit);
+            var b = Edges(second, cache, fit);
+            return Spans(first, a, second, b, kerf, fit);
         }
 
         /// <summary>
         /// Checks that every member of <paramref name="group"/> shares at least one span with another
-        /// member at the group's kerf, and that the members form one connected group.
+        /// member at the group's kerf, and that the members form one connected group, held to the
+        /// tolerances of the group's units.
         /// </summary>
         public static CommonLineCheck Check(CommonLineGroup group)
         {
             ArgumentNullException.ThrowIfNull(group);
+            var fit = group.Tolerances;
             var members = group.Members;
             var cache = new ProfileCache();
             var edges = new IReadOnlyList<Edge>[members.Count];
@@ -98,7 +102,7 @@ namespace OpenNest.CommonLines
             {
                 try
                 {
-                    edges[i] = Edges(members[i], cache);
+                    edges[i] = Edges(members[i], cache, fit);
                 }
                 catch (Exception exception) when (IsInvalid(exception))
                 {
@@ -112,7 +116,7 @@ namespace OpenNest.CommonLines
                 {
                     if (edges[i] == null || edges[j] == null)
                         continue;
-                    var shared = Spans(members[i], edges[i], members[j], edges[j], group.Kerf);
+                    var shared = Spans(members[i], edges[i], members[j], edges[j], group.Kerf, fit);
                     if (shared.Count == 0)
                         continue;
                     spans.AddRange(shared);
@@ -134,19 +138,22 @@ namespace OpenNest.CommonLines
         /// than <paramref name="maxGap"/> (or already overlapping by up to that much) are considered;
         /// null when there are none. The move also slides along the pair when a facing pair across
         /// it (a Z or L step) can land one kerf apart too, or else when an end of the moving edge
-        /// lies within <see cref="MinSharedLength"/> of the same end of the anchor edge, so the
-        /// corners line up and the shared line runs the whole edge.
+        /// lies within the shortest span of the same end of the anchor edge, so the corners line up
+        /// and the shared line runs the whole edge. Held to <paramref name="tolerances"/> (inches
+        /// when null).
         /// </summary>
-        public static Vector? JoinOffset(Part anchor, Part moving, double kerf, double maxGap)
+        public static Vector? JoinOffset(Part anchor, Part moving, double kerf, double maxGap,
+            CommonLineTolerances? tolerances = null)
         {
             ArgumentNullException.ThrowIfNull(anchor);
             ArgumentNullException.ThrowIfNull(moving);
             if (!double.IsFinite(kerf) || kerf <= 0)
                 throw new ArgumentOutOfRangeException(nameof(kerf));
+            var fit = tolerances ?? CommonLineTolerances.Inches;
             var cache = new ProfileCache();
-            var anchorEdges = Edges(anchor, cache);
-            var movingEdges = Edges(moving, cache);
-            var best = FacingEdges(anchorEdges, movingEdges, -maxGap, maxGap)
+            var anchorEdges = Edges(anchor, cache, fit);
+            var movingEdges = Edges(moving, cache, fit);
+            var best = FacingEdges(anchorEdges, movingEdges, -maxGap, maxGap, fit.MinSharedLength)
                 .OrderByDescending(facing => System.Math.Round(facing.Overlap, 6))
                 .ThenBy(facing => System.Math.Abs(facing.Gap - kerf))
                 .Cast<Facing?>()
@@ -155,8 +162,8 @@ namespace OpenNest.CommonLines
                 return null;
             var shift = kerf - chosen.Gap;
             var offset = new Vector(chosen.First.Outward.X * shift, chosen.First.Outward.Y * shift);
-            return Slide(anchorEdges, movingEdges, chosen, offset, kerf, maxGap)
-                ?? Align(chosen, offset)
+            return Slide(anchorEdges, movingEdges, chosen, offset, kerf, maxGap, fit)
+                ?? Align(chosen, offset, fit.MinSharedLength)
                 ?? offset;
         }
 
@@ -166,7 +173,7 @@ namespace OpenNest.CommonLines
         // to cut on its own. The smaller slide wins, so an end already lined up stays put; null
         // when neither end is that close. Sliding along the pair keeps its gap and never shortens
         // its overlap.
-        private static Vector? Align(Facing chosen, Vector offset)
+        private static Vector? Align(Facing chosen, Vector offset, double minSharedLength)
         {
             var along = chosen.First.Direction;
             var t0 = Dot(chosen.Second.Start - chosen.First.Start, along);
@@ -176,7 +183,7 @@ namespace OpenNest.CommonLines
                 -System.Math.Min(t0, t1), chosen.First.Length - System.Math.Max(t0, t1),
             };
             var nearest = ends
-                .Where(candidate => System.Math.Abs(candidate) < MinSharedLength)
+                .Where(candidate => System.Math.Abs(candidate) < minSharedLength)
                 .OrderBy(candidate => System.Math.Abs(candidate))
                 .Cast<double?>()
                 .FirstOrDefault();
@@ -189,12 +196,12 @@ namespace OpenNest.CommonLines
         // Z or L shared line) lands one kerf apart too, keeping the chosen pair's gap and span; null
         // when no such pair is within reach.
         private static Vector? Slide(IReadOnlyList<Edge> anchor, IReadOnlyList<Edge> moving, Facing chosen,
-            Vector offset, double kerf, double maxGap)
+            Vector offset, double kerf, double maxGap, CommonLineTolerances fit)
         {
             var along = chosen.First.Direction;
             var minimum = PortableMath.Sin(MinCornerTurn);
             var shifted = Shift(moving, offset);
-            var slides = FacingEdges(anchor, shifted, -maxGap, maxGap)
+            var slides = FacingEdges(anchor, shifted, -maxGap, maxGap, fit.MinSharedLength)
                 .Select(facing => (Facing: facing, Across: Dot(along, facing.First.Outward)))
                 .Where(choice => System.Math.Abs(choice.Across) >= minimum)
                 .Select(choice => (choice.Facing, Slide: (kerf - choice.Facing.Gap) / choice.Across))
@@ -205,7 +212,8 @@ namespace OpenNest.CommonLines
             {
                 var candidate = new Vector(offset.X + along.X * slide, offset.Y + along.Y * slide);
                 var placed = Shift(moving, candidate);
-                var spans = FacingEdges(anchor, placed, kerf - GapTolerance, kerf + GapTolerance).ToList();
+                var spans = FacingEdges(anchor, placed, kerf - fit.Gap, kerf + fit.Gap,
+                    fit.MinSharedLength).ToList();
                 // The chosen pair must still share, and the slid pair must now share across it.
                 if (spans.Any(facing => System.Math.Abs(Cross(facing.First.Direction, along)) <= ParallelTolerance)
                     && spans.Any(facing => System.Math.Abs(Dot(along, facing.First.Outward)) >= minimum))
@@ -228,11 +236,14 @@ namespace OpenNest.CommonLines
         /// whose ends meet at a corner (a Z or L shared line) chain into one path; every other span
         /// is a path of its own. Two spans meet when their centerlines cross beyond both ends, each
         /// end short of the crossing by what the kerf leaves there, <c>kerf/2 · tan(turn/2)</c>, and
-        /// the path turns between <see cref="MinCornerTurn"/> and <see cref="MaxCornerTurn"/>. Paths
-        /// keep the spans' order of first appearance.
+        /// the path turns between <see cref="MinCornerTurn"/> and <see cref="MaxCornerTurn"/>,
+        /// within the gap tolerance of <paramref name="tolerances"/> (inches when null). Paths keep
+        /// the spans' order of first appearance.
         /// </summary>
-        public static IReadOnlyList<CommonLinePath> Paths(IReadOnlyList<CommonLineSpan> spans, double kerf)
+        public static IReadOnlyList<CommonLinePath> Paths(IReadOnlyList<CommonLineSpan> spans,
+            double kerf, CommonLineTolerances? tolerances = null)
         {
+            var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(spans);
             if (!double.IsFinite(kerf) || kerf <= 0)
                 throw new ArgumentOutOfRangeException(nameof(kerf));
@@ -246,7 +257,7 @@ namespace OpenNest.CommonLines
                     for (var ei = 0; ei < 2; ei++)
                         for (var ej = 0; ej < 2; ej++)
                             if (links[i, ei] == null && links[j, ej] == null
-                                && Corner(spans[i], ei, spans[j], ej, kerf) is { } corner)
+                                && Corner(spans[i], ei, spans[j], ej, kerf, gap) is { } corner)
                             {
                                 links[i, ei] = (j, ej, corner);
                                 links[j, ej] = (i, ei, corner);
@@ -283,7 +294,8 @@ namespace OpenNest.CommonLines
         }
 
         // Where span a's end ea meets span b's end eb at a corner, or null.
-        private static Vector? Corner(CommonLineSpan a, int ea, CommonLineSpan b, int eb, double kerf)
+        private static Vector? Corner(CommonLineSpan a, int ea, CommonLineSpan b, int eb,
+            double kerf, double tolerance)
         {
             var aEnd = EndOf(a, ea);
             var aOther = EndOf(a, 1 - ea);
@@ -304,8 +316,8 @@ namespace OpenNest.CommonLines
             var gap = bEnd - aEnd;
             var s = Cross(gap, dout) / cross;
             var t = Cross(din, gap) / cross;
-            var reach = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * GapTolerance;
-            if (s < -GapTolerance || t < -GapTolerance || s > reach || t > reach)
+            var reach = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * tolerance;
+            if (s < -tolerance || t < -tolerance || s > reach || t > reach)
                 return null;
             return new Vector(aEnd.X + din.X * s, aEnd.Y + din.Y * s);
         }
@@ -317,12 +329,13 @@ namespace OpenNest.CommonLines
             || (ReferenceEquals(a.First, b.Second) && ReferenceEquals(a.Second, b.First));
 
         private static IReadOnlyList<CommonLineSpan> Spans(Part first, IReadOnlyList<Edge> a, Part second,
-            IReadOnlyList<Edge> b, double kerf)
+            IReadOnlyList<Edge> b, double kerf, CommonLineTolerances fit)
         {
             if (!double.IsFinite(kerf) || kerf <= 0)
                 throw new ArgumentOutOfRangeException(nameof(kerf));
             var spans = new List<CommonLineSpan>();
-            foreach (var facing in FacingEdges(a, b, kerf - GapTolerance, kerf + GapTolerance))
+            var facings = FacingEdges(a, b, kerf - fit.Gap, kerf + fit.Gap, fit.MinSharedLength);
+            foreach (var facing in facings)
             {
                 var edge = facing.First;
                 var half = facing.Gap / 2;
@@ -334,7 +347,7 @@ namespace OpenNest.CommonLines
         }
 
         internal static IEnumerable<Facing> FacingEdges(IReadOnlyList<Edge> a, IReadOnlyList<Edge> b,
-            double minGap, double maxGap)
+            double minGap, double maxGap, double minSharedLength)
         {
             foreach (var first in a)
                 foreach (var second in b)
@@ -350,14 +363,19 @@ namespace OpenNest.CommonLines
                     var t1 = Dot(second.End - first.Start, first.Direction);
                     var from = System.Math.Max(0, System.Math.Min(t0, t1));
                     var to = System.Math.Min(first.Length, System.Math.Max(t0, t1));
-                    if (to - from >= MinSharedLength)
+                    if (to - from >= minSharedLength)
                         yield return new Facing(first, second, gap, from, to);
                 }
         }
 
-        /// <summary>The straight edges of a part's placed clean perimeter, with outward normals.</summary>
-        internal static IReadOnlyList<Edge> Edges(Part part, ProfileCache cache)
+        /// <summary>
+        /// The straight edges of a part's placed clean perimeter at least the shortest span of
+        /// <paramref name="tolerances"/> long (inches when null), with outward normals.
+        /// </summary>
+        internal static IReadOnlyList<Edge> Edges(Part part, ProfileCache cache,
+            CommonLineTolerances? tolerances = null)
         {
+            var minSharedLength = (tolerances ?? CommonLineTolerances.Inches).MinSharedLength;
             // Shared cuts run on real edges, never on the room a label claims.
             var profile = PartSpacingReview.Profile(part, cache.Profiles, marksClaimRoom: false)
                 ?? throw new ArgumentException("Part has no material.");
@@ -369,7 +387,7 @@ namespace OpenNest.CommonLines
                 var start = line.StartPoint + location;
                 var end = line.EndPoint + location;
                 var length = start.DistanceTo(end);
-                if (length < MinSharedLength)
+                if (length < minSharedLength)
                     continue;
                 var direction = new Vector((end.X - start.X) / length, (end.Y - start.Y) / length);
                 var outward = new Vector(direction.Y, -direction.X);

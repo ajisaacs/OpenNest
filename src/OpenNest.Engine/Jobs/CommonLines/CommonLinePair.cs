@@ -52,7 +52,8 @@ internal sealed class CommonLinePair
 
     /// <summary>
     /// The pair for <paramref name="geometry"/> at <paramref name="kerf"/>, or null when the part
-    /// has no straight edge of at least <see cref="CommonLineGeometry.MinSharedLength"/>, or when
+    /// has no straight edge of at least the inch shortest span
+    /// (<see cref="CommonLineTolerances.Inches"/>), or when
     /// the half-turned copy would come closer than the kerf anywhere else.
     /// </summary>
     public static CommonLinePair? Build(PartGeometrySnapshot geometry, double kerf)

@@ -30,7 +30,7 @@ internal static class CommonLineReview
         {
             token.ThrowIfCancellationRequested();
             var first = Number(plate, group.Members[0]);
-            if (plateKerf is { } kerf && System.Math.Abs(kerf - group.Kerf) > CommonLineGeometry.GapTolerance)
+            if (plateKerf is { } kerf && System.Math.Abs(kerf - group.Kerf) > group.Tolerances.Gap)
                 findings.Add(new(PostVerificationKind.CommonLine, plateNumber, first, null,
                     $"Common line was placed for a {group.Kerf:0.####} kerf, but the plate now cuts with a "
                     + $"{kerf:0.####} kerf. Rejoin the parts at the current kerf before posting."));
@@ -80,7 +80,8 @@ internal static class CommonLineReview
         foreach (var span in check.Spans)
         {
             token.ThrowIfCancellationRequested();
-            var covering = cuts.Where(cut => Covers(cut.Motion, span, group.Kerf)).ToList();
+            var covering = cuts
+                .Where(cut => Covers(cut.Motion, span, group.Kerf, group.Tolerances.Gap)).ToList();
             var first = Number(plate, span.First);
             var second = Number(plate, span.Second);
             var middle = (span.Start + span.End) * 0.5;
@@ -113,7 +114,8 @@ internal static class CommonLineReview
 
     // A straight cut covering the whole span: a member's own compensated edge half a kerf off its
     // centerline, or a centerline cut made without compensation.
-    private static bool Covers(ExecutionMotion motion, CommonLineSpan span, double kerf)
+    private static bool Covers(ExecutionMotion motion, CommonLineSpan span, double kerf,
+        double tolerance)
     {
         var curve = motion.Curve;
         if (curve.IsFiniteArc)
@@ -122,7 +124,6 @@ internal static class CommonLineReview
         var along = (span.End - span.Start) * (1 / length);
         double Offset(Vector point) => (point.X - span.Start.X) * along.Y - (point.Y - span.Start.Y) * along.X;
         double At(Vector point) => (point.X - span.Start.X) * along.X + (point.Y - span.Start.Y) * along.Y;
-        var tolerance = CommonLineGeometry.GapTolerance;
         var offset = Offset(curve.Start);
         if (System.Math.Abs(Offset(curve.End) - offset) > tolerance)
             return false;

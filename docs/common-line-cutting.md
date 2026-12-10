@@ -18,10 +18,14 @@ were placed at.
 
 - **Spans are derived, never stored.** `CommonLineGeometry` pairs straight edges of the members'
   clean perimeters (leads excluded, holes and arcs never share) that face each other, lie the
-  group's kerf apart within `CommonLineGeometry.GapTolerance` (0.0005) and overlap by at least
-  `MinSharedLength` (0.25). Only that overlap is shared; chamfers and other edges are cut as
-  usual. A moved or rotated member therefore breaks its group instead of leaving a stale span.
-  The tolerances are in model units and sized for inch nests.
+  group's kerf apart within the gap tolerance and overlap by at least the shortest span
+  (`CommonLineTolerances`: 0.0005 and 0.25 in an inch nest, the same converted, 0.0127 and 6.35,
+  in a millimeter nest). Only that overlap is shared; chamfers and other edges are cut as usual.
+  A moved or rotated member therefore breaks its group instead of leaving a stale span.
+- **Units.** A group follows its plate's units (`CommonLineGroup.Units`, from `Plate.Units`, which
+  follows `Nest.Units`; a plate on its own is in inches), so changing the nest's units changes the
+  tolerances every check, plan, review, estimate and drawing of its groups uses. Auto Nest's
+  common-line pairing (`CommonLinePair`) still picks edges with the inch shortest span.
 - **Z and L shared lines.** Spans of one pair whose ends meet at a corner chain into one shared
   path (`CommonLineGeometry.Paths`), for example two stepped parts interlocked one kerf apart along
   three legs. Two spans meet when their centerlines cross beyond both ends, each end short of the
@@ -132,11 +136,12 @@ head on the second. Changing the setting after planning makes the plan stale.
   normal of its best facing edge pair (the longest overlap, then the smallest move) to the part it
   is closest to joining. It then slides along that edge when a facing pair across it (the step of a
   Z or L) is within reach, so that pair lands one kerf apart too and the shared line runs through
-  the corner. Otherwise, when an end of its edge lies within `MinSharedLength` of the same end of
+  the corner. Otherwise, when an end of its edge lies within the shortest span of the same end of
   the other part's edge (short of it or past it), it slides along the edge until those ends meet,
   so the corners line up and the shared line runs the whole edge instead of leaving a sliver to
   cut on its own; the nearer end wins, so an end already lined up stays put. Ends further apart
-  keep their offset. Facing edges up to four part spacings apart (at least 1) qualify. A part
+  keep their offset. Facing edges up to four part spacings apart (at least 1 in, or 25.4 mm)
+  qualify. A part
   already in a group brings its whole group, which moves as one and merges into the new group.
   The kerf is the plate's cutting kerf for the nest's material and thickness (the machine's, see
   [machine cutting defaults](machine-cutting-defaults.md)). With no kerf, or any part left without
@@ -231,7 +236,8 @@ Auto Nest, the server's nesting worker and Fill Area can place parts on common l
 - **Common lines** (pre-post, a warning that needs consent like any other):
   - a member that no longer shares a span one kerf from another member, or a group split in two;
   - a group whose kerf differs from the plate's cutting parameters' kerf (when the plate has
-    them) by more than `GapTolerance`. A group at the wrong kerf would leave a web or cut a sliver.
+    them) by more than the group's gap tolerance. A group at the wrong kerf would leave a web or
+    cut a sliver.
     Rejoin it at the current kerf;
   - a lead-in, lead-out or (older programs') centerline shared cut of a member that touches or enters another member's
     material. A lead on a shared edge would cut the partner one kerf away. An unreadable lead

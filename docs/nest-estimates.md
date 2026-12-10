@@ -37,7 +37,7 @@ not kept. The spreading below happens here, in the costing layer, never in `CutT
   or broken group, the spans `CommonLineGeometry.Check` derives now are matched against straight
   cutting steps (`Cut`, `Display` or `CommonLine` layer; leads and arcs never count) of the span's
   two parts: a compensated edge lies half a kerf off the span's centerline, an older program's
-  `CommonLine` cut on it, both within `CommonLineGeometry.GapTolerance`. The overlapping fraction
+  `CommonLine` cut on it, both within the group's gap tolerance (`CommonLineGroup.Tolerances`). The overlapping fraction
   of the step's duration and length is shared, and half of it (whole ticks, the odd tick staying)
   moves from the cutting part's outside cut (or hole cut, for a step the simulation marks as a
   hole) to its partner's; `Analysis` keeps the time where the program cuts it. Two copies of one drawing are two parts and split the

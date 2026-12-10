@@ -177,7 +177,8 @@ public sealed class PlateTimeBreakdown
     /// program cuts it to its partner. A straight cut counts toward a span where it lies along it: half a kerf off
     /// the span's centerline for a compensated edge (the member's own perimeter), on the centerline
     /// for an older program's <see cref="LayerType.CommonLine"/> cut, both within
-    /// <see cref="CommonLineGeometry.GapTolerance"/>. Only the overlapping fraction of the cut moves;
+    /// the group's gap tolerance (<see cref="CommonLineGroup.Tolerances"/>). Only the overlapping
+    /// fraction of the cut moves;
     /// leads and pierces stay with the part that makes them.
     /// </summary>
     private static void SplitCommonLines(CutSimulation simulation, Plate plate, CutTimeTotals[] own)
@@ -186,7 +187,8 @@ public sealed class PlateTimeBreakdown
             return;
 
         var parts = plate.Parts;
-        var spans = new List<(CommonLineSpan Span, int First, int Second, double Kerf)>();
+        var spans =
+            new List<(CommonLineSpan Span, int First, int Second, double Kerf, double Tolerance)>();
         foreach (var group in groups)
         {
             foreach (var span in CommonLineGeometry.Check(group).Spans)
@@ -194,7 +196,7 @@ public sealed class PlateTimeBreakdown
                 var first = IndexOf(parts, span.First);
                 var second = IndexOf(parts, span.Second);
                 if (first >= 0 && second >= 0 && first != second && span.Length > 0)
-                    spans.Add((span, first, second, group.Kerf));
+                    spans.Add((span, first, second, group.Kerf, group.Tolerances.Gap));
             }
         }
         if (spans.Count == 0)
@@ -208,11 +210,12 @@ public sealed class PlateTimeBreakdown
                 continue;
 
             var covered = 0.0;
-            foreach (var (span, first, second, kerf) in spans)
+            foreach (var (span, first, second, kerf, tolerance) in spans)
             {
                 if (step.PartIndex != first && step.PartIndex != second)
                     continue;
-                var fraction = Overlap(step, span, step.Layer == LayerType.CommonLine ? 0 : kerf / 2);
+                var expected = step.Layer == LayerType.CommonLine ? 0 : kerf / 2;
+                var fraction = Overlap(step, span, expected, tolerance);
                 if (fraction <= 0)
                     continue;
                 // Spans of one edge never overlap; the cap only guards rounding at their ends.
@@ -230,13 +233,13 @@ public sealed class PlateTimeBreakdown
     }
 
     // The fraction of a straight step lying along a span, offset from its centerline by the expected amount.
-    private static double Overlap(CutSimulationStep step, CommonLineSpan span, double expectedOffset)
+    private static double Overlap(CutSimulationStep step, CommonLineSpan span,
+        double expectedOffset, double tolerance)
     {
         var length = span.Length;
         var along = new Vector((span.End.X - span.Start.X) / length, (span.End.Y - span.Start.Y) / length);
         double Offset(Vector point) => (point.X - span.Start.X) * along.Y - (point.Y - span.Start.Y) * along.X;
         double At(Vector point) => (point.X - span.Start.X) * along.X + (point.Y - span.Start.Y) * along.Y;
-        var tolerance = CommonLineGeometry.GapTolerance;
         var offset = Offset(step.Start);
         if (System.Math.Abs(Offset(step.End) - offset) > tolerance
             || System.Math.Abs(System.Math.Abs(offset) - expectedOffset) > tolerance)

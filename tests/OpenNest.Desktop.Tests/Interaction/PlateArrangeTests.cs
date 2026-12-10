@@ -92,6 +92,18 @@ public class PlateArrangeTests
         AssertNear(40, c.BoundingBox.Left);
     }
 
+    [Theory]
+    [InlineData(Units.Inches, 0.1, 1.0)]
+    [InlineData(Units.Inches, 0.5, 2.0)]
+    [InlineData(Units.Millimeters, 2, 25.4)]
+    [InlineData(Units.Millimeters, 10, 40)]
+    public void JoinGap_IsAFewPartSpacings_AtLeastAnInch(Units units, double spacing, double expected)
+    {
+        var sheet = new Plate(100, 100) { Units = units, PartSpacing = spacing };
+
+        Assert.Equal(expected, PlateArrange.JoinGap(sheet), 9);
+    }
+
     [Fact]
     public void Arrange_commands_do_nothing_without_a_selection_or_while_edits_are_locked()
     {

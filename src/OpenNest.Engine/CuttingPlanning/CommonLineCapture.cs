@@ -97,12 +97,14 @@ internal sealed class CommonLineCapture
         if (member.Pockets.Count == 0)
             return marked;
         var kerf = member.Order.Group.Kerf;
+        var fit = member.Order.Group.Tolerances;
         var owned = member.Owned.Select(cut => cut.Path).ToArray();
         try
         {
-            member.SharedFirst = TabRuns(CommonLineCutting.MarkSharedSpans(unmarked, location, owned, kerf));
+            member.SharedFirst = TabRuns(
+                CommonLineCutting.MarkSharedSpans(unmarked, location, owned, kerf, fit));
             var program = CommonLinePockets.MarkEdges(CommonLineCutting.MarkSharedSpans(unmarked, location,
-                member.Paths.Concat(owned).ToArray(), kerf), location, member.PocketEdges);
+                member.Paths.Concat(owned).ToArray(), kerf, fit), location, member.PocketEdges);
             foreach (var pocket in member.Pockets)
                 program.Codes.AddRange(pocket.ToProgram(location).Codes);
             return program;
@@ -198,7 +200,8 @@ internal sealed class CommonLineCapture
         {
             // The edges of the pockets cut as holes are never cut along its outside either.
             return CommonLinePockets.MarkEdges(
-                CommonLineCutting.MarkSharedSpans(ownedClean, location, member.Paths, member.Order.Group.Kerf),
+                CommonLineCutting.MarkSharedSpans(ownedClean, location, member.Paths,
+                    member.Order.Group.Kerf, member.Order.Group.Tolerances),
                 location, member.PocketEdges);
         }
         catch (ArgumentException exception)
@@ -233,7 +236,9 @@ internal sealed class CommonLineCapture
         var location = part.Location;
         var owned = member.Owned.Select(cut => cut.Path).ToArray();
         string reason = null;
-        foreach (var (entry, pierce, next) in CommonLineCutting.PerimeterEntries(clean, location, owned, kerf, reach))
+        var entries = CommonLineCutting.PerimeterEntries(clean, location, owned, kerf, reach,
+            member.Order.Group.Tolerances);
+        foreach (var (entry, pierce, next) in entries)
         {
             token.ThrowIfCancellationRequested();
             var program = new Program(Mode.Absolute);

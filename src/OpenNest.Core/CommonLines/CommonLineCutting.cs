@@ -86,7 +86,7 @@ namespace OpenNest.CommonLines
             if (order.Count != members.Count)
                 throw new ArgumentException("The common-line group has split into separate pieces.", nameof(check));
             int Rank(Part part) => order.FindIndex(member => ReferenceEquals(member, part));
-            var cuts = CommonLineGeometry.Paths(check.Spans, group.Kerf)
+            var cuts = CommonLineGeometry.Paths(check.Spans, group.Kerf, group.Tolerances)
                 .Select(path => Rank(path.First) < Rank(path.Second)
                     ? new CommonLineSharedCut(path, path.First, path.Second)
                     : new CommonLineSharedCut(path, path.Second, path.First))
@@ -96,16 +96,16 @@ namespace OpenNest.CommonLines
         }
 
         /// <summary>
-        /// <see cref="MarkSharedSpans(Program, Vector, IReadOnlyList{CommonLinePath}, double)"/> with
-        /// every span a straight path of its own.
+        /// <see cref="MarkSharedSpans(Program, Vector, IReadOnlyList{CommonLinePath}, double,
+        /// CommonLineTolerances?)"/> with every span a straight path of its own.
         /// </summary>
         public static Program MarkSharedSpans(Program clean, Vector location, IReadOnlyList<CommonLineSpan> spans,
-            double kerf)
+            double kerf, CommonLineTolerances? tolerances = null)
         {
             ArgumentNullException.ThrowIfNull(spans);
             return MarkSharedSpans(clean, location, spans
                 .Select(span => new CommonLinePath(span.First, span.Second, [span], [span.Start, span.End]))
-                .ToArray(), kerf);
+                .ToArray(), kerf, tolerances);
         }
 
         /// <summary>
@@ -115,19 +115,21 @@ namespace OpenNest.CommonLines
         /// <see cref="LayerType.Tab"/> layer: material that this member never cuts, because the
         /// shared cut does. At a path's corner each leg's portion runs to the member's own vertex
         /// there, so the legs' portions join. The result is absolute. Only straight top-level
-        /// moves can share.
+        /// moves can share. Legs are matched within the gap tolerance of
+        /// <paramref name="tolerances"/> (the group's; inches when null).
         /// </summary>
         /// <exception cref="ArgumentException">A path's leg does not lie along the program's edges.</exception>
         public static Program MarkSharedSpans(Program clean, Vector location, IReadOnlyList<CommonLinePath> paths,
-            double kerf)
+            double kerf, CommonLineTolerances? tolerances = null)
         {
+            var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(clean);
             ArgumentNullException.ThrowIfNull(paths);
             if (!double.IsFinite(kerf) || kerf <= 0)
                 throw new ArgumentOutOfRangeException(nameof(kerf));
             var program = (Program)clean.Clone();
             program.Mode = Mode.Absolute;
-            var legs = paths.SelectMany(path => Legs(path, location, kerf)).ToArray();
+            var legs = paths.SelectMany(path => Legs(path, location, kerf, gap)).ToArray();
             var covered = new double[legs.Length];
             var codes = new List<ICode>();
             Vector? position = null;
@@ -136,7 +138,7 @@ namespace OpenNest.CommonLines
                 if (code is LinearMove line && position is { } start
                     && line.Layer is LayerType.Cut or LayerType.Display)
                 {
-                    codes.AddRange(Split(line, start, legs, covered, kerf));
+                    codes.AddRange(Split(line, start, legs, covered, kerf, gap));
                     position = line.EndPoint;
                     continue;
                 }
@@ -152,7 +154,7 @@ namespace OpenNest.CommonLines
             {
                 var leg = legs[i];
                 // At a corner the member's portion ends at its own vertex, up to the snap off the centerline's.
-                var slack = leg.StartSnap + leg.EndSnap + CommonLineGeometry.GapTolerance;
+                var slack = leg.StartSnap + leg.EndSnap + gap;
                 if (covered[i] <= Math.Tolerance.Epsilon
                     || System.Math.Abs(covered[i] - leg.Start.DistanceTo(leg.End)) > slack)
                 {
@@ -172,11 +174,14 @@ namespace OpenNest.CommonLines
         /// the start of the perimeter edge (a top-level straight move of <paramref name="clean"/>)
         /// along which the member's own travel enters the path, a pierce <paramref name="reach"/>
         /// back along that edge's axis, and the edge's end. Part coordinates (the program placed at
-        /// <paramref name="location"/>), in path order.
+        /// <paramref name="location"/>), in path order. Paths are matched within the gap tolerance
+        /// of <paramref name="tolerances"/> (the group's; inches when null).
         /// </summary>
         public static IReadOnlyList<(Vector Entry, Vector Pierce, Vector Next)> PerimeterEntries(Program clean,
-            Vector location, IReadOnlyList<CommonLinePath> paths, double kerf, double reach)
+            Vector location, IReadOnlyList<CommonLinePath> paths, double kerf, double reach,
+            CommonLineTolerances? tolerances = null)
         {
+            var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(clean);
             ArgumentNullException.ThrowIfNull(paths);
             if (!double.IsFinite(kerf) || kerf <= 0)
@@ -214,10 +219,11 @@ namespace OpenNest.CommonLines
                         var along = new Vector((stop.X - start.X) / length, (stop.Y - start.Y) / length);
                         if (System.Math.Abs(Cross(along, inward)) > 1e-6 || Dot(along, inward) <= 0)
                             continue;
-                        if (System.Math.Abs(System.Math.Abs(Cross(along, end - start)) - kerf / 2) > CommonLineGeometry.GapTolerance)
+                        var off = System.Math.Abs(Cross(along, end - start));
+                        if (System.Math.Abs(off - kerf / 2) > gap)
                             continue;
                         var t = Dot(end - start, along);
-                        if (t < -CommonLineGeometry.GapTolerance || t > length + CommonLineGeometry.GapTolerance)
+                        if (t < -gap || t > length + gap)
                             continue;
                         var entry = (start, start - along * reach, stop);
                         if (!entries.Contains(entry))
@@ -231,7 +237,8 @@ namespace OpenNest.CommonLines
         // edge's own vertex within kerf/2 · tan(turn/2) of the centerline corner's projection.
         private readonly record struct Leg(Vector Start, Vector End, double StartSnap, double EndSnap);
 
-        private static IEnumerable<Leg> Legs(CommonLinePath path, Vector location, double kerf)
+        private static IEnumerable<Leg> Legs(CommonLinePath path, Vector location, double kerf,
+            double gap)
         {
             var points = path.Points.Select(point => point - location).ToArray();
             var snaps = new double[points.Length];
@@ -240,7 +247,7 @@ namespace OpenNest.CommonLines
                 var din = (points[k] - points[k - 1]).Normalize();
                 var dout = (points[k + 1] - points[k]).Normalize();
                 var turn = PortableMath.Atan2(System.Math.Abs(Cross(din, dout)), Dot(din, dout));
-                snaps[k] = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * CommonLineGeometry.GapTolerance;
+                snaps[k] = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * gap;
             }
             for (var k = 0; k + 1 < points.Length; k++)
                 yield return new Leg(points[k], points[k + 1], snaps[k], snaps[k + 1]);
@@ -248,7 +255,7 @@ namespace OpenNest.CommonLines
 
         // The line split where shared legs one half kerf off it begin and end; shared pieces on Tab.
         private static IEnumerable<ICode> Split(LinearMove line, Vector start, Leg[] legs, double[] covered,
-            double kerf)
+            double kerf, double gap)
         {
             var end = line.EndPoint;
             var length = start.DistanceTo(end);
@@ -266,7 +273,7 @@ namespace OpenNest.CommonLines
                 if (System.Math.Abs(Cross(direction, along)) > 1e-6)
                     continue;
                 var offset = System.Math.Abs(Cross(direction, a - start));
-                if (System.Math.Abs(offset - kerf / 2) > CommonLineGeometry.GapTolerance)
+                if (System.Math.Abs(offset - kerf / 2) > gap)
                     continue;
                 var ta = Snap(Dot(a - start, direction), snapA, length);
                 var tb = Snap(Dot(b - start, direction), snapB, length);

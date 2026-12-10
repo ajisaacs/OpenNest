@@ -426,14 +426,16 @@ namespace OpenNest.Avalonia.Controls
                 commonLineChecks.Remove(stale);
             foreach (var group in groups)
             {
-                var state = string.Join(";", group.Members.Select(m =>
+                var state = group.Units + ";" + string.Join(";", group.Members.Select(m =>
                     $"{m.Location.X:R},{m.Location.Y:R},{m.Rotation:R},{RuntimeHelpers.GetHashCode(m.BaseDrawing.Program)}"));
                 if (!commonLineChecks.TryGetValue(group, out var cached) || cached.State != state)
                 {
                     cached = (state, CommonLineGeometry.Check(group));
                     commonLineChecks[group] = cached;
                 }
-                foreach (var path in CommonLineGeometry.Paths(cached.Check.Spans, group.Kerf))
+                var cuts = CommonLineGeometry.Paths(cached.Check.Spans, group.Kerf,
+                    group.Tolerances);
+                foreach (var path in cuts)
                     scene.CommonLines.Add(path.Points);
                 foreach (var problem in cached.Check.Problems)
                 {

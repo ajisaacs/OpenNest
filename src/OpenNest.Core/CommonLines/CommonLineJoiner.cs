@@ -55,7 +55,8 @@ namespace OpenNest.CommonLines
             {
                 var best = remaining
                     .SelectMany(unit => unit.SelectMany(candidate => anchored.Select(anchor =>
-                        (Unit: unit, Offset: CommonLineGeometry.JoinOffset(anchor, candidate, kerf, maxGap)))))
+                        (Unit: unit, Offset: CommonLineGeometry.JoinOffset(anchor, candidate, kerf,
+                            maxGap, CommonLineTolerances.For(plate.Units))))))
                     .Where(choice => choice.Offset != null)
                     .OrderBy(choice => choice.Offset!.Value.DistanceTo(Vector.Zero))
                     .FirstOrDefault();
@@ -72,7 +73,7 @@ namespace OpenNest.CommonLines
                 remaining.Remove(best.Unit);
             }
 
-            var trial = new CommonLineGroup(anchored, kerf);
+            var trial = new CommonLineGroup(anchored, kerf) { Units = plate.Units };
             var check = CommonLineGeometry.Check(trial);
             if (!check.IsIntact)
             {

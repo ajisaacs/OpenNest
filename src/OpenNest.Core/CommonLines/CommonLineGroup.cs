@@ -43,6 +43,15 @@ namespace OpenNest.CommonLines
         /// <summary>The gap the members were placed at: the kerf width when the group was made.</summary>
         public double Kerf { get; }
 
+        /// <summary>
+        /// The units of the members' geometry: the plate's (<see cref="Plate.Units"/>) once the
+        /// group is on one, inches before.
+        /// </summary>
+        public Units Units { get; internal set; }
+
+        /// <summary>The tolerances its shared edges are held to, in <see cref="Units"/>.</summary>
+        public CommonLineTolerances Tolerances => CommonLineTolerances.For(Units);
+
         public bool Contains(Part part) => members.Any(member => ReferenceEquals(member, part));
 
         /// <summary>

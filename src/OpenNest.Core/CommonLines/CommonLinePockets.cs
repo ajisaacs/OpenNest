@@ -48,7 +48,9 @@ namespace OpenNest.CommonLines
     /// </summary>
     public static class CommonLinePockets
     {
-        private const double Tolerance = CommonLineGeometry.GapTolerance;
+        // Pocket ends and perimeter points are measured on the same perimeters, so the inch gap
+        // tolerance holds in either units; a pocket that does not match is cut without pockets.
+        private static readonly double Tolerance = CommonLineTolerances.Inches.Gap;
 
         /// <summary>
         /// The pockets of <paramref name="order"/>'s group. <paramref name="clean"/> gives each

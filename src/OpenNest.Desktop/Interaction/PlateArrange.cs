@@ -98,9 +98,10 @@ public static class PlateArrange
 
     /// <summary>
     /// How far apart facing edges may start and still be joined: a few part spacings, at least
-    /// an inch.
+    /// an inch (25.4 in a millimeter nest).
     /// </summary>
-    public static double JoinGap(Plate plate) => System.Math.Max(1.0, 4 * plate.PartSpacing);
+    public static double JoinGap(Plate plate) =>
+        System.Math.Max(plate.Units == Units.Millimeters ? 25.4 : 1.0, 4 * plate.PartSpacing);
 
     /// <summary>
     /// Join Common Line: slides <paramref name="selected"/> one <paramref name="kerf"/> apart

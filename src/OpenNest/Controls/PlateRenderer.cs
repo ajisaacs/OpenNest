@@ -356,7 +356,7 @@ namespace OpenNest.Controls
                 commonLineChecks.Remove(stale);
             foreach (var group in groups)
             {
-                var state = string.Join(";", group.Members.Select(m =>
+                var state = group.Units + ";" + string.Join(";", group.Members.Select(m =>
                     $"{m.Location.X:R},{m.Location.Y:R},{m.Rotation:R},{RuntimeHelpers.GetHashCode(m.BaseDrawing.Program)}"));
                 if (!commonLineChecks.TryGetValue(group, out var cached) || cached.State != state)
                 {
@@ -364,7 +364,9 @@ namespace OpenNest.Controls
                     commonLineChecks[group] = cached;
                 }
                 // A Z or L shared line is drawn through its corners, as it is cut.
-                foreach (var path in CommonLineGeometry.Paths(cached.Check.Spans, group.Kerf))
+                var cuts = CommonLineGeometry.Paths(cached.Check.Spans, group.Kerf,
+                    group.Tolerances);
+                foreach (var path in cuts)
                     for (var i = 1; i < path.Points.Count; i++)
                         DrawLine(g, path.Points[i - 1], path.Points[i], pen);
                 foreach (var problem in cached.Check.Problems)
