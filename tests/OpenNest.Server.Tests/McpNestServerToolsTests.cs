@@ -364,7 +364,7 @@ public sealed class McpNestServerToolsTests
         var bytes = SheetSizeTrials.Write(nest);
         record = await server.Nests.UpdateFileAsync(record.Id, bytes, NestRecordFactory.FromNest(nest, record.Id, bytes.LongLength), record.Revision);
 
-        Assert.StartsWith("Error: Give a material", await server.Tools.UpdateNest(record.Name));
+        Assert.StartsWith("Error: Give a field to change", await server.Tools.UpdateNest(record.Name));
         Assert.StartsWith("Error: No library drawing uses the material", await server.Tools.UpdateNest(record.Name, material: "Unobtanium"));
 
         // Material and grade only: the thickness and its name stay.
@@ -402,7 +402,7 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
-    public async Task SetNestStatus_SavesARevisionWhoseArchiveAndRecordAgree_AndRefusesConflicts()
+    public async Task UpdateNest_SetsStatus_SavingARevisionWhoseArchiveAndRecordAgree_AndRefusesConflicts()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -410,14 +410,15 @@ public sealed class McpNestServerToolsTests
         var record = (await server.Nests.ListAsync()).Single();
         Assert.Equal(NestStatus.Draft, record.Status);
 
-        Assert.StartsWith("Error: 'cut' is not a status", await server.Tools.SetNestStatus(record.Name, "cut"));
-        Assert.StartsWith("Error: '1' is not a status", await server.Tools.SetNestStatus(record.Name, "1"));
-        Assert.StartsWith("Error: No nest is named", await server.Tools.SetNestStatus("N26-NOPE", "Quote"));
+        Assert.StartsWith("Error: 'cut' is not a status", await server.Tools.UpdateNest(record.Name, status: "cut"));
+        Assert.StartsWith("Error: '1' is not a status", await server.Tools.UpdateNest(record.Name, status: "1"));
+        Assert.StartsWith("Error: No nest is named", await server.Tools.UpdateNest("N26-NOPE", status: "Quote"));
 
         // Friendly spellings read as the server's status names.
-        var result = await server.Tools.SetNestStatus(record.Name, "to be cut");
+        var result = await server.Tools.UpdateNest(record.Name, status: "to be cut");
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
-        Assert.Contains("Status: Draft -> To Be Cut.", result);
+        Assert.Contains("- Status: Draft -> To Be Cut", result);
+        Assert.DoesNotContain("Material", result);
         var saved = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((record.Revision + 1, NestStatus.ToBeCut), (saved.Revision, saved.Status));
         var reread = await server.ReadAsync(record.Id);
@@ -425,19 +426,114 @@ public sealed class McpNestServerToolsTests
         Assert.Equal(record.Name, reread.Name);
         Assert.Equal(2, reread.Drawings.Single(d => d.Name == "SYN-A").Quantity.Required);
 
-        Assert.StartsWith("Nothing to change", await server.Tools.SetNestStatus(record.Id.ToString(), "TOBECUT"));
+        Assert.StartsWith("Nothing to change", await server.Tools.UpdateNest(record.Id.ToString(), status: "TOBECUT"));
         Assert.Equal(saved.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
 
-        // A stale revision is refused by the server's If-Match and nothing is saved.
-        var stale = await server.Tools.SetNestStatus(record.Name, "has_been_cut", revision: record.Revision);
+        // A stale revision is refused and nothing is saved.
+        var stale = await server.Tools.UpdateNest(record.Name, status: "has_been_cut", notes: "Synthetic note", revision: record.Revision);
         Assert.StartsWith($"Error: Someone saved {record.Name} since revision {record.Revision} (now revision {saved.Revision})", stale);
-        Assert.Equal((saved.Revision, NestStatus.ToBeCut), ((await server.Nests.GetMetadataAsync(record.Id))!.Revision, (await server.ReadAsync(record.Id)).Status));
+        var unchanged = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((saved.Revision, NestStatus.ToBeCut, ""), (unchanged.Revision, unchanged.Status, unchanged.Comments));
+        Assert.Equal(NestStatus.ToBeCut, (await server.ReadAsync(record.Id)).Status);
 
-        var cut = await server.Tools.SetNestStatus(record.Name, "Has-Been-Cut", revision: saved.Revision);
-        Assert.Contains("Status: To Be Cut -> Has Been Cut.", cut);
+        var cut = await server.Tools.UpdateNest(record.Name, status: "Has-Been-Cut", revision: saved.Revision);
+        Assert.Contains("- Status: To Be Cut -> Has Been Cut", cut);
         var final = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((saved.Revision + 1, NestStatus.HasBeenCut), (final.Revision, final.Status));
         Assert.Equal(NestStatus.HasBeenCut, (await server.ReadAsync(record.Id)).Status);
+    }
+
+    [Fact]
+    public async Task UpdateNest_WritesNotesCustomerAndJobNumberToArchiveAndRecord_WithoutTouchingPlatesOrDrawings()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        Assert.Contains("recorded (1 nest(s))", await server.Tools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, sheetSizes: new[] { "48x96" }));
+        var record = (await server.Nests.ListAsync()).Single();
+        // A stock code and a drawing whose material differs from the nest's: only a material change touches them.
+        var nest = await server.ReadAsync(record.Id);
+        Assert.Contains(nest.Plates, p => p.Parts.Count > 0);
+        nest.Plates[0].StockItemCodes = ["SYN-SHEET-1"];
+        foreach (var drawing in nest.Drawings)
+            drawing.Material = new Material("Synthetic Other", "Grade B", drawing.Material.Density);
+        var bytes = SheetSizeTrials.Write(nest);
+        record = await server.Nests.UpdateFileAsync(record.Id, bytes, NestRecordFactory.FromNest(nest, record.Id, bytes.LongLength), record.Revision);
+
+        const string notes = "Job 1001\nPO 2002-88\nSYN-A x2";
+        var result = await server.Tools.UpdateNest(record.Name, notes: notes, customer: " Acme ", jobNumber: "1001, 1002");
+        Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
+        Assert.Contains("- Customer: ", result);
+        Assert.Contains("-> \"Acme\"", result);
+        Assert.Contains("- Job number:", result);
+        Assert.Contains("-> \"1001, 1002\"", result);
+        Assert.Contains("- Notes: (blank) -> \"Job 1001", result);
+        Assert.DoesNotContain("Drawings given", result);
+
+        var saved = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((record.Revision + 1, notes, "Acme", "1001, 1002"), (saved.Revision, saved.Comments, saved.Customer, saved.JobNumber));
+        Assert.Equal((record.Status, record.Name, record.Material, record.Thickness), (saved.Status, saved.Name, saved.Material, saved.Thickness));
+        var reread = await server.ReadAsync(record.Id);
+        Assert.Equal((notes, "Acme", "1001, 1002"), (reread.Notes, reread.Customer, reread.JobNumber));
+        Assert.Equal(new[] { "SYN-SHEET-1" }, reread.Plates[0].StockItemCodes);
+        Assert.All(reread.Drawings, d => Assert.Equal(("Synthetic Other", "Grade B"), (d.Material.Name, d.Material.Grade)));
+
+        // Clearing notes is a change too.
+        Assert.Contains("- Notes: \"Job 1001", await server.Tools.UpdateNest(record.Name, notes: ""));
+        Assert.Equal("", (await server.Nests.GetMetadataAsync(record.Id))!.Comments);
+        Assert.Equal("", (await server.ReadAsync(record.Id)).Notes);
+    }
+
+    [Fact]
+    public async Task UpdateNest_ChangesStatusAndMaterialInOneRevision_AndSavesNothingWhenNothingDiffers()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-S", 5, "Synthetic Stainless");
+        Assert.Contains("recorded (1 nest(s))", await server.Tools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, nestAfterRelease: false));
+        var record = (await server.Nests.ListAsync()).Single();
+
+        var result = await server.Tools.UpdateNest(record.Name, status: "To Be Cut", material: "Synthetic Stainless", notes: "PO 2002-88");
+        Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
+        Assert.Contains("- Status: Draft -> To Be Cut", result);
+        Assert.Contains("- Material: \"Synthetic Steel\" -> \"Synthetic Stainless\"", result);
+        Assert.Contains("- Notes: (blank) -> \"PO 2002-88\"", result);
+        Assert.Contains("Drawings given the nest's material: 1 of 1 (SYN-A)", result);
+        var revisions = await server.Nests.GetRevisionsAsync(record.Id);
+        Assert.Equal(record.Revision + 1, revisions.Items.Max(r => r.Revision));
+        var saved = (await server.Nests.GetMetadataAsync(record.Id))!;
+        Assert.Equal((record.Revision + 1, NestStatus.ToBeCut, "Synthetic Stainless", "PO 2002-88"),
+            (saved.Revision, saved.Status, saved.Material, saved.Comments));
+        var reread = await server.ReadAsync(record.Id);
+        Assert.Equal((NestStatus.ToBeCut, "Synthetic Stainless", "PO 2002-88"), (reread.Status, reread.Material.Name, reread.Notes));
+
+        // The same values again change nothing and save nothing.
+        var same = await server.Tools.UpdateNest(record.Id.ToString(), status: "tobecut", material: "synthetic stainless",
+            notes: "PO 2002-88", customer: record.Customer, name: record.Name);
+        Assert.StartsWith($"Nothing to change; {record.Name} stays at revision {saved.Revision}", same);
+        Assert.Equal(saved.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
+    }
+
+    [Fact]
+    public async Task UpdateNest_RenamesANest_AndRefusesANameAnotherNestHas()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-C", 6, "Synthetic Aluminum");
+        Assert.Contains("recorded (2 nest(s))", await server.Tools.MakeNests(
+            drawings: new[] { Member("SYN-A", 2), Member("SYN-C", 1) }, nestAfterRelease: false));
+        var records = (await server.Nests.ListAsync()).OrderBy(n => n.Name, StringComparer.Ordinal).ToList();
+        var (first, second) = (records[0], records[1]);
+
+        Assert.StartsWith("Error: name cannot be blank", await server.Tools.UpdateNest(first.Name, name: "  "));
+        var clash = await server.Tools.UpdateNest(first.Name, name: second.Name.ToLowerInvariant(), status: "Quote");
+        Assert.StartsWith($"Error: Another nest is already named '{second.Name}' (id {second.Id})", clash);
+        var unchanged = (await server.Nests.GetMetadataAsync(first.Id))!;
+        Assert.Equal((first.Revision, first.Name, first.Status), (unchanged.Revision, unchanged.Name, unchanged.Status));
+
+        var renamed = await server.Tools.UpdateNest(first.Id.ToString(), name: " N26-0001 ");
+        Assert.Contains($"- Name: \"{first.Name}\" -> \"N26-0001\"", renamed);
+        Assert.Equal("N26-0001", (await server.Nests.GetMetadataAsync(first.Id))!.Name);
+        Assert.Equal("N26-0001", (await server.ReadAsync(first.Id)).Name);
     }
 
     [Fact]

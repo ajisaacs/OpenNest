@@ -260,7 +260,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "update_nest")]
-        [Description("Change a saved nest's material, grade and thickness on the nest server, as the desktop's Edit Nest dialog does, and save it as a new revision; refused if someone saved the nest since it was read. Omitted fields keep their current value. A new material or grade clears the plates' MaterialLedger stock codes, as does a new thickness, which also clears the thickness name unless one is given. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. Every drawing the nest holds gets the nest's material and grade too (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ.")]
+        [Description("Change any of a saved nest's plain fields on the nest server in one call, as the desktop's Edit Nest dialog does: status, notes, customer, job number, name, material, grade, thickness and thickness name. Saves one new revision whose archive (nest.json) and server record agree on every field; nothing is saved when nothing differs. Omitted fields keep their current value. Refused if someone saved the nest since it was read or since the given revision, and a new name is refused when another nest already has it. Only material, grade, thickness and thickness name touch anything beyond the nest's own fields: a new material, grade or thickness clears the plates' MaterialLedger stock codes, a new thickness clears the thickness name unless one is given, and every drawing the nest holds gets the nest's material and grade (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The result lists each field that changed, old -> new.")]
         public Task<string> UpdateNest(
             [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
             [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
@@ -268,24 +268,59 @@ namespace OpenNest.Mcp.Tools
             [Description("New thickness in the nest's units, greater than zero (optional)")] double? thickness = null,
             [Description("The shop's name for the thickness, e.g. '10 ga'; empty string clears it (optional)")] string thicknessName = null,
             [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
+            [Description("New status: Draft, Quote, ToBeCut (sent out or released to the floor) or HasBeenCut (parts came back); case, spaces, dashes and underscores are ignored ('to be cut') (optional)")] string status = null,
+            [Description("New notes (job, PO, parts list...), replacing the current notes; empty string clears them (optional)")] string notes = null,
+            [Description("New customer; empty string clears it (optional)")] string customer = null,
+            [Description("New job number, or several separated by commas; empty string clears it (optional)")] string jobNumber = null,
+            [Description("New nest name; refused if another nest already has it (optional)")] string name = null,
+            [Description("The revision you last read (optional); refused if the nest has been saved since")] int? revision = null,
             CancellationToken cancellationToken = default) =>
             RunAsync(async () =>
             {
-                if (material == null && grade == null && thickness == null && thicknessName == null)
-                    return Error("Give a material, grade, thickness or thickness name to change.");
+                var materialGiven = material != null || grade != null || thickness != null || thicknessName != null;
+                if (!materialGiven && status == null && notes == null && customer == null && jobNumber == null && name == null)
+                    return Error("Give a field to change: status, notes, customer, jobNumber, name, material, grade, thickness or thicknessName.");
                 if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
                     return Error("thickness must be a number greater than zero.");
+                NestStatus? newStatus = null;
+                if (status != null)
+                {
+                    if (!TryParseStatus(status, out var parsed))
+                        return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut or HasBeenCut.");
+                    newStatus = parsed;
+                }
+                var newName = name?.Trim();
+                if (newName is { Length: 0 })
+                    return Error("name cannot be blank.");
+
                 var (record, error) = await ResolveNestAsync(nest, cancellationToken);
                 if (record == null)
                     return Error(error);
+                if (revision is { } expected && expected != record.Revision)
+                    return Error(SavedSince(record.Name, expected, record.Revision));
+                if (newName != null && !string.Equals(newName, record.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    var clash = await FindNestNamedAsync(newName, record.Id, cancellationToken);
+                    if (clash != null)
+                        return Error($"Another nest is already named '{clash.Name}' (id {clash.Id}); nothing was changed.");
+                }
                 var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
                 if (archive == null)
                     return Error($"'{record.Name}' has no archive on the server.");
                 var read = SheetSizeTrials.Read(archive);
+                // The archive can lag the record (a metadata-only save); the record is authoritative.
+                var archived = NestInfoValues.FromNest(read);
                 NestRecordFactory.ApplyMetadata(read, record);
                 var before = NestInfoValues.FromNest(read);
 
-                var values = before;
+                var values = before with
+                {
+                    Status = newStatus ?? before.Status,
+                    Notes = notes ?? before.Notes,
+                    Customer = customer?.Trim() ?? before.Customer,
+                    JobNumber = jobNumber?.Trim() ?? before.JobNumber,
+                    Name = newName ?? before.Name,
+                };
                 if (material != null || grade != null)
                 {
                     var choices = await DrawingLibraryChoices.LoadAsync(_server.Library, read.Units, null, null, cancellationToken);
@@ -295,28 +330,71 @@ namespace OpenNest.Mcp.Tools
                         return Error(spellError);
                     values = values with { MaterialName = spelled.Material, MaterialGrade = spelled.Grade };
                 }
-                var newThickness = thickness ?? before.Thickness;
-                values = values with
+                if (thickness != null || thicknessName != null)
                 {
-                    Thickness = newThickness,
-                    // A new thickness clears the name of the old one, as the nest itself does.
-                    ThicknessName = thicknessName?.Trim() ?? (newThickness == before.Thickness ? before.ThicknessName : ""),
-                };
+                    var newThickness = thickness ?? before.Thickness;
+                    values = values with
+                    {
+                        Thickness = newThickness,
+                        // A new thickness clears the name of the old one, as the nest itself does.
+                        ThicknessName = thicknessName?.Trim() ?? (newThickness == before.Thickness ? before.ThicknessName : ""),
+                    };
+                }
+
+                var units = read.Units;
+                var changes = new List<string>();
+                var caughtUp = new List<string>();
+                void Compare(string label, bool given, string archivedText, string old, string now)
+                {
+                    if (old != now)
+                        changes.Add($"- {label}: {old} -> {now}");
+                    else if (given && archivedText != now)
+                        caughtUp.Add($"{label} (its archive said {archivedText})");
+                }
+                string Thick(double value) => $"{Number(value)} {(units == Units.Millimeters ? "mm" : "in")}";
+                Compare("Name", newName != null, Quoted(archived.Name), Quoted(before.Name), Quoted(values.Name));
+                Compare("Status", newStatus != null, NestStatuses.DisplayName(archived.Status),
+                    NestStatuses.DisplayName(before.Status), NestStatuses.DisplayName(values.Status));
+                Compare("Customer", customer != null, Quoted(archived.Customer), Quoted(before.Customer), Quoted(values.Customer));
+                Compare("Job number", jobNumber != null, Quoted(archived.JobNumber), Quoted(before.JobNumber), Quoted(values.JobNumber));
+                Compare("Notes", notes != null, Quoted(archived.Notes), Quoted(before.Notes), Quoted(values.Notes));
+                Compare("Material", material != null, Quoted(archived.MaterialName), Quoted(before.MaterialName), Quoted(values.MaterialName));
+                Compare("Grade", grade != null, Quoted(archived.MaterialGrade), Quoted(before.MaterialGrade), Quoted(values.MaterialGrade));
+                Compare("Thickness", thickness != null, Thick(archived.Thickness), Thick(before.Thickness), Thick(values.Thickness));
+                Compare("Thickness name", thicknessName != null, Quoted(archived.ThicknessName), Quoted(before.ThicknessName), Quoted(values.ThicknessName));
+
                 values.ApplyTo(read);
-                // Edit Nest changes only the nest; the drawings it holds follow here so they agree with it.
-                var drawingsChanged = NestMaterialSelection.ApplyToDrawings(read);
-                if (values == before && drawingsChanged.Count == 0)
+                // Edit Nest changes only the nest; the drawings it holds follow its material here so
+                // they agree with it. Status, notes, customer, job number and name leave them alone.
+                var drawingsChanged = materialGiven ? NestMaterialSelection.ApplyToDrawings(read) : Array.Empty<Drawing>();
+                if (changes.Count == 0 && caughtUp.Count == 0 && drawingsChanged.Count == 0)
                     return $"Nothing to change; {record.Name} stays at revision {record.Revision} "
-                        + $"({Material(before.MaterialName, before.MaterialGrade, before.Thickness, read.Units)}).";
+                        + $"({NestStatuses.DisplayName(before.Status)}, {Material(before.MaterialName, before.MaterialGrade, before.Thickness, units)}).";
 
                 var bytes = SheetSizeTrials.Write(read);
-                var saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
-                    NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), record.Revision, cancellationToken);
+                NestRecord saved;
+                try
+                {
+                    // If-Match: the server refuses the save when the nest has moved past this revision.
+                    saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
+                        NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), record.Revision, cancellationToken);
+                }
+                catch (IOException)
+                {
+                    var now = await _server.Nests.GetMetadataAsync(record.Id, cancellationToken);
+                    if (now == null || now.Revision == record.Revision)
+                        throw;
+                    return Error(SavedSince(record.Name, record.Revision, now.Revision));
+                }
 
                 var sb = new StringBuilder();
-                sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}, {saved.Status}).");
-                sb.AppendLine($"Was: {Material(before.MaterialName, before.MaterialGrade, before.Thickness, read.Units)}"
-                    + (before.ThicknessName.Length > 0 ? $" ({before.ThicknessName})" : ""));
+                sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}, {NestStatuses.DisplayName(saved.Status)}).");
+                foreach (var change in changes)
+                    sb.AppendLine(change);
+                if (caughtUp.Count > 0)
+                    sb.AppendLine("The archive now agrees with the record on: " + string.Join("; ", caughtUp) + ".");
+                if (!materialGiven)
+                    return sb.ToString();
                 sb.AppendLine($"Now: {Material(saved.Material, saved.MaterialGrade, saved.Thickness, saved.Units)}"
                     + (saved.ThicknessName.Length > 0 ? $" ({saved.ThicknessName})" : ""));
                 if (drawingsChanged.Count > 0)
@@ -335,54 +413,18 @@ namespace OpenNest.Mcp.Tools
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "set_nest_status")]
-        [Description("Set a saved nest's status on the nest server, as the desktop's Edit Nest dialog does: Draft, Quote, To Be Cut (sent out or released to the floor) or Has Been Cut (parts came back). Saves a new revision whose archive and server record both carry the new status; refused if someone saved the nest since it was read, or since the given revision. Nothing else about the nest changes.")]
-        public Task<string> SetNestStatus(
-            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
-            [Description("New status: Draft, Quote, ToBeCut or HasBeenCut; case, spaces, dashes and underscores are ignored ('to be cut', 'has-been-cut')")] string status,
-            [Description("The revision you last read (optional); refused if the nest has been saved since")] int? revision = null,
-            CancellationToken cancellationToken = default) =>
-            RunAsync(async () =>
-            {
-                if (!TryParseStatus(status, out var newStatus))
-                    return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut or HasBeenCut.");
-                var (record, error) = await ResolveNestAsync(nest, cancellationToken);
-                if (record == null)
-                    return Error(error);
-                // The server's If-Match refuses the save when the nest has moved past this revision.
-                var expected = revision ?? record.Revision;
-                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
-                if (archive == null)
-                    return Error($"'{record.Name}' has no archive on the server.");
-                var read = SheetSizeTrials.Read(archive);
-                var archived = read.Status;
-                var was = record.Status;
-                if (was == newStatus && archived == newStatus)
-                    return $"Nothing to change; {record.Name} is already {NestStatuses.DisplayName(newStatus)} at revision {record.Revision}.";
+        private static string SavedSince(string name, int expected, int now) =>
+            $"Someone saved {name} since revision {expected} (now revision {now}); nothing was changed. Read it again and retry.";
 
-                NestRecordFactory.ApplyMetadata(read, record);
-                var values = NestInfoValues.FromNest(read) with { Status = newStatus };
-                values.ApplyTo(read);
-                var bytes = SheetSizeTrials.Write(read);
-                NestRecord saved;
-                try
-                {
-                    saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
-                        NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), expected, cancellationToken);
-                }
-                catch (IOException)
-                {
-                    var now = await _server.Nests.GetMetadataAsync(record.Id, cancellationToken);
-                    if (now == null || now.Revision == expected)
-                        throw;
-                    return Error($"Someone saved {record.Name} since revision {expected} (now revision {now.Revision}); nothing was changed. Read it again and retry.");
-                }
-                var sb = new StringBuilder();
-                sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}).");
-                sb.AppendLine($"Status: {NestStatuses.DisplayName(was)} -> {NestStatuses.DisplayName(saved.Status)}"
-                    + (archived != was ? $" (its archive said {NestStatuses.DisplayName(archived)})" : "") + ".");
-                return sb.ToString();
-            });
+        private static string Quoted(string text) => string.IsNullOrEmpty(text) ? "(blank)" : $"\"{text}\"";
+
+        // Another live nest already holding this name, ignoring case; null when none does.
+        private async Task<NestRecord> FindNestNamedAsync(string name, Guid exceptId, CancellationToken cancellationToken)
+        {
+            var page = await _server.Nests.QueryAsync(new NestQuery { Search = name, Limit = NestQuery.MaxLimit }, cancellationToken);
+            return page.Items.FirstOrDefault(n => !n.Deleted && n.Id != exceptId
+                && string.Equals(n.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>
         /// A status as the nest server's queries read one (letters only, case ignored), after
