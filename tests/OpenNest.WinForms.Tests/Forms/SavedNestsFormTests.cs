@@ -208,8 +208,10 @@ public class SavedNestsFormTests
     {
         StaTestThread.Run(() =>
         {
-            // PerformClick outside Application.Run needs the real UI dispatcher installed.
-            using var context = new WindowsFormsSynchronizationContext();
+            // PerformClick outside Application.Run needs the real UI dispatcher installed. Never dispose it:
+            // that disposes the thread's shared marshaling control, so a details reload still in flight
+            // when the test ends would post through the form's context and crash the test host.
+            var context = new WindowsFormsSynchronizationContext();
             var record = Record("Current name");
             record.Revision = 3;
             record.Comments = "Current metadata notes";
@@ -294,8 +296,10 @@ public class SavedNestsFormTests
     {
         StaTestThread.Run(() =>
         {
-            // PerformClick outside Application.Run needs the real UI dispatcher installed.
-            using var context = new WindowsFormsSynchronizationContext();
+            // PerformClick outside Application.Run needs the real UI dispatcher installed. Never dispose it:
+            // that disposes the thread's shared marshaling control, so a details reload still in flight
+            // when the test ends would post through the form's context and crash the test host.
+            var context = new WindowsFormsSynchronizationContext();
             var record = Record("Busy job");
             record.Revision = 1;
             var repository = new FakeRepository(record);
