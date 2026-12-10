@@ -42,7 +42,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
     // Made-up rates.
     private static readonly ShopRates Rates = new()
     {
-        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 }, ["Laser 2"] = new MachineRate { HourlyRate = 45 } },
         Materials =
         {
             new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 },
@@ -74,10 +74,36 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         return session;
     }
 
+    // A second machine, not the default, that cuts steel slower and costs less an hour.
+    private static readonly MachineConfig SlowLaser = new()
+    {
+        Name = "Laser 2",
+        Units = UnitSystem.Inches,
+        Materials =
+        {
+            new MaterialConfig
+            {
+                Name = "Mild Steel",
+                Grade = "A36",
+                Density = 0.2836,
+                Thicknesses =
+                {
+                    new ThicknessConfig
+                    {
+                        Value = 0.25,
+                        PlateSizes = ["48x96"],
+                        Process = new ProcessConfig { Feedrate = 20, PierceSeconds = 2 },
+                    },
+                },
+            },
+        },
+    };
+
     private MachineSettingsSource Settings()
     {
         var machines = Path.Combine(directory, "Machines");
         new LocalJsonProvider(machines).SaveMachine(Laser);
+        new LocalJsonProvider(machines).SaveMachine(SlowLaser);
         var defaults = Path.Combine(directory, "defaults.json");
         new NestDefaults { Size = new Size(48, 96), PartSpacing = 0.25, MachineId = Laser.Id }.Save(defaults);
         return new MachineSettingsSource(
@@ -185,6 +211,40 @@ public sealed class McpEstimateSetToolsTests : IDisposable
             drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", CutType = "saw" }]));
         Assert.StartsWith("Error:", await tools.EstimateSet(
             drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 0 }], engine: "Rectangles"));
+    }
+
+    [Fact]
+    public async Task EstimateSet_OnAnotherMachine_UsesItsRatesAndLeavesTheDefaultsAlone()
+    {
+        var session = Session();
+        var settings = Settings();
+        var tools = new EstimateSetTools(session, settings, new ShopRatesLookup(() => Rates));
+        var steel = new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 4 };
+
+        static (double Seconds, double HourlyRate) Steel(JsonElement root)
+        {
+            var estimate = Assert.Single(root.GetProperty("groups").EnumerateArray()).GetProperty("estimate");
+            return (estimate.GetProperty("totals").GetProperty("seconds").GetDouble(),
+                estimate.GetProperty("rates").GetProperty("hourlyRate").GetDouble());
+        }
+
+        using var byDefault = JsonDocument.Parse(await tools.EstimateSet(drawings: [steel], engine: "Rectangles",
+            cuttingParametersPath: Leads()));
+        using var byName = JsonDocument.Parse(await tools.EstimateSet(drawings: [steel], engine: "Rectangles",
+            machine: "laser 2", cuttingParametersPath: Leads()));
+        using var byId = JsonDocument.Parse(await tools.EstimateSet(drawings: [steel], engine: "Rectangles",
+            machine: SlowLaser.Id.ToString(), cuttingParametersPath: Leads()));
+
+        var standard = Steel(byDefault.RootElement);
+        var slow = Steel(byName.RootElement);
+        Assert.Equal(90, standard.HourlyRate);
+        Assert.Equal(45, slow.HourlyRate);
+        Assert.True(slow.Seconds > standard.Seconds, $"{slow.Seconds} should exceed {standard.Seconds}");
+        Assert.Equal(slow, Steel(byId.RootElement));
+
+        Assert.StartsWith("Error: no machine is named 'Laser 9'", await tools.EstimateSet(drawings: [steel], machine: "Laser 9"));
+        // The stored defaults still name the first machine.
+        Assert.Equal(Laser.Id, settings.LoadSavedNestDefaults(out _).MachineId);
     }
 
     [Fact]

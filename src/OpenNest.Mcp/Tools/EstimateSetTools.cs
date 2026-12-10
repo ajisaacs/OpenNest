@@ -96,6 +96,10 @@ namespace OpenNest.Mcp.Tools
                 + "Default and Irregular then search for the whole limit)")]
                 double? timeLimitSeconds = null,
             [Description("Whole-job engine name (optional; default: the engine last chosen on the desktop)")] string engine = null,
+            [Description("Machine to nest, time and price on, by id or exact name (optional; default: the nest defaults' "
+                + "machine). Its Plate Sizes, leads and process rates and its shop-rate hourly rate are used instead; "
+                + "the stored nest defaults are not changed")]
+                string machine = null,
             [Description("Outside feed in the drawings' units (in/min or mm/s); the machine's process rate wins")]
                 double? feedrate = null,
             [Description("Hole feed; the machine's process rate wins")] double? holeFeedrate = null,
@@ -205,6 +209,16 @@ namespace OpenNest.Mcp.Tools
             var defaults = _settings.LoadSavedNestDefaults(out var defaultsStatus);
             if (defaultsStatus == NestDefaultsStatus.Invalid)
                 warnings.Add("The nest defaults could not be read, so built-in defaults were used.");
+            var machines = _settings.LoadSavedMachines();
+            if (!string.IsNullOrWhiteSpace(machine))
+            {
+                var (chosen, machineError) = FindMachine(machines, machine.Trim());
+                if (chosen == null)
+                    return "Error: " + machineError;
+                // A copy, so the throwaway nests get this machine and the stored defaults stay as they are.
+                defaults = defaults.ConvertedTo(defaults.Units);
+                defaults.MachineId = chosen.Id;
+            }
             ShopRates shopRates = null;
             if (_rates != null)
             {
@@ -219,7 +233,7 @@ namespace OpenNest.Mcp.Tools
                 estimate = NestEstimator.EstimateSet(items, library, new SetEstimateOptions
                 {
                     NestDefaults = defaults,
-                    Machines = _settings.LoadSavedMachines(),
+                    Machines = machines,
                     SupportGrid = _settings.LoadSupportGridSettings,
                     EngineName = engineName,
                     TimeLimit = timeLimitSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : null,
@@ -274,6 +288,25 @@ namespace OpenNest.Mcp.Tools
         }
 
         private static bool Blank(string text) => string.IsNullOrWhiteSpace(text);
+
+        // A machine on file by id, else by exact name (case ignored); an ambiguous name asks for the id.
+        internal static (MachineConfig Machine, string Error) FindMachine(IReadOnlyList<MachineConfig> machines, string key)
+        {
+            if (Guid.TryParse(key, out var id))
+            {
+                var byId = machines.FirstOrDefault(m => m.Id == id);
+                if (byId != null)
+                    return (byId, null);
+            }
+            var named = machines.Where(m => string.Equals(m.Name?.Trim(), key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (named.Count == 1)
+                return (named[0], null);
+            var list = string.Join(", ", machines.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(m => $"{m.Name} ({m.Id:D})"));
+            return named.Count > 1
+                ? (null, $"{named.Count} machines are named '{key}'; use an id: {list}.")
+                : (null, $"no machine is named '{key}'. Machines: {list}.");
+        }
 
         private static object Describe(SetEstimate estimate, List<string> warnings) => new
         {

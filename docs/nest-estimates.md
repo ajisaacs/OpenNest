@@ -474,7 +474,11 @@ packages of groups that will be nested are read, each copied as `LibraryDrawingI
 the server is only read. Also `sheetSizes` (WIDTHxLENGTH for every group),
 `timeLimitSeconds`, `engine`, the feeds of `estimate_nest` and `cuttingParametersPath` (both refused
 when the groups to nest mix inches and millimeters; refused groups do not count). Nest defaults and machines come from the host's `MachineSettingsSource`
-without writing; money from the stored shop rates. It changes neither the session nor the server:
+without writing; money from the stored shop rates. `machine` (an id, or an exact name with case
+ignored; an ambiguous name is refused with the ids) nests, times and prices every group on that
+machine instead of the nest defaults' one: its Plate Sizes, leads, process rates and shop-rate
+hourly rate. It replaces the machine on an in-memory copy of the nest defaults, so the stored
+defaults never change. It changes neither the session nor the server:
 
 ```json
 {
