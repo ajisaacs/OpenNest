@@ -53,11 +53,16 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     {
         private readonly CIFiberPostConfig _config;
         private readonly CIFiberFormatter _fmt;
+        private readonly CIFiberFormatter _header;
+
+        // The machine sample's header values (V.E.THICKNESS = 0.250, sheet size) have three decimals.
+        private const int HeaderAccuracy = 3;
 
         public CIFiberProgramWriter(CIFiberPostConfig config)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _fmt = new CIFiberFormatter(config.PostedAccuracy);
+            _header = new CIFiberFormatter(HeaderAccuracy);
         }
 
         /// <summary>The plates that are posted: every plate with parts, in nest order.</summary>
@@ -180,7 +185,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             );
 
             var materialName = nest.Material?.Name ?? "";
-            var thickness = _fmt.Fixed(nest.Thickness);
+            var thickness = _header.Fixed(nest.Thickness);
             if (thickness.StartsWith("0"))
                 thickness = thickness.Substring(1); // sample posts ".060"
             CIFiberFormatter.Line(w, $"( Material = {materialName} {thickness} )".TrimEnd());
@@ -188,14 +193,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var code = _config.ResolveMaterialCode(materialName)
                 ?? throw new InvalidOperationException(MissingMaterialMessage(materialName));
             CIFiberFormatter.Line(w, $"V.E.MATERIAL = \"{code}\"");
-            CIFiberFormatter.Line(w, $"V.E.THICKNESS = {_fmt.Fixed(nest.Thickness)}");
+            CIFiberFormatter.Line(w, $"V.E.THICKNESS = {_header.Fixed(nest.Thickness)}");
 
             // A single program holding several sheets still carries only the
             // first sheet's size (the machine sample has one sheet).
             var xSize = firstSheet?.Size.Length ?? 0.0;
             var ySize = firstSheet?.Size.Width ?? 0.0;
-            CIFiberFormatter.Line(w, $"V.E.X_SIZE = {_fmt.Fixed(xSize)}");
-            CIFiberFormatter.Line(w, $"V.E.Y_SIZE = {_fmt.Fixed(ySize)}");
+            CIFiberFormatter.Line(w, $"V.E.X_SIZE = {_header.Fixed(xSize)}");
+            CIFiberFormatter.Line(w, $"V.E.Y_SIZE = {_header.Fixed(ySize)}");
 
             if (_config.EmitSheetWeight)
                 CIFiberFormatter.Line(w, "V.E.SHEET_WEIGHT = 0");

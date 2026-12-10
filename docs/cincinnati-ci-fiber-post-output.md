@@ -74,8 +74,12 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   Suppressed moves are omitted; a cut that resumes after them starts a new contour
   pierced where they end, which this post refuses without a lead-in rather than
   cutting a chord across the gap. By default, wholly scribe contours are omitted.
-- Files use UTF-8 without a BOM and CRLF lines. Default accuracy is three decimal
-  places: coordinates trim trailing zeros; dimensional header values retain them.
+- Files use UTF-8 without a BOM and CRLF lines. Coordinates and arc offsets default to
+  four decimal places with trailing zeros trimmed; the dimensional header values keep the
+  machine sample's three, zeros retained. At three decimals, rounding each endpoint and
+  arc offset separately left small arcs up to 0.0016 in off their own radius (a replay of
+  four real nests, December 2026); four keeps them within 0.0001 in. The controller's
+  circle-endpoint tolerance is unconfirmed.
 
 ## Common lines
 

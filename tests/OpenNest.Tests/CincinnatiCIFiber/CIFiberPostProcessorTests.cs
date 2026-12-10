@@ -280,14 +280,14 @@ public class CIFiberPostProcessorTests
     [Fact]
     public void Post_CoordinateFormat_TrimsZerosAndNeverNegativeZero()
     {
-        // Part placed so a coordinate lands on -0.0004 (rounds to -0) and on
-        // values whose 3-decimal representation keeps trailing digits.
+        // Part placed so a coordinate lands on -0.00004 (rounds to -0) and on
+        // values whose 4-decimal representation keeps trailing digits.
         var pgm = new Program(Mode.Absolute);
-        pgm.Codes.Add(new RapidMove(new Vector(-0.0004, 3.5009)));
-        pgm.Codes.Add(new LinearMove(new Vector(5, 3.5009)) { Layer = LayerType.Leadin });
+        pgm.Codes.Add(new RapidMove(new Vector(-0.00004, 3.50009)));
+        pgm.Codes.Add(new LinearMove(new Vector(5, 3.50009)) { Layer = LayerType.Leadin });
         pgm.Codes.Add(new LinearMove(new Vector(5, 4)) { Layer = LayerType.Cut });
-        pgm.Codes.Add(new LinearMove(new Vector(-0.0004, 4)) { Layer = LayerType.Cut });
-        pgm.Codes.Add(new LinearMove(new Vector(-0.0004, 3.5009)) { Layer = LayerType.Cut });
+        pgm.Codes.Add(new LinearMove(new Vector(-0.00004, 4)) { Layer = LayerType.Cut });
+        pgm.Codes.Add(new LinearMove(new Vector(-0.00004, 3.50009)) { Layer = LayerType.Cut });
 
         var drawing = new Drawing("fmt", pgm);
         var plate = new Plate(60, 120);
@@ -297,8 +297,8 @@ public class CIFiberPostProcessorTests
 
         var output = Post(nest);
 
-        Assert.Contains("G0X0Y3.501", output); // -0.0004 -> "0" not "-0"; 3.5009 -> 3.501
-        Assert.Contains("G1X5Y3.501", output);
+        Assert.Contains("G0X0Y3.5001", output); // -0.00004 -> "0" not "-0"; 3.50009 -> 3.5001
+        Assert.Contains("G1X5Y3.5001", output);
         Assert.DoesNotContain("-0Y", output);
         Assert.DoesNotContain("-0\r", output);
     }

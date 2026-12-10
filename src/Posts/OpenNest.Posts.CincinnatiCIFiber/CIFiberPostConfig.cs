@@ -50,13 +50,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public string ConfigurationName { get; set; } = "CI FIBER 8K";
 
         /// <summary>
-        /// Decimal places for posted coordinates and header values. The sample
-        /// machine program posts 3 decimals for inch units.
+        /// Decimal places for posted coordinates and arc centers. Four keeps every arc's end
+        /// within 0.0001 in of its radius; at three, small arcs can miss it by over 0.001 in,
+        /// which the controller may reject. Header values keep the sample's three decimals.
         /// </summary>
         [DisplayName("Posted accuracy")]
-        [Description("Decimal places for coordinates and header values. The machine sample uses 3 for inches.")]
+        [Description("Decimal places for coordinates and arc centers. Fewer than 4 can leave small arcs ending off their radius by more than 0.001 in. Header values always use 3, as in the machine sample.")]
         [PostSetting(OutputSection, 0, Minimum = 0, Maximum = 6)]
-        public int PostedAccuracy { get; set; } = 3;
+        public int PostedAccuracy { get; set; } = 4;
 
         /// <summary>Value for V.E.UNIT when the nest is in inches.</summary>
         [DisplayName("Unit code (inches)")]
