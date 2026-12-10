@@ -246,8 +246,9 @@ namespace OpenNest.Forms
         }
 
         /// <summary>
-        /// The totals as a receipt: machine time and sheets, a rule, the money that adds up, a rule
-        /// and the total in large type. Unknown money is a gray dash.
+        /// The totals as a receipt: machine time and sheets; a rule, how material is figured
+        /// (indented and gray) down to the material line; a rule, the other money; a rule and the total in
+        /// large type. Unknown money is a gray dash.
         /// </summary>
         private void ShowTotals(CostEstimateReport report)
         {
@@ -256,10 +257,12 @@ namespace OpenNest.Forms
 
             foreach (var total in report.Totals)
             {
-                var isTotal = total.Label == "Total";
-                if (total.Label == "Sheets cost" || isTotal)
+                if (total.StartsGroup)
                     AddRule();
+                var isTotal = total.Style == CostEstimateTotalStyle.Total;
                 var font = isTotal ? totalFont : Font;
+                var isDetail = total.Style == CostEstimateTotalStyle.Detail;
+                var indent = isDetail ? 12 : 0;
                 var row = summaryTable.RowCount++;
                 summaryTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 summaryTable.Controls.Add(new Label
@@ -267,7 +270,8 @@ namespace OpenNest.Forms
                     AutoSize = true,
                     Text = total.Label,
                     Font = font,
-                    Margin = new Padding(0, isTotal ? 4 : 3, 8, 3),
+                    ForeColor = isDetail ? SystemColors.GrayText : SystemColors.ControlText,
+                    Margin = new Padding(indent, isTotal ? 4 : 3, 8, 3),
                 }, 0, row);
                 summaryTable.Controls.Add(new Label
                 {
@@ -276,7 +280,7 @@ namespace OpenNest.Forms
                     Name = TotalValueName(total.Label),
                     Text = total.Value,
                     Font = font,
-                    ForeColor = total.Value == MoneyText.Unknown ? SystemColors.GrayText : SystemColors.ControlText,
+                    ForeColor = isDetail || total.Value == MoneyText.Unknown ? SystemColors.GrayText : SystemColors.ControlText,
                     Margin = new Padding(0, isTotal ? 4 : 3, 0, 3),
                 }, 1, row);
             }

@@ -9,8 +9,26 @@ using OpenNest.Forms;
 
 namespace OpenNest.Desktop.Estimating;
 
-/// <summary>One line of the Cost Estimate dialog's totals.</summary>
-public sealed record CostEstimateTotal(string Label, string Value);
+/// <summary>How a line of the Cost Estimate dialog's totals is shown.</summary>
+public enum CostEstimateTotalStyle
+{
+    Normal,
+
+    /// <summary>
+    /// A step toward the line below it, such as the sheets cost toward material: indented and gray,
+    /// so the line it adds up to reads like the other money.
+    /// </summary>
+    Detail,
+
+    /// <summary>The estimate's total: large type.</summary>
+    Total,
+}
+
+/// <summary>
+/// One line of the Cost Estimate dialog's totals; <see cref="StartsGroup"/> puts a rule above it.
+/// </summary>
+public sealed record CostEstimateTotal(
+    string Label, string Value, CostEstimateTotalStyle Style = CostEstimateTotalStyle.Normal, bool StartsGroup = false);
 
 /// <summary>
 /// One row of the Cost Estimate dialog's drawings grid, as shown; <see cref="TimeNote"/> splits the
@@ -59,8 +77,9 @@ public sealed class CostEstimateReport
     public NestEstimate Estimate { get; }
 
     /// <summary>
-    /// Machine time, handling time, idle time, sheets, sheets cost, remnant credit (only while the
-    /// shop's remnant credit is on), material, machine, setup, handling, idle and total.
+    /// Machine time, handling time, idle time and sheets; sheets cost, remnant credit (only while the
+    /// shop's remnant credit is on, as money taken off), markup (only when it is not 1) and their
+    /// material subtotal; machine, setup, handling and idle; and the total.
     /// </summary>
     public IReadOnlyList<CostEstimateTotal> Totals { get; }
 
@@ -122,27 +141,58 @@ public sealed class CostEstimateReport
         }
     }
 
+    /// <summary>The material line's label when a markup applies.</summary>
+    public const string MarkedUpMaterialLabel = "Material (with markup)";
+
+    // Machine time and sheets; then how material is figured (sheets cost, less the remnant credit,
+    // plus the markup) down to its subtotal; then the other money; then the total.
     private List<CostEstimateTotal> BuildTotals()
     {
         var estimate = Estimate;
+        var markup = estimate.Rates?.MaterialMarkup ?? 1;
+        var marksUp = markup != 1;
         var totals = new List<CostEstimateTotal>
         {
             new("Machine time", CutTimeReport.FormatTime(estimate.Total)),
             new("Handling time", CutTimeReport.FormatTime(estimate.HandlingTime)),
             new("Idle time", estimate.IdleTime is { } idle ? CutTimeReport.FormatTime(idle) : MoneyText.Unknown),
             new("Sheets", estimate.Sheets.ToString(provider)),
-            new("Sheets cost", Money(estimate.SheetsCost)),
+            new("Sheets cost", Money(estimate.SheetsCost), CostEstimateTotalStyle.Detail, StartsGroup: true),
         };
         if (estimate.Rates?.SalvageRate > 0)
-            totals.Add(new("Remnant credit", Money(estimate.RemnantCredit)));
-        totals.Add(new("Material", Money(estimate.MaterialCost)));
-        totals.Add(new("Machine", Money(estimate.MachineCost)));
+            totals.Add(new("Remnant credit", Negated(estimate.RemnantCredit), CostEstimateTotalStyle.Detail));
+        if (marksUp)
+            totals.Add(new($"Markup ({(markup - 1).ToString("0.#%;-0.#%", provider)})",
+                Signed(ShownMarkup(estimate)), CostEstimateTotalStyle.Detail));
+        totals.Add(new(marksUp ? MarkedUpMaterialLabel : "Material", Money(estimate.MaterialCost)));
+        totals.Add(new("Machine", Money(estimate.MachineCost), StartsGroup: true));
         totals.Add(new("Setup", Money(estimate.SetupCost)));
         totals.Add(new("Handling", Money(estimate.HandlingCost)));
         totals.Add(new("Idle", Money(estimate.IdleCost)));
-        totals.Add(new("Total", Money(estimate.TotalCost)));
+        totals.Add(new("Total", Money(estimate.TotalCost), CostEstimateTotalStyle.Total, StartsGroup: true));
         return totals;
     }
+
+    // The markup as the difference of the shown cents, so the material steps on screen always add
+    // up to the shown material; MaterialMarkupCost rounded on its own can miss it by a cent.
+    private static double? ShownMarkup(NestEstimate estimate) =>
+        Cents(estimate.MaterialCost) - Cents(estimate.SheetsCost) + Cents(estimate.RemnantCredit) is { } markup
+            ? System.Math.Round(markup, 2)
+            : null;
+
+    // Money as shown: rounded to cents the way the currency format rounds it.
+    private static double? Cents(double? money) =>
+        money is { } value && double.IsFinite(value)
+            ? double.Parse(value.ToString("F2", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+            : null;
+
+    // Money taken off: a minus sign before it (not the culture's accounting parentheses), and a
+    // zero credit stays "$0.00", never "-$0.00".
+    private string Negated(double? value) => value > 0 ? "-" + Money(value) : Money(value);
+
+    // Money added (or, for a markup under 1, taken off), signed so it reads as a step toward the subtotal.
+    private string Signed(double? value) =>
+        value > 0 ? "+" + Money(value) : value < 0 ? "-" + Money(-value) : Money(value);
 
     private CostEstimateDrawingRow DrawingRow(DrawingEstimate drawing)
     {

@@ -90,8 +90,52 @@ public class CostEstimateReportTests
         var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates(remnantCredit: true));
         var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
 
-        Assert.Equal(MoneyText.Format(estimate.RemnantCredit, Us), report.Totals.Single(t => t.Label == "Remnant credit").Value);
+        Assert.True(estimate.RemnantCredit > 0);
+        Assert.Equal("-" + MoneyText.Format(estimate.RemnantCredit, Us), report.Totals.Single(t => t.Label == "Remnant credit").Value);
         Assert.Contains("remnant credit 50%", report.RatesText);
+        // Sheets cost, less the credit, plus the markup is the material, and so are the cents shown.
+        Assert.Equal(estimate.MaterialCost!.Value,
+            estimate.SheetsCost!.Value - estimate.RemnantCredit!.Value + estimate.MaterialMarkupCost!.Value, 6);
+        decimal Shown(string label) =>
+            decimal.Parse(report.Totals.Single(t => t.Label.StartsWith(label)).Value, NumberStyles.Currency, Us);
+        Assert.Equal(Shown(CostEstimateReport.MarkedUpMaterialLabel),
+            Shown("Sheets cost") + Shown("Remnant credit") + Shown("Markup"));
+    }
+
+    [Fact]
+    public void MaterialShowsHowItIsFigured_SheetsCostThenMarkup()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var estimate = CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, CostEstimateFixture.Rates());
+        var report = new CostEstimateReport(estimate, ShopRatesStatus.Ok, Us);
+
+        var labels = report.Totals.Select(t => t.Label).ToList();
+        var sheets = labels.IndexOf("Sheets cost");
+        Assert.Equal(new[] { "Sheets cost", "Markup (25%)", CostEstimateReport.MarkedUpMaterialLabel, "Machine" },
+            labels.Skip(sheets).Take(4));
+        var markup = report.Totals[sheets + 1];
+        Assert.Equal("+" + MoneyText.Format(estimate.MaterialMarkupCost, Us), markup.Value);
+        Assert.Equal(CostEstimateTotalStyle.Detail, markup.Style);
+        var material = report.Totals[sheets + 2];
+        Assert.Equal(MoneyText.Format(estimate.MaterialCost, Us), material.Value);
+        Assert.Equal(CostEstimateTotalStyle.Normal, material.Style);
+        Assert.Equal(estimate.SheetsCost!.Value * 1.25, estimate.MaterialCost!.Value, 6);
+        Assert.Equal(estimate.SheetsCost!.Value * 0.25, estimate.MaterialMarkupCost!.Value, 6);
+        // The material steps, the other money and the total are set apart.
+        Assert.Equal(new[] { "Sheets cost", "Machine", "Total" }, report.Totals.Where(t => t.StartsGroup).Select(t => t.Label));
+    }
+
+    [Fact]
+    public void WithoutAMarkup_MaterialIsPlain()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var rates = CostEstimateFixture.Rates();
+        rates.MaterialMarkup = 1;
+        var report = new CostEstimateReport(
+            CostEstimateFixture.Estimate(CostEstimateFixture.Nest(machine), machine, rates), ShopRatesStatus.Ok, Us);
+
+        Assert.DoesNotContain(report.Totals, t => t.Label.StartsWith("Markup"));
+        Assert.Contains(report.Totals, t => t.Label == "Material");
     }
 
     [Fact]

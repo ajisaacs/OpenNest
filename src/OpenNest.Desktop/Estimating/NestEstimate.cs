@@ -243,6 +243,13 @@ public sealed class NestEstimate
     /// <summary>Material money over every sheet; null when a plate has no sheet cost.</summary>
     public double? MaterialCost => SumMoney(p => p.Cost?.MaterialCost);
 
+    /// <summary>
+    /// What the material markup adds to the net sheets cost (<see cref="SheetsCost"/> less
+    /// <see cref="RemnantCredit"/>) to make <see cref="MaterialCost"/>; negative for a markup
+    /// under 1, null when a plate has no sheet cost.
+    /// </summary>
+    public double? MaterialMarkupCost => SumMoney(p => p.Cost?.MaterialCost - p.Cost?.NetSheetCost * p.Cost?.Quantity);
+
     /// <summary>Machine money over every sheet; null without an hourly rate or when a plate was not timed.</summary>
     public double? MachineCost => SumMoney(p => p.Cost?.MachineCost);
 

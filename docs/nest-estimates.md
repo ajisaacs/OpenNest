@@ -251,7 +251,8 @@ It runs on the caller's thread and never changes the nest.
   `options.Materials`), `ChargesFullSheet` its choice, and each `PlateEstimate.Cost` is its
   `PlateCostBreakdown`. `DrawingEstimate` adds `MaterialCost`, `MachineCost`, `SetupCost`,
   `TotalCost` and their per-piece values (null for a drawing no estimated plate holds);
-  `NestEstimate` adds `Rates`, `UnloadLimits`, `SheetsCost`, `RemnantCredit`, `MaterialCost`, `MachineCost`,
+  `NestEstimate` adds `Rates`, `UnloadLimits`, `SheetsCost`, `RemnantCredit`, `MaterialCost`,
+  `MaterialMarkupCost` (what the markup adds to the net sheets cost), `MachineCost`,
   `SetupCost`, `LoadMinutes`, `UnloadMinutes`, `HandlingTime`, `LoadCost`, `UnloadCost`,
   `HandlingCost`, `IdleMinutes`, `IdleTime`, `IdleCost` and `TotalCost` (material, machine,
   setup, handling and idle). `DrawingEstimate` also carries its `Unload` (`PartUnload`),
@@ -276,8 +277,12 @@ It runs on the caller's thread and never changes the nest.
   this PC's saved cut-time values (`SavedCutParameters.Load`), the nest's machine, the catalogs'
   materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
   missing or unreadable rates). What it shows comes from the toolkit-neutral
-  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling and idle time and money; remnant credit only while the
-  credit is on), drawing rows (each time per piece split by kind in its tooltip, the unload
+  `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling and idle time and money;
+  material as steps: sheets cost, the remnant credit as a negative line only while the credit is on
+  and the markup as a signed line only when it is not 1, down to a **Material** subtotal, labeled
+  **Material (with markup)** with a markup; the markup line is the difference of the rounded lines,
+  so the shown steps always add up; each line's `CostEstimateTotalStyle` and `StartsGroup` tell a
+  front end how to indent, gray and rule it), drawing rows (each time per piece split by kind in its tooltip, the unload
   class with its weight and ratio, handling split into loading and unloading, idle money) and plate rows,
   the Time tab's rows (`CutTimeReport.BreakdownRowsFor(estimate.Breakdown)`, the timing window's
   Breakdown tab), status and rates lines, warnings and the tab-separated

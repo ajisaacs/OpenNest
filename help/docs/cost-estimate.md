@@ -25,9 +25,12 @@ choose, but nothing on screen moves.
    to unload a part (1 person / 2 people / crane), and the remnant credit.
 4. **Nest totals** lists the machine time, the **Handling time** (loading sheets and
    unloading parts), the **Idle time** (the machine waiting on handling, see
-   [Loading and unloading](#handling)) and the number of sheets, then the money: **Sheets cost**,
-   **Remnant credit** (only while the credit is on), **Material**, **Machine**, **Setup**,
-   **Handling** and **Idle**, with the **Total** in large type at the bottom.
+   [Loading and unloading](#handling)) and the number of sheets. Below a rule, the material is
+   worked out step by step: **Sheets cost**, less the **Remnant credit** (only while the credit
+   is on), plus the **Markup** (only when the material markup isn't 1), indented in gray, gives
+   **Material** (**Material (with markup)** when there is a markup). Below another rule come
+   **Machine**, **Setup**, **Handling** and **Idle**, with the **Total** in large type at the
+   bottom.
 5. The **Drawings** tab shows each drawing's quantity, time per piece, how its parts are
    unloaded (**Unload**), material, machine, setup, handling and idle money, its total and its
    price per piece. A quantity such as **4 (1 unplaced)** means one required copy is on no

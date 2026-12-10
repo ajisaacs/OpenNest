@@ -151,7 +151,7 @@ namespace OpenNest.Forms
             // bodyLayout
             //
             this.bodyLayout.ColumnCount = 2;
-            this.bodyLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 262F));
+            this.bodyLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 290F));
             this.bodyLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.bodyLayout.Controls.Add(this.summaryPanel, 0, 0);
             this.bodyLayout.Controls.Add(this.tabControl, 1, 0);
@@ -332,7 +332,7 @@ namespace OpenNest.Forms
             //
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.CancelButton = this.closeButton;
-            this.ClientSize = new System.Drawing.Size(1000, 580);
+            this.ClientSize = new System.Drawing.Size(1028, 580);
             this.Controls.Add(this.bodyLayout);
             this.Controls.Add(this.statusPanel);
             this.Controls.Add(this.bottomPanel1);
