@@ -12,7 +12,14 @@ using ModelContextProtocol.Server;
 
 namespace OpenNest.Mcp.Tools
 {
+    /// <summary>
+    /// Developer harness: test_engine builds and runs a local checkout's console. It is an MCP tool only
+    /// in Debug builds, so a Release publish does not list it; the class still compiles in Release so the
+    /// Windows acceptance run keeps testing its child-process handling.
+    /// </summary>
+#if DEBUG
     [McpServerToolType]
+#endif
     public class TestTools
     {
         private readonly IConfiguration configuration;
@@ -23,7 +30,9 @@ namespace OpenNest.Mcp.Tools
             this.configuration = configuration;
         }
 
+#if DEBUG
         [McpServerTool(Name = "test_engine")]
+#endif
         [Description(
             "Build and run the nesting engine against a nest file. Returns fill results and a debug log file path for grepping. Use this to test engine changes without restarting the MCP server."
         )]
