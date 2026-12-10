@@ -188,12 +188,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public string HeadHeightUnlockCode { get; set; } = "";
 
         /// <summary>
-        /// Block that raises the head before a rapid Plan Cutting marked to pass over parts already
-        /// cut (<see cref="OpenNest.CNC.HeadRaise"/>).
+        /// Block that raises the head before a rapid Plan Cutting marked to raise it: over parts
+        /// already cut, or a long rapid (<see cref="OpenNest.CNC.HeadRaise"/>).
         /// </summary>
         [DisplayName("Head raise")]
         [Description(
-            "Written before a rapid that must pass over parts already cut with the head raised. Blank = not set: a nest with such rapids is refused."
+            "Written before each rapid Plan Cutting marks to raise the head: over parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. Blank = not set: a nest with such rapids is refused."
         )]
         [PostSetting(MacrosSection, 9)]
         public string HeadRaiseCode { get; set; } = "";

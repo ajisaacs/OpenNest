@@ -3,8 +3,10 @@ using System.Linq;
 using System.Threading;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Diagnostics;
 using OpenNest.Geometry;
+using OpenNest.Math;
 
 namespace OpenNest.Engine.CuttingPlanning;
 
@@ -84,6 +86,72 @@ internal static class RaisedRapids
             position = execution.DeparturePoint;
         }
         return marked;
+    }
+
+    /// <summary>
+    /// <paramref name="order"/> with every planner-chosen rapid longer than
+    /// <see cref="CuttingParameters.LongRapidRaiseDistance"/> marked for the safety raise
+    /// (<see cref="HeadRaise.SafetyMarker"/>), walked as replay walks it; a rapid already raised
+    /// over cut parts keeps its raise as the safety raise. Like the other raises, rapids into or
+    /// inside a fixed emission and inside sub-programs are never marked: the rapid arriving at a hole
+    /// sub-program is marked by marking its call. Off (the order as given) when the distance is zero.
+    /// </summary>
+    internal static IReadOnlyList<FixedProgramPlacement> MarkLongRapids(CuttingPlanSnapshot snapshot,
+        IReadOnlyList<FixedProgramPlacement> order, CancellationToken token)
+    {
+        var limit = snapshot.OwnedParameters?.LongRapidRaiseDistance ?? 0;
+        if (!(limit > 0))
+            return order;
+        var position = snapshot.StartPoint;
+        var marked = new List<FixedProgramPlacement>(order.Count);
+        foreach (var proposal in order)
+        {
+            token.ThrowIfCancellationRequested();
+            var program = proposal.CopyProgram();
+            var execution = ExecutionMotionReader.Read(program, proposal.Location, position, token);
+            var placement = proposal;
+            if (proposal.Prepared != null && !proposal.IsCutOff
+                && LongRapids(proposal, execution, position, limit) is { Count: > 0 } rapids)
+            {
+                var raised = HeadRaise.MarkSafety(program, rapids);
+                execution = ExecutionMotionReader.Read(raised, proposal.Location, position, token);
+                placement = proposal.Propose(raised, execution, proposal.ContourChoices, token);
+            }
+            marked.Add(placement);
+            position = execution.DeparturePoint;
+        }
+        return marked;
+    }
+
+    /// <summary>
+    /// The rapids in <paramref name="order"/>'s regenerated programs marked for the safety raise;
+    /// marks a kept or locked program carries from an earlier plan are not this plan's.
+    /// </summary>
+    internal static int CountLongRapids(IEnumerable<FixedProgramPlacement> order) =>
+        order.Where(p => p.Prepared != null && !p.IsCutOff)
+            .Sum(p => p.CopyProgram().Codes.Count(HeadRaise.IsSafetyMarker));
+
+    // The own-code indices of the planner's rapids longer than the limit: the rapid itself, or the
+    // call of the sub-program the rapid arrives at.
+    private static HashSet<int> LongRapids(FixedProgramPlacement proposal, OwnedExecution execution,
+        Vector arrival, double limit)
+    {
+        var isFixed = proposal.FixedMotions(execution);
+        var codes = new HashSet<int>();
+        for (var index = 0; index < execution.Motions.Count; index++)
+        {
+            var motion = execution.Motions[index];
+            if (!motion.Rapid || isFixed?.Invoke(index) == true
+                || (index == 0 ? arrival : motion.Start) is not { } start
+                || start.DistanceTo(motion.End) <= limit + Tolerance.Epsilon)
+                continue;
+            if (motion.Code is int code)
+                codes.Add(code);
+            else if (motion.CallCode is int call
+                && (index == 0 || execution.Motions[index - 1].CallCode != call))
+                codes.Add(call);
+        }
+        return codes;
     }
 
     /// <summary>

@@ -427,33 +427,49 @@ public class CincinnatiFeatureWriterTests
     }
 
     [Fact]
-    public void SafetyHeadraise_EmitsM47WithDistance()
+    public void SafetyHeadraise_EmitsM47WithDistanceBeforeASafetyMarkedRapid()
     {
         var config = DefaultConfig();
         config.SafetyHeadraiseDistance = 2000;
-        config.SafetyHeadraiseRapidDistance = 6;
         var ctx = SimpleContext();
-        ctx.RapidDistance = 6.5;
+        ctx.RapidDistance = 1;
+        ctx.NextRapidRaised = true;
+        ctx.NextRapidSafety = true;
         ctx.IsLastFeatureOnSheet = false;
         var output = WriteFeature(config, ctx);
 
         Assert.Contains("M47 P2000 (Safety Headraise)", output);
     }
 
-    [Theory]
-    [InlineData(6.0)]
-    [InlineData(null)]
-    public void SafetyHeadraise_SkipsRapidsNotLongerThanThreshold(double? rapidDistance)
+    [Fact]
+    public void SafetyHeadraise_FollowsThePlanNotTheRapidLength()
     {
+        // The post measures nothing: an unmarked long rapid gets the M47 mode's raise.
         var config = DefaultConfig();
         config.SafetyHeadraiseDistance = 2000;
-        config.SafetyHeadraiseRapidDistance = 6;
         var ctx = SimpleContext();
-        ctx.RapidDistance = rapidDistance;
+        ctx.RapidDistance = 500;
         ctx.IsLastFeatureOnSheet = false;
         var output = WriteFeature(config, ctx);
 
         Assert.DoesNotContain("Safety Headraise", output);
+        Assert.Contains("M47", output);
+    }
+
+    [Fact]
+    public void SafetyHeadraise_WithoutADistance_IsAPlainM47()
+    {
+        var config = DefaultConfig();
+        config.SafetyHeadraiseDistance = null;
+        config.InteriorM47 = M47Mode.BlockDelete;
+        var ctx = SimpleContext();
+        ctx.NextRapidRaised = true;
+        ctx.NextRapidSafety = true;
+        ctx.IsLastFeatureOnSheet = false;
+        var output = WriteFeature(config, ctx);
+
+        Assert.DoesNotContain("Safety Headraise", output);
+        Assert.DoesNotContain("/M47", output);
         Assert.Contains("M47", output);
     }
 

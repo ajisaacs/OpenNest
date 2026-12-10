@@ -113,7 +113,8 @@ public class CommonLinePostTests
         Assert.Equal(CuttingCommitStatus.Applied, CuttingPlanService.Apply([result]).Status);
         using var stream = new MemoryStream();
 
-        new CIFiberPostProcessor(new CIFiberPostConfig()).Post(nest, stream);
+        // The plan marks its long rapids, which the post raises before.
+        new CIFiberPostProcessor(new CIFiberPostConfig { HeadRaiseCode = "M47" }).Post(nest, stream);
 
         var lines = Body(Encoding.UTF8.GetString(stream.ToArray())).Split("\n");
         Assert.Equal(2, lines.Count(line => line == "G41"));

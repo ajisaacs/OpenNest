@@ -68,6 +68,14 @@ public class ThicknessCuttingConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double HeatStartLimit { get; set; }
 
+    /// <summary>
+    /// Rapids longer than this, in the machine's units, get the safety head raise
+    /// (CuttingParameters.LongRapidRaiseDistance); 0 turns it off. Null, as saved before the
+    /// setting existed, means 12 in.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? LongRapidRaiseDistance { get; set; }
+
     public double PierceClearance { get; set; } = 0.0625;
 
     /// <summary>The pierce zone's diameter; 0 turns it off.</summary>

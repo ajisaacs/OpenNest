@@ -97,6 +97,7 @@ public static class CuttingParametersSerializer
             LabelMode = parameters.LabelMode,
             BendLabelHeight = parameters.BendLabelHeight,
             HeatStartLimit = parameters.HeatStartLimit,
+            LongRapidRaiseDistance = parameters.LongRapidRaiseDistance,
         };
     }
 
@@ -135,6 +136,9 @@ public static class CuttingParametersSerializer
             LabelMode = dto.ResolvedLabelMode,
             BendLabelHeight = double.IsFinite(dto.BendLabelHeight) && dto.BendLabelHeight > 0 ? dto.BendLabelHeight : 0,
             HeatStartLimit = double.IsFinite(dto.HeatStartLimit) && dto.HeatStartLimit > 0 ? dto.HeatStartLimit : 0,
+            LongRapidRaiseDistance = dto.LongRapidRaiseDistance is { } distance
+                ? double.IsFinite(distance) && distance > 0 ? distance : 0
+                : CuttingParameters.DefaultLongRapidRaiseDistance,
         };
     }
 

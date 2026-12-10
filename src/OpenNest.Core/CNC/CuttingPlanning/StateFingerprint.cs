@@ -113,6 +113,12 @@ internal static class StateFingerprint
                 text.Append("heatStartLimit;");
                 Number(p.HeatStartLimit);
             }
+            // Only when set: plans made with it off, as all were before it existed, still match.
+            if (p.LongRapidRaiseDistance != 0)
+            {
+                text.Append("longRapidRaise;");
+                Number(p.LongRapidRaiseDistance);
+            }
             text.Append('}');
         }
 

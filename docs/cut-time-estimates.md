@@ -92,7 +92,7 @@ It sums the same simulation steps by kind, so its total equals `Timing.Calculate
 - **Cut, outside** and **Cut, holes**: cutting moves by the perimeter rule above, leads excluded.
 - **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their contour's feed.
 - **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel**.
-- **Travel, head raised**: rapids marked with `HeadRaise.Marker` (or the arrival of a marked
+- **Travel, head raised**: rapids marked with `HeadRaise.Marker` or `HeadRaise.SafetyMarker` (or the arrival of a marked
   sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. The timeline has no
   Z axis, so this is their XY travel only; the raise and lower themselves add no time.
 - **Clamp removal**, once per sheet.

@@ -77,7 +77,8 @@ public sealed class CincinnatiPartSubprogramWriter
             if (FeatureUtils.HoleCall(codes) is { } holeCall)
             {
                 CincinnatiHoleCallWriter.Write(
-                    w, holeCall, Vector.Zero, i, isLastFeature, _config, _fmt, _holeSubprograms
+                    w, holeCall, Vector.Zero, i, isLastFeature, _config, _fmt, _holeSubprograms,
+                    nextSafety: !isLastFeature && FeatureUtils.IsSafetyRaised(ordered[i + 1].codes)
                 );
                 continue;
             }
@@ -102,6 +103,7 @@ public sealed class CincinnatiPartSubprogramWriter
                     ? null
                     : FeatureUtils.EndPoint(codes).DistanceTo(FeatureUtils.StartPoint(ordered[i + 1].codes)),
                 NextRapidRaised = !isLastFeature && FeatureUtils.IsRaised(ordered[i + 1].codes),
+                NextRapidSafety = !isLastFeature && FeatureUtils.IsSafetyRaised(ordered[i + 1].codes),
             };
 
             _featureWriter.Write(w, ctx);
@@ -267,6 +269,8 @@ public sealed class CincinnatiPartSubprogramWriter
                 );
             else if (code is RapidMove rm)
                 sb.Append(CultureInfo.InvariantCulture, $"R{rm.EndPoint.X:F6},{rm.EndPoint.Y:F6}");
+            else if (HeadRaise.IsSafetyMarker(code))
+                sb.Append('P');
             else if (HeadRaise.IsMarker(code))
                 sb.Append('H');
             else if (code is SubProgramCall { Program: not null } call)

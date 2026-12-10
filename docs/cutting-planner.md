@@ -1012,6 +1012,32 @@ plain tour's and the plain serpentine's.
 Once the estimate is calibrated against FLIR readings, the rule could insert a dwell before a
 start when no order keeps it under the limit; that is future work.
 
+### Long-rapid safety raise
+
+Long rapids cross more of a warped sheet than height sensing can follow at rapid speed, so the
+head goes higher for them. Plan Cutting decides which rapids those are: after the order and every
+other raise are settled, each planner-chosen rapid longer than
+`CuttingParameters.LongRapidRaiseDistance` (nest units, saved per material and thickness, see
+[machine cutting defaults](machine-cutting-defaults.md)) is marked with a `SAFETY HEAD RAISE`
+comment (`HeadRaise.SafetyMarker`, `RaisedRapids.MarkLongRapids`). The length is the straight
+rapid from where the tool is to where it goes, the arrival into a part included. A rapid already
+raised over cut parts (a slug exit, a heat jump or the fallback below) keeps its raise, now marked
+as the safety one. Like those raises, only rapids in regenerated programs are marked: a rapid into
+or inside a locked program or a cut-off, or inside a hole sub-program, is not, and the rapid
+arriving at a hole sub-program is marked on its call.
+
+The default is 12, read as 12 in: machine defaults give 12 in converted to the nest's units when
+the thickness sets none, and parameters saved before the setting existed load with 12. 0 turns it
+off and leaves plans byte-identical to plans made without it. Like the other settings, it is not
+in the applied plan's stamp, so plans applied before it existed (or before it changed) keep their
+status and carry no safety marks until they are planned again; posts then write no safety raise
+for them. The capture fingerprint reads it only when it is set. Marking happens before
+replay, so the proposal replayed is the one applied. Every marker kind is a raise to the checker,
+the simulator and the estimate (`Travel, head raised`); the result counts these in
+`CuttingPlanResult.LongRapidRaises`, and the summary says how many rapids take the safety raise.
+Posts follow the marks and measure nothing: the Cincinnati CL post writes its safety raise before
+a safety-marked rapid, and the CI Fiber post its **Head raise** block before every marked one.
+
 ### Safest-route fallback when the search runs out
 
 Planning ranks routes safest first, then fastest. The strict search only accepts a route that
@@ -1041,8 +1067,8 @@ before the rapid in the part's program, which saves with the nest. A sub-program
 so it is never marked: when the rapid arrives at a hole sub-program (a round hole is cut as one),
 the comment goes directly before the part's own call, and the call's arrival rapid is the raised
 one (`ExecutionMotion.CallCode` names the call a sub-program's motions run in). Apart from the
-slug exits below and the heat jumps of an opt-in heat start limit ([Heat start limit](#heat-start-limit)), this is
-the only place a raise is added, so a plate the strict search can plan never gets one: it is the
+slug exits below, the heat jumps of an opt-in heat start limit ([Heat start limit](#heat-start-limit))
+and the [long-rapid safety raise](#long-rapid-safety-raise), this is the only place a raise is added, so a plate the strict search can plan never gets one: it is the
 last resort for a route no search kept head-down, not a shortcut.
 
 A cutout's lead-out ends in its slug, which is cut free and may drop or tip, so the rapid after
@@ -1078,8 +1104,8 @@ the shorter rapid travel; a route that passes every check without a raise is tak
 A route that passes every check on replay is an ordinary `Ready` proposal. One with raises
 names them in its summary ("N rapids raise the head") and lists each as an advisory note naming
 the cut part it passes over (`CuttingPlanResult.HeadRaises`). Posts raise the head before every
-marked rapid: the Cincinnati CL post writes `M47` (or its safety raise for a long rapid) whatever
-the M47 mode, and the CI Fiber post writes its **Head raise** block, refusing a marked nest while
+marked rapid: the Cincinnati CL post writes `M47` (or its safety raise for a rapid marked as long)
+whatever the M47 mode, and the CI Fiber post writes its **Head raise** block, refusing a marked nest while
 that block is blank, as it does for the head-height lock. Otherwise
 the result is `BestEffort` with `IsSafestRouteFallback`, listing every violation; the summary
 calls it the safest route found, gives the number of checks it breaks and its rapid travel,

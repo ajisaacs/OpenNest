@@ -17,9 +17,9 @@ internal static class CincinnatiHoleCallWriter
     /// Unmapped calls fall back to the call's own id.
     /// </param>
     /// <param name="partName">Part-name comment to emit when the call opens a part, else null.</param>
-    /// <param name="rapidDistance">
-    /// Travel from the call to the next pierce, which selects the safety head raise;
-    /// null when unknown.
+    /// <param name="nextSafety">
+    /// True when Plan Cutting marked the rapid to the next pierce for the safety raise
+    /// (<see cref="HeadRaise.SafetyMarker"/>).
     /// </param>
     internal static void Write(
         TextWriter w,
@@ -31,7 +31,7 @@ internal static class CincinnatiHoleCallWriter
         CoordinateFormatter fmt,
         IReadOnlyDictionary<Program, int> holeSubprograms,
         string partName = null,
-        double? rapidDistance = null
+        bool nextSafety = false
     )
     {
         var postSubNum =
@@ -66,7 +66,7 @@ internal static class CincinnatiHoleCallWriter
         if (isLastFeature)
             return;
 
-        if (CincinnatiHeadRaise.IsSafetyRapid(config, rapidDistance))
+        if (nextSafety)
             w.WriteLine(CincinnatiHeadRaise.SafetyLine(config));
         else
             w.WriteLine("M47");

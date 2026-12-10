@@ -86,7 +86,7 @@ namespace OpenNest.Posts.Cincinnati
     [PostSettingsSection(
         HeadRaiseSection,
         5,
-        Description = "How the head is raised (M47) before each rapid, and the safety raise for long rapids over warped plate."
+        Description = "How the head is raised (M47) before each rapid, and the safety raise for the long rapids Plan Cutting marks."
     )]
     [PostSettingsSection(
         FeedratesSection,
@@ -218,30 +218,23 @@ namespace OpenNest.Posts.Cincinnati
 
         [DisplayName("Safety head raise distance")]
         [Description(
-            "Safety head raise distance in machine units, posted as M47 P<distance> before rapids longer than the safety head raise rapid distance. Clear the box to disable."
+            "Safety head raise distance in machine units, posted as M47 P<distance> before each rapid Plan Cutting marks as long (\"Safety raise rapids over\" in Cutting Parameters). Clear the box and those rapids get a plain M47."
         )]
         [PostSetting(HeadRaiseSection, 3, Minimum = 0, Maximum = 100000)]
         public int? SafetyHeadraiseDistance { get; set; } = 2000;
-
-        [DisplayName("Safety head raise rapid distance")]
-        [Description(
-            "Rapids to the next pierce longer than this get the safety head raise instead of the M47 mode's raise, so the head clears warped plate. Program units. Clear the box to disable."
-        )]
-        [PostSetting(HeadRaiseSection, 4, Minimum = 0, Maximum = 10000, DecimalPlaces = 3)]
-        public double? SafetyHeadraiseRapidDistance { get; set; } = 12.0;
 
         [DisplayName("Head height lock")]
         [Description(
             "Written before a cut-off overcuts past the far sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
-        [PostSetting(HeadRaiseSection, 5)]
+        [PostSetting(HeadRaiseSection, 4)]
         public string HeadHeightLockCode { get; set; } = "";
 
         [DisplayName("Head height unlock")]
         [Description(
             "Written after a cut-off's overcut, back at the nominal sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
         )]
-        [PostSetting(HeadRaiseSection, 6)]
+        [PostSetting(HeadRaiseSection, 5)]
         public string HeadHeightUnlockCode { get; set; } = "";
 
         /// <summary>Whether both head-height lock blocks are set.</summary>

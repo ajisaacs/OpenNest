@@ -74,6 +74,12 @@ public static class FeatureUtils
     public static bool IsRaised(List<ICode> feature) => feature.Count > 0 && HeadRaise.IsMarker(feature[0]);
 
     /// <summary>
+    /// Whether the rapid that starts <paramref name="feature"/> is marked for the safety raise
+    /// (<see cref="HeadRaise.SafetyMarker"/>, a long rapid).
+    /// </summary>
+    public static bool IsSafetyRaised(List<ICode> feature) => feature.Count > 0 && HeadRaise.IsSafetyMarker(feature[0]);
+
+    /// <summary>
     /// The hole call <paramref name="feature"/> is, raised or not (<see cref="SplitByRapids"/>);
     /// null for any other feature.
     /// </summary>

@@ -71,6 +71,7 @@ public static class MachineCuttingDefaults
         parameters.Kerf = settings.Kerf * scale;
         if (settings.Cutting is { } cutting)
             ApplyCutting(parameters, cutting, scale);
+        parameters.LongRapidRaiseDistance = LongRapidRaiseDistance(settings.Cutting, scale, Scale(Units.Inches, nest.Units));
         parameters.MachineName = machine.Name;
         parameters.MaterialName = nest.Material.Name;
         parameters.Grade = nest.Material.Grade;
@@ -117,12 +118,19 @@ public static class MachineCuttingDefaults
     /// machine's units, for editing them; <see cref="ThicknessCuttingConfig"/>'s defaults when it
     /// sets none.
     /// </summary>
-    public static CuttingParameters CuttingOf(ThicknessCuttingConfig? cutting)
+    public static CuttingParameters CuttingOf(ThicknessCuttingConfig? cutting, UnitSystem units = UnitSystem.Inches)
     {
         var parameters = new CuttingParameters();
         ApplyCutting(parameters, cutting ?? new ThicknessCuttingConfig(), 1);
+        parameters.LongRapidRaiseDistance = LongRapidRaiseDistance(cutting, 1, Scale(Units.Inches, units));
         return parameters;
     }
+
+    // The thickness's long-rapid raise distance scaled to the target units; 12 in when it sets none.
+    private static double LongRapidRaiseDistance(ThicknessCuttingConfig? cutting, double scale, double inchScale) =>
+        cutting?.LongRapidRaiseDistance is { } distance
+            ? double.IsFinite(distance) && distance > 0 ? distance * scale : 0
+            : CuttingParameters.DefaultLongRapidRaiseDistance * inchScale;
 
     /// <summary>The thickness settings form of <paramref name="parameters"/>' rounding, tabs and pierce, unscaled.</summary>
     public static ThicknessCuttingConfig ToCuttingConfig(CuttingParameters parameters, ThicknessCuttingConfig? previous = null) =>
@@ -142,6 +150,7 @@ public static class MachineCuttingDefaults
             LabelMode = parameters.LabelMode,
             BendLabelHeight = parameters.BendLabelHeight * scale,
             HeatStartLimit = parameters.HeatStartLimit,
+            LongRapidRaiseDistance = parameters.LongRapidRaiseDistance * scale,
             PierceClearance = parameters.PierceClearance * scale,
             PierceDiameter = parameters.PierceDiameter * scale,
             Unknown = previous?.Unknown,

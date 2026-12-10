@@ -49,6 +49,8 @@ public class CuttingParametersDto
     // Written only when set, so files and settings saved without it are unchanged.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double HeatStartLimit { get; set; }
+    // Null in files saved before the setting existed: those load with the default, 12.
+    public double? LongRapidRaiseDistance { get; set; }
     // Read only: the old on/off part label option, which meant the number with its bend groups.
     // Never written; files saved with it load as PartNumberAndBendGroups.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]

@@ -981,7 +981,8 @@ namespace OpenNest.Forms
                 Enabled = useBox.Checked,
                 LengthUnits = _currentMachine?.Units == UnitSystem.Millimeters ? Units.Millimeters : Units.Inches,
             };
-            panel.LoadFromParameters(MachineCuttingDefaults.CuttingOf(thickness.Cutting));
+            panel.LoadFromParameters(MachineCuttingDefaults.CuttingOf(thickness.Cutting,
+                _currentMachine?.Units ?? UnitSystem.Inches));
             panel.ParametersChanged += (s, e) =>
             {
                 if (!useBox.Checked)
@@ -1176,8 +1177,15 @@ namespace OpenNest.Forms
             MarkDirty();
         }
 
-        internal static ThicknessCuttingConfig CopyCutting(ThicknessCuttingConfig cutting) =>
-            cutting == null ? null : MachineCuttingDefaults.ToCuttingConfig(MachineCuttingDefaults.CuttingOf(cutting), cutting);
+        internal static ThicknessCuttingConfig CopyCutting(ThicknessCuttingConfig cutting)
+        {
+            if (cutting == null)
+                return null;
+            var copy = MachineCuttingDefaults.ToCuttingConfig(MachineCuttingDefaults.CuttingOf(cutting), cutting);
+            // Unset stays unset: it means 12 in, whatever the machine's units.
+            copy.LongRapidRaiseDistance = cutting.LongRapidRaiseDistance;
+            return copy;
+        }
 
         // The machine holds no arc sweep (leads are half circles) and takes a clean hole's kerf
         // from the thickness; Line + Line is never applied from it, so it is not offered.

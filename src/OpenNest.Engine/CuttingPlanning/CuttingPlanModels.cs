@@ -540,6 +540,13 @@ public sealed class CuttingPlanResult
     /// </summary>
     public int HeatRaises { get; init; }
 
+    /// <summary>
+    /// Rapids longer than <see cref="CuttingParameters.LongRapidRaiseDistance"/>, marked for the
+    /// safety raise over warped plate (<see cref="HeadRaise.SafetyMarker"/>); designed, not a fallback.
+    /// A rapid also raised over cut parts counts here and in <see cref="HeadRaises"/> or <see cref="HeatRaises"/>.
+    /// </summary>
+    public int LongRapidRaises { get; init; }
+
     /// <summary>The captured input this result was planned from; binds Apply to its freshness record.</summary>
     internal CuttingPlanSnapshot Snapshot { get; set; }
 }

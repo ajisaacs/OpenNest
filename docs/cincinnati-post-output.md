@@ -165,12 +165,14 @@ Every raise is written at the end of the feature it follows, before the rapid
 that leaves it, and there is exactly one raise per rapid. The block is chosen
 in this order (`CincinnatiHeadRaise`):
 
-1. `M47 P<SafetyHeadraiseDistance> (Safety Headraise)` when the rapid travel to
-   the next pierce exceeds `SafetyHeadraiseRapidDistance` (program units, default
-   12) and both settings are set. Long rapids cross more of a warped sheet, and
-   height sensing cannot follow it at rapid speed, so the head goes higher; which
-   part or drawing comes next does not matter. Unknown travel (a hole call's rapid
-   inside a part sub-program) never takes it.
+1. `M47 P<SafetyHeadraiseDistance> (Safety Headraise)` when Plan Cutting marked
+   the rapid as long (a `SAFETY HEAD RAISE` comment before it, or before the hole
+   call it arrives at; see
+   [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise)), or
+   plain `M47` when `SafetyHeadraiseDistance` is cleared. The post measures no
+   rapid for it: which rapids are long is the plan's decision, set by **Safety
+   raise on rapids over** in Cutting Parameters (12 in by default), so a plate
+   posted without a plan gets no safety raises.
 2. Otherwise `M47` when Plan Cutting marked the rapid to pass over parts already
    cut (a `HEAD RAISE` comment before it, or before the hole call it arrives at; see
    [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out)),
@@ -191,8 +193,8 @@ features has no exterior. The raise after a part sub-program call follows
 `ExteriorM47`. These rules are this project's interpretation of the settings,
 not vendor-documented behavior.
 
-Hole calls (see below) write `M47`, or the safety raise, after `G52 X0 Y0`
-regardless of the M47 mode.
+Hole calls (see below) write `M47`, or the safety raise when the next rapid is
+marked as long, after `G52 X0 Y0` regardless of the M47 mode.
 
 **Use smart rapids** (`G121`) is off by default. With it on, the control replaces
 each single `G0` between cuts with a blended high-feed move whose path is curved

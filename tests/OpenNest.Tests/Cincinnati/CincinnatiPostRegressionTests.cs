@@ -81,13 +81,15 @@ public class CincinnatiPostRegressionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SafetyHeadraise_IsTheOneRaiseBeforeEachLongRapid(bool partSubprograms)
+    public void SafetyHeadraise_IsTheOneRaiseBeforeEachMarkedRapid(bool partSubprograms)
     {
-        // The second A is a long rapid from the first despite sharing its drawing.
+        // Plan Cutting marked the rapids into the second A and into B as long; the second A
+        // shares the first's drawing.
         var nest = SquaresNest(("A", new Vector(5, 5)), ("A", new Vector(20, 5)), ("B", new Vector(40, 30)));
         var parts = nest.Plates[0].Parts;
+        foreach (var part in parts.Skip(1))
+            Assert.True(part.RestoreLeadInProgram(HeadRaise.MarkSafety(part.Program, [0]), true));
         var config = Config(partSubprograms);
-        config.SafetyHeadraiseRapidDistance = 6;
 
         var run = Run(Post(nest, config));
 

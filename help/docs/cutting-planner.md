@@ -70,7 +70,7 @@ fields says what you're editing, for example **Saved for CL-980 · Mild Steel A3
 in**. When the machine has no entry for the nest's material and thickness, or the nest
 has no machine, material or thickness, it says **This PC's settings:** and why, and the
 settings you used last on this PC are used instead. The leads are on the left; **Tabs**,
-**Cutouts**, **Marks**, **Pierce** and **Heat** are beside them.
+**Cutouts**, **Marks**, **Pierce**, **Heat** and **Head raise** are beside them.
 
 ![Cutting Parameters dialog](images/cutting-settings.png)
 
@@ -112,7 +112,11 @@ settings you used last on this PC are used instead. The leads are on the left; *
    default) turns it off. The temperatures are the same estimates the
    [heat map](sequencing.md#simulate-heat) shows, in °F when **Tools > Options** is set
    to °F.
-9. Click **OK**. The plan starts again with the new settings.
+9. **Head raise.** **Safety raise rapids over** raises the head higher for every
+   rapid longer than this, so it clears plate that has warped. The plan marks those
+   rapids and the post writes the machine's safety head raise before each one. 12 in is
+   the default; 0 turns it off.
+10. Click **OK**. The plan starts again with the new settings.
 
 Curved leads (**Arc**, **Line + Arc** and **Clean Hole** lead-ins, and the **Arc**
 lead-out) meet the contour smoothly, curving the same way the cut goes, so the head

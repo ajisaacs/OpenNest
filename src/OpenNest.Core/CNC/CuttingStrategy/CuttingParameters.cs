@@ -133,5 +133,16 @@ namespace OpenNest.CNC.CuttingStrategy
         /// Zero, the default, orders by travel alone.
         /// </summary>
         public double HeatStartLimit { get; set; }
+
+        /// <summary>
+        /// Rapids Plan Cutting chooses that are longer than this, in the nest's units, raise the head
+        /// for the machine's safety raise over warped plate (<see cref="HeadRaise.SafetyMarker"/>);
+        /// posts follow the marks and measure nothing themselves. Zero turns it off. The default, 12,
+        /// is 12 in on an inch nest; machine defaults give 12 in in any units.
+        /// </summary>
+        public double LongRapidRaiseDistance { get; set; } = DefaultLongRapidRaiseDistance;
+
+        /// <summary>The <see cref="LongRapidRaiseDistance"/> new parameters start with.</summary>
+        public const double DefaultLongRapidRaiseDistance = 12;
     }
 }

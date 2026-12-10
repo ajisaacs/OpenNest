@@ -79,8 +79,10 @@ public class HolePlacementRegressionTests
         var nest = new Nest("N");
         var plate = new Plate(48, 96);
         AddPart(plate, "First", 0.5, new Vector(0, 0));
-        AddPart(plate, "Second", 0.5, new Vector(20, 0));
+        var secondPart = AddPart(plate, "Second", 0.5, new Vector(20, 0));
         nest.Plates.Add(plate);
+        // Plan Cutting marked the long rapid to the second part's hole call.
+        Assert.True(secondPart.RestoreLeadInProgram(HeadRaise.MarkSafety(secondPart.Program, [0]), true));
 
         var lines = CincinnatiReplay.Post(nest, partSubprograms: false).Split('\n').Select(l => l.Trim()).ToList();
 

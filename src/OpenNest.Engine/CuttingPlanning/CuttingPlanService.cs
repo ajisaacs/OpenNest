@@ -540,6 +540,7 @@ public static class CuttingPlanService
                 try
                 {
                     order = RaisedRapids.MarkHeatJumps(snapshot, order, token);
+                    order = RaisedRapids.MarkLongRapids(snapshot, order, token);
                 }
                 catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
                 {
@@ -634,6 +635,7 @@ public static class CuttingPlanService
         try
         {
             order = RaisedRapids.Mark(snapshot, order, token);
+            order = RaisedRapids.MarkLongRapids(snapshot, order, token);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
@@ -760,6 +762,7 @@ public static class CuttingPlanService
             {
                 SafestRoute = RouteSeverity.Of(findings.Distinct().Select(f => f.Kind)),
                 HeadRaises = raisedRapids,
+                LongRapidRaises = RaisedRapids.CountLongRapids(order),
             };
         if (findings.Count != 0)
             return new(findings.Any(f => f.Kind == PostVerificationKind.Incomplete)
@@ -770,10 +773,10 @@ public static class CuttingPlanService
         if (warnings.Count != 0)
             return new(CuttingPlanStatus.BestEffort, order, warnings.Concat(notes).Distinct(), expansions,
                 distance, independentlyReplayed: true)
-            { HeadRaises = raisedRapids, HeatRaises = heatRaises };
+            { HeadRaises = raisedRapids, HeatRaises = heatRaises, LongRapidRaises = RaisedRapids.CountLongRapids(order) };
         return new(CuttingPlanStatus.Ready, order, notes, expansions: expansions,
             rapidDistance: distance, independentlyReplayed: true)
-        { HeadRaises = raisedRapids, HeatRaises = heatRaises };
+        { HeadRaises = raisedRapids, HeatRaises = heatRaises, LongRapidRaises = RaisedRapids.CountLongRapids(order) };
     }
 
     private static CuttingPlanFinding DependencyFinding(CuttingPlanSnapshot snapshot,

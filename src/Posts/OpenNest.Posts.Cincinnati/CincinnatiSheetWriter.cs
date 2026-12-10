@@ -131,6 +131,9 @@ public sealed class CincinnatiSheetWriter
 
         /// <summary>Whether the rapid into this item raises the head (<see cref="HeadRaise"/>).</summary>
         public bool Raised { get; init; }
+
+        /// <summary>Whether that raise is the safety raise (<see cref="HeadRaise.SafetyMarker"/>).</summary>
+        public bool Safety { get; init; }
     }
 
     private static List<SheetItem> BuildItems(
@@ -164,6 +167,7 @@ public sealed class CincinnatiSheetWriter
                         End = corner + FeatureUtils.EndPoint(subFeatures[^1].codes),
                         Exit = corner,
                         Raised = FeatureUtils.IsRaised(subFeatures[0].codes),
+                        Safety = FeatureUtils.IsSafetyRaised(subFeatures[0].codes),
                     }
                 );
                 continue;
@@ -190,6 +194,7 @@ public sealed class CincinnatiSheetWriter
                         End = end,
                         Exit = end,
                         Raised = FeatureUtils.IsRaised(codes),
+                        Safety = FeatureUtils.IsSafetyRaised(codes),
                     }
                 );
             }
@@ -219,7 +224,7 @@ public sealed class CincinnatiSheetWriter
             var isLastFeature = next == null;
 
             // A head raise belongs before the rapid that leaves this item; its travel
-            // decides whether that raise is the safety raise.
+            // decides the Auto M47 mode's raise. The safety raise follows the plan's marks.
             double? rapidDistance =
                 next == null
                     ? null
@@ -237,7 +242,8 @@ public sealed class CincinnatiSheetWriter
                     partName,
                     rapidDistance,
                     isLastFeature,
-                    next?.Raised == true
+                    next?.Raised == true,
+                    next?.Safety == true
                 );
                 continue;
             }
@@ -257,7 +263,7 @@ public sealed class CincinnatiSheetWriter
                     _fmt,
                     _holeSubprograms,
                     isFirstFeatureOfPart ? partName : null,
-                    rapidDistance
+                    next?.Safety == true
                 );
                 continue;
             }
@@ -277,6 +283,7 @@ public sealed class CincinnatiSheetWriter
                 SheetDiagonal = sheetDiagonal,
                 RapidDistance = rapidDistance,
                 NextRapidRaised = next?.Raised == true,
+                NextRapidSafety = next?.Safety == true,
                 PartLocation = part.Location,
                 UserVariableMapping = userVarMapping,
                 DrawingId = part.BaseDrawing.Id,
@@ -306,7 +313,8 @@ public sealed class CincinnatiSheetWriter
         string partName,
         double? rapidDistance,
         bool isLastPart,
-        bool nextRaised
+        bool nextRaised,
+        bool nextSafety
     )
     {
         var x = _fmt.FormatCoord(item.Entry.X);
@@ -333,7 +341,7 @@ public sealed class CincinnatiSheetWriter
 
         // One head raise covers the rapid back and the rapid on. The part is complete,
         // so the raise follows the exterior M47 mode.
-        var raise = CincinnatiHeadRaise.Line(_config, true, rapidDistance, nextRaised);
+        var raise = CincinnatiHeadRaise.Line(_config, true, rapidDistance, nextRaised, nextSafety);
         if (raise != null)
             w.WriteLine(raise);
 

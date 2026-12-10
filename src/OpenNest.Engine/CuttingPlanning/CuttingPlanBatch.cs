@@ -577,7 +577,11 @@ public sealed class CuttingPlanProposal
                         + $"{(result.HeadRaises == 1 ? "raises" : "raise")} the head; each is listed below.")
                 + (result.HeatRaises == 0 ? ""
                     : $" To spread the heat, {Count(result.HeatRaises, "rapid")} {(result.HeatRaises == 1 ? "raises" : "raise")} "
-                        + "the head to jump to a cooler area; each is listed below.");
+                        + "the head to jump to a cooler area; each is listed below.")
+                + (result.LongRapidRaises == 0 ? ""
+                    : $" {Count(result.LongRapidRaises, "rapid")} longer than "
+                        + $"{(result.Snapshot?.OwnedParameters?.LongRapidRaiseDistance ?? 0).ToString("0.###", CultureInfo.CurrentCulture)} {unit} "
+                        + $"{(result.LongRapidRaises == 1 ? "takes" : "take")} the safety head raise.");
             // A ready plan's findings are advisory notes (head raises, support tabs that may not hold a part level).
             foreach (var line in Limit(result.Findings.Select(DescribeFinding)))
                 yield return line;

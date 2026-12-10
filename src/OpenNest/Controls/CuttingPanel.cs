@@ -42,6 +42,7 @@ namespace OpenNest.Controls
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
         private readonly NumericUpDown nudHeatStartLimit;
+        private readonly NumericUpDown nudLongRapidRaise;
 
         // The Options unit when the panel opened; the box shows the limit in it, and the
         // parameters keep degrees Celsius.
@@ -382,6 +383,19 @@ namespace OpenNest.Controls
             column.Controls.Add(heatGrid);
             nudHeatStartLimit.ValueChanged += (s, e) => OnParametersChanged();
 
+            // Head raise: Plan Cutting marks long rapids and posts follow the marks; see docs/cutting-planner.md.
+            AddSection("Head raise");
+
+            var raiseGrid = ControlFactory.SettingsGrid(0);
+            nudLongRapidRaise = CreateNumeric(CuttingParameters.DefaultLongRapidRaiseDistance, 1);
+            AddRow(raiseGrid, "Safety raise rapids over:", nudLongRapidRaise, 0, "0 = off");
+            toolTip.SetToolTip(nudLongRapidRaise,
+                "Plan Cutting marks every rapid it plans that is longer than this to raise the head clear of warped "
+                + "plate, and the post writes its safety head raise before each one. Shorter rapids keep the post's "
+                + "usual raise. 0 turns it off.");
+            column.Controls.Add(raiseGrid);
+            nudLongRapidRaise.ValueChanged += (s, e) => OnParametersChanged();
+
             Controls.Add(layout);
 
             // Sized for the type with the most fields, so picking one never moves the sections below;
@@ -477,6 +491,7 @@ namespace OpenNest.Controls
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
             parameters.BendLabelHeight = BendLabelHeight(parameters.BendLabelHeight);
             parameters.HeatStartLimit = HeatStartLimitCelsius(parameters.HeatStartLimit);
+            parameters.LongRapidRaiseDistance = LongRapidRaiseDistance(parameters.LongRapidRaiseDistance);
             return parameters;
         }
 
@@ -510,6 +525,7 @@ namespace OpenNest.Controls
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
             nudHeatStartLimit.Value = ShownHeatStartLimit(p.HeatStartLimit);
+            nudLongRapidRaise.Value = Clamp(nudLongRapidRaise, p.LongRapidRaiseDistance);
             chkRoundLeadInAngles.Checked = p.RoundLeadInAngles;
             nudLeadInAngleIncrement.Value = Clamp(nudLeadInAngleIncrement, p.LeadInAngleIncrement);
             nudLeadInAngleIncrement.Enabled = p.RoundLeadInAngles;
@@ -526,6 +542,13 @@ namespace OpenNest.Controls
         }
 
         internal NumericUpDown HeatStartLimitBox => nudHeatStartLimit;
+
+        internal NumericUpDown LongRapidRaiseBox => nudLongRapidRaise;
+
+        // The loaded distance while the box still shows it rounded, so opening and saving keeps it exact.
+        private double LongRapidRaiseDistance(double loadedDistance) =>
+            loaded != null && nudLongRapidRaise.Value == Clamp(nudLongRapidRaise, loadedDistance)
+                ? loadedDistance : (double)nudLongRapidRaise.Value;
 
         internal NumericUpDown BendLabelHeightBox => nudBendLabelHeight;
 

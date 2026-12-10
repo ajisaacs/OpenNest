@@ -1012,6 +1012,9 @@ internal sealed class CuttingInspectionPanel : UserControl
             if (planned.Result.HeatRaises != 0)
                 raises += $" {Count(planned.Result.HeatRaises, "rapid")} {(planned.Result.HeatRaises == 1 ? "raises" : "raise")} "
                     + "the head to jump to a cooler area (listed below).";
+            if (planned.Result.LongRapidRaises != 0)
+                raises += $" {Count(planned.Result.LongRapidRaises, "long rapid")} {(planned.Result.LongRapidRaises == 1 ? "takes" : "take")} "
+                    + "the safety head raise.";
             return $"{name}: {Count(planned.PartCount, "part")}, {order}, {rapid} {UnitsHelper.GetShortString(units)} of rapids."
                 + raises;
         }

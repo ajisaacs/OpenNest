@@ -8,16 +8,20 @@ namespace OpenNest.Posts.Cincinnati;
 internal static class CincinnatiHeadRaise
 {
     /// <param name="isExterior">True when the feature just cut is a part exterior.</param>
-    /// <param name="rapidDistance">Travel to the next pierce; null when unknown.</param>
+    /// <param name="rapidDistance">Travel to the next pierce, for the Auto M47 mode; null when unknown.</param>
     /// <param name="raised">
-    /// True when Plan Cutting marked the rapid to raise the head over parts already cut
-    /// (<see cref="HeadRaise"/>): it always gets a raise the operator cannot skip.
+    /// True when Plan Cutting marked the rapid to raise the head (<see cref="HeadRaise"/>): it
+    /// always gets a raise the operator cannot skip.
+    /// </param>
+    /// <param name="safety">
+    /// True when the mark is a <see cref="HeadRaise.SafetyMarker"/> (a long rapid): it gets the
+    /// safety head raise when one is set.
     /// </param>
     /// <returns>The block to write, or null for no head raise.</returns>
     internal static string Line(CincinnatiPostConfig config, bool isExterior, double? rapidDistance,
-        bool raised = false)
+        bool raised = false, bool safety = false)
     {
-        if (IsSafetyRapid(config, rapidDistance))
+        if (safety)
             return SafetyLine(config);
         if (raised)
             return "M47";
@@ -33,17 +37,11 @@ internal static class CincinnatiHeadRaise
     }
 
     /// <summary>
-    /// True when the rapid is long enough to cross warped plate, so it takes the
-    /// safety head raise. Unknown travel never does.
+    /// The raise before a rapid Plan Cutting marked as long (<see cref="HeadRaise.SafetyMarker"/>):
+    /// the safety head raise, or a plain M47 when no safety distance is set.
     /// </summary>
-    internal static bool IsSafetyRapid(CincinnatiPostConfig config, double? rapidDistance) =>
-        config.SafetyHeadraiseDistance.HasValue
-        && config.SafetyHeadraiseRapidDistance is { } threshold
-        && rapidDistance is { } distance
-        && distance > threshold;
-
     internal static string SafetyLine(CincinnatiPostConfig config) =>
-        $"M47 P{config.SafetyHeadraiseDistance.Value} (Safety Headraise)";
+        config.SafetyHeadraiseDistance is { } distance ? $"M47 P{distance} (Safety Headraise)" : "M47";
 
     // Unknown travel, or no threshold configured, always gets the full raise.
     private static bool IsLongRapid(CincinnatiPostConfig config, double? rapidDistance) =>

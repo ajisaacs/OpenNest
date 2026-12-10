@@ -32,13 +32,19 @@ public sealed class FeatureContext
     public double SheetDiagonal { get; set; }
 
     /// <summary>
-    /// Rapid travel from this feature's end to the next pierce, used by the safety
-    /// head raise and <see cref="M47Mode.Auto"/>. Null when unknown.
+    /// Rapid travel from this feature's end to the next pierce, used by
+    /// <see cref="M47Mode.Auto"/>. Null when unknown.
     /// </summary>
     public double? RapidDistance { get; set; }
 
     /// <summary>True when the rapid to the next pierce is marked to raise the head (<see cref="HeadRaise"/>).</summary>
     public bool NextRapidRaised { get; set; }
+
+    /// <summary>
+    /// True when that mark is for the safety raise (<see cref="HeadRaise.SafetyMarker"/>): Plan
+    /// Cutting found the rapid long.
+    /// </summary>
+    public bool NextRapidSafety { get; set; }
 
     /// <summary>
     /// Part location on the plate. Added to all output X/Y coordinates
@@ -363,7 +369,8 @@ public sealed class CincinnatiFeatureWriter
 
     private void WriteM47(TextWriter writer, FeatureContext ctx)
     {
-        var line = CincinnatiHeadRaise.Line(_config, ctx.IsExteriorFeature, ctx.RapidDistance, ctx.NextRapidRaised);
+        var line = CincinnatiHeadRaise.Line(_config, ctx.IsExteriorFeature, ctx.RapidDistance,
+            ctx.NextRapidRaised, ctx.NextRapidSafety);
         if (line != null)
             writer.WriteLine(line);
     }

@@ -216,7 +216,12 @@ public class ThicknessCuttingSettingsTests
     {
         var copy = MachineCuttingDefaults.ToCuttingConfig(MachineCuttingDefaults.CuttingOf(ThinTabs));
 
+        // Unset, the long-rapid raise distance is 12 in, and it is saved as such.
+        Assert.Null(ThinTabs.LongRapidRaiseDistance);
+        Assert.Equal(12, copy.LongRapidRaiseDistance);
+        copy.LongRapidRaiseDistance = null;
         Assert.Equal(JsonSerializer.Serialize(ThinTabs), JsonSerializer.Serialize(copy));
+        Assert.Equal(12 * 25.4, MachineCuttingDefaults.CuttingOf(ThinTabs, UnitSystem.Millimeters).LongRapidRaiseDistance, 9);
         Assert.Equal(0.03, MachineCuttingDefaults.CuttingOf(null).TabConfig.Size);
     }
 
