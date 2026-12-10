@@ -108,9 +108,9 @@ one, so this time is charged at the **Labor rate**, not the machine's hourly rat
 
 | Unload | When |
 | --- | --- |
-| **1 person** | Everything else. |
-| **2 people** | Heavier than **2 people above**, or long and flimsy: its longest side divided by the sheet thickness is above **Long side / thickness** (a 48" part in 0.12" sheet is 400). |
-| **Crane** | Heavier than **Crane above**. |
+| **1 person** | Every other part. |
+| **2 people** | **When heavier than** the weight beside **Unload, 2 people**, or long and flimsy: its longest side divided by the sheet thickness is over the **or long side ÷ thickness over** limit (a 48" part in 0.12" sheet is 400). |
+| **Crane** | **When heavier than** the weight beside **Unload, crane**. |
 
 A part's weight is its area times the nest's thickness and the material's density, as for
 a sheet's weight. When the weight isn't known (no density for the material), only the
@@ -171,11 +171,12 @@ While the server can't be reached the shared rates are read-only and **Save** is
   [Loading and unloading](#handling)). Leave it at **0** if your hourly rates already pay
   the operators: loading and unloading are then not charged separately (handling money is
   $0.00), and the **Warnings** tab says so.
-- **Handling:** **Load per sheet**, then the minutes to unload one part by **1 person**,
-  **2 people** or **crane**. **2 people above** and **Crane above** are part weights in
-  pounds; **Long side / thickness** is the ratio above which a long, thin part takes two
-  people. **0** turns a limit off, and the crane weight must be above the two-people weight
-  when both are set.
+- **Handling (at the labor rate):** **Load per sheet**, then the minutes to unload one part
+  by **1 person**, **2 people** or **crane**. Beside each unload time is the rule that picks
+  it: **when heavier than** a part weight in pounds, and for 2 people also **or long side ÷
+  thickness over** a ratio, so a long, thin part takes two people however light it is. Any
+  other part takes 1 person. **0** turns a limit off, and the crane weight must be above the
+  two-people weight when both are set.
 - **Remnant credit:** when checked, a stocked sheet that leaves a usable drop is credited
   the **Salvage rate** (0 to 1) of the drop's share of the sheet cost. A drop counts when
   both its sides are at least **Smallest side kept** (inches).
