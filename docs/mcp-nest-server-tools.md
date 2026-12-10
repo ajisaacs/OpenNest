@@ -45,6 +45,7 @@ name is refused with the ids to choose from, and an unknown one lists similar na
 | `make_nests` | yes | The release; see below. |
 | `renest_nest` | yes | Re-nest a saved Draft or Quote nest; see below. |
 | `nest_summary` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
+| `open_nest` | no | Opens a saved nest into the session, replacing the loaded nest, for `plan_cutting`, `post_nest` and the export tools. Nothing goes back to the server; `save_nest` writes a file. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | yes | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
 
@@ -122,6 +123,7 @@ make_nests {"sets": [{"set": "1003 A21 Lower element rack", "quantity": 12}],
             "notes": "1003-102R: 12 lower element racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
 nest_summary {"nest": "N26-2CP"}
+open_nest {"nest": "N26-2CP"}
 renest_nest {"nest": "N26-2CP", "sheetSizes": ["72x144"]}
 undo_release {"release": "<id from make_nests>"}
 ```
@@ -130,5 +132,5 @@ undo_release {"release": "<id from make_nests>"}
 
 `tests/OpenNest.Server.Tests/McpNestServerToolsTests.cs` runs the tools against the in-process
 server (sets by name, a two-material release on two sheet sizes with server-named drafts,
-a merge, guarded re-nests, a refused and a partial undo). Never point development or tests
+a merge, guarded re-nests, opening a saved nest into the session, a refused and a partial undo). Never point development or tests
 at the production nest server.

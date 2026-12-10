@@ -10,7 +10,9 @@ using System.Threading.Tasks;
 using ModelContextProtocol.Server;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Engine.BestFit;
 using OpenNest.Geometry;
+using OpenNest.IO;
 using OpenNest.Mcp.Database;
 
 namespace OpenNest.Mcp.Tools
@@ -29,10 +31,12 @@ namespace OpenNest.Mcp.Tools
             + "Omit to nest on the nest defaults' plate size and options, as the desktop does.";
 
         private readonly NestServerContext _server;
+        private readonly NestSession _session;
 
-        public NestServerTools(NestServerContext server)
+        public NestServerTools(NestServerContext server, NestSession session)
         {
             _server = server;
+            _session = session;
         }
 
         [McpServerTool(Name = "search_drawings")]
@@ -815,6 +819,38 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine("Drawings (required / nested):");
                 foreach (var drawing in read.Drawings.Where(d => !d.IsCutOff).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
                     sb.AppendLine($"  {drawing.Name}: {drawing.Quantity.Required} / {drawing.Quantity.Nested}");
+                return sb.ToString();
+            });
+
+        [McpServerTool(Name = "open_nest")]
+        [Description("Open a saved nest from the nest server into the session, replacing the loaded nest, to plan, post or export it as load_nest does a file. The server copy is never changed: save_nest writes a .nest file.")]
+        public Task<string> OpenSavedNest(
+            [Description("Nest id, or its exact name (e.g. N26-2CM)")] string nest,
+            CancellationToken cancellationToken = default) =>
+            RunAsync(async () =>
+            {
+                var (record, error) = await ResolveNestAsync(nest, cancellationToken);
+                if (record == null)
+                    return Error(error);
+                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                if (archive == null)
+                    return Error($"'{record.Name}' has no archive on the server.");
+                Nest opened;
+                using (var stream = new MemoryStream(archive))
+                    opened = new NestReader(stream) { BestFitStore = BestFitCacheStore.Shared }.Read();
+                NestRecordFactory.ApplyMetadata(opened, record);
+                _session.Nest = opened;
+                _session.CuttingProposal = null;
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"Opened {record.Name} | id {record.Id} | revision {record.Revision} | {record.Status}");
+                sb.AppendLine($"Material: {Material(record.Material, record.MaterialGrade, record.Thickness, opened.Units)} | units {opened.Units}");
+                for (var i = 0; i < opened.Plates.Count; i++)
+                {
+                    var plate = opened.Plates[i];
+                    sb.AppendLine($"  Plate {i}: {SheetSizes.Format(plate.Size)}, parts={plate.Parts.Count}, utilization={plate.Utilization():P1}");
+                }
+                sb.AppendLine($"Drawings: {opened.Drawings.Count(d => !d.IsCutOff)}");
                 return sb.ToString();
             });
 

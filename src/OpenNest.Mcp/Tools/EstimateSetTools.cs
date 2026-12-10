@@ -125,7 +125,7 @@ namespace OpenNest.Mcp.Tools
             {
                 if (_server == null || _server.Error != null)
                     return "Error: " + (_server?.Error ?? "Library sets and drawings need Database mode.");
-                libraryTools = new NestServerTools(_server);
+                libraryTools = new NestServerTools(_server, _session);
                 try
                 {
                     var (lines, error) = await libraryTools.LibraryLinesAsync(sets, libraryDrawings, includeArchived,

@@ -1,5 +1,6 @@
 extern alias mcp;
 
+using mcp::OpenNest.Mcp;
 using mcp::OpenNest.Mcp.Database;
 using mcp::OpenNest.Mcp.Tools;
 using OpenNest.Data;
@@ -38,7 +39,7 @@ public sealed class McpNestServerToolsTests
             var newNests = new NewNestSource(Machines, new NewNestUserSettingsFile(userSettings), () => Nests);
             Context = new NestServerContext(Url, Library, Sets, Nests, group => newNests.CreateAsync(group),
                 () => "Rectangles", null, "Synthetic operator");
-            Tools = new NestServerTools(Context);
+            Tools = new NestServerTools(Context, Session);
         }
 
         public ServerFactory Factory { get; }
@@ -49,6 +50,7 @@ public sealed class McpNestServerToolsTests
         public RemoteDrawingSetStore Sets { get; }
         public RemoteNestRepository Nests { get; }
         public NestServerContext Context { get; }
+        public NestSession Session { get; } = new();
         public NestServerTools Tools { get; }
 
         public async Task<DrawingLibraryRecord> StoreAsync(string name, double length, string material)
@@ -220,6 +222,10 @@ public sealed class McpNestServerToolsTests
         Assert.Contains("revision 3 | Draft", summary);
         Assert.Contains("SYN-A: 7 / 7", summary);
         Assert.Contains("SYN-B: 2 / 2", summary);
+        var opened = await server.Tools.OpenSavedNest(steelName);
+        Assert.StartsWith($"Opened {steelName} | id {steelId} | revision 3 | Draft", opened);
+        Assert.Equal(steelName, server.Session.Nest.Name);
+        Assert.All(server.Session.Nest.Plates, p => Assert.Equal("48x48", SheetSizes.Format(p.Size)));
         // The merged draft changed after the merge, so undo is refused until it is skipped.
         var refused = await server.Tools.UndoRelease(mergeRelease.Id.ToString());
         Assert.StartsWith("Error: nothing was undone", refused);
@@ -712,7 +718,7 @@ public sealed class McpNestServerToolsTests
     [Fact]
     public async Task Tools_ReportWhenThereIsNoNestServer()
     {
-        var tools = new NestServerTools(NestServerContextWithoutServer());
+        var tools = new NestServerTools(NestServerContextWithoutServer(), new NestSession());
         Assert.StartsWith("Error: OpenNest is not in Database mode", await tools.SearchSets());
     }
 
