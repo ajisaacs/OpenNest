@@ -406,10 +406,10 @@ namespace OpenNest.Forms
             this.handlingGroup.Controls.Add(this.handlingNote);
             this.handlingGroup.Location = new System.Drawing.Point(12, 550);
             this.handlingGroup.Name = "handlingGroup";
-            this.handlingGroup.Size = new System.Drawing.Size(616, 156);
+            this.handlingGroup.Size = new System.Drawing.Size(616, 188);
             this.handlingGroup.TabIndex = 5;
             this.handlingGroup.TabStop = false;
-            this.handlingGroup.Text = "Handling (sheet loading and part unloading)";
+            this.handlingGroup.Text = "Handling (at the labor rate)";
             //
             // labelLoad
             //
@@ -425,7 +425,7 @@ namespace OpenNest.Forms
             this.loadBox.Location = new System.Drawing.Point(150, 26);
             this.loadBox.Maximum = new decimal(new int[] { 1440, 0, 0, 0 });
             this.loadBox.Name = "loadBox";
-            this.loadBox.Size = new System.Drawing.Size(130, 22);
+            this.loadBox.Size = new System.Drawing.Size(110, 22);
             this.loadBox.Suffix = "min";
             this.loadBox.TabIndex = 1;
             //
@@ -443,7 +443,7 @@ namespace OpenNest.Forms
             this.onePersonBox.Location = new System.Drawing.Point(150, 58);
             this.onePersonBox.Maximum = new decimal(new int[] { 1440, 0, 0, 0 });
             this.onePersonBox.Name = "onePersonBox";
-            this.onePersonBox.Size = new System.Drawing.Size(130, 22);
+            this.onePersonBox.Size = new System.Drawing.Size(110, 22);
             this.onePersonBox.Suffix = "min";
             this.onePersonBox.TabIndex = 3;
             //
@@ -461,90 +461,90 @@ namespace OpenNest.Forms
             this.twoPeopleBox.Location = new System.Drawing.Point(150, 90);
             this.twoPeopleBox.Maximum = new decimal(new int[] { 1440, 0, 0, 0 });
             this.twoPeopleBox.Name = "twoPeopleBox";
-            this.twoPeopleBox.Size = new System.Drawing.Size(130, 22);
+            this.twoPeopleBox.Size = new System.Drawing.Size(110, 22);
             this.twoPeopleBox.Suffix = "min";
             this.twoPeopleBox.TabIndex = 5;
             //
             // labelCrane
             //
             this.labelCrane.AutoSize = true;
-            this.labelCrane.Location = new System.Drawing.Point(10, 125);
+            this.labelCrane.Location = new System.Drawing.Point(10, 157);
             this.labelCrane.Name = "labelCrane";
-            this.labelCrane.TabIndex = 6;
+            this.labelCrane.TabIndex = 11;
             this.labelCrane.Text = "Unload, crane :";
             //
             // craneBox
             //
             this.craneBox.DecimalPlaces = 2;
-            this.craneBox.Location = new System.Drawing.Point(150, 122);
+            this.craneBox.Location = new System.Drawing.Point(150, 154);
             this.craneBox.Maximum = new decimal(new int[] { 1440, 0, 0, 0 });
             this.craneBox.Name = "craneBox";
-            this.craneBox.Size = new System.Drawing.Size(130, 22);
+            this.craneBox.Size = new System.Drawing.Size(110, 22);
             this.craneBox.Suffix = "min";
-            this.craneBox.TabIndex = 7;
+            this.craneBox.TabIndex = 12;
             //
             // labelTwoPeoplePounds
             //
             this.labelTwoPeoplePounds.AutoSize = true;
-            this.labelTwoPeoplePounds.Location = new System.Drawing.Point(318, 29);
+            this.labelTwoPeoplePounds.Location = new System.Drawing.Point(276, 93);
             this.labelTwoPeoplePounds.Name = "labelTwoPeoplePounds";
-            this.labelTwoPeoplePounds.TabIndex = 8;
-            this.labelTwoPeoplePounds.Text = "2 people above :";
+            this.labelTwoPeoplePounds.TabIndex = 6;
+            this.labelTwoPeoplePounds.Text = "when heavier than";
             //
             // twoPeoplePoundsBox
             //
             this.twoPeoplePoundsBox.DecimalPlaces = 1;
-            this.twoPeoplePoundsBox.Location = new System.Drawing.Point(470, 26);
+            this.twoPeoplePoundsBox.Location = new System.Drawing.Point(496, 90);
             this.twoPeoplePoundsBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             this.twoPeoplePoundsBox.Name = "twoPeoplePoundsBox";
-            this.twoPeoplePoundsBox.Size = new System.Drawing.Size(130, 22);
+            this.twoPeoplePoundsBox.Size = new System.Drawing.Size(110, 22);
             this.twoPeoplePoundsBox.Suffix = "lb";
-            this.twoPeoplePoundsBox.TabIndex = 9;
+            this.twoPeoplePoundsBox.TabIndex = 7;
             //
             // labelCranePounds
             //
             this.labelCranePounds.AutoSize = true;
-            this.labelCranePounds.Location = new System.Drawing.Point(318, 61);
+            this.labelCranePounds.Location = new System.Drawing.Point(276, 157);
             this.labelCranePounds.Name = "labelCranePounds";
-            this.labelCranePounds.TabIndex = 10;
-            this.labelCranePounds.Text = "Crane above :";
+            this.labelCranePounds.TabIndex = 13;
+            this.labelCranePounds.Text = "when heavier than";
             //
             // cranePoundsBox
             //
             this.cranePoundsBox.DecimalPlaces = 1;
-            this.cranePoundsBox.Location = new System.Drawing.Point(470, 58);
+            this.cranePoundsBox.Location = new System.Drawing.Point(496, 154);
             this.cranePoundsBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             this.cranePoundsBox.Name = "cranePoundsBox";
-            this.cranePoundsBox.Size = new System.Drawing.Size(130, 22);
+            this.cranePoundsBox.Size = new System.Drawing.Size(110, 22);
             this.cranePoundsBox.Suffix = "lb";
-            this.cranePoundsBox.TabIndex = 11;
+            this.cranePoundsBox.TabIndex = 14;
             //
             // labelFlimsy
             //
             this.labelFlimsy.AutoSize = true;
-            this.labelFlimsy.Location = new System.Drawing.Point(318, 93);
+            this.labelFlimsy.Location = new System.Drawing.Point(276, 125);
             this.labelFlimsy.Name = "labelFlimsy";
-            this.labelFlimsy.TabIndex = 12;
-            this.labelFlimsy.Text = "Long side / thickness :";
+            this.labelFlimsy.TabIndex = 8;
+            this.labelFlimsy.Text = "or long side ÷ thickness over";
             //
             // flimsyBox
             //
             this.flimsyBox.DecimalPlaces = 0;
-            this.flimsyBox.Location = new System.Drawing.Point(470, 90);
+            this.flimsyBox.Location = new System.Drawing.Point(496, 122);
             this.flimsyBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             this.flimsyBox.Name = "flimsyBox";
-            this.flimsyBox.Size = new System.Drawing.Size(130, 22);
+            this.flimsyBox.Size = new System.Drawing.Size(110, 22);
             this.flimsyBox.Suffix = "";
-            this.flimsyBox.TabIndex = 13;
+            this.flimsyBox.TabIndex = 9;
             //
             // handlingNote
             //
             this.handlingNote.AutoSize = true;
             this.handlingNote.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.handlingNote.Location = new System.Drawing.Point(318, 125);
+            this.handlingNote.Location = new System.Drawing.Point(276, 61);
             this.handlingNote.Name = "handlingNote";
-            this.handlingNote.TabIndex = 14;
-            this.handlingNote.Text = "At the labor rate; 0 turns a limit off";
+            this.handlingNote.TabIndex = 10;
+            this.handlingNote.Text = "every other part (a limit of 0 is off)";
             //
             // bottomPanel1
             //
@@ -552,7 +552,7 @@ namespace OpenNest.Forms
             this.bottomPanel1.Controls.Add(this.saveButton);
             this.bottomPanel1.Controls.Add(this.cancelButton);
             this.bottomPanel1.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.bottomPanel1.Location = new System.Drawing.Point(0, 716);
+            this.bottomPanel1.Location = new System.Drawing.Point(0, 748);
             this.bottomPanel1.Name = "bottomPanel1";
             this.bottomPanel1.Size = new System.Drawing.Size(640, 50);
             this.bottomPanel1.TabIndex = 6;
@@ -594,7 +594,7 @@ namespace OpenNest.Forms
             //
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.CancelButton = this.cancelButton;
-            this.ClientSize = new System.Drawing.Size(640, 766);
+            this.ClientSize = new System.Drawing.Size(640, 798);
             this.Controls.Add(this.sourceLabel);
             this.Controls.Add(this.machinesGroup);
             this.Controls.Add(this.materialsGroup);
@@ -605,7 +605,7 @@ namespace OpenNest.Forms
             this.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.MaximizeBox = false;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(656, 726);
+            this.MinimumSize = new System.Drawing.Size(656, 758);
             this.Name = "ShopRatesForm";
             this.ShowIcon = false;
             this.ShowInTaskbar = false;
