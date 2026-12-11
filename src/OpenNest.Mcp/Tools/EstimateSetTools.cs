@@ -325,6 +325,7 @@ namespace OpenNest.Mcp.Tools
                     material = EstimateTools.Money(estimate.MaterialCost),
                     machine = EstimateTools.Money(estimate.MachineCost),
                     setup = EstimateTools.Money(estimate.SetupCost),
+                    packing = EstimateTools.Money(estimate.PackingCost),
                     handling = EstimateTools.Money(estimate.HandlingCost),
                     idle = EstimateTools.Money(estimate.IdleCost),
                     total = EstimateTools.Money(estimate.TotalCost),

@@ -23,6 +23,12 @@ public sealed class MachineRate
     public double HourlyRate { get; set; }
 
     /// <summary>
+    /// Money per pound of finished parts for packing them to ship (skidding and wrapping), as an
+    /// outside shop charges it; zero, the default, charges nothing.
+    /// </summary>
+    public double PackingPerPound { get; set; }
+
+    /// <summary>
     /// Fields of this machine's rate that this version does not read, kept so saving does not drop
     /// them: a newer version's, and the <c>efficiency</c> older versions divided machine time by,
     /// which estimates no longer apply (<see cref="StoredEfficiency"/>).
@@ -55,14 +61,19 @@ public sealed class MachineRate
 
     /// <summary>
     /// A copy with <paramref name="hourlyRate"/> and without the stored efficiency (every case of
-    /// its key); other unknown fields stay.
+    /// its key); the packing rate and other unknown fields stay.
     /// </summary>
     public MachineRate WithoutEfficiency(double hourlyRate)
     {
         var kept = Unknown?
             .Where(entry => !string.Equals(entry.Key, EfficiencyKey, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(entry => entry.Key, entry => entry.Value);
-        return new MachineRate { HourlyRate = hourlyRate, Unknown = kept is { Count: > 0 } ? kept : null };
+        return new MachineRate
+        {
+            HourlyRate = hourlyRate,
+            PackingPerPound = PackingPerPound,
+            Unknown = kept is { Count: > 0 } ? kept : null,
+        };
     }
 }
 
@@ -127,8 +138,8 @@ public sealed class HandlingSettings
 }
 
 /// <summary>
-/// The shop's rates that turn a nest estimate into money: per-machine hourly rates and
-/// (keyed by machine name), material prices per pound, the material markup, the labor
+/// The shop's rates that turn a nest estimate into money: per-machine hourly rates and packing
+/// rates (keyed by machine name), material prices per pound, the material markup, the labor
 /// rate and the handling it pays for, setup minutes per program and the remnant credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
 /// <c>shop-rates</c> document (docs/shared-settings.md). Reading never throws: a missing or
 /// unreadable document reads as no rates, and an invalid field is dropped on its own.
@@ -214,7 +225,7 @@ public sealed class ShopRates
 
     /// <summary>
     /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
-    /// negative or non-finite rate, price, labor rate, setup time, handling time or handling limit
+    /// negative or non-finite rate, packing rate, price, labor rate, setup time, handling time or handling limit
     /// is dropped (read as not set);
     /// a markup that is not above zero reads as 1; a machine's fields this version does not read
     /// (an older version's <c>efficiency</c> among them) are kept in <see cref="MachineRate.Unknown"/>,
@@ -248,6 +259,7 @@ public sealed class ShopRates
             rates.Machines[name] = new MachineRate
             {
                 HourlyRate = NonNegative(machine.HourlyRate),
+                PackingPerPound = NonNegative(machine.PackingPerPound),
                 Unknown = machine.Unknown is { Count: > 0 } kept ? kept : null,
             };
         }
@@ -304,6 +316,7 @@ public sealed class ShopRates
                 .ToDictionary(entry => entry.Key, entry => (MachineRateDto?)new MachineRateDto
                 {
                     HourlyRate = entry.Value.HourlyRate,
+                    PackingPerPound = entry.Value.PackingPerPound,
                     Unknown = entry.Value.Unknown,
                 }),
             Materials = Materials
@@ -363,6 +376,7 @@ public sealed class ShopRates
     private sealed record MachineRateDto
     {
         public double? HourlyRate { get; init; }
+        public double? PackingPerPound { get; init; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Unknown { get; init; }

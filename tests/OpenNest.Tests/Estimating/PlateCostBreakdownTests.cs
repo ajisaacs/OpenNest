@@ -207,6 +207,40 @@ public class PlateCostBreakdownTests
     }
 
     [Fact]
+    public void Packing_ChargesEveryPartsWeightOnEveryCopy_InHandling()
+    {
+        var plate = Plate(quantity: 3);
+        var large = plate.Parts[0];
+        var rates = new CostRates { HourlyRate = 60, LaborRate = 0, PackingPerPound = 2 };
+        var cost = PlateCostBreakdown.From(PlateMaterialShare.From(plate),
+            PlateTimeBreakdown.From(CutSimulation.Build(plate, Parameters), plate),
+            new SheetCost(200, SheetCostBasis.PlateCost), rates, chargeFullSheet: false, remnantArea: 0,
+            poundsOf: part => ReferenceEquals(part, large) ? 10 : 1.5);
+
+        // 10 lb and 1.5 lb, three copies each, at 2 a pound.
+        Assert.Equal(60, cost.Parts[0].Packing!.Value, 9);
+        Assert.Equal(9, cost.Parts[1].Packing!.Value, 9);
+        Assert.Equal(69, cost.PackingCost!.Value, 9);
+        Assert.Equal(69, cost.HandlingCost!.Value, 9);
+        Assert.Equal(cost.TotalCost!.Value, cost.Parts.Sum(p => p.Total!.Value), 9);
+        Assert.Equal(cost.MaterialCost!.Value + cost.MachineCost!.Value + cost.SetupCost!.Value + 69, cost.TotalCost.Value, 9);
+
+        // The copy WithIdle makes keeps it.
+        Assert.Equal(69, cost.WithIdle(0, 0, rates).PackingCost!.Value, 9);
+
+        // A weight it cannot know leaves packing, handling and the total unknown, never zero.
+        var unknown = PlateCostBreakdown.From(PlateMaterialShare.From(plate), null,
+            new SheetCost(200, SheetCostBasis.PlateCost), rates, chargeFullSheet: false, remnantArea: 0,
+            poundsOf: part => ReferenceEquals(part, large) ? null : 1.5);
+        Assert.Null(unknown.PackingCost);
+        Assert.Null(unknown.HandlingCost);
+
+        // Without a packing rate, no weight is needed.
+        Assert.Equal(0, Cost(plate, rates with { PackingPerPound = 0 }).PackingCost);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cost(plate, rates with { PackingPerPound = -1 }));
+    }
+
+    [Fact]
     public void Idle_SpreadsTheLoadWaitByAreaAndTheUnloadWaitByUnloadMinutes()
     {
         var plate = Plate(quantity: 3);

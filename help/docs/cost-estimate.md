@@ -22,7 +22,8 @@ choose, but nothing on screen moves.
    warnings, the **Show ... warnings** link on the right opens the **Warnings** tab.
 3. The line under it shows the rates used: the machine's hourly rate, the
    material markup, the setup minutes, the labor rate with the minutes to load a sheet and
-   to unload a part (1 person / 2 people / crane), and the remnant credit.
+   to unload a part (1 person / 2 people / crane), the packing rate when the machine has one,
+   and the remnant credit.
 4. **Nest totals** lists the machine time, the **Handling time** (loading sheets and
    unloading parts), the **Idle time** (the machine waiting on handling, see
    [Loading and unloading](#handling)) and the number of sheets. Below a rule, the material is
@@ -30,14 +31,16 @@ choose, but nothing on screen moves.
    is on), plus the **Markup** (only when the material markup isn't 1), indented in gray, gives
    **Material** (**Material (with markup)** when there is a markup). Below another rule come
    **Machine**, **Setup**, **Handling** and **Idle**, with the **Total** in large type at the
-   bottom.
+   bottom. When the machine has a packing rate, **Packing (in handling)** below **Handling**
+   shows how much of it is packing.
 5. The **Drawings** tab shows each drawing's quantity, time per piece, how its parts are
    unloaded (**Unload**), material, machine, setup, handling and idle money, its total and its
    price per piece. A quantity such as **4 (1 unplaced)** means one required copy is on no
    plate. Point at a **Time per piece** cell to see it split into cutting, holes, leads,
    pierces, travel and the piece's share of the cut-offs and clamp removal. Point at an
    **Unload** cell to see the part's weight and why it unloads that way (**(set)** means
-   the drawing's own choice), and at a **Handling** cell to see loading and unloading apart.
+   the drawing's own choice), and at a **Handling** cell to see loading, unloading and any
+   packing apart.
 6. The **Plates** tab shows each plate's quantity, how it was timed (**Plan**), its time
    over every copy, one sheet's cost and where that came from (**Basis**), whether the
    sheet is charged in full and the plate's cost. Point at a **Plan** cell for details.
@@ -161,6 +164,10 @@ While the server can't be reached the shared rates are read-only and **Save** is
   **Machines** and estimates warn; click **Fold into hourly rate** there, then **Save**.
   The folded rate also prices setup and machine idle, which the old efficiency never
   touched, so those come out slightly higher than before.
+  **Packing / lb** charges the weight of the finished parts for skidding and wrapping them to
+  ship, as an outside shop does; it is added to **Handling**. Blank means none. Use it on a
+  machine that stands for an outside laser shop, to compare its quotes; a part whose weight
+  is unknown (no density for its material) leaves handling and the total as **—**.
 - **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.

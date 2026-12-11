@@ -6,8 +6,12 @@ using OpenNest.Data;
 
 namespace OpenNest.Desktop.Estimating;
 
-/// <summary>One machine row of the Shop Rates dialog, as typed; <see cref="OnFile"/> is false for a rated machine no longer on file.</summary>
-public sealed record MachineRateRow(string Machine, string HourlyRate, bool OnFile = true);
+/// <summary>
+/// One machine row of the Shop Rates dialog, as typed; <see cref="OnFile"/> is false for a rated
+/// machine no longer on file. <see cref="PackingPerPound"/> is money per pound of finished parts
+/// for packing them to ship; blank charges none.
+/// </summary>
+public sealed record MachineRateRow(string Machine, string HourlyRate, bool OnFile = true, string PackingPerPound = "");
 
 /// <summary>One material row of the Shop Rates dialog, as typed; an empty grade prices every grade without its own.</summary>
 public sealed record MaterialPriceRow(string Name, string Grade, string PricePerPound);
@@ -114,7 +118,8 @@ public sealed record ShopRatesEdit
     private static MachineRateRow Row(string name, MachineRate rate, bool onFile, IFormatProvider provider) =>
         new(name,
             rate is { HourlyRate: > 0 } ? Number(rate.HourlyRate, provider) : "",
-            onFile);
+            onFile,
+            rate is { PackingPerPound: > 0 } ? Number(rate.PackingPerPound, provider) : "");
 
     // The shortest text that reads back as the same number.
     private static string Number(double value, IFormatProvider provider) => value.ToString(provider);
@@ -228,10 +233,16 @@ public sealed record ShopRatesEdit
                 problems.Add($"{name}: the hourly rate must be a number of zero or more.");
                 continue;
             }
-            var stored = original?.FindMachine(name);
-            if (stored == null && hourly == 0)
+            var packing = 0.0;
+            if (!string.IsNullOrWhiteSpace(row.PackingPerPound) && !TryNumber(row.PackingPerPound, provider, out packing) || packing < 0)
+            {
+                problems.Add($"{name}: the packing rate must be a number of zero or more.");
                 continue;
-            rates.Machines[name] = new MachineRate { HourlyRate = hourly, Unknown = stored?.Unknown };
+            }
+            var stored = original?.FindMachine(name);
+            if (stored == null && hourly == 0 && packing == 0)
+                continue;
+            rates.Machines[name] = new MachineRate { HourlyRate = hourly, PackingPerPound = packing, Unknown = stored?.Unknown };
         }
 
         var priced = new HashSet<(string, string)>();

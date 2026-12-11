@@ -208,8 +208,11 @@ public sealed class SetEstimate
 
     public double? SetupCost => SumMoney(e => e.SetupCost);
 
-    /// <summary>Sheet loading and part unloading at the labor rate.</summary>
+    /// <summary>Sheet loading and part unloading at the labor rate, and packing at the packing rate.</summary>
     public double? HandlingCost => SumMoney(e => e.HandlingCost);
+
+    /// <summary>Packing every part to ship at the packing rate (part of <see cref="HandlingCost"/>).</summary>
+    public double? PackingCost => SumMoney(e => e.PackingCost);
 
     /// <summary>Every group's operator handling time; null when any group was not nested.</summary>
     public TimeSpan? HandlingTime => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => g.Estimate == null ? null : total + g.Estimate.HandlingTime);

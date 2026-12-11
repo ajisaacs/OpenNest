@@ -42,7 +42,11 @@ public sealed class McpEstimateSetToolsTests : IDisposable
     // Made-up rates.
     private static readonly ShopRates Rates = new()
     {
-        Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 }, ["Laser 2"] = new MachineRate { HourlyRate = 45 } },
+        Machines =
+        {
+            ["Laser 1"] = new MachineRate { HourlyRate = 90 },
+            ["Laser 2"] = new MachineRate { HourlyRate = 45, PackingPerPound = 3 },
+        },
         Materials =
         {
             new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.5 },
@@ -241,6 +245,16 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         Assert.Equal(45, slow.HourlyRate);
         Assert.True(slow.Seconds > standard.Seconds, $"{slow.Seconds} should exceed {standard.Seconds}");
         Assert.Equal(slow, Steel(byId.RootElement));
+
+        // Only the second machine packs: its parts' weight at 3 a pound, inside handling.
+        static double Packing(JsonElement root) => root.GetProperty("totals").GetProperty("cost").GetProperty("packing").GetDouble();
+        Assert.Equal(0, Packing(byDefault.RootElement));
+        var group = Assert.Single(byName.RootElement.GetProperty("groups").EnumerateArray()).GetProperty("estimate");
+        var drawing = Assert.Single(group.GetProperty("drawings").EnumerateArray());
+        var pounds = drawing.GetProperty("unload").GetProperty("pounds").GetDouble();
+        Assert.Equal(3 * pounds * 4, Packing(byName.RootElement), 2);
+        Assert.Equal(3, group.GetProperty("rates").GetProperty("packingPerPound").GetDouble());
+        Assert.Equal(Packing(byName.RootElement), drawing.GetProperty("cost").GetProperty("packing").GetDouble(), 3);
 
         Assert.StartsWith("Error: no machine is named 'Laser 9'", await tools.EstimateSet(drawings: [steel], machine: "Laser 9"));
         // The stored defaults still name the first machine.

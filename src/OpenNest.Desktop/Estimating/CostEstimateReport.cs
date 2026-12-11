@@ -33,7 +33,7 @@ public sealed record CostEstimateTotal(
 /// <summary>
 /// One row of the Cost Estimate dialog's drawings grid, as shown; <see cref="TimeNote"/> splits the
 /// time per piece by kind, <see cref="UnloadNote"/> says why the parts unload that way and
-/// <see cref="HandlingNote"/> splits handling into loading and unloading.
+/// <see cref="HandlingNote"/> splits handling into loading, unloading and any packing.
 /// </summary>
 public sealed record CostEstimateDrawingRow(
     string Drawing, string Quantity, string TimePerPiece, string Unload, string Material, string Machine, string Setup,
@@ -138,6 +138,8 @@ public sealed class CostEstimateReport
                 + $"setup {rates.SetupMinutes.ToString("0.##", provider)} min, {labor}, "
                 + $"load {Minutes(rates.LoadMinutes)} min, unload {Minutes(rates.OnePersonUnloadMinutes)}/"
                 + $"{Minutes(rates.TwoPeopleUnloadMinutes)}/{Minutes(rates.CraneUnloadMinutes)} min";
+            if (rates.PackingPerPound > 0)
+                text += $", packing {MoneyText.Format(rates.PackingPerPound, provider)}/lb";
             return rates.SalvageRate > 0
                 ? text + $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
                 : text + ", no remnant credit";
@@ -171,6 +173,8 @@ public sealed class CostEstimateReport
         totals.Add(new("Machine", Money(estimate.MachineCost), StartsGroup: true));
         totals.Add(new("Setup", Money(estimate.SetupCost)));
         totals.Add(new("Handling", Money(estimate.HandlingCost)));
+        if (estimate.Rates?.PackingPerPound > 0)
+            totals.Add(new("Packing (in handling)", Money(estimate.PackingCost), CostEstimateTotalStyle.Detail));
         totals.Add(new("Idle", Money(estimate.IdleCost)));
         totals.Add(new("Total", Money(estimate.TotalCost), CostEstimateTotalStyle.Total, StartsGroup: true));
         return totals;
@@ -218,6 +222,7 @@ public sealed class CostEstimateReport
             UnloadNote(drawing.Unload),
             drawing.NestedQuantity > 0
                 ? $"Sheet loading (its share) {Money(drawing.LoadCost)}{Environment.NewLine}Unloading {Money(drawing.UnloadCost)}"
+                    + (Estimate.Rates?.PackingPerPound > 0 ? $"{Environment.NewLine}Packing {Money(drawing.PackingCost)}" : "")
                 : "");
     }
 

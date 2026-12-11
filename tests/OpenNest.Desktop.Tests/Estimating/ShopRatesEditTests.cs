@@ -100,6 +100,24 @@ public class ShopRatesEditTests
     }
 
     [Fact]
+    public void PackingRate_ShowsSavesAndIsChecked()
+    {
+        var stored = new ShopRates { Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, PackingPerPound = 6.5 } } };
+        var edit = ShopRatesEdit.From(stored, new[] { "Laser 1", "Laser 2" }, Us);
+        Assert.Equal(new MachineRateRow("Laser 1", "100", true, "6.5"), edit.Machines[0]);
+
+        // A machine with only a packing rate is saved; a bad one is refused.
+        edit = edit with { Machines = [edit.Machines[0], new MachineRateRow("Laser 2", "", true, "4")] };
+        Assert.True(edit.TryBuild(stored, out var rates, out var errors, Us), string.Join("; ", errors));
+        Assert.Equal(6.5, rates!.FindMachine("Laser 1")!.PackingPerPound);
+        Assert.Equal((0, 4), (rates.FindMachine("Laser 2")!.HourlyRate, rates.FindMachine("Laser 2")!.PackingPerPound));
+
+        edit = edit with { Machines = [new MachineRateRow("Laser 1", "100", true, "-1")] };
+        Assert.False(edit.TryBuild(stored, out _, out errors, Us));
+        Assert.Contains(errors, e => e.Contains("packing rate"));
+    }
+
+    [Fact]
     public void ChecksMaterialRows()
     {
         var edit = new ShopRatesEdit

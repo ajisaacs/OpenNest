@@ -74,7 +74,7 @@ ones; tests and docs use made-up rates.
 ```json
 {
   "version": 1,
-  "machines": { "Laser 1": { "hourlyRate": 100 } },
+  "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 0 } },
   "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
   "materialMarkup": 1.25,
   "laborRate": 40,
@@ -96,6 +96,10 @@ ones; tests and docs use made-up rates.
   touching `IsComplete`, and Shop Rates shows the same notice with **Fold into hourly rate**.
   Folding is close to, not exactly, the old money: older versions divided only the cutting time
   by efficiency, while the folded rate also prices setup and idle, so those come out higher.
+- `machines.<name>.packingPerPound` (default 0, off): money per pound of finished parts for
+  packing them to ship (skidding and wrapping), for a machine that stands for an outside laser
+  shop whose quotes include it. A negative or non-finite value reads as 0. Older versions keep
+  it as an unknown field and write it back.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
@@ -169,11 +173,12 @@ a placed drawing's weight is unknown (no density or thickness), a warning names 
 
 ### Plate money (`OpenNest.Estimating.PlateCostBreakdown`)
 
-`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea, setupShare, unloadOf)` takes the
+`PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnantArea, setupShare, unloadOf, poundsOf)` takes the
 plate's `PlateMaterialShare`, its `PlateTimeBreakdown` (null when untimed), the `SheetCost`, plain
 `CostRates` (`HourlyRate`, `MaterialMarkup`, `SetupMinutes`, `SalvageRate`, `LaborRate`,
-`LoadMinutes` and the three unload minutes), the drop's area, the plate's share of the setup
-and each part's unload class (null: one person):
+`LoadMinutes`, the three unload minutes and `PackingPerPound`), the drop's area, the plate's
+share of the setup, each part's unload class (null: one person) and each part's weight in pounds
+(null: unknown; read only with a packing rate):
 
 - **Remnant credit** per sheet = sheet cost × salvage rate × drop area ÷ sheet area (the formula
   of Engine's `NestJobCost.NetSheetCost`), only when the salvage rate is above zero and the sheet
@@ -202,7 +207,11 @@ and each part's unload class (null: one person):
   loading and unloading are not charged separately.") that does not touch `IsComplete`. Only
   minutes without a labor rate (`CostRates.LaborRate` null, which `RatesFor` gives only for a
   negative or non-finite rate) give null money and a warning. `LoadMinutes`/`UnloadMinutes`
-  report the time over every copy.
+  report the time over every copy. Handling also holds **packing** = each part's weight ×
+  `PackingPerPound` × quantity (`PackingCost`, `PartCost.Packing`), zero without a packing rate.
+  With one, a part whose weight is unknown makes packing, handling and the totals null, and the
+  estimator warns. The estimator weighs a part as it does for its unload class
+  (`PartUnload.Pounds`: drawing area × nest thickness × density).
 - **Idle** = the machine's wait at pallet changes when handling outlasts a cut, at the hourly
   rate (`PalletIdle`, applied by `PlateCostBreakdown.WithIdle`). The estimated plates' sheets
   run in plate order, each plate's copies together. While sheet k cuts, the operator unloads
@@ -346,7 +355,7 @@ rounded to four decimals and null where unknown:
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
   "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0,
-             "laborRate": 40, "loadMinutesPerSheet": 3,
+             "laborRate": 40, "packingPerPound": 0, "loadMinutesPerSheet": 3,
              "unloadMinutes": { "onePerson": 0.25, "twoPeople": 1.5, "crane": 5 },
              "unloadLimits": { "twoPeoplePounds": 50, "cranePounds": 150, "flimsyRatio": 400 } },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,
@@ -357,16 +366,16 @@ rounded to four decimals and null where unknown:
               "sheets": 2, "unplaced": 0,
               "handling": { "loadMinutes": 6, "unloadMinutes": 1 }, "idleMinutes": 0,
               "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0,
-                        "load": 0, "unload": 0, "handling": 0, "idle": 0, "total": 0 } },
+                        "load": 0, "unload": 0, "packing": 0, "handling": 0, "idle": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "required": 4, "nested": 4, "unplaced": 0, "sheetEquivalents": 2,
                   "unload": { "handling": "onePerson", "overridden": false, "pounds": 7.09, "lengthRatio": 40 },
                   "total": { "seconds": 0, "cut": 0, "pierce": 0, "etch": 0, "travel": 0, "cutOffShare": 0, "clampShare": 0 },
                   "pierceCount": 4,
                   "perPiece": { "seconds": 0, "cut": 0, "pierce": 0, "pierces": 1, "etch": 0, "travel": 0,
                                 "cutOffShare": 0, "clampShare": 0, "sheetEquivalents": 0.5 },
-                  "cost": { "material": 0, "machine": 0, "setup": 0, "load": 0, "unload": 0, "handling": 0, "idle": 0,
-                            "total": 0,
-                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "handling": 0, "idle": 0,
+                  "cost": { "material": 0, "machine": 0, "setup": 0, "load": 0, "unload": 0, "packing": 0, "handling": 0,
+                            "idle": 0, "total": 0,
+                            "perPiece": { "material": 0, "machine": 0, "setup": 0, "packing": 0, "handling": 0, "idle": 0,
                                           "total": 0 } } } ],
   "plates": [ { "index": 0, "quantity": 2, "plan": "plannedForEstimate", "planVerified": true, "planNote": null,
                 "utilization": 0.06, "timed": true,
@@ -375,7 +384,7 @@ rounded to four decimals and null where unknown:
                 "seconds": 0,
                 "cost": { "sheetCost": 0, "basis": "weight", "chargeFullSheet": false, "remnantCredit": 0,
                           "netSheetCost": 0, "material": 0, "machine": 0, "setup": 0, "loadMinutes": 0,
-                          "unloadMinutes": 0, "load": 0, "unload": 0, "handling": 0, "idleMinutes": 0, "idle": 0,
+                          "unloadMinutes": 0, "load": 0, "unload": 0, "packing": 0, "handling": 0, "idleMinutes": 0, "idle": 0,
                           "total": 0 } } ],
   "warnings": []
 }
@@ -484,7 +493,7 @@ defaults never change. It changes neither the session nor the server:
 {
   "isComplete": true,
   "totals": { "seconds": 0, "sheets": 2, "unplaced": 0, "handlingSeconds": 0, "idleSeconds": 0,
-              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "handling": 0,
+              "cost": { "sheets": 0, "remnantCredit": 0, "material": 0, "machine": 0, "setup": 0, "packing": 0, "handling": 0,
                         "idle": 0, "total": 0 } },
   "drawings": [ { "name": "1001 A01 PT01", "group": "MILD STEEL|A36|0.25|Inches|Laser", "requested": 6, "placed": 6,
                   "unplaced": 0, "sheetEquivalents": 0.2,

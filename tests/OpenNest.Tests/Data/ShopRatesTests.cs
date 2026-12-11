@@ -112,6 +112,21 @@ public sealed class ShopRatesTests : IDisposable
         Assert.Equal(100, loaded.FindMachine("Laser 1")!.HourlyRate);
     }
 
+    [Fact]
+    public void PackingRate_RoundTripsAndOutlivesFoldingTheEfficiency()
+    {
+        var rates = ShopRates.Parse("""
+            { "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 6.5, "efficiency": 0.8 },
+                            "Laser 2": { "hourlyRate": 90, "packingPerPound": -3 } } }
+            """, out var status);
+
+        Assert.Equal(ShopRatesStatus.Ok, status);
+        Assert.Equal(6.5, rates.FindMachine("Laser 1")!.PackingPerPound);
+        Assert.Equal(0, rates.FindMachine("Laser 2")!.PackingPerPound); // negative: dropped
+        Assert.Equal(6.5, ShopRates.Parse(rates.ToJson(), out _).FindMachine("Laser 1")!.PackingPerPound);
+        Assert.Equal(6.5, rates.FindMachine("Laser 1")!.WithoutEfficiency(125).PackingPerPound);
+    }
+
     [Theory]
     [InlineData("0.8", 0.8)]
     [InlineData("1.25", 1.25)]

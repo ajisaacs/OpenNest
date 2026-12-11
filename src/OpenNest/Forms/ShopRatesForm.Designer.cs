@@ -34,6 +34,7 @@ namespace OpenNest.Forms
             this.machinesGrid = new System.Windows.Forms.DataGridView();
             this.machineColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.hourlyRateColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.packingColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.efficiencyPanel = new System.Windows.Forms.Panel();
             this.efficiencyNotice = new System.Windows.Forms.Label();
             this.foldEfficiencyButton = new System.Windows.Forms.Button();
@@ -131,7 +132,7 @@ namespace OpenNest.Forms
             this.machinesGrid.AllowUserToResizeRows = false;
             this.machinesGrid.BackgroundColor = System.Drawing.SystemColors.Window;
             this.machinesGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.machinesGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { this.machineColumn, this.hourlyRateColumn });
+            this.machinesGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { this.machineColumn, this.hourlyRateColumn, this.packingColumn });
             this.machinesGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             this.machinesGrid.Name = "machinesGrid";
             this.machinesGrid.RowHeadersWidth = 24;
@@ -155,6 +156,15 @@ namespace OpenNest.Forms
             this.hourlyRateColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.hourlyRateColumn.ToolTipText = "Money per machine hour, also charged for setup. Blank: none.";
             this.hourlyRateColumn.Width = 130;
+            //
+            // packingColumn
+            //
+            this.packingColumn.DefaultCellStyle = rightAligned;
+            this.packingColumn.HeaderText = "Packing / lb";
+            this.packingColumn.Name = "packingColumn";
+            this.packingColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.packingColumn.ToolTipText = "Money per pound of finished parts to pack them for shipping (skid and wrap), as an outside shop charges it. Blank: none.";
+            this.packingColumn.Width = 130;
             //
             // efficiencyPanel
             //
@@ -648,6 +658,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.GroupBox machinesGroup;
         private System.Windows.Forms.DataGridView machinesGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn machineColumn;
+        private System.Windows.Forms.DataGridViewTextBoxColumn packingColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn hourlyRateColumn;
         private System.Windows.Forms.Panel efficiencyPanel;
         private System.Windows.Forms.Label efficiencyNotice;

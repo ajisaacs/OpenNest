@@ -113,6 +113,21 @@ public sealed record CostRates
     /// <summary>Minutes to unload one part with a crane.</summary>
     public double CraneUnloadMinutes { get; init; }
 
+    /// <summary>
+    /// Money per pound of finished parts for packing them to ship (skidding and wrapping); 0 (the
+    /// default) charges nothing.
+    /// </summary>
+    public double PackingPerPound { get; init; }
+
+    /// <summary>
+    /// Packing <paramref name="pieces"/> parts of <paramref name="pounds"/> each: zero without a
+    /// packing rate, null when there is one and the weight is unknown.
+    /// </summary>
+    public double? PackingMoney(double? pounds, int pieces) =>
+        PackingPerPound > 0
+            ? pounds is { } weight && double.IsFinite(weight) && weight >= 0 ? PackingPerPound * weight * pieces : null
+            : 0;
+
     /// <summary>The minutes to unload one part of class <paramref name="handling"/>.</summary>
     public double UnloadMinutesFor(UnloadHandling handling) => handling switch
     {
@@ -144,8 +159,11 @@ public sealed record PartCost(int PartIndex, Part Part, double Share, double? Ma
     /// <summary>How the part is unloaded.</summary>
     public UnloadHandling UnloadHandling { get; init; }
 
-    /// <summary>Sheet loading and part unloading: <see cref="Load"/> plus <see cref="Unload"/>.</summary>
-    public double? Handling => Load + Unload;
+    /// <summary>Packing this part from every copy to ship, by its weight at <see cref="CostRates.PackingPerPound"/>.</summary>
+    public double? Packing { get; init; } = 0;
+
+    /// <summary>Sheet loading, part unloading and packing: <see cref="Load"/>, <see cref="Unload"/> and <see cref="Packing"/>.</summary>
+    public double? Handling => Load + Unload + Packing;
 
     /// <summary>
     /// Its share of the machine's wait while its plate's sheets load (by area) and while it is
@@ -163,7 +181,7 @@ public sealed record PartCost(int PartIndex, Part Part, double Share, double? Ma
 /// rate; setup is the plate's share of <see cref="CostRates.SetupMinutes"/> at the hourly rate
 /// (the program is set up once, however many copies or plates it cuts), spread by the same area
 /// shares; handling is loading every sheet (spread by the same shares) and unloading every part,
-/// each at the labor rate. Missing inputs give
+/// each at the labor rate, plus packing every part by its weight at the packing rate. Missing inputs give
 /// null money, never zero. See docs/nest-estimates.md.
 /// </summary>
 public sealed class PlateCostBreakdown
@@ -212,8 +230,11 @@ public sealed class PlateCostBreakdown
     /// <summary>Unloading every part at the labor rate; null without a labor rate when there are unload minutes.</summary>
     public double? UnloadCost { get; private init; }
 
-    /// <summary>Sheet loading and part unloading money.</summary>
-    public double? HandlingCost => LoadCost + UnloadCost;
+    /// <summary>Packing every part from every copy at the packing rate; null with a rate and a part of unknown weight.</summary>
+    public double? PackingCost { get; private init; } = 0;
+
+    /// <summary>Sheet loading, part unloading and packing money.</summary>
+    public double? HandlingCost => LoadCost + UnloadCost + PackingCost;
 
     /// <summary>
     /// Minutes over every copy the machine waits for this plate's sheets to be loaded and its parts
@@ -247,10 +268,11 @@ public sealed class PlateCostBreakdown
     /// program.
     /// </param>
     /// <param name="unloadOf">How each part is unloaded; null unloads every part by one person.</param>
+    /// <param name="poundsOf">Each part's weight in pounds, null when unknown; needed only with a packing rate.</param>
     /// <exception cref="ArgumentOutOfRangeException">A rate, the remnant area or the setup share is out of range.</exception>
     public static PlateCostBreakdown From(PlateMaterialShare material, PlateTimeBreakdown time, SheetCost sheet,
         CostRates rates, bool chargeFullSheet, double remnantArea, double setupShare = 1,
-        Func<Part, UnloadHandling> unloadOf = null)
+        Func<Part, UnloadHandling> unloadOf = null, Func<Part, double?> poundsOf = null)
     {
         ArgumentNullException.ThrowIfNull(material);
         ArgumentNullException.ThrowIfNull(sheet);
@@ -287,6 +309,7 @@ public sealed class PlateCostBreakdown
                     Load = load * share.Share,
                     Unload = rates.LaborMoney(rates.UnloadMinutesFor(handling) * quantity),
                     UnloadHandling = handling,
+                    Packing = rates.PackingMoney(poundsOf?.Invoke(share.Part), quantity),
                 };
             })
             .ToList();
@@ -306,6 +329,7 @@ public sealed class PlateCostBreakdown
             UnloadMinutes = parts.Sum(part => rates.UnloadMinutesFor(part.UnloadHandling) * quantity),
             LoadCost = load,
             UnloadCost = parts.Aggregate((double?)0, (total, part) => total + part.Unload),
+            PackingCost = parts.Aggregate((double?)0, (total, part) => total + part.Packing),
             Parts = parts,
         };
     }
@@ -356,6 +380,7 @@ public sealed class PlateCostBreakdown
             UnloadMinutes = UnloadMinutes,
             LoadCost = LoadCost,
             UnloadCost = UnloadCost,
+            PackingCost = PackingCost,
             IdleMinutes = loadIdleMinutes + unloadIdleMinutes,
             IdleCost = loadIdle + unloadIdle,
             Parts = parts,
@@ -374,6 +399,8 @@ public sealed class PlateCostBreakdown
             throw new ArgumentOutOfRangeException(nameof(rates), rates.SalvageRate, "The salvage rate must be from 0 to 1.");
         if (rates.LaborRate is { } labor && !(double.IsFinite(labor) && labor >= 0))
             throw new ArgumentOutOfRangeException(nameof(rates), labor, "The labor rate must be zero or more.");
+        if (!(double.IsFinite(rates.PackingPerPound) && rates.PackingPerPound >= 0))
+            throw new ArgumentOutOfRangeException(nameof(rates), rates.PackingPerPound, "The packing rate must be zero or more.");
         foreach (var minutes in new[] { rates.LoadMinutes, rates.OnePersonUnloadMinutes, rates.TwoPeopleUnloadMinutes, rates.CraneUnloadMinutes })
         {
             if (!(double.IsFinite(minutes) && minutes >= 0))

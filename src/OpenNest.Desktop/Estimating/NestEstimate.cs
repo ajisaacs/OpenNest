@@ -129,8 +129,14 @@ public sealed record DrawingEstimate(
     /// <summary>How its parts are unloaded and why; null only for an estimate built without one.</summary>
     public PartUnload Unload { get; init; }
 
-    /// <summary>Sheet loading and part unloading money.</summary>
-    public double? HandlingCost => LoadCost + UnloadCost;
+    /// <summary>
+    /// Packing every instance to ship by its weight at the packing rate; null with a packing rate
+    /// when its weight is unknown.
+    /// </summary>
+    public double? PackingCost { get; init; } = 0;
+
+    /// <summary>Sheet loading, part unloading and packing money.</summary>
+    public double? HandlingCost => LoadCost + UnloadCost + PackingCost;
 
     /// <summary>
     /// Its share of the machine's wait for sheets to be loaded and parts unloaded (see
@@ -145,6 +151,7 @@ public sealed record DrawingEstimate(
     public double? MachineCostPerPiece => PerPiece(MachineCost);
     public double? SetupCostPerPiece => PerPiece(SetupCost);
     public double? HandlingCostPerPiece => PerPiece(HandlingCost);
+    public double? PackingCostPerPiece => PerPiece(PackingCost);
     public double? TotalCostPerPiece => PerPiece(TotalCost);
 
     private double? PerPiece(double? money) => NestedQuantity > 0 ? money / NestedQuantity : null;
@@ -271,8 +278,11 @@ public sealed class NestEstimate
     /// <summary>Unloading every part at the labor rate; null without a labor rate when there are unload minutes.</summary>
     public double? UnloadCost => SumMoney(p => p.Cost?.UnloadCost);
 
-    /// <summary>Sheet loading and part unloading money.</summary>
-    public double? HandlingCost => LoadCost + UnloadCost;
+    /// <summary>Packing every part to ship at the packing rate; null with a rate when a part's weight is unknown.</summary>
+    public double? PackingCost => SumMoney(p => p.Cost?.PackingCost);
+
+    /// <summary>Sheet loading, part unloading and packing money.</summary>
+    public double? HandlingCost => LoadCost + UnloadCost + PackingCost;
 
     /// <summary>
     /// Minutes the machine waits at pallet changes for sheets to be loaded and parts unloaded

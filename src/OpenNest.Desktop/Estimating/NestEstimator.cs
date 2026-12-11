@@ -170,7 +170,7 @@ public static partial class NestEstimator
             {
                 Cost = PlateCostBreakdown.From(material, time, sheet, rates, chargeFullSheet, remnant,
                     setupWeight > 0 ? System.Math.Clamp(SetupWeight(original) / setupWeight, 0, 1) : 0,
-                    part => UnloadOf(part.BaseDrawing).Handling),
+                    part => UnloadOf(part.BaseDrawing).Handling, part => UnloadOf(part.BaseDrawing).Pounds),
             };
             plates.Add(estimate);
         }
@@ -182,7 +182,10 @@ public static partial class NestEstimator
                 + $"{(unpriced.Count == 1 ? "has" : "have")} no sheet cost (no plate cost, nest default sheet cost, or price "
                 + $"per pound with a density for {MaterialName(nest)}), so material cost was not estimated.");
 
-        if (rates.LaborRate == null && plates.Any(p => p.Cost?.HandlingCost == null))
+        if (rates.PackingPerPound > 0 && plates.Any(p => p.Cost is { PackingCost: null }))
+            warnings.Add($"Some parts' weight is unknown (no density for {MaterialName(nest)} or no thickness), "
+                + "so packing, and with it handling, was not estimated.");
+        if (rates.LaborRate == null && plates.Any(p => p.Cost is { LoadCost: null } or { UnloadCost: null }))
             warnings.Add("The shop rates have no usable labor rate, so handling (sheet loading and part unloading) was not estimated.");
         else if (rates.LaborRate == 0 && plates.Any(p => p.Cost is { } cost && cost.LoadMinutes + cost.UnloadMinutes > 0))
             warnings.Add("Labor rate is 0: loading and unloading are not charged separately.");
@@ -222,7 +225,8 @@ public static partial class NestEstimator
     /// is enabled its salvage rate, and the labor rate with the handling minutes it pays for. A labor
     /// rate of zero (which is also how <see cref="ShopRates"/> reads one not set) charges no separate
     /// labor, so handling money is zero; there is none (handling money unknown) only when the rate
-    /// is negative or not a number. A machine's stored efficiency is never applied
+    /// is negative or not a number. The machine's packing rate, when above zero, charges every part
+    /// by its weight. A machine's stored efficiency is never applied
     /// (<see cref="EfficiencyWarning"/>).
     /// </summary>
     public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
@@ -243,6 +247,7 @@ public static partial class NestEstimator
             OnePersonUnloadMinutes = Positive(shopRates.Handling?.OnePersonMinutes),
             TwoPeopleUnloadMinutes = Positive(shopRates.Handling?.TwoPeopleMinutes),
             CraneUnloadMinutes = Positive(shopRates.Handling?.CraneMinutes),
+            PackingPerPound = Positive(rate?.PackingPerPound),
         };
     }
 
@@ -662,6 +667,7 @@ public static partial class NestEstimator
                 total.Setup += part.Setup;
                 total.Load += part.Load;
                 total.Unload += part.Unload;
+                total.Packing += part.Packing;
                 total.Idle += part.Idle;
             }
             if (estimate.Time == null)
@@ -702,6 +708,7 @@ public static partial class NestEstimator
                 SetupCost = priced ? total.Setup : null,
                 LoadCost = priced ? total.Load : null,
                 UnloadCost = priced ? total.Unload : null,
+                PackingCost = priced ? total.Packing : null,
                 IdleCost = priced ? total.Idle : null,
                 Unload = unloadOf(drawing),
             });
@@ -723,6 +730,7 @@ public static partial class NestEstimator
         public double? Setup = 0;
         public double? Load = 0;
         public double? Unload = 0;
+        public double? Packing = 0;
         public double? Idle = 0;
     }
 }
