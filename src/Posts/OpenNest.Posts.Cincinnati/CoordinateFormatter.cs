@@ -18,8 +18,32 @@ namespace OpenNest.Posts.Cincinnati
                 .ToString(_format, System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        public static string Comment(string text) => $"( {text} )";
+        /// <summary>
+        /// Makes <paramref name="text"/> safe inside an NC comment: the control ends a comment
+        /// at the first ')' (EM-574 p.7-159) and reads ASCII text only (p.7-158), so '(' and ')'
+        /// become '[' and ']' and any other non-printable-ASCII character becomes '?'.
+        /// </summary>
+        public static string CommentText(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return text ?? "";
 
-        public static string InlineComment(string text) => $"({text})";
+            var sb = new System.Text.StringBuilder(text.Length);
+            foreach (var rune in text.EnumerateRunes())
+            {
+                var c = rune.Value;
+                sb.Append(
+                    c == '(' ? '['
+                    : c == ')' ? ']'
+                    : c >= 0x20 && c < 0x7F ? (char)c
+                    : '?'
+                );
+            }
+            return sb.ToString();
+        }
+
+        public static string Comment(string text) => $"( {CommentText(text)} )";
+
+        public static string InlineComment(string text) => $"({CommentText(text)})";
     }
 }

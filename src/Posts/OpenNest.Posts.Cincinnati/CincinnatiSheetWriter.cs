@@ -64,7 +64,7 @@ public sealed class CincinnatiSheetWriter
 
         // 1. Sheet header
         w.WriteLine("(*****************************************************)");
-        w.WriteLine($"( START OF {nestName}.{layoutIndex:D3} )");
+        w.WriteLine(CoordinateFormatter.Comment($"START OF {nestName}.{layoutIndex:D3}"));
         w.WriteLine($":{subNumber}");
         w.WriteLine($"( Layout {layoutIndex} )");
         w.WriteLine($"( SHEET NAME = {_fmt.FormatCoord(width)} X {_fmt.FormatCoord(length)} )");
@@ -104,7 +104,8 @@ public sealed class CincinnatiSheetWriter
         w.WriteLine("M42");
         if (_config.PalletExchange != PalletMode.None)
             w.WriteLine("M50");
-        w.WriteLine($"M99 (END OF {nestName}.{layoutIndex:D3})");
+        var endComment = CoordinateFormatter.InlineComment($"END OF {nestName}.{layoutIndex:D3}");
+        w.WriteLine($"M99 {endComment}");
     }
 
     /// <summary>
@@ -334,7 +335,7 @@ public sealed class CincinnatiSheetWriter
         w.WriteLine("G92 X0 Y0");
 
         // Call part sub-program
-        w.WriteLine($"M98 P{item.Subprogram.Number} ({partName})");
+        w.WriteLine($"M98 P{item.Subprogram.Number} {CoordinateFormatter.InlineComment(partName)}");
 
         if (isLastPart)
             return;

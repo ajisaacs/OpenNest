@@ -109,7 +109,7 @@ public sealed class CincinnatiPartSubprogramWriter
             _featureWriter.Write(w, ctx);
         }
 
-        w.WriteLine($"M99 (END OF {drawingName})");
+        w.WriteLine($"M99 {CoordinateFormatter.InlineComment($"END OF {drawingName}")}");
     }
 
     /// <summary>
