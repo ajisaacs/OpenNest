@@ -41,6 +41,22 @@ public static class Shapes
         program.Codes.Add(new ArcMove(1 + r, 1, 1 + r, 1 + r, RotationType.CCW));
         return program;
     }
+
+    /// <summary>Round head of radius <paramref name="head"/> on a stem <paramref name="stem"/>
+    /// wide and <paramref name="length"/> long, the stem's foot centered on the origin.</summary>
+    public static Program Lollipop(double head, double stem, double length)
+    {
+        var half = stem / 2;
+        var rise = System.Math.Sqrt(head * head - half * half);
+        var program = new Program();
+        program.Codes.Add(new RapidMove(-half, 0));
+        program.Codes.Add(new LinearMove(half, 0));
+        program.Codes.Add(new LinearMove(half, length));
+        program.Codes.Add(new ArcMove(-half, length, 0, length + rise, RotationType.CCW));
+        program.Codes.Add(new LinearMove(-half, 0));
+        return program;
+    }
+
     public static Program NotchedPartWithEtch()
     {
         var p = new Program();

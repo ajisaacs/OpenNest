@@ -312,7 +312,7 @@ internal sealed class BlockCatalog : IDisposable
         if (CannotHoldBlock(request))
             return Array.Empty<Placed>();
         var type = request.Type;
-        var poses = Propose(request, spacing, DrawingOf(type), token, out _);
+        var poses = Propose(request, spacing, DrawingOf(type), band: false, token, out _);
         return poses == null ? Array.Empty<Placed>()
             : Bind(type, poses, orientations[type.Index], token, firstIndex);
     }
@@ -333,9 +333,11 @@ internal sealed class BlockCatalog : IDisposable
     /// <summary>
     /// The type's Lattice pattern in a box of the given size, up to <paramref name="quantity"/>
     /// copies, for a band; unlike <see cref="Get"/> it is not limited in attempts per type. The
-    /// pattern is filled one grid unit wider than the spacing: Fill sets parts exactly the spacing
-    /// apart, which the stricter certification can reject for curved parts (a stack of circles),
-    /// and losing the band then loses its densest pattern.
+    /// pattern is filled one grid unit wider than the spacing and certified as the layout check
+    /// judges spacing (see <see cref="KeepSpacing"/>): Fill sets parts exactly the spacing apart,
+    /// which a certification on the spacing outlines alone rejects for curved parts (a stack of
+    /// circles, a round end against its neighbor), and losing the band then loses its densest
+    /// pattern.
     ///
     /// With a <paramref name="prefetch"/> drawing (see <see cref="PrefetchDrawing"/>) the pattern
     /// is built ahead of need, which may run in parallel with other prefetches, even of the same
@@ -398,7 +400,7 @@ internal sealed class BlockCatalog : IDisposable
         var rejected = 0.0;
         var poses = CannotHoldBlock(request)
             ? null
-            : Propose(request, bandSpacing, prefetch ?? DrawingOf(request.Type), token, out rejected);
+            : Propose(request, bandSpacing, prefetch ?? DrawingOf(request.Type), band: true, token, out rejected);
         lock (bands)
         {
             if (!bands.TryGetValue(key, out entry))
@@ -440,8 +442,8 @@ internal sealed class BlockCatalog : IDisposable
     /// <paramref name="fillSpacing"/>; null when Fill fails or certification rejects it, then
     /// with the X extent of the rejected fill in <paramref name="rejected"/> (zero otherwise).
     /// </summary>
-    private NestJobPlacement[]? Propose(Request request, double fillSpacing, Drawing drawing, CancellationToken token,
-        out double rejected)
+    private NestJobPlacement[]? Propose(Request request, double fillSpacing, Drawing drawing, bool band,
+        CancellationToken token, out double rejected)
     {
         rejected = 0;
         var (type, quantity, rectangle) = request;
@@ -451,7 +453,7 @@ internal sealed class BlockCatalog : IDisposable
                 rectangle.Length, rectangle.Width, quantity, token, overlapMemo: overlapMemo);
             token.ThrowIfCancellationRequested();
             var kept = members.Take(quantity).ToArray();
-            var poses = Certify(type, kept, spacing, token);
+            var poses = Certify(type, kept, spacing, token, confirmed: band);
             if (poses == null && kept.Length >= MinCopies)
             {
                 var extent = kept.Max(p => p.BoundingBox.Right) - kept.Min(p => p.BoundingBox.Left);
@@ -483,7 +485,7 @@ internal sealed class BlockCatalog : IDisposable
     /// they cannot form a block.
     /// </summary>
     private static NestJobPlacement[]? Certify(PartType type, IReadOnlyList<Part> members, double spacing,
-        CancellationToken token)
+        CancellationToken token, bool confirmed = false)
     {
         token.ThrowIfCancellationRequested();
         if (members.Count < MinCopies)
@@ -494,7 +496,7 @@ internal sealed class BlockCatalog : IDisposable
         var poses = QuantizedPoses(type, members);
         if (poses.Any(p => !IsAllowed(type, p)))
             return null;
-        return KeepSpacing(geometry, poses, spacing, token) ? poses : null;
+        return KeepSpacing(geometry, poses, spacing, confirmed, token) ? poses : null;
     }
 
     /// <summary>
@@ -512,17 +514,28 @@ internal sealed class BlockCatalog : IDisposable
         double.IsFinite(pose.X) && double.IsFinite(pose.Y) && double.IsFinite(pose.Rotation)
         && type.Part.Rotation.Allows(pose.Rotation);
 
-    /// <summary>Whether every pair of the poses keeps the spacing.</summary>
+    /// <summary>
+    /// Whether every pair of the poses keeps the spacing. With <paramref name="confirmed"/>, as the
+    /// layout check and the runner judge it (<see cref="NestLayoutCheck.KeepsSpacing"/>): a pair
+    /// the spacing outlines put too close is rejected only when the native contours agree. The
+    /// outlines circumscribe arcs by more than the spacing slack, so without the confirmation a
+    /// part with a rounded end set exactly the spacing from its neighbor fails, and a band of it
+    /// is lost at every length. Without spacing there is no gap to confirm, only overlap, which
+    /// the outlines decide either way.
+    /// </summary>
     private static bool KeepSpacing(JobPartGeometry geometry, NestJobPlacement[] poses, double spacing,
-        CancellationToken token)
+        bool confirmed, CancellationToken token)
     {
+        confirmed &= spacing > 0;
         // Each member outlined once, not once per pair it is tested in.
         var prepared = poses.Select(p => NestLayoutCheck.Prepare(geometry, p, spacing)).ToArray();
         for (var i = 0; i < poses.Length; i++)
             for (var j = i + 1; j < poses.Length; j++)
             {
                 token.ThrowIfCancellationRequested();
-                if (!NestLayoutCheck.Clears(prepared[i], prepared[j]))
+                if (confirmed
+                    ? !NestLayoutCheck.KeepsSpacing(prepared[i], prepared[j])
+                    : !NestLayoutCheck.Clears(prepared[i], prepared[j]))
                     return false;
             }
         return true;

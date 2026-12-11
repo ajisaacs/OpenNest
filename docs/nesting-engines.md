@@ -483,8 +483,16 @@ scatters the smallest parts into the gaps between groups.
   parallel, each filling its own copy of the drawing; a pattern built ahead charges no work and
   adds no orientation until a search in strip order asks for it, so the work meter and the layout
   are those of building each pattern in turn. Patterns are filled one Clipper grid unit (0.0001) wider than the part spacing and
-  certified at the spacing: Fill sets parts exactly the spacing apart, which the strict
-  certification can reject for curved parts, and a stack of rings would lose its densest pattern.
+  certified at the spacing as the layout check and the runner judge it
+  (`NestLayoutCheck.KeepsSpacing`): a pair the spacing outlines put too close is rejected only
+  when the native contours agree. The outlines circumscribe arcs by more than the spacing slack,
+  so certified on the outlines alone (`Clears`, as blocks and pairs still are) a part whose
+  rounded end sits the spacing from its neighbor lost its band at every length. On a job of 177
+  and 77 copies of two round-ended links on 48 x 96 the larger link then packed one copy at a
+  time, in ragged tilted rows, and the layout ended at 68.7; banded (seven interlocked rows of 23
+  with two rows of eight across the top, beside whole columns of the smaller link, whose last
+  three copies sit in the gaps) it ends at 63.9, where a layout made by hand with Fill ended at
+  66.1. The README sample parts end at 102.4 rather than 103.5 for the same reason.
   Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches
   of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the
   search asks again just short of its length, where Fill has to choose another (at most as many

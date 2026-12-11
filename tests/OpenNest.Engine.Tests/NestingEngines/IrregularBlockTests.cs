@@ -143,6 +143,44 @@ public class IrregularBlockTests
     }
 
     [Fact]
+    public void BandOfARoundHeadedPartIsCertifiedAsTheLayoutCheckJudgesIt()
+    {
+        // Fill sets each round head the spacing from its neighbor's stem. The spacing outlines
+        // circumscribe the head's arc by more than the spacing slack, so the outlines alone put
+        // those pairs too close and the band used to be lost at every length; the native contours
+        // the layout check confirms on keep the spacing.
+        var job = Job(new[] { Part("lollipop", Lollipop(1.2, 1, 4), 40, RotationPolicy.Automatic) },
+            new[] { Stock("sheet", 30, 40, spacing: 0.25) });
+        var stock = job.Plates[0];
+        var types = PartCatalog.Build(job);
+        using var catalog = new BlockCatalog(0.25, types, NoPairs, new WorkCounter(), long.MaxValue);
+        // A box a little smaller than the work area: members' bounds are grown by their arc
+        // flattening tolerance, so the band is seated a margin inside the sheet below.
+        const double margin = 0.01;
+        var band = catalog.Band(types[0], 40,
+            new Box(0, 0, stock.WorkArea.Length - 2 * margin, stock.WorkArea.Width - 2 * margin), CancellationToken.None);
+        Assert.Equal(40, band.Count);
+        var geometry = JobPartGeometry.Read(job.Parts[0].Geometry);
+        var prepared = band.Select((p, i) => NestLayoutCheck.Prepare(geometry,
+            new NestJobPlacement("lollipop", i, p.X, p.Y, p.Orientation.Rotation), 0.25)).ToArray();
+        var outlinesAlone = 0;
+        for (var i = 0; i < prepared.Length; i++)
+            for (var j = i + 1; j < prepared.Length; j++)
+            {
+                Assert.True(NestLayoutCheck.KeepsSpacing(prepared[i], prepared[j]));
+                if (!NestLayoutCheck.Clears(prepared[i], prepared[j]))
+                    outlinesAlone++;
+            }
+        // The case this guards: without such pairs the band never needed the confirmation.
+        Assert.True(outlinesAlone > 0);
+        var left = band.Min(m => m.Left) - stock.WorkArea.Left - margin;
+        var bottom = band.Min(m => m.Bottom) - stock.WorkArea.Bottom - margin;
+        var result = new NestJobResultBuilder(job);
+        result.AddSheet(stock, band.Select(p => ("lollipop", p.X - left, p.Y - bottom, p.Orientation.Rotation)));
+        LayoutAssert.Valid(job, result.Build(NestJobStopReason.Completed));
+    }
+
+    [Fact]
     public void ForbiddenRotationsAreRejectedBeforeAddingGroupOrientations()
     {
         var program = LShape(9, 7, 3);
