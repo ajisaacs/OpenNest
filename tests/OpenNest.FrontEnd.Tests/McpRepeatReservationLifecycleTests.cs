@@ -158,7 +158,7 @@ public class McpRepeatReservationLifecycleTests : IDisposable
     }
 
     [Fact]
-    public void LoadingReplacementReplacesTheWholeSessionAndReleasesItsReservations()
+    public async Task LoadingReplacementReplacesTheWholeSessionAndReleasesItsReservations()
     {
         var session = Session(4);
         Assert.Contains("Whole job complete", Repeat(session));
@@ -167,7 +167,7 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         var placeholder = session.GetPlate(1);
         var path = ReplacementFile();
 
-        var loaded = new InputTools(session).LoadNest(path);
+        var loaded = await new InputTools(session).LoadNest(path);
 
         Assert.Contains("Loaded nest", loaded);
         Assert.Contains("2 drawing(s) and 4 plate(s)", loaded);
@@ -256,7 +256,8 @@ public class McpRepeatReservationLifecycleTests : IDisposable
             session.Nest = Session().Nest;
             Assert.Contains("Whole job complete", Repeat(session));
             oldPlates.AddRange(session.AllPlates().Select(p => new WeakReference(p)));
-            Assert.Contains("Loaded nest", new InputTools(session).LoadNest(path));
+            // A file is read before load_nest returns, so nothing is left running to hold a plate.
+            Assert.Contains("Loaded nest", new InputTools(session).LoadNest(path).GetAwaiter().GetResult());
         }
         return oldPlates;
     }

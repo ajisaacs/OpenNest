@@ -2,13 +2,15 @@ using OpenNest.CNC;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.Mcp;
+using OpenNest.Mcp.Database;
 using OpenNest.Mcp.Tools;
 
 namespace OpenNest.FrontEnd.Tests;
 
 /// <summary>
 /// The MCP session holds one nest: loading replaces it, created plates and drawings join it, and
-/// saving writes that nest, header included.
+/// saving writes that nest, header included. <c>load_nest</c> reads a file or, by id or name, a
+/// nest on the nest server; the server route itself is tested in OpenNest.Server.Tests.
 /// </summary>
 public sealed class McpSessionNestTests : IDisposable
 {
@@ -77,11 +79,11 @@ public sealed class McpSessionNestTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SaveNestKeepsALoadedNestsJobNumberAndThicknessName(bool throughLoadNest)
+    public async Task SaveNestKeepsALoadedNestsJobNumberAndThicknessName(bool throughLoadNest)
     {
         var session = new NestSession();
         if (throughLoadNest)
-            Assert.StartsWith("Loaded nest: N26-0001", new InputTools(session).LoadNest(Write(Job())));
+            Assert.StartsWith("Loaded nest: N26-0001", await new InputTools(session).LoadNest(Write(Job())));
         else
             session.Nest = Job();
         var saved = Path.Combine(directory, "saved.nest");
@@ -98,11 +100,11 @@ public sealed class McpSessionNestTests : IDisposable
     }
 
     [Fact]
-    public void APlateCreatedAndADrawingAddedOnALoadedNestAreInTheSavedFile()
+    public async Task APlateCreatedAndADrawingAddedOnALoadedNestAreInTheSavedFile()
     {
         var session = new NestSession();
         var input = new InputTools(session);
-        Assert.StartsWith("Loaded nest", input.LoadNest(Write(Job())));
+        Assert.StartsWith("Loaded nest", await input.LoadNest(Write(Job())));
         var loaded = session.Nest;
 
         Assert.StartsWith("Created drawing 'square'", input.CreateDrawing("square", "rectangle", 5, 5));
@@ -131,18 +133,18 @@ public sealed class McpSessionNestTests : IDisposable
     }
 
     [Fact]
-    public void LoadNestReplacesTheSessionAndSaysWhatItReplaced()
+    public async Task LoadNestReplacesTheSessionAndSaysWhatItReplaced()
     {
         var session = new NestSession();
         var input = new InputTools(session);
         var file = Write(Job());
 
         // Nothing to replace: no notice.
-        Assert.DoesNotContain("Replaced", input.LoadNest(file));
+        Assert.DoesNotContain("Replaced", await input.LoadNest(file));
 
         input.CreateDrawing("square", "rectangle", 5, 5);
         new SetupTools(session).CreatePlate(24, 24);
-        var result = input.LoadNest(file);
+        var result = await input.LoadNest(file);
 
         Assert.Contains("Replaced the session's previous nest: its 2 drawing(s) and 2 plate(s)", result);
         Assert.Single(session.Nest.Plates);
@@ -151,19 +153,97 @@ public sealed class McpSessionNestTests : IDisposable
     }
 
     [Fact]
-    public void LoadNestThatCannotBeReadKeepsTheSession()
+    public async Task LoadNestSummarizesTheFileItRead()
+    {
+        var file = Write(Job());
+        // What the file itself holds, read apart from the tool.
+        var read = new NestReader(file).Read();
+        var plate = read.Plates.Single();
+        var work = plate.WorkArea();
+
+        var lines = (await new InputTools(new NestSession()).LoadNest(file)).ReplaceLineEndings("\n").TrimEnd().Split('\n');
+
+        Assert.Equal(
+        [
+            $"Loaded nest: N26-0001 | file {file}",
+            "Material: Mild Steel A36 0.1345 in (10 ga) | units Inches",
+            "Plates: 1",
+            $"  Plate 0: 48x96, parts=1, utilization={plate.Utilization():P1}, work area={work.Width:F1} x {work.Length:F1}",
+            "Drawings: 1",
+            $"  1001 A01 PT01: bbox=10.00 x 10.00, required=1, nested={read.Drawings.Single().Quantity.Nested}",
+        ], lines);
+    }
+
+    [Fact]
+    public async Task LoadNestThatCannotBeReadKeepsTheSession()
     {
         var session = new NestSession { Nest = Job() };
         var kept = session.Nest;
+        var input = new InputTools(session);
         var bad = Path.Combine(directory, "bad.nest");
         File.WriteAllText(bad, "not a nest");
 
-        // Whether a file that is not a nest throws or is reported, the session keeps its nest.
-        Record.Exception(() => new InputTools(session).LoadNest(bad));
+        // A file that is not a nest is reported, not thrown, and the session keeps its nest.
+        var unreadable = await input.LoadNest(bad);
+        Assert.StartsWith($"Error: '{bad}' could not be read as a nest", unreadable);
+        Assert.EndsWith("the session is unchanged.", unreadable);
         Assert.Same(kept, session.Nest);
-        Assert.StartsWith("Error: file not found", new InputTools(session).LoadNest(Path.Combine(directory, "none.nest")));
+        Assert.StartsWith("Error: file not found", await input.LoadNest(Path.Combine(directory, "none.nest")));
         Assert.Same(kept, session.Nest);
         Assert.Single(kept.Plates[0].Parts);
+    }
+
+    // File mode, as storage.json says when the desktop has no nest server.
+    private static NestServerContext FileMode() => NestServerContext.FromStorage(new OpenNest.Data.NestStorageSettings());
+
+    [Theory]
+    [InlineData("job.nest")]
+    [InlineData("JOB.NEST")]
+    [InlineData("  job.nest  ")]
+    [InlineData("N26-0001")]
+    public async Task LoadNestReadsAPathEndingInNestOrARootedPathAsAFile(string name)
+    {
+        // Rooted by the temp directory; the last one has no .nest ending and is still a file.
+        var path = Path.Combine(directory, name.Trim());
+        var asGiven = name.Replace(name.Trim(), path);
+
+        Assert.Equal($"Error: file not found: {path}", await new InputTools(new NestSession(), FileMode()).LoadNest(asGiven));
+    }
+
+    [Fact]
+    public async Task LoadNestReadsARelativeNameEndingInNestAsAFile() =>
+        Assert.Equal("Error: file not found: no-such-job.nest",
+            await new InputTools(new NestSession(), FileMode()).LoadNest("no-such-job.nest"));
+
+    [Theory]
+    [InlineData("N26-0001")]
+    [InlineData("1001 A01 Rack")]
+    [InlineData("0b0e8e2c-6f0f-4a55-9d4e-3f6f0a9d7c11")]
+    [InlineData("job.nest.bak")]
+    public async Task LoadNestReadsAnythingElseAsAServerNestWhichFileModeRefuses(string nest)
+    {
+        var session = new NestSession { Nest = Job() };
+        var kept = session.Nest;
+
+        var result = await new InputTools(session, FileMode()).LoadNest(nest);
+
+        Assert.StartsWith($"Error: '{nest}' is not a .nest file path, and no saved nest can be read from the nest server: "
+            + "OpenNest is not in Database mode", result);
+        Assert.Same(kept, session.Nest);
+        // Without a nest server context at all the answer is the same kind of error.
+        Assert.StartsWith($"Error: '{nest}' is not a .nest file path", await new InputTools(session).LoadNest(nest));
+        Assert.Same(kept, session.Nest);
+    }
+
+    [Fact]
+    public async Task LoadNestReadsAFileInFileMode()
+    {
+        var session = new NestSession();
+
+        Assert.StartsWith("Loaded nest: N26-0001 | file ", await new InputTools(session, FileMode()).LoadNest(Write(Job())));
+        Assert.Equal("N26-0001", session.Nest.Name);
+        Assert.StartsWith("Error: give a .nest file's absolute path", await new InputTools(session, FileMode()).LoadNest("  "));
+        Assert.Equal("N26-0001", session.Nest.Name);
     }
 
     [Fact]

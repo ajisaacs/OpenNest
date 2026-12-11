@@ -3,6 +3,7 @@ extern alias mcp;
 using mcp::OpenNest.Mcp;
 using mcp::OpenNest.Mcp.Database;
 using mcp::OpenNest.Mcp.Tools;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
@@ -42,7 +43,8 @@ public sealed class McpNestServerToolsTests
             DrawingTools = new LibraryDrawingTools(Context);
             SetTools = new DrawingSetTools(Context);
             ReleaseTools = new ReleaseTools(Context);
-            NestTools = new ServerNestTools(Context, Session);
+            NestTools = new ServerNestTools(Context);
+            Input = new InputTools(Session, Context);
         }
 
         public ServerFactory Factory { get; }
@@ -58,6 +60,7 @@ public sealed class McpNestServerToolsTests
         public DrawingSetTools SetTools { get; }
         public ReleaseTools ReleaseTools { get; }
         public ServerNestTools NestTools { get; }
+        public InputTools Input { get; }
 
         public async Task<DrawingLibraryRecord> StoreAsync(string name, double length, string material)
         {
@@ -228,8 +231,8 @@ public sealed class McpNestServerToolsTests
         Assert.Contains("revision 3 | Draft", summary);
         Assert.Contains("SYN-A: 7 / 7", summary);
         Assert.Contains("SYN-B: 2 / 2", summary);
-        var opened = await server.NestTools.OpenSavedNest(steelName);
-        Assert.StartsWith($"Opened {steelName} | id {steelId} | revision 3 | Draft", opened);
+        var loaded = await server.Input.LoadNest(steelName);
+        Assert.StartsWith($"Loaded nest: {steelName} | id {steelId} | revision 3 | Draft", loaded);
         Assert.Equal(steelName, server.Session.Nest.Name);
         Assert.All(server.Session.Nest.Plates, p => Assert.Equal("48x48", SheetSizes.Format(p.Size)));
         // The merged draft changed after the merge, so undo is refused until it is skipped.
@@ -244,6 +247,70 @@ public sealed class McpNestServerToolsTests
         Assert.Equal(3, (await server.Nests.GetMetadataAsync(steelId))!.Revision);
         Assert.Contains("undo: Deleted", await server.ReleaseTools.GetRelease(release.Id.ToString()));
         _ = b;
+    }
+
+    [Fact]
+    public async Task LoadNest_LoadsASavedNestByNameOrId_ReplacingTheSessionAndItsCuttingProposal()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        Assert.Contains("recorded (1 nest(s))",
+            await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, sheetSizes: new[] { "48x48" }));
+        var record = (await server.Nests.ListAsync()).Single();
+
+        // The session holds another nest with a cutting plan waiting to be applied.
+        var square = new RectangleShape { Name = "square", Length = 10, Width = 10 }.GetDrawing();
+        var planned = new Plate(100, 100)
+        {
+            CuttingParameters = new CuttingParameters
+            {
+                ExternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+                InternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+                ExternalLeadOut = new NoLeadOut(),
+                InternalLeadOut = new NoLeadOut(),
+                PierceClearance = 0.05,
+            },
+        };
+        planned.Parts.Add(new Part(square, new Vector(1, 1)));
+        server.Session.Nest.Drawings.Add(square);
+        server.Session.Nest.Plates.Add(planned);
+        var cutting = new CuttingTools(server.Session);
+        Assert.Contains("Call apply_cutting_plan to apply this plan", cutting.PlanCutting());
+
+        var byName = await server.Input.LoadNest(record.Name.ToLowerInvariant());
+
+        Assert.StartsWith($"Loaded nest: {record.Name} | id {record.Id} | revision {record.Revision} | Draft", byName);
+        Assert.Contains("Replaced the session's previous nest: its 1 drawing(s) and 1 plate(s)", byName);
+        Assert.Contains("Material: Synthetic Steel Grade A 0.25 in", byName);
+        Assert.Contains(" | units Inches", byName);
+        Assert.Contains("Plates: 1", byName);
+        Assert.Contains("  Plate 0: 48x48, parts=2, utilization=", byName);
+        Assert.Contains(", work area=", byName);
+        Assert.Contains("Drawings: 1", byName);
+        Assert.Contains("  SYN-A: bbox=2.00 x 4.00, required=2, nested=2", byName);
+        var loaded = server.Session.Nest;
+        Assert.Equal(record.Name, loaded.Name);
+        Assert.Equal("SYN-A", Assert.Single(loaded.Drawings).Name);
+        Assert.StartsWith("Error: no cutting plan to apply", cutting.ApplyCuttingPlan());
+        Assert.False(planned.Parts[0].HasManualLeadIns);
+
+        // A name no nest has changes nothing; an id loads the same nest again.
+        Assert.StartsWith("Error: No nest is named 'N26-NOPE'", await server.Input.LoadNest("N26-NOPE"));
+        Assert.Same(loaded, server.Session.Nest);
+        var byId = await server.Input.LoadNest(record.Id.ToString());
+        Assert.StartsWith($"Loaded nest: {record.Name} | id {record.Id} | revision {record.Revision} | Draft", byId);
+        Assert.NotSame(loaded, server.Session.Nest);
+
+        // A file is still read with a nest server set up, and both routes summarize alike after
+        // the line that says where the nest came from.
+        var file = Path.Combine(server.Factory.DirectoryPath, "desktop", "saved.nest");
+        Assert.StartsWith("Saved nest", server.Input.SaveNest(file));
+        var fromFile = await server.Input.LoadNest(file);
+        Assert.StartsWith($"Loaded nest: {record.Name} | file {file}", fromFile);
+        Assert.Equal(byId.Split('\n').Skip(1), fromFile.Split('\n').Skip(1));
+
+        // Nothing went back to the server.
+        Assert.Equal(record.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
     }
 
     [Fact]
@@ -729,7 +796,10 @@ public sealed class McpNestServerToolsTests
         Assert.StartsWith(error, await new LibraryDrawingTools(context).SearchDrawings());
         Assert.StartsWith(error, await new DrawingSetTools(context).SearchSets());
         Assert.StartsWith(error, await new ReleaseTools(context).GetRelease(Guid.NewGuid().ToString()));
-        Assert.StartsWith(error, await new ServerNestTools(context, new NestSession()).NestSummary("N26-0001"));
+        Assert.StartsWith(error, await new ServerNestTools(context).NestSummary("N26-0001"));
+        // load_nest still reads files, so its answer says a name is not one before giving the reason.
+        Assert.StartsWith("Error: 'N26-0001' is not a .nest file path, and no saved nest can be read from the nest server: "
+            + "OpenNest is not in Database mode", await new InputTools(new NestSession(), context).LoadNest("N26-0001"));
     }
 
     // File mode, as storage.json says when the desktop has no nest server.

@@ -6,7 +6,7 @@ using OpenNest.Engine.CuttingPlanning;
 namespace OpenNest.Mcp
 {
     /// <summary>
-    /// The MCP server's state: one nest, empty until a tool loads, opens or builds on it. Created
+    /// The MCP server's state: one nest, empty until a tool loads one or builds on it. Created
     /// plates and imported or created drawings join that nest, so every tool reads and writes the
     /// same <see cref="Nest"/> a save writes.
     /// </summary>

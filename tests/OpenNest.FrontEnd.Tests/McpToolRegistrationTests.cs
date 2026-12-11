@@ -37,4 +37,13 @@ public class McpToolRegistrationTests
             Assert.DoesNotContain(removed, names);
         Assert.Equal(names.Count, names.Distinct().Count());
     }
+
+    [Fact]
+    public void LoadNestIsTheOneToolThatLoadsANestFromAFileOrTheServer()
+    {
+        var names = RegisteredToolNames();
+
+        Assert.Single(names, name => name == "load_nest");
+        Assert.DoesNotContain("open_nest", names);
+    }
 }

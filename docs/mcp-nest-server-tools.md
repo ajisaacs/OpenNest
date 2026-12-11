@@ -14,7 +14,9 @@ They live in `src/OpenNest.Mcp/Tools/`, one class per thing they act on: `Librar
 The tools read this PC's desktop settings when first used (`NestServerContext.Load`):
 
 - `%APPDATA%\OpenNest\storage.json` must be in Database mode with a server URL; otherwise
-  every tool returns `Error: OpenNest is not in Database mode...`.
+  every tool returns `Error: OpenNest is not in Database mode...`. `load_nest` still loads
+  `.nest` files then, and answers a nest id or name with an error that says it is not a
+  `.nest` file path, followed by that reason.
 - New nests are made as File > New makes them (`OpenNest.Desktop.NewNestSource`): nest
   defaults and machines from the server's shared copy or this PC's files
   (`SharedSettingsSource`, `MachineSettingsSource`), the group's units, material, thickness
@@ -48,7 +50,7 @@ name is refused with the ids to choose from, and an unknown one lists similar na
 | `make_nests` | yes | The release; see below. |
 | `renest_nest` | yes | Re-nest a saved Draft or Quote nest; see below. |
 | `nest_summary` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
-| `open_nest` | no | Opens a saved nest into the session, replacing the loaded nest, for `plan_cutting`, `post_nest` and the export tools. Nothing goes back to the server; `save_nest` writes a file. |
+| `load_nest` | no | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | yes | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
 
@@ -126,7 +128,7 @@ make_nests {"sets": [{"set": "1001 A01 Rack", "quantity": 12}],
             "notes": "1001-88R: 12 racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
 nest_summary {"nest": "N26-0001"}
-open_nest {"nest": "N26-0001"}
+load_nest {"nest": "N26-0001"}
 renest_nest {"nest": "N26-0001", "sheetSizes": ["72x144"]}
 undo_release {"release": "<id from make_nests>"}
 ```
@@ -135,5 +137,5 @@ undo_release {"release": "<id from make_nests>"}
 
 `tests/OpenNest.Server.Tests/McpNestServerToolsTests.cs` runs the tools against the in-process
 server (sets by name, a two-material release on two sheet sizes with server-named drafts,
-a merge, guarded re-nests, opening a saved nest into the session, a refused and a partial undo). Never point development or tests
+a merge, guarded re-nests, loading a saved nest into the session, a refused and a partial undo). Never point development or tests
 at the production nest server.

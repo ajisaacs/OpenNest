@@ -1136,7 +1136,7 @@ plates' own saved settings, which must be identical across the plates in scope. 
 - MCP: `plan_cutting(plateIndex = -1, keepPartOrder, cuttingParametersPath)` reports the
   proposal without changing anything and keeps it in the session when it can be applied;
   `-1` plans every occupied plate. `apply_cutting_plan(acceptWarnings)` applies that exact
-  proposal once. `load_nest` and `open_nest` replace the session's nest and drop the proposal.
+  proposal once. `load_nest` (a file or a server nest) replaces the session's nest and drops the proposal.
   Applying is refused when a planned plate left the session or changed since planning (Stale),
   and an unverified plan needs `acceptWarnings=true` on that call. Plate numbers in the report are session plate indices;
   part numbers are 1-based positions in each plate's part list. Save with `save_nest`.

@@ -10,8 +10,8 @@ namespace OpenNest.Mcp.Database;
 
 /// <summary>
 /// What the nest server tools look up before they act: a drawing, set or nest by id or exact
-/// name, a material as the library spells it, the plan of a release and the library lines and
-/// packages of a set estimate. Only reads the server.
+/// name, a saved nest's contents, a material as the library spells it, the plan of a release and
+/// the library lines and packages of a set estimate. Only reads the server.
 /// </summary>
 public sealed class NestServerLookup
 {
@@ -119,6 +119,25 @@ public sealed class NestServerLookup
             _ => (null, $"{exact.Count} nests are named '{nest}'; use an id: "
                 + string.Join("; ", exact.Select(n => $"{n.Name} id {n.Id} ({n.Status}, saved {n.SavedAt:yyyy-MM-dd})"))),
         };
+    }
+
+    /// <summary>
+    /// The nest with this id or exact name, read from its archive with the record's fields
+    /// applied to it (the archive can lag the record, which is authoritative). Null and an error
+    /// when no single nest matches or it has no archive.
+    /// </summary>
+    public async Task<(Nest Nest, NestRecord Record, string Error)> ReadNestAsync(string nest,
+        CancellationToken cancellationToken)
+    {
+        var (record, error) = await ResolveNestAsync(nest, cancellationToken);
+        if (record == null)
+            return (null, null, error);
+        var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+        if (archive == null)
+            return (null, null, $"'{record.Name}' has no archive on the server.");
+        var read = SheetSizeTrials.Read(archive);
+        NestRecordFactory.ApplyMetadata(read, record);
+        return (read, record, null);
     }
 
     // The material and grade as the library spells them (matched by SharedListNames.Key), or an

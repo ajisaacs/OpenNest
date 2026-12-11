@@ -1,9 +1,14 @@
+using System;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using ModelContextProtocol.Server;
 using OpenNest.Engine.BestFit;
 using OpenNest.IO;
+using OpenNest.Mcp.Database;
 using OpenNest.Shapes;
 using CncProgram = OpenNest.CNC.Program;
 
@@ -14,50 +19,114 @@ namespace OpenNest.Mcp.Tools
     {
         private readonly NestSession _session;
 
-        public InputTools(NestSession session)
+        // The nest server load_nest reads saved nests from; null when the session has none.
+        private readonly NestServerContext _server;
+
+        public InputTools(NestSession session, NestServerContext server = null)
         {
             _session = session;
+            _server = server;
         }
 
         [McpServerTool(Name = "load_nest")]
         [Description(
-            "Load a .nest file into the session. Returns a summary of plates, parts, and drawings."
+            "Load a nest into the session from a .nest file or from the nest server, to inspect, nest, plan, post "
+                + "or export it. Replaces the whole session: the nest and any plates and drawings created in it. The "
+                + "server copy is never changed; save_nest writes a .nest file. Returns the nest's material, plates "
+                + "and drawings."
         )]
-        public string LoadNest([Description("Absolute path to the .nest file")] string path)
+        public async Task<string> LoadNest(
+            [Description(
+                "Absolute path to a .nest file, or a saved nest's id or exact name on the nest server (e.g. N26-0001). "
+                    + "Read as a file when it ends in .nest or is a rooted path; otherwise as a server nest."
+            )]
+                string nest,
+            CancellationToken cancellationToken = default
+        )
+        {
+            nest = nest?.Trim() ?? "";
+            if (nest.Length == 0)
+                return NestServerText.Error("give a .nest file's absolute path, or a saved nest's id or exact name.");
+            if (IsNestFile(nest))
+                return LoadFile(nest);
+
+            // The file route above needs no server; only a server nest does.
+            var unavailable = _server == null ? "this session has no nest server." : _server.Error;
+            if (unavailable != null)
+                return NestServerText.Error(
+                    $"'{nest}' is not a .nest file path, and no saved nest can be read from the nest server: {unavailable}");
+
+            return await _server.RunAsync(async () =>
+            {
+                var (loaded, record, error) = await new NestServerLookup(_server).ReadNestAsync(nest, cancellationToken);
+                if (loaded == null)
+                    return NestServerText.Error(error);
+                return Replace(loaded, $"id {record.Id} | revision {record.Revision} | {record.Status}");
+            });
+        }
+
+        // A .nest file when the text ends in .nest or is a rooted path; otherwise a server nest's id or name.
+        private static bool IsNestFile(string nest) =>
+            nest.EndsWith(".nest", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(nest);
+
+        private string LoadFile(string path)
         {
             if (!File.Exists(path))
                 return $"Error: file not found: {path}";
 
-            var reader = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared };
-            var nest = reader.Read();
+            try
+            {
+                var loaded = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared }.Read();
+                return Replace(loaded, $"file {Path.GetFullPath(path)}");
+            }
+            catch (Exception ex)
+            {
+                return $"Error: '{path}' could not be read as a nest ({ex.Message}); the session is unchanged.";
+            }
+        }
+
+        // The one place a whole nest enters the session, from a file or from the server: it replaces
+        // the session's nest with its plates and drawings, and drops a plan made for those plates.
+        private string Replace(Nest loaded, string source)
+        {
+            // Summarized before the swap, so a nest that cannot be read through leaves the session as it was.
+            var summary = Summarize(loaded);
             var replacedDrawings = _session.Nest.Drawings.Count;
             var replacedPlates = _session.Nest.Plates.Count;
-            _session.Nest = nest;
+            _session.Nest = loaded;
             _session.CuttingProposal = null;
 
             var sb = new StringBuilder();
-            sb.AppendLine($"Loaded nest: {nest.Name}");
+            sb.AppendLine($"Loaded nest: {(string.IsNullOrWhiteSpace(loaded.Name) ? "(unnamed)" : loaded.Name)} | {source}");
             if (replacedDrawings > 0 || replacedPlates > 0)
                 sb.AppendLine($"Replaced the session's previous nest: its {replacedDrawings} drawing(s) and "
                     + $"{replacedPlates} plate(s) are no longer in the session.");
-            sb.AppendLine($"Units: {nest.Units}");
-            sb.AppendLine($"Plates: {nest.Plates.Count}");
+            return sb.Append(summary).ToString();
+        }
 
-            for (var i = 0; i < nest.Plates.Count; i++)
+        // What load_nest says of a nest, whichever source it came from.
+        private static string Summarize(Nest loaded)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"Material: {MaterialOf(loaded)} | units {loaded.Units}");
+            sb.AppendLine($"Plates: {loaded.Plates.Count}");
+
+            for (var i = 0; i < loaded.Plates.Count; i++)
             {
-                var plate = nest.Plates[i];
+                var plate = loaded.Plates[i];
                 var work = plate.WorkArea();
                 sb.AppendLine(
-                    $"  Plate {i}: {plate.Size.Width:F1} x {plate.Size.Length:F1}, "
+                    $"  Plate {i}: {SheetSizes.Format(plate.Size)}, "
                         + $"parts={plate.Parts.Count}, "
                         + $"utilization={plate.Utilization():P1}, "
                         + $"work area={work.Width:F1} x {work.Length:F1}"
                 );
             }
 
-            sb.AppendLine($"Drawings: {nest.Drawings.Count}");
+            var drawings = loaded.Drawings.Where(d => !d.IsCutOff).ToList();
+            sb.AppendLine($"Drawings: {drawings.Count}");
 
-            foreach (var dwg in nest.Drawings)
+            foreach (var dwg in drawings)
             {
                 var bbox = dwg.Program.BoundingBox();
                 sb.AppendLine(
@@ -67,6 +136,15 @@ namespace OpenNest.Mcp.Tools
             }
 
             return sb.ToString();
+        }
+
+        // Material, grade and thickness with the shop's name for it, or (none) for a nest that has neither.
+        private static string MaterialOf(Nest nest)
+        {
+            if (string.IsNullOrWhiteSpace(nest.Material?.Name) && nest.Thickness == 0)
+                return "(none)";
+            var text = NestServerText.Material(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
+            return nest.ThicknessName.Length > 0 ? $"{text} ({nest.ThicknessName})" : text;
         }
 
         [McpServerTool(Name = "save_nest")]
