@@ -19,6 +19,8 @@ assert SPEC is not None and SPEC.loader is not None
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 SHA = "a" * 40
+# publish-dev sets CHANNEL=dev for its whole job; tests that want a channel set it themselves.
+os.environ.pop("CHANNEL", None)
 # GitHub's real answer for a user package that does not exist (observed 2026-11-17).
 GITHUB_PACKAGE_NOT_FOUND = {"message": "Package not found.", "documentation_url": "https://docs.github.com/rest/packages/packages#get-a-package-for-a-user", "status": "404"}
 BASE = "mcr.microsoft.com/dotnet/aspnet@sha256:" + "b" * 64
