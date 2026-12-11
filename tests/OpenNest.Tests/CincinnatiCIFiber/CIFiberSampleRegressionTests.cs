@@ -71,7 +71,7 @@ public class CIFiberSampleRegressionTests
     private static string PostNest(Nest nest)
     {
         var post = new CIFiberPostProcessor(
-            new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K" }
+            new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", PostedAccuracy = 3 }
         );
         using var ms = new MemoryStream();
         post.Post(nest, ms);
