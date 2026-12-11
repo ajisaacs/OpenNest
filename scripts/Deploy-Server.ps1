@@ -1,10 +1,17 @@
 <#
 Build the OpenNest.Server image from this checkout with the local Docker engine
-and redeploy it to a remote Docker Compose stack over SSH.
+and redeploy it to a remote Docker Compose stack over SSH, or, with -Published,
+deploy an image the Server image workflow already published to GHCR.
 
-Steps: docker build -> docker save -> scp -> docker load on the host -> stop the
-running container -> back up its data volume -> point the stack's compose.yml at
-the new tag -> docker compose up -d -> wait for the container's health check.
+Steps: docker build -> docker save -> scp -> docker load on the host (or, with
+-Published, docker pull on the host) -> stop the running container -> back up
+its data volume -> point the stack's compose.yml at the new image -> docker
+compose up -d -> wait for the container's health check.
+
+-Published takes a GHCR tag: dev-<short commit> for a development image (every
+green master push that touches the server publishes one) or X.Y.Z for a release.
+Prefer dev-<commit> over the rolling dev tag so the stack pins one build. The
+stack's image lines may name the local or the GHCR image; both are rewritten.
 
 The image is a development build (VERSION stays 0.0.0-dev); its tag is
 yyyyMMdd-<short sha>, with "-dirty" when server sources have uncommitted
@@ -20,6 +27,8 @@ Examples:
   powershell -ExecutionPolicy Bypass -File scripts/Deploy-Server.ps1 `
       -DeployHost myhost -StackDir ~/docker/opennest `
       -LocalComposeFile D:\path\to\config-repo\opennest\compose.yml
+  powershell -ExecutionPolicy Bypass -File scripts/Deploy-Server.ps1 `
+      -DeployHost myhost -StackDir ~/docker/opennest -Published dev-1a2b3c4d
 #>
 
 Param(
@@ -30,6 +39,10 @@ Param(
     [Parameter(Mandatory)]
     [string]$StackDir,
     [string]$ImageName = "opennest-server",
+    # Deploy this published GHCR tag (dev-<short commit> or X.Y.Z) instead of
+    # building: the host pulls it anonymously. Not with -Tag or -NoPull.
+    [string]$Published,
+    [string]$Registry = "ghcr.io/ajisaacs",
     # Defaults to yyyyMMdd-<short sha>[-dirty].
     [string]$Tag,
     [string]$ContainerName = "opennest",
@@ -52,67 +65,96 @@ $ScriptDir = Split-Path -Parent $PSCommandPath
 $RepoRoot = if ((Split-Path -Leaf $ScriptDir) -eq 'scripts') { Split-Path -Parent $ScriptDir } else { $ScriptDir }
 Write-Host "Repository root: $RepoRoot"
 
-$Dockerfile = Join-Path $RepoRoot 'src\OpenNest.Server\Dockerfile'
-if (-not (Test-Path -LiteralPath $Dockerfile)) { throw "Dockerfile not found at: $Dockerfile" }
-
-foreach ($tool in 'docker', 'git', 'ssh', 'scp') {
+foreach ($tool in 'ssh', 'scp') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool was not found on PATH" }
 }
-
-$Revision = (& git -C $RepoRoot rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed" }
-$ShortRevision = $Revision.Substring(0, 8)
-$Branch = (& git -C $RepoRoot rev-parse --abbrev-ref HEAD).Trim()
-
-# Only the directories the Dockerfile copies affect the image.
-$ServerSources = 'OpenNest.Server', 'OpenNest.Server.Worker', 'OpenNest.Api', 'OpenNest.Engine', 'OpenNest.IO', 'OpenNest.Data', 'OpenNest.Core'
-$Dirty = & git -C $RepoRoot status --porcelain -- $ServerSources
-if ($Dirty) {
-    Write-Warning "Uncommitted changes in server sources are included in this build:"
-    $Dirty | ForEach-Object { Write-Warning "  $_" }
-}
-
-if (-not $Tag) {
-    $Tag = "{0}-{1}" -f (Get-Date -Format 'yyyyMMdd'), $ShortRevision
-    if ($Dirty) { $Tag += "-dirty" }
-}
-$Image = "${ImageName}:$Tag"
 $Remote = "${DeployUser}@${DeployHost}"
-Write-Host "Building $Image from $Branch @ $ShortRevision"
 
-$buildArgs = @('build', '-f', $Dockerfile, '-t', $Image, '--build-arg', "SOURCE_REVISION=$Revision")
-if (-not $NoPull) { $buildArgs += '--pull' }
-$buildArgs += $RepoRoot
-& docker @buildArgs
-if ($LASTEXITCODE -ne 0) { throw "docker build failed with exit code $LASTEXITCODE" }
+function New-WorkDir {
+    $script:WorkDir = Join-Path ([IO.Path]::GetTempPath()) "opennest-server-deploy-$Tag"
+    New-Item -ItemType Directory -Force -Path $script:WorkDir | Out-Null
+}
 
-$WorkDir = Join-Path ([IO.Path]::GetTempPath()) "opennest-server-deploy-$Tag"
-New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
-$ImageTar = Join-Path $WorkDir "$ImageName-$Tag.tar"
+if ($Published) {
+    if ($Tag -or $NoPull) { throw "-Published cannot be combined with -Tag or -NoPull" }
+    if ($Published -notmatch '^(dev-[0-9a-f]{8}|dev|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$') {
+        throw "-Published must be dev-<8-character commit>, dev or X.Y.Z"
+    }
+    if ($Published -eq 'dev') { Write-Warning "The rolling dev tag moves with master; prefer dev-<commit> to pin this build." }
+    $Tag = $Published
+    $Image = "$Registry/${ImageName}:$Tag"
+    $Source = 'pull'
+    New-WorkDir
+}
+else {
+    $Dockerfile = Join-Path $RepoRoot 'src\OpenNest.Server\Dockerfile'
+    if (-not (Test-Path -LiteralPath $Dockerfile)) { throw "Dockerfile not found at: $Dockerfile" }
+
+    foreach ($tool in 'docker', 'git') {
+        if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool was not found on PATH" }
+    }
+
+    $Revision = (& git -C $RepoRoot rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed" }
+    $ShortRevision = $Revision.Substring(0, 8)
+    $Branch = (& git -C $RepoRoot rev-parse --abbrev-ref HEAD).Trim()
+
+    # Only the directories the Dockerfile copies affect the image.
+    $ServerSources = 'OpenNest.Server', 'OpenNest.Server.Worker', 'OpenNest.Api', 'OpenNest.Engine', 'OpenNest.IO', 'OpenNest.Data', 'OpenNest.Core'
+    $Dirty = & git -C $RepoRoot status --porcelain -- $ServerSources
+    if ($Dirty) {
+        Write-Warning "Uncommitted changes in server sources are included in this build:"
+        $Dirty | ForEach-Object { Write-Warning "  $_" }
+    }
+
+    if (-not $Tag) {
+        $Tag = "{0}-{1}" -f (Get-Date -Format 'yyyyMMdd'), $ShortRevision
+        if ($Dirty) { $Tag += "-dirty" }
+    }
+    $Image = "${ImageName}:$Tag"
+    Write-Host "Building $Image from $Branch @ $ShortRevision"
+
+    $buildArgs = @('build', '-f', $Dockerfile, '-t', $Image, '--build-arg', "SOURCE_REVISION=$Revision")
+    if (-not $NoPull) { $buildArgs += '--pull' }
+    $buildArgs += $RepoRoot
+    & docker @buildArgs
+    if ($LASTEXITCODE -ne 0) { throw "docker build failed with exit code $LASTEXITCODE" }
+
+    New-WorkDir
+    $ImageTar = Join-Path $WorkDir "$ImageName-$Tag.tar"
+
+    # PowerShell 5.1 pipes between native commands as text, so save to a file
+    # instead of streaming docker save into ssh.
+    Write-Host "Saving image to $ImageTar..."
+    & docker save -o $ImageTar $Image
+    if ($LASTEXITCODE -ne 0) { throw "docker save failed with exit code $LASTEXITCODE" }
+    $Source = "/tmp/$ImageName-$Tag.tar"
+}
+
 $RemoteScriptPath = Join-Path $WorkDir 'deploy.sh'
-
-# PowerShell 5.1 pipes between native commands as text, so save to a file
-# instead of streaming docker save into ssh.
-Write-Host "Saving image to $ImageTar..."
-& docker save -o $ImageTar $Image
-if ($LASTEXITCODE -ne 0) { throw "docker save failed with exit code $LASTEXITCODE" }
 
 $remoteScript = @'
 set -euo pipefail
-tar_file=$1; image_name=$2; tag=$3; stack_dir=$4; container=$5; volume=$6
+source=$1; image=$2; tag=$3; stack_dir=$4; container=$5; volume=$6
 backup_root=$7; skip_backup=$8; health_timeout=$9
-image="$image_name:$tag"
+# Image lines may name the local build or a registry image of the same name.
+repo=${image%:*}; base=${repo##*/}
 expand() { case $1 in "~"|"~/"*) printf '%s\n' "$HOME${1#\~}";; *) printf '%s\n' "$1";; esac; }
 stack_dir=$(expand "$stack_dir"); backup_root=$(expand "$backup_root")
 
-echo "Loading $image..."
-docker load -i "$tar_file"
-rm -f "$tar_file"
+if [ "$source" = pull ]; then
+    echo "Pulling $image..."
+    docker pull "$image"
+else
+    echo "Loading $image..."
+    docker load -i "$source"
+    rm -f "$source"
+fi
 
 cd "$stack_dir"
-previous=$(sed -nE "s/^[[:space:]]*image:[[:space:]]*$image_name:([^[:space:]]+).*/\1/p" compose.yml | head -n1)
-[ -n "$previous" ] || { echo "No 'image: $image_name:<tag>' line in $stack_dir/compose.yml" >&2; exit 1; }
-echo "Current tag: $previous"
+previous=$(sed -nE "s|^[[:space:]]*image:[[:space:]]*(([^[:space:]]*/)?$base:[^[:space:]]+).*|\1|p" compose.yml | head -n1)
+[ -n "$previous" ] || { echo "No 'image: [registry/]$base:<tag>' line in $stack_dir/compose.yml" >&2; exit 1; }
+echo "Current image: $previous"
 
 backup_dir=
 if [ "$skip_backup" != "1" ]; then
@@ -132,7 +174,7 @@ if [ -n "$backup_dir" ]; then
     ls -lh "$backup_dir"
 fi
 
-sed -i -E "s|^([[:space:]]*image:[[:space:]]*)$image_name:[^[:space:]]+|\1$image|" compose.yml
+sed -i -E "s|^([[:space:]]*image:[[:space:]]*)([^[:space:]]*/)?$base:[^[:space:]]+|\1$image|" compose.yml
 docker compose up -d
 
 echo "Waiting for $container to report healthy..."
@@ -149,7 +191,7 @@ if [ "$status" != healthy ]; then
     docker logs --tail 50 "$container" >&2 || true
     echo >&2
     echo "Roll back: docker compose stop; restore $backup_dir/$volume.tar.gz into $volume;" >&2
-    echo "set the compose image back to $image_name:$previous; docker compose up -d" >&2
+    echo "set the compose image back to $previous; docker compose up -d" >&2
     exit 1
 fi
 
@@ -160,16 +202,17 @@ echo "Deployed $image (previous: $previous)."
 [IO.File]::WriteAllText($RemoteScriptPath, ($remoteScript -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
 
 try {
-    $RemoteTar = "/tmp/$ImageName-$Tag.tar"
     $RemoteScript = "/tmp/opennest-server-deploy-$Tag.sh"
-    Write-Host "Copying image to ${Remote}..."
-    & scp $ImageTar "${Remote}:$RemoteTar"
-    if ($LASTEXITCODE -ne 0) { throw "scp of the image failed" }
+    if (-not $Published) {
+        Write-Host "Copying image to ${Remote}..."
+        & scp $ImageTar "${Remote}:$Source"
+        if ($LASTEXITCODE -ne 0) { throw "scp of the image failed" }
+    }
     & scp $RemoteScriptPath "${Remote}:$RemoteScript"
     if ($LASTEXITCODE -ne 0) { throw "scp of the deploy script failed" }
 
     $skip = if ($SkipBackup) { '1' } else { '0' }
-    & ssh $Remote bash $RemoteScript $RemoteTar $ImageName $Tag "'$StackDir'" $ContainerName $VolumeName "'$BackupRoot'" $skip $HealthTimeoutSeconds
+    & ssh $Remote bash $RemoteScript $Source $Image $Tag "'$StackDir'" $ContainerName $VolumeName "'$BackupRoot'" $skip $HealthTimeoutSeconds
     $deployExit = $LASTEXITCODE
     & ssh $Remote rm -f $RemoteScript
     if ($deployExit -ne 0) { throw "Remote deploy failed with exit code $deployExit (see output above)" }
@@ -180,7 +223,7 @@ finally {
 
 if ($LocalComposeFile) {
     $compose = Get-Content -LiteralPath $LocalComposeFile -Raw
-    $updated = [regex]::Replace($compose, "(?m)^(\s*image:\s*)$([regex]::Escape($ImageName)):\S+", "`${1}$Image")
+    $updated = [regex]::Replace($compose, "(?m)^(\s*image:\s*)(?:\S*/)?$([regex]::Escape($ImageName)):\S+", "`${1}$Image")
     if ($updated -eq $compose) {
         Write-Warning "No '$ImageName' image line changed in $LocalComposeFile"
     }

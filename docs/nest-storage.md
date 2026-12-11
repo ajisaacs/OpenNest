@@ -1401,6 +1401,13 @@ a config repository's copy, uncommitted. Host, user and paths are parameters so
 no private address is in source; `-SkipBackup` and `-NoPull` are available but
 the backup is the only way back across a schema upgrade.
 
+`-Published <tag>` deploys an image the `Server image` workflow already published
+instead of building one: the host pulls `ghcr.io/ajisaacs/opennest-server:<tag>`
+anonymously, then the same stop, backup, rewrite and health wait follow. Use
+`dev-<short commit>` for a development image of a `master` commit or `X.Y.Z` for a
+release; see [development images](releasing.md#development-images). The image lines
+may name either the local or the published image; both are rewritten.
+
 Build from a pushed commit (a clean worktree is simplest) so the running image
 can be traced. When the build raises the schema version, first run the new image
 in a throwaway loopback container on a snapshot of the live database and check

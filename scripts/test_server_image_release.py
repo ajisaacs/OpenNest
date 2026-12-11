@@ -601,7 +601,7 @@ class SpecRegressions(unittest.TestCase):
     def test_workflow_builds_without_attestations(self):
         workflow = pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/server-image.yml"
         builds = workflow.read_text().split("docker build ")[1:]
-        self.assertEqual(len(builds), 2)
+        self.assertEqual(len(builds), 3)
         for build in builds:
             invocation = build.split('tee "$RESULTS/build.log"')[0]
             self.assertIn("--provenance=false", invocation)
@@ -759,7 +759,7 @@ class WorkflowBehavior(unittest.TestCase):
                     while end < len(lines) and (not lines[end] or lines[end].startswith("          ")):
                         end += 1
                     scripts.append("\n".join(value[10:] for value in lines[start:end]))
-        self.assertEqual(len(scripts), 2)
+        self.assertEqual(len(scripts), 3)
         for script in scripts:
             with tempfile.TemporaryDirectory() as directory:
                 env = {"PATH": "/usr/bin", "RESULTS": directory, "VERSION": "1.2.3", "SOURCE_SHA": SHA,
@@ -769,6 +769,109 @@ class WorkflowBehavior(unittest.TestCase):
                                         env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 17, result.stdout + result.stderr)
             self.assertNotIn("UNSAFE_CONTINUATION", result.stdout)
+
+
+class DevelopmentChannel(unittest.TestCase):
+    def test_dev_version_is_the_minor_after_the_newest_strict_release(self):
+        tags = ["v0.7.0", "v0.10.2", "v0.8.0", "v1.0.0-rc1", "dev-build", "v0.9"]
+        self.assertEqual(release.next_dev_version(tags, 4321), "0.11.0-dev.4321")
+        for tags, count in (([], 5), (["v1.2.3-rc1"], 5), (["v1.2.3"], 0)):
+            with self.subTest(tags=tags, count=count), self.assertRaises(release.ReleaseError):
+                release.next_dev_version(tags, count)
+
+    def test_dev_version_format_is_strict(self):
+        self.assertEqual(release.image_version("0.9.0-dev.12", "dev"), "0.9.0-dev.12")
+        for value in ("0.9.0", "0.9.0-dev.012", "0.9.0-dev.", "v0.9.0-dev.1", "0.9.0-dev.1\n", "0.9.0-rc.1"):
+            with self.subTest(value=value), self.assertRaises(release.ReleaseError):
+                release.image_version(value, "dev")
+        # A release channel never accepts a development version.
+        with self.assertRaises(release.ReleaseError):
+            release.image_version("0.9.0-dev.12", "release")
+
+    def test_channel_is_release_or_dev_only(self):
+        for value, expected in (("", "release"), ("dev", "dev")):
+            with mock.patch.dict(os.environ, {"CHANNEL": value}):
+                self.assertEqual(release.channel(), expected)
+        with mock.patch.dict(os.environ, {"CHANNEL": "latest"}), self.assertRaises(release.ReleaseError):
+            release.channel()
+
+    def test_dev_tags_never_take_release_tags(self):
+        self.assertEqual(release.immutable_tags("dev", "0.9.0-dev.12", SHA), ("dev-" + SHA[:8],))
+        self.assertEqual(release.published_tags("dev", "0.9.0-dev.12", SHA), ("dev-" + SHA[:8], "dev"))
+        self.assertEqual(release.published_tags("release", "1.2.3", SHA), ("1.2.3", "sha-" + SHA))
+
+    def test_dev_source_requires_a_primary_master_push_at_head(self):
+        calls = {("rev-parse", "HEAD"): SHA, ("rev-list", "--count", SHA): "250",
+                 ("tag", "--list", "v*"): "v0.7.0\nv0.8.0"}
+        with mock.patch.object(release, "git", side_effect=lambda *args: calls[args]):
+            self.assertEqual(release.resolve_dev_source(release.REPO, "push", "refs/heads/master", SHA),
+                             (SHA, "0.9.0-dev.250"))
+            for repo, event, ref, sha in (("fork/OpenNest", "push", "refs/heads/master", SHA),
+                                          (release.REPO, "pull_request", "refs/heads/master", SHA),
+                                          (release.REPO, "workflow_dispatch", "refs/heads/master", SHA),
+                                          (release.REPO, "push", "refs/heads/other", SHA),
+                                          (release.REPO, "push", "refs/heads/master", "b" * 40),
+                                          (release.REPO, "push", "refs/heads/master", "")):
+                with self.subTest(repo=repo, event=event, ref=ref, sha=sha), self.assertRaises(release.ReleaseError):
+                    release.resolve_dev_source(repo, event, ref, sha)
+
+    def test_dev_preflight_checks_only_the_commit_tag(self):
+        client = RegistrySafety().preflight_client(tags=["dev", "1.2.3"])
+        path = release.registry_path("manifests/dev-" + SHA[:8])
+        client.responses[path] = response(404, {"errors": [{"code": "MANIFEST_UNKNOWN"}]})
+        release.preflight(client, "0.9.0-dev.12", SHA, release.immutable_tags("dev", "0.9.0-dev.12", SHA))
+        self.assertIn(path, client.calls)
+        client = RegistrySafety().preflight_client(tags=["dev-" + SHA[:8]])
+        with self.assertRaisesRegex(release.ReleaseError, "existing immutable tag"):
+            release.preflight(client, "0.9.0-dev.12", SHA, release.immutable_tags("dev", "0.9.0-dev.12", SHA))
+
+    def test_dev_readback_requires_both_tags_on_the_smoked_image(self):
+        client, local = ReadbackSafety().fixture()
+        local["Config"] = copy.deepcopy(local["Config"])
+        local["Config"]["Labels"]["org.opencontainers.image.version"] = "0.9.0-dev.12"
+        tags = release.published_tags("dev", "0.9.0-dev.12", SHA)
+        for tag in tags:
+            client.responses[release.registry_path("manifests/" + tag)] = \
+                client.responses[release.registry_path("manifests/1.2.3")]
+        client.responses[release.registry_path("blobs/" + local["Id"])] = (200, {}, encoded(local["image_config"]))
+        local["image_config"]["config"]["Labels"]["org.opencontainers.image.version"] = "0.9.0-dev.12"
+        # The fixture's registry config still says 1.2.3, so readback must refuse it.
+        with self.assertRaises(release.ReleaseError):
+            release.readback(client, "0.9.0-dev.12", SHA, local, tags)
+        other = encoded({"schemaVersion": 2, "mediaType": release.MANIFEST_TYPES[0], "config": {}, "layers": []})
+        client, local = ReadbackSafety().fixture()
+        for tag in tags:
+            client.responses[release.registry_path("manifests/" + tag)] = \
+                client.responses[release.registry_path("manifests/1.2.3")]
+        client.responses[release.registry_path("manifests/dev")] = (200, {"docker-content-digest": digest(other)}, other)
+        with self.assertRaises(release.ReleaseError):
+            release.readback(client, "1.2.3", SHA, local, tags)
+
+
+class DevelopmentWorkflow(unittest.TestCase):
+    def section(self):
+        workflow = pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/server-image.yml"
+        return workflow.read_text().split("\n  publish-dev:\n", 1)[1]
+
+    def test_only_primary_master_pushes_publish_dev_images(self):
+        condition = self.section().split("    if: >-\n", 1)[1].split("    runs-on:", 1)[0]
+        self.assertIn("github.repository == 'ajisaacs/OpenNest'", condition)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master'", condition)
+        self.assertNotIn("pull_request", condition)
+
+    def test_dev_job_smokes_before_any_registry_write_and_pushes_only_dev_tags(self):
+        job = self.section()
+        self.assertIn("CHANNEL: dev", job)
+        self.assertIn("cancel-in-progress: false", job)
+        smoke = job.index("scripts/Test-ServerContainer.sh")
+        preflight = job.index("server_image_release.py preflight")
+        login = job.index("docker login")
+        readback = job.index("server_image_release.py readback")
+        self.assertLess(smoke, preflight)
+        self.assertLess(preflight, login)
+        self.assertLess(login, readback)
+        pushes = [line.strip() for line in job.splitlines() if line.strip().startswith("docker push")]
+        self.assertEqual(pushes, ['docker push "$image:dev-$short"', 'docker push "$image:dev"'])
 
 
 class RealSourceResolution(unittest.TestCase):

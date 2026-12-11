@@ -72,8 +72,9 @@ remain follow-up hardening.
 
 ## Server image (separate from Windows candidates)
 
-`Server image` validates relevant PRs and `master` pushes without registry login,
-package-write permissions, or registry upload. It builds/tests with .NET 8, records pinned
+`Server image` validates relevant PRs without registry login,
+package-write permissions, or registry upload; `master` pushes run the same gates
+and then publish a development image (below). It builds/tests with .NET 8, records pinned
 SDK/runtime base digests, builds a single-platform `linux/amd64` image without cache
 or attestations (`--provenance=false --sbom=false`), and runs the real-client
 container persistence/backup/restore smoke. A Windows `v*` tag build alone never
@@ -90,6 +91,23 @@ server/image gates, and pushes the *same smoked image* to
 `ghcr.io/ajisaacs/opennest-server:X.Y.Z` and `:sha-<full-commit>` only. Both tags must
 be absent; retries after even a partial upload stop instead of overwriting. There
 are no `latest`, major, or minor aliases. Do not dispatch just to test publication.
+
+### Development images
+
+Every `master` push in `ajisaacs/OpenNest` that touches server paths runs
+`publish-dev` instead of `validate`: the same build, server tests and container
+smoke, then the same fail-closed package preflight and exact registry readback as a
+release. It pushes `dev-<first 8 characters of the commit>`, which must be absent
+and never moves, and moves the rolling `dev` tag to it. The image version is
+`X.Y.Z-dev.N` (the minor after the newest `vX.Y.Z` tag, N the commit count), as
+the desktop's `dev-build` uses, so a development image never takes a release's
+`X.Y.Z` or `sha-<commit>` tags and a later release of the same commit still
+publishes. Runs queue in push order and are never cancelled mid-upload. A rerun of
+the same commit stops at the existing `dev-<commit>` tag. Only server tests gate it,
+not the full cross-platform suite, and there is no separate pulled-image job, so a
+development image is not a verified release. Deploy one by its `dev-<commit>` tag
+(`scripts/Deploy-Server.ps1 -Published dev-<commit>`) rather than `dev`, so the
+stack stays pinned to one build.
 
 The image is **public**: the source repository is public, and
 anyone may pull the image without a GitHub login. Publishing it does not make a

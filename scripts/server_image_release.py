@@ -2,7 +2,13 @@
 """Fail-closed, read-only source/GHCR checks. This tool never tags or pushes.
 
 Credentials stay in memory; outputs contain only validated provenance/digests.
-The workflow alone owns Docker login and the two explicit push commands.
+The workflow alone owns Docker login and the explicit push commands.
+
+Two channels publish. A release (CHANNEL unset) pushes X.Y.Z and sha-<commit>
+for an approved vX.Y.Z tag. A development build (CHANNEL=dev) pushes
+dev-<short commit> and moves the rolling dev tag for a green master push; its
+version is X.Y.Z-dev.N like the desktop's dev-build, so it never takes a
+release's tags.
 """
 import argparse
 import base64
@@ -48,6 +54,62 @@ def version(tag):
     require(isinstance(tag, str) and re.fullmatch(
         r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag), "invalid release tag")
     return tag[1:]
+
+
+DEV_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-dev\.(0|[1-9][0-9]*)")
+SHORT_SHA = 8
+ROLLING_DEV_TAG = "dev"
+
+
+def dev_version(value):
+    require(isinstance(value, str) and DEV_VERSION.fullmatch(value), "invalid development version")
+    return value
+
+
+def channel():
+    value = os.environ.get("CHANNEL", "")
+    require(value in ("", "dev"), "unknown publication channel")
+    return value or "release"
+
+
+def image_version(value, kind):
+    return dev_version(value) if kind == "dev" else version("v" + value)
+
+
+def immutable_tags(kind, image_version_value, sha):
+    """Tags that must be absent before upload and never move afterwards."""
+    if kind == "dev":
+        return ("dev-" + commit(sha)[:SHORT_SHA],)
+    return (image_version_value, "sha-" + commit(sha))
+
+
+def published_tags(kind, image_version_value, sha):
+    tags = immutable_tags(kind, image_version_value, sha)
+    return tags + (ROLLING_DEV_TAG,) if kind == "dev" else tags
+
+
+def next_dev_version(tags, count):
+    """X.Y.Z-dev.N: the minor after the newest vX.Y.Z tag, N the commit count."""
+    releases = []
+    for tag in tags:
+        try:
+            releases.append(tuple(int(part) for part in version(tag).split(".")))
+        except ReleaseError:
+            continue
+    require(releases, "no vX.Y.Z release tag found")
+    require(isinstance(count, int) and count > 0, "invalid commit count")
+    major, minor, _ = max(releases)
+    return dev_version("%d.%d.0-dev.%d" % (major, minor + 1, count))
+
+
+def resolve_dev_source(repo, event, ref, event_sha):
+    require(repo == REPO, "publication requires the primary repository")
+    require(event == "push" and ref == "refs/heads/master", "development builds publish only from master pushes")
+    sha = commit(event_sha)
+    require(git("rev-parse", "HEAD") == sha, "checkout is not the pushed master commit")
+    count = git("rev-list", "--count", sha)
+    require(re.fullmatch(r"[1-9][0-9]*", count) is not None, "invalid commit count")
+    return sha, next_dev_version(git("tag", "--list", "v*").split(), int(count))
 
 
 def commit(value):
@@ -191,7 +253,7 @@ class Client:
         return result
 
 
-def preflight(client, release_version, sha):
+def preflight(client, release_version, sha, reserved_tags=None):
     status, _, body = client.get(REPO_API)
     repo = json_body(body)
     require(status == 200 and isinstance(repo, dict) and repo.get("full_name") == REPO and
@@ -208,7 +270,8 @@ def preflight(client, release_version, sha):
             (data.get("tags") is None or (isinstance(data.get("tags"), list) and
              all(isinstance(tag, str) for tag in data["tags"]))), "malformed registry tag list")
     require("tags" in data and "link" not in tags_response[1], "incomplete registry tag list")
-    reserved_tags = (release_version, "sha-" + sha)
+    if reserved_tags is None:
+        reserved_tags = immutable_tags("release", release_version, sha)
     require(not any(tag in (data["tags"] or []) for tag in reserved_tags), "refusing existing immutable tag")
     for tag in reserved_tags:
         require(absent(*client.get(registry_path("manifests/" + tag))), "refusing existing immutable tag")
@@ -360,11 +423,11 @@ def check_local(local, release_version, sha):
             "source_sha": sha, "runtime_image": base, "source": SOURCE}
 
 
-def readback(client, release_version, sha, local):
+def readback(client, release_version, sha, local, tags=None):
     result = check_local(local, release_version, sha)
     manifests = []
     digests = []
-    for tag in (release_version, "sha-" + sha):
+    for tag in tags or published_tags("release", release_version, sha):
         status, headers, body = client.get(registry_path("manifests/" + tag))
         require(status == 200, "published tag readback failed")
         remote_digest = sha256(headers.get("docker-content-digest"))
@@ -372,7 +435,7 @@ def readback(client, release_version, sha, local):
         manifest = image_manifest(body)
         manifests.append(manifest)
         digests.append(remote_digest)
-    require(digests[0] == digests[1], "published tags have different digests")
+    require(len(set(digests)) == 1, "published tags have different digests")
     descriptor = manifests[0]["config"]
     config_digest = sha256(descriptor.get("digest"))
     require(config_digest == result["config_digest"], "registry config differs from smoked local config")
@@ -420,7 +483,7 @@ def save(name, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("source", "bases", "local", "preflight", "readback", "pulled"))
+    parser.add_argument("operation", choices=("source", "dev-source", "bases", "local", "preflight", "readback", "pulled"))
     args = parser.parse_args()
     if args.operation == "source":
         tag = os.environ.get("TAG", "")
@@ -428,6 +491,12 @@ def main():
                              os.environ.get("GITHUB_REF"), tag, os.environ.get("GITHUB_SHA"))
         outputs({"source_sha": sha, "version": version(tag)})
         save("source.json", {"source_sha": sha, "version": version(tag), "tag": tag})
+        return
+    if args.operation == "dev-source":
+        sha, dev = resolve_dev_source(os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_EVENT_NAME"),
+                                      os.environ.get("GITHUB_REF"), os.environ.get("GITHUB_SHA"))
+        outputs({"source_sha": sha, "version": dev})
+        save("source.json", {"source_sha": sha, "version": dev, "channel": "dev"})
         return
     if args.operation == "bases":
         bases = {}
@@ -442,11 +511,12 @@ def main():
         outputs(bases)
         save("bases.json", bases)
         return
-    release_version = version("v" + os.environ.get("VERSION", ""))
+    kind = channel()
+    release_version = image_version(os.environ.get("VERSION", ""), kind)
     sha = commit(os.environ.get("SOURCE_SHA", ""))
     require(git("rev-parse", "HEAD") == sha, "checkout is not the exact tested source")
     if args.operation == "preflight":
-        save("preflight.json", preflight(Client(), release_version, sha))
+        save("preflight.json", preflight(Client(), release_version, sha, immutable_tags(kind, release_version, sha)))
         return
     local = local_identity(os.environ.get("LOCAL_IMAGE", ""))
     if args.operation == "readback":
@@ -458,7 +528,7 @@ def main():
         except OSError:
             raise ReleaseError("pre-smoke identity unavailable") from None
         require(previous == check_local(local, release_version, sha), "image differs from pre-smoke identity")
-        result = readback(client, release_version, sha, local)
+        result = readback(client, release_version, sha, local, published_tags(kind, release_version, sha))
         outputs({"manifest_digest": result["manifest_digest"], "config_digest": result["config_digest"]})
         save("registry.json", result)
     else:
