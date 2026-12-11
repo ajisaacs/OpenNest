@@ -65,12 +65,22 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         var setup = new SetupTools(session);
         Assert.Contains("removed 0 parts", setup.ClearPlate(1));
         var tools = new NestingTools(session);
-        Assert.Contains("consumed", Repeat(session, 1, "B", 1));
-        Assert.Contains("consumed", tools.FillPlate(1, "B", 1));
-        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
-        Assert.Contains("consumed", tools.FillPlate(1, "B", 1, remnants: true));
-        Assert.Contains("consumed", tools.PackPlate(1, McpItems.Of(("B", 1))));
-        Assert.Contains("consumed", tools.AutoNestPlate(1, McpItems.Of(("B", 1)), allowInvalid: true));
+        // Every tool that places parts or takes stock refuses the consumed entry in the same words.
+        const string consumed = "Error: this empty entry was consumed by a repeated layout; select or create an "
+            + "unused stock plate. Nothing committed.";
+        Assert.Equal(consumed, Repeat(session, 1, "B", 1));
+        Assert.Equal(consumed, tools.FillPlate(1, "B", 1));
+        Assert.Equal(consumed, tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
+        Assert.Equal(consumed, tools.FillPlate(1, "B", 1, remnants: true));
+        Assert.Equal(consumed, tools.PackPlate(1, McpItems.Of(("B", 1))));
+        Assert.Equal(consumed, tools.AutoNestPlate(1, McpItems.Of(("B", 1)), allowInvalid: true));
+        Assert.False(session.TryGetUnconsumedPlate(1, out var refused, out var refusal));
+        Assert.Null(refused);
+        Assert.Equal(consumed, refusal);
+        // The entry is still a plate: tools that only read or clear it find it.
+        Assert.True(session.TryGetPlate(1, out var entry, out var none));
+        Assert.Same(session.GetPlate(1), entry);
+        Assert.Null(none);
         Assert.Contains("Nothing committed", Repeat(session, 2, "B"));
         Assert.Same(part, Assert.Single(owner.Parts));
         Assert.Equal(2, session.GetDrawing("A").Quantity.Nested);

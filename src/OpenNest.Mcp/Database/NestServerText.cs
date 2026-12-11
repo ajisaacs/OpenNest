@@ -19,6 +19,14 @@ internal static class NestServerText
 
     public static string Error(string message) => "Error: " + message;
 
+    /// <summary>The refusal for a thickness that is given but is not a number greater than zero; null otherwise.</summary>
+    public static string ThicknessRefusal(double? thickness) =>
+        thickness is { } t && (!double.IsFinite(t) || t <= 0) ? Error("thickness must be a number greater than zero.") : null;
+
+    /// <summary>The refusal for a name that is given but blank; null otherwise.</summary>
+    public static string BlankNameRefusal(string name) =>
+        name != null && name.Trim().Length == 0 ? Error("name cannot be blank.") : null;
+
     public static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? "(none)" : text;
 
     public static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
@@ -30,7 +38,14 @@ internal static class NestServerText
     public static string Size(DrawingGeometrySummary geometry) =>
         geometry is { IsMeasured: true } ? $" | {Number(geometry.Length)} x {Number(geometry.Width)}" : "";
 
-    public static string Quoted(string text) => string.IsNullOrEmpty(text) ? "(blank)" : $"\"{text}\"";
+    public static string Quoted(string text) => string.IsNullOrEmpty(text) ? "(blank)" : $"\"{Echo(text)}\"";
+
+    /// <summary>
+    /// Free text an answer repeats (notes, comments), with its lines after the first indented, so a
+    /// note line that happens to start with <c>Error:</c> never reads as the answer's own failure
+    /// line (<see cref="ToolErrorResults.IsErrorText"/>).
+    /// </summary>
+    public static string Echo(string text) => text.Replace("\n", "\n  ");
 
     public static string Similar(IEnumerable<string> names)
     {
@@ -63,7 +78,7 @@ internal static class NestServerText
         sb.AppendLine($"{set.Name} | id {set.Id} | revision {set.Revision} | customer {Blank(set.Customer)}{(set.Archived ? " | archived" : "")}");
         sb.AppendLine($"Saved {set.SavedAt:yyyy-MM-dd HH:mm} by {Blank(set.SavedBy)}");
         if (set.Notes.Length > 0)
-            sb.AppendLine($"Notes: {set.Notes}");
+            sb.AppendLine($"Notes: {Echo(set.Notes)}");
         sb.AppendLine($"Members ({set.Members.Count}), quantity per kit:");
         foreach (var member in set.Members)
             sb.AppendLine(member.Drawing == null
@@ -78,7 +93,7 @@ internal static class NestServerText
         sb.AppendLine($"Release {release.Id} | {release.ReleasedAt:yyyy-MM-dd HH:mm} by {Blank(release.ReleasedBy)}"
             + (release.IsUndone ? $" | undone {release.UndoneAt:yyyy-MM-dd HH:mm} by {Blank(release.UndoneBy)}" : ""));
         if (release.Notes.Length > 0)
-            sb.AppendLine($"Notes: {release.Notes}");
+            sb.AppendLine($"Notes: {Echo(release.Notes)}");
         foreach (var line in release.Sets)
             sb.AppendLine($"Set {Blank(line.SetName)} (id {line.SetId} rev {line.SetRevision}) x {line.Quantity}");
         foreach (var line in release.Drawings)

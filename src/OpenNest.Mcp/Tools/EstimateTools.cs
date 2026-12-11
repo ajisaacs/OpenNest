@@ -73,9 +73,9 @@ namespace OpenNest.Mcp.Tools
             IReadOnlyList<int> plates = null;
             if (plateIndex != -1)
             {
-                if (plateIndex < 0 || plateIndex >= nest.Plates.Count)
-                    return $"Error: plate {plateIndex} not found";
-                if (nest.Plates[plateIndex].Parts.Count == 0)
+                if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                    return plateError;
+                if (plate.Parts.Count == 0)
                     return $"Error: plate {plateIndex} has no parts to estimate";
                 plates = new[] { plateIndex };
             }

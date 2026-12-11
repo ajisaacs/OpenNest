@@ -46,9 +46,8 @@ namespace OpenNest.Mcp.Tools
                 double? svgUnitsPerInch = null
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
+            if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
             if (plate.Parts.Count != 0)
                 return $"Error: plate {plateIndex} has parts; clear it first. Nothing changed.";
             if (plate.CutOffs.Count != 0)
@@ -62,8 +61,8 @@ namespace OpenNest.Mcp.Tools
                 return $"Removed the outline of plate {plateIndex}; it is a {plate.Size.Width:F2} x {plate.Size.Length:F2} rectangle.";
             }
 
-            if (!File.Exists(path))
-                return $"Error: file not found: {path}";
+            if (ToolRefusals.MissingFile(path) is { } missing)
+                return missing;
 
             SheetOutline outline;
             try
@@ -110,9 +109,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Replace the file if it already exists")] bool overwrite = false
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
+            if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
 
             var format = PlateExport.FromPath(path);
             if (format is null or PlateExportFormat.Image)
@@ -149,9 +147,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Replace the file if it already exists")] bool overwrite = false
         )
         {
-            var found = _session.GetDrawing(drawing);
-            if (found == null)
-                return $"Error: drawing '{drawing}' not found";
+            if (!_session.TryGetDrawing(drawing, out var found, out var drawingError))
+                return drawingError;
 
             var extension = Path.GetExtension(path ?? "").ToLowerInvariant();
             if (extension is not (".dxf" or ".svg"))

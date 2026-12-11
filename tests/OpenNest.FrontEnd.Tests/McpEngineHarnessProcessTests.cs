@@ -26,7 +26,7 @@ public class McpEngineHarnessProcessTests(McpEngineHarnessChildFixture fixture)
         var result = await fixture.Tool().TestEngine(root, "nonzero").WaitAsync(Watchdog);
         Assert.Equal(JsonSerializer.Serialize(fixture.Arguments(root, "nonzero"))
             + Environment.NewLine + Environment.NewLine + "=== Errors ===" + Environment.NewLine
-            + "fixture stderr" + Environment.NewLine + "Process exited with code 7" + Environment.NewLine, result);
+            + "fixture stderr" + Environment.NewLine + "Error: process exited with code 7" + Environment.NewLine, result);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public class McpEngineHarnessProcessTests(McpEngineHarnessChildFixture fixture)
             await McpEngineHarnessChildFixture.Ready(root);
             parent = McpEngineHarnessChildFixture.GetProcess(root, "parent");
             var result = await run.WaitAsync(Watchdog);
-            Assert.Contains("timed out", result, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("Cleanup failed", result);
+            // A failure line, so the server marks the call as failed.
+            Assert.Equal("Error: running test harness: timed out.", result);
             await parent.WaitForExitAsync().WaitAsync(Watchdog);
         }
         finally
@@ -147,7 +147,7 @@ public class McpEngineHarnessProcessTests(McpEngineHarnessChildFixture fixture)
         var root = fixture.NewRun();
         var result = await fixture.Tool().TestEngine(root,
             cancellationToken: new CancellationToken(true)).WaitAsync(Watchdog);
-        Assert.Contains("canceled", result, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Error: running test harness: canceled.", result);
         Assert.False(File.Exists(root + ".parent"));
     }
 

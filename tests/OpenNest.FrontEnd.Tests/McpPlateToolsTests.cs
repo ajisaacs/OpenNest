@@ -132,4 +132,60 @@ public class McpPlateToolsTests : IDisposable
         Assert.Contains("Deleted plate 0", Delete(new SetupTools(standalone), 0));
         Assert.Empty(standalone.Nest.Plates);
     }
+
+    [Fact]
+    public void EveryToolRefusesAMissingPlateInTheSameWords()
+    {
+        var session = new NestSession { Nest = new Nest("fixture") };
+        session.Nest.Drawings.Add(new Drawing("square", new Program()));
+        session.Nest.Plates.Add(new Plate(20, 30));
+        var nesting = new NestingTools(session);
+        var output = new OutputTools(session);
+        var items = McpItems.Of(("square", 1));
+        const string missing = "Error: plate 4 not found";
+
+        Assert.Equal(missing, new InspectionTools(session).InspectPlate(4));
+        Assert.Equal(missing, new SetupTools(session).ClearPlate(4));
+        Assert.Equal(missing, new CuttingTools(session).PlanCutting(4));
+        Assert.Equal(missing, nesting.FillPlate(4, "square"));
+        Assert.Equal(missing, nesting.FillPlate(4, "square", remnants: true));
+        Assert.Equal(missing, nesting.PackPlate(4, items));
+        Assert.Equal(missing, nesting.AutoNestPlate(4, items));
+        Assert.Equal(missing, nesting.AutoNestJob(4, items));
+        Assert.Equal(missing, output.SetPlateOutline(4));
+        Assert.Equal(missing, output.ExportPlate(4, Path.Combine(directory, "none.dxf")));
+        // delete_plate words its own refusal around the session's reason.
+        Assert.Equal("Error: plate 4 not found; no plates changed", Delete(new SetupTools(session), 4));
+
+        Assert.False(session.TryGetPlate(4, out var plate, out var error));
+        Assert.Null(plate);
+        Assert.Equal(missing, error);
+        Assert.True(session.TryGetPlate(0, out plate, out error));
+        Assert.Same(session.Nest.Plates[0], plate);
+        Assert.Null(error);
+        Assert.Single(session.Nest.Plates);
+    }
+
+    [Fact]
+    public void EveryToolRefusesAMissingDrawingInTheSameWords()
+    {
+        var session = new NestSession { Nest = new Nest("fixture") };
+        var square = new Drawing("square", new Program());
+        session.Nest.Drawings.Add(square);
+        session.Nest.Plates.Add(new Plate(20, 30));
+        var nesting = new NestingTools(session);
+        const string missing = "Error: drawing 'round' not found";
+
+        Assert.Equal(missing, nesting.FillPlate(0, "round"));
+        Assert.Equal(missing, nesting.FillPlate(0, "round", remnants: true));
+        Assert.Equal(missing, nesting.PackPlate(0, McpItems.Of(("round", 1))));
+        Assert.Equal(missing, new OutputTools(session).ExportDrawing("round", Path.Combine(directory, "round.dxf")));
+
+        Assert.False(session.TryGetDrawing("round", out var drawing, out var error));
+        Assert.Null(drawing);
+        Assert.Equal(missing, error);
+        Assert.True(session.TryGetDrawing("square", out drawing, out error));
+        Assert.Same(square, drawing);
+        Assert.Null(error);
+    }
 }

@@ -132,12 +132,19 @@ public sealed class NestServerLookup
         var (record, error) = await ResolveNestAsync(nest, cancellationToken);
         if (record == null)
             return (null, null, error);
-        var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+        var (archive, archiveError) = await ReadArchiveAsync(record, cancellationToken);
         if (archive == null)
-            return (null, null, $"'{record.Name}' has no archive on the server.");
+            return (null, null, archiveError);
         var read = SheetSizeTrials.Read(archive);
         NestRecordFactory.ApplyMetadata(read, record);
         return (read, record, null);
+    }
+
+    /// <summary>The nest's saved archive. Null and an error when the server holds none for it.</summary>
+    public async Task<(byte[] Archive, string Error)> ReadArchiveAsync(NestRecord record, CancellationToken cancellationToken)
+    {
+        var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+        return archive == null ? (null, $"'{record.Name}' has no archive on the server.") : (archive, null);
     }
 
     // The material and grade as the library spells them (matched by SharedListNames.Key), or an

@@ -29,8 +29,8 @@ builder.Services.AddSingleton(services => MachineLookup.From(services.GetRequire
 builder.Services.AddSingleton(services => ShopRatesLookup.From(services.GetRequiredService<MachineSettingsSource>()));
 builder
     .Services.AddMcpServer()
-    .WithRequestFilters(filters => filters.AddCallToolFilter(
-        next => (context, token) => toolGate.RunAsync(ct => next(context, ct), token)))
+    // One tool at a time; a failed call (an "Error:" line, or an exception) is marked isError.
+    .WithRequestFilters(filters => filters.AddCallToolFilter(ToolErrorResults.CallToolFilter(toolGate)))
     .WithStdioServerTransport()
     .WithToolsFromAssembly(typeof(Program).Assembly);
 

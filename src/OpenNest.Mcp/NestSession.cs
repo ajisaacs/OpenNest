@@ -83,6 +83,33 @@ namespace OpenNest.Mcp
         public Plate GetPlate(int index) =>
             index >= 0 && index < Nest.Plates.Count ? Nest.Plates[index] : null;
 
+        /// <summary>
+        /// The plate at <paramref name="index"/>. False when there is none, with the refusal a tool
+        /// answers in <paramref name="error"/>.
+        /// </summary>
+        public bool TryGetPlate(int index, out Plate plate, out string error)
+        {
+            plate = GetPlate(index);
+            error = plate == null ? $"Error: plate {index} not found" : null;
+            return plate != null;
+        }
+
+        /// <summary>
+        /// <see cref="TryGetPlate"/> for a tool that places parts or takes the plate as stock: it also
+        /// refuses an empty entry a repeated layout already consumed.
+        /// </summary>
+        public bool TryGetUnconsumedPlate(int index, out Plate plate, out string error)
+        {
+            if (!TryGetPlate(index, out plate, out error))
+                return false;
+            if (!IsConsumedStockPlate(plate))
+                return true;
+
+            plate = null;
+            error = "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
+            return false;
+        }
+
         /// <summary>Remove only a genuinely unused sheet; later plate indices shift down by one.</summary>
         public bool TryDeleteEmptyPlate(int index, out string reason)
         {
@@ -121,6 +148,20 @@ namespace OpenNest.Mcp
 
             return null;
         }
+
+        /// <summary>
+        /// The drawing named <paramref name="name"/>. False when there is none, with the refusal a
+        /// tool answers in <paramref name="error"/>.
+        /// </summary>
+        public bool TryGetDrawing(string name, out Drawing drawing, out string error)
+        {
+            drawing = GetDrawing(name);
+            error = drawing == null ? DrawingNotFound(name) : null;
+            return drawing != null;
+        }
+
+        /// <summary>The refusal for a drawing name the session does not hold.</summary>
+        internal static string DrawingNotFound(string name) => $"Error: drawing '{name}' not found";
 
         /// <summary>
         /// Adds <paramref name="drawing"/> to the nest. A nest identifies its drawings by name

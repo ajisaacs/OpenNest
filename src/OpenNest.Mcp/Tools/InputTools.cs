@@ -71,8 +71,8 @@ namespace OpenNest.Mcp.Tools
 
         private string LoadFile(string path)
         {
-            if (!File.Exists(path))
-                return $"Error: file not found: {path}";
+            if (ToolRefusals.MissingFile(path) is { } missing)
+                return missing;
 
             try
             {
@@ -198,8 +198,8 @@ namespace OpenNest.Mcp.Tools
                 double? svgUnitsPerInch = null
         )
         {
-            if (!File.Exists(path))
-                return $"Error: file not found: {path}";
+            if (ToolRefusals.MissingFile(path) is { } missing)
+                return missing;
 
             try
             {

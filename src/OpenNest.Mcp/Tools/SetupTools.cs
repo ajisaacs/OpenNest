@@ -78,10 +78,8 @@ namespace OpenNest.Mcp.Tools
         [Description("Remove all parts from a plate. Returns how many parts were removed.")]
         public string ClearPlate([Description("Index of the plate to clear")] int plateIndex)
         {
-            var plate = _session.GetPlate(plateIndex);
-
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
+            if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
 
             var count = plate.Parts.Count;
             plate.Parts.Clear();

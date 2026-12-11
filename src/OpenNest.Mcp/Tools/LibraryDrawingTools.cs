@@ -70,7 +70,7 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine(DescribeDrawing(record));
                 sb.AppendLine($"Saved {record.SavedAt:yyyy-MM-dd HH:mm} by {Blank(record.SavedBy)}");
                 if (record.Notes.Length > 0)
-                    sb.AppendLine($"Notes: {record.Notes}");
+                    sb.AppendLine($"Notes: {Echo(record.Notes)}");
                 var sets = await _server.Sets.GetSetsContainingAsync(record.Id, 0, 100, cancellationToken);
                 if (sets == null || sets.Items.Count == 0)
                     sb.AppendLine("In no drawing set.");
@@ -103,10 +103,10 @@ namespace OpenNest.Mcp.Tools
                     return Error(error);
                 if (current.Archived)
                     return Error($"'{current.Name}' is archived; an archived library drawing cannot be edited.");
-                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
-                    return Error("thickness must be a number greater than zero.");
-                if (name != null && name.Trim().Length == 0)
-                    return Error("name cannot be blank.");
+                if (ThicknessRefusal(thickness) is { } thicknessError)
+                    return thicknessError;
+                if (BlankNameRefusal(name) is { } nameError)
+                    return nameError;
 
                 var session = new DrawingLibraryEditSession(_server.Library, current, _server.UserName);
                 var details = session.Details;
@@ -170,12 +170,12 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
-                if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
-                    return Error($"file not found: {path}");
-                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
-                    return Error("thickness must be a number greater than zero.");
-                if (name != null && name.Trim().Length == 0)
-                    return Error("name cannot be blank.");
+                if (ToolRefusals.MissingFile(path) is { } missing)
+                    return missing;
+                if (ThicknessRefusal(thickness) is { } thicknessError)
+                    return thicknessError;
+                if (BlankNameRefusal(name) is { } nameError)
+                    return nameError;
                 if (revise != null && allowDuplicate)
                     return Error("Pass revise or allowDuplicate, not both.");
 

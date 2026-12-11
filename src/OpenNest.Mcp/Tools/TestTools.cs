@@ -100,7 +100,7 @@ namespace OpenNest.Mcp.Tools
                 deadline.Token.ThrowIfCancellationRequested();
                 started = process.Start();
                 if (!started)
-                    return "Error running test harness: process did not start.";
+                    return "Error: running test harness: process did not start.";
 
                 var stdoutTask = process.StandardOutput.ReadToEndAsync(deadline.Token);
                 var stderrTask = process.StandardError.ReadToEndAsync(deadline.Token);
@@ -123,17 +123,17 @@ namespace OpenNest.Mcp.Tools
                 if (process.ExitCode != 0)
                 {
                     result.AppendLine();
-                    result.AppendLine($"Process exited with code {process.ExitCode}");
+                    result.AppendLine($"Error: process exited with code {process.ExitCode}");
                 }
                 return result.ToString();
             }
             catch (Exception ex)
             {
-                var error = $"Error running test harness: {ex.Message}";
+                var error = $"Error: running test harness: {ex.Message}";
                 if (ex is OperationCanceledException)
                 {
                     var reason = cancellationToken.IsCancellationRequested ? "canceled" : "timed out";
-                    error = $"Error running test harness: {reason}.";
+                    error = $"Error: running test harness: {reason}.";
                 }
                 if (started)
                     error += await StopProcessAsync(process);

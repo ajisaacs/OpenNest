@@ -618,8 +618,20 @@ public sealed class McpNestServerToolsTests
         Assert.Equal(new[] { "SYN-SHEET-1" }, reread.Plates[0].StockItemCodes);
         Assert.All(reread.Drawings, d => Assert.Equal(("Synthetic Other", "Grade B"), (d.Material.Name, d.Material.Grade)));
 
+        // Notes are echoed with their later lines indented, so a note line starting with "Error:"
+        // never makes a saved change, or a later summary, read as a failed call.
+        const string errorNote = "Recut 2 pcs\nError: first batch on the wrong gauge";
+        var noted = await server.NestTools.UpdateNest(record.Name, notes: errorNote);
+        Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 2}", noted);
+        Assert.Contains("\n  PO 2002-88\n  SYN-A x2\" -> \"Recut 2 pcs\n  Error: first batch on the wrong gauge\"", noted);
+        Assert.False(ToolErrorResults.IsErrorText(noted));
+        Assert.Equal(errorNote, (await server.Nests.GetMetadataAsync(record.Id))!.Comments);
+        var summary = await server.NestTools.NestSummary(record.Name);
+        Assert.Contains("Comments: Recut 2 pcs\n  Error: first batch on the wrong gauge", summary);
+        Assert.False(ToolErrorResults.IsErrorText(summary));
+
         // Clearing notes is a change too.
-        Assert.Contains("- Notes: \"Job 1001", await server.NestTools.UpdateNest(record.Name, notes: ""));
+        Assert.Contains("- Notes: \"Recut 2 pcs", await server.NestTools.UpdateNest(record.Name, notes: ""));
         Assert.Equal("", (await server.Nests.GetMetadataAsync(record.Id))!.Comments);
         Assert.Equal("", (await server.ReadAsync(record.Id)).Notes);
     }
@@ -665,7 +677,10 @@ public sealed class McpNestServerToolsTests
         var records = (await server.Nests.ListAsync()).OrderBy(n => n.Name, StringComparer.Ordinal).ToList();
         var (first, second) = (records[0], records[1]);
 
-        Assert.StartsWith("Error: name cannot be blank", await server.NestTools.UpdateNest(first.Name, name: "  "));
+        Assert.Equal("Error: name cannot be blank.", await server.NestTools.UpdateNest(first.Name, name: "  "));
+        Assert.Equal("Error: thickness must be a number greater than zero.", await server.NestTools.UpdateNest(first.Name, thickness: 0));
+        Assert.Equal("Error: thickness must be a number greater than zero.",
+            await server.NestTools.UpdateNest(first.Name, thickness: double.NaN));
         var clash = await server.NestTools.UpdateNest(first.Name, name: second.Name.ToLowerInvariant(), status: "Quote");
         Assert.StartsWith($"Error: Another nest is already named '{second.Name}' (id {second.Id})", clash);
         var unchanged = (await server.Nests.GetMetadataAsync(first.Id))!;

@@ -233,7 +233,9 @@ Without `--post`, ordinary nest saving is unchanged; `--no-save` skips that save
 
 MCP's `post_nest` runs the same gate on every call: `PrepareForNest` (as the desktop does),
 the common-line check, then `AnalyzeForPost`. With any finding it writes nothing unless that
-call passes `acknowledgeRisks=true`; the next call is checked again. It refuses to replace an
+call passes `acknowledgeRisks=true`; the next call is checked again. That `Posting blocked:`
+answer asks for consent and is not marked as a failed call (`isError`); a refusal after the
+report (an `Error:` line) is. It refuses to replace an
 existing output file unless asked (`overwrite=true`). Posts load from `Posts/` beside the
 server (the build and publish copy the shipped posts there) or a `postsDir` argument, and use
 their saved settings on that PC; there is no configuration dialog.

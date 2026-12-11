@@ -54,9 +54,8 @@ namespace OpenNest.Mcp.Tools
                 candidates = all;
             else
             {
-                var plate = _session.GetPlate(plateIndex);
-                if (plate == null)
-                    return $"Error: plate {plateIndex} not found";
+                if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                    return plateError;
                 candidates = new[] { plate };
             }
 

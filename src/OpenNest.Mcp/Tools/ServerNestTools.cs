@@ -55,8 +55,8 @@ namespace OpenNest.Mcp.Tools
                 if (!materialGiven && status == null && notes == null && customer == null && jobNumber == null && name == null
                     && mergedInto == null)
                     return Error("Give a field to change: status, notes, customer, jobNumber, name, material, grade, thickness, thicknessName or mergedInto.");
-                if (thickness is { } t && (!double.IsFinite(t) || t <= 0))
-                    return Error("thickness must be a number greater than zero.");
+                if (ThicknessRefusal(thickness) is { } thicknessError)
+                    return thicknessError;
                 NestStatus? newStatus = null;
                 if (status != null)
                 {
@@ -73,8 +73,8 @@ namespace OpenNest.Mcp.Tools
                     newStatus = NestStatus.Superseded;
                 }
                 var newName = name?.Trim();
-                if (newName is { Length: 0 })
-                    return Error("name cannot be blank.");
+                if (BlankNameRefusal(name) is { } nameError)
+                    return nameError;
 
                 var (record, error) = await _lookup.ResolveNestAsync(nest, cancellationToken);
                 if (record == null)
@@ -97,9 +97,9 @@ namespace OpenNest.Mcp.Tools
                     if (clash != null)
                         return Error($"Another nest is already named '{clash.Name}' (id {clash.Id}); nothing was changed.");
                 }
-                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                var (archive, archiveError) = await _lookup.ReadArchiveAsync(record, cancellationToken);
                 if (archive == null)
-                    return Error($"'{record.Name}' has no archive on the server.");
+                    return Error(archiveError);
                 var read = SheetSizeTrials.Read(archive);
                 // The archive can lag the record (a metadata-only save); the record is authoritative.
                 var archived = NestInfoValues.FromNest(read);
@@ -230,9 +230,9 @@ namespace OpenNest.Mcp.Tools
                     return Error(error);
                 if (record.Status is not (NestStatus.Draft or NestStatus.Quote))
                     return Error($"'{record.Name}' is {record.Status}; only Draft and Quote nests are re-nested.");
-                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                var (archive, archiveError) = await _lookup.ReadArchiveAsync(record, cancellationToken);
                 if (archive == null)
-                    return Error($"'{record.Name}' has no archive on the server.");
+                    return Error(archiveError);
 
                 var ledger = useLedger ? _server.CreateLedger(record.Id) : null;
                 var (renested, outcome) = await SheetSizeTrials.NestCopyAsync(archive,
@@ -273,15 +273,15 @@ namespace OpenNest.Mcp.Tools
                 var (record, error) = await _lookup.ResolveNestAsync(nest, cancellationToken);
                 if (record == null)
                     return Error(error);
-                var archive = await _server.Nests.GetFileAsync(record.Id, cancellationToken);
+                var (archive, archiveError) = await _lookup.ReadArchiveAsync(record, cancellationToken);
                 if (archive == null)
-                    return Error($"'{record.Name}' has no archive on the server.");
+                    return Error(archiveError);
                 var read = SheetSizeTrials.Read(archive);
                 var sb = new StringBuilder();
                 sb.AppendLine($"{record.Name} | id {record.Id} | revision {record.Revision} | {record.Status}");
                 sb.AppendLine($"Material: {Material(record.Material, record.MaterialGrade, record.Thickness, read.Units)} | customer {Blank(record.Customer)} | job {Blank(record.JobNumber)} | made by {Blank(record.MadeBy)}");
                 if (record.Comments.Length > 0)
-                    sb.AppendLine($"Comments: {record.Comments}");
+                    sb.AppendLine($"Comments: {Echo(record.Comments)}");
                 sb.AppendLine($"Plate defaults: {SheetSizes.Format(read.PlateDefaults.Size)}"
                     + (read.PlateOptions.Count > 0 ? $"; options {string.Join(", ", read.PlateOptions.Select(o => SheetSizes.Format(new Size(o.Width, o.Length))))}" : ""));
                 AppendLayout(sb, read, "");

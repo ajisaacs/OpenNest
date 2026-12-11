@@ -119,6 +119,8 @@ public sealed class McpOutputToolsTests : IDisposable
         var blocked = output.PostNest(FakePost.PostName, cnc, postsDir: posts);
         Assert.Contains("Posting blocked", blocked);
         Assert.False(File.Exists(cnc));
+        // Asking for consent is not a failed call: nothing in the report or the request reads as an error line.
+        Assert.False(ToolErrorResults.IsErrorText(blocked));
 
         var posted = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
         Assert.Contains($"Post: {FakePost.PostName} -> {cnc}", posted);
@@ -126,7 +128,11 @@ public sealed class McpOutputToolsTests : IDisposable
 
         // Consent is per call: the next attempt is checked again, and the file is not replaced unasked.
         Assert.Contains("Posting blocked", output.PostNest(FakePost.PostName, cnc, postsDir: posts));
-        Assert.Contains("already exists", output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts));
+        var exists = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        Assert.Contains("already exists", exists);
+        // A refusal after the verification report is a failed call: its error line starts a line.
+        Assert.StartsWith("Pre-post verification", exists);
+        Assert.True(ToolErrorResults.IsErrorText(exists));
     }
 
     [Fact]

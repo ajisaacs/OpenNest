@@ -35,9 +35,36 @@ The tools read this PC's desktop settings when first used (`NestServerContext.Lo
   result says so.
 - `SavedBy`, `ReleasedBy` and `UndoneBy` are the Windows user name.
 
-Every tool returns text. Failures start with `Error:` and say what was left unchanged.
+Every tool returns text. Failures start with `Error:` and say what was left unchanged; such a
+result is also marked `isError`, so a client can tell a failure without reading the text.
 Sets, drawings and nests are named by id or exact name (case-insensitive); an ambiguous
 name is refused with the ids to choose from, and an unknown one lists similar names.
+
+## Failed calls
+
+This holds for every tool of the server, the local `.nest` tools included. The server's
+call-tool filter (`ToolErrorResults`, installed in `Program.cs`) marks a result `isError` and
+leaves its text as it is:
+
+- A result is a failure when one of its lines starts with `Error:` at the line's first
+  character. The line need not be the first: `autonest_plate` lists `Violation:` and
+  `Unplaced:` lines before it, and `post_nest` its verification report.
+- Indented text never marks a result. Notes and comments an answer repeats have their lines
+  after the first indented (`NestServerText.Echo`), so a note line starting with `Error:` does
+  not make a saved change read as a failed call.
+- Answers that are not refusals stay unmarked and say what happened in their own words:
+  `post_nest`'s `Posting blocked:` (it asks for consent), a fill that placed nothing,
+  `renest_nest`'s `Not saved:`, and `make_nests` reporting a failed group or
+  `Release NOT recorded:` (its nests may already be on the server, so the call is not one to
+  retry blindly).
+- An exception a tool lets escape comes back the same way, as `Error: <message>` with
+  `isError`, and is logged to stderr. So does a wrong or missing argument, which the SDK
+  rejects while it binds the call.
+- An unknown tool name and a malformed request stay JSON-RPC errors, and a canceled request
+  stays canceled.
+
+New tool text must keep to the rule: start a failure's line with `Error:`, and never start a
+line of a success with it.
 
 ## Tools
 

@@ -101,15 +101,9 @@ namespace OpenNest.Mcp.Tools
             string target
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(plate))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
-
-            var drawing = _session.GetDrawing(drawingName);
-            if (drawing == null)
-                return $"Error: drawing '{drawingName}' not found";
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var error)
+                || !_session.TryGetDrawing(drawingName, out var drawing, out error))
+                return error;
 
             var strategy = ResolveStrategy(engine);
             if (strategy == null)
@@ -142,15 +136,9 @@ namespace OpenNest.Mcp.Tools
 
         private string FillRemnants(int plateIndex, string drawingName, int quantity, string engine)
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(plate))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
-
-            var drawing = _session.GetDrawing(drawingName);
-            if (drawing == null)
-                return $"Error: drawing '{drawingName}' not found";
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var error)
+                || !_session.TryGetDrawing(drawingName, out var drawing, out error))
+                return error;
 
             var strategy = ResolveStrategy(engine);
             if (strategy == null)
@@ -210,11 +198,8 @@ namespace OpenNest.Mcp.Tools
                 string engine = null
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(plate))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
 
             if (items == null || items.Length == 0)
                 return ItemsRequiredMessage;
@@ -266,11 +251,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(plate))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
             if (plate.Parts.Count > 0)
                 return "Error: autonest cannot use an occupied plate. Use fill_plate with area or remnants for existing obstacles.";
             if (items == null || items.Length == 0)
@@ -342,11 +324,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
-            var template = _session.GetPlate(plateIndex);
-            if (template == null)
-                return $"Error: plate {plateIndex} not found";
-            if (_session.IsConsumedStockPlate(template))
-                return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var template, out var plateError))
+                return plateError;
             if (template.Parts.Count != 0 || template.CutOffs.Count != 0)
                 return "Error: stock template must be empty and have no cutoff definitions. Nothing committed.";
             if (sheets != null && noNewPlates)
@@ -627,7 +606,7 @@ namespace OpenNest.Mcp.Tools
                 var name = input.Drawing;
                 var matches = _session.AllDrawings().Where(d => d.Name == name).ToArray();
                 if (matches.Length == 0)
-                    return (null, $"Error: drawing '{name}' not found");
+                    return (null, NestSession.DrawingNotFound(name));
                 if (matches.Length > 1)
                     return (null, $"Error: ambiguous drawing name '{name}' matches multiple drawings");
                 var drawing = matches[0];

@@ -31,9 +31,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Also check the plate for overlapping parts")] bool checkOverlaps = false
         )
         {
-            var plate = _session.GetPlate(plateIndex);
-            if (plate == null)
-                return $"Error: plate {plateIndex} not found";
+            if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
 
             var sb = new StringBuilder(PlateInfo(plateIndex, plate));
             if (includeParts)
