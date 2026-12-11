@@ -160,7 +160,13 @@ namespace OpenNest.Posts.Cincinnati
                     : "";
 
             // 8. Write to stream
-            using var writer = new StreamWriter(outputStream, Encoding.UTF8, 1024, leaveOpen: true);
+            // No byte-order mark: the control reads ASCII ISO text (EM-574 p.7-158).
+            using var writer = new StreamWriter(
+                outputStream,
+                new UTF8Encoding(false),
+                1024,
+                leaveOpen: true
+            );
 
             // Main program
             preamble.WriteMainProgram(
