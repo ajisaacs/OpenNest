@@ -475,7 +475,7 @@ namespace OpenNest.Mcp.Tools
                 target.Quadrant = proposed.Stock.Quadrant;
                 target.Quantity = proposed.Quantity;
                 if (created)
-                    _session.Plates.Add(target);
+                    _session.Nest.Plates.Add(target);
                 target.Parts.AddRange(proposed.Parts);
             }
             for (var i = 0; i < targets.Count; i++)
@@ -484,7 +484,6 @@ namespace OpenNest.Mcp.Tools
                 item.Drawing.Quantity.Required = item.Quantity;
             if (sheets != null)
             {
-                _session.Nest ??= new Nest();
                 _session.Nest.PlateOptions = offeredStock.stock.Select(s => new PlateOption
                 { Width = s.Size.Width, Length = s.Size.Length, Cost = s.Cost ?? 0 }).ToList();
             }

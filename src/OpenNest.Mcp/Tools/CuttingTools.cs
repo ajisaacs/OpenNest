@@ -89,13 +89,13 @@ namespace OpenNest.Mcp.Tools
 
             var batch = CuttingPlanBatch.Capture(scope, parameters, keepPartOrder,
                 scope.Select(p => all.FindIndex(candidate => ReferenceEquals(candidate, p))).ToArray(),
-                cancellationToken, units: _session.Nest?.Units ?? Units.Inches);
+                cancellationToken, units: _session.Nest.Units);
             var proposal = batch.Plan(token: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
             var sb = new StringBuilder();
             sb.AppendLine($"Cutting settings: {cuttingParametersPath ?? "saved with the plates"}");
-            foreach (var line in proposal.Describe(UnitsHelper.GetShortString(_session.Nest?.Units ?? default),
+            foreach (var line in proposal.Describe(UnitsHelper.GetShortString(_session.Nest.Units),
                 "Pass cuttingParametersPath settings that select"))
                 sb.AppendLine(line);
             sb.AppendLine();

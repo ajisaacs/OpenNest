@@ -5,21 +5,26 @@ using OpenNest.Engine.CuttingPlanning;
 
 namespace OpenNest.Mcp
 {
+    /// <summary>
+    /// The MCP server's state: one nest, empty until a tool loads, opens or builds on it. Created
+    /// plates and imported or created drawings join that nest, so every tool reads and writes the
+    /// same <see cref="Nest"/> a save writes.
+    /// </summary>
     public class NestSession
     {
-        private Nest nest;
+        private Nest nest = new();
 
+        /// <summary>The session's nest; never null. Assigning one replaces the whole session.</summary>
         public Nest Nest
         {
             get => nest;
             set
             {
+                ArgumentNullException.ThrowIfNull(value);
                 nest = value;
                 ReconcileStockReservations();
             }
         }
-        public List<Plate> Plates { get; } = new();
-        public List<Drawing> Drawings { get; } = new();
 
         // A repeated layout owns its otherwise-empty physical sheet placeholders.
         // Clearing/removing that owner releases only its copies, never another layout's.
@@ -46,11 +51,9 @@ namespace OpenNest.Mcp
             if (stockReservations.Count == 0)
                 return;
 
-            // Both collections are publicly mutable. Reconcile by reference, not index,
+            // The nest's plates are publicly mutable. Reconcile by reference, not index,
             // so removals/replacements cannot retain stale plates or free unrelated stock.
-            var live = new HashSet<Plate>(Plates, ReferenceEqualityComparer.Instance);
-            if (Nest != null)
-                live.UnionWith(Nest.Plates);
+            var live = new HashSet<Plate>(Nest.Plates, ReferenceEqualityComparer.Instance);
             foreach (var (owner, copies) in stockReservations.ToArray())
             {
                 if (!live.Contains(owner) || owner.Parts.Count == 0)
@@ -77,22 +80,10 @@ namespace OpenNest.Mcp
         /// </summary>
         internal CuttingPlanProposal CuttingProposal { get; set; }
 
-        public Plate GetPlate(int index)
-        {
-            if (index < 0)
-                return null;
+        public Plate GetPlate(int index) =>
+            index >= 0 && index < Nest.Plates.Count ? Nest.Plates[index] : null;
 
-            if (Nest != null && index < Nest.Plates.Count)
-                return Nest.Plates[index];
-
-            var adjustedIndex = index - (Nest?.Plates.Count ?? 0);
-            if (adjustedIndex >= 0 && adjustedIndex < Plates.Count)
-                return Plates[adjustedIndex];
-
-            return null;
-        }
-
-        /// <summary>Remove only a genuinely unused sheet; loaded sheets precede appended sheets.</summary>
+        /// <summary>Remove only a genuinely unused sheet; later plate indices shift down by one.</summary>
         public bool TryDeleteEmptyPlate(int index, out string reason)
         {
             var plate = GetPlate(index);
@@ -114,12 +105,7 @@ namespace OpenNest.Mcp
                 return false;
             }
 
-            var loadedCount = Nest?.Plates.Count ?? 0;
-            if (index < loadedCount)
-                Nest.Plates.RemoveAt(index);
-            else
-                Plates.RemoveAt(index - loadedCount);
-
+            Nest.Plates.RemoveAt(index);
             ReconcileStockReservations();
             reason = null;
             return true;
@@ -127,16 +113,7 @@ namespace OpenNest.Mcp
 
         public Drawing GetDrawing(string name)
         {
-            if (Nest != null)
-            {
-                foreach (var d in Nest.Drawings)
-                {
-                    if (d.Name == name)
-                        return d;
-                }
-            }
-
-            foreach (var d in Drawings)
+            foreach (var d in Nest.Drawings)
             {
                 if (d.Name == name)
                     return d;
@@ -145,99 +122,23 @@ namespace OpenNest.Mcp
             return null;
         }
 
+        /// <summary>
+        /// Adds <paramref name="drawing"/> to the nest. A nest identifies its drawings by name
+        /// (<see cref="OpenNest.Collections.DrawingCollection"/> keeps one per name), so a drawing whose
+        /// name is already in the session is refused and nothing changes.
+        /// </summary>
+        public bool TryAddDrawing(Drawing drawing)
+        {
+            ArgumentNullException.ThrowIfNull(drawing);
+            return GetDrawing(drawing.Name) == null && Nest.Drawings.Add(drawing);
+        }
+
         public List<Plate> AllPlates()
         {
             ReconcileStockReservations();
-            var all = new List<Plate>();
-            if (Nest != null)
-                all.AddRange(Nest.Plates);
-            all.AddRange(Plates);
-            return all;
+            return new List<Plate>(Nest.Plates);
         }
 
-        /// <summary>
-        /// A nest holding every drawing and plate in the session, with the loaded nest's header
-        /// (material, thickness, units, defaults) or defaults when none is loaded. The drawings and
-        /// plates are the session's own objects, not copies, and are left as they were: each plate
-        /// keeps its own support bed (adding a plate to a nest would give it the nest's).
-        /// </summary>
-        public Nest Snapshot(string name)
-        {
-            var beds = AllPlates().Select(plate => (plate, plate.SupportBed)).ToList();
-            try
-            {
-                return Build(name);
-            }
-            finally
-            {
-                foreach (var (plate, bed) in beds)
-                    plate.SupportBed = bed;
-            }
-        }
-
-        /// <summary>
-        /// Runs <paramref name="use"/> on a <see cref="Snapshot"/> whose plates all rest on its
-        /// (the loaded nest's) support bed, as they would once saved and read back, then gives
-        /// each session plate its own bed again.
-        /// </summary>
-        public T WithSnapshot<T>(string name, Func<Nest, T> use)
-        {
-            ArgumentNullException.ThrowIfNull(use);
-            var beds = AllPlates().Select(plate => (plate, plate.SupportBed)).ToList();
-            try
-            {
-                return use(Build(name));
-            }
-            finally
-            {
-                foreach (var (plate, bed) in beds)
-                    plate.SupportBed = bed;
-            }
-        }
-
-        private Nest Build(string name)
-        {
-            name ??= Nest?.Name ?? "";
-            var source = Nest;
-            var nest = new Nest
-            {
-                Name = name,
-                Customer = source?.Customer ?? "",
-                Notes = source?.Notes ?? "",
-                AssistGas = source?.AssistGas ?? "",
-                Status = source?.Status ?? NestStatus.Quote,
-                MadeBy = source?.MadeBy ?? "",
-                Thickness = source?.Thickness ?? 0,
-                Material = source?.Material ?? new Material(),
-                Units = source?.Units ?? default,
-                DateCreated = source?.DateCreated ?? default,
-                DateLastModified = source?.DateLastModified ?? default,
-                PlateDefaults = source?.PlateDefaults ?? new Nest.PlateSettings(),
-                PlateOptions = source?.PlateOptions ?? new(),
-                SalvageRate = source?.SalvageRate ?? 0.5,
-                Machine = source?.Machine,
-                CommonLineUsage = source?.CommonLineUsage ?? default,
-                MinimumRemnantDimension = source?.MinimumRemnantDimension ?? Nest.DefaultMinimumRemnantDimension,
-            };
-            // Before the plates: adding a plate gives it the nest's bed, which must stay the loaded one.
-            nest.SetSupportBed(source?.SupportBed);
-
-            foreach (var drawing in AllDrawings())
-                nest.Drawings.Add(drawing);
-
-            foreach (var plate in AllPlates())
-                nest.Plates.Add(plate);
-
-            return nest;
-        }
-
-        public List<Drawing> AllDrawings()
-        {
-            var all = new List<Drawing>();
-            if (Nest != null)
-                all.AddRange(Nest.Drawings);
-            all.AddRange(Drawings);
-            return all;
-        }
+        public List<Drawing> AllDrawings() => new(Nest.Drawings);
     }
 }

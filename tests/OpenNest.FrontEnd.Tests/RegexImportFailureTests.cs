@@ -122,16 +122,16 @@ public class RegexImportFailureTests : IDisposable
         var session = new NestSession();
         var tools = new InputTools(session);
         Assert.StartsWith("Imported drawing", tools.ImportDxf(good));
-        var earlier = Assert.Single(session.Drawings);
+        var earlier = Assert.Single(session.Nest.Drawings);
         var earlierProgram = earlier.Program;
-        var count = session.Drawings.Count;
+        var count = session.Nest.Drawings.Count;
 
         var result = tools.ImportDxf(bad);
 
         Assert.StartsWith("Error:", result);
         Assert.Contains(bad, result);
-        Assert.Equal(count, session.Drawings.Count);
-        Assert.Same(earlier, Assert.Single(session.Drawings));
+        Assert.Equal(count, session.Nest.Drawings.Count);
+        Assert.Same(earlier, Assert.Single(session.Nest.Drawings));
         Assert.Same(earlierProgram, earlier.Program);
         Assert.Equal(1, detector.CallCount);
         Assert.Equal(hash, Hash(bad));

@@ -20,22 +20,25 @@ public class McpPlateToolsTests : IDisposable
         var session = new NestSession { Nest = new Nest() };
         var loaded = new Plate(10, 20);
         session.Nest.Plates.Add(loaded);
-        var appended = new Plate(30, 40);
-        session.Plates.Add(appended);
+        Assert.Contains("Created plate 1", new SetupTools(session).CreatePlate(30, 40));
+        var created = session.Nest.Plates[1];
 
         Assert.Null(session.GetPlate(-1));
         Assert.Equal("Error: plate -1 not found", new SetupTools(session).ClearPlate(-1));
         Assert.Same(loaded, session.GetPlate(0));
-        Assert.Same(appended, session.GetPlate(1));
+        Assert.Same(created, session.GetPlate(1));
+        Assert.Equal(30, created.Size.Width);
         Assert.Null(session.GetPlate(2));
-        Assert.Single(session.Nest.Plates);
-        Assert.Single(session.Plates);
+        Assert.Equal(2, session.Nest.Plates.Count);
 
-        var sessionOnly = new NestSession();
-        sessionOnly.Plates.Add(appended);
-        Assert.Null(sessionOnly.GetPlate(-1));
-        Assert.Same(appended, sessionOnly.GetPlate(0));
-        Assert.Null(sessionOnly.GetPlate(1));
+        // A session nothing was loaded into holds an empty nest, which created plates join.
+        var fresh = new NestSession();
+        Assert.Empty(fresh.Nest.Plates);
+        Assert.Null(fresh.GetPlate(0));
+        Assert.Contains("Created plate 0", new SetupTools(fresh).CreatePlate(30, 40));
+        Assert.Null(fresh.GetPlate(-1));
+        Assert.Same(Assert.Single(fresh.Nest.Plates), fresh.GetPlate(0));
+        Assert.Null(fresh.GetPlate(1));
     }
 
     [Fact]
@@ -72,13 +75,13 @@ public class McpPlateToolsTests : IDisposable
         var appended = new Plate(60, 70) { PartSpacing = 1.25, Quantity = 3 };
         session.Nest.Plates.Add(occupied);
         session.Nest.Plates.Add(unused);
-        session.Plates.Add(appended);
+        session.Nest.Plates.Add(appended);
         var tools = new SetupTools(session);
 
         var result = Delete(tools, 1);
         Assert.Contains("Deleted plate 1", result);
         Assert.Contains("2 -> 1", result);
-        Assert.Single(session.Nest.Plates);
+        Assert.Equal(new[] { occupied, appended }, session.Nest.Plates);
         Assert.Same(appended, session.GetPlate(1));
         Assert.Null(session.GetPlate(2));
         Assert.Contains("60.0 x 70.0", new InspectionTools(session).InspectPlate(1));
@@ -109,7 +112,7 @@ public class McpPlateToolsTests : IDisposable
         var definition = new CutOff(new Vector(10, 10), CutOffAxis.Vertical);
         cutoff.CutOffs.Add(definition);
         session.Nest.Plates.Add(occupied);
-        session.Plates.Add(cutoff);
+        session.Nest.Plates.Add(cutoff);
         var tools = new SetupTools(session);
 
         Assert.Contains("occupied", Delete(tools, 0));
@@ -121,13 +124,12 @@ public class McpPlateToolsTests : IDisposable
         Assert.Same(part, Assert.Single(occupied.Parts));
         Assert.Same(definition, Assert.Single(cutoff.CutOffs));
         Assert.Equal(4, drawing.Quantity.Nested);
-        Assert.Single(session.Nest.Plates);
-        Assert.Single(session.Plates);
+        Assert.Equal(new[] { occupied, cutoff }, session.Nest.Plates);
 
-        // The session-only collection must also delete without requiring a loaded nest.
+        // A session nothing was loaded into must also delete.
         var standalone = new NestSession();
-        standalone.Plates.Add(new Plate(12, 13));
+        standalone.Nest.Plates.Add(new Plate(12, 13));
         Assert.Contains("Deleted plate 0", Delete(new SetupTools(standalone), 0));
-        Assert.Empty(standalone.Plates);
+        Assert.Empty(standalone.Nest.Plates);
     }
 }

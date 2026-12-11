@@ -22,9 +22,9 @@ public class McpMixReportingTests
     private static NestSession Session()
     {
         var session = new NestSession();
-        session.Drawings.Add(Rectangle("A", 2, 2));
-        session.Drawings.Add(Rectangle("B", 20, 20));
-        session.Plates.Add(new Plate(10, 10));
+        session.Nest.Drawings.Add(Rectangle("A", 2, 2));
+        session.Nest.Drawings.Add(Rectangle("B", 20, 20));
+        session.Nest.Plates.Add(new Plate(10, 10));
         return session;
     }
 
@@ -33,7 +33,7 @@ public class McpMixReportingTests
     {
         var session = Session();
         var plate = session.GetPlate(0);
-        plate.Parts.Add(new Part(session.Drawings[0]));
+        plate.Parts.Add(new Part(session.GetDrawing("A")));
         var text = new NestingTools(session).PackPlate(0, "A,B", "10,10");
         Assert.Contains("A: requested=10", text);
         Assert.Contains("B: requested=10, placed=0, remaining=10", text);
@@ -74,9 +74,31 @@ public class McpMixReportingTests
         Assert.Contains("zero progress", text);
         Assert.Empty(session.GetPlate(0).Parts);
 
-        session.Drawings.Add(Rectangle("A", 1, 1));
+        // A nest keeps one drawing per name as drawings join it, but a rename can still leave two alike.
+        var twin = Rectangle("C", 1, 1);
+        Assert.True(session.TryAddDrawing(twin));
+        twin.Name = "A";
         Assert.Contains("ambiguous drawing name", new NestingTools(session).PackPlate(0, "A,B", "2,2"));
         Assert.Empty(session.GetPlate(0).Parts);
+    }
+
+    [Fact]
+    public void ADrawingWhoseNameIsAlreadyInTheSessionIsRefusedByName()
+    {
+        var session = Session();
+        var first = session.GetDrawing("A");
+        var input = new InputTools(session);
+
+        Assert.False(session.TryAddDrawing(Rectangle("A", 1, 1)));
+        var created = input.CreateDrawing("A", "rectangle", 3, 3);
+        Assert.StartsWith("Error: a drawing named 'A' is already in the session", created);
+        var gcode = input.CreateDrawing("B", "gcode", gcode: "G90\nG00 X0 Y0\nG01 X1 Y0\nG01 X1 Y1\nG01 X0 Y0");
+        Assert.StartsWith("Error: a drawing named 'B' is already in the session", gcode);
+
+        Assert.Equal(2, session.Nest.Drawings.Count);
+        Assert.Same(first, session.GetDrawing("A"));
+        Assert.StartsWith("Created drawing 'C'", input.CreateDrawing("C", "rectangle", 3, 3));
+        Assert.Equal(3, session.Nest.Drawings.Count);
     }
 
     [Fact]

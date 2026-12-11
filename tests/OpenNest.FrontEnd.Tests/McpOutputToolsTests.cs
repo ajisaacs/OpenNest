@@ -144,49 +144,64 @@ public sealed class McpOutputToolsTests : IDisposable
     }
 
     [Fact]
-    public void EstimateAndPostLeaveEachSessionPlatesSupportBedAsItWas()
+    public void ACreatedPlateRestsOnTheNestsBedAndEstimateAndPostLeaveEveryBedAsItWas()
     {
-        // A session plate with no bed beside a loaded nest whose own plate rests on a bed other
-        // than the nest's: the nest of everything in the session must not hand them the nest's.
-        var (session, output) = FilledSession();
+        // A plate created on top of a loaded nest joins it, so it rests on the nest's bed and is in
+        // its units, as it would once saved and read back. A loaded plate on a bed other than the
+        // nest's keeps it: estimating and posting read the session's nest and change no bed.
         var nestBed = new Support.SupportGrid(2, 2);
         var ownBed = new Support.SupportGrid(3, 3);
-        var loaded = new Nest("job");
+        var loaded = new Nest("job") { Units = Units.Millimeters };
         loaded.SetSupportBed(nestBed);
-        var drawing = new Drawing("bracket", session.Drawings[0].Program.Clone() as CNC.Program);
+        var drawing = new Drawing("bracket", Square(10));
         drawing.Quantity.Required = 1;
         loaded.Drawings.Add(drawing);
         var loadedPlate = new Plate(48, 48);
         loadedPlate.Parts.Add(new Part(drawing, new Geometry.Vector(1, 1)));
         loaded.Plates.Add(loadedPlate);
         loadedPlate.SupportBed = ownBed;
-        session.Nest = loaded;
-        var sessionPlate = session.GetPlate(1)!;
-        Assert.NotSame(loadedPlate, sessionPlate);
-        Assert.Null(sessionPlate.SupportBed);
+        var session = new NestSession { Nest = loaded };
+
+        new SetupTools(session).CreatePlate(48, 48, partSpacing: 1);
+        var created = session.GetPlate(1)!;
+        Assert.Same(created, loaded.Plates[1]);
+        Assert.Same(nestBed, created.SupportBed);
+        Assert.Equal(Units.Millimeters, created.Units);
+        new NestingTools(session).FillPlate(1, "bracket", quantity: 4);
+        Assert.Equal(4, created.Parts.Count);
 
         void AssertBedsUnchanged()
         {
             Assert.Same(ownBed, loadedPlate.SupportBed);
-            Assert.Null(sessionPlate.SupportBed);
+            Assert.Same(nestBed, created.SupportBed);
             Assert.Same(nestBed, loaded.SupportBed);
         }
 
         var estimate = new EstimateTools(session, new MachineLookup(_ => null)).EstimateNest(planUnplanned: false);
         Assert.Contains("\"plates\"", estimate);
+        Assert.Same(loaded, session.Nest);
         AssertBedsUnchanged();
 
         var posts = Path.Combine(directory, "Posts");
         Directory.CreateDirectory(posts);
         File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
         var cnc = Path.Combine(directory, "beds.cnc");
-        var posted = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        var posted = new OutputTools(session).PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
         Assert.True(File.Exists(cnc), posted);
         Assert.Equal("plates=2 parts=5", File.ReadAllText(cnc));
+        Assert.Same(loaded, session.Nest);
         AssertBedsUnchanged();
+    }
 
-        Assert.Equal(2, session.Snapshot(null).Plates.Count);
-        AssertBedsUnchanged();
+    private static CNC.Program Square(double size)
+    {
+        var program = new CNC.Program();
+        program.MoveTo(0, 0);
+        program.LineTo(0, size);
+        program.LineTo(size, size);
+        program.LineTo(size, 0);
+        program.LineTo(0, 0);
+        return program;
     }
 
     [Fact]
@@ -201,12 +216,14 @@ public sealed class McpOutputToolsTests : IDisposable
             },
         };
         session.Nest.Drawings.Add(new Drawing("square", new CNC.Program()));
+        var path = Path.Combine(directory, "settings.nest");
 
-        var snapshot = session.Snapshot(null);
+        Assert.StartsWith("Saved nest", new InputTools(session).SaveNest(path));
 
-        Assert.Equal("job", snapshot.Name);
-        Assert.Equal(CommonLines.CommonLineUsage.Whenever, snapshot.CommonLineUsage);
-        Assert.Equal(7, snapshot.MinimumRemnantDimension);
+        var saved = new IO.NestReader(path).Read();
+        Assert.Equal("job", saved.Name);
+        Assert.Equal(CommonLines.CommonLineUsage.Whenever, saved.CommonLineUsage);
+        Assert.Equal(7, saved.MinimumRemnantDimension);
     }
 
     internal sealed class FakePost : IPostProcessor

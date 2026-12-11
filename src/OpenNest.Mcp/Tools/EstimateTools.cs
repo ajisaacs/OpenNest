@@ -84,7 +84,7 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
-            var nest = EstimatedNest();
+            var nest = _session.Nest;
             if (!nest.Plates.Any(p => p.Parts.Count > 0))
                 return "Error: no plate has parts; nothing to estimate";
 
@@ -183,12 +183,6 @@ namespace OpenNest.Mcp.Tools
                 return null;
             }
         }
-
-        /// <summary>The loaded nest when it is the whole session; otherwise a nest of everything in it.</summary>
-        private Nest EstimatedNest() =>
-            _session.Nest != null && _session.Plates.Count == 0 && _session.Drawings.Count == 0
-                ? _session.Nest
-                : _session.Snapshot(null);
 
         /// <summary>The estimate_nest JSON object for <paramref name="estimate"/> of <paramref name="nest"/>.</summary>
         internal static object Describe(Nest nest, NestEstimate estimate, List<string> warnings)

@@ -172,6 +172,20 @@ public class CuttingPlanFrontEndTests : IDisposable
         Assert.False(part.HasManualLeadIns);
     }
 
+    [Fact]
+    public void Mcp_LoadNest_ForgetsTheProposal()
+    {
+        var session = new NestSession { Nest = Fixture(Square(), new Vector(1, 1)) };
+        var tools = new CuttingTools(session);
+        var part = session.Nest.Plates[0].Parts[0];
+        Assert.Contains("Ready to apply", tools.PlanCutting(cuttingParametersPath: Settings()));
+
+        Assert.Contains("Loaded nest", new InputTools(session).LoadNest(Write(Fixture(Square(), new Vector(1, 1)))));
+
+        Assert.StartsWith("Error: no cutting plan to apply", tools.ApplyCuttingPlan());
+        Assert.False(part.HasManualLeadIns);
+    }
+
     private static Nest Fixture(Program program, params Vector[] locations)
     {
         var nest = new Nest("fixture");

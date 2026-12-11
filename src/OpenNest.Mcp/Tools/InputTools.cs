@@ -30,10 +30,16 @@ namespace OpenNest.Mcp.Tools
 
             var reader = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared };
             var nest = reader.Read();
+            var replacedDrawings = _session.Nest.Drawings.Count;
+            var replacedPlates = _session.Nest.Plates.Count;
             _session.Nest = nest;
+            _session.CuttingProposal = null;
 
             var sb = new StringBuilder();
             sb.AppendLine($"Loaded nest: {nest.Name}");
+            if (replacedDrawings > 0 || replacedPlates > 0)
+                sb.AppendLine($"Replaced the session's previous nest: its {replacedDrawings} drawing(s) and "
+                    + $"{replacedPlates} plate(s) are no longer in the session.");
             sb.AppendLine($"Units: {nest.Units}");
             sb.AppendLine($"Plates: {nest.Plates.Count}");
 
@@ -70,7 +76,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Name for the nest (optional)")] string name = null
         )
         {
-            var nest = _session.Snapshot(name ?? DefaultName(path));
+            var nest = _session.Nest;
 
             if (nest.Drawings.Count == 0)
                 return "Error: no drawings in session to save";
@@ -79,15 +85,30 @@ namespace OpenNest.Mcp.Tools
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            var writer = new NestWriter(nest) { BestFitStore = BestFitCacheStore.Shared };
-            if (!writer.Write(path))
+            // A name given here renames the session's nest once the file is written. Without one
+            // an unnamed nest is saved under the file's name, for that file only.
+            var sessionName = nest.Name;
+            nest.Name = name ?? DefaultName(path);
+            var written = false;
+            try
+            {
+                var writer = new NestWriter(nest) { BestFitStore = BestFitCacheStore.Shared };
+                written = writer.Write(path);
+            }
+            finally
+            {
+                if (!written || name == null)
+                    nest.Name = sessionName;
+            }
+
+            if (!written)
                 return "Error: failed to write nest file";
 
             return $"Saved nest to {path}\n  Drawings: {nest.Drawings.Count}\n  Plates: {nest.Plates.Count}";
         }
 
         private string DefaultName(string path) =>
-            string.IsNullOrWhiteSpace(_session.Nest?.Name) ? Path.GetFileNameWithoutExtension(path) : _session.Nest.Name;
+            string.IsNullOrWhiteSpace(_session.Nest.Name) ? Path.GetFileNameWithoutExtension(path) : _session.Nest.Name;
 
         [McpServerTool(Name = "import_dxf")]
         [Description("Import a DXF, DWG or SVG file as a new drawing. Returns drawing name and bounding box.")]
@@ -109,11 +130,12 @@ namespace OpenNest.Mcp.Tools
                     new CadImportOptions
                     {
                         Name = name,
-                        DrawingUnits = _session.Nest?.Units ?? default,
+                        DrawingUnits = _session.Nest.Units,
                         SvgUserUnitsPerInch = svgUnitsPerInch,
                     }
                 );
-                _session.Drawings.Add(drawing);
+                if (!_session.TryAddDrawing(drawing))
+                    return NameClash(drawing.Name, "imported");
 
                 var bbox = drawing.Program.BoundingBox();
                 return $"Imported drawing '{drawing.Name}': bbox={bbox.Width:F2} x {bbox.Length:F2}";
@@ -137,6 +159,12 @@ namespace OpenNest.Mcp.Tools
             [Description("G-code string (only used when shape is 'gcode')")] string gcode = null
         )
         {
+            // A nest keeps one drawing per name, and a drawing without one cannot join it.
+            if (name == null)
+                return "Error: name is required";
+            if (_session.GetDrawing(name) != null)
+                return NameClash(name, "created");
+
             ShapeDefinition shapeDef;
 
             switch (shape.ToLower())
@@ -180,7 +208,8 @@ namespace OpenNest.Mcp.Tools
                         return "Error: failed to parse G-code";
                     var gcodeDrawing = new Drawing(name, pgm);
                     gcodeDrawing.Color = Drawing.GetNextColor();
-                    _session.Drawings.Add(gcodeDrawing);
+                    if (!_session.TryAddDrawing(gcodeDrawing))
+                        return NameClash(name, "created");
                     var gcodeBbox = pgm.BoundingBox();
                     return $"Created drawing '{name}': bbox={gcodeBbox.Width:F2} x {gcodeBbox.Length:F2}";
 
@@ -190,11 +219,16 @@ namespace OpenNest.Mcp.Tools
 
             var drawing = shapeDef.GetDrawing();
             drawing.Color = Drawing.GetNextColor();
-            _session.Drawings.Add(drawing);
+            if (!_session.TryAddDrawing(drawing))
+                return NameClash(drawing.Name, "created");
 
             var bbox = drawing.Program.BoundingBox();
             return $"Created drawing '{name}': bbox={bbox.Width:F2} x {bbox.Length:F2}";
         }
+
+        private static string NameClash(string name, string action) =>
+            $"Error: a drawing named '{name}' is already in the session, and a nest keeps one drawing per name. "
+            + $"Nothing was {action}; use a different name.";
 
         private static CncProgram ParseGcode(string gcode)
         {

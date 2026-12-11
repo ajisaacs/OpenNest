@@ -68,13 +68,13 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         return program;
     }
 
-    // A loaded steel nest with one drawing and no plates, and an imported drawing beside it.
+    // A loaded steel nest with one drawing and no plates, and a drawing added to it in the session.
     private static NestSession Session()
     {
         var nest = new Nest("Acme quote") { Thickness = 0.25, Material = new Material("Mild Steel", "A36") };
         nest.Drawings.Add(new Drawing("1001 A01 PT01", Rectangle(10, 10)) { UnloadOverride = UnloadHandling.TwoPeople });
         var session = new NestSession { Nest = nest };
-        session.Drawings.Add(new Drawing("1001 A01 PT02", Rectangle(12, 6)));
+        Assert.True(session.TryAddDrawing(new Drawing("1001 A01 PT02", Rectangle(12, 6))));
         return session;
     }
 
@@ -178,8 +178,8 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         Assert.True(steel.GetProperty("unload").GetProperty("overridden").GetBoolean());
 
         // Nothing in the session or the settings changed.
-        Assert.Empty(session.Nest!.Plates);
-        Assert.Empty(session.Plates);
+        Assert.Empty(session.Nest.Plates);
+        Assert.Equal(2, session.Nest.Drawings.Count);
         Assert.All(session.AllDrawings(), d => Assert.Equal((0, 0), (d.Quantity.Required, d.Quantity.Nested)));
         Assert.Equal(before, Directory.GetFileSystemEntries(directory, "*", SearchOption.AllDirectories).Order());
     }
@@ -188,7 +188,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
     public async Task EstimateSet_ReportsUnplacedParts_AndRefusesBadInput()
     {
         var session = Session();
-        session.Drawings.Add(new Drawing("1001 A01 PT03", Rectangle(80, 80)));
+        session.Nest.Drawings.Add(new Drawing("1001 A01 PT03", Rectangle(80, 80)));
         var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
 
         using var json = JsonDocument.Parse(await tools.EstimateSet(
@@ -282,7 +282,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
             Library = new DrawingLibraryLink("http://nest-server.test", Guid.NewGuid(), 1, CutType.Laser, 0, "", "",
                 Units.Millimeters, "", ""),
         };
-        session.Drawings.Add(metric);
+        session.Nest.Drawings.Add(metric);
         var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
         var inch = new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 2, Material = "Mild Steel", Grade = "A36", Thickness = 0.25 };
 
@@ -304,5 +304,33 @@ public sealed class McpEstimateSetToolsTests : IDisposable
             drawings: [inch, nested], engine: "Rectangles", cuttingParametersPath: Leads()));
         Assert.StartsWith("Error: feeds are in one unit system", await tools.EstimateSet(
             drawings: [inch, nested], engine: "Rectangles", feedrate: 100));
+    }
+
+    [Fact]
+    public async Task EstimateSet_OnASessionWithNothingLoaded_TakesNoGroupValuesFromItsEmptyNest()
+    {
+        // The session's nest was never loaded or given a material: it names none and has no
+        // thickness, so a drawing without its own is unassigned and refused, as with no nest at all.
+        var session = new NestSession();
+        Assert.StartsWith("Created drawing", new InputTools(session).CreateDrawing("1001 A01 PT01", "rectangle", 10, 10));
+        var tools = new EstimateSetTools(session, Settings(), new ShopRatesLookup(() => Rates));
+
+        using var bare = JsonDocument.Parse(await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 2 }], engine: "Rectangles"));
+        var refused = Assert.Single(bare.RootElement.GetProperty("groups").EnumerateArray());
+        Assert.False(refused.GetProperty("nested").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, refused.GetProperty("refusal").ValueKind);
+        Assert.True(string.IsNullOrEmpty(refused.GetProperty("material").GetString()));
+        Assert.Equal(0, refused.GetProperty("thickness").GetDouble());
+        Assert.Equal("in", refused.GetProperty("units").GetString());
+
+        // Given a material and thickness it nests, in inches.
+        using var given = JsonDocument.Parse(await tools.EstimateSet(
+            drawings: [new SetDrawingInput { Drawing = "1001 A01 PT01", Quantity = 2, Material = "Mild Steel", Grade = "A36", Thickness = 0.25 }],
+            engine: "Rectangles", cuttingParametersPath: Leads()));
+        var group = Assert.Single(given.RootElement.GetProperty("groups").EnumerateArray());
+        Assert.True(group.GetProperty("nested").GetBoolean(), given.RootElement.ToString());
+        Assert.Equal("in", group.GetProperty("units").GetString());
+        Assert.Empty(session.Nest.Plates);
     }
 }

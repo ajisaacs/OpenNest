@@ -229,7 +229,7 @@ public class McpWholeJobTests : IDisposable
     {
         var session = Session();
         var original = session.GetPlate(0);
-        session.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 5 });
+        session.Nest.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 5 });
         var text = new NestingTools(session).AutoNestJob(0, "A", "1", "Rectangles",
             sheets: [new SheetStockInput { Width = 10, Length = 10, Quantity = 1 }]);
         Assert.Contains("Whole job complete", text);
@@ -245,7 +245,7 @@ public class McpWholeJobTests : IDisposable
         var session = Session();
         var earlier = session.GetPlate(0);
         var selected = new Plate(10, 10) { PartSpacing = 0.25, Quantity = 3 };
-        session.Plates.Add(selected);
+        session.Nest.Plates.Add(selected);
         var text = new NestingTools(session).AutoNestJob(1, "A", "1", "Rectangles");
         Assert.Contains("Whole job complete", text);
         Assert.Empty(earlier.Parts);
@@ -264,7 +264,7 @@ public class McpWholeJobTests : IDisposable
         Assert.Contains("complete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Single(session.AllPlates());
         Assert.Same(original, session.GetPlate(0));
-        Assert.Empty(session.Plates);
+        Assert.Single(session.Nest.Plates);
         Assert.Equal(2, original.Parts.Count);
         Assert.Equal(0.25, original.PartSpacing);
         Assert.Equal(2, original.Quantity);
@@ -304,8 +304,8 @@ public class McpWholeJobTests : IDisposable
         occupied.Parts.Add(new Part(session.Nest.Drawings.Single(d => d.Name == "A")));
         var first = new Plate(3, 3) { PartSpacing = 0.25, Quantity = 1 };
         var second = new Plate(3, 3) { PartSpacing = 0.25, Quantity = 1 };
-        session.Plates.Add(first);
-        session.Plates.Add(second);
+        session.Nest.Plates.Add(first);
+        session.Nest.Plates.Add(second);
         var text = Call(new NestingTools(session), 1, "A,B", "3,1", "Rectangles", noNew: true);
         Assert.Contains("Whole job complete", text);
         Assert.Contains("0 new layout(s)", text);
@@ -368,7 +368,7 @@ public class McpWholeJobTests : IDisposable
         Assert.True(new NestWriter(session.Nest).Write(path));
         session = new NestSession { Nest = new NestReader(path).Read() };
         Assert.Equal(OpenNest.Math.Angle.TwoPI, session.Nest.Drawings.Single(d => d.Name == "A").Constraints.StepAngle);
-        session.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 1 });
+        session.Nest.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 1 });
         var engine = "JobForbiddenRotation-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "rotated proposal", () => new RotatedStub());
         var plateTool = new NestingTools(session).AutoNestPlate(1, "A", "1", engine);
@@ -397,7 +397,7 @@ public class McpWholeJobTests : IDisposable
             PartSpacing = 0.25,
             CuttingParameters = new CuttingParameters { MachineName = "Same" }
         };
-        session.Plates.Add(second);
+        session.Nest.Plates.Add(second);
         Assert.NotSame(first.CuttingParameters, second.CuttingParameters);
         var text = Call(new NestingTools(session), 0, "A", "2", "Rectangles", noNew: true);
         Assert.Contains("Whole job complete", text);
@@ -421,7 +421,7 @@ public class McpWholeJobTests : IDisposable
             PartSpacing = 0.25,
             CuttingParameters = new CuttingParameters { MachineName = "Other" }
         };
-        session.Plates.Add(second);
+        session.Nest.Plates.Add(second);
         var text = Call(new NestingTools(session), 0, "A", "2", "Rectangles", noNew: true);
         Assert.Contains("incomplete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Nothing committed", text);
@@ -500,8 +500,8 @@ public class McpWholeJobTests : IDisposable
         drawing.Constraints = new NestConstraints { StepAngle = OpenNest.Math.Angle.TwoPI, StartAngle = 0, EndAngle = 0 };
         if (noNew)
         {
-            session.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
-            session.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
+            session.Nest.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
+            session.Nest.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
         }
         var output = new NestingTools(session).AutoNestJob(0, "A", "9", "Rectangles", no_new_plates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 4.5, Length = 4.5, Quantity = 4, Cost = 7 }]);
@@ -536,7 +536,7 @@ public class McpWholeJobTests : IDisposable
     {
         var session = Session();
         session.GetPlate(0).Size = new Size(3, 3);
-        if (noNew) session.Plates.Add(new Plate(3, 3) { PartSpacing = 0.25 });
+        if (noNew) session.Nest.Plates.Add(new Plate(3, 3) { PartSpacing = 0.25 });
         var output = new NestingTools(session).AutoNestJob(0, "A", "3", "Rectangles", no_new_plates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 3, Length = 3, Quantity = 2 }]);
         Assert.Contains("incomplete", output, StringComparison.OrdinalIgnoreCase);
@@ -585,8 +585,8 @@ public class McpWholeJobTests : IDisposable
         session.GetPlate(0).Size = new Size(3, 3);
         var consumed = new Plate(3, 3) { PartSpacing = 0.25 };
         var spare = new Plate(3, 3) { PartSpacing = 0.25 };
-        session.Plates.Add(consumed);
-        session.Plates.Add(spare);
+        session.Nest.Plates.Add(consumed);
+        session.Nest.Plates.Add(spare);
         var tools = new NestingTools(session);
         var first = tools.AutoNestJob(0, "A", "2", "Rectangles", no_new_plates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 3, Length = 3, Quantity = 2 }]);

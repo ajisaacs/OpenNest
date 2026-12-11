@@ -340,9 +340,9 @@ It runs on the caller's thread and never changes the nest.
 
 ### MCP `estimate_nest`
 
-Estimates the session's nest (the loaded nest, or a nest of everything in the session) and
-returns JSON; it never changes the session (a nest of everything in it leaves each plate's
-support bed as it was) and never writes to the nest server. The nest's machine is found as
+Estimates the session's nest (the one nest every session tool works on: a loaded or opened
+nest with whatever was created on top of it) and returns JSON; it never changes the session
+and never writes to the nest server. The nest's machine is found as
 the desktop finds it (`MachineLookup`: the server's shared machines in Database mode, else
 this PC's), but without writing: `MachineSettingsSource.FindSavedMachine` reads this PC's
 machine files and, unlike the desktop, never writes the built-in machine into an empty

@@ -28,7 +28,8 @@ namespace OpenNest.Mcp.Tools
                 "Quadrant 1-4 (default 1). 1=TopRight, 2=TopLeft, 3=BottomLeft, 4=BottomRight"
             )]
                 int quadrant = 1,
-            [Description("Material name (optional)")] string material = null
+            [Description("Material name (optional): sets the nest's material, which applies to every plate")]
+                string material = null
         )
         {
             var plate = new Plate(width, length);
@@ -37,13 +38,12 @@ namespace OpenNest.Mcp.Tools
             plate.Quadrant = quadrant;
             plate.Quantity = 1;
 
-            if (!string.IsNullOrEmpty(material) && _session.Nest != null)
+            if (!string.IsNullOrEmpty(material))
                 _session.Nest.Material = new Material(material);
 
-            _session.Plates.Add(plate);
+            _session.Nest.Plates.Add(plate);
 
-            var allPlates = _session.AllPlates();
-            var index = allPlates.Count - 1;
+            var index = _session.Nest.Plates.Count - 1;
             var work = plate.WorkArea();
 
             var sb = new StringBuilder();

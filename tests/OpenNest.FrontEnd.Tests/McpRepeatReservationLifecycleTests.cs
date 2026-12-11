@@ -119,27 +119,18 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         Assert.Single(original[3].Parts);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MutableCollectionsReleaseOnlyRemovedOwnersReservation(bool loadedOwner)
+    [Fact]
+    public void RemovingAnOwnerFromTheNestReleasesOnlyItsReservation()
     {
         var session = Session(4);
-        if (loadedOwner)
-        {
-            session.Nest.Plates.Add(session.Plates[0]);
-            session.Plates.RemoveAt(0);
-        }
         Assert.Contains("Whole job complete", Repeat(session));
         Assert.Contains("Whole job complete", Repeat(session, 2, "B"));
         var removed = session.GetPlate(0);
         var freed = session.GetPlate(1);
         var otherOwner = session.GetPlate(2);
         var otherPlaceholder = session.GetPlate(3);
-        if (loadedOwner)
-            session.Nest.Plates.Remove(removed);
-        else
-            session.Plates.Remove(removed); // List removal leaves the detached owner's parts populated.
+        // The nest's plates are publicly mutable: removed here without the delete tool.
+        Assert.True(session.Nest.Plates.Remove(removed));
 
         Assert.Contains("consumed", Repeat(session, Index(session, otherPlaceholder), "B", 3));
         Assert.Contains("Parts added: 1", new NestingTools(session).FillPlate(Index(session, freed), "A", 1));
@@ -167,32 +158,35 @@ public class McpRepeatReservationLifecycleTests : IDisposable
     }
 
     [Fact]
-    public void LoadingReplacementReleasesRemovedOwnerButPreservesAppendedOwnersReservation()
+    public void LoadingReplacementReplacesTheWholeSessionAndReleasesItsReservations()
     {
         var session = Session(4);
-        session.Nest.Plates.Add(session.Plates[0]);
-        session.Plates.RemoveAt(0);
         Assert.Contains("Whole job complete", Repeat(session));
         Assert.Contains("Whole job complete", Repeat(session, 2, "B"));
-        var freed = session.GetPlate(1);
-        var otherOwner = session.GetPlate(2);
-        var otherPlaceholder = session.GetPlate(3);
+        var owner = session.GetPlate(0);
+        var placeholder = session.GetPlate(1);
         var path = ReplacementFile();
-        Assert.Contains("Loaded nest", new InputTools(session).LoadNest(path));
 
-        Assert.Contains("consumed", Repeat(session, Index(session, otherPlaceholder), "B", 3));
-        Assert.Contains("1 sheet(s) placed in 1 layout(s)", Repeat(session, Index(session, freed), quantity: 1));
-        Assert.Single(freed.Parts);
-        Assert.Single(otherOwner.Parts);
-        Assert.Equal(2, otherOwner.Quantity);
-        Assert.Empty(otherPlaceholder.Parts);
-        Assert.Equal(4, session.AllPlates().Count);
+        var loaded = new InputTools(session).LoadNest(path);
+
+        Assert.Contains("Loaded nest", loaded);
+        Assert.Contains("2 drawing(s) and 4 plate(s)", loaded);
+        // Only the file's nest is in the session: no created plate or drawing outlives the load.
+        var only = Assert.Single(session.AllPlates());
+        Assert.NotSame(owner, only);
+        Assert.Null(session.GetDrawing("A"));
+        Assert.Equal("LoadedOnly", Assert.Single(session.AllDrawings()).Name);
+        // The replaced nest's reservations went with it: its placeholder is ordinary empty stock again.
+        session.Nest.Plates.Add(placeholder);
+        Assert.Contains("Parts added: 1", new NestingTools(session).FillPlate(Index(session, placeholder), "LoadedOnly", 1));
+        Assert.Single(placeholder.Parts);
+        Assert.Single(owner.Parts);
     }
 
     private string ReplacementFile()
     {
         var replacement = Session(1);
-        replacement.Drawings.Clear();
+        replacement.Nest.Drawings.Clear();
         new InputTools(replacement).CreateDrawing("LoadedOnly", "rectangle", 2, 2);
         Assert.Contains("Whole job complete", Repeat(replacement, name: "LoadedOnly", quantity: 1));
         var path = Path.Combine(directory, "replacement.nest");
@@ -201,28 +195,26 @@ public class McpRepeatReservationLifecycleTests : IDisposable
     }
 
     [Fact]
-    public void LoadingAwayPlaceholderDoesNotReleaseAppendedOwnersRemainingReservation()
+    public void RemovingPlaceholderFromTheNestDoesNotReleaseOwnersRemainingReservation()
     {
         var session = Session(3);
         Assert.Contains("Whole job complete", Repeat(session, quantity: 3));
         var owner = session.GetPlate(0);
         var remaining = session.GetPlate(2);
-        var replaced = ReplaceLoadedPlaceholder(session, ReplacementFile());
+        var removed = RemovePlaceholder(session);
         Assert.Contains("consumed", Repeat(session, Index(session, remaining), "B", 1));
         Assert.Single(owner.Parts);
         Assert.Equal(3, owner.Quantity);
         Assert.Empty(remaining.Parts);
-        AssertCollected(replaced);
+        AssertCollected(removed);
         GC.KeepAlive(session);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference ReplaceLoadedPlaceholder(NestSession session, string path)
+    private static WeakReference RemovePlaceholder(NestSession session)
     {
         var placeholder = session.GetPlate(1);
-        session.Plates.Remove(placeholder);
-        session.Nest.Plates.Add(placeholder);
-        Assert.Contains("Loaded nest", new InputTools(session).LoadNest(path));
+        Assert.True(session.Nest.Plates.Remove(placeholder));
         return new WeakReference(placeholder);
     }
 
@@ -261,12 +253,7 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         var oldPlates = new List<WeakReference>();
         for (var i = 0; i < 8; i++)
         {
-            var fixture = Session();
-            foreach (var drawing in fixture.AllDrawings())
-                fixture.Nest.Drawings.Add(drawing);
-            foreach (var plate in fixture.AllPlates())
-                fixture.Nest.Plates.Add(plate);
-            session.Nest = fixture.Nest;
+            session.Nest = Session().Nest;
             Assert.Contains("Whole job complete", Repeat(session));
             oldPlates.AddRange(session.AllPlates().Select(p => new WeakReference(p)));
             Assert.Contains("Loaded nest", new InputTools(session).LoadNest(path));

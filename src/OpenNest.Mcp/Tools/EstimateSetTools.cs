@@ -272,17 +272,19 @@ namespace OpenNest.Mcp.Tools
             if (input.Thickness is double thickness && !(thickness > 0 && double.IsFinite(thickness)))
                 return (null, $"Error: the thickness of '{input.Drawing}' must be a positive number.");
 
-            // What the drawing and its library link lack comes from the session's nest.
+            // What the drawing and its library link lack comes from the session's nest. An empty
+            // session's nest gives nothing: it names no material or grade, has no thickness, and is in
+            // inches, which an unlinked drawing defaults to anyway.
             var nest = _session.Nest;
             var link = drawing.Library;
             var unnamed = Blank(link?.MaterialName) && Blank(drawing.Material?.Name);
             return (new SetEstimateItem(drawing, input.Quantity)
             {
-                MaterialName = input.Material ?? (unnamed ? nest?.Material?.Name : null),
+                MaterialName = input.Material ?? (unnamed ? nest.Material?.Name : null),
                 MaterialGrade = input.Grade ?? (unnamed && Blank(link?.MaterialGrade) && Blank(drawing.Material?.Grade)
-                    ? nest?.Material?.Grade : null),
-                Thickness = input.Thickness ?? (link is { Thickness: > 0 } || !(nest?.Thickness > 0) ? null : (double?)nest.Thickness),
-                Units = link != null ? null : nest?.Units,
+                    ? nest.Material?.Grade : null),
+                Thickness = input.Thickness ?? (link is { Thickness: > 0 } || !(nest.Thickness > 0) ? null : (double?)nest.Thickness),
+                Units = link != null ? null : nest.Units,
                 CutType = cutType,
             }, null);
         }

@@ -72,7 +72,7 @@ namespace OpenNest.Mcp.Tools
                     path,
                     new CadImportOptions
                     {
-                        DrawingUnits = _session.Nest?.Units ?? default,
+                        DrawingUnits = _session.Nest.Units,
                         SvgUserUnitsPerInch = svgUnitsPerInch,
                     }
                 );
@@ -129,7 +129,7 @@ namespace OpenNest.Mcp.Tools
 
             try
             {
-                PlateExport.Write(plate, _session.Nest?.Units ?? default, path, format.Value, writeImage: null);
+                PlateExport.Write(plate, _session.Nest.Units, path, format.Value, writeImage: null);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
             {
@@ -163,7 +163,7 @@ namespace OpenNest.Mcp.Tools
             try
             {
                 if (extension == ".svg")
-                    Svg.ExportProgram(found.Program, path, _session.Nest?.Units ?? default);
+                    Svg.ExportProgram(found.Program, path, _session.Nest.Units);
                 else
                     Dxf.ExportProgram(found.Program, path);
             }
@@ -232,11 +232,7 @@ namespace OpenNest.Mcp.Tools
                 return $"Error: post processor '{post}' not found. {available}";
             }
 
-            // A nest of everything in the session rests on the loaded nest's bed while it is posted.
-            if (_session.Nest != null && _session.Plates.Count == 0 && _session.Drawings.Count == 0)
-                return Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
-            return _session.WithSnapshot(null,
-                nest => Post(nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken));
+            return Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
         }
 
         private static string Post(Nest nest, IPostProcessor processor, string outputPath, bool acknowledgeRisks,
