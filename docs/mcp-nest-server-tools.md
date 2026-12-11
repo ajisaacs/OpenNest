@@ -69,7 +69,7 @@ line of a success with it.
 ## Tools
 
 The Writes column agrees with the [annotations](#annotations) each tool publishes: `no` is a
-read-only tool, `server, adds` writes the nest server but only adds to it, `server, replaces`
+read-only tool, `file, replaces` writes only a file on this PC and may replace one, `server, adds` writes the nest server but only adds to it, `server, replaces`
 can replace or delete something there, and `session, replaces` changes only this MCP server's
 in-memory nest. The table lists the tools that reach the nest server; the session-only tools,
 `list_posts` among them (not read-only), are classified under [annotations](#annotations).
@@ -90,6 +90,7 @@ in-memory nest. The table lists the tools that reach the nest server; the sessio
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
+| `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | server, replaces | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
 
@@ -139,6 +140,35 @@ revision only when a layout was kept and every part is placed, with
 `UpdateFileAsync(id, archive, record, expectedRevision)`, so a nest saved since it was read
 is not overwritten. `save: false` only reports.
 
+### print_nest
+
+`print_nest` (`src/OpenNest.Mcp/Tools/PrintTools.cs`) writes what the desktop's **File > View Nest
+Report** and **Part Printouts** write ([nest reports](nest-reports.md)), for nests saved on the
+nest server, without opening the desktop. Each nest is read as `load_nest` reads it
+(`NestServerLookup.ReadNestAsync`) and captured with the desktop's own calls:
+
+- the nest report through `NestReportExport.Capture(nest, now, machines, userSettings)`, as the
+  Avalonia desktop does: the nest's machine by id, every machine's materials for the density, and
+  the cut-time settings last used on this PC (`user-settings.json`) for the estimated cut times;
+- the printouts as `EditNestForm.WritePartPrintouts` does (`PrintTools.CapturePrintouts`): the
+  catalog density from `MaterialDensityLookup.Resolve`, the thickness name from
+  `NestReportExport.ThicknessName`, and the bend angle from the call's `bendAngle`, else the
+  desktop's Options choice (`PrintoutBendAngle` in `user-settings.json`), else both angles.
+
+Machines are read without writing any (`MachineSettingsSource.LoadSavedMachines`): the server's
+shared machines in Database mode, else this PC's. A nest whose machine is not found is still
+printed, and the result says so. `what` is `nest`, `parts` or `both`; `drawings` limits the
+printouts to drawings by exact name (case ignored), each of which must be in one of the nests, and
+a nest left with none prints no printouts. Every printout is of a non-cutoff drawing, in the
+nest's own order. Several nests, or both kinds, are merged (PDFsharp) into one PDF in the order
+the nests are given, each nest's report before its printouts, with a bookmark per section and, under
+a printout section, per drawing; a single section is the writer's own file with its bookmarks. The
+default output is the Windows Desktop, named after the nests joined by ` + ` with `.report.pdf`,
+`.printout.pdf` or `.report+printout.pdf`; an existing file at the output path is replaced.
+Nothing is written to the nest server, and a refusal (unknown nest or drawing, a nest named
+twice, `drawings` with `what: nest`, an output that is not a `.pdf` or whose folder is missing)
+writes no file. Tests: `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`.
+
 ## Annotations
 
 Every tool, the session tools included, sets a title and all four MCP hints on its
@@ -168,7 +198,8 @@ does:
     `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
-    `export_drawing` and `post_nest` only with `overwrite`; `test_engine` its result file;
+    `export_drawing` and `post_nest` only with `overwrite`; `print_nest` replaces its output PDF;
+    `test_engine` its result file;
   - on the nest server: `add_library_drawing` (with `revise`), `update_library_drawing`,
     `update_set`, `update_server_nest`, `renest_server_nest`, `make_nests` (when it merges into a
     Draft) and `undo_release`.
@@ -220,6 +251,7 @@ make_nests {"sets": [{"set": "1001 A01 Rack", "quantity": 12}],
             "notes": "1001-88R: 12 racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
 get_server_nest {"nest": "N26-0001"}
+print_nest {"nest": ["N26-0001"], "what": "parts"}
 load_nest {"nest": "N26-0001"}
 renest_server_nest {"nest": "N26-0001", "sheetSizes": ["72x144"]}
 undo_release {"release": "<id from make_nests>"}

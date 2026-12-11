@@ -36,6 +36,9 @@ var snapshot = NestReportBuilder.Capture(nest, DateTimeOffset.Now);
 NestPdfWriter.Write(snapshot, destinationPath);
 ```
 
+The MCP server's `print_nest` writes both kinds for nests saved on the nest server, captured the
+same way ([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
+
 Reporting does not select a post, generate CNC, refresh drawing quantities, change
 the selected plate, or certify that a layout passed geometry/pre-post checks.
 
