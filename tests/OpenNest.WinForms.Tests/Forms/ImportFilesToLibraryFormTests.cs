@@ -11,7 +11,7 @@ using static OpenNest.WinForms.Tests.TestReflection;
 
 namespace OpenNest.WinForms.Tests.Forms;
 
-/// <summary>File &gt; Import to Drawing Library: files go straight into the library, with no nest.</summary>
+/// <summary>The Library tab's Import Files: files go straight into the library, with no nest.</summary>
 public sealed class ImportFilesToLibraryFormTests : IDisposable
 {
     private const string Server = "http://library.test:8090";

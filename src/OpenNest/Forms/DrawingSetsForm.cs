@@ -7,8 +7,8 @@ using OpenNest.Data;
 namespace OpenNest.Forms
 {
     /// <summary>
-    /// File &gt; Drawing Library, File &gt; Drawing Sets and File &gt; Releases (Database mode), one
-    /// window with three tabs. Library browses and edits the server's drawing library with
+    /// File &gt; Drawing Library and File &gt; Drawing Sets (Database mode), one window with
+    /// three tabs. Library browses and edits the server's drawing library with
     /// <see cref="DrawingLibraryView"/>; Sets browses, edits and releases the server's drawing sets with
     /// <see cref="DrawingSetBrowser"/>; Releases lists the releases with
     /// <see cref="SetReleasesView"/>, and a set's Releases (or a library drawing's) opens that

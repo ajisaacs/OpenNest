@@ -132,9 +132,8 @@ The drawing in the nest is a copy. Editing it in the nest never changes the libr
 
 ## Import files into the library {#import-files}
 
-To put new parts into the library without making a nest first, choose
-**File > Import to Drawing Library...**, or click **Import Files...** on the library's
-Library tab. Pick one or more DXF, DWG or SVG files, or drop them on the dialog.
+To put new parts into the library without making a nest first, click
+**Import Files...** on the library's Library tab (**File > Drawing Library...**). Pick one or more DXF, DWG or SVG files, or drop them on the dialog.
 
 1. Fill in **Customer**, **Material**, **Grade** and **Thickness** at the top. Files
    you add get these details. **Apply to All** or **Apply to Selected** sets them again

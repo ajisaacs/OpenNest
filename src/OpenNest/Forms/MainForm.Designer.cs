@@ -42,9 +42,7 @@
             mnuFileOpen = new System.Windows.Forms.ToolStripMenuItem();
             mnuFileImportBom = new System.Windows.Forms.ToolStripMenuItem();
             mnuFileDrawingLibrary = new System.Windows.Forms.ToolStripMenuItem();
-            mnuFileImportToLibrary = new System.Windows.Forms.ToolStripMenuItem();
             mnuFileDrawingSets = new System.Windows.Forms.ToolStripMenuItem();
-            mnuFileReleases = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem1 = new System.Windows.Forms.ToolStripSeparator();
             mnuFileSave = new System.Windows.Forms.ToolStripMenuItem();
             mnuFileSaveAs = new System.Windows.Forms.ToolStripMenuItem();
@@ -222,7 +220,7 @@
             // 
             // mnuFile
             // 
-            mnuFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuFileNew, mnuFileOpen, mnuFileImportBom, mnuFileDrawingLibrary, mnuFileImportToLibrary, mnuFileDrawingSets, mnuFileReleases, toolStripMenuItem1, mnuFileSave, mnuFileSaveAs, toolStripMenuItem2, mnuFileExport, mnuFileExportAll, mnuFileReportsSeparator, mnuFileViewNestReport, mnuFileViewPartPrintouts, toolStripMenuItem3, mnuFileExit });
+            mnuFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuFileNew, mnuFileOpen, mnuFileImportBom, mnuFileDrawingLibrary, mnuFileDrawingSets, toolStripMenuItem1, mnuFileSave, mnuFileSaveAs, toolStripMenuItem2, mnuFileExport, mnuFileExportAll, mnuFileReportsSeparator, mnuFileViewNestReport, mnuFileViewPartPrintouts, toolStripMenuItem3, mnuFileExit });
             mnuFile.Name = "mnuFile";
             mnuFile.DropDownOpening += FileMenu_Opening;
             mnuFile.Size = new System.Drawing.Size(37, 20);
@@ -260,26 +258,12 @@
             mnuFileDrawingLibrary.Text = "Drawing Library...";
             mnuFileDrawingLibrary.Click += FileDrawingLibrary_Click;
             //
-            // mnuFileImportToLibrary
-            //
-            mnuFileImportToLibrary.Name = "mnuFileImportToLibrary";
-            mnuFileImportToLibrary.Size = new System.Drawing.Size(180, 22);
-            mnuFileImportToLibrary.Text = "Import to Drawing Library...";
-            mnuFileImportToLibrary.Click += FileImportToLibrary_Click;
-            //
             // mnuFileDrawingSets
             //
             mnuFileDrawingSets.Name = "mnuFileDrawingSets";
             mnuFileDrawingSets.Size = new System.Drawing.Size(180, 22);
             mnuFileDrawingSets.Text = "Drawing Sets...";
             mnuFileDrawingSets.Click += DrawingSets_Click;
-            //
-            // mnuFileReleases
-            //
-            mnuFileReleases.Name = "mnuFileReleases";
-            mnuFileReleases.Size = new System.Drawing.Size(180, 22);
-            mnuFileReleases.Text = "Releases...";
-            mnuFileReleases.Click += Releases_Click;
             //
             // toolStripMenuItem1
             // 
@@ -1464,9 +1448,7 @@
         private System.Windows.Forms.ToolStripMenuItem mnuFileOpen;
         private System.Windows.Forms.ToolStripMenuItem mnuFileImportBom;
         private System.Windows.Forms.ToolStripMenuItem mnuFileDrawingLibrary;
-        private System.Windows.Forms.ToolStripMenuItem mnuFileImportToLibrary;
         private System.Windows.Forms.ToolStripMenuItem mnuFileDrawingSets;
-        private System.Windows.Forms.ToolStripMenuItem mnuFileReleases;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem mnuFileSave;
         private System.Windows.Forms.ToolStripMenuItem mnuFileSaveAs;

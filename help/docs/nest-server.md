@@ -119,8 +119,7 @@ for example `http://192.168.1.20:8090`.
 
 ![File menu with the server commands](images/server-file-menu.png)
 
-1. **Drawing Library...**, **Drawing Sets...** and **Releases...** open the shared
-   library. They need Database mode, so they're grayed out until you switch.
+1. **Drawing Library...** and **Drawing Sets...** open the shared library. They need Database mode, so they're grayed out until you switch.
 2. **Storage Mode...** switches between File and Database mode.
 
 Choose **File > Storage Mode...**:

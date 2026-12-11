@@ -124,7 +124,7 @@ namespace OpenNest.Forms
         {
             if (NestStorage.Settings.IsDatabaseMode)
             {
-                ShowDrawingSets(releases: false, importBom: true);
+                ShowDrawingSets(importBom: true);
                 return;
             }
 
@@ -140,14 +140,8 @@ namespace OpenNest.Forms
             mnuFile.DropDown.ShowItemToolTips = true;
             mnuFileDrawingLibrary.Enabled = databaseMode;
             mnuFileDrawingLibrary.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
-            mnuFileImportToLibrary.Enabled = databaseMode;
-            mnuFileImportToLibrary.ToolTipText = databaseMode
-                ? "Saves DXF, DWG or SVG files straight into the drawing library, without a nest."
-                : NestStorage.DatabaseModeOnly;
             mnuFileDrawingSets.Enabled = databaseMode;
             mnuFileDrawingSets.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
-            mnuFileReleases.Enabled = databaseMode;
-            mnuFileReleases.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
             mnuFileImportBom.ToolTipText = databaseMode
                 ? "Imports the BOM into a new drawing set; Make Nests then makes its nests."
                 : "";
@@ -157,46 +151,15 @@ namespace OpenNest.Forms
         /// Opens the Drawing Sets window on its Library tab, which edits the drawings' details and
         /// settings; needs no open nest. Drawings are added to sets or released from it, never to a nest.
         /// </summary>
-        private void FileDrawingLibrary_Click(object sender, EventArgs e) => ShowDrawingSets(releases: false, libraryTab: true);
-
-        /// <summary>
-        /// Imports DXF, DWG or SVG files straight into the drawing library; needs no open nest. An
-        /// open Drawing Sets window's Library tab is reloaded to list them.
-        /// </summary>
-        private void FileImportToLibrary_Click(object sender, EventArgs e)
-        {
-            if (!NestStorage.Settings.IsDatabaseMode)
-                return;
-
-            IDrawingLibraryStore library;
-            try
-            {
-                library = NestStorage.CreateDrawingLibrary();
-            }
-            catch (ArgumentException ex)
-            {
-                MessageBox.Show(this, ex.Message, "Import to Drawing Library", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            using (library as IDisposable)
-            {
-                var imported = ImportFilesToLibraryForm.ShowImport(this, library, NestStorage.Settings.ServerUrl);
-                if (imported.Count > 0 && drawingSetsForm is { IsDisposed: false } open)
-                    _ = open.LibraryView.RefreshAsync();
-            }
-        }
+        private void FileDrawingLibrary_Click(object sender, EventArgs e) => ShowDrawingSets(libraryTab: true);
 
         /// <summary>
         /// Browses, edits and releases drawing sets; needs no open nest, since a release
         /// creates or merges into nests and opens each in its own tab.
         /// </summary>
-        private void DrawingSets_Click(object sender, EventArgs e) => ShowDrawingSets(releases: false);
+        private void DrawingSets_Click(object sender, EventArgs e) => ShowDrawingSets();
 
-        /// <summary>A shortcut to the Drawing Sets window's Releases tab, listing every release.</summary>
-        private void Releases_Click(object sender, EventArgs e) => ShowDrawingSets(releases: true);
-
-        private void ShowDrawingSets(bool releases, bool importBom = false, bool libraryTab = false)
+        private void ShowDrawingSets(bool importBom = false, bool libraryTab = false)
         {
             if (!NestStorage.Settings.IsDatabaseMode)
                 return;
@@ -207,9 +170,7 @@ namespace OpenNest.Forms
                 if (open.WindowState == FormWindowState.Minimized)
                     open.WindowState = FormWindowState.Normal;
                 open.Activate();
-                if (releases)
-                    _ = open.ShowReleasesAsync();
-                else if (libraryTab)
+                if (libraryTab)
                     open.ShowLibrary();
                 else if (importBom)
                     _ = open.ImportBomAsync();
@@ -248,9 +209,7 @@ namespace OpenNest.Forms
             releaseDraft = null;
             // The nests a release made open here, so this window comes forward to show them.
             form.NestsOpened += (_, _) => Activate();
-            if (releases)
-                _ = form.ShowReleasesAsync();
-            else if (libraryTab)
+            if (libraryTab)
                 form.ShowLibrary();
             form.ImportBomWhenShown = importBom;
             MainWindowSettings.LoadDrawingSets(form);

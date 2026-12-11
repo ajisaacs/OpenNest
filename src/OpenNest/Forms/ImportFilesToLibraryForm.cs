@@ -13,7 +13,7 @@ using OpenNest.Desktop;
 namespace OpenNest.Forms
 {
     /// <summary>
-    /// File &gt; Import to Drawing Library and the Library tab's Import Files: reads DXF, DWG and
+    /// The Library tab's Import Files: reads DXF, DWG and
     /// SVG files and saves each straight into the server's drawing library, with no nest, through
     /// <see cref="LibraryFileImport"/> (the code the MCP <c>add_library_drawing</c> tool uses). The details
     /// at the top apply to every file added, or with Apply to All / Selected, and each row can be

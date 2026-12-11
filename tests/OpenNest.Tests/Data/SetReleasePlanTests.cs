@@ -110,7 +110,7 @@ public class SetReleasePlanTests
 
         Assert.Throws<ArgumentException>(() => SetReleasePlan.Build(new[] { new SetReleasePlanLine(set, 1), new SetReleasePlanLine(set, 2) }, false));
 
-        // The release dialog starts empty (File > Releases > New Release) and fills in.
+        // The release dialog starts empty (the Releases tab's New Release) and fills in.
         var empty = SetReleasePlan.Build(Array.Empty<SetReleasePlanLine>(), false);
         Assert.Empty(empty.Groups);
         Assert.Empty(empty.Lines);

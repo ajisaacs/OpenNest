@@ -616,8 +616,7 @@ at a time: the menu items bring it forward on the tab asked for. It opens
 maximized the first time, then where and as it was last closed, and closes with
 the main window. The window has three tabs, **Library**
 (**File > Drawing Library...** opens on it), **Sets** and **Releases**
-([below](#releases-tab)); **File > Releases...** is a shortcut that opens the
-same window on the Releases tab. Beside the Library and Sets tabs is the
+([below](#releases-tab)); **File > Drawing Sets...** opens it on Sets. Beside the Library and Sets tabs is the
 release panel ([below](#make-nests-the-release-panel)), which builds one release
 from both. Each tab reads its list when first
 shown, and Releases re-reads its page each time it is shown again. Sets lists sets a page at a time

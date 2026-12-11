@@ -52,8 +52,9 @@ steps:
   - click: {window: sets, control: Make Nests (3), type: Button}
   - wait: 150
 
-  - click: {menu: [File, Releases...]}
+  - click: {menu: [File, Drawing Sets...]}
   - wait_window: {title: ^Drawing Library, as: sets}
   - move_window: {window: sets, x: 20, y: 20, width: 1700, height: 900}
+  - select_tab: {window: sets, tab: Releases}
   - wait: 3
   - capture: {name: releases-tab, window: sets}

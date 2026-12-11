@@ -125,8 +125,8 @@ saved with the nest.
 
 ## See and undo past releases {#releases-tab}
 
-The **Releases** tab lists every release, newest first. **File > Releases...** opens
-the window straight on it.
+The **Releases** tab of the **File > Drawing Sets...** window lists every release,
+newest first.
 
 ![Releases tab with a release selected and its nests listed](images/releases-tab.png)
 
