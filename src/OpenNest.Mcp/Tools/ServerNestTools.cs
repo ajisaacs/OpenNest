@@ -33,21 +33,21 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "update_nest")]
-        [Description("Change any of a saved nest's plain fields on the nest server in one call, as the desktop's Edit Nest dialog does: status, notes, customer, job number, name, material, grade, thickness and thickness name. When a nest's parts were moved into another nest, give mergedInto to mark it Superseded and note which nest took them. Saves one new revision whose archive (nest.json) and server record agree on every field; nothing is saved when nothing differs. Omitted fields keep their current value. Refused if someone saved the nest since it was read or since the given revision, and a new name is refused when another nest already has it. Only material, grade, thickness and thickness name touch anything beyond the nest's own fields: a new material, grade or thickness clears the plates' MaterialLedger stock codes, a new thickness clears the thickness name unless one is given, and every drawing the nest holds gets the nest's material and grade (reports and quote packages group by them), even when the nest itself already had them; their library links still name the revision they were copied from, and the result lists links whose details differ. Material and grade must be spelled as some library drawing already spells them unless newMaterial is true. The result lists each field that changed, old -> new.")]
+        [Description("Change a saved nest's fields on the nest server, saving one new revision: status, notes, customer, job number, name, material, grade, thickness and thickness name. Omitted fields keep their value, and nothing is saved when nothing differs. Refused when the nest was saved since it was read or since the given revision, when another nest has the new name, or when no library drawing uses the material or grade yet (unless newMaterial). Giving material, grade, thickness or thicknessName also sets every drawing in the nest to the nest's material and grade, even when the nest's own did not change; a new material, grade or thickness clears the plates' MaterialLedger stock codes.")]
         public Task<string> UpdateNest(
-            [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
-            [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
-            [Description("New grade, e.g. '304'; empty string clears it (optional)")] string grade = null,
-            [Description("New thickness in the nest's units, greater than zero (optional)")] double? thickness = null,
-            [Description("The shop's name for the thickness, e.g. '10 ga'; empty string clears it (optional)")] string thicknessName = null,
-            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
-            [Description("New status: Draft, Quote, ToBeCut (sent out or released to the floor), HasBeenCut (parts came back) or Superseded (parts moved into another nest, or another nest replaced it; never cut as saved); case, spaces, dashes and underscores are ignored ('to be cut') (optional)")] string status = null,
-            [Description("New notes (job, PO, parts list...), replacing the current notes; empty string clears them (optional)")] string notes = null,
-            [Description("New customer; empty string clears it (optional)")] string customer = null,
-            [Description("New job number, or several separated by commas; empty string clears it (optional)")] string jobNumber = null,
-            [Description("New nest name; refused if another nest already has it (optional)")] string name = null,
-            [Description("The revision you last read (optional); refused if the nest has been saved since")] int? revision = null,
-            [Description("Id or exact name of the live nest this one's parts were moved into (optional). Sets the status to Superseded and adds the line 'Superseded: merged into <name>' to the notes (after any new notes given); refused with any other status, or when that nest is not on the server")] string mergedInto = null,
+            [Description("Nest id or exact name (e.g. N26-0001)")] string nest,
+            [Description("New material name")] string material = null,
+            [Description("New grade; empty string clears it")] string grade = null,
+            [Description("New thickness in the nest's units, greater than zero")] double? thickness = null,
+            [Description("The shop's name for the thickness, e.g. '10 ga'; empty string clears it")] string thicknessName = null,
+            [Description("Allow a material or grade no library drawing uses yet")] bool newMaterial = false,
+            [Description("New status: Draft, Quote, ToBeCut (sent out or released to the floor), HasBeenCut (parts came back) or Superseded (replaced by or merged into another nest); case, spaces, dashes and underscores are ignored")] string status = null,
+            [Description("New notes, replacing the current ones; empty string clears them")] string notes = null,
+            [Description("New customer; empty string clears it")] string customer = null,
+            [Description("New job number, or several separated by commas; empty string clears it")] string jobNumber = null,
+            [Description("New nest name")] string name = null,
+            [Description("The revision you last read; refused if the nest has been saved since")] int? revision = null,
+            [Description("Id or exact name of the live nest this one's parts were moved into: sets the status to Superseded and adds 'Superseded: merged into <name>' to the notes. Refused with any other status")] string mergedInto = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {

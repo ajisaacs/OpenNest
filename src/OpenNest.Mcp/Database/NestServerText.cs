@@ -14,10 +14,8 @@ namespace OpenNest.Mcp.Database;
 internal static class NestServerText
 {
     public const string SheetSizesHelp =
-        "Optional candidate sheet sizes as WIDTHxLENGTH in the nest's units, e.g. [\"60x120\",\"72x144\"]. "
-        + "Each size is tried alone and, for two or more, all together as plate options; the layout leaving the "
-        + "fewest parts unplaced, then using the fewest sheets, then the least sheet area, is kept. "
-        + "Omit to nest on the nest defaults' plate size and options, as the desktop does.";
+        "Candidate sheet sizes as WIDTHxLENGTH in the nest's units, e.g. [\"60x120\",\"72x144\"]: each is tried alone "
+        + "and all together, and the best layout is kept. Omit for the nest's own plate size and options.";
 
     public static string Error(string message) => "Error: " + message;
 

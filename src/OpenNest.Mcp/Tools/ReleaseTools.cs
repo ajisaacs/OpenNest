@@ -46,18 +46,18 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "make_nests")]
-        [Description("Release sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new (named by the server, set up as File > New) or merged into a named draft, nested after release with the desktop's engine (MaterialLedger stock first when set up on this PC), saved to the nest server and recorded as one release. Returns each group's nest name, id, revision, sheets, utilization and unplaced parts, and the release id (undo_release undoes it). Refuses everything when any group cannot be released, unless skipRefusedGroups.")]
+        [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
         public Task<string> MakeNests(
-            [Description("Sets to release: [{\"set\": id or exact name, \"quantity\": kits}] (optional)")] ReleaseSetInput[] sets = null,
-            [Description("Library drawings to release on their own: [{\"drawing\": id or exact name, \"quantity\": n}] (optional)")] DrawingQuantityInput[] drawings = null,
-            [Description("Release notes, e.g. job numbers (optional)")] string notes = null,
+            [Description("Sets to release, by id or exact name; quantity counts kits")] ReleaseSetInput[] sets = null,
+            [Description("Library drawings to release on their own, by id or exact name")] DrawingQuantityInput[] drawings = null,
+            [Description("Release notes, e.g. job numbers")] string notes = null,
             [Description(SheetSizesHelp)] string[] sheetSizes = null,
-            [Description("Groups to merge into existing Draft nests instead of new nests: [{\"group\": key from plan_release, \"draft\": nest id or exact name}] (optional)")] MergeInput[] merge = null,
-            [Description("Include archived drawings (default false: they are skipped)")] bool includeArchived = false,
+            [Description("Groups to merge into existing Draft nests instead of new ones: group is the key plan_release prints, draft a nest id or exact name")] MergeInput[] merge = null,
+            [Description("Include archived drawings, which are otherwise skipped")] bool includeArchived = false,
             [Description("Run Auto Nest on each nest before saving (default true)")] bool nestAfterRelease = true,
             [Description("Offer MaterialLedger stock first when it is set up on this PC (default true)")] bool useLedger = true,
-            [Description("Release the groups that can be and leave out refused ones (default false: refuse all)")] bool skipRefusedGroups = false,
-            [Description("Whole-job engine name (optional; default: the engine last chosen on the desktop)")] string engine = null,
+            [Description("Release the groups that can be and leave out the refused ones")] bool skipRefusedGroups = false,
+            [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {

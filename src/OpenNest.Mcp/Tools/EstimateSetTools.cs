@@ -67,43 +67,34 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "estimate_set")]
         [Description(
-            "Quote a set of drawings: a dry run of Make Nests that saves nothing. The drawings are grouped as Make "
-                + "Nests groups them (material, grade, thickness, units, cut type), each group is nested fresh (never merged "
-                + "into a Draft nest, as Make Nests may) on a throwaway "
-                + "nest made from the nest defaults with the desktop's engine, on the machine's Plate Sizes for its "
-                + "material and thickness (else the nest defaults' plate) unless sheetSizes are given, then planned on a "
-                + "copy and timed and priced as estimate_nest does. Drawings come from the session (loaded nest or "
-                + "imported, by exact name) and, in Database mode, from the library (sets and drawings by id or exact "
-                + "name; the server is only read). A session drawing's material, grade and thickness come from the "
-                + "input, else its library link, else its own material, else the session nest's. Returns JSON: "
-                + "isComplete (false with any unplaced part, refused or failed group, or unplanned plate), totals, each "
-                + "drawing's requested, placed and unplaced quantity with time, money and sheet share per piece, and each "
-                + "group with its key, sheets and the estimate_nest JSON of its nest (null when it was not nested). Times "
-                + "in seconds; money is null where a rate or sheet cost is missing, and the totals' time, sheets and money "
+            "Quote drawings and quantities: a dry run of the desktop's Make Nests that saves nothing and never changes "
+                + "the session or the nest server. Session drawings and, in Database mode, library sets and drawings are grouped by "
+                + "material, grade, thickness, units and cut type; each group is nested on a throwaway nest, then timed "
+                + "and priced as estimate_nest does. Returns JSON: totals, each drawing's quantities with time and money "
+                + "per piece, and each group with the estimate_nest JSON of its nest (null when it was not nested). "
+                + "isComplete is false with any unplaced part, refused or failed group, or unplanned plate. Times are in "
+                + "seconds; money is null where a rate or sheet cost is missing, and the totals' time, sheets and money "
                 + "are null when a group was refused or failed to nest.")]
         public async Task<string> EstimateSet(
-            [Description("Session drawings: [{\"drawing\": exact name, \"quantity\": n, \"material\"?, \"grade\"?, \"thickness\"?, \"cutType\"?: laser|waterjet|plasma}] (optional)")]
+            [Description("Session drawings by exact name; material, grade, thickness and cutType (laser, waterjet or "
+                + "plasma) override the drawing's own")]
                 SetDrawingInput[] drawings = null,
-            [Description("Library sets (Database mode): [{\"set\": id or exact name, \"quantity\": kits}] (optional)")]
+            [Description("Library sets by id or exact name; quantity counts kits")]
                 ReleaseSetInput[] sets = null,
-            [Description("Library drawings (Database mode): [{\"drawing\": id or exact name, \"quantity\": n}] (optional)")]
+            [Description("Library drawings by id or exact name")]
                 DrawingQuantityInput[] libraryDrawings = null,
-            [Description("Include archived library drawings (default false: they are left out)")] bool includeArchived = false,
-            [Description("Sheet sizes for every group as WIDTHxLENGTH in the group's units, e.g. [\"60x120\"]: one is the "
-                + "only sheet, several are offered together. Omit for Make Nests' stock.")]
+            [Description("Include archived library drawings")] bool includeArchived = false,
+            [Description("Sheet sizes for every group as WIDTHxLENGTH in its units, e.g. [\"60x120\"]; several are offered "
+                + "together. Omit for the machine's Plate Sizes, else the nest defaults' plate")]
                 string[] sheetSizes = null,
-            [Description("Time limit per Auto Nest solve in seconds, keeping the best valid layout by then (optional; "
-                + "Default and Irregular then search for the whole limit)")]
+            [Description("Time limit per Auto Nest solve in seconds, keeping the best valid layout by then; Default and "
+                + "Irregular search for the whole limit")]
                 double? timeLimitSeconds = null,
-            [Description("Whole-job engine name (optional; default: the engine last chosen on the desktop)")] string engine = null,
-            [Description("Machine to nest, time and price on, by id or exact name (optional; default: the nest defaults' "
-                + "machine). Its Plate Sizes, leads and process rates and its shop-rate hourly rate are used instead; "
-                + "the stored nest defaults are not changed")]
+            [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
+            [Description("Machine to nest, time and price on, by id or exact name (default: the nest defaults' machine)")]
                 string machine = null,
-            [Description("Feeds in the drawings' units (in/min or mm/s), each optional: {\"feedrate\"?: outside feed, "
-                + "\"holeFeedrate\"?: hole feed, \"etchFeedrate\"?: etch feed, \"rapidFeedrate\"?: rapid traverse rate, "
-                + "\"pierceSeconds\"?: pierce time in seconds}. The machine's process rate wins over every one but "
-                + "rapidFeedrate; refused when the groups to nest mix inches and millimeters")]
+            [Description("Base feeds in the drawings' units (in/min or mm/s); the machine's process rate wins over all but "
+                + "rapidFeedrate. Refused when the groups to nest mix inches and millimeters")]
                 FeedsInput feeds = null,
             [Description("Absolute path to a cutting settings JSON file for planning; omit for the machine's leads")]
                 string cuttingParametersPath = null,

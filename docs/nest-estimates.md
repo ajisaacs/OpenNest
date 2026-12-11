@@ -351,10 +351,16 @@ Machines folder. The server keeps one `SharedSettingsSource` (disposed with the 
 couple of minutes old; each re-read refreshes this PC's cached copy
 (`%APPDATA%\OpenNest\SharedSettings`), as the desktop's does.
 
-Parameters: `plateIndex` (-1 for all), `planUnplanned` (default true), `feeds` (one optional
-object of base feeds, each optional: `{feedrate?, holeFeedrate?, etchFeedrate?, rapidFeedrate?,
-pierceSeconds?}` in the nest's units, in/min or mm/s; else `CutParameters.Default`; process rates
-win) and `cuttingParametersPath` for planning. It takes no rates: money comes from
+The tool's description carries only what an agent needs to choose it, call it and read the
+result; the pricing model above and the rules below are the contract.
+
+Parameters: `plateIndex` (0-based; -1 for every occupied plate), `planUnplanned` (default true),
+`feeds` (one optional object of base feeds, each optional: `{feedrate?, holeFeedrate?,
+etchFeedrate?, rapidFeedrate?, pierceSeconds?}` in the nest's units, in/min or mm/s; else
+`CutParameters.Default`; the machine's process rates for the nest's material and thickness win
+over every one but `rapidFeedrate`, which a thickness never sets; etch is always timed) and
+`cuttingParametersPath` for planning (omitted: each plate's saved settings, else the machine's
+leads for the nest's thickness). It takes no rates: money comes from
 the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is
 rounded to four decimals and null where unknown:
 
@@ -404,6 +410,13 @@ rounded to four decimals and null where unknown:
 (`pounds` and `lengthRatio` are null when unknown). `totals.breakdown` and each plate's `perSheet.breakdown` are
 the time by kind of motion as Calculate Cut Time shows it (cut-offs in their own motions, nothing
 spread); `accelerationLoss` is already inside the motion times and not added to the total.
+
+`totals`, each drawing's `total` and `cost`, and each plate's `seconds` and `cost` are over every
+copy of each plate (its `quantity`), except a plate's `sheetCost`, `remnantCredit` and
+`netSheetCost`, which are per sheet; `perSheet` is one copy and `perPiece` one part. `plates[].index`
+is 0-based, as `inspect_plate` numbers plates, while the warnings number plates from 1.
+`isComplete` is false with unplaced parts, an unplanned plate or an untimed plate, and `isPlanned`
+is false with any `unplanned` plate, whose time is low because it has no leads.
 
 ## Estimating a set
 
@@ -483,9 +496,11 @@ same set when such a Draft exists.
 ### MCP `estimate_set`
 
 Quotes session drawings by exact name (`drawings: [{drawing, quantity, material?, grade?,
-thickness?, cutType?}]`) and, in Database mode, library `sets: [{set, quantity}]` and
+thickness?, cutType?}]`, a drawing of the loaded nest or an imported one; `cutType` is `laser`,
+`waterjet` or `plasma`) and, in Database mode, library `sets: [{set, quantity}]` (kits) and
 `libraryDrawings: [{drawing, quantity}]` (ids or exact names, as `plan_release` takes them;
-`includeArchived`). A session drawing's missing group values come from its library link, else its
+`includeArchived`, default false, leaves archived drawings out). A session drawing's group values
+are the ones given, else its library link's, else its
 own material, else the session nest's (material, thickness and units). Library sets and drawings
 go to `SetReleasePlan` as Make Nests passes them (same limits and messages), and only the
 packages of groups that will be nested are read, each copied as `LibraryDrawingInsert` copies it;

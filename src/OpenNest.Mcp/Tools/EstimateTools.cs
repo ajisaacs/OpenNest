@@ -45,39 +45,23 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "estimate_nest")]
         [Description(
-            "Estimate the session's nest for a quote: machine time (cut, pierce, etch, travel, and "
-                + "each part's share of cut-offs and clamp removal), sheet use and money per plate and per drawing, totals and "
-                + "per piece, over every copy of each plate. Money comes from the stored shop rates (the nest server's in "
-                + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
-                + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
-                + "less any remnant credit, times the markup; machine = its time x the machine's hourly rate; "
-                + "setup = setup minutes (the machine's own, else the shop's) once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
-                + "handling = sheet loading (minutes per sheet, every copy, spread by area) plus part unloading (minutes per part "
-                + "by its unload class: onePerson, twoPeople or crane, from the drawing's own choice or the shop rates' weight "
-                + "and long-side/thickness limits) at the labor rate (0: not charged separately, so handling money is 0); idle = the machine's wait at pallet changes when "
-                + "unloading the previous sheet and loading the next take longer than the sheet cutting (idleMinutes), at "
-                + "the hourly rate, charged to the sheets and parts whose handling caused it. A missing hourly rate or sheet cost "
-                + "gives null money and a warning, never zero; a missing labor rate counts as 0. Feeds come from the nest machine's process rates for the "
-                + "nest's material and thickness, else the feeds given here, else built-in defaults; etch is always "
-                + "timed. A plate without a current cutting plan is planned on a copy first (the session's nest is never "
-                + "changed); one whose parts already have lead-ins is timed as sequenced (asSequenced), and one that "
-                + "cannot be planned is timed as it is and marked unplanned (no leads, so its time is low). Returns JSON "
-                + "with isComplete (false with unplaced parts, an unplanned plate or an untimed plate), isPlanned and "
-                + "warnings. totals.breakdown and each plate's perSheet.breakdown split the time by kind of motion as "
-                + "Calculate Cut Time does (outside and hole cutting, leads, pierces, etch, travel, head-raised travel, "
-                + "clamps; accelerationLoss is already inside the motion times). Times are in seconds; "
-                + "plate indexes are 0-based as in inspect_plate, while warnings number plates from 1."
+            "Estimate the session's nest for a quote: machine time, sheet use and money per plate and per drawing, "
+                + "as totals over every copy of each plate and per piece. Never changes the session or the nest server: "
+                + "a plate without a current cutting plan is planned on a copy. Money comes from the stored shop rates "
+                + "(no rate inputs); a missing hourly rate or sheet cost gives null money and a warning, never zero. "
+                + "Returns JSON. isComplete is false with unplaced parts or an unplanned or untimed plate; an unplanned "
+                + "plate was timed without leads, so its time is low. Times are in seconds, and accelerationLoss is "
+                + "already inside them. Plate indexes are 0-based as in inspect_plate; warnings number plates from 1."
         )]
         public string EstimateNest(
-            [Description("Index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,
-            [Description("Plan plates without a current cutting plan on a copy before timing them")]
+            [Description("0-based index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,
+            [Description("Plan plates without a current cutting plan on a copy before timing them (default true)")]
                 bool planUnplanned = true,
-            [Description("Feeds in the nest's units (in/min or mm/s), each optional: {\"feedrate\"?: outside feed, "
-                + "\"holeFeedrate\"?: hole feed, \"etchFeedrate\"?: etch feed, \"rapidFeedrate\"?: rapid traverse rate, "
-                + "\"pierceSeconds\"?: pierce time in seconds}. The machine's process rate wins over every one but rapidFeedrate")]
+            [Description("Base feeds in the nest's units (in/min or mm/s); the machine's process rate wins over all but "
+                + "rapidFeedrate, and omitted feeds use built-in defaults")]
                 FeedsInput feeds = null,
-            [Description("Absolute path to a cutting settings JSON file for planning; omit to use each plate's saved "
-                + "settings, else the machine's leads for the nest's thickness")]
+            [Description("Absolute path to a cutting settings JSON file for planning; omit for each plate's saved "
+                + "settings, else the machine's leads")]
                 string cuttingParametersPath = null,
             CancellationToken cancellationToken = default
         )

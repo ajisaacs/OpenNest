@@ -84,17 +84,17 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "update_drawing")]
-        [Description("Save a new revision of a library drawing's details, as the desktop's Edit Library Drawing does: material, grade, thickness, name, customer, notes. Omitted fields keep their current value. The geometry is kept, and nests that already hold the drawing keep the revision they copied. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true; a change that would duplicate another active drawing (same customer, name, material, grade, thickness and cut type) is refused unless allowDuplicate is true.")]
+        [Description("Save a new revision of a library drawing's details: material, grade, thickness, name, customer and notes. Omitted fields keep their value; the geometry is kept, and nests that already hold the drawing keep the revision they copied. Refused when no library drawing uses the material or grade yet (unless newMaterial), or when the change would duplicate another active drawing (unless allowDuplicate).")]
         public Task<string> UpdateDrawing(
-            [Description("Drawing id, or its exact name")] string drawing,
-            [Description("New material name, e.g. 'Stainless Steel' (optional)")] string material = null,
-            [Description("New grade, e.g. '304'; empty string clears it (optional)")] string grade = null,
-            [Description("New thickness in the drawing's units, greater than zero (optional)")] double? thickness = null,
-            [Description("New name (optional)")] string name = null,
-            [Description("New customer (optional)")] string customer = null,
-            [Description("New notes, replacing the current ones (optional)")] string notes = null,
-            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
-            [Description("Save even when another active drawing has the same details (default false)")] bool allowDuplicate = false,
+            [Description("Drawing id or exact name")] string drawing,
+            [Description("New material name")] string material = null,
+            [Description("New grade; empty string clears it")] string grade = null,
+            [Description("New thickness in the drawing's units, greater than zero")] double? thickness = null,
+            [Description("New name")] string name = null,
+            [Description("New customer")] string customer = null,
+            [Description("New notes, replacing the current ones")] string notes = null,
+            [Description("Allow a material or grade no library drawing uses yet")] bool newMaterial = false,
+            [Description("Save even when another active drawing has the same details")] bool allowDuplicate = false,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
@@ -152,21 +152,21 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "add_drawing")]
-        [Description("Import a DXF, DWG or SVG file straight into the nest server's drawing library, as the desktop's File > Import to Drawing Library does; no nest or plate is needed. Material and thickness are required so plan_release and make_nests accept the drawing at once. Material and grade must be spelled as some library drawing already spells them (matched ignoring case and spacing, saved in the library's spelling) unless newMaterial is true. When an active library drawing already has the name, nothing is saved unless revise names the drawing to give this file as its next revision, or allowDuplicate adds a separate drawing. Returns the drawing's id, name, revision and size.")]
+        [Description("Import a DXF, DWG or SVG file into the nest server's drawing library, as a new drawing or as a drawing's next revision; no nest or plate is needed. Nothing is saved when an active library drawing already has the name (unless revise or allowDuplicate) or when no library drawing uses the material or grade yet (unless newMaterial). Returns the drawing's id, name, revision and size.")]
         public Task<string> AddDrawing(
             [Description("Absolute path to the DXF, DWG or SVG file")] string path,
             [Description("Material name, e.g. 'Mild Steel'; required unless revise gives it")] string material = null,
             [Description("Thickness in the drawing's units, greater than zero; required unless revise gives it")] double? thickness = null,
-            [Description("Grade, e.g. 'HR' or '304' (optional)")] string grade = null,
-            [Description("Drawing name (defaults to the file name without extension, or the revised drawing's name)")] string name = null,
-            [Description("Customer (optional)")] string customer = null,
-            [Description("Notes (optional)")] string notes = null,
-            [Description("Units of the drawing: 'inches' or 'millimeters' (default inches, or the revised drawing's)")] string units = null,
-            [Description("Cut type: Laser, Waterjet or Plasma (default Laser, or the revised drawing's)")] string cutType = null,
-            [Description("Library drawing id or exact name to save this file as the next revision of (new geometry and details); omitted details keep that drawing's values (optional)")] string revise = null,
-            [Description("Add a separate drawing even when an active library drawing already has this name (default false)")] bool allowDuplicate = false,
-            [Description("Allow a material or grade no library drawing uses yet (default false)")] bool newMaterial = false,
-            [Description("How many of an SVG's units make an inch; required only when the file does not state its real-world size")] double? svgUnitsPerInch = null,
+            [Description("Grade, e.g. 'HR' or '304'")] string grade = null,
+            [Description("Drawing name (default: the file name without extension, or the revised drawing's name)")] string name = null,
+            [Description("Customer")] string customer = null,
+            [Description("Notes")] string notes = null,
+            [Description("'inches' or 'millimeters' (default inches, or the revised drawing's)")] string units = null,
+            [Description("Laser, Waterjet or Plasma (default Laser, or the revised drawing's)")] string cutType = null,
+            [Description("Library drawing id or exact name to save this file as the next revision of; omitted details keep that drawing's values")] string revise = null,
+            [Description("Add a separate drawing even when an active one already has this name; not with revise")] bool allowDuplicate = false,
+            [Description("Allow a material or grade no library drawing uses yet")] bool newMaterial = false,
+            [Description("SVG units per inch; required only when the file does not state its real-world size")] double? svgUnitsPerInch = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
