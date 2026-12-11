@@ -62,7 +62,8 @@ internal static class CincinnatiReplay
     /// <summary>
     /// Minimal replay of the post's own dialect: M98/M99 calls, G52/G92 frames,
     /// G0-G3 under G90 with incremental I/J, and M47 head raises (a block-deleted
-    /// /M47 counts as a raise). Every arc must end on its own radius.
+    /// /M47 counts as a raise). Every arc must end on its own radius; a G2/G3 without
+    /// X and Y is a complete circle.
     /// </summary>
     internal static Result Run(string output)
     {
@@ -166,7 +167,13 @@ internal static class CincinnatiReplay
                 case "2":
                 case "3":
                     {
-                        var target = g92 + g52 + new Vector(Num(words["X"]), Num(words["Y"]));
+                        // A missing axis word keeps that axis where it is (modal), so a G2/G3
+                        // with only I and J is a complete circle back to its start (EM-574 p. 7-121).
+                        var frame = g92 + g52;
+                        var target = new Vector(
+                            words.TryGetValue("X", out var x) ? frame.X + Num(x) : position.X,
+                            words.TryGetValue("Y", out var y) ? frame.Y + Num(y) : position.Y
+                        );
                         Vector? arcCenter = null;
                         if (g is "2" or "3")
                         {

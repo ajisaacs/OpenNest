@@ -81,7 +81,7 @@ public class CincinnatiKerfAndCoordinateTests
             (WARNING: No library found)
             G84
             G41 G1 X0 Y-0.5 F#126
-            G3 X0 Y-0.5 I0 J0.5 F[#148*#128]
+            G3 I0 J0.5 F[#148*#128]
             G40
             M35
             M99 (END OF HOLE)

@@ -224,19 +224,27 @@ public sealed class CincinnatiFeatureWriter
 
                 // G2 = CW, G3 = CCW
                 var gCode = arc.Rotation == RotationType.CW ? "G2" : "G3";
-                var xCoord = FormatCoordWithVars(
-                    arc.EndPoint.X + offset.X,
-                    "X",
-                    arc.VariableRefs,
-                    ctx
-                );
-                var yCoord = FormatCoordWithVars(
-                    arc.EndPoint.Y + offset.Y,
-                    "Y",
-                    arc.VariableRefs,
-                    ctx
-                );
-                sb.Append($"{gCode} X{xCoord} Y{yCoord}");
+                var isFullCircle = IsFullCircle(currentPos, arc.EndPoint);
+                sb.Append(gCode);
+
+                // A complete circle leaves out X and Y: the control then ends it exactly
+                // at its start instead of cutting a tiny arc (EM-574 p. 7-121).
+                if (!isFullCircle)
+                {
+                    var xCoord = FormatCoordWithVars(
+                        arc.EndPoint.X + offset.X,
+                        "X",
+                        arc.VariableRefs,
+                        ctx
+                    );
+                    var yCoord = FormatCoordWithVars(
+                        arc.EndPoint.Y + offset.Y,
+                        "Y",
+                        arc.VariableRefs,
+                        ctx
+                    );
+                    sb.Append($" X{xCoord} Y{yCoord}");
+                }
 
                 // Convert absolute center to incremental I/J
                 var i = arc.CenterPoint.X - currentPos.X;
@@ -245,7 +253,6 @@ public sealed class CincinnatiFeatureWriter
 
                 // Feedrate — etch always uses process feedrate, cut uses layer/radius-based
                 var radius = currentPos.DistanceTo(arc.CenterPoint);
-                var isFullCircle = IsFullCircle(currentPos, arc.EndPoint);
                 var feedVar = ctx.IsEtch ? "#148" : GetArcFeedrate(arc.Layer, radius, isFullCircle);
                 if (feedVar != lastFeedVar)
                 {
