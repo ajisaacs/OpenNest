@@ -1081,6 +1081,32 @@ public class CuttingInspectionPanelTests
             Assert.NotNull(panel.StagedCutOffs);
             Assert.NotEmpty(plate.CutOffs);
             Assert.Equal(plate.CutOffs.Count, panel.Proposal.Plates[0].Result.ProposedOrder.Count(p => p.IsCutOff));
+
+            // With cut-offs staged, Cancel and an unchanged OK put the same ones back and keep the plan.
+            var staged = panel.StagedCutOffs;
+            var cutOffs = plate.CutOffs.ToArray();
+            var parts = plate.Parts.ToArray();
+            var withCutOffs = panel.Proposal;
+            panel.ShowCutOffSettings = form =>
+            {
+                Assert.Empty(plate.CutOffs); // The dialog previews the plate without them.
+                return DialogResult.Cancel;
+            };
+            Field<Button>(panel, "cutOffSettingsButton").PerformClick();
+            panel.ShowCutOffSettings = form =>
+            {
+                typeof(AutomaticCutOffForm).GetMethod("ApplyButton_Click",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(form, [null, EventArgs.Empty]);
+                return form.DialogResult;
+            };
+            Field<Button>(panel, "cutOffSettingsButton").PerformClick();
+            Assert.False(panel.IsPlanning);
+            Assert.Same(withCutOffs, panel.Proposal);
+            Assert.Same(staged, panel.StagedCutOffs);
+            Assert.Equal(cutOffs, plate.CutOffs);
+            Assert.Equal(parts, plate.Parts);
+            Assert.True(Field<Button>(panel, "applyButton").Enabled);
             panel.RequestClose();
             Assert.Empty(plate.CutOffs);
 

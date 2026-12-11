@@ -56,7 +56,7 @@ public static class AutomaticCutOffBatch
         if (plans.Any(plan => plan.HasBlockingDiagnostics))
             return new AutomaticCutOffStaging(plans, []);
 
-        var restoreActions = new List<(int PlateNumber, Action Restore)>();
+        var restoreActions = new List<(int PlateNumber, Plate Plate, Action Restore)>();
         try
         {
             for (var index = 0; index < plates.Count; index++)
@@ -67,7 +67,7 @@ public static class AutomaticCutOffBatch
 
                 var plate = plates[index];
                 // Register recovery before the first observable mutation, including AddRange.
-                restoreActions.Add((index + 1, CaptureRestore(plate, plan)));
+                restoreActions.Add((index + 1, plate, CaptureRestore(plate, plan)));
                 plate.CutOffs.AddRange(plan.Definitions);
                 plate.RegenerateCutOffs(settings);
             }
@@ -88,7 +88,7 @@ public static class AutomaticCutOffBatch
         return new AutomaticCutOffStaging(plans, restoreActions);
     }
 
-    internal static List<Exception> RestoreAll(IReadOnlyList<(int PlateNumber, Action Restore)> restoreActions)
+    internal static List<Exception> RestoreAll(IReadOnlyList<(int PlateNumber, Plate Plate, Action Restore)> restoreActions)
     {
         var errors = new List<Exception>();
         for (var index = restoreActions.Count - 1; index >= 0; index--)
@@ -139,10 +139,10 @@ public static class AutomaticCutOffBatch
 /// </summary>
 public sealed class AutomaticCutOffStaging
 {
-    private IReadOnlyList<(int PlateNumber, Action Restore)> restoreActions;
+    private IReadOnlyList<(int PlateNumber, Plate Plate, Action Restore)> restoreActions;
 
     internal AutomaticCutOffStaging(IReadOnlyList<AutomaticCutOffPlan> plans,
-        IReadOnlyList<(int PlateNumber, Action Restore)> restoreActions)
+        IReadOnlyList<(int PlateNumber, Plate Plate, Action Restore)> restoreActions)
     {
         Plans = plans;
         this.restoreActions = restoreActions;
@@ -163,6 +163,53 @@ public sealed class AutomaticCutOffStaging
 
     /// <summary>Makes the added cut-offs permanent; a later <see cref="Revert"/> does nothing.</summary>
     public void Keep() => restoreActions = [];
+
+    /// <summary>
+    /// Takes the added cut-offs off like <see cref="Revert"/>, for a while (a settings dialog that
+    /// previews the plates without them), and returns the action that puts the very same cut-off
+    /// definitions, parts and programs back in their places, so a cutting proposal captured with
+    /// them is current again. Resuming makes the staging revertible again; call it before anything
+    /// else changes the plates' cut-offs, or revert nothing instead. Null when nothing was staged.
+    /// </summary>
+    public Action Suspend()
+    {
+        var actions = restoreActions;
+        if (actions.Count == 0)
+            return null;
+        var staged = actions.Select(action => CaptureStaged(action.Plate)).ToArray();
+        Revert();
+        return () =>
+        {
+            for (var index = 0; index < staged.Length; index++)
+                staged[index]();
+            restoreActions = actions;
+        };
+    }
+
+    // Everything Stage changed on the plate: the cut-off list, each cut-off drawing's program and
+    // where each cut-off part sits among the real parts, which Revert does not move.
+    private static Action CaptureStaged(Plate plate)
+    {
+        var cutOffs = plate.CutOffs.ToArray();
+        var programs = cutOffs.Select(c => (CutOff: c, Program: c.Drawing.Program)).ToArray();
+        var parts = plate.Parts.Select((part, index) => (Part: part, Index: index))
+            .Where(p => p.Part.BaseDrawing.IsCutOff).ToArray();
+        return () =>
+        {
+            for (var index = plate.CutOffs.Count - 1; index >= 0; index--)
+                plate.CutOffs.RemoveAt(index);
+            plate.CutOffs.AddRange(cutOffs);
+            for (var index = plate.Parts.Count - 1; index >= 0; index--)
+            {
+                if (plate.Parts[index].BaseDrawing.IsCutOff)
+                    plate.Parts.RemoveAt(index);
+            }
+            foreach (var saved in programs)
+                saved.CutOff.Drawing.Program = saved.Program;
+            foreach (var saved in parts)
+                plate.Parts.Insert(saved.Index, saved.Part);
+        };
+    }
 
     /// <summary>
     /// Removes the added cut-offs and restores each touched plate's previous cut-off programs and

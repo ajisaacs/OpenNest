@@ -334,6 +334,12 @@ internal sealed class CuttingInspectionPanel : UserControl
     /// <summary>Shows the Leads &amp; Tabs dialog; tests replace it. Null uses ShowDialog.</summary>
     internal Func<CuttingParametersDialog, DialogResult> ShowCuttingSettings { get; set; }
 
+    // A null minimum strip means a strip as long as the spacing, which the dialog writes out.
+    private static bool SameCutOffOptions(AutomaticCutOffOptions a, AutomaticCutOffOptions b) =>
+        b != null && a.Spacing.Equals(b.Spacing) && a.MinimumTailLength.Equals(b.MinimumTailLength)
+        && (a.MinimumStripLength ?? a.Spacing).Equals(b.MinimumStripLength ?? b.Spacing)
+        && a.KeepHorizontalRemnant == b.KeepHorizontalRemnant;
+
     private static AutomaticCutOffOptions Copy(AutomaticCutOffOptions options) => new()
     {
         Spacing = options.Spacing,
@@ -380,8 +386,8 @@ internal sealed class CuttingInspectionPanel : UserControl
     /// <summary>
     /// Opens the Automatic Scrap Cut-offs dialog in settings mode for this panel's scope. Unapplied
     /// cut-offs come off first so its preview starts from the plates' real state; OK ticks the box
-    /// and replans with the chosen settings. Cancel keeps the current plan when nothing had to come
-    /// off for the dialog; otherwise it replans with the previous settings.
+    /// and replans with the chosen settings. Cancel, or OK with the settings unchanged, puts the
+    /// same unapplied cut-offs back and keeps the current plan; without one it replans.
     /// </summary>
     private void EditCutOffSettings()
     {
@@ -401,12 +407,28 @@ internal sealed class CuttingInspectionPanel : UserControl
                 inspection.RequestClose();
             return;
         }
-        // With nothing staged the dialog sees the plates as planned, so the plan only hides behind it.
-        var keepPlan = stagedCutOffs == null && Proposal != null && !invalidated;
+        // The plan only hides behind the dialog: its unapplied cut-offs come off for the preview and go
+        // back exactly as they were (the same objects, so the plan is still current) unless it changes.
+        var keepPlan = Proposal != null && !invalidated;
+        Action resumeStaged = null;
         if (keepPlan)
         {
             view.ClearProposalDisplay();
             view.ClearValidationFinding();
+            try
+            {
+                resumeStaged = stagedCutOffs?.Suspend();
+                view.Invalidate();
+            }
+            catch (Exception ex)
+            {
+                stagedCutOffs = null;
+                EndPlanChange();
+                ClearResult();
+                RefreshExistingWork();
+                SetStatus(Tone.Bad, "Couldn't remove the unapplied cut-offs.", ex.Message);
+                return;
+            }
         }
         else
         {
@@ -423,6 +445,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             RefreshExistingWork();
         }
         AutomaticCutOffOptions chosen = null;
+        var headLock = (view.CutOffSettings.LockHeadHeight, view.CutOffSettings.HeadLockOvercut);
         try
         {
             using var form = AutomaticCutOffForm.ForSettings(view, units, allPlates ? editor.Nest : null, cutOffOptions);
@@ -440,14 +463,37 @@ internal sealed class CuttingInspectionPanel : UserControl
                 view.ClearPreviewParts();
         }
         if (closed || closeRequested)
-            return;
-        if (chosen == null && keepPlan)
+            return; // Closing reverts the staging, which the plates no longer hold.
+        var unchanged = chosen == null || autoCutOffsCheckBox.Checked && SameCutOffOptions(chosen, cutOffOptions)
+            && headLock == (view.CutOffSettings.LockHeadHeight, view.CutOffSettings.HeadLockOvercut);
+        if (keepPlan && unchanged)
         {
+            try
+            {
+                resumeStaged?.Invoke();
+                view.Invalidate();
+            }
+            catch (Exception ex)
+            {
+                stagedCutOffs = null;
+                EndPlanChange();
+                ClearResult();
+                RefreshExistingWork();
+                SetStatus(Tone.Bad, "Couldn't put the unapplied cut-offs back. Replan to continue.", ex.Message);
+                return;
+            }
             ShowPlate(selectedPlate);
             return;
         }
         if (keepPlan)
+        {
             ClearResult();
+            if (resumeStaged != null)
+            {
+                RevertStagedCutOffs(); // Already off the plates; this only lets the replan stage afresh.
+                RefreshExistingWork();
+            }
+        }
         if (chosen != null)
         {
             cutOffOptions = Copy(chosen);

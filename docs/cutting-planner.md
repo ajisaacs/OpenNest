@@ -829,9 +829,11 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   plans nothing; the panel names the plate and reason.
   `Strips...` opens the Automatic Scrap Cut-offs dialog in settings mode for
   the same scope: it previews on the active plate as usual, but `Use These Settings`
-  only returns the values (it adds nothing), ticks the box and replans. Cancel keeps the
-  current plan when the box is clear; with the box ticked the staged cut-offs had to come
-  off for the dialog, so Cancel stages them again and replans. The panel
+  only returns the values (it adds nothing), ticks the box and replans. The staged cut-offs
+  come off while the dialog previews; Cancel, or `Use These Settings` with the box ticked and
+  nothing changed (head lock included), puts the same ones back and keeps the current plan,
+  so only a change replans. Opened while a plan runs, the dialog waits for that run to
+  cancel and replans when it closes. The panel
   remembers the last settings per unit system until the application closes. Cut-off
   order follows the dependency rules above: crossing cut-offs before the parts they
   pass through, sheet-separating cut-offs last.
