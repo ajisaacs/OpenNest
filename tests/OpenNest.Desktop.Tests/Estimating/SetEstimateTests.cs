@@ -112,11 +112,22 @@ public class SetEstimateTests
         ];
     }
 
-    private static byte[] Saved(Drawing drawing)
+    // Entry names and contents, not the archive bytes: each ZIP entry header stamps its write
+    // time (2 s resolution), so identical saves straddling a tick differ byte for byte.
+    private static string Saved(Drawing drawing)
     {
         var holder = new Nest("holder") { Units = Units.Inches };
         holder.Drawings.Add(drawing);
-        return NestSnapshot.Capture(holder).Bytes.ToArray();
+        using var zip = new System.IO.Compression.ZipArchive(
+            new MemoryStream(NestSnapshot.Capture(holder).Bytes.ToArray()),
+            System.IO.Compression.ZipArchiveMode.Read);
+        var saved = new System.Text.StringBuilder();
+        foreach (var entry in zip.Entries)
+        {
+            using var reader = new StreamReader(entry.Open());
+            saved.Append(entry.FullName).Append('\n').Append(reader.ReadToEnd()).Append('\n');
+        }
+        return saved.ToString();
     }
 
     [Fact]
