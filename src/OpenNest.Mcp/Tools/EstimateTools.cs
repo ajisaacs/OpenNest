@@ -51,7 +51,7 @@ namespace OpenNest.Mcp.Tools
                 + "Database mode, else this PC's shop-rates.json; no rate inputs): material = each part's area share of its "
                 + "sheet cost (the plate's own cost, else the nest's default sheet cost, else sheet weight x price per pound) "
                 + "less any remnant credit, times the markup; machine = its time x the machine's hourly rate; "
-                + "setup = setup minutes once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
+                + "setup = setup minutes (the machine's own, else the shop's) once per nest (one program, pallet changes between sheets) at the hourly rate, spread over plates and parts by area; "
                 + "handling = sheet loading (minutes per sheet, every copy, spread by area) plus part unloading (minutes per part "
                 + "by its unload class: onePerson, twoPeople or crane, from the drawing's own choice or the shop rates' weight "
                 + "and long-side/thickness limits) at the labor rate (0: not charged separately, so handling money is 0); idle = the machine's wait at pallet changes when "

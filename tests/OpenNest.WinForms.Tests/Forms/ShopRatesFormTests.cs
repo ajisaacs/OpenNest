@@ -11,7 +11,7 @@ public class ShopRatesFormTests
 {
     private static ShopRates Stored() => ShopRates.Parse("""
         {
-          "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 6.5 } },
+          "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 6.5, "setupMinutes": 5 } },
           "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
           "materialMarkup": 1.25, "setupMinutes": 12, "laborRate": 40,
           "handling": { "loadMinutesPerSheet": 3, "craneMinutes": 5, "cranePounds": 150, "flimsyRatio": 400 },
@@ -49,6 +49,9 @@ public class ShopRatesFormTests
         grid.Rows[1].Cells[1].Value = 75.ToString(System.Globalization.CultureInfo.CurrentCulture);
         Assert.Equal(6.5.ToString(System.Globalization.CultureInfo.CurrentCulture), grid.Rows[0].Cells[2].Value);
         grid.Rows[1].Cells[2].Value = 2.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        Assert.Equal(5.ToString(System.Globalization.CultureInfo.CurrentCulture), grid.Rows[0].Cells[3].Value);
+        grid.Rows[0].Cells[3].Value = "";
+        grid.Rows[1].Cells[3].Value = 4.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
         Click(form);
 
@@ -57,6 +60,8 @@ public class ShopRatesFormTests
         Assert.Equal(75, saved!.FindMachine("Laser 2")!.HourlyRate);
         Assert.Equal(100, saved.FindMachine("Laser 1")!.HourlyRate);
         Assert.Equal((6.5, 2.0), (saved.FindMachine("Laser 1")!.PackingPerPound, saved.FindMachine("Laser 2")!.PackingPerPound));
+        // Blank returns Laser 1 to the shop's setup minutes.
+        Assert.Equal(((double?)null, (double?)4), (saved.FindMachine("Laser 1")!.SetupMinutes, saved.FindMachine("Laser 2")!.SetupMinutes));
         Assert.Equal(1.25, saved.MaterialMarkup);
         Assert.Equal(40, saved.LaborRate);
         Assert.Equal((3, 5, 150, 400.0), (saved.Handling.LoadMinutesPerSheet, saved.Handling.CraneMinutes,

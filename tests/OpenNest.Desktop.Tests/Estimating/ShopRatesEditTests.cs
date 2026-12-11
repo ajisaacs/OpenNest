@@ -118,6 +118,38 @@ public class ShopRatesEditTests
     }
 
     [Fact]
+    public void SetupMinutes_ShowsSavesAndIsChecked()
+    {
+        var stored = new ShopRates
+        {
+            SetupMinutes = 20,
+            Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 100, SetupMinutes = 5 }, ["Laser 3"] = new MachineRate { HourlyRate = 80 } },
+        };
+        var edit = ShopRatesEdit.From(stored, new[] { "Laser 1", "Laser 2", "Laser 3" }, Us);
+        Assert.Equal(new MachineRateRow("Laser 1", "100", true, "", "5"), edit.Machines[0]);
+        // Blank: the shop default.
+        Assert.Equal("", edit.Machines.Single(m => m.Machine == "Laser 3").SetupMinutes);
+
+        // A machine with only setup minutes is saved, zero included; blank keeps the shop default.
+        edit = edit with
+        {
+            Machines = [edit.Machines[0], new MachineRateRow("Laser 2", "", true, "", "0"), new MachineRateRow("Laser 3", "80", true, "", " ")],
+        };
+        Assert.True(edit.TryBuild(stored, out var rates, out var errors, Us), string.Join("; ", errors));
+        Assert.Equal(5, rates!.FindMachine("Laser 1")!.SetupMinutes);
+        Assert.Equal((0, (double?)0), (rates.FindMachine("Laser 2")!.HourlyRate, rates.FindMachine("Laser 2")!.SetupMinutes));
+        Assert.Null(rates.FindMachine("Laser 3")!.SetupMinutes);
+        Assert.Equal(20, rates.SetupMinutes);
+
+        foreach (var bad in new[] { "-1", "abc" })
+        {
+            edit = edit with { Machines = [new MachineRateRow("Laser 1", "100", true, "", bad)] };
+            Assert.False(edit.TryBuild(stored, out _, out errors, Us));
+            Assert.Contains(errors, e => e.Contains("setup minutes"));
+        }
+    }
+
+    [Fact]
     public void ChecksMaterialRows()
     {
         var edit = new ShopRatesEdit

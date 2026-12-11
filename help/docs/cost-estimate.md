@@ -21,7 +21,7 @@ choose, but nothing on screen moves.
    plan (their time reads low), or plates that could not be timed. When there are
    warnings, the **Show ... warnings** link on the right opens the **Warnings** tab.
 3. The line under it shows the rates used: the machine's hourly rate, the
-   material markup, the setup minutes, the labor rate with the minutes to load a sheet and
+   material markup, the setup minutes (the machine's own when it has them), the labor rate with the minutes to load a sheet and
    to unload a part (1 person / 2 people / crane), the packing rate when the machine has one,
    and the remnant credit.
 4. **Nest totals** lists the machine time, the **Handling time** (loading sheets and
@@ -168,10 +168,14 @@ While the server can't be reached the shared rates are read-only and **Save** is
   ship, as an outside shop does; it is added to **Handling**. Blank means none. Use it on a
   machine that stands for an outside laser shop, to compare its quotes; a part whose weight
   is unknown (no density for its material) leaves handling and the total as **—**.
+  **Setup min** sets the setup minutes per program for that machine alone, for a machine
+  whose setup is longer or shorter than the shop's (a manual lens change against a quick
+  nozzle swap); **0** charges no setup on it. Blank uses **Setup per program** below.
 - **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
-- **Setup per program:** minutes charged at the hourly rate once for the whole nest, which
+- **Setup per program:** the shop's setup minutes, used by every machine without its own
+  **Setup min**, charged at the machine's hourly rate once for the whole nest, which
   posts as one program with pallet changes between sheets. The setup is shared across the
   plates by sheet area, so a layout cut three times takes three times the share.
 - **Labor rate:** charged for loading sheets and unloading parts (see

@@ -226,7 +226,8 @@ public static partial class NestEstimator
     /// rate of zero (which is also how <see cref="ShopRates"/> reads one not set) charges no separate
     /// labor, so handling money is zero; there is none (handling money unknown) only when the rate
     /// is negative or not a number. The machine's packing rate, when above zero, charges every part
-    /// by its weight. A machine's stored efficiency is never applied
+    /// by its weight. Setup minutes are the machine's own when it sets them (zero included), else the
+    /// shop-wide value. A machine's stored efficiency is never applied
     /// (<see cref="EfficiencyWarning"/>).
     /// </summary>
     public static CostRates RatesFor(ShopRates shopRates, Nest nest, MachineConfig machine)
@@ -238,7 +239,9 @@ public static partial class NestEstimator
         {
             HourlyRate = rate is { HourlyRate: > 0 } ? rate.HourlyRate : null,
             MaterialMarkup = double.IsFinite(shopRates.MaterialMarkup) && shopRates.MaterialMarkup > 0 ? shopRates.MaterialMarkup : 1,
-            SetupMinutes = double.IsFinite(shopRates.SetupMinutes) && shopRates.SetupMinutes > 0 ? shopRates.SetupMinutes : 0,
+            SetupMinutes = rate?.SetupMinutes is { } machineSetup && double.IsFinite(machineSetup) && machineSetup >= 0
+                ? machineSetup
+                : double.IsFinite(shopRates.SetupMinutes) && shopRates.SetupMinutes > 0 ? shopRates.SetupMinutes : 0,
             SalvageRate = shopRates.RemnantCredit is { Enabled: true } credit && double.IsFinite(credit.SalvageRate)
                 ? System.Math.Clamp(credit.SalvageRate, 0, 1)
                 : 0,

@@ -2,7 +2,7 @@
   "version": 1,
   "machines": {
     "CL-980": { "hourlyRate": 100 },
-    "Generic Laser": { "hourlyRate": 90 }
+    "Generic Laser": { "hourlyRate": 90, "setupMinutes": 5 }
   },
   "materials": [
     { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 },

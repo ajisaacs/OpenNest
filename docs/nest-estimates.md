@@ -74,7 +74,8 @@ ones; tests and docs use made-up rates.
 ```json
 {
   "version": 1,
-  "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 0 } },
+  "machines": { "Laser 1": { "hourlyRate": 100, "packingPerPound": 0 },
+                "Laser 2": { "hourlyRate": 150, "setupMinutes": 20 } },
   "materials": [ { "name": "Mild Steel", "grade": "", "pricePerPound": 0.5 } ],
   "materialMarkup": 1.25,
   "laborRate": 40,
@@ -100,6 +101,11 @@ ones; tests and docs use made-up rates.
   packing them to ship (skidding and wrapping), for a machine that stands for an outside laser
   shop whose quotes include it. A negative or non-finite value reads as 0. Older versions keep
   it as an unknown field and write it back.
+- `machines.<name>.setupMinutes` (optional): setup minutes per program on that machine,
+  overriding the shop-wide `setupMinutes`, for machines whose setup differs (a CO2 with a manual
+  lens and nozzle change against a fiber that sets up in minutes). Missing, negative or
+  non-finite means "use the shop-wide value"; zero is a real override (no setup on that
+  machine). It is written only when set; older versions keep it as an unknown field.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
@@ -193,6 +199,8 @@ share of the setup, each part's unload class (null: one person) and each part's 
 - **Machine** = the plate's whole time (cut-offs and clamps included) × quantity × hourly
   rate, each part its own `PartTime.Total` the same way.
 - **Setup** = setup minutes ÷ 60 × hourly rate × the plate's `setupShare` (0 to 1, default 1),
+  where `NestEstimator.RatesFor` takes the setup minutes from the machine's `setupMinutes` when
+  it has one, else the shop-wide value, and the hourly rate is that machine's;
   each part its area share. The estimator charges setup once per nest: the post writes the whole
   nest as one program and the operator confirms each pallet change, so there is one setup however
   many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share

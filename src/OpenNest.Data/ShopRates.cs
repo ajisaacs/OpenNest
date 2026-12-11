@@ -29,6 +29,12 @@ public sealed class MachineRate
     public double PackingPerPound { get; set; }
 
     /// <summary>
+    /// Setup minutes per program on this machine, overriding <see cref="ShopRates.SetupMinutes"/>;
+    /// null, the default, uses the shop-wide value. Zero charges no setup on this machine.
+    /// </summary>
+    public double? SetupMinutes { get; set; }
+
+    /// <summary>
     /// Fields of this machine's rate that this version does not read, kept so saving does not drop
     /// them: a newer version's, and the <c>efficiency</c> older versions divided machine time by,
     /// which estimates no longer apply (<see cref="StoredEfficiency"/>).
@@ -61,7 +67,7 @@ public sealed class MachineRate
 
     /// <summary>
     /// A copy with <paramref name="hourlyRate"/> and without the stored efficiency (every case of
-    /// its key); the packing rate and other unknown fields stay.
+    /// its key); the packing rate, setup minutes and other unknown fields stay.
     /// </summary>
     public MachineRate WithoutEfficiency(double hourlyRate)
     {
@@ -72,6 +78,7 @@ public sealed class MachineRate
         {
             HourlyRate = hourlyRate,
             PackingPerPound = PackingPerPound,
+            SetupMinutes = SetupMinutes,
             Unknown = kept is { Count: > 0 } ? kept : null,
         };
     }
@@ -138,8 +145,8 @@ public sealed class HandlingSettings
 }
 
 /// <summary>
-/// The shop's rates that turn a nest estimate into money: per-machine hourly rates and packing
-/// rates (keyed by machine name), material prices per pound, the material markup, the labor
+/// The shop's rates that turn a nest estimate into money: per-machine hourly rates, packing
+/// rates and setup minutes (keyed by machine name), material prices per pound, the material markup, the labor
 /// rate and the handling it pays for, setup minutes per program and the remnant credit. Saved as <c>%APPDATA%\OpenNest\shop-rates.json</c> or, in Database mode, the shared
 /// <c>shop-rates</c> document (docs/shared-settings.md). Reading never throws: a missing or
 /// unreadable document reads as no rates, and an invalid field is dropped on its own.
@@ -225,7 +232,7 @@ public sealed class ShopRates
 
     /// <summary>
     /// Reads rates from <paramref name="json"/> (a file or the shared copy), never throwing. A
-    /// negative or non-finite rate, packing rate, price, labor rate, setup time, handling time or handling limit
+    /// negative or non-finite rate, packing rate, machine setup time, price, labor rate, setup time, handling time or handling limit
     /// is dropped (read as not set);
     /// a markup that is not above zero reads as 1; a machine's fields this version does not read
     /// (an older version's <c>efficiency</c> among them) are kept in <see cref="MachineRate.Unknown"/>,
@@ -260,6 +267,7 @@ public sealed class ShopRates
             {
                 HourlyRate = NonNegative(machine.HourlyRate),
                 PackingPerPound = NonNegative(machine.PackingPerPound),
+                SetupMinutes = machine.SetupMinutes is { } setup && double.IsFinite(setup) && setup >= 0 ? setup : null,
                 Unknown = machine.Unknown is { Count: > 0 } kept ? kept : null,
             };
         }
@@ -317,6 +325,7 @@ public sealed class ShopRates
                 {
                     HourlyRate = entry.Value.HourlyRate,
                     PackingPerPound = entry.Value.PackingPerPound,
+                    SetupMinutes = entry.Value.SetupMinutes is { } setup && double.IsFinite(setup) && setup >= 0 ? setup : null,
                     Unknown = entry.Value.Unknown,
                 }),
             Materials = Materials
@@ -377,6 +386,10 @@ public sealed class ShopRates
     {
         public double? HourlyRate { get; init; }
         public double? PackingPerPound { get; init; }
+
+        // Written only when the machine overrides the shop-wide setup minutes.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? SetupMinutes { get; init; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Unknown { get; init; }

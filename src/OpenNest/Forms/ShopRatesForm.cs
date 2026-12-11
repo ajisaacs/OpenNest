@@ -100,7 +100,7 @@ namespace OpenNest.Forms
             {
                 Machines = machinesGrid.Rows.Cast<DataGridViewRow>()
                     .Where(row => !row.IsNewRow)
-                    .Select(row => new MachineRateRow(Cell(row, 0), Cell(row, 1), row.Tag is not false, Cell(row, 2)))
+                    .Select(row => new MachineRateRow(Cell(row, 0), Cell(row, 1), row.Tag is not false, Cell(row, 2), Cell(row, 3)))
                     .ToList(),
                 Materials = materialsGrid.Rows.Cast<DataGridViewRow>()
                     .Where(row => !row.IsNewRow)
@@ -127,7 +127,7 @@ namespace OpenNest.Forms
             machinesGrid.Rows.Clear();
             foreach (var machine in values.Machines)
             {
-                var index = machinesGrid.Rows.Add(machine.Machine, machine.HourlyRate, machine.PackingPerPound);
+                var index = machinesGrid.Rows.Add(machine.Machine, machine.HourlyRate, machine.PackingPerPound, machine.SetupMinutes);
                 var row = machinesGrid.Rows[index];
                 row.Tag = machine.OnFile;
                 if (!machine.OnFile)

@@ -127,6 +127,35 @@ public sealed class ShopRatesTests : IDisposable
         Assert.Equal(6.5, rates.FindMachine("Laser 1")!.WithoutEfficiency(125).PackingPerPound);
     }
 
+    [Fact]
+    public void SetupMinutes_RoundTripsOnlyWhenSetAndOutlivesFoldingTheEfficiency()
+    {
+        var rates = ShopRates.Parse("""
+            { "setupMinutes": 20,
+              "machines": { "Laser 1": { "hourlyRate": 100, "setupMinutes": 5, "efficiency": 0.8 },
+                            "Laser 2": { "hourlyRate": 90, "setupMinutes": 0 },
+                            "Laser 3": { "hourlyRate": 80, "setupMinutes": -3 },
+                            "Laser 4": { "hourlyRate": 70 } } }
+            """, out var status);
+
+        Assert.Equal(ShopRatesStatus.Ok, status);
+        Assert.Equal(20, rates.SetupMinutes);
+        Assert.Equal(5, rates.FindMachine("Laser 1")!.SetupMinutes);
+        Assert.Equal(0, rates.FindMachine("Laser 2")!.SetupMinutes); // zero is an override, not unset
+        Assert.Null(rates.FindMachine("Laser 3")!.SetupMinutes); // negative: dropped, the shop's applies
+        Assert.Null(rates.FindMachine("Laser 4")!.SetupMinutes);
+
+        var json = rates.ToJson();
+        var reloaded = ShopRates.Parse(json, out _);
+        Assert.Equal(5, reloaded.FindMachine("Laser 1")!.SetupMinutes);
+        Assert.Equal(0, reloaded.FindMachine("Laser 2")!.SetupMinutes);
+        Assert.Null(reloaded.FindMachine("Laser 4")!.SetupMinutes);
+        using (var document = System.Text.Json.JsonDocument.Parse(json))
+            Assert.False(document.RootElement.GetProperty("machines").GetProperty("Laser 4").TryGetProperty("setupMinutes", out _));
+
+        Assert.Equal(5, rates.FindMachine("Laser 1")!.WithoutEfficiency(125).SetupMinutes);
+    }
+
     [Theory]
     [InlineData("0.8", 0.8)]
     [InlineData("1.25", 1.25)]
