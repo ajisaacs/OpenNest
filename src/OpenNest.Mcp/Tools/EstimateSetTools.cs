@@ -120,15 +120,15 @@ namespace OpenNest.Mcp.Tools
                 items.Add(item);
             }
             SetEstimateLibrary library = null;
-            NestServerTools libraryTools = null;
+            NestServerLookup lookup = null;
             if ((sets?.Length ?? 0) + (libraryDrawings?.Length ?? 0) > 0)
             {
                 if (_server == null || _server.Error != null)
                     return "Error: " + (_server?.Error ?? "Library sets and drawings need Database mode.");
-                libraryTools = new NestServerTools(_server, _session);
+                lookup = new NestServerLookup(_server);
                 try
                 {
-                    var (lines, error) = await libraryTools.LibraryLinesAsync(sets, libraryDrawings, includeArchived,
+                    var (lines, error) = await lookup.LibraryLinesAsync(sets, libraryDrawings, includeArchived,
                         cancellationToken);
                     if (lines == null)
                         return "Error: " + error;
@@ -192,7 +192,7 @@ namespace OpenNest.Mcp.Tools
                     .Concat(library.Drawings.Select(d => d.Drawing.Id)).ToHashSet();
                 try
                 {
-                    var (packages, packageWarnings, error) = await libraryTools.LibraryPackagesAsync(
+                    var (packages, packageWarnings, error) = await lookup.LibraryPackagesAsync(
                         nested.SelectMany(g => g.Items).Select(i => i.Drawing).Where(r => libraryIds.Contains(r.Id)),
                         cancellationToken);
                     if (packages == null)

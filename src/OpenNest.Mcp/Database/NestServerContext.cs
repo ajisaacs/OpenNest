@@ -98,6 +98,33 @@ public sealed class NestServerContext : IDisposable
     }
 
     /// <summary>
+    /// Runs one nest server tool's work and gives its answer: <see cref="Error"/> when the tools
+    /// cannot reach a nest server, and a save someone else made first, or any other failure, as an
+    /// error line.
+    /// </summary>
+    public async Task<string> RunAsync(Func<Task<string>> action)
+    {
+        if (Error != null)
+            return NestServerText.Error(Error);
+        try
+        {
+            return await action();
+        }
+        catch (DrawingSetSaveConflictException ex)
+        {
+            return NestServerText.Error($"Someone saved the set since it was read (now revision {ex.Current.Revision}); nothing was changed. Try again.");
+        }
+        catch (DrawingLibraryConflictException ex)
+        {
+            return NestServerText.Error($"Someone saved the drawing since it was read (now revision {ex.Current.Revision}); nothing was changed. Try again.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return NestServerText.Error(ex.Message);
+        }
+    }
+
+    /// <summary>
     /// The nest server from storage.json in Database mode, with File &gt; New nests, the engine
     /// and MaterialLedger set up from the desktop's settings files.
     /// </summary>

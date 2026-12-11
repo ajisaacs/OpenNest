@@ -3,7 +3,10 @@
 `OpenNest.Mcp` has Database-mode tools beside its local `.nest` tools: an agent can go from
 "these sets × these quantities" to saved, nested Draft nests on the nest server in one or two
 calls, the same nests the desktop's **Make Nests** makes ([release panel](nest-storage.md#make-nests-the-release-panel-desktop)).
-They live in `src/OpenNest.Mcp/Tools/NestServerTools.cs`; the release itself is
+They live in `src/OpenNest.Mcp/Tools/`, one class per thing they act on: `LibraryDrawingTools.cs`
+(the drawing library), `DrawingSetTools.cs` (drawing sets), `ReleaseTools.cs` (releases) and
+`ServerNestTools.cs` (saved nests). The id-or-name lookups and the answer text they share are
+`NestServerLookup` and `NestServerText` in `src/OpenNest.Mcp/Database/`; the release itself is
 `OpenNest.Data.SetReleaseSession`, unchanged.
 
 ## Setup
@@ -117,14 +120,14 @@ server, `McpNestServerToolsTests.EstimateSet_QuotesALibrarySet_AndWritesNothingT
 ## Example
 
 ```text
-search_sets {"search": "element rack"}
-plan_release {"sets": [{"set": "1003 A21 Lower element rack", "quantity": 12}]}
-make_nests {"sets": [{"set": "1003 A21 Lower element rack", "quantity": 12}],
-            "notes": "1003-102R: 12 lower element racks",
+search_sets {"search": "rack"}
+plan_release {"sets": [{"set": "1001 A01 Rack", "quantity": 12}]}
+make_nests {"sets": [{"set": "1001 A01 Rack", "quantity": 12}],
+            "notes": "1001-88R: 12 racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
-nest_summary {"nest": "N26-2CP"}
-open_nest {"nest": "N26-2CP"}
-renest_nest {"nest": "N26-2CP", "sheetSizes": ["72x144"]}
+nest_summary {"nest": "N26-0001"}
+open_nest {"nest": "N26-0001"}
+renest_nest {"nest": "N26-0001", "sheetSizes": ["72x144"]}
 undo_release {"release": "<id from make_nests>"}
 ```
 
