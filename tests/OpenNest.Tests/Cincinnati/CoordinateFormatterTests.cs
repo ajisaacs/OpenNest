@@ -20,6 +20,9 @@ public class CoordinateFormatterTests
     [Theory]
     [InlineData(-5.25, 4, "-5.25")]
     [InlineData(-0.001, 4, "-0.001")]
+    [InlineData(-0.00001, 4, "0")]
+    [InlineData(-0.0, 4, "0")]
+    [InlineData(-0.0004, 3, "0")]
     public void FormatCoord_HandlesNegatives(double value, int accuracy, string expected)
     {
         var formatter = new CoordinateFormatter(accuracy);

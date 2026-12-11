@@ -13,9 +13,13 @@ namespace OpenNest.Posts.Cincinnati
 
         public string FormatCoord(double value)
         {
-            return System
-                .Math.Round(value, _accuracy)
-                .ToString(_format, System.Globalization.CultureInfo.InvariantCulture);
+            var rounded = System.Math.Round(value, _accuracy);
+
+            // A tiny negative value rounds to -0, which .NET formats as "-0"; post plain 0.
+            if (rounded == 0)
+                rounded = 0;
+
+            return rounded.ToString(_format, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
