@@ -139,7 +139,7 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "export_drawing", Title = "Export Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
-            "Write one drawing's cut program to a .dxf or .svg file (SVG in the nest's units). The drawing is only read."
+            "Write one session drawing's cut program to a .dxf or .svg file (SVG in the nest's units). The drawing is only read."
         )]
         public string ExportDrawing(
             [Description("Name of the drawing")] string drawing,
@@ -172,7 +172,7 @@ namespace OpenNest.Mcp.Tools
             return $"Exported drawing '{found.Name}' to {path}";
         }
 
-        [McpServerTool(Name = "list_posts", Title = "List Post Processors", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [McpServerTool(Name = "list_posts", Title = "List Post Processors", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("List the post processors post_nest can use, from the Posts folder beside this server or postsDir.")]
         public string ListPosts(
             [Description("Folder holding post processor DLLs (default: Posts beside this server)")] string postsDir = null

@@ -102,7 +102,7 @@ public sealed class LibraryImportRow
 /// Imports DXF, DWG and SVG files straight into the nest server's drawing library, with no
 /// nest: each file is read by <see cref="CadImporter"/> and saved through
 /// <see cref="DrawingLibrarySaveSession"/> as the desktop's Save to Drawing Library does. Used by
-/// the desktop's Import Files to Library dialog and the MCP <c>add_drawing</c> tool.
+/// the desktop's Import Files to Library dialog and the MCP <c>add_library_drawing</c> tool.
 /// <para>
 /// Library drawings are released by material and thickness, so a save needs both. A file whose
 /// name an active library drawing already has is saved only as that drawing's next revision or,

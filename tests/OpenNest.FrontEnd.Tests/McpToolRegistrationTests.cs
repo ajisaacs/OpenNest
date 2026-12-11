@@ -46,4 +46,22 @@ public class McpToolRegistrationTests
         Assert.Single(names, name => name == "load_nest");
         Assert.DoesNotContain("open_nest", names);
     }
+
+    // Library and server-nest tools say what they act on, so they cannot be read as session tools.
+    [Theory]
+    [InlineData("import_dxf", "import_drawing")]
+    [InlineData("search_drawings", "search_library_drawings")]
+    [InlineData("get_drawing", "get_library_drawing")]
+    [InlineData("update_drawing", "update_library_drawing")]
+    [InlineData("add_drawing", "add_library_drawing")]
+    [InlineData("nest_summary", "get_server_nest")]
+    [InlineData("update_nest", "update_server_nest")]
+    [InlineData("renest_nest", "renest_server_nest")]
+    public void RenamedToolIsRegisteredOnceUnderItsNewName(string oldName, string newName)
+    {
+        var names = RegisteredToolNames();
+
+        Assert.Single(names, name => name == newName);
+        Assert.DoesNotContain(oldName, names);
+    }
 }

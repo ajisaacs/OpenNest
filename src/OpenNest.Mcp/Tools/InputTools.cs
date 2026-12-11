@@ -148,7 +148,7 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "save_nest", Title = "Save Nest to File", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Save the current session (all drawings and plates) to a .nest file.")]
+        [Description("Save the session's nest (all its drawings and plates) to a .nest file.")]
         public string SaveNest(
             [Description("Absolute path for the output .nest file")] string path,
             [Description("Name for the nest (optional)")] string name = null
@@ -188,9 +188,9 @@ namespace OpenNest.Mcp.Tools
         private string DefaultName(string path) =>
             string.IsNullOrWhiteSpace(_session.Nest.Name) ? Path.GetFileNameWithoutExtension(path) : _session.Nest.Name;
 
-        [McpServerTool(Name = "import_dxf", Title = "Import Drawing File", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-        [Description("Import a DXF, DWG or SVG file as a new drawing. Returns drawing name and bounding box.")]
-        public string ImportDxf(
+        [McpServerTool(Name = "import_drawing", Title = "Import Drawing File", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [Description("Import a DXF, DWG or SVG file as a new session drawing. Returns drawing name and bounding box.")]
+        public string ImportDrawing(
             [Description("Absolute path to the drawing file")] string path,
             [Description("Name for the drawing (defaults to filename without extension)")]
                 string name = null,
@@ -226,7 +226,7 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "create_drawing", Title = "Create Drawing", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
-            "Create a drawing from a built-in shape or G-code string. Shape can be: rectangle, circle, l_shape, t_shape, gcode."
+            "Create a session drawing from a built-in shape or G-code string. Shape can be: rectangle, circle, l_shape, t_shape, gcode."
         )]
         public string CreateDrawing(
             [Description("Name for the drawing")] string name,

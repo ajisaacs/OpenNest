@@ -287,12 +287,12 @@ public sealed class McpSessionNestTests : IDisposable
         Assert.StartsWith("Exported drawing", new OutputTools(session).ExportDrawing("square", file));
         var original = session.GetDrawing("square");
 
-        var clash = input.ImportDxf(file);
+        var clash = input.ImportDrawing(file);
 
         Assert.StartsWith("Error: a drawing named 'square' is already in the session", clash);
         Assert.Same(original, Assert.Single(session.Nest.Drawings));
 
-        Assert.StartsWith("Imported drawing 'square 2'", input.ImportDxf(file, "square 2"));
+        Assert.StartsWith("Imported drawing 'square 2'", input.ImportDrawing(file, "square 2"));
         Assert.Equal(2, session.Nest.Drawings.Count);
         Assert.Same(original, session.GetDrawing("square"));
     }

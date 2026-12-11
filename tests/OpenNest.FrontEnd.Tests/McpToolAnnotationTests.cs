@@ -18,25 +18,27 @@ public class McpToolAnnotationTests
     [
         "estimate_nest",
         "estimate_set",
-        "get_drawing",
+        "get_library_drawing",
         "get_release",
+        "get_server_nest",
         "get_set",
         "inspect_plate",
-        "list_posts",
-        "nest_summary",
         "plan_release",
-        "search_drawings",
+        "search_library_drawings",
         "search_sets",
     ];
 
     // Tools that write but only add: nothing already in the session's nest, in a file or on the
     // nest server is removed or replaced (plan_cutting replaces only its own pending proposal).
+    // list_posts is here, not read-only, because it loads and constructs every post processor DLL
+    // in the folder its caller names: a client must not run it unasked as a harmless read.
     private static readonly string[] AdditiveTools =
     [
         "create_drawing",
         "create_set",
         "fill_plate",
-        "import_dxf",
+        "import_drawing",
+        "list_posts",
         "pack_plate",
         "plan_cutting",
     ];

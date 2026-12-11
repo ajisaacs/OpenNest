@@ -49,7 +49,7 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "fill_plate", Title = "Fill Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
-            "Fill a plate with a single drawing: the whole plate by default, one rectangle with area, "
+            "Fill a plate with a single session drawing: the whole plate by default, one rectangle with area, "
                 + "or each empty remnant region with remnants (area and remnants cannot be combined). "
                 + "Returns parts added and utilization."
         )]
@@ -187,7 +187,7 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "pack_plate", Title = "Pack Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
-            "Pack multiple drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call."
+            "Pack multiple session drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call."
         )]
         public string PackPlate(
             [Description("Index of the plate")] int plateIndex,

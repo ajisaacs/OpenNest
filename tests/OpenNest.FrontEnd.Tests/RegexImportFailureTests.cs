@@ -121,12 +121,12 @@ public class RegexImportFailureTests : IDisposable
         var hash = Hash(bad);
         var session = new NestSession();
         var tools = new InputTools(session);
-        Assert.StartsWith("Imported drawing", tools.ImportDxf(good));
+        Assert.StartsWith("Imported drawing", tools.ImportDrawing(good));
         var earlier = Assert.Single(session.Nest.Drawings);
         var earlierProgram = earlier.Program;
         var count = session.Nest.Drawings.Count;
 
-        var result = tools.ImportDxf(bad);
+        var result = tools.ImportDrawing(bad);
 
         Assert.StartsWith("Error:", result);
         Assert.Contains(bad, result);

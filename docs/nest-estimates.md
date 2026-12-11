@@ -233,7 +233,7 @@ share of the setup, each part's unload class (null: one person) and each part's 
   neighbors' costs known (`PalletSheetIdle.Approximate`), and a warning names the plates whose
   idle is approximate and may be high. The untimed plate's own machine cost and total stay null.
   A wait without an hourly rate gives null money. No handling minutes means no wait. Estimating some plates
-  (`PlateIndices`, MCP `plates`) runs only those sheets in the chain, as if they were their own
+  (`PlateIndices`, MCP `plateIndex`) runs only those sheets in the chain, as if they were their own
   program; plates left out do not separate them.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
   A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every

@@ -28,9 +28,9 @@ namespace OpenNest.Mcp.Tools
             _lookup = new NestServerLookup(server);
         }
 
-        [McpServerTool(Name = "search_drawings", Title = "Search Library Drawings", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-        [Description("Search the nest server's drawing library. Text search matches names; filters narrow by customer, material, grade and thickness. Returns ids for get_drawing, create_set and make_nests.")]
-        public Task<string> SearchDrawings(
+        [McpServerTool(Name = "search_library_drawings", Title = "Search Library Drawings", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [Description("Search the nest server's drawing library. Text search matches names; filters narrow by customer, material, grade and thickness. Returns ids for get_library_drawing, create_set and make_nests.")]
+        public Task<string> SearchLibraryDrawings(
             [Description("Text to search for in drawing names (optional)")] string search = null,
             [Description("Customer (optional)")] string customer = null,
             [Description("Material name, e.g. 'Stainless' (optional)")] string material = null,
@@ -56,9 +56,9 @@ namespace OpenNest.Mcp.Tools
                 return FormatPage(page, page.Items, "drawings", DescribeDrawing);
             });
 
-        [McpServerTool(Name = "get_drawing", Title = "Get Library Drawing", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [McpServerTool(Name = "get_library_drawing", Title = "Get Library Drawing", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("One library drawing by id or exact name: material, thickness, size, notes, revision and the sets that list it.")]
-        public Task<string> GetDrawing(
+        public Task<string> GetLibraryDrawing(
             [Description("Drawing id, or its exact name")] string drawing,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
@@ -83,9 +83,9 @@ namespace OpenNest.Mcp.Tools
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "update_drawing", Title = "Update Library Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+        [McpServerTool(Name = "update_library_drawing", Title = "Update Library Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Save a new revision of a library drawing's details: material, grade, thickness, name, customer and notes. Omitted fields keep their value; the geometry is kept, and nests that already hold the drawing keep the revision they copied. Refused when no library drawing uses the material or grade yet (unless newMaterial), or when the change would duplicate another active drawing (unless allowDuplicate).")]
-        public Task<string> UpdateDrawing(
+        public Task<string> UpdateLibraryDrawing(
             [Description("Drawing id or exact name")] string drawing,
             [Description("New material name")] string material = null,
             [Description("New grade; empty string clears it")] string grade = null,
@@ -147,13 +147,13 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine($"Saved revision {saved.Revision}.");
                 sb.AppendLine("Was: " + DescribeDrawing(current));
                 sb.AppendLine("Now: " + DescribeDrawing(saved));
-                sb.AppendLine("Nests that already hold this drawing keep the revision they copied; change a saved nest's material with update_nest.");
+                sb.AppendLine("Nests that already hold this drawing keep the revision they copied; change a saved nest's material with update_server_nest.");
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "add_drawing", Title = "Add Library Drawing", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+        [McpServerTool(Name = "add_library_drawing", Title = "Add Library Drawing", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description("Import a DXF, DWG or SVG file into the nest server's drawing library, as a new drawing or as a drawing's next revision; no nest or plate is needed. Nothing is saved when an active library drawing already has the name (unless revise or allowDuplicate) or when no library drawing uses the material or grade yet (unless newMaterial). Returns the drawing's id, name, revision and size.")]
-        public Task<string> AddDrawing(
+        public Task<string> AddLibraryDrawing(
             [Description("Absolute path to the DXF, DWG or SVG file")] string path,
             [Description("Material name, e.g. 'Mild Steel'; required unless revise gives it")] string material = null,
             [Description("Thickness in the drawing's units, greater than zero; required unless revise gives it")] double? thickness = null,

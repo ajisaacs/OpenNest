@@ -154,9 +154,9 @@ public sealed class McpNestServerToolsTests
         Assert.Equal((true, "Archived notes"), (final.Archived, final.Notes));
         Assert.StartsWith("Saved revision 8.", await server.SetTools.UpdateSet("Synthetic kit", archived: false));
 
-        var found = await server.DrawingTools.SearchDrawings(search: "SYN", material: "Synthetic Steel");
+        var found = await server.DrawingTools.SearchLibraryDrawings(search: "SYN", material: "Synthetic Steel");
         Assert.StartsWith("2 of 2 drawings", found);
-        Assert.Contains("In 1 set(s):", await server.DrawingTools.GetDrawing("SYN-A"));
+        Assert.Contains("In 1 set(s):", await server.DrawingTools.GetLibraryDrawing("SYN-A"));
     }
 
     [Fact]
@@ -215,19 +215,19 @@ public sealed class McpNestServerToolsTests
         var mergeRelease = (await server.Sets.QueryReleasesAsync(drawingId: a.Id)).Items.Single();
 
         // Too small a sheet leaves parts unplaced, so nothing is saved.
-        var tooSmall = await server.NestTools.RenestNest(steelName, new[] { "3x3" });
+        var tooSmall = await server.NestTools.RenestServerNest(steelName, new[] { "3x3" });
         Assert.Contains("Not saved", tooSmall);
         Assert.Equal(2, (await server.Nests.GetMetadataAsync(steelId))!.Revision);
-        Assert.Contains("Not saved (save=false)", await server.NestTools.RenestNest(steelId.ToString(), new[] { "48x48" }, save: false));
+        Assert.Contains("Not saved (save=false)", await server.NestTools.RenestServerNest(steelId.ToString(), new[] { "48x48" }, save: false));
         Assert.Equal(2, (await server.Nests.GetMetadataAsync(steelId))!.Revision);
 
-        var renested = await server.NestTools.RenestNest(steelName, new[] { "48x48" });
+        var renested = await server.NestTools.RenestServerNest(steelName, new[] { "48x48" });
         Assert.Contains("Saved revision 3", renested);
         var resized = await server.ReadAsync(steelId);
         Assert.All(resized.Plates, p => Assert.Equal("48x48", SheetSizes.Format(p.Size)));
         Assert.All(resized.Drawings, d => Assert.Equal(0, d.Quantity.Remaining));
         Assert.Equal(NestStatus.Draft, resized.Status);
-        var summary = await server.NestTools.NestSummary(steelName);
+        var summary = await server.NestTools.GetServerNest(steelName);
         Assert.Contains("revision 3 | Draft", summary);
         Assert.Contains("SYN-A: 7 / 7", summary);
         Assert.Contains("SYN-B: 2 / 2", summary);
@@ -314,7 +314,7 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
-    public async Task UpdateDrawing_SavesANewRevisionInTheLibrarySpelling_AndRefusesUnknownMaterials()
+    public async Task UpdateLibraryDrawing_SavesANewRevisionInTheLibrarySpelling_AndRefusesUnknownMaterials()
     {
         using var server = new Server();
         var a = await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -333,14 +333,14 @@ public sealed class McpNestServerToolsTests
         }, stainless.Revision);
 
         Assert.StartsWith("Error: No library drawing uses the material 'Unobtanium'",
-            await server.DrawingTools.UpdateDrawing("SYN-A", material: "Unobtanium"));
+            await server.DrawingTools.UpdateLibraryDrawing("SYN-A", material: "Unobtanium"));
         Assert.StartsWith("Error: No library drawing of Synthetic Stainless uses the grade '316'",
-            await server.DrawingTools.UpdateDrawing("SYN-A", material: "Synthetic Stainless", grade: "316"));
-        Assert.StartsWith("Error: thickness", await server.DrawingTools.UpdateDrawing("SYN-A", thickness: 0));
+            await server.DrawingTools.UpdateLibraryDrawing("SYN-A", material: "Synthetic Stainless", grade: "316"));
+        Assert.StartsWith("Error: thickness", await server.DrawingTools.UpdateLibraryDrawing("SYN-A", thickness: 0));
         Assert.Equal(1, (await server.Library.GetAsync(a.Id))!.Revision);
 
         // Matched ignoring case and spacing, saved as the library spells it.
-        var updated = await server.DrawingTools.UpdateDrawing("syn-a", material: "synthetic  STAINLESS", grade: "304", thickness: 0.135);
+        var updated = await server.DrawingTools.UpdateLibraryDrawing("syn-a", material: "synthetic  STAINLESS", grade: "304", thickness: 0.135);
         Assert.StartsWith("Saved revision 2.", updated);
         var stored = (await server.Library.GetAsync(a.Id))!;
         Assert.Equal(("Synthetic Stainless", "304", 0.135, "Synthetic customer", "SYN-A"),
@@ -349,19 +349,19 @@ public sealed class McpNestServerToolsTests
         Assert.Contains("Was: SYN-A", updated);
         Assert.Contains("Synthetic Steel Grade A 0.25 in", updated);
 
-        Assert.StartsWith("Nothing to change", await server.DrawingTools.UpdateDrawing(a.Id.ToString(), grade: "304"));
-        Assert.StartsWith("Saved revision 3.", await server.DrawingTools.UpdateDrawing("SYN-A", notes: "Synthetic notes", customer: "Acme"));
+        Assert.StartsWith("Nothing to change", await server.DrawingTools.UpdateLibraryDrawing(a.Id.ToString(), grade: "304"));
+        Assert.StartsWith("Saved revision 3.", await server.DrawingTools.UpdateLibraryDrawing("SYN-A", notes: "Synthetic notes", customer: "Acme"));
         Assert.Equal(("Synthetic notes", "Acme"), ((await server.Library.GetAsync(a.Id))!.Notes, (await server.Library.GetAsync(a.Id))!.Customer));
 
         // A new material needs newMaterial; a duplicate of another drawing needs allowDuplicate.
-        Assert.StartsWith("Saved revision 4.", await server.DrawingTools.UpdateDrawing("SYN-A", material: "Unobtanium", grade: "X1", newMaterial: true));
-        var duplicate = await server.DrawingTools.UpdateDrawing("SYN-S", name: "SYN-A", customer: "Acme", material: "Unobtanium", grade: "X1", thickness: 0.135);
+        Assert.StartsWith("Saved revision 4.", await server.DrawingTools.UpdateLibraryDrawing("SYN-A", material: "Unobtanium", grade: "X1", newMaterial: true));
+        var duplicate = await server.DrawingTools.UpdateLibraryDrawing("SYN-S", name: "SYN-A", customer: "Acme", material: "Unobtanium", grade: "X1", thickness: 0.135);
         Assert.StartsWith("Error: nothing was saved; other active library drawings", duplicate);
         Assert.Equal(2, (await server.Library.GetAsync(stainless.Id))!.Revision);
     }
 
     [Fact]
-    public async Task AddDrawing_ImportsAFileIntoTheLibrary_AndGuardsItsName()
+    public async Task AddLibraryDrawing_ImportsAFileIntoTheLibrary_AndGuardsItsName()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -370,14 +370,14 @@ public sealed class McpNestServerToolsTests
         var file = Path.Combine(directory, "SYN-FLANGE.svg");
         await File.WriteAllTextAsync(file, Svg(4, 2));
 
-        Assert.StartsWith("Error: file not found", await server.DrawingTools.AddDrawing(Path.Combine(directory, "missing.dxf"), "Synthetic Steel", 0.5));
-        Assert.StartsWith("Error: material is required", await server.DrawingTools.AddDrawing(file, thickness: 0.5));
-        Assert.StartsWith("Error: thickness is required", await server.DrawingTools.AddDrawing(file, "Synthetic Steel"));
+        Assert.StartsWith("Error: file not found", await server.DrawingTools.AddLibraryDrawing(Path.Combine(directory, "missing.dxf"), "Synthetic Steel", 0.5));
+        Assert.StartsWith("Error: material is required", await server.DrawingTools.AddLibraryDrawing(file, thickness: 0.5));
+        Assert.StartsWith("Error: thickness is required", await server.DrawingTools.AddLibraryDrawing(file, "Synthetic Steel"));
         Assert.StartsWith("Error: No library drawing uses the material 'Unobtanium'",
-            await server.DrawingTools.AddDrawing(file, "Unobtanium", 0.5));
+            await server.DrawingTools.AddLibraryDrawing(file, "Unobtanium", 0.5));
 
         // Named after the file, in the library's spelling, ready for plan_release.
-        var added = await server.DrawingTools.AddDrawing(file, "synthetic STEEL", 0.5, grade: "grade a", customer: "Acme", notes: "Synthetic notes");
+        var added = await server.DrawingTools.AddLibraryDrawing(file, "synthetic STEEL", 0.5, grade: "grade a", customer: "Acme", notes: "Synthetic notes");
         Assert.StartsWith("Added a new library drawing.", added);
         Assert.Contains("Name: SYN-FLANGE", added);
         Assert.Contains("Revision: 1", added);
@@ -391,11 +391,11 @@ public sealed class McpNestServerToolsTests
 
         // The same name again is refused unless it revises that drawing or is allowed as a separate one.
         await File.WriteAllTextAsync(file, Svg(5, 2));
-        var again = await server.DrawingTools.AddDrawing(file, "Synthetic Steel", 0.5);
+        var again = await server.DrawingTools.AddLibraryDrawing(file, "Synthetic Steel", 0.5);
         Assert.StartsWith("Error: nothing was saved; the library already has 1 active drawing(s) named 'SYN-FLANGE'", again);
         Assert.Contains($"id {stored.Id}", again);
 
-        var revised = await server.DrawingTools.AddDrawing(file, revise: "SYN-FLANGE");
+        var revised = await server.DrawingTools.AddLibraryDrawing(file, revise: "SYN-FLANGE");
         Assert.StartsWith("Saved revision 2 of 'SYN-FLANGE'.", revised);
         Assert.Contains("Bounding box: 5 x 2 in (X by Y)", revised);
         var current = (await server.Library.GetAsync(stored.Id))!;
@@ -403,7 +403,7 @@ public sealed class McpNestServerToolsTests
             (current.MaterialName, current.MaterialGrade, current.Thickness, current.Customer, current.Notes));
         Assert.NotEqual(stored.PackageSha256, current.PackageSha256);
 
-        Assert.StartsWith("Added a new library drawing.", await server.DrawingTools.AddDrawing(file, "Synthetic Steel", 0.25,
+        Assert.StartsWith("Added a new library drawing.", await server.DrawingTools.AddLibraryDrawing(file, "Synthetic Steel", 0.25,
             name: "SYN-FLANGE", allowDuplicate: true));
         Assert.Equal(2, (await server.Library.QueryAsync(new DrawingLibraryQuery { Search = "SYN-FLANGE" })).Total);
     }
@@ -456,7 +456,7 @@ public sealed class McpNestServerToolsTests
         + $"<rect x=\"0\" y=\"0\" width=\"{width}\" height=\"{height}\" fill=\"none\" stroke=\"black\"/></svg>";
 
     [Fact]
-    public async Task UpdateNest_ChangesMaterialAsEditNestDoes_AndListsDrawingsThatDiffer()
+    public async Task UpdateServerNest_ChangesMaterialAsEditNestDoes_AndListsDrawingsThatDiffer()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -468,11 +468,11 @@ public sealed class McpNestServerToolsTests
         var bytes = SheetSizeTrials.Write(nest);
         record = await server.Nests.UpdateFileAsync(record.Id, bytes, NestRecordFactory.FromNest(nest, record.Id, bytes.LongLength), record.Revision);
 
-        Assert.StartsWith("Error: Give a field to change", await server.NestTools.UpdateNest(record.Name));
-        Assert.StartsWith("Error: No library drawing uses the material", await server.NestTools.UpdateNest(record.Name, material: "Unobtanium"));
+        Assert.StartsWith("Error: Give a field to change", await server.NestTools.UpdateServerNest(record.Name));
+        Assert.StartsWith("Error: No library drawing uses the material", await server.NestTools.UpdateServerNest(record.Name, material: "Unobtanium"));
 
         // Material and grade only: the thickness and its name stay.
-        var updated = await server.NestTools.UpdateNest(record.Name, material: "synthetic stainless", grade: "grade a");
+        var updated = await server.NestTools.UpdateServerNest(record.Name, material: "synthetic stainless", grade: "grade a");
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", updated);
         Assert.Contains("Now: Synthetic Stainless Grade A 0.25 in (Synthetic gauge)", updated);
         Assert.Contains("- SYN-A: Synthetic Steel Grade A 0.25 in", updated);
@@ -485,7 +485,7 @@ public sealed class McpNestServerToolsTests
         Assert.Contains("Drawings given the nest's material: 1 of 1 (SYN-A)", updated);
         Assert.All(reread.Drawings, d => Assert.Equal(("Synthetic Stainless", "Grade A"), (d.Material.Name, d.Material.Grade)));
 
-        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateNest(record.Id.ToString(), grade: "Grade A"));
+        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateServerNest(record.Id.ToString(), grade: "Grade A"));
 
         // A nest whose own material is right but whose drawings are not is repaired by the same call.
         var stale = await server.ReadAsync(record.Id);
@@ -494,19 +494,19 @@ public sealed class McpNestServerToolsTests
         var staleBytes = SheetSizeTrials.Write(stale);
         var staleRecord = await server.Nests.UpdateFileAsync(record.Id, staleBytes,
             NestRecordFactory.FromNest(stale, record.Id, staleBytes.LongLength), saved.Revision);
-        var repaired = await server.NestTools.UpdateNest(record.Name, material: "Synthetic Stainless", grade: "Grade A");
+        var repaired = await server.NestTools.UpdateServerNest(record.Name, material: "Synthetic Stainless", grade: "Grade A");
         Assert.StartsWith($"Saved {record.Name} revision {staleRecord.Revision + 1}", repaired);
         Assert.Contains("Drawings given the nest's material: 1 of 1", repaired);
         Assert.All((await server.ReadAsync(record.Id)).Drawings, d => Assert.Equal("Synthetic Stainless", d.Material.Name));
 
         // A new thickness clears the old thickness name.
-        Assert.Contains("Now: Synthetic Stainless Grade A 0.135 in", await server.NestTools.UpdateNest(record.Name, thickness: 0.135));
+        Assert.Contains("Now: Synthetic Stainless Grade A 0.135 in", await server.NestTools.UpdateServerNest(record.Name, thickness: 0.135));
         saved = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((0.135, ""), (saved.Thickness, saved.ThicknessName));
     }
 
     [Fact]
-    public async Task UpdateNest_SetsStatus_SavingARevisionWhoseArchiveAndRecordAgree_AndRefusesConflicts()
+    public async Task UpdateServerNest_SetsStatus_SavingARevisionWhoseArchiveAndRecordAgree_AndRefusesConflicts()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -514,12 +514,12 @@ public sealed class McpNestServerToolsTests
         var record = (await server.Nests.ListAsync()).Single();
         Assert.Equal(NestStatus.Draft, record.Status);
 
-        Assert.StartsWith("Error: 'cut' is not a status", await server.NestTools.UpdateNest(record.Name, status: "cut"));
-        Assert.StartsWith("Error: '1' is not a status", await server.NestTools.UpdateNest(record.Name, status: "1"));
-        Assert.StartsWith("Error: No nest is named", await server.NestTools.UpdateNest("N26-NOPE", status: "Quote"));
+        Assert.StartsWith("Error: 'cut' is not a status", await server.NestTools.UpdateServerNest(record.Name, status: "cut"));
+        Assert.StartsWith("Error: '1' is not a status", await server.NestTools.UpdateServerNest(record.Name, status: "1"));
+        Assert.StartsWith("Error: No nest is named", await server.NestTools.UpdateServerNest("N26-NOPE", status: "Quote"));
 
         // Friendly spellings read as the server's status names.
-        var result = await server.NestTools.UpdateNest(record.Name, status: "to be cut");
+        var result = await server.NestTools.UpdateServerNest(record.Name, status: "to be cut");
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
         Assert.Contains("- Status: Draft -> To Be Cut", result);
         Assert.DoesNotContain("Material", result);
@@ -530,17 +530,17 @@ public sealed class McpNestServerToolsTests
         Assert.Equal(record.Name, reread.Name);
         Assert.Equal(2, reread.Drawings.Single(d => d.Name == "SYN-A").Quantity.Required);
 
-        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateNest(record.Id.ToString(), status: "TOBECUT"));
+        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateServerNest(record.Id.ToString(), status: "TOBECUT"));
         Assert.Equal(saved.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
 
         // A stale revision is refused and nothing is saved.
-        var stale = await server.NestTools.UpdateNest(record.Name, status: "has_been_cut", notes: "Synthetic note", revision: record.Revision);
+        var stale = await server.NestTools.UpdateServerNest(record.Name, status: "has_been_cut", notes: "Synthetic note", revision: record.Revision);
         Assert.StartsWith($"Error: Someone saved {record.Name} since revision {record.Revision} (now revision {saved.Revision})", stale);
         var unchanged = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((saved.Revision, NestStatus.ToBeCut, ""), (unchanged.Revision, unchanged.Status, unchanged.Comments));
         Assert.Equal(NestStatus.ToBeCut, (await server.ReadAsync(record.Id)).Status);
 
-        var cut = await server.NestTools.UpdateNest(record.Name, status: "Has-Been-Cut", revision: saved.Revision);
+        var cut = await server.NestTools.UpdateServerNest(record.Name, status: "Has-Been-Cut", revision: saved.Revision);
         Assert.Contains("- Status: To Be Cut -> Has Been Cut", cut);
         var final = (await server.Nests.GetMetadataAsync(record.Id))!;
         Assert.Equal((saved.Revision + 1, NestStatus.HasBeenCut), (final.Revision, final.Status));
@@ -548,7 +548,7 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
-    public async Task UpdateNest_MergedInto_MarksSupersededAndNotesTheOtherNest()
+    public async Task UpdateServerNest_MergedInto_MarksSupersededAndNotesTheOtherNest()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -559,14 +559,14 @@ public sealed class McpNestServerToolsTests
         var (merged, target) = (nests[0], nests[1]);
 
         Assert.StartsWith("Error: mergedInto marks the nest Superseded",
-            await server.NestTools.UpdateNest(merged.Name, status: "Quote", mergedInto: target.Name));
+            await server.NestTools.UpdateServerNest(merged.Name, status: "Quote", mergedInto: target.Name));
         Assert.StartsWith("Error: mergedInto: No nest is named",
-            await server.NestTools.UpdateNest(merged.Name, mergedInto: "N26-NOPE"));
+            await server.NestTools.UpdateServerNest(merged.Name, mergedInto: "N26-NOPE"));
         Assert.StartsWith("Error: mergedInto names this same nest",
-            await server.NestTools.UpdateNest(merged.Name, mergedInto: merged.Id.ToString()));
+            await server.NestTools.UpdateServerNest(merged.Name, mergedInto: merged.Id.ToString()));
         Assert.Equal(merged.Revision, (await server.Nests.GetMetadataAsync(merged.Id))!.Revision);
 
-        var result = await server.NestTools.UpdateNest(merged.Name, notes: "Synthetic note", mergedInto: target.Name.ToLowerInvariant());
+        var result = await server.NestTools.UpdateServerNest(merged.Name, notes: "Synthetic note", mergedInto: target.Name.ToLowerInvariant());
         Assert.Contains("- Status: Draft -> Superseded", result);
         var note = NestStatuses.MergedIntoNote(target.Name);
         var saved = (await server.Nests.GetMetadataAsync(merged.Id))!;
@@ -576,7 +576,7 @@ public sealed class McpNestServerToolsTests
         Assert.Equal((NestStatus.Superseded, saved.Comments), (reread.Status, reread.Notes));
 
         // Repeating it changes nothing; the target nest is left alone.
-        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateNest(merged.Name, mergedInto: target.Id.ToString()));
+        Assert.StartsWith("Nothing to change", await server.NestTools.UpdateServerNest(merged.Name, mergedInto: target.Id.ToString()));
         Assert.Equal(NestStatus.Draft, (await server.Nests.GetMetadataAsync(target.Id))!.Status);
 
         // Superseded nests drop out of a list that hides them.
@@ -585,7 +585,7 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
-    public async Task UpdateNest_WritesNotesCustomerAndJobNumberToArchiveAndRecord_WithoutTouchingPlatesOrDrawings()
+    public async Task UpdateServerNest_WritesNotesCustomerAndJobNumberToArchiveAndRecord_WithoutTouchingPlatesOrDrawings()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -601,7 +601,7 @@ public sealed class McpNestServerToolsTests
         record = await server.Nests.UpdateFileAsync(record.Id, bytes, NestRecordFactory.FromNest(nest, record.Id, bytes.LongLength), record.Revision);
 
         const string notes = "Job 1001\nPO 2002-88\nSYN-A x2";
-        var result = await server.NestTools.UpdateNest(record.Name, notes: notes, customer: " Acme ", jobNumber: "1001, 1002");
+        var result = await server.NestTools.UpdateServerNest(record.Name, notes: notes, customer: " Acme ", jobNumber: "1001, 1002");
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
         Assert.Contains("- Customer: ", result);
         Assert.Contains("-> \"Acme\"", result);
@@ -621,23 +621,23 @@ public sealed class McpNestServerToolsTests
         // Notes are echoed with their later lines indented, so a note line starting with "Error:"
         // never makes a saved change, or a later summary, read as a failed call.
         const string errorNote = "Recut 2 pcs\nError: first batch on the wrong gauge";
-        var noted = await server.NestTools.UpdateNest(record.Name, notes: errorNote);
+        var noted = await server.NestTools.UpdateServerNest(record.Name, notes: errorNote);
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 2}", noted);
         Assert.Contains("\n  PO 2002-88\n  SYN-A x2\" -> \"Recut 2 pcs\n  Error: first batch on the wrong gauge\"", noted);
         Assert.False(ToolErrorResults.IsErrorText(noted));
         Assert.Equal(errorNote, (await server.Nests.GetMetadataAsync(record.Id))!.Comments);
-        var summary = await server.NestTools.NestSummary(record.Name);
+        var summary = await server.NestTools.GetServerNest(record.Name);
         Assert.Contains("Comments: Recut 2 pcs\n  Error: first batch on the wrong gauge", summary);
         Assert.False(ToolErrorResults.IsErrorText(summary));
 
         // Clearing notes is a change too.
-        Assert.Contains("- Notes: \"Recut 2 pcs", await server.NestTools.UpdateNest(record.Name, notes: ""));
+        Assert.Contains("- Notes: \"Recut 2 pcs", await server.NestTools.UpdateServerNest(record.Name, notes: ""));
         Assert.Equal("", (await server.Nests.GetMetadataAsync(record.Id))!.Comments);
         Assert.Equal("", (await server.ReadAsync(record.Id)).Notes);
     }
 
     [Fact]
-    public async Task UpdateNest_ChangesStatusAndMaterialInOneRevision_AndSavesNothingWhenNothingDiffers()
+    public async Task UpdateServerNest_ChangesStatusAndMaterialInOneRevision_AndSavesNothingWhenNothingDiffers()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -645,7 +645,7 @@ public sealed class McpNestServerToolsTests
         Assert.Contains("recorded (1 nest(s))", await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 2) }, nestAfterRelease: false));
         var record = (await server.Nests.ListAsync()).Single();
 
-        var result = await server.NestTools.UpdateNest(record.Name, status: "To Be Cut", material: "Synthetic Stainless", notes: "PO 2002-88");
+        var result = await server.NestTools.UpdateServerNest(record.Name, status: "To Be Cut", material: "Synthetic Stainless", notes: "PO 2002-88");
         Assert.StartsWith($"Saved {record.Name} revision {record.Revision + 1}", result);
         Assert.Contains("- Status: Draft -> To Be Cut", result);
         Assert.Contains("- Material: \"Synthetic Steel\" -> \"Synthetic Stainless\"", result);
@@ -660,14 +660,14 @@ public sealed class McpNestServerToolsTests
         Assert.Equal((NestStatus.ToBeCut, "Synthetic Stainless", "PO 2002-88"), (reread.Status, reread.Material.Name, reread.Notes));
 
         // The same values again change nothing and save nothing.
-        var same = await server.NestTools.UpdateNest(record.Id.ToString(), status: "tobecut", material: "synthetic stainless",
+        var same = await server.NestTools.UpdateServerNest(record.Id.ToString(), status: "tobecut", material: "synthetic stainless",
             notes: "PO 2002-88", customer: record.Customer, name: record.Name);
         Assert.StartsWith($"Nothing to change; {record.Name} stays at revision {saved.Revision}", same);
         Assert.Equal(saved.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
     }
 
     [Fact]
-    public async Task UpdateNest_RenamesANest_AndRefusesANameAnotherNestHas()
+    public async Task UpdateServerNest_RenamesANest_AndRefusesANameAnotherNestHas()
     {
         using var server = new Server();
         await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
@@ -677,16 +677,16 @@ public sealed class McpNestServerToolsTests
         var records = (await server.Nests.ListAsync()).OrderBy(n => n.Name, StringComparer.Ordinal).ToList();
         var (first, second) = (records[0], records[1]);
 
-        Assert.Equal("Error: name cannot be blank.", await server.NestTools.UpdateNest(first.Name, name: "  "));
-        Assert.Equal("Error: thickness must be a number greater than zero.", await server.NestTools.UpdateNest(first.Name, thickness: 0));
+        Assert.Equal("Error: name cannot be blank.", await server.NestTools.UpdateServerNest(first.Name, name: "  "));
+        Assert.Equal("Error: thickness must be a number greater than zero.", await server.NestTools.UpdateServerNest(first.Name, thickness: 0));
         Assert.Equal("Error: thickness must be a number greater than zero.",
-            await server.NestTools.UpdateNest(first.Name, thickness: double.NaN));
-        var clash = await server.NestTools.UpdateNest(first.Name, name: second.Name.ToLowerInvariant(), status: "Quote");
+            await server.NestTools.UpdateServerNest(first.Name, thickness: double.NaN));
+        var clash = await server.NestTools.UpdateServerNest(first.Name, name: second.Name.ToLowerInvariant(), status: "Quote");
         Assert.StartsWith($"Error: Another nest is already named '{second.Name}' (id {second.Id})", clash);
         var unchanged = (await server.Nests.GetMetadataAsync(first.Id))!;
         Assert.Equal((first.Revision, first.Name, first.Status), (unchanged.Revision, unchanged.Name, unchanged.Status));
 
-        var renamed = await server.NestTools.UpdateNest(first.Id.ToString(), name: " N26-0001 ");
+        var renamed = await server.NestTools.UpdateServerNest(first.Id.ToString(), name: " N26-0001 ");
         Assert.Contains($"- Name: \"{first.Name}\" -> \"N26-0001\"", renamed);
         Assert.Equal("N26-0001", (await server.Nests.GetMetadataAsync(first.Id))!.Name);
         Assert.Equal("N26-0001", (await server.ReadAsync(first.Id)).Name);
@@ -808,10 +808,10 @@ public sealed class McpNestServerToolsTests
     {
         var context = NestServerContextWithoutServer();
         const string error = "Error: OpenNest is not in Database mode";
-        Assert.StartsWith(error, await new LibraryDrawingTools(context).SearchDrawings());
+        Assert.StartsWith(error, await new LibraryDrawingTools(context).SearchLibraryDrawings());
         Assert.StartsWith(error, await new DrawingSetTools(context).SearchSets());
         Assert.StartsWith(error, await new ReleaseTools(context).GetRelease(Guid.NewGuid().ToString()));
-        Assert.StartsWith(error, await new ServerNestTools(context).NestSummary("N26-0001"));
+        Assert.StartsWith(error, await new ServerNestTools(context).GetServerNest("N26-0001"));
         // load_nest still reads files, so its answer says a name is not one before giving the reason.
         Assert.StartsWith("Error: 'N26-0001' is not a .nest file path, and no saved nest can be read from the nest server: "
             + "OpenNest is not in Database mode", await new InputTools(new NestSession(), context).LoadNest("N26-0001"));
