@@ -3,7 +3,10 @@
 Reference for the G-code structure emitted by `OpenNest.Posts.Cincinnati`.
 Every code listed here maps to a section in the Cincinnati Laser Programming
 Manual (EM-423 R-02/11). Section numbers in parentheses (e.g. `§1.52`)
-refer to that edition. Obtain the applicable manual from Cincinnati; vendor
+refer to that edition. The current manual for the CL-900 series fiber lasers
+is EM-574 (N-02-18, control software 8.6); its LASER NC PROGRAMMING chapter
+(pp. 7-119 to 7-171) is cited by page, e.g. `EM-574 p. 7-121`. Where the two
+differ, EM-574 wins. Obtain the applicable manual from Cincinnati; vendor
 manuals are not bundled because redistribution permission has not been established.
 
 This is a project-written implementation reference, not a replacement for the
@@ -121,7 +124,12 @@ block in a sheet or sub-program output follows this order
    resolved library the post writes `(WARNING: No library found)` instead.
 4. `G84` (cut) or `G85` (etch / no-pierce) — pierce and start cut, or start
    cut without pierce (§2.84 / §2.85).
-5. `M130 (ANTI DIVE OFF)` — disable anti-dive, only if configured (§3.130).
+5. `M130 (ANTI DIVE OFF)` — disable anti-dive, only when **Anti-dive off while
+   cutting** (`UseAntiDive`, on by default) is set (§3.130; EM-574 p. 7-146).
+   Anti-dive (`M131`) is the control's default: the head holds its height where it
+   finds no material. With `M130` it keeps lowering until it finds material, which
+   lets it follow thin, warped or fluttering sheet but can dive it into a hole it
+   crosses while cutting.
 6. Contour moves:
    - `G41` (left) or `G42` (right) kerf compensation on the first cut move
      (§1.41 / §1.42), suppressed for etch features. The side comes from Core's
@@ -135,9 +143,13 @@ block in a sheet or sub-program output follows this order
      machine variable such as `#148` and is emitted only when it changes.
    - `G2 X_ Y_ I_ J_ [F<feedvar>]` (CW) or `G3` (CCW) — arc (§1.02 / §1.03).
      `I`/`J` are incremental offsets from the current position to the center.
+     A full circle is written `G2 I_ J_ [F<feedvar>]` with no `X`/`Y`: the
+     control then ends it exactly at its start, whereas an end point that differs
+     from the start by any rounding is cut as a tiny arc (EM-574 p. 7-121).
 7. `G40` — cancel kerf compensation (§1.40), only if it was applied.
 8. `M35` (or `M135` if SpeedGas is enabled) — beam off (§3.35 / §3.135).
-9. `M131 (ANTI DIVE ON)` — re-enable anti-dive (§3.131).
+9. `M131 (ANTI DIVE ON)` — re-enable anti-dive after the beam is off, only with
+   the same setting (§3.131; EM-574 p. 7-146).
 10. Head raise before the rapid to the next feature, unless this is the last
     feature on the sheet (§3.47). See [Head raises](#head-raises-m47).
 
@@ -172,7 +184,11 @@ in this order (`CincinnatiHeadRaise`):
    plain `M47` when `SafetyHeadraiseDistance` is cleared. The post measures no
    rapid for it: which rapids are long is the plan's decision, set by **Safety
    raise on rapids over** in Cutting Parameters (12 in by default), so a plate
-   posted without a plan gets no safety raises.
+   posted without a plan gets no safety raises. `P` is in thousandths of the
+   program unit: thousandths of an inch under `G20`, of a millimeter under `G21`
+   (`P2000` = 2 in, or 2 mm in metric). The control accepts `P0`–`P10000` in inch
+   and `P0`–`P254000` in metric (EM-574 p. 7-144). The setting's maximum of 100000
+   is above the inch limit and below the metric one; it is left as is.
 2. Otherwise `M47` when Plan Cutting marked the rapid to pass over parts already
    cut (a `HEAD RAISE` comment before it, or before the hole call it arrives at; see
    [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out)),
@@ -198,8 +214,32 @@ marked as long, after `G52 X0 Y0` regardless of the M47 mode.
 
 **Use smart rapids** (`G121`) is off by default. With it on, the control replaces
 each single `G0` between cuts with a blended high-feed move whose path is curved
-and may leave the straight line (§2.121), so Plan Cutting's and pre-post
-verification's straight-line rapid checks no longer describe the path cut.
+and may leave the straight line (§2.121; EM-574 p. 7-137), so Plan Cutting's and
+pre-post verification's straight-line rapid checks no longer describe the path cut.
+The control allows `G121` only when the cut library's process parameters have no
+pierce time and no precut dwell, and it builds a smart rapid only where a single
+`G0` sits between `M35` and the next `G84`/`G85`. Whether the `M131` and `M47`
+blocks this post writes between them stop it from doing so is unconfirmed.
+
+## Machine setup checks
+
+These are control settings and operating rules the post depends on but cannot
+check:
+
+- **Library feedrate `#148`.** Feed moves reference `#148` (`F#148`,
+  `F[#148*#128]`). `G89` writes the library's cut feedrate into `#148` only when
+  the control's General Configuration has **Set Global Variable** checked with
+  Variable No. 148 (EM-574 p. 7-163). Without it `#148` keeps whatever an earlier
+  program left in it.
+- **Library files.** Each `G89 P<library>` names a process parameter file that
+  must exist in the control's Material folder (default `C:\CncLsr32\Material`;
+  EM-574 p. 7-134).
+- **Lower pallet function (`M43`/`M44`).** `M43` mode survives `M30`, reset and
+  power off; only a program with `M44` ends it, and anything over 1 in (25 mm)
+  tall must be off the lower pallet before `M44` runs (EM-574 p. 7-142/7-143). The
+  `M44` this post writes at the end of the program runs while the cut sheet is
+  still on the pallet, so with tall material either clear it before that block or
+  leave the setting off and run a separate `M44` program after unloading.
 
 ## Sub-program call patterns
 
@@ -276,8 +316,8 @@ next time the post is edited.
 | --- | --- | --- |
 | `G0 X_ Y_` | Rapid traverse | §1.00 |
 | `G1 X_ Y_ F_` | Linear feedrate move | §1.01 |
-| `G2 X_ Y_ I_ J_ F_` | Clockwise arc | §1.02 |
-| `G3 X_ Y_ I_ J_ F_` | Counter-clockwise arc | §1.03 |
+| `G2 X_ Y_ I_ J_ F_` | Clockwise arc; `G2 I_ J_ F_` for a full circle | §1.02; EM-574 p. 7-121 |
+| `G3 X_ Y_ I_ J_ F_` | Counter-clockwise arc; `G3 I_ J_ F_` for a full circle | §1.03; EM-574 p. 7-121 |
 
 ### Units and coordinate mode
 
@@ -323,7 +363,7 @@ anything. Set the plate to cut its common lines twice and replan to post it here
 | `G84` | Pierce and start cut | §2.84 |
 | `G85` | Start cut without pierce (used for etch) | §2.85 |
 | `G89 P<file>` | Load process parameters from a library file | §2.89 |
-| `G121` | Enable non-stop cutting (Smart Rapids) | §2.121 |
+| `G121` | Enable non-stop cutting (Smart Rapids); needs no pierce time or precut dwell | §2.121; EM-574 p. 7-137 |
 
 ### Program flow
 
@@ -339,11 +379,11 @@ anything. Set the plate to cut its common lines twice and replan to post it here
 | --- | --- | --- |
 | `M35` | Beam off | §3.35 |
 | `M42` | Retract Z-axis | §3.42 |
-| `M43` / `M44` | Lower Pallet Special Function on / off (optional machine feature) | Nesting software manual p. 24 |
-| `M47 [P<dist>]` | Raise Z-axis, optionally by a distance | §3.47 |
+| `M43` / `M44` | Lower Pallet Special Function on / off (optional machine feature) | Nesting software manual p. 24; EM-574 p. 7-142/7-143 |
+| `M47 [P<dist>]` | Raise Z-axis, optionally by a distance (`P` in 0.001 in or 0.001 mm) | §3.47; EM-574 p. 7-144 |
 | `M50` | Switch pallets | §3.50 |
-| `M130` | Anti-dive off | §3.130 |
-| `M131` | Anti-dive on | §3.131 |
+| `M130` | Anti-dive off | §3.130; EM-574 p. 7-146 |
+| `M131` | Anti-dive on (control default) | §3.131; EM-574 p. 7-146 |
 | `M135` | Discharge current off (keeps assist gas on) | §3.135 |
 
 ### Comments, labels, and block delete
