@@ -6,8 +6,8 @@ namespace OpenNest.Reporting;
 
 /// <summary>
 /// Renders part printouts: one Letter portrait page per part, bookmarked by part name, with a
-/// part name header, customer subtitle, the part drawn to fit with its dimensions, a details table
-/// and the generated date.
+/// part name header, customer subtitle, the part drawn to fit with its dimensions, the nest report's
+/// shaded material and thickness band, a details table and the generated date.
 /// </summary>
 public static class PartPrintoutWriter
 {
@@ -16,6 +16,8 @@ public static class PartPrintoutWriter
     private const double Margin = 36;
     private const double ContentWidth = PageWidth - 2 * Margin;
     private const double RowHeight = 22;
+    private const double StockHeight = 24;
+    private const double StockGap = 6;
     private const double LabelWidth = 100;
     private const double ValueWidth = ContentWidth / 2 - LabelWidth;
     private const double DrawingPadding = 28;
@@ -106,19 +108,18 @@ public static class PartPrintoutWriter
         var units = snapshot.Units;
         var rows = new (string, string, string, string)[]
         {
-            ("DIMENSIONS", $"{Length(part.Width, units)} x {Length(part.Length, units)}", "MATERIAL", Dash(snapshot.Material)),
-            ("THICKNESS", Thickness(snapshot),
-                "CUT LENGTH", Length(part.CutLength, units)),
+            ("DIMENSIONS", $"{Length(part.Width, units)} x {Length(part.Length, units)}", "CUT LENGTH", Length(part.CutLength, units)),
             ("PIERCE COUNT", part.PierceCount.ToString(Invariant), "WEIGHT",
                 part.Weight is { } weight ? $"{Number(weight)} {snapshot.WeightUnits}" : "-"),
             ("AREA", $"{Number(part.Area)} sq {units}", "QUANTITY",
                 part.Quantity > 0 ? part.Quantity.ToString(Invariant) : "-"),
         };
         var tableTop = FooterTop - 12 - rows.Length * RowHeight;
-        var drawingBottom = tableTop - 14;
+        var stockTop = tableTop - StockGap - StockHeight;
+        var drawingBottom = stockTop - 14;
         if (part.Formed)
         {
-            var note = new XRect(Margin, tableTop - 8 - NoteHeight, ContentWidth, NoteHeight);
+            var note = new XRect(Margin, stockTop - 8 - NoteHeight, ContentWidth, NoteHeight);
             DrawFormingNote(gfx, part, units, note);
             drawingBottom = note.Top - 8;
         }
@@ -128,6 +129,7 @@ public static class PartPrintoutWriter
         DrawPart(gfx, part, units, snapshot.BendAngle, Inset(drawing, DrawingPadding), LabelBounds(drawing));
         DrawLegend(gfx, part, snapshot.BendAngle, drawing);
 
+        DrawStock(gfx, snapshot, stockTop);
         var rowTop = tableTop;
         foreach (var (l1, v1, l2, v2) in rows)
         {
@@ -140,6 +142,26 @@ public static class PartPrintoutWriter
 
         gfx.DrawString($"Generated {stamp}", small, muted,
             new XRect(Margin, FooterTop, ContentWidth, 10), XStringFormats.TopRight);
+    }
+
+    /// <summary>
+    /// The material and thickness in the nest report's bordered, shaded band, in a larger bold font
+    /// than the table, so neither is mistaken for another number on the page.
+    /// </summary>
+    private static void DrawStock(XGraphics gfx, PartPrintoutSnapshot snapshot, double y)
+    {
+        var font = Font(NestPdfWriter.StockFontSize, true);
+        var pen = new XPen(XColors.Black, 1);
+        var fill = new XSolidBrush(NestPdfWriter.Fill);
+        const double width = ContentWidth / 2;
+        string[] cells = [$"Material: {Material(snapshot)}", $"Thickness: {Thickness(snapshot)}"];
+        for (var i = 0; i < cells.Length; i++)
+        {
+            var rect = new XRect(Margin + i * width, y, width, StockHeight);
+            gfx.DrawRectangle(pen, fill, rect);
+            var inner = new XRect(rect.X + 8, y, width - 16, StockHeight);
+            gfx.DrawString(Elide(gfx, cells[i], font, inner.Width), font, XBrushes.Black, inner, XStringFormats.CenterLeft);
+        }
     }
 
     private static void DrawCell(XGraphics gfx, double x, double y, double width, string text,
@@ -292,7 +314,7 @@ public static class PartPrintoutWriter
     private static string Degrees(double angle) => angle.ToString("0.#", Invariant) + "°";
 
     /// <summary>
-    /// The nest report's forming note, for the shop floor: the part goes to forming after
+    /// The forming note, for the shop floor: the part goes to forming after
     /// cutting, with its bend count by direction when it has bend lines.
     /// </summary>
     private static void DrawFormingNote(XGraphics gfx, PrintoutPart part, string units, XRect note)
@@ -301,7 +323,7 @@ public static class PartPrintoutWriter
         var bold = Font(10, true);
         var regular = Font(10, false);
         var ink = new XSolidBrush(Ink);
-        var lead = $"{NestReportDiagram.FormedMark}  FORMED: goes to forming.";
+        const string lead = "Goes to forming.";
         var leadWidth = gfx.MeasureString(lead, bold).Width;
         var inner = new XRect(note.X + 10, note.Y, note.Width - 20, note.Height);
         gfx.DrawString(lead, bold, ink, inner, XStringFormats.CenterLeft);
@@ -418,11 +440,14 @@ public static class PartPrintoutWriter
     private static string Length(double value, string units, string format = "0.00") =>
         units == "mm" ? $"{value.ToString(format, Invariant)} mm" : $"{value.ToString(format, Invariant)}\"";
 
+    private static string Material(PartPrintoutSnapshot snapshot) =>
+        string.IsNullOrWhiteSpace(snapshot.Material) ? "Not specified" : snapshot.Material.Trim();
+
     /// <summary>The thickness's name leads, its decimal in parentheses: 16 ga (0.0598").</summary>
     private static string Thickness(PartPrintoutSnapshot snapshot)
     {
         if (snapshot.Thickness <= 0)
-            return "-";
+            return "Not specified";
         var value = Length(snapshot.Thickness, snapshot.Units, "0.####");
         return snapshot.ThicknessName.Length > 0 ? $"{snapshot.ThicknessName} ({value})" : value;
     }

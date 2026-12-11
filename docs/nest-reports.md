@@ -78,16 +78,17 @@ shows `45° / 135° incl.`. Degenerate or nonfinite bends are left out. The prog
 (scribe) moves are stroked in green apart from the contours and add nothing to the bounds. A key
 in the drawing's lower-left corner names the bend and etch lines when either is shown. A part
 with `Drawing.IsFormed` (bend lines, or an explicit formed answer for a rolled part) gets the
-nest report's formed note above the table, `F FORMED: goes to forming.`, followed by its bend
+note `Goes to forming.` above the material and thickness band, followed by its bend
 count by direction and each bend's length when it has bend lines. The count is of bends the
 press brake forms (`BendGroups`), not bend lines: lines on one line (within 0.001 in or
 0.025 mm, either way round) with the same direction, angle and radius are one bend, whatever
 the gap between them. A bend's length is the material on its line between its outermost ends,
 clipped against the program's material region, so a notch or hole it crosses is not counted;
 when that differs from its end-to-end span the span follows in parentheses
-(`40.60" (51.25" span)`), and bends all of one length say it once (`10.00" each`). The table shows the
-bounding box (Y extent x X extent), nest material and thickness (led by the
-thickness name, as in the nest report), cut length and
+(`40.60" (51.25" span)`), and bends all of one length say it once (`10.00" each`). Above the table,
+the nest report's shaded band gives the nest material and thickness (led by the
+thickness name) in larger bold type, or `Not specified`; the table does not repeat them. The table shows the
+bounding box (Y extent x X extent), cut length and
 pierce count, net area, weight
 (the nest report's density rules) and required quantity. Cut length sums the moves the head cuts (cut, break, common-line and lead layers); each run of
 them is one pierce, so scribe marks, tab spans, display moves and a display

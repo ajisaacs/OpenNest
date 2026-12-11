@@ -120,8 +120,11 @@ public sealed class PartPrintoutTests : IDisposable
         var text = ReportPdf.Text(path, 1);
         Assert.Contains("Bracket", text);
         Assert.Contains("Test customer", text);
-        Assert.Matches(@"DIMENSIONS\s+10\.00"" x 10\.00""\s+MATERIAL\s+Steel A36", text);
-        Assert.Matches(@"THICKNESS\s+0\.125""\s+CUT LENGTH\s+46\.28""", text);
+        // The shaded band above the table carries the material and thickness; the table does not repeat them.
+        Assert.Matches(@"Material: Steel A36\s+Thickness: 0\.125""\s+DIMENSIONS", text);
+        Assert.DoesNotContain("MATERIAL", text);
+        Assert.DoesNotContain("THICKNESS", text);
+        Assert.Matches(@"DIMENSIONS\s+10\.00"" x 10\.00""\s+CUT LENGTH\s+46\.28""", text);
         Assert.Matches(@"PIERCE COUNT\s+2\s+WEIGHT\s+3\.43 lb", text);
         Assert.Matches(@"AREA\s+96\.86 sq in\s+QUANTITY\s+5", text);
         Assert.Contains("Generated 9/29/2026 12:00 PM", text);
@@ -138,7 +141,20 @@ public sealed class PartPrintoutTests : IDisposable
             with
         { ThicknessName = "11 ga" }, path);
 
-        Assert.Matches(@"THICKNESS\s+11 ga \(0\.125""\)\s+CUT LENGTH", ReportPdf.Text(path, 1));
+        Assert.Matches(@"Thickness: 11 ga \(0\.125""\)", ReportPdf.Text(path, 1));
+    }
+
+    [SkippableFact]
+    public void Write_SaysWhenMaterialAndThicknessAreNotSpecified()
+    {
+        var nest = NestReportTestData.CreateNest();
+        var path = Path.Combine(directory, "unset.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, null, NestReportTestData.GeneratedAt)
+            with
+        { Material = "", Thickness = 0 }, path);
+
+        Assert.Matches(@"Material: Not specified\s+Thickness: Not specified", ReportPdf.Text(path, 1));
     }
 
     [Fact]
@@ -391,7 +407,8 @@ public sealed class PartPrintoutTests : IDisposable
         PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
 
         var text = ReportPdf.Text(path, 1);
-        Assert.Contains("FORMED: goes to forming.", text);
+        Assert.Contains("Goes to forming.", text);
+        Assert.DoesNotContain("FORMED", text);
         Assert.Contains("2 bends: 1 up; bend lengths 10.00\" each", text);
         Assert.Matches(@"UP\s+90°\s+/\s+90°\s+incl\.", text);
         Assert.Contains("Bend line (bend angle / included angle)", text);
@@ -436,7 +453,7 @@ public sealed class PartPrintoutTests : IDisposable
         PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
 
         var text = ReportPdf.Text(path, 1);
-        Assert.DoesNotContain("FORMED", text);
+        Assert.DoesNotContain("Goes to forming", text);
         Assert.DoesNotContain("Bend line", text);
     }
 

@@ -154,14 +154,14 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   its ID.
 - **File > Part Printouts...** opens a one-page printout for every part in the
   nest, with **Save As...** and **Print...**: the part drawn to fit the page with its
-  overall dimensions, its size,
-  material, thickness, cut length, pierce count, area, weight and quantity needed.
+  overall dimensions, the material and thickness in a gray band as on the nest report,
+  and a table with its size, cut length, pierce count, area, weight and quantity needed.
   Bend lines are drawn dashed in blue, each labeled with its direction (UP or DOWN),
   angle and inside radius, and etch marks are drawn in green; a key in the drawing's
   corner names them. A label too long for its bend line, or one that would cover part
   of the part such as a hole or an edge, moves beside the bend with a thin leader to a
-  dot on it. A part that goes to forming after cutting gets the nest
-  report's **F FORMED: goes to forming.** note above the table, with its bend count
+  dot on it. A part that goes to forming after cutting gets a
+  **Goes to forming.** note above the gray band, with its bend count
   and bend lengths. Bend lines in a straight line with the same direction, angle and
   radius, such as one line split by a notch, count as one bend. A bend's length leaves
   out any notch or hole it crosses; when that makes it shorter than the bend from end

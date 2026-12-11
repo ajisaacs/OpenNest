@@ -20,7 +20,7 @@ public static class NestPdfWriter
     private const int MaxHeaderLines = 3;
     private const double BodyFontSize = 9;
     // The material and thickness band: larger than every other fact on the page.
-    private const double StockFontSize = 12;
+    internal const double StockFontSize = 12;
     private const double CellPadding = 3;
     private const int CardsPerRow = 4;
     private const double CardGap = 8;
@@ -36,7 +36,7 @@ public static class NestPdfWriter
     // Room kept below a grown diagram's table, so rounding never pushes its last row over.
     private const double FitSlack = 2;
 
-    private static readonly XColor Fill = XColor.FromArgb(222, 222, 222);
+    internal static readonly XColor Fill = XColor.FromArgb(222, 222, 222);
 
     // Each drawing's fill on the plate diagram, its card thumbnail and its parts-table ID cell, so
     // color identifies a part the ID cannot label. Light tints (ColorBrewer Set3, gray moved out
