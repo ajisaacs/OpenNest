@@ -64,7 +64,7 @@ public class McpPlateToolsTests : IDisposable
     private static string Delete(SetupTools tools, int index) => tools.DeletePlate(index);
 
     [Fact]
-    public void DeleteEmptyLoadedMiddlePlateRenumbersAppendedAndPersists()
+    public void DeleteEmptyMiddlePlateRenumbersLaterPlatesAndPersists()
     {
         var session = new NestSession { Nest = new Nest("fixture") };
         var drawing = new Drawing("square", new Program());

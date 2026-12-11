@@ -48,7 +48,8 @@ public sealed class McpSessionNestTests : IDisposable
         var drawing = new Drawing("1001 A01 PT01", Square(10));
         drawing.Quantity.Required = 1;
         nest.Drawings.Add(drawing);
-        var plate = new Plate(48, 96) { PartSpacing = 0.25 };
+        // One physical sheet, as create_plate makes it: a plate of quantity 0 would count no part as nested.
+        var plate = new Plate(48, 96) { PartSpacing = 0.25, Quantity = 1 };
         plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
         nest.Plates.Add(plate);
         return nest;
@@ -170,7 +171,7 @@ public sealed class McpSessionNestTests : IDisposable
             "Plates: 1",
             $"  Plate 0: 48x96, parts=1, utilization={plate.Utilization():P1}, work area={work.Width:F1} x {work.Length:F1}",
             "Drawings: 1",
-            $"  1001 A01 PT01: bbox=10.00 x 10.00, required=1, nested={read.Drawings.Single().Quantity.Nested}",
+            $"  1001 A01 PT01: bbox=10.00 x 10.00, required=1, nested=1",
         ], lines);
     }
 

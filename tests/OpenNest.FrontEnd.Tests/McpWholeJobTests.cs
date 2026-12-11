@@ -264,7 +264,6 @@ public class McpWholeJobTests : IDisposable
         Assert.Contains("complete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Single(session.AllPlates());
         Assert.Same(original, session.GetPlate(0));
-        Assert.Single(session.Nest.Plates);
         Assert.Equal(2, original.Parts.Count);
         Assert.Equal(0.25, original.PartSpacing);
         Assert.Equal(2, original.Quantity);

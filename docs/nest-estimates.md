@@ -340,7 +340,7 @@ It runs on the caller's thread and never changes the nest.
 
 ### MCP `estimate_nest`
 
-Estimates the session's nest (the one nest every session tool works on: a loaded or opened
+Estimates the session's nest (the one nest every session tool works on: a loaded
 nest with whatever was created on top of it) and returns JSON; it never changes the session
 and never writes to the nest server. The nest's machine is found as
 the desktop finds it (`MachineLookup`: the server's shared machines in Database mode, else

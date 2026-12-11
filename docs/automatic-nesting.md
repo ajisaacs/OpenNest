@@ -229,8 +229,10 @@ It is a developer tool, registered only in Debug builds of `OpenNest.Mcp`: a Rel
 build or publish does not list it. The `TestTools` class still compiles in Release so
 the Windows acceptance run keeps testing its child-process handling.
 `nestFile` is required; there is no machine-specific sample default. Drawing,
-plate and output arguments and the stdout / `=== Errors ===` / nonzero-exit
-response format are unchanged. Relative nest/output paths resolve from the MCP
+plate and output arguments are unchanged. The response is the console's stdout, then
+its stderr under `=== Errors ===`; a nonzero exit adds `Error: process exited with code N`
+and a harness failure answers `Error: running test harness: ...`, so both are marked as
+failed calls. Relative nest/output paths resolve from the MCP
 server's working directory, before launching the checkout's console.
 
 The existing .NET host configuration accepts:
