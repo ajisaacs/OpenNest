@@ -60,6 +60,12 @@ A generated file contains, in order:
 
 Sub-program bodies start with a `:<subNum>` label and end with `M99`.
 
+The file is ASCII text with no byte-order mark (EM-574 p. 7-158). The control
+ends a comment at the first `)` (p. 7-159), so names and other text placed in
+comments have `(` and `)` replaced by `[` and `]`, and any non-ASCII or
+control character replaced by `?` (`CoordinateFormatter.CommentText`).
+Coordinates never post as `-0`.
+
 The post reads part programs through absolute-mode copies and never changes the
 nest: an incremental part program stays incremental after posting.
 
