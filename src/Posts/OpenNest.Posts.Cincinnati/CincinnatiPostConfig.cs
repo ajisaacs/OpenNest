@@ -182,13 +182,17 @@ namespace OpenNest.Posts.Cincinnati
         [PostSetting(ProcessSection, 3)]
         public bool UseSpeedGas { get; set; } = false;
 
-        [DisplayName("Use anti-dive")]
-        [Description("Enable anti-dive functionality.")]
+        [DisplayName("Anti-dive off while cutting")]
+        [Description(
+            "Writes M130 (anti-dive off) after each pierce and M131 (anti-dive on) after the beam turns off, so where the head finds no material it keeps lowering instead of holding its height. For thin, warped or vibrating material; cutting over a hole with anti-dive off can dive the head into it. Off leaves the control's default, anti-dive on."
+        )]
         [PostSetting(ProcessSection, 4)]
         public bool UseAntiDive { get; set; } = true;
 
         [DisplayName("Use smart rapids")]
-        [Description("Enable smart rapids optimization.")]
+        [Description(
+            "Writes G121 (non-stop cutting): the control blends each rapid between cuts into the cuts around it without stopping, so the head can leave the straight rapid line. The control allows it only when the cut library has no pierce time and no precut dwell."
+        )]
         [PostSetting(ProcessSection, 5)]
         public bool UseSmartRapids { get; set; } = false;
 
@@ -218,7 +222,7 @@ namespace OpenNest.Posts.Cincinnati
 
         [DisplayName("Safety head raise distance")]
         [Description(
-            "Safety head raise distance in machine units, posted as M47 P<distance> before each rapid Plan Cutting marks as long (\"Safety raise rapids over\" in Cutting Parameters). Clear the box and those rapids get a plain M47."
+            "Posted as M47 P<distance> before each rapid Plan Cutting marks as long (\"Safety raise rapids over\" in Cutting Parameters). P is in thousandths of an inch (G20) or of a millimeter (G21): 2000 = 2 in, or 2 mm in metric. Clear the box and those rapids get a plain M47."
         )]
         [PostSetting(HeadRaiseSection, 3, Minimum = 0, Maximum = 100000)]
         public int? SafetyHeadraiseDistance { get; set; } = 2000;
@@ -248,7 +252,7 @@ namespace OpenNest.Posts.Cincinnati
 
         [DisplayName("Lower pallet function")]
         [Description(
-            "For lasers with the Lower Pallet Special Function option: M43 turns it on before the program's first move and M44 turns it off at the end."
+            "For lasers with the Lower Pallet Special Function option: M43 turns it on before the program's first move and M44 turns it off at the end. M43 stays on through M30, reset and power off; the control expects nothing over 1 in (25 mm) tall on the lower pallet when M44 runs, and this M44 runs with the cut sheet still there."
         )]
         [PostSetting(SheetsSection, 1)]
         public bool UseLowerPalletFunction { get; set; } = false;
