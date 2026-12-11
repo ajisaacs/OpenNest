@@ -27,7 +27,7 @@ namespace OpenNest.Mcp.Tools
             _lookup = new NestServerLookup(server);
         }
 
-        [McpServerTool(Name = "search_sets")]
+        [McpServerTool(Name = "search_sets", Title = "Search Drawing Sets", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("Search the nest server's drawing sets (assemblies/kits of library drawings) by name text and customer.")]
         public Task<string> SearchSets(
             [Description("Text to search for in set names (optional)")] string search = null,
@@ -49,7 +49,7 @@ namespace OpenNest.Mcp.Tools
                 return FormatPage(page, page.Items, "sets", DescribeSet);
             });
 
-        [McpServerTool(Name = "get_set")]
+        [McpServerTool(Name = "get_set", Title = "Get Drawing Set", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("One drawing set by id or exact name, with every member's drawing, quantity per kit, material and thickness.")]
         public Task<string> GetSet(
             [Description("Set id, or its exact name")] string set,
@@ -60,7 +60,7 @@ namespace OpenNest.Mcp.Tools
                 return record == null ? Error(error) : FormatSet(record);
             });
 
-        [McpServerTool(Name = "create_set")]
+        [McpServerTool(Name = "create_set", Title = "Create Drawing Set", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("Create a drawing set on the nest server from library drawings and per-kit quantities. Refuses a name another set already has.")]
         public Task<string> CreateSet(
             [Description("Set name, e.g. '1001 A01 Rack'")] string name,
@@ -91,7 +91,7 @@ namespace OpenNest.Mcp.Tools
                 return "Created set.\n" + FormatSet(stored);
             });
 
-        [McpServerTool(Name = "update_set")]
+        [McpServerTool(Name = "update_set", Title = "Update Drawing Set", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Change a drawing set: rename it, change its customer, notes or members, or archive or restore it. Omitted fields keep their current value; members, when given, replace the whole list. Archiving hides the set by default and keeps releases already made. An archived set's details can be changed only together with archived: false, which restores it first; details and archiving together save two revisions (the edit, then the archive). Nothing is saved when nothing differs. The result lists each field that changed, old -> new.")]
         public Task<string> UpdateSet(
             [Description("Set id, or its exact name")] string set,

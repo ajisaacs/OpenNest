@@ -28,7 +28,7 @@ namespace OpenNest.Mcp.Tools
             _lookup = new NestServerLookup(server);
         }
 
-        [McpServerTool(Name = "plan_release")]
+        [McpServerTool(Name = "plan_release", Title = "Plan Release", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("Read-only preview of a release (Make Nests): sets x kits plus drawings on their own x quantity, split into material groups (material, grade, thickness, units, cut type) with each group's parts and quantities, refusals, warnings and the Draft nests it could merge into. Nothing is created.")]
         public Task<string> PlanRelease(
             [Description("Sets to release: [{\"set\": id or exact name, \"quantity\": kits}] (optional)")] ReleaseSetInput[] sets = null,
@@ -45,7 +45,7 @@ namespace OpenNest.Mcp.Tools
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "make_nests")]
+        [McpServerTool(Name = "make_nests", Title = "Make Nests", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
         public Task<string> MakeNests(
             [Description("Sets to release, by id or exact name; quantity counts kits")] ReleaseSetInput[] sets = null,
@@ -163,7 +163,7 @@ namespace OpenNest.Mcp.Tools
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "get_release")]
+        [McpServerTool(Name = "get_release", Title = "Get Release", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("One release by id: its sets and drawings, notes, and each nest it created or merged into, with undo state.")]
         public Task<string> GetRelease(
             [Description("Release id (make_nests prints it)")] string release,
@@ -176,7 +176,7 @@ namespace OpenNest.Mcp.Tools
                 return record == null ? Error($"Release {id} is not on the nest server.") : FormatRelease(record);
             });
 
-        [McpServerTool(Name = "undo_release")]
+        [McpServerTool(Name = "undo_release", Title = "Undo Release", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Undo a release, all or nothing: nests it created are deleted (recoverable on the server) and drafts it merged into are restored to their earlier revision. Refused when a nest changed since the release unless that nest is listed in skipNests, which leaves it as it is.")]
         public Task<string> UndoRelease(
             [Description("Release id (make_nests prints it)")] string release,

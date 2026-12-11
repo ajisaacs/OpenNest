@@ -31,7 +31,7 @@ namespace OpenNest.Mcp.Tools
         }
 
 #if DEBUG
-        [McpServerTool(Name = "test_engine")]
+        [McpServerTool(Name = "test_engine", Title = "Test Engine", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
 #endif
         [Description(
             "Build and run the nesting engine against a nest file. Returns fill results and a debug log file path for grepping. Use this to test engine changes without restarting the MCP server."

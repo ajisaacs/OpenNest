@@ -17,7 +17,7 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
-        [McpServerTool(Name = "inspect_plate")]
+        [McpServerTool(Name = "inspect_plate", Title = "Inspect Plate", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Read-only: get detailed information about a plate including dimensions, part count, utilization, "
                 + "remnants, and drawing breakdown. Optionally list its placed parts (index, drawing name, location, "

@@ -15,7 +15,7 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
-        [McpServerTool(Name = "create_plate")]
+        [McpServerTool(Name = "create_plate", Title = "Create Plate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description(
             "Create a new plate with the given dimensions and spacing. Returns plate index and work area."
         )]
@@ -58,7 +58,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "delete_plate")]
+        [McpServerTool(Name = "delete_plate", Title = "Delete Empty Plate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description("Delete an empty plate without parts or cutoff definitions. Later plate indices shift down by one.")]
         public string DeletePlate([Description("Index of the empty plate to delete")] int plateIndex)
         {
@@ -74,7 +74,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "clear_plate")]
+        [McpServerTool(Name = "clear_plate", Title = "Clear Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Remove all parts from a plate. Returns how many parts were removed.")]
         public string ClearPlate([Description("Index of the plate to clear")] int plateIndex)
         {

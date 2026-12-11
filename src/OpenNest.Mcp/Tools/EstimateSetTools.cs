@@ -65,7 +65,7 @@ namespace OpenNest.Mcp.Tools
             _server = server;
         }
 
-        [McpServerTool(Name = "estimate_set")]
+        [McpServerTool(Name = "estimate_set", Title = "Estimate Set", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Quote drawings and quantities: a dry run of the desktop's Make Nests that saves nothing and never changes "
                 + "the session or the nest server. Session drawings and, in Database mode, library sets and drawings are grouped by "

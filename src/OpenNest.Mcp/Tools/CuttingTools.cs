@@ -28,7 +28,7 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
-        [McpServerTool(Name = "plan_cutting")]
+        [McpServerTool(Name = "plan_cutting", Title = "Plan Cutting", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Plan cutting for one plate or every occupied plate: whole-part order, contour order, entries and "
                 + "lead-ins regenerated from confirmed cutting settings. Locked parts keep their programs. Nothing "
@@ -111,7 +111,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "apply_cutting_plan")]
+        [McpServerTool(Name = "apply_cutting_plan", Title = "Apply Cutting Plan", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Apply the last plan_cutting proposal to every plate in it, or to none. Refused if any planned plate "
                 + "changed since planning; plan again then. Accepting warnings applies only this proposal and is not "

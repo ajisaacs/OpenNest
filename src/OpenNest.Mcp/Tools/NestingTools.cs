@@ -47,7 +47,7 @@ namespace OpenNest.Mcp.Tools
         internal const string FillRegionConflictMessage =
             "Error: give either area or remnants, not both. Nothing committed.";
 
-        [McpServerTool(Name = "fill_plate")]
+        [McpServerTool(Name = "fill_plate", Title = "Fill Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
             "Fill a plate with a single drawing: the whole plate by default, one rectangle with area, "
                 + "or each empty remnant region with remnants (area and remnants cannot be combined). "
@@ -185,7 +185,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "pack_plate")]
+        [McpServerTool(Name = "pack_plate", Title = "Pack Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
             "Pack multiple drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call."
         )]
@@ -239,7 +239,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "autonest_plate")]
+        [McpServerTool(Name = "autonest_plate", Title = "Auto Nest Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Validated whole-job nesting onto an empty single sheet. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
         public string AutoNestPlate(
             [Description("Index of the empty plate")] int plateIndex,
@@ -311,7 +311,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "autonest_job")]
+        [McpServerTool(Name = "autonest_job", Title = "Auto Nest Job", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Complete requested drawing quantities across physical sheets. Each item's quantity is the total wanted in the whole session, not how many to add: copies already nested on any plate are subtracted and only the rest is placed. The selected empty plate supplies common settings; optional sheets offer finite sizes and quantities. An incomplete or invalid proposal changes nothing.")]
         public string AutoNestJob(
             [Description("Index of an empty plate to use as the stock template")] int plateIndex,

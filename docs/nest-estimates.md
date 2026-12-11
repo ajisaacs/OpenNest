@@ -349,7 +349,9 @@ machine files and, unlike the desktop, never writes the built-in machine into an
 Machines folder. The server keeps one `SharedSettingsSource` (disposed with the host) behind
 `MachineLookup` and `ShopRatesLookup`, so the shared copy is re-read only when it is more than a
 couple of minutes old; each re-read refreshes this PC's cached copy
-(`%APPDATA%\OpenNest\SharedSettings`), as the desktop's does.
+(`%APPDATA%\OpenNest\SharedSettings`), as the desktop's does. That cache is a copy of what was
+read, so `estimate_nest` and `estimate_set` are still annotated read-only
+([MCP annotations](mcp-nest-server-tools.md#annotations)).
 
 The tool's description carries only what an agent needs to choose it, call it and read the
 result; the pricing model above and the rules below are the contract.

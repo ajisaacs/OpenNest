@@ -32,7 +32,7 @@ namespace OpenNest.Mcp.Tools
             _lookup = new NestServerLookup(server);
         }
 
-        [McpServerTool(Name = "update_nest")]
+        [McpServerTool(Name = "update_nest", Title = "Update Saved Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Change a saved nest's fields on the nest server, saving one new revision: status, notes, customer, job number, name, material, grade, thickness and thickness name. Omitted fields keep their value, and nothing is saved when nothing differs. Refused when the nest was saved since it was read or since the given revision, when another nest has the new name, or when no library drawing uses the material or grade yet (unless newMaterial). Giving material, grade, thickness or thicknessName also sets every drawing in the nest to the nest's material and grade, even when the nest's own did not change; a new material, grade or thickness clears the plates' MaterialLedger stock codes.")]
         public Task<string> UpdateNest(
             [Description("Nest id or exact name (e.g. N26-0001)")] string nest,
@@ -208,7 +208,7 @@ namespace OpenNest.Mcp.Tools
                 return sb.ToString();
             });
 
-        [McpServerTool(Name = "renest_nest")]
+        [McpServerTool(Name = "renest_nest", Title = "Re-nest Saved Nest", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description("Re-nest a Draft or Quote nest on the nest server from scratch (every plate removed, every drawing's required quantity nested again), optionally on the best of several sheet sizes, and save it as a new revision only when every part is placed and a layout was kept; the save is refused if someone saved the nest since it was read.")]
         public Task<string> RenestNest(
             [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,
@@ -263,7 +263,7 @@ namespace OpenNest.Mcp.Tools
                 return sb.AppendLine($"Saved revision {saved.Revision} ({saved.PlateCount} plate(s), {saved.PartCount} part(s)).").ToString();
             });
 
-        [McpServerTool(Name = "nest_summary")]
+        [McpServerTool(Name = "nest_summary", Title = "Saved Nest Summary", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("A saved nest on the nest server: status, material, sheets with sizes and utilization, and each drawing's required and nested quantities.")]
         public Task<string> NestSummary(
             [Description("Nest id, or its exact name (e.g. N26-0001)")] string nest,

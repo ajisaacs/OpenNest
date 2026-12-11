@@ -28,7 +28,7 @@ namespace OpenNest.Mcp.Tools
             _server = server;
         }
 
-        [McpServerTool(Name = "load_nest")]
+        [McpServerTool(Name = "load_nest", Title = "Load Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Load a nest into the session from a .nest file or from the nest server, to inspect, nest, plan, post "
                 + "or export it. Replaces the whole session: the nest and any plates and drawings created in it. The "
@@ -147,7 +147,7 @@ namespace OpenNest.Mcp.Tools
             return nest.ThicknessName.Length > 0 ? $"{text} ({nest.ThicknessName})" : text;
         }
 
-        [McpServerTool(Name = "save_nest")]
+        [McpServerTool(Name = "save_nest", Title = "Save Nest to File", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description("Save the current session (all drawings and plates) to a .nest file.")]
         public string SaveNest(
             [Description("Absolute path for the output .nest file")] string path,
@@ -188,7 +188,7 @@ namespace OpenNest.Mcp.Tools
         private string DefaultName(string path) =>
             string.IsNullOrWhiteSpace(_session.Nest.Name) ? Path.GetFileNameWithoutExtension(path) : _session.Nest.Name;
 
-        [McpServerTool(Name = "import_dxf")]
+        [McpServerTool(Name = "import_dxf", Title = "Import Drawing File", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("Import a DXF, DWG or SVG file as a new drawing. Returns drawing name and bounding box.")]
         public string ImportDxf(
             [Description("Absolute path to the drawing file")] string path,
@@ -224,7 +224,7 @@ namespace OpenNest.Mcp.Tools
             }
         }
 
-        [McpServerTool(Name = "create_drawing")]
+        [McpServerTool(Name = "create_drawing", Title = "Create Drawing", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Create a drawing from a built-in shape or G-code string. Shape can be: rectangle, circle, l_shape, t_shape, gcode."
         )]

@@ -30,7 +30,7 @@ namespace OpenNest.Mcp.Tools
         /// <summary>Where post DLLs are looked for when a call names no directory.</summary>
         internal static string DefaultPostsDirectory => Path.Combine(AppContext.BaseDirectory, "Posts");
 
-        [McpServerTool(Name = "set_plate_outline")]
+        [McpServerTool(Name = "set_plate_outline", Title = "Set Plate Outline", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Make an empty plate an irregular sheet (a remnant, a drop or a damaged sheet) from a DXF, DWG or SVG "
                 + "file: its largest closed contour is the sheet and closed contours inside it are areas to keep "
@@ -94,7 +94,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "export_plate")]
+        [McpServerTool(Name = "export_plate", Title = "Export Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Write one plate to a file in the format its extension names: .dxf (the plate and its parts' "
                 + "geometry), .svg (in the nest's units) or .txt (one line per part: drawing path | X,Y | rotation). "
@@ -137,7 +137,7 @@ namespace OpenNest.Mcp.Tools
             return $"Exported plate {plateIndex} ({plate.Parts.Count} parts) to {path}";
         }
 
-        [McpServerTool(Name = "export_drawing")]
+        [McpServerTool(Name = "export_drawing", Title = "Export Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Write one drawing's cut program to a .dxf or .svg file (SVG in the nest's units). The drawing is only read."
         )]
@@ -172,7 +172,7 @@ namespace OpenNest.Mcp.Tools
             return $"Exported drawing '{found.Name}' to {path}";
         }
 
-        [McpServerTool(Name = "list_posts")]
+        [McpServerTool(Name = "list_posts", Title = "List Post Processors", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("List the post processors post_nest can use, from the Posts folder beside this server or postsDir.")]
         public string ListPosts(
             [Description("Folder holding post processor DLLs (default: Posts beside this server)")] string postsDir = null
@@ -195,7 +195,7 @@ namespace OpenNest.Mcp.Tools
             return sb.ToString();
         }
 
-        [McpServerTool(Name = "post_nest")]
+        [McpServerTool(Name = "post_nest", Title = "Post Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Write CNC output (G-code) for every plate in the session through a post processor. Pre-post "
                 + "verification runs first, as on the desktop: with any warning nothing is written unless "

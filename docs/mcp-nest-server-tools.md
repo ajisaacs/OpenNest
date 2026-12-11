@@ -68,24 +68,29 @@ line of a success with it.
 
 ## Tools
 
+The Writes column agrees with the [annotations](#annotations) each tool publishes: `no` is a
+read-only tool, `server, adds` writes the nest server but only adds to it, `server, replaces`
+can replace or delete something there, and `session, replaces` changes only this MCP server's
+in-memory nest.
+
 | Tool | Writes | What it does |
 |---|---|---|
 | `search_drawings` | no | Library query: text, customer, material, grade, thickness, `includeArchived`, paging. |
 | `get_drawing` | no | One drawing's record, notes and the sets that list it. |
-| `add_drawing` | yes | Imports a DXF, DWG or SVG and saves it through `LibraryFileImport` (OpenNest.Desktop), the code behind the desktop's File > Import to Drawing Library, which reads with `CadImporter.ImportDrawing` and saves through `DrawingLibrarySaveSession`; no nest or plate. Material and thickness are required (or taken from the drawing it revises), so `plan_release` accepts it at once; material and grade are spelled as in `update_drawing`. The name defaults to the file name without its extension, units to inches and the cut type to Laser. An active drawing with the same name (`SharedListNames.Key`) refuses the save unless `revise` names the drawing to give this file as its next revision (new geometry and details; omitted details, the name, units and cut type included, keep that drawing's, except that a material given without a grade has none; other units are refused) or `allowDuplicate` adds a separate one; the two together are refused. `svgUnitsPerInch` is needed only for an SVG that does not state its real-world size ([SVG import](svg-import-export.md)). Returns the id, name, revision and X-by-Y bounding box. |
-| `update_drawing` | yes | Next revision of a library drawing's material, grade, thickness, name, customer or notes, through the desktop's `DrawingLibraryEditSession` (the code behind Edit Library Drawing; metadata only: same package, nests keep the revision they copied). Omitted fields keep their value; an empty grade clears it. Material and grade are matched to the library's spelling ignoring case and spacing (`SharedListNames.Key`) and saved in that spelling, so `plan_release` groups them with the drawings already there; one no active drawing uses is refused unless `newMaterial`. A change duplicating another active drawing (D4: same customer, name, material, grade, thickness, units and cut type) is refused unless `allowDuplicate`. |
-| `update_nest` | yes | Any of a saved nest's plain fields in one call: status, notes, customer, job number, name, material, grade, thickness and thickness name, as the Edit Nest dialog applies them (`NestInfoValues.ApplyTo`). It saves one new revision of the archive and the record together (`UpdateFileAsync` with If-Match on the revision just read), so `nest.json` and the server record agree on every field; a metadata-only PUT would leave the archive stale. Notes (job, PO, parts list) are the record's `comments` and the archive's `notes`; new notes replace the current ones. An empty string clears the grade, thickness name, notes, customer or job number, and a job number may be several separated by commas. Status text is read as the server's queries read it, case ignored, after dropping spaces, dashes and underscores (`to be cut`); the statuses are Draft, Quote, ToBeCut (sent out or released to the floor), HasBeenCut (the parts came back) and Superseded (its parts were moved into another nest, or another nest replaced it; never cut as saved). `mergedInto` (a live nest's id or exact name, not this nest) marks a nest whose parts were moved into that one: it sets Superseded (refused with any other status given) and adds the line `Superseded: merged into <name>` to the notes, after any new notes, unless they already hold it. An optional `revision` refuses the change when the nest has been saved since; a new name is refused when another live nest has it (case ignored). Nothing is saved when no field differs (a requested field the archive still disagrees on counts as a difference, and the archive is brought into line); the result lists each changed field, old -> new. Only the material fields reach further: material and grade are checked as in `update_drawing`; a new material, grade or thickness clears ledger stock codes; a new thickness clears the thickness name unless one is given; and every drawing the nest holds then gets the nest's material and grade (`NestMaterialSelection.ApplyToDrawings`, keeping its density), since reports and quote packages group by them, which also repairs a nest whose own material is already right. Status, notes, customer, job number and name leave the plates and drawings alone. Edit Nest on the desktop changes only the nest. Library links keep the revision they name, and the result lists those whose details differ. |
+| `add_drawing` | server, replaces | Imports a DXF, DWG or SVG and saves it through `LibraryFileImport` (OpenNest.Desktop), the code behind the desktop's File > Import to Drawing Library, which reads with `CadImporter.ImportDrawing` and saves through `DrawingLibrarySaveSession`; no nest or plate. Material and thickness are required (or taken from the drawing it revises), so `plan_release` accepts it at once; material and grade are spelled as in `update_drawing`. The name defaults to the file name without its extension, units to inches and the cut type to Laser. An active drawing with the same name (`SharedListNames.Key`) refuses the save unless `revise` names the drawing to give this file as its next revision (new geometry and details; omitted details, the name, units and cut type included, keep that drawing's, except that a material given without a grade has none; other units are refused) or `allowDuplicate` adds a separate one; the two together are refused. `svgUnitsPerInch` is needed only for an SVG that does not state its real-world size ([SVG import](svg-import-export.md)). Returns the id, name, revision and X-by-Y bounding box. |
+| `update_drawing` | server, replaces | Next revision of a library drawing's material, grade, thickness, name, customer or notes, through the desktop's `DrawingLibraryEditSession` (the code behind Edit Library Drawing; metadata only: same package, nests keep the revision they copied). Omitted fields keep their value; an empty grade clears it. Material and grade are matched to the library's spelling ignoring case and spacing (`SharedListNames.Key`) and saved in that spelling, so `plan_release` groups them with the drawings already there; one no active drawing uses is refused unless `newMaterial`. A change duplicating another active drawing (D4: same customer, name, material, grade, thickness, units and cut type) is refused unless `allowDuplicate`. |
+| `update_nest` | server, replaces | Any of a saved nest's plain fields in one call: status, notes, customer, job number, name, material, grade, thickness and thickness name, as the Edit Nest dialog applies them (`NestInfoValues.ApplyTo`). It saves one new revision of the archive and the record together (`UpdateFileAsync` with If-Match on the revision just read), so `nest.json` and the server record agree on every field; a metadata-only PUT would leave the archive stale. Notes (job, PO, parts list) are the record's `comments` and the archive's `notes`; new notes replace the current ones. An empty string clears the grade, thickness name, notes, customer or job number, and a job number may be several separated by commas. Status text is read as the server's queries read it, case ignored, after dropping spaces, dashes and underscores (`to be cut`); the statuses are Draft, Quote, ToBeCut (sent out or released to the floor), HasBeenCut (the parts came back) and Superseded (its parts were moved into another nest, or another nest replaced it; never cut as saved). `mergedInto` (a live nest's id or exact name, not this nest) marks a nest whose parts were moved into that one: it sets Superseded (refused with any other status given) and adds the line `Superseded: merged into <name>` to the notes, after any new notes, unless they already hold it. An optional `revision` refuses the change when the nest has been saved since; a new name is refused when another live nest has it (case ignored). Nothing is saved when no field differs (a requested field the archive still disagrees on counts as a difference, and the archive is brought into line); the result lists each changed field, old -> new. Only the material fields reach further: material and grade are checked as in `update_drawing`; a new material, grade or thickness clears ledger stock codes; a new thickness clears the thickness name unless one is given; and every drawing the nest holds then gets the nest's material and grade (`NestMaterialSelection.ApplyToDrawings`, keeping its density), since reports and quote packages group by them, which also repairs a nest whose own material is already right. Status, notes, customer, job number and name leave the plates and drawings alone. Edit Nest on the desktop changes only the nest. Library links keep the revision they name, and the result lists those whose details differ. |
 | `search_sets` | no | Set query: text, customer, `includeArchived`, paging. |
 | `get_set` | no | One set with each member's drawing and quantity per kit. |
-| `create_set` | yes | New set from `members: [{drawing, quantity}]`; refuses a name another set has, an unknown drawing or one listed twice. |
-| `update_set` | yes | Next revision: omitted fields keep their value, `members` replaces the list, and `archived` archives (`true`) or restores (`false`) the set through the server's archive and restore, so releases already made are kept. The `If-Match` revision is the one just read. The server edits only a live set, so an archived set's details change only with `archived: false` (restored first); details plus `archived: true` save the edit, then the archive. Nothing is saved when nothing differs; the result lists each changed field, old -> new. |
+| `create_set` | server, adds | New set from `members: [{drawing, quantity}]`; refuses a name another set has, an unknown drawing or one listed twice. |
+| `update_set` | server, replaces | Next revision: omitted fields keep their value, `members` replaces the list, and `archived` archives (`true`) or restores (`false`) the set through the server's archive and restore, so releases already made are kept. The `If-Match` revision is the one just read. The server edits only a live set, so an archived set's details change only with `archived: false` (restored first); details plus `archived: true` save the edit, then the archive. Nothing is saved when nothing differs; the result lists each changed field, old -> new. |
 | `plan_release` | no | `sets: [{set, quantity}]` (kits) and `drawings: [{drawing, quantity}]` (on their own) into material groups (`SetReleasePlan.Build`): each group's key, parts, warnings, refusal, and the Draft nests it could merge into (`SetReleasePlan.FindDraftsAsync`). |
-| `make_nests` | yes | The release; see below. |
-| `renest_nest` | yes | Re-nest a saved Draft or Quote nest; see below. |
+| `make_nests` | server, replaces | The release; see below. |
+| `renest_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `nest_summary` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
-| `load_nest` | no | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
+| `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
-| `undo_release` | yes | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
+| `undo_release` | server, replaces | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
 
 ### make_nests
 
@@ -133,14 +138,60 @@ revision only when a layout was kept and every part is placed, with
 `UpdateFileAsync(id, archive, record, expectedRevision)`, so a nest saved since it was read
 is not overwritten. `save: false` only reports.
 
+## Annotations
+
+Every tool, the session tools included, sets a title and all four MCP hints on its
+`[McpServerTool]` attribute, and `tools/list` publishes them as the tool's `annotations`, so a
+client can tell a read from a write without reading the description. They say what the code
+does:
+
+- **Read-only** (`readOnlyHint: true`), changing nothing in the session, in a file a user keeps
+  or on the nest server: `inspect_plate`, `list_posts`, `estimate_nest`, `estimate_set`,
+  `search_drawings`, `get_drawing`, `search_sets`, `get_set`, `plan_release`, `get_release` and
+  `nest_summary`. The two estimates count although reading the shared settings in Database mode
+  may refresh this PC's cached copy of them (`%APPDATA%\OpenNest\SharedSettings`): that file is
+  a copy of what was read, not something a call changes, as an HTTP GET stays safe when a cache
+  stores its answer. `list_posts` loads the post processor DLLs of the folder it lists, so it is
+  read-only as far as those posts are: the shipped ones only read their settings when loaded.
+- **Adds only** (`destructiveHint: false`): `create_drawing`, `import_dxf`, `fill_plate`,
+  `pack_plate`, `plan_cutting` (it changes no plate; a new proposal replaces only the pending
+  one) and `create_set`.
+- **Destructive** (`destructiveHint: true`), every other tool, because it can remove or replace
+  something:
+  - in the session: `load_nest` (the whole session), `clear_plate`, `delete_plate`,
+    `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
+    `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
+    empty plate's quantity becomes 1, dropping the stock codes of its other sheets) and
+    `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
+    options);
+  - a file: `save_nest` replaces an existing file without asking; `export_plate`,
+    `export_drawing` and `post_nest` only with `overwrite`; `test_engine` its result file;
+  - on the nest server: `add_drawing` (with `revise`), `update_drawing`, `update_set`,
+    `update_nest`, `renest_nest`, `make_nests` (when it merges into a Draft) and `undo_release`.
+- **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
+  every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
+  `fill_plate`, `pack_plate`, `add_drawing` (`allowDuplicate` adds another), `make_nests`,
+  `renest_nest` and `test_engine`. A repeat is refused (a drawing or set of that name exists,
+  the plate is occupied, the proposal was used, the release is already undone), finds nothing
+  to change, or writes the same thing again (a saved or posted file differs only in its time
+  stamp).
+- **`openWorldHint` is false for every tool.** The session and local files are a closed domain,
+  and so are the nest server and MaterialLedger: each is the one address this PC's settings
+  name, holding the shop's own records. No tool follows a caller's URL or reaches the web.
+
+`tests/OpenNest.FrontEnd.Tests/McpToolAnnotationTests.cs` fails when a tool leaves a hint or its
+title unset, and pins the read-only and adds-only lists, so a new tool is classified from its
+code before it is registered.
+
 ## Session estimate (`estimate_nest`)
 
 `estimate_nest` (`src/OpenNest.Mcp/Tools/EstimateTools.cs`) is a local session tool, not a
 nest server tool: it estimates the nest in the MCP session (machine time and sheet use per
-plate and per drawing, and money from the shop rates) through `NestEstimator` and returns JSON. It writes nothing:
-plates without a current cutting plan are planned on an in-memory copy, and it reads the
-nest's machine as the desktop does (`MachineLookup`), except that it never writes the
-built-in machine into an empty Machines folder. Parameters and the JSON shape are in
+plate and per drawing, and money from the shop rates) through `NestEstimator` and returns JSON. It is read-only: it changes
+neither the session nor the nest server. Plates without a current cutting plan are planned on an
+in-memory copy, and it reads the nest's machine as the desktop does (`MachineLookup`), except
+that it never writes the built-in machine into an empty Machines folder; the one file it may
+touch is this PC's cached copy of the shared settings (see [Annotations](#annotations)). Parameters and the JSON shape are in
 [nest estimates](nest-estimates.md#mcp-estimate_nest); tests are in
 `tests/OpenNest.FrontEnd.Tests/McpEstimateToolsTests.cs`.
 

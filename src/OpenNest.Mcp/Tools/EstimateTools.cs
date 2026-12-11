@@ -43,7 +43,7 @@ namespace OpenNest.Mcp.Tools
             _rates = rates;
         }
 
-        [McpServerTool(Name = "estimate_nest")]
+        [McpServerTool(Name = "estimate_nest", Title = "Estimate Nest", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Estimate the session's nest for a quote: machine time, sheet use and money per plate and per drawing, "
                 + "as totals over every copy of each plate and per piece. Never changes the session or the nest server: "
