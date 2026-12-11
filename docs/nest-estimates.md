@@ -351,9 +351,10 @@ Machines folder. The server keeps one `SharedSettingsSource` (disposed with the 
 couple of minutes old; each re-read refreshes this PC's cached copy
 (`%APPDATA%\OpenNest\SharedSettings`), as the desktop's does.
 
-Parameters: `plateIndex` (-1 for all), `planUnplanned` (default true), base `feedrate`,
-`holeFeedrate`, `etchFeedrate`, `rapidFeedrate`, `pierceSeconds` (else `CutParameters.Default`;
-process rates win) and `cuttingParametersPath` for planning. It takes no rates: money comes from
+Parameters: `plateIndex` (-1 for all), `planUnplanned` (default true), `feeds` (one optional
+object of base feeds, each optional: `{feedrate?, holeFeedrate?, etchFeedrate?, rapidFeedrate?,
+pierceSeconds?}` in the nest's units, in/min or mm/s; else `CutParameters.Default`; process rates
+win) and `cuttingParametersPath` for planning. It takes no rates: money comes from
 the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is
 rounded to four decimals and null where unknown:
 
@@ -489,7 +490,7 @@ own material, else the session nest's (material, thickness and units). Library s
 go to `SetReleasePlan` as Make Nests passes them (same limits and messages), and only the
 packages of groups that will be nested are read, each copied as `LibraryDrawingInsert` copies it;
 the server is only read. Also `sheetSizes` (WIDTHxLENGTH for every group),
-`timeLimitSeconds`, `engine`, the feeds of `estimate_nest` and `cuttingParametersPath` (both refused
+`timeLimitSeconds`, `engine`, the `feeds` object of `estimate_nest` (in the drawings' units) and `cuttingParametersPath` (both refused
 when the groups to nest mix inches and millimeters; refused groups do not count). Nest defaults and machines come from the host's `MachineSettingsSource`
 without writing; money from the stored shop rates. `machine` (an id, or an exact name with case
 ignored; an ambiguous name is refused with the ids) nests, times and prices every group on that

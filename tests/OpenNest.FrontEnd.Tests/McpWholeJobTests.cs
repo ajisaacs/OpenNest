@@ -34,9 +34,9 @@ public class McpWholeJobTests : IDisposable
         return session;
     }
 
-    private static string Call(NestingTools tools, int plateIndex, string names, string quantities,
+    private static string Call(NestingTools tools, int plateIndex, SessionDrawingInput[] items,
         string engine, bool noNew = false, CancellationToken token = default) =>
-        tools.AutoNestJob(plateIndex, names, quantities, engine, noNew, token);
+        tools.AutoNestJob(plateIndex, items, engine, noNew, cancellationToken: token);
 
     [Fact]
     public void AcceptedPricesAndRequirementsSurviveSaveWithoutLosingMetadata()
@@ -46,7 +46,7 @@ public class McpWholeJobTests : IDisposable
         session.Nest.Notes = "Keep these notes";
         session.Nest.Units = Units.Inches;
         session.Nest.SalvageRate = 0.25;
-        var output = new NestingTools(session).AutoNestJob(0, "A,B", "1,1", "Rectangles", sheets:
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 1), ("B", 1)), "Rectangles", sheets:
             [new SheetStockInput { Width = 10, Length = 10, Quantity = 2, Cost = 50 },
              new SheetStockInput { Width = 12, Length = 12, Quantity = 2, Cost = 7 }]);
         Assert.Contains("Whole job complete", output);
@@ -76,7 +76,7 @@ public class McpWholeJobTests : IDisposable
     {
         var session = Session();
         var quantities = session.AllDrawings().Select(d => d.Quantity.Required).ToArray();
-        var output = new NestingTools(session).AutoNestJob(0, "A,B", "1,1", "Rectangles", sheets:
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 1), ("B", 1)), "Rectangles", sheets:
             [new SheetStockInput { Width = 10, Length = 10, Quantity = 1, Cost = 5 },
              new SheetStockInput { Width = 12, Length = 12, Quantity = 1, Cost = cost }]);
         Assert.Contains("Error:", output);
@@ -115,11 +115,11 @@ public class McpWholeJobTests : IDisposable
         var rows = new[] { new SheetStockInput { Width = 60, Length = 120, Quantity = 1 },
             new SheetStockInput { Width = 48, Length = 96, Quantity = 2 } };
         var tool = new NestingTools(session);
-        Assert.Contains("incomplete", tool.AutoNestJob(0, "A,B", "1,1", engine, sheets: rows));
+        Assert.Contains("incomplete", tool.AutoNestJob(0, McpItems.Of(("A", 1), ("B", 1)), engine, sheets: rows));
         Assert.True(called);
         called = false;
         rows[1].Width = double.NaN;
-        Assert.Contains("sheets[1]", tool.AutoNestJob(0, "A,B", "1,1", engine, sheets: rows));
+        Assert.Contains("sheets[1]", tool.AutoNestJob(0, McpItems.Of(("A", 1), ("B", 1)), engine, sheets: rows));
         Assert.False(called);
         Assert.Single(session.AllPlates());
         Assert.Empty(template.Parts);
@@ -154,7 +154,7 @@ public class McpWholeJobTests : IDisposable
                 [new NestJobPlateResult(0, job.Plates[1], [new NestJobPlacement(job.Parts[1].Id, 0, 0.5, 0.5, 0)]),
                  new NestJobPlateResult(1, job.Plates[0], [new NestJobPlacement(job.Parts[0].Id, 1, 0.5, 0.5, 0)])], [], []);
         }));
-        var text = new NestingTools(session).AutoNestJob(0, "large,B", "1,1", engine, sheets: rows);
+        var text = new NestingTools(session).AutoNestJob(0, McpItems.Of(("large", 1), ("B", 1)), engine, sheets: rows);
         Assert.Contains("Whole job complete", text);
         Assert.Contains("stock-0 (6x6): used=1, remaining=0, reused=1, created=0", text);
         Assert.Contains("stock-1 (3x3): used=1, remaining=1, reused=0, created=1", text);
@@ -185,7 +185,7 @@ public class McpWholeJobTests : IDisposable
             new NestJobResult(NestJobStatus.Complete, NestJobStopReason.Completed,
                 [new NestJobPlateResult(0, job.Plates[0], [new NestJobPlacement(job.Parts[0].Id, 0, 0.5, 0.5, 0)]),
                  new NestJobPlateResult(1, job.Plates[0], [new NestJobPlacement(job.Parts[1].Id, 1, 0.5, 0.5, 0)])], [], [])));
-        var text = new NestingTools(session).AutoNestJob(0, "A,B", "1,1", engine,
+        var text = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 1), ("B", 1)), engine,
             sheets: [new SheetStockInput { Width = 3, Length = 3, Quantity = 1 },
                 new SheetStockInput { Width = 6, Length = 6, Quantity = 2 }]);
         Assert.Contains("stock-0", text);
@@ -205,20 +205,20 @@ public class McpWholeJobTests : IDisposable
             throw new Xunit.Sdk.XunitException("invalid input reached solver")));
         var tools = new NestingTools(session);
         var valid = new SheetStockInput { Width = 10, Length = 10, Quantity = 1 };
-        Assert.Contains("at least one", tools.AutoNestJob(0, "A", "1", engine, sheets: []));
-        Assert.Contains("sheets[0]", tools.AutoNestJob(0, "A", "1", engine,
+        Assert.Contains("at least one", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine, sheets: []));
+        Assert.Contains("sheets[0]", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
             sheets: [new SheetStockInput { Width = 10, Length = 10, Quantity = 0 }]));
-        Assert.Contains("sheets[0]", tools.AutoNestJob(0, "A", "1", engine,
+        Assert.Contains("sheets[0]", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
             sheets: [new SheetStockInput { Width = double.PositiveInfinity, Length = 10, Quantity = 1 }]));
-        Assert.Contains("sheets[0]", tools.AutoNestJob(0, "A", "1", engine,
+        Assert.Contains("sheets[0]", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
             sheets: [new SheetStockInput { Width = 0, Length = 10, Quantity = 1 }]));
-        Assert.Contains("sheets[1] duplicates sheets[0]", tools.AutoNestJob(0, "A", "1", engine,
+        Assert.Contains("sheets[1] duplicates sheets[0]", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
             sheets: [valid, new SheetStockInput { Width = 10, Length = 10, Quantity = 2 }]));
-        Assert.Contains("sheet inventory exceeds", tools.AutoNestJob(0, "A", "1", engine,
+        Assert.Contains("sheet inventory exceeds", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
             sheets: [new SheetStockInput { Width = 10, Length = 10, Quantity = int.MaxValue },
                 new SheetStockInput { Width = 11, Length = 11, Quantity = 1 }]));
-        Assert.Contains("cannot be combined", tools.AutoNestJob(0, "A", "1", engine,
-            no_new_plates: true, sheets: [valid]));
+        Assert.Contains("cannot be combined", tools.AutoNestJob(0, McpItems.Of(("A", 1)), engine,
+            noNewPlates: true, sheets: [valid]));
         Assert.Single(session.AllPlates());
         Assert.Empty(plate.Parts);
         Assert.Equal(1, plate.Quantity);
@@ -230,7 +230,7 @@ public class McpWholeJobTests : IDisposable
         var session = Session();
         var original = session.GetPlate(0);
         session.Nest.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 5 });
-        var text = new NestingTools(session).AutoNestJob(0, "A", "1", "Rectangles",
+        var text = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 1)), "Rectangles",
             sheets: [new SheetStockInput { Width = 10, Length = 10, Quantity = 1 }]);
         Assert.Contains("Whole job complete", text);
         Assert.Contains("stock-0 (10x10): used=1, remaining=0", text);
@@ -246,7 +246,7 @@ public class McpWholeJobTests : IDisposable
         var earlier = session.GetPlate(0);
         var selected = new Plate(10, 10) { PartSpacing = 0.25, Quantity = 3 };
         session.Nest.Plates.Add(selected);
-        var text = new NestingTools(session).AutoNestJob(1, "A", "1", "Rectangles");
+        var text = new NestingTools(session).AutoNestJob(1, McpItems.Of(("A", 1)), "Rectangles");
         Assert.Contains("Whole job complete", text);
         Assert.Empty(earlier.Parts);
         Assert.Single(selected.Parts);
@@ -260,7 +260,7 @@ public class McpWholeJobTests : IDisposable
         var original = session.GetPlate(0);
         var engine = "JobTwoSheets-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "two safe sheets", () => new TwoSheetStub());
-        var text = Call(new NestingTools(session), 0, "A,B", "2,2", engine);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2), ("B", 2)), engine);
         Assert.Contains("complete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Single(session.AllPlates());
         Assert.Same(original, session.GetPlate(0));
@@ -286,7 +286,7 @@ public class McpWholeJobTests : IDisposable
         var original = session.GetPlate(0);
         var engine = "JobLimited-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "one sheet when capped", () => new TwoSheetStub());
-        var text = Call(new NestingTools(session), 0, "A,B", "2,2", engine, noNew: true);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2), ("B", 2)), engine, noNew: true);
         Assert.Contains("incomplete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Nothing committed", text);
         Assert.Single(session.AllPlates());
@@ -306,7 +306,7 @@ public class McpWholeJobTests : IDisposable
         var second = new Plate(3, 3) { PartSpacing = 0.25, Quantity = 1 };
         session.Nest.Plates.Add(first);
         session.Nest.Plates.Add(second);
-        var text = Call(new NestingTools(session), 1, "A,B", "3,1", "Rectangles", noNew: true);
+        var text = Call(new NestingTools(session), 1, McpItems.Of(("A", 3), ("B", 1)), "Rectangles", noNew: true);
         Assert.Contains("Whole job complete", text);
         Assert.Contains("0 new layout(s)", text);
         Assert.Same(first, session.GetPlate(1));
@@ -327,7 +327,7 @@ public class McpWholeJobTests : IDisposable
     {
         var session = Session();
         session.GetPlate(0).Size = new Size(3, 3);
-        var text = Call(new NestingTools(session), 0, "A,B", "2,2", "Rectangles");
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2), ("B", 2)), "Rectangles");
         Assert.Contains("Whole job complete", text);
         Assert.Equal(4, session.AllPlates().Sum(p => p.Quantity));
         Assert.Equal(2, session.AllPlates().Count);
@@ -343,7 +343,7 @@ public class McpWholeJobTests : IDisposable
         var original = session.GetPlate(0);
         var engine = "JobOverlap-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "invalid layout", () => new TwoSheetStub(overlap: true));
-        var text = Call(new NestingTools(session), 0, "A,B", "2,2", engine);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2), ("B", 2)), engine);
         Assert.Contains("invalid", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Nothing committed", text);
         Assert.Single(session.AllPlates());
@@ -371,11 +371,11 @@ public class McpWholeJobTests : IDisposable
         session.Nest.Plates.Add(new Plate(10, 10) { PartSpacing = 0.25, Quantity = 1 });
         var engine = "JobForbiddenRotation-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "rotated proposal", () => new RotatedStub());
-        var plateTool = new NestingTools(session).AutoNestPlate(1, "A", "1", engine);
+        var plateTool = new NestingTools(session).AutoNestPlate(1, McpItems.Of(("A", 1)), engine);
         Assert.Contains("Violation", plateTool);
         Assert.Contains("rotation", plateTool, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(session.GetPlate(1).Parts);
-        var text = Call(new NestingTools(session), 1, "A", "1", engine);
+        var text = Call(new NestingTools(session), 1, McpItems.Of(("A", 1)), engine);
         Assert.True(text.Contains("rotation", StringComparison.OrdinalIgnoreCase), text);
         Assert.Contains("Nothing committed", text);
         Assert.Equal(2, session.AllPlates().Count);
@@ -399,7 +399,7 @@ public class McpWholeJobTests : IDisposable
         };
         session.Nest.Plates.Add(second);
         Assert.NotSame(first.CuttingParameters, second.CuttingParameters);
-        var text = Call(new NestingTools(session), 0, "A", "2", "Rectangles", noNew: true);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2)), "Rectangles", noNew: true);
         Assert.Contains("Whole job complete", text);
         Assert.Equal(2, session.AllPlates().Count);
         Assert.Single(first.Parts);
@@ -422,7 +422,7 @@ public class McpWholeJobTests : IDisposable
             CuttingParameters = new CuttingParameters { MachineName = "Other" }
         };
         session.Nest.Plates.Add(second);
-        var text = Call(new NestingTools(session), 0, "A", "2", "Rectangles", noNew: true);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2)), "Rectangles", noNew: true);
         Assert.Contains("incomplete", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Nothing committed", text);
         Assert.Empty(first.Parts);
@@ -436,7 +436,7 @@ public class McpWholeJobTests : IDisposable
         var session = Session();
         var engine = "JobUnsupported-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "unsupported solver", () => new UnsupportedStub());
-        var text = Call(new NestingTools(session), 0, "A", "1", engine);
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 1)), engine);
         Assert.Contains("unsupported fixture", text);
         Assert.DoesNotContain("Use autonest_plate", text);
         Assert.Contains("Nothing committed", text);
@@ -452,7 +452,7 @@ public class McpWholeJobTests : IDisposable
         var engine = "JobCancel-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "cancels after solving", () => new CancelStub(cts));
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            Call(new NestingTools(session), 0, "A,B", "2,2", engine, token: cts.Token));
+            Call(new NestingTools(session), 0, McpItems.Of(("A", 2), ("B", 2)), engine, token: cts.Token));
         Assert.Single(session.AllPlates());
         Assert.Empty(session.GetPlate(0).Parts);
         Assert.All(session.Nest.Drawings, d => Assert.Equal(0, d.Quantity.Nested));
@@ -503,7 +503,7 @@ public class McpWholeJobTests : IDisposable
             session.Nest.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
             session.Nest.Plates.Add(new Plate(4.5, 4.5) { PartSpacing = 0.25 });
         }
-        var output = new NestingTools(session).AutoNestJob(0, "A", "9", "Rectangles", no_new_plates: noNew,
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 9)), "Rectangles", noNewPlates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 4.5, Length = 4.5, Quantity = 4, Cost = 7 }]);
         Assert.Contains("3 sheet(s) placed in 2 layout(s)", output);
         Assert.Equal(new[] { 2, 1 }, session.AllPlates().Where(p => p.Parts.Count > 0).Select(p => p.Quantity));
@@ -537,7 +537,7 @@ public class McpWholeJobTests : IDisposable
         var session = Session();
         session.GetPlate(0).Size = new Size(3, 3);
         if (noNew) session.Nest.Plates.Add(new Plate(3, 3) { PartSpacing = 0.25 });
-        var output = new NestingTools(session).AutoNestJob(0, "A", "3", "Rectangles", no_new_plates: noNew,
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 3)), "Rectangles", noNewPlates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 3, Length = 3, Quantity = 2 }]);
         Assert.Contains("incomplete", output, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Nothing committed", output);
@@ -561,7 +561,7 @@ public class McpWholeJobTests : IDisposable
             builder.AddSheet(job.Plates[0], [(job.Parts[0].Id, 0.5, 0.5, 0d)]);
             return builder.Build(NestJobStopReason.Completed);
         }));
-        var text = new NestingTools(session).AutoNestJob(0, "A,B", "2,2", engine,
+        var text = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 2), ("B", 2)), engine,
             sheets: [new SheetStockInput { Width = 3, Length = 3, Quantity = 3, Cost = 5 },
                      new SheetStockInput { Width = 6, Length = 6, Quantity = 2, Cost = 7 }]);
         Assert.Contains("4 sheet(s) placed in 2 layout(s)", text);
@@ -588,14 +588,14 @@ public class McpWholeJobTests : IDisposable
         session.Nest.Plates.Add(consumed);
         session.Nest.Plates.Add(spare);
         var tools = new NestingTools(session);
-        var first = tools.AutoNestJob(0, "A", "2", "Rectangles", no_new_plates: noNew,
+        var first = tools.AutoNestJob(0, McpItems.Of(("A", 2)), "Rectangles", noNewPlates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 3, Length = 3, Quantity = 2 }]);
         Assert.Contains("2 sheet(s) placed in 1 layout(s)", first);
         Assert.Equal(2, session.GetPlate(0).Quantity);
         Assert.Empty(consumed.Parts);
         Assert.Empty(spare.Parts);
         // Two physical sheets were consumed, so only one of the two empty entries is free.
-        var output = Call(new NestingTools(session), 2, "A,B", "2,2", "Rectangles", noNew: true);
+        var output = Call(new NestingTools(session), 2, McpItems.Of(("A", 2), ("B", 2)), "Rectangles", noNew: true);
         Assert.Contains("Nothing committed", output);
         Assert.Equal(2, session.Nest.Drawings.Single(d => d.Name == "A").Quantity.Nested);
         Assert.Equal(0, session.Nest.Drawings.Single(d => d.Name == "B").Quantity.Nested);
@@ -603,15 +603,15 @@ public class McpWholeJobTests : IDisposable
         Assert.Empty(consumed.Parts);
         Assert.Empty(spare.Parts);
         // Explicitly selecting the consumed placeholder must not resurrect it either.
-        Assert.Contains("Nothing committed", Call(new NestingTools(session), 1, "B", "1", "Rectangles", noNew: true));
+        Assert.Contains("Nothing committed", Call(new NestingTools(session), 1, McpItems.Of(("B", 1)), "Rectangles", noNew: true));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1, remnants: true));
-        Assert.Contains("consumed", tools.PackPlate(1, "B", "1"));
-        Assert.Contains("consumed", tools.AutoNestPlate(1, "B", "1", allow_invalid: true));
+        Assert.Contains("consumed", tools.PackPlate(1, McpItems.Of(("B", 1))));
+        Assert.Contains("consumed", tools.AutoNestPlate(1, McpItems.Of(("B", 1)), allowInvalid: true));
         Assert.Empty(consumed.Parts);
         // Rejection must not consume the genuinely unused last physical sheet.
-        Assert.Contains("1 sheet(s) placed in 1 layout(s)", Call(new NestingTools(session), 2, "A,B", "2,1", "Rectangles", noNew: true));
+        Assert.Contains("1 sheet(s) placed in 1 layout(s)", Call(new NestingTools(session), 2, McpItems.Of(("A", 2), ("B", 1)), "Rectangles", noNew: true));
         Assert.Single(spare.Parts);
         Assert.Equal(1, spare.Quantity);
         Assert.Equal(1, session.Nest.Drawings.Single(d => d.Name == "B").Quantity.Nested);

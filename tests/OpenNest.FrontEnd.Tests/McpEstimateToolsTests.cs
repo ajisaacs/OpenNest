@@ -122,7 +122,7 @@ public sealed class McpEstimateToolsTests : IDisposable
     {
         var tools = new EstimateTools(Session(required: 6), new MachineLookup(_ => null));
 
-        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false, feedrate: 150, pierceSeconds: 1));
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false, feeds: new FeedsInput { Feedrate = 150, PierceSeconds = 1 }));
         var root = json.RootElement;
 
         Assert.False(root.GetProperty("isComplete").GetBoolean());
@@ -337,7 +337,11 @@ public sealed class McpEstimateToolsTests : IDisposable
         var tools = new EstimateTools(Session(), new MachineLookup(_ => null));
 
         Assert.Equal("Error: plate 3 not found", tools.EstimateNest(plateIndex: 3));
-        Assert.StartsWith("Error: feedrate", tools.EstimateNest(feedrate: 0));
+        Assert.Equal("Error: feedrate must be a positive number", tools.EstimateNest(feeds: new FeedsInput { Feedrate = 0 }));
+        Assert.Equal("Error: holeFeedrate must be a positive number", tools.EstimateNest(feeds: new FeedsInput { HoleFeedrate = -1 }));
+        Assert.Equal("Error: etchFeedrate must be a positive number", tools.EstimateNest(feeds: new FeedsInput { EtchFeedrate = double.NaN }));
+        Assert.Equal("Error: rapidFeedrate must be a positive number", tools.EstimateNest(feeds: new FeedsInput { RapidFeedrate = 0 }));
+        Assert.Equal("Error: pierceSeconds must be zero or more", tools.EstimateNest(feeds: new FeedsInput { PierceSeconds = -1 }));
         Assert.StartsWith("Error: no plate has parts", new EstimateTools(new NestSession(), new MachineLookup(_ => null)).EstimateNest());
     }
 }

@@ -392,10 +392,9 @@ public class NestingPipelineTests : IDisposable
         var args = method.GetParameters().Select(p => p.Name switch
         {
             "plateIndex" => (object)0,
-            "drawingNames" => "square",
-            "quantities" => "2",
+            "items" => McpItems.Of(("square", 2)),
             "engine" => engine,
-            "allow_invalid" => allow,
+            "allowInvalid" => allow,
             "cancellationToken" => token,
             _ => p.DefaultValue,
         }).ToArray();

@@ -42,7 +42,7 @@ public class DefaultEngineSelectionTests : IDisposable
     {
         var session = Session();
 
-        var response = new NestingTools(session).AutoNestPlate(0, "square", "2");
+        var response = new NestingTools(session).AutoNestPlate(0, McpItems.Of(("square", 2)));
 
         Assert.Contains("(Default engine): success", response);
         Assert.Equal(2, session.GetPlate(0).Parts.Count);

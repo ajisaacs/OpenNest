@@ -100,12 +100,11 @@ namespace OpenNest.Mcp.Tools
                 + "machine). Its Plate Sizes, leads and process rates and its shop-rate hourly rate are used instead; "
                 + "the stored nest defaults are not changed")]
                 string machine = null,
-            [Description("Outside feed in the drawings' units (in/min or mm/s); the machine's process rate wins")]
-                double? feedrate = null,
-            [Description("Hole feed; the machine's process rate wins")] double? holeFeedrate = null,
-            [Description("Etch feed; the machine's process rate wins")] double? etchFeedrate = null,
-            [Description("Rapid traverse rate")] double? rapidFeedrate = null,
-            [Description("Pierce time in seconds; the machine's process rate wins")] double? pierceSeconds = null,
+            [Description("Feeds in the drawings' units (in/min or mm/s), each optional: {\"feedrate\"?: outside feed, "
+                + "\"holeFeedrate\"?: hole feed, \"etchFeedrate\"?: etch feed, \"rapidFeedrate\"?: rapid traverse rate, "
+                + "\"pierceSeconds\"?: pierce time in seconds}. The machine's process rate wins over every one but "
+                + "rapidFeedrate; refused when the groups to nest mix inches and millimeters")]
+                FeedsInput feeds = null,
             [Description("Absolute path to a cutting settings JSON file for planning; omit for the machine's leads")]
                 string cuttingParametersPath = null,
             CancellationToken cancellationToken = default)
@@ -169,14 +168,13 @@ namespace OpenNest.Mcp.Tools
             }
             var nested = plan.Groups.Where(g => g.CanRelease).ToList();
             var units = nested.Select(g => g.Units).Distinct().ToList();
-            CutParameters feeds = null;
-            if (feedrate != null || holeFeedrate != null || etchFeedrate != null || rapidFeedrate != null || pierceSeconds != null)
+            CutParameters cutParameters = null;
+            if (EstimateTools.HasFeeds(feeds))
             {
                 if (units.Count > 1)
                     return "Error: feeds are in one unit system, but the groups to nest are in inches and millimeters; omit the feeds.";
-                feeds = EstimateTools.Feeds(units.FirstOrDefault(), feedrate, holeFeedrate, etchFeedrate, rapidFeedrate,
-                    pierceSeconds, out var feedError);
-                if (feeds == null)
+                cutParameters = EstimateTools.Feeds(units.FirstOrDefault(), feeds, out var feedError);
+                if (cutParameters == null)
                     return feedError;
             }
             var cutting = EstimateTools.Cutting(cuttingParametersPath, out var cuttingError);
@@ -240,7 +238,7 @@ namespace OpenNest.Mcp.Tools
                     SheetSizes = sizes,
                     Estimate = new NestEstimateOptions
                     {
-                        CutParameters = feeds,
+                        CutParameters = cutParameters,
                         CuttingParameters = cutting,
                         ShopRates = shopRates,
                     },

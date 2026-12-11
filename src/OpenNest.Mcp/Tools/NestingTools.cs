@@ -199,12 +199,13 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "pack_plate")]
         [Description(
-            "Pack multiple drawings onto a plate using bin-packing. Specify drawings and quantities as comma-separated lists."
+            "Pack multiple drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call."
         )]
         public string PackPlate(
             [Description("Index of the plate")] int plateIndex,
-            [Description("Comma-separated drawing names")] string drawingNames,
-            [Description("Comma-separated quantities for each drawing")] string quantities,
+            [Description("Drawings to pack: [{\"drawing\": exact session drawing name, \"quantity\": how many to place "
+                + "in this call (default 1; 0 places none)}]")]
+                SessionDrawingInput[] items,
             [Description(FillStrategies)]
                 string engine = null
         )
@@ -215,11 +216,8 @@ namespace OpenNest.Mcp.Tools
             if (_session.IsConsumedStockPlate(plate))
                 return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
 
-            if (string.IsNullOrWhiteSpace(drawingNames))
-                return "Error: drawingNames is required";
-
-            if (string.IsNullOrWhiteSpace(quantities))
-                return "Error: quantities is required";
+            if (items == null || items.Length == 0)
+                return ItemsRequiredMessage;
 
             var strategy = ResolveStrategy(engine);
             if (strategy == null)
@@ -227,18 +225,16 @@ namespace OpenNest.Mcp.Tools
             if (OutlinedSheetRefusal(plate) is { } refusal)
                 return refusal;
 
-            var parsed = ParseItems(drawingNames, quantities);
+            var parsed = ParseItems(items);
             if (parsed.error != null)
                 return parsed.error;
-
-            var items = parsed.items;
 
             var countBefore = plate.Parts.Count;
             var parts = PlateFillService.PackArea(
                 strategy,
                 plate,
                 plate.WorkArea(),
-                items,
+                parsed.items,
                 null,
                 CancellationToken.None
             );
@@ -253,19 +249,20 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"  Total parts: {countAfter}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
 
-            AppendMixSummary(sb, items, parts);
+            AppendMixSummary(sb, parsed.items, parts);
 
             return sb.ToString();
         }
 
         [McpServerTool(Name = "autonest_plate")]
-        [Description("Validated whole-job nesting onto an empty single sheet. Invalid results are discarded unless allow_invalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
+        [Description("Validated whole-job nesting onto an empty single sheet. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
         public string AutoNestPlate(
             [Description("Index of the empty plate")] int plateIndex,
-            [Description("Comma-separated drawing names")] string drawingNames,
-            [Description("Comma-separated positive quantities")] string quantities,
+            [Description("Drawings to nest: [{\"drawing\": exact session drawing name, \"quantity\": how many to place "
+                + "in this call, 1 or more (default 1)}]")]
+                SessionDrawingInput[] items,
             [Description(JobEngines)] string engine = null,
-            [Description("Explicitly keep representable layouts despite validation violations")] bool allow_invalid = false,
+            [Description("Explicitly keep representable layouts despite validation violations")] bool allowInvalid = false,
             CancellationToken cancellationToken = default
         )
         {
@@ -276,13 +273,11 @@ namespace OpenNest.Mcp.Tools
                 return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
             if (plate.Parts.Count > 0)
                 return "Error: autonest cannot use an occupied plate. Use fill_plate with area or remnants for existing obstacles.";
-            if (string.IsNullOrWhiteSpace(drawingNames))
-                return "Error: drawingNames is required";
-            if (string.IsNullOrWhiteSpace(quantities))
-                return "Error: quantities is required";
+            if (items == null || items.Length == 0)
+                return ItemsRequiredMessage;
 
             var engineName = string.IsNullOrWhiteSpace(engine) ? _session.DefaultEngineName : engine.Trim();
-            var parsed = ParseItems(drawingNames, quantities);
+            var parsed = ParseItems(items);
             if (parsed.error != null)
                 return parsed.error;
             if (parsed.items.Any(item => item.Quantity <= 0))
@@ -304,13 +299,13 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine($"Violation: {violation}");
             foreach (var unplaced in result.Unplaced)
                 sb.AppendLine($"Unplaced: {unplaced.Describe()}");
-            if (!result.CanKeep || result.Raw.Plates.Count > 1 || (!result.IsValid && !allow_invalid))
+            if (!result.CanKeep || result.Raw.Plates.Count > 1 || (!result.IsValid && !allowInvalid))
             {
                 sb.AppendLine(result.Raw.Plates.Count > 1
-                    ? "Error: multiple result sheets cannot be merged onto one target, even with allow_invalid. Nothing committed."
+                    ? "Error: multiple result sheets cannot be merged onto one target, even with allowInvalid. Nothing committed."
                     : !result.CanKeep
-                        ? "Error: result cannot be represented faithfully, even with allow_invalid. Nothing committed."
-                        : "Error: invalid result discarded. Set allow_invalid to explicitly keep its violations. Nothing committed.");
+                        ? "Error: result cannot be represented faithfully, even with allowInvalid. Nothing committed."
+                        : "Error: invalid result discarded. Set allowInvalid to explicitly keep its violations. Nothing committed.");
                 return sb.ToString();
             }
 
@@ -335,15 +330,16 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "autonest_job")]
-        [Description("Complete requested drawing quantities across physical sheets. The selected empty plate supplies common settings; optional sheets offer finite sizes and quantities. An incomplete or invalid proposal changes nothing.")]
+        [Description("Complete requested drawing quantities across physical sheets. Each item's quantity is the total wanted in the whole session, not how many to add: copies already nested on any plate are subtracted and only the rest is placed. The selected empty plate supplies common settings; optional sheets offer finite sizes and quantities. An incomplete or invalid proposal changes nothing.")]
         public string AutoNestJob(
             [Description("Index of an empty plate to use as the stock template")] int plateIndex,
-            [Description("Comma-separated drawing names")] string drawingNames,
-            [Description("Comma-separated total requested quantities for the entire session")] string quantities,
+            [Description("Drawings to complete: [{\"drawing\": exact session drawing name, \"quantity\": total wanted in "
+                + "the whole session, 1 or more (default 1); copies already nested are subtracted}]")]
+                SessionDrawingInput[] items,
             [Description(JobEngines)] string engine = null,
-            [Description("Use only already-created empty plates with matching dimensions and spacing; do not add sheets")] bool no_new_plates = false,
-            CancellationToken cancellationToken = default,
-            [Description("Optional finite physical sheet stock: width, length, available quantity and optional positive per-sheet cost in common units. Specify costs for every row or omit all. Incompatible with no_new_plates.")] SheetStockInput[] sheets = null
+            [Description("Use only already-created empty plates with matching dimensions and spacing; do not add sheets")] bool noNewPlates = false,
+            [Description("Optional finite physical sheet stock: width, length, available quantity and optional positive per-sheet cost in common units. Specify costs for every row or omit all. Incompatible with noNewPlates.")] SheetStockInput[] sheets = null,
+            CancellationToken cancellationToken = default
         )
         {
             var template = _session.GetPlate(plateIndex);
@@ -353,14 +349,14 @@ namespace OpenNest.Mcp.Tools
                 return "Error: this empty entry was consumed by a repeated layout; select or create an unused stock plate. Nothing committed.";
             if (template.Parts.Count != 0 || template.CutOffs.Count != 0)
                 return "Error: stock template must be empty and have no cutoff definitions. Nothing committed.";
-            if (sheets != null && no_new_plates)
-                return "Error: sheets cannot be combined with no_new_plates. Nothing committed.";
+            if (sheets != null && noNewPlates)
+                return "Error: sheets cannot be combined with noNewPlates. Nothing committed.";
             var offeredStock = BuildSheetStock(template, sheets);
             if (offeredStock.error != null)
                 return offeredStock.error;
-            if (string.IsNullOrWhiteSpace(drawingNames) || string.IsNullOrWhiteSpace(quantities))
-                return "Error: drawingNames and quantities are required";
-            var parsed = ParseItems(drawingNames, quantities);
+            if (items == null || items.Length == 0)
+                return ItemsRequiredMessage;
+            var parsed = ParseItems(items);
             if (parsed.error != null)
                 return parsed.error;
             if (parsed.items.Any(item => item.Quantity <= 0))
@@ -390,7 +386,7 @@ namespace OpenNest.Mcp.Tools
             var demand = remaining.Sum(item => (long)item.Quantity);
             if (demand > int.MaxValue)
                 return "Error: total remaining demand exceeds the supported sheet limit. Nothing committed.";
-            var limit = no_new_plates ? System.Math.Min(available.Count, (int)demand)
+            var limit = noNewPlates ? System.Math.Min(available.Count, (int)demand)
                 : sheets != null ? (int)System.Math.Min(offeredStock.total, demand) : (int)demand;
             var engineName = string.IsNullOrWhiteSpace(engine) ? _session.DefaultEngineName : engine.Trim();
             if (NestingEngineRegistry.ResolveName(engineName) == null)
@@ -399,7 +395,7 @@ namespace OpenNest.Mcp.Tools
             try
             {
                 result = NestPipeline.Run(new NestPipelineRequest(engineName, remaining,
-                    sheets == null ? NestStockBuilder.FromTemplate(template, null, no_new_plates ? available.Count : null) : offeredStock.stock,
+                    sheets == null ? NestStockBuilder.FromTemplate(template, null, noNewPlates ? available.Count : null) : offeredStock.stock,
                     new NestJobOptions(maxPlates: limit)), token: cancellationToken);
             }
             catch (NotSupportedException ex)
@@ -438,7 +434,7 @@ namespace OpenNest.Mcp.Tools
                         && p.Parts.Count == 0 && p.CutOffs.Count == 0
                         && SameStock(p, template, proposed.Stock.Size));
                 var created = target == null;
-                if (created && no_new_plates)
+                if (created && noNewPlates)
                     return "Error: no compatible empty target for the proposed layout. Nothing committed.";
                 target ??= new Plate(proposed.Stock.Size)
                 {
@@ -459,7 +455,7 @@ namespace OpenNest.Mcp.Tools
                     && p.Parts.Count == 0 && p.CutOffs.Count == 0
                     && SameStock(p, template, proposed.Stock.Size))
                     .Take(proposed.Quantity - 1).ToList();
-                if (no_new_plates && copies.Count != proposed.Quantity - 1)
+                if (noNewPlates && copies.Count != proposed.Quantity - 1)
                     return "Error: insufficient unused physical stock for the repeated layout. Nothing committed.";
                 usedTargets.UnionWith(copies);
                 reservations.Add(copies);
@@ -603,44 +599,45 @@ namespace OpenNest.Mcp.Tools
         private static string UnknownEngineMessage(string engineName) =>
             $"Error: unknown engine '{engineName}'. Fill strategies: {string.Join(", ", PlateFillService.BuiltInStrategies)}; jobs engines: {string.Join(", ", NestingEngineRegistry.AvailableEngines.Select(e => e.Name))}";
 
-        private (List<NestItem> items, string error) ParseItems(string drawingNames, string quantities)
+        internal const string ItemsRequiredMessage = "Error: items is required";
+
+        /// <summary>
+        /// The nest items <paramref name="requested"/> names, each drawing by its exact session name;
+        /// null and an error for an empty list, an entry without a name, a negative quantity, or a
+        /// name that no drawing, several drawings or an earlier entry has.
+        /// </summary>
+        private (List<NestItem> items, string error) ParseItems(SessionDrawingInput[] requested)
         {
-            var names = drawingNames.Split(',').Select(n => n.Trim()).ToArray();
-            var qtyStrings = quantities.Split(',').Select(q => q.Trim()).ToArray();
-            var qtys = new int[qtyStrings.Length];
+            if (requested == null || requested.Length == 0)
+                return (null, ItemsRequiredMessage);
 
-            for (var i = 0; i < qtyStrings.Length; i++)
+            for (var i = 0; i < requested.Length; i++)
             {
-                if (!int.TryParse(qtyStrings[i], out qtys[i]))
-                    return (null, $"Error: '{qtyStrings[i]}' is not a valid quantity");
-                if (qtys[i] < 0)
-                    return (null, $"Error: negative quantity '{qtys[i]}' is not supported");
+                if (string.IsNullOrWhiteSpace(requested[i]?.Drawing))
+                    return (null, $"Error: items[{i}] needs a drawing name");
+                if (requested[i].Quantity < 0)
+                    return (null, $"Error: negative quantity '{requested[i].Quantity}' is not supported");
             }
-
-            if (names.Length != qtys.Length)
-                return (
-                    null,
-                    $"Error: drawing names count ({names.Length}) does not match quantities count ({qtys.Length})"
-                );
 
             var items = new List<NestItem>();
             var seen = new HashSet<Drawing>(ReferenceEqualityComparer.Instance);
 
-            for (var i = 0; i < names.Length; i++)
+            foreach (var input in requested)
             {
-                var matches = _session.AllDrawings().Where(d => d.Name == names[i]).ToArray();
+                var name = input.Drawing;
+                var matches = _session.AllDrawings().Where(d => d.Name == name).ToArray();
                 if (matches.Length == 0)
-                    return (null, $"Error: drawing '{names[i]}' not found");
+                    return (null, $"Error: drawing '{name}' not found");
                 if (matches.Length > 1)
-                    return (null, $"Error: ambiguous drawing name '{names[i]}' matches multiple drawings");
+                    return (null, $"Error: ambiguous drawing name '{name}' matches multiple drawings");
                 var drawing = matches[0];
                 if (!seen.Add(drawing))
-                    return (null, $"Error: duplicate drawing '{names[i]}' in request");
+                    return (null, $"Error: duplicate drawing '{name}' in request");
 
                 items.Add(new NestItem
                 {
                     Drawing = drawing,
-                    Quantity = qtys[i],
+                    Quantity = input.Quantity,
                     Priority = drawing.Priority,
                     StepAngle = drawing.Constraints?.StepAngle ?? 0,
                     RotationStart = drawing.Constraints?.StartAngle ?? 0,

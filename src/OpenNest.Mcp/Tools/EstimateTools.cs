@@ -72,12 +72,10 @@ namespace OpenNest.Mcp.Tools
             [Description("Index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,
             [Description("Plan plates without a current cutting plan on a copy before timing them")]
                 bool planUnplanned = true,
-            [Description("Outside feed in the nest's units (in/min or mm/s); the machine's process rate wins")]
-                double? feedrate = null,
-            [Description("Hole feed; the machine's process rate wins")] double? holeFeedrate = null,
-            [Description("Etch feed; the machine's process rate wins")] double? etchFeedrate = null,
-            [Description("Rapid traverse rate in the nest's units")] double? rapidFeedrate = null,
-            [Description("Pierce time in seconds; the machine's process rate wins")] double? pierceSeconds = null,
+            [Description("Feeds in the nest's units (in/min or mm/s), each optional: {\"feedrate\"?: outside feed, "
+                + "\"holeFeedrate\"?: hole feed, \"etchFeedrate\"?: etch feed, \"rapidFeedrate\"?: rapid traverse rate, "
+                + "\"pierceSeconds\"?: pierce time in seconds}. The machine's process rate wins over every one but rapidFeedrate")]
+                FeedsInput feeds = null,
             [Description("Absolute path to a cutting settings JSON file for planning; omit to use each plate's saved "
                 + "settings, else the machine's leads for the nest's thickness")]
                 string cuttingParametersPath = null,
@@ -98,7 +96,7 @@ namespace OpenNest.Mcp.Tools
                 plates = new[] { plateIndex };
             }
 
-            var feeds = Feeds(nest.Units, feedrate, holeFeedrate, etchFeedrate, rapidFeedrate, pierceSeconds, out var error);
+            var cutParameters = Feeds(nest.Units, feeds, out var error);
             if (error != null)
                 return error;
             var cutting = Cutting(cuttingParametersPath, out error);
@@ -122,7 +120,7 @@ namespace OpenNest.Mcp.Tools
 
             var estimate = NestEstimator.Estimate(nest, new NestEstimateOptions
             {
-                CutParameters = feeds,
+                CutParameters = cutParameters,
                 Machine = machine,
                 CuttingParameters = cutting,
                 PlanUnplanned = planUnplanned,
@@ -135,17 +133,19 @@ namespace OpenNest.Mcp.Tools
         }
 
         /// <summary>
-        /// <see cref="CutParameters.Default"/> in <paramref name="units"/> with the feeds given; null
-        /// and an error when one is not a positive number (pierce: zero or more).
+        /// <see cref="CutParameters.Default"/> in <paramref name="units"/> with the feeds
+        /// <paramref name="given"/> (null: none); null and an error when one is not a positive number
+        /// (pierce: zero or more).
         /// </summary>
-        internal static CutParameters Feeds(Units units, double? feedrate, double? holeFeedrate, double? etchFeedrate,
-            double? rapidFeedrate, double? pierceSeconds, out string error)
+        internal static CutParameters Feeds(Units units, FeedsInput given, out string error)
         {
             error = null;
             var feeds = CutParameters.Default;
             feeds.Units = units;
-            foreach (var (name, value) in new[] { ("feedrate", feedrate), ("holeFeedrate", holeFeedrate),
-                ("etchFeedrate", etchFeedrate), ("rapidFeedrate", rapidFeedrate) })
+            if (given == null)
+                return feeds;
+            foreach (var (name, value) in new[] { ("feedrate", given.Feedrate), ("holeFeedrate", given.HoleFeedrate),
+                ("etchFeedrate", given.EtchFeedrate), ("rapidFeedrate", given.RapidFeedrate) })
             {
                 if (value is double rate && !(rate > 0 && double.IsFinite(rate)))
                 {
@@ -153,18 +153,23 @@ namespace OpenNest.Mcp.Tools
                     return null;
                 }
             }
-            if (pierceSeconds is double pierce && !(pierce >= 0 && double.IsFinite(pierce)))
+            if (given.PierceSeconds is double pierce && !(pierce >= 0 && double.IsFinite(pierce)))
             {
                 error = "Error: pierceSeconds must be zero or more";
                 return null;
             }
-            feeds.Feedrate = feedrate ?? feeds.Feedrate;
-            feeds.HoleFeedrate = holeFeedrate ?? feeds.HoleFeedrate;
-            feeds.EtchFeedrate = etchFeedrate ?? feeds.EtchFeedrate;
-            feeds.RapidTravelRate = rapidFeedrate ?? feeds.RapidTravelRate;
-            feeds.PierceTime = pierceSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : feeds.PierceTime;
+            feeds.Feedrate = given.Feedrate ?? feeds.Feedrate;
+            feeds.HoleFeedrate = given.HoleFeedrate ?? feeds.HoleFeedrate;
+            feeds.EtchFeedrate = given.EtchFeedrate ?? feeds.EtchFeedrate;
+            feeds.RapidTravelRate = given.RapidFeedrate ?? feeds.RapidTravelRate;
+            feeds.PierceTime = given.PierceSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : feeds.PierceTime;
             return feeds;
         }
+
+        /// <summary>Whether <paramref name="feeds"/> sets any feed or the pierce time.</summary>
+        internal static bool HasFeeds(FeedsInput feeds) => feeds != null && (feeds.Feedrate != null
+            || feeds.HoleFeedrate != null || feeds.EtchFeedrate != null || feeds.RapidFeedrate != null
+            || feeds.PierceSeconds != null);
 
         /// <summary>The cutting settings file at <paramref name="path"/>, or null for none; an error when it cannot be read.</summary>
         internal static CuttingParameters Cutting(string path, out string error)

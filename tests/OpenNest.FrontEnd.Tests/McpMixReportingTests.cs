@@ -34,7 +34,7 @@ public class McpMixReportingTests
         var session = Session();
         var plate = session.GetPlate(0);
         plate.Parts.Add(new Part(session.GetDrawing("A")));
-        var text = new NestingTools(session).PackPlate(0, "A,B", "10,10");
+        var text = new NestingTools(session).PackPlate(0, McpItems.Of(("A", 10), ("B", 10)));
         Assert.Contains("A: requested=10", text);
         Assert.Contains("B: requested=10, placed=0, remaining=10", text);
         Assert.Contains("remaining demand", text);
@@ -50,7 +50,7 @@ public class McpMixReportingTests
         var engine = "MixStub-" + Guid.NewGuid();
         NestingEngineRegistry.Register(engine, "test", () => new Stub());
         var tool = new NestingTools(session);
-        var text = tool.AutoNestPlate(0, "A,B", "2,2", engine);
+        var text = tool.AutoNestPlate(0, McpItems.Of(("A", 2), ("B", 2)), engine);
         Assert.Contains("A: requested=2, placed=1, remaining=1", text);
         Assert.Contains("B: requested=2, placed=0, remaining=2", text);
         Assert.Contains("remaining demand", text);
@@ -58,7 +58,7 @@ public class McpMixReportingTests
 
         // Duplicate tokens must be refused before the engine can mutate a fresh target.
         var fresh = Session();
-        Assert.Contains("duplicate", new NestingTools(fresh).AutoNestPlate(0, "A,A", "2,2", engine), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("duplicate", new NestingTools(fresh).AutoNestPlate(0, McpItems.Of(("A", 2), ("A", 2)), engine), StringComparison.OrdinalIgnoreCase);
         Assert.Empty(fresh.GetPlate(0).Parts);
         Assert.Single(session.GetPlate(0).Parts);
     }
@@ -68,7 +68,7 @@ public class McpMixReportingTests
     {
         var session = Session();
         session.GetPlate(0).Size = new Size(1, 1);
-        var text = new NestingTools(session).PackPlate(0, "A,B", "2,2");
+        var text = new NestingTools(session).PackPlate(0, McpItems.Of(("A", 2), ("B", 2)));
         Assert.Contains("A: requested=2, placed=0, remaining=2", text);
         Assert.Contains("B: requested=2, placed=0, remaining=2", text);
         Assert.Contains("zero progress", text);
@@ -78,7 +78,7 @@ public class McpMixReportingTests
         var twin = Rectangle("C", 1, 1);
         Assert.True(session.TryAddDrawing(twin));
         twin.Name = "A";
-        Assert.Contains("ambiguous drawing name", new NestingTools(session).PackPlate(0, "A,B", "2,2"));
+        Assert.Contains("ambiguous drawing name", new NestingTools(session).PackPlate(0, McpItems.Of(("A", 2), ("B", 2))));
         Assert.Empty(session.GetPlate(0).Parts);
     }
 
@@ -106,10 +106,10 @@ public class McpMixReportingTests
     {
         var session = Session();
         var tools = new NestingTools(session);
-        var text = tools.PackPlate(0, "A", "0");
+        var text = tools.PackPlate(0, McpItems.Of(("A", 0)));
         Assert.Contains("A: requested=0, placed=0, remaining=0", text);
         Assert.Contains("zero progress", text);
-        Assert.Contains("negative", tools.PackPlate(0, "A", "-1"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("negative", tools.PackPlate(0, McpItems.Of(("A", -1))), StringComparison.OrdinalIgnoreCase);
         Assert.Empty(session.GetPlate(0).Parts);
     }
 

@@ -26,7 +26,7 @@ public class McpRepeatReservationLifecycleTests : IDisposable
     }
 
     private static string Repeat(NestSession session, int index = 0, string name = "A", int quantity = 2) =>
-        new NestingTools(session).AutoNestJob(index, name, quantity.ToString(), "Rectangles", no_new_plates: true);
+        new NestingTools(session).AutoNestJob(index, McpItems.Of((name, quantity)), "Rectangles", noNewPlates: true);
 
     private static int Index(NestSession session, Plate plate) =>
         session.AllPlates().FindIndex(p => ReferenceEquals(p, plate));
@@ -39,7 +39,7 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         var session = Session();
         var original = session.AllPlates().ToArray();
         var tools = new NestingTools(session);
-        var first = tools.AutoNestJob(0, "A", "2", "Rectangles", no_new_plates: noNew,
+        var first = tools.AutoNestJob(0, McpItems.Of(("A", 2)), "Rectangles", noNewPlates: noNew,
             sheets: noNew ? null : [new SheetStockInput { Width = 3, Length = 3, Quantity = 2 }]);
         Assert.Contains("2 sheet(s) placed in 1 layout(s)", first);
         Assert.Equal(2, original[0].Quantity);
@@ -69,8 +69,8 @@ public class McpRepeatReservationLifecycleTests : IDisposable
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1, area: new FillAreaInput { Width = 3, Length = 3 }));
         Assert.Contains("consumed", tools.FillPlate(1, "B", 1, remnants: true));
-        Assert.Contains("consumed", tools.PackPlate(1, "B", "1"));
-        Assert.Contains("consumed", tools.AutoNestPlate(1, "B", "1", allow_invalid: true));
+        Assert.Contains("consumed", tools.PackPlate(1, McpItems.Of(("B", 1))));
+        Assert.Contains("consumed", tools.AutoNestPlate(1, McpItems.Of(("B", 1)), allowInvalid: true));
         Assert.Contains("Nothing committed", Repeat(session, 2, "B"));
         Assert.Same(part, Assert.Single(owner.Parts));
         Assert.Equal(2, session.GetDrawing("A").Quantity.Nested);

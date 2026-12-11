@@ -288,7 +288,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
 
         using var json = JsonDocument.Parse(await tools.EstimateSet(
             drawings: [inch, new SetDrawingInput { Drawing = "1001 A01 PT02" }],
-            engine: "Rectangles", feedrate: 100, cuttingParametersPath: Leads()));
+            engine: "Rectangles", feeds: new FeedsInput { Feedrate = 100 }, cuttingParametersPath: Leads()));
         var root = json.RootElement;
         var groups = root.GetProperty("groups").EnumerateArray().ToList();
         Assert.True(groups[0].GetProperty("nested").GetBoolean());
@@ -303,7 +303,16 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         Assert.StartsWith("Error: the cutting settings file has no units", await tools.EstimateSet(
             drawings: [inch, nested], engine: "Rectangles", cuttingParametersPath: Leads()));
         Assert.StartsWith("Error: feeds are in one unit system", await tools.EstimateSet(
-            drawings: [inch, nested], engine: "Rectangles", feedrate: 100));
+            drawings: [inch, nested], engine: "Rectangles", feeds: new FeedsInput { Feedrate = 100 }));
+        Assert.StartsWith("Error: feeds are in one unit system", await tools.EstimateSet(
+            drawings: [inch, nested], engine: "Rectangles", feeds: new FeedsInput { PierceSeconds = 1 }));
+
+        // A feeds object that sets nothing is no feeds, and a bad feed is named as estimate_nest names it.
+        using var bare = JsonDocument.Parse(await tools.EstimateSet(
+            drawings: [inch, nested], engine: "Rectangles", feeds: new FeedsInput()));
+        Assert.Equal(2, bare.RootElement.GetProperty("groups").EnumerateArray().Count(g => g.GetProperty("nested").GetBoolean()));
+        Assert.Equal("Error: etchFeedrate must be a positive number", await tools.EstimateSet(
+            drawings: [inch], engine: "Rectangles", feeds: new FeedsInput { EtchFeedrate = 0 }));
     }
 
     [Fact]

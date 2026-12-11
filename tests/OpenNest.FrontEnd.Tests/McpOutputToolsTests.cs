@@ -75,7 +75,7 @@ public sealed class McpOutputToolsTests : IDisposable
 
         // The Irregular engine nests on the outline: only the L's material holds these squares.
         input.CreateDrawing("small", "rectangle", 5, 5);
-        var nested = new NestingTools(session).AutoNestPlate(0, "small", "3", "Irregular");
+        var nested = new NestingTools(session).AutoNestPlate(0, McpItems.Of(("small", 3)), "Irregular");
         Assert.True(plate.Parts.Count == 3, nested);
         plate.Parts.Clear();
 
