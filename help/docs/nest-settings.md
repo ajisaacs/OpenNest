@@ -170,6 +170,19 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   angle**. To
   print one part, right-click it in the drawing list and choose **View Part
   Printout...**.
+- **File > Export Package...** saves the nest as one zip to email or store, such as for
+  an outside quote: a **Parts** folder with a DXF of every part, a part list in Excel
+  with quantities, material and thickness, and the nest report.
+    - Untick a part to leave it out, such as a test square.
+    - **Replace part numbers with generic ones** names the parts after the package
+      (RFQ1211-01, RFQ1211-02...), and **Replace the customer with** shows another
+      customer, or none when left blank. Either one also hides the nest name and job
+      number. If a hidden name would still show somewhere, nothing is saved and a
+      message says where.
+    - With generic part numbers, an **Original Names - INTERNAL** Excel file is saved
+      beside the zip so you can match the parts up later. Don't send that one.
+    - **Check before sending** lists things the other shop will ask about, such as holes
+      too small to laser in that thickness.
 - Part weights use the nest's thickness and the material's density from **Tools >
   Machine Configuration**. When either is missing, the report shows **-** and says
   what's missing.

@@ -948,6 +948,11 @@ namespace OpenNest.Forms
             PartPrintoutWriter.Write(snapshot, destination);
         }
 
+        /// <summary>True while a fill is placing parts in this nest, in any window showing it.</summary>
+        internal bool IsFillRunning =>
+            Application.OpenForms.OfType<EditNestForm>()
+                .Any(form => ReferenceEquals(form.Nest, Nest) && !form.PlateView.IsDisposed && form.PlateView.IsFillInProgress);
+
         private bool IsReportTargetBusy(Nest nest) =>
             Application
                 .OpenForms.OfType<EditNestForm>()

@@ -91,6 +91,7 @@ in-memory nest. The table lists the tools that reach the nest server; the sessio
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
 | `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF; see below. |
+| `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | server, replaces | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
 
@@ -169,6 +170,17 @@ Nothing is written to the nest server, and a refusal (unknown nest or drawing, a
 twice, `drawings` with `what: nest`, an output that is not a `.pdf` or whose folder is missing)
 writes no file. Tests: `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`.
 
+### export_package
+
+`export_package` (`src/OpenNest.Mcp/Tools/PackageTools.cs`) is the desktop's **File > Export
+Package** for one or more nests ([nest packages](nest-packages.md)). `nest` takes saved nests' ids or
+names and absolute `.nest` paths, told apart as `load_nest` does; `.nest` files alone need no nest
+server. The zip goes to `folder` (the Desktop by default) as `<name>.zip`. Without `name` it is named after the
+first nest, or `RFQ` and the date when `genericPartNames` or `replaceCustomer` hides names. An
+`exclude` name in none of the nests is refused, and so is a package, or its list of original
+names, that is there already unless `overwrite` is given. The result lists the parts, sheets per nest, the internal name list's path and
+what to check before sending. Tests: `tests/OpenNest.Server.Tests/McpExportPackageTests.cs`.
+
 ## Annotations
 
 Every tool, the session tools included, sets a title and all four MCP hints on its
@@ -198,7 +210,7 @@ does:
     `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
-    `export_drawing` and `post_nest` only with `overwrite`; `print_nest` replaces its output PDF;
+    `export_drawing`, `post_nest` and `export_package` only with `overwrite`; `print_nest` replaces its output PDF;
     `test_engine` its result file;
   - on the nest server: `add_library_drawing` (with `revise`), `update_library_drawing`,
     `update_set`, `update_server_nest`, `renest_server_nest`, `make_nests` (when it merges into a

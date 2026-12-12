@@ -24,6 +24,7 @@ namespace OpenNest.Forms
             mnuFileExportAll.Enabled = hasValue;
             mnuFileViewNestReport.Enabled = hasValue && !storage.IsSaving;
             mnuFileViewPartPrintouts.Enabled = hasValue;
+            mnuFileExportPackage.Enabled = hasValue;
             mnuEdit.Visible = hasValue;
             mnuView.Visible = hasValue;
             mnuNest.Visible = hasValue;

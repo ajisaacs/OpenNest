@@ -382,6 +382,54 @@ namespace OpenNest.Forms
             ShowPrintoutViewer(path, form.Nest.Name, suggested);
         }
 
+        /// <summary>
+        /// Exports the active nest as one zip to email or store: part files, a part list and the
+        /// nest report, with the customer and part numbers replaced when asked.
+        /// </summary>
+        private void ExportPackage_Click(object sender, EventArgs e)
+        {
+            var form = activeForm;
+            if (form == null)
+                return;
+            if (IsNestJobBusy() || form.IsFillRunning)
+            {
+                PackageFailure("Finish or cancel the current nesting first.");
+                return;
+            }
+
+            var folder = Properties.Settings.Default.PackageFolder;
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            using var dialog = new ExportPackageForm(form.Nest, MachineSettings.LoadMachines(), folder);
+            if (ShowPackageDialog(dialog) != DialogResult.OK)
+                return;
+            statusLabel1.Text = $"Saved the package to {dialog.Result.ZipPath}";
+            ShowPackage(dialog.Result.ZipPath);
+        }
+
+        /// <summary>Shows the options dialog; internal so tests drive it without a modal loop.</summary>
+        internal virtual DialogResult ShowPackageDialog(ExportPackageForm dialog) => dialog.ShowDialog(this);
+
+        /// <summary>Shows the new package selected in its folder, ready to attach; internal so tests observe it.</summary>
+        internal virtual void ShowPackage(string zipPath)
+        {
+            try
+            {
+                // Started in the folder it shows, not in ours, which an update must be able to replace.
+                using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "explorer.exe", $"/select,\"{zipPath}\"")
+                { WorkingDirectory = Path.GetDirectoryName(zipPath) });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // The status bar already says where it is.
+            }
+        }
+
+        /// <summary>Failure notice; internal so tests observe it without dialogs.</summary>
+        internal virtual void PackageFailure(string message) =>
+            MessageBox.Show(this, message, "Export Package", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
         private static string SafeFileName(string name, string fallback)
         {
             if (string.IsNullOrWhiteSpace(name))

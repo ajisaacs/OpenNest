@@ -631,5 +631,18 @@ namespace OpenNest.Properties {
                 this["LibraryExportFileType"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // The folder File > Export Package last saved in; blank starts on the Desktop.
+        public string PackageFolder {
+            get {
+                return ((string)(this["PackageFolder"]));
+            }
+            set {
+                this["PackageFolder"] = value;
+            }
+        }
     }
 }

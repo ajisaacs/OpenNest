@@ -52,6 +52,7 @@
             mnuFileViewNestReport = new System.Windows.Forms.ToolStripMenuItem();
             mnuFileReportsSeparator = new System.Windows.Forms.ToolStripSeparator();
             mnuFileViewPartPrintouts = new System.Windows.Forms.ToolStripMenuItem();
+            mnuFileExportPackage = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem3 = new System.Windows.Forms.ToolStripSeparator();
             mnuFileExit = new System.Windows.Forms.ToolStripMenuItem();
             mnuEdit = new System.Windows.Forms.ToolStripMenuItem();
@@ -220,7 +221,7 @@
             // 
             // mnuFile
             // 
-            mnuFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuFileNew, mnuFileOpen, mnuFileImportBom, mnuFileDrawingLibrary, mnuFileDrawingSets, toolStripMenuItem1, mnuFileSave, mnuFileSaveAs, toolStripMenuItem2, mnuFileExport, mnuFileExportAll, mnuFileReportsSeparator, mnuFileViewNestReport, mnuFileViewPartPrintouts, toolStripMenuItem3, mnuFileExit });
+            mnuFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuFileNew, mnuFileOpen, mnuFileImportBom, mnuFileDrawingLibrary, mnuFileDrawingSets, toolStripMenuItem1, mnuFileSave, mnuFileSaveAs, toolStripMenuItem2, mnuFileExport, mnuFileExportAll, mnuFileReportsSeparator, mnuFileViewNestReport, mnuFileViewPartPrintouts, mnuFileExportPackage, toolStripMenuItem3, mnuFileExit });
             mnuFile.Name = "mnuFile";
             mnuFile.DropDownOpening += FileMenu_Opening;
             mnuFile.Size = new System.Drawing.Size(37, 20);
@@ -328,6 +329,14 @@
             mnuFileViewPartPrintouts.Size = new System.Drawing.Size(146, 22);
             mnuFileViewPartPrintouts.Text = "Part Printouts...";
             mnuFileViewPartPrintouts.Click += ViewPartPrintouts_Click;
+            // 
+            // mnuFileExportPackage
+            // 
+            mnuFileExportPackage.Enabled = false;
+            mnuFileExportPackage.Name = "mnuFileExportPackage";
+            mnuFileExportPackage.Size = new System.Drawing.Size(146, 22);
+            mnuFileExportPackage.Text = "Export Package...";
+            mnuFileExportPackage.Click += ExportPackage_Click;
             // 
             // toolStripMenuItem3
             // 
@@ -1526,6 +1535,7 @@
         private System.Windows.Forms.ToolStripMenuItem mnuFileViewNestReport;
         private System.Windows.Forms.ToolStripSeparator mnuFileReportsSeparator;
         private System.Windows.Forms.ToolStripMenuItem mnuFileViewPartPrintouts;
+        private System.Windows.Forms.ToolStripMenuItem mnuFileExportPackage;
         private System.Windows.Forms.ToolStripMenuItem openNestToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem pEPToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mnuViewZoomTo;

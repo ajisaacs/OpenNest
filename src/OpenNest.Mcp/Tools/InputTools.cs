@@ -66,7 +66,7 @@ namespace OpenNest.Mcp.Tools
         }
 
         // A .nest file when the text ends in .nest or is a rooted path; otherwise a server nest's id or name.
-        private static bool IsNestFile(string nest) =>
+        internal static bool IsNestFile(string nest) =>
             nest.EndsWith(".nest", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(nest);
 
         private string LoadFile(string path)
