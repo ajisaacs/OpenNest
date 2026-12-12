@@ -175,6 +175,29 @@ public class ShopRatesFormTests
     });
 
     [Fact]
+    public void TheEfficiencyNoticeFollowsTheRowsAsTheyAreEdited() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(WithEfficiency(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        FormTesting.Show(form);
+        var grid = Control<DataGridView>(form, "machinesGrid");
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+
+        grid.CurrentCell = grid.Rows[0].Cells[1];
+        Assert.True(grid.BeginEdit(true));
+        grid.EditingControl.Text = "200";
+        Assert.True(grid.EndEdit());
+
+        Assert.Contains($"(200 / {0.8.ToString(culture)} = 250)", Control<Label>(form, "efficiencyNotice").Text);
+
+        grid.ClearSelection();
+        grid.Rows[0].Selected = true;
+        UndoTestEnv.Invoke(grid, "ProcessDeleteKey", Keys.Delete);
+
+        Assert.Empty(grid.Rows);
+        Assert.False(Control<Panel>(form, "efficiencyPanel").Visible);
+    });
+
+    [Fact]
     public void SavingWithoutFoldingKeepsTheEfficiency() => RunSta(() =>
     {
         using var form = new ShopRatesForm(WithEfficiency(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));

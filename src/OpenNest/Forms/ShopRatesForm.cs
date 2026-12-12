@@ -56,11 +56,6 @@ namespace OpenNest.Forms
             foldEfficiencyButton.Enabled = !source.ReadOnly;
             UpdateRemnantBoxes();
             UpdateEfficiencyNotice();
-        }
-
-        private ShopRatesForm()
-        {
-            InitializeComponent();
             machinesGrid.CellEndEdit += (_, _) => UpdateEfficiencyNotice();
             machinesGrid.UserDeletedRow += (_, _) => UpdateEfficiencyNotice();
         }
