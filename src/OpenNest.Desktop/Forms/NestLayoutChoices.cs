@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenNest.Engine.Jobs;
+using OpenNest.Math;
 
 namespace OpenNest.Forms
 {
@@ -121,31 +122,10 @@ namespace OpenNest.Forms
             .Select(g => FormattableString.Invariant($"{g.Sum(s => s.Quantity)}x{g.Key}"))
             .OrderBy(k => k, StringComparer.Ordinal));
 
-        /// <summary>True when both place the same parts at the same poses on the same stock.</summary>
-        public bool SameLayoutAs(NestLayoutChoice other)
-        {
-            if (ReferenceEquals(this, other))
-                return true;
-            if (other == null || Sheets.Count != other.Sheets.Count)
-                return false;
-            for (var i = 0; i < Sheets.Count; i++)
-            {
-                var (a, b) = (Sheets[i], other.Sheets[i]);
-                if (a.Quantity != b.Quantity || a.Parts.Count != b.Parts.Count
-                    || !string.Equals(a.Stock.Id, b.Stock.Id, StringComparison.Ordinal))
-                    return false;
-                for (var j = 0; j < a.Parts.Count; j++)
-                {
-                    var (p, q) = (a.Parts[j], b.Parts[j]);
-                    if (!string.Equals(p.BaseDrawing.Name, q.BaseDrawing.Name, StringComparison.Ordinal)
-                        || System.Math.Abs(p.Location.X - q.Location.X) > 1e-6
-                        || System.Math.Abs(p.Location.Y - q.Location.Y) > 1e-6
-                        || System.Math.Abs(p.Rotation - q.Rotation) > 1e-9)
-                        return false;
-                }
-            }
-            return true;
-        }
+        /// <summary>Where the parts sit, whatever the size of the sheets under them.</summary>
+        internal LayoutArrangement Arrangement => arrangement ??= new LayoutArrangement(Sheets);
+
+        private LayoutArrangement arrangement;
 
         /// <summary>More parts placed, then fewer sheets, less sheet area, the larger free strip.</summary>
         internal bool IsBetterThan(NestLayoutChoice other)
@@ -161,13 +141,97 @@ namespace OpenNest.Forms
     }
 
     /// <summary>
+    /// The part poses of a layout, sheet by sheet and without the sheet sizes: engines try the
+    /// same packing on every size it fits, and those copies are one arrangement. Poses are
+    /// measured from the lower-left corner of the sheet's parts, because outside quadrant 1 the
+    /// sheet's own corner moves with its size. The order of parts and sheets does not count.
+    /// </summary>
+    internal sealed class LayoutArrangement
+    {
+        private readonly record struct Pose(string Drawing, double X, double Y, double Rotation);
+
+        /// <summary>One sheet's poses; the sums tell most different sheets apart at once.</summary>
+        private sealed record Sheet(Pose[] Poses, double SumX, double SumY);
+
+        /// <summary>One entry per physical sheet; copies of a sheet share theirs.</summary>
+        private readonly List<Sheet> sheets = new();
+
+        public LayoutArrangement(IReadOnlyList<ProposedPlate> plates)
+        {
+            foreach (var plate in plates)
+            {
+                var left = plate.Parts.Select(p => p.BoundingBox.Left).DefaultIfEmpty().Min();
+                var bottom = plate.Parts.Select(p => p.BoundingBox.Bottom).DefaultIfEmpty().Min();
+                var poses = plate.Parts
+                    .Select(p => new Pose(p.BaseDrawing.Name, p.Location.X - left, p.Location.Y - bottom, p.Rotation))
+                    .ToArray();
+                var sheet = new Sheet(poses, poses.Sum(p => p.X), poses.Sum(p => p.Y));
+                sheets.AddRange(Enumerable.Repeat(sheet, plate.Quantity));
+            }
+        }
+
+        /// <summary>True when both place the same parts at the same poses.</summary>
+        public bool Matches(LayoutArrangement other) => SameItems(sheets, other.sheets, Same);
+
+        private static bool Same(Sheet a, Sheet b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            var slack = Tolerance.Epsilon * a.Poses.Length;
+            return a.Poses.Length == b.Poses.Length
+                && System.Math.Abs(a.SumX - b.SumX) <= slack
+                && System.Math.Abs(a.SumY - b.SumY) <= slack
+                && SameItems(a.Poses, b.Poses, Same);
+        }
+
+        private static bool Same(Pose a, Pose b) =>
+            string.Equals(a.Drawing, b.Drawing, StringComparison.Ordinal)
+            && System.Math.Abs(a.X - b.X) <= Tolerance.Epsilon
+            && System.Math.Abs(a.Y - b.Y) <= Tolerance.Epsilon
+            && System.Math.Abs(a.Rotation - b.Rotation) <= Tolerance.Epsilon;
+
+        /// <summary>Pairs every item of one list with its own match in the other, in any order.
+        /// Each search starts where the last match left off, so lists in the same order take one pass.</summary>
+        private static bool SameItems<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, T, bool> same)
+        {
+            if (a.Count != b.Count)
+                return false;
+            var used = new bool[b.Count];
+            var next = 0;
+            foreach (var item in a)
+            {
+                var tried = 0;
+                while (tried < b.Count && (used[next] || !same(item, b[next])))
+                {
+                    next = (next + 1) % b.Count;
+                    tried++;
+                }
+                if (tried == b.Count)
+                    return false;
+                used[next] = true;
+                next = (next + 1) % b.Count;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
     /// The layouts a run offers: the engine's best first, then the best layout of every other
     /// family (sheet count, sheet sizes and free-strip direction), so the list holds real alternatives rather
-    /// than near copies of the best. Not thread-safe: use it from one thread.
+    /// than near copies of the best. An arrangement counts only on the least sheet area it was
+    /// reported on, so the same parts in the same places on a larger sheet are never offered
+    /// as another layout. Not thread-safe: use it from one thread.
     /// </summary>
     internal sealed class NestLayoutChoices
     {
+        /// <summary>Candidates to offer, at most <see cref="capacity"/> a family: one shown now may
+        /// turn out to be a copy when the same arrangement is reported on a smaller sheet.</summary>
         private readonly List<NestLayoutChoice> kept = new();
+
+        /// <summary>Every arrangement reported, offered or not, with the least sheet area it was on.
+        /// Holds poses only, not the layouts' parts.</summary>
+        private readonly List<(LayoutArrangement Arrangement, double SheetArea)> known = new();
+
         private readonly int capacity;
 
         public NestLayoutChoices(int capacity = 3)
@@ -182,9 +246,9 @@ namespace OpenNest.Forms
         public IReadOnlyList<NestLayoutChoice> Top { get; private set; } = Array.Empty<NestLayoutChoice>();
 
         /// <summary>
-        /// Adds a layout. <paramref name="best"/> marks the engine's new best, which replaces
-        /// every layout of its family; any other layout is kept only when its family has none
-        /// yet or it beats the one kept. Returns whether <see cref="Top"/> changed.
+        /// Adds a layout. <paramref name="best"/> marks the engine's new best, which is always
+        /// offered and stands for its whole family; any other layout is offered only as the best
+        /// of its family. Returns whether <see cref="Top"/> changed.
         /// </summary>
         public bool Add(NestLayoutChoice choice, bool best)
         {
@@ -192,29 +256,52 @@ namespace OpenNest.Forms
             if (choice.Sheets.Count == 0)
                 return false;
             if (best)
-            {
-                kept.RemoveAll(c => c.Family == choice.Family);
-                kept.Add(choice);
                 Best = choice;
-            }
-            else
-            {
-                var rival = kept.Find(c => c.Family == choice.Family);
-                if (rival != null && (ReferenceEquals(rival, Best) || !choice.IsBetterThan(rival)))
-                    return false;
-                kept.Remove(rival);
-                kept.Add(choice);
-            }
+            if (Register(choice))
+                Keep(choice);
 
             var top = new List<NestLayoutChoice>();
             if (Best != null)
                 top.Add(Best);
-            var others = kept.Where(c => !ReferenceEquals(c, Best)).ToList();
-            others.Sort((a, b) => a.IsBetterThan(b) ? -1 : b.IsBetterThan(a) ? 1 : 0);
-            top.AddRange(others.Take(capacity - top.Count));
+            foreach (var candidate in kept)
+            {
+                if (top.Count >= capacity)
+                    break;
+                if (!top.Exists(t => t.Family == candidate.Family || t.Arrangement.Matches(candidate.Arrangement)))
+                    top.Add(candidate);
+            }
             var changed = !top.SequenceEqual(Top);
             Top = top;
             return changed;
+        }
+
+        /// <summary>
+        /// Remembers the layout's arrangement. False when it is already known on as little sheet
+        /// area; otherwise any copy kept on larger sheets is dropped.
+        /// </summary>
+        private bool Register(NestLayoutChoice choice)
+        {
+            var index = known.FindIndex(k => k.Arrangement.Matches(choice.Arrangement));
+            if (index < 0)
+            {
+                known.Add((choice.Arrangement, choice.SheetArea));
+                return true;
+            }
+            if (choice.SheetArea >= known[index].SheetArea - Tolerance.Epsilon)
+                return false;
+            known[index] = (known[index].Arrangement, choice.SheetArea);
+            kept.RemoveAll(c => c.Arrangement.Matches(choice.Arrangement));
+            return true;
+        }
+
+        /// <summary>Inserts the layout in rank order, after its equals, and trims its family.</summary>
+        private void Keep(NestLayoutChoice choice)
+        {
+            var at = kept.FindIndex(choice.IsBetterThan);
+            kept.Insert(at < 0 ? kept.Count : at, choice);
+            var family = kept.Where(c => c.Family == choice.Family).ToList();
+            if (family.Count > capacity)
+                kept.Remove(family[^1]);
         }
     }
 

@@ -123,23 +123,130 @@ public class NestLayoutChoicesTests
         Assert.Equal(new[] { best, fullerRow }, choices.Top);
     }
 
+    private static NestPlateStock Stock(string id, double width, double length) =>
+        new(id, new Size(width, length), quantity: null, partSpacing: 0.25, quadrant: 1);
+
     [Fact]
-    public void AnotherSheetSize_IsAFamilyOfItsOwn()
+    public void ADifferentArrangementOnAnotherSheetSize_IsAFamilyOfItsOwn()
     {
         var stock = Stock();
-        var wider = new NestPlateStock("wide", new Size(60, 120), quantity: null, partSpacing: 0.25, quadrant: 1);
-        var sameSizeOtherRow = new NestPlateStock("drop", new Size(48, 96), quantity: null, partSpacing: 0.25, quadrant: 1);
         var choices = new NestLayoutChoices();
         var best = Layout(Sheet(stock, (0, 0), (0, 28), (10, 0)));
-        var onWider = Layout(Sheet(wider, (0, 0), (0, 28), (10, 0)));
+        // Three high: only the wider sheet holds it.
+        var onWider = Layout(Sheet(Stock("wide", 60, 120), (0, 0), (0, 20), (0, 40)));
 
         choices.Add(best, best: true);
-        // Same count and direction as the best, but on a different size: a real alternative.
         Assert.True(choices.Add(onWider, best: false));
         // The size is what counts, not the stock row it came from.
-        Assert.False(choices.Add(Layout(Sheet(sameSizeOtherRow, (0, 0), (0, 28), (10, 0))), best: false));
+        Assert.False(choices.Add(Layout(Sheet(Stock("drop", 48, 96), (0, 0), (0, 28), (10.5, 0))), best: false));
 
         Assert.Equal(new[] { best, onWider }, choices.Top);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheBestLayoutOnALargerSheet_IsNotAnAlternative(bool largerFirst)
+    {
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(Stock(), (0, 0), (0, 28), (10, 0)));
+        var onLonger = Layout(Sheet(Stock("long", 48, 120), (0, 0), (0, 28), (10, 0)));
+
+        // Engines report the larger copies of a plan before the plan itself.
+        if (largerFirst)
+            choices.Add(onLonger, best: false);
+        choices.Add(best, best: true);
+        if (!largerFirst)
+            Assert.False(choices.Add(onLonger, best: false));
+
+        Assert.Equal(new[] { best }, choices.Top);
+    }
+
+    [Fact]
+    public void ALayoutKnownOnASmallerSheet_IsNotOfferedOnALargerOne_AndTheNextOfItsFamilyIs()
+    {
+        var longer = Stock("long", 48, 120);
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(Stock(), (0, 0), (0, 28), (10, 0)));
+        var onLonger = Layout(Sheet(longer, (0, 0), (0, 20), (11, 0)));
+        var needsLonger = Layout(Sheet(longer, (0, 0), (0, 28), (88, 0)));
+
+        choices.Add(best, best: true);
+        choices.Add(needsLonger, best: false);
+        choices.Add(onLonger, best: false);
+        Assert.Equal(new[] { best, onLonger }, choices.Top);
+
+        // The same arrangement also fits the best's size. It loses to the best there, but the
+        // longer sheet is no longer a reason to offer it.
+        Assert.True(choices.Add(Layout(Sheet(Stock(), (0, 0), (0, 20), (11, 0))), best: false));
+        Assert.Equal(new[] { best, needsLonger }, choices.Top);
+    }
+
+    [Fact]
+    public void ABestOnTheLargerSheet_HidesItsCopyOnTheSmallerOne()
+    {
+        // Salvage credit or sheet costs can make the larger sheet the engine's pick.
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(Stock("long", 48, 120), (0, 0), (0, 28), (10, 0)));
+
+        choices.Add(Layout(Sheet(Stock(), (0, 0), (0, 28), (10, 0))), best: false);
+        choices.Add(best, best: true);
+
+        Assert.Equal(new[] { best }, choices.Top);
+    }
+
+    [Fact]
+    public void ALastSheetOfAnotherSize_IsStillTheSameArrangement()
+    {
+        var stock = Stock();
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(stock, (0, 0), (0, 28)) with { Quantity = 2 });
+        var lastOnLonger = Layout(Sheet(stock, (0, 0), (0, 28)), Sheet(Stock("long", 48, 120), (0, 0), (0, 28)));
+
+        choices.Add(best, best: true);
+
+        Assert.False(choices.Add(lastOnLonger, best: false));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void InEveryQuadrant_ACopyOnALargerSheetIsNotAnAlternative(int quadrant)
+    {
+        // Packed from the sheet's lower-left corner, which is not the origin outside quadrant 1.
+        ProposedPlate Packed(double width, double length)
+        {
+            var x = quadrant is 2 or 3 ? -length : 0;
+            var y = quadrant is 3 or 4 ? -width : 0;
+            var stock = new NestPlateStock($"{width}x{length}", new Size(width, length), quantity: null,
+                partSpacing: 0.25, quadrant: quadrant);
+            return Sheet(stock, (x, y), (x, y + 28), (x + 10, y));
+        }
+        var choices = new NestLayoutChoices();
+        var best = Layout(Packed(48, 96));
+
+        choices.Add(best, best: true);
+
+        Assert.False(choices.Add(Layout(Packed(48, 120)), best: false));
+        Assert.False(choices.Add(Layout(Packed(60, 120)), best: false));
+        Assert.Equal(new[] { best }, choices.Top);
+    }
+
+    [Fact]
+    public void TheOrderOfPartsAndSheets_DoesNotMakeAnotherArrangement()
+    {
+        var stock = Stock();
+        var longer = Stock("long", 48, 120);
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(stock, (0, 0), (0, 28)) with { Quantity = 2 }, Sheet(stock, (0, 0), (40, 0), (86, 0)));
+        var reordered = Layout(Sheet(stock, (0, 28), (0, 0)), Sheet(stock, (86, 0), (0, 0), (40, 0)),
+            Sheet(longer, (0, 0), (0, 28)));
+
+        choices.Add(best, best: true);
+
+        Assert.False(choices.Add(reordered, best: false));
     }
 
     [Fact]
