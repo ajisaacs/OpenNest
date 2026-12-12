@@ -1,0 +1,153 @@
+using System.Threading;
+using OpenNest.Clamps;
+using OpenNest.CNC;
+using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Engine.Jobs.Placement.Fillers;
+using OpenNest.Geometry;
+
+namespace OpenNest.Engine.Tests.Jobs;
+
+/// <summary>
+/// The Strip engine must only propose placements inside the work area. Two things used to carry a
+/// part past it, and the runner's candidate validation then threw the whole plate away: the
+/// staircase sort restacked interlocked rows a full spacing apart, lengthening a fill that already
+/// reached the sheet edge, and the fillers keep a pair that fits its area only to within the
+/// geometry tolerance, which the validation does not allow.
+/// </summary>
+public class StripWorkAreaTests
+{
+    /// <summary>
+    /// A link tapering from a straight end <paramref name="baseLength"/> long to a round tip:
+    /// rows of these nest tip to tail, so their boxes lie nearer than the part spacing.
+    /// </summary>
+    private static Program Link(double baseLength, double reach, double rise, double tipRadius)
+    {
+        var program = new Program();
+        program.MoveTo(0, -baseLength);
+        program.LineTo(0, 0);
+        program.LineTo(-reach, rise + tipRadius);
+        program.ArcTo(-reach, rise - tipRadius, -reach, rise, RotationType.CCW);
+        program.LineTo(0, -baseLength);
+        return program;
+    }
+
+    /// <summary>A 3 x 2 block with an arm rising off its left side to a round end.</summary>
+    private static Program Bracket()
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(3, 0);
+        program.LineTo(3, 2);
+        program.LineTo(0, 2);
+        program.LineTo(-2.2, 3.1);
+        program.ArcTo(-2.2, 2.1, -2.2, 2.6, RotationType.CCW);
+        program.LineTo(0, 0);
+        return program;
+    }
+
+    /// <summary>48 x 96 with a front clamp rail: four clamps, 1.5 wide and 0.625 deep.</summary>
+    private static NestPlateStock ClampRailSheet()
+    {
+        var clamps = new[] { 20.0, 40, 60, 80 }
+            .Select((center, index) =>
+                new ClampZone($"clamp-{index + 1}", new Box(center - 0.75, 0, 1.5, 0.625)))
+            .ToList();
+        return new NestPlateStock("sheet", new Size(48, 96), 1, 0.25,
+            new Spacing(0.25, 0.25, 0.25, 0.25), 1, null, clamps);
+    }
+
+    // The first job fails on the staircase sort alone; the second also has a pair that the
+    // fillers' tolerance let end a few millionths past the work area.
+    [Theory]
+    [InlineData(2, 2.4, 0.9, 0.5, 175, 80)]
+    [InlineData(2, 3.2, 0.5, 0.4, 150, 80)]
+    public void InterlockingPartsOnAClampRailSheet_StayInsideTheWorkArea(
+        double baseLength, double reach, double rise, double tipRadius, int brackets, int links)
+    {
+        var parts = new[]
+        {
+            new NestJobPart("bracket", PartGeometrySnapshot.FromProgram(Bracket()), brackets),
+            new NestJobPart("link",
+                PartGeometrySnapshot.FromProgram(Link(baseLength, reach, rise, tipRadius)), links),
+        };
+        var job = new NestJob(parts, new[] { ClampRailSheet() }, new NestJobOptions("Strip"));
+
+        var result = new FixedStrategyNestingEngine("Strip").Solve(job);
+
+        Assert.Equal(NestJobStatus.Complete, result.Status);
+        Assert.Equal(brackets + links, result.Plates.Sum(plate => plate.Placements.Count));
+    }
+
+    // Work area x 1..19, y 1..9.
+    private static NestPlateStock SmallSheet() =>
+        new("sheet", new Size(10, 20), 1, 0.25, new Spacing(1, 1, 1, 1), 1);
+
+    private static NestJobPart Plate4x3() =>
+        new("plate", PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(4, 3)), 1);
+
+    /// <summary>A filler that answers with its first item's part at a fixed place.</summary>
+    private sealed class FixedPlaceFiller(Plate plate, Vector location) : PlateFiller(plate)
+    {
+        public override List<Part> Nest(
+            List<NestItem> items, IProgress<NestProgress> progress, CancellationToken token) =>
+            [new Part(items[0].Drawing, location)];
+    }
+
+    private static PlateCandidate PlaceAt(NestPlateStock stock, NestJobPart part, Vector location) =>
+        new PlateNester(plate => new FixedPlaceFiller(plate, location))
+            .Place(new PlatePlacementRequest(stock, [part]));
+
+    private static void Validate(PlateCandidate candidate, NestPlateStock stock, NestJobPart part) =>
+        NestJobValidator.ValidateCandidate(
+            candidate,
+            stock,
+            new Dictionary<string, int> { [part.Id] = part.Quantity },
+            new Dictionary<string, NestJobPart> { [part.Id] = part }
+        );
+
+    [Theory]
+    [InlineData(5, 6.000005, 5, 6)] // past the top
+    [InlineData(15.000004, 3, 15, 3)] // past the right
+    [InlineData(0.999996, 0.999995, 1, 1)] // past the left and the bottom
+    public void PartWithinTheFillersToleranceOfTheWorkArea_IsMovedBackToItsEdge(
+        double x, double y, double expectedX, double expectedY)
+    {
+        var stock = SmallSheet();
+        var part = Plate4x3();
+
+        var candidate = PlaceAt(stock, part, new Vector(x, y));
+
+        var placement = Assert.Single(candidate.Placements);
+        Assert.Equal(expectedX, placement.X, 9);
+        Assert.Equal(expectedY, placement.Y, 9);
+        Validate(candidate, stock, part);
+    }
+
+    [Fact]
+    public void PartTheValidationAlreadyAccepts_IsNotMoved()
+    {
+        var stock = SmallSheet();
+        var part = Plate4x3();
+        // 5e-8 past the top: inside the validation's own tolerance.
+        var location = new Vector(5, 6.00000005);
+
+        var placement = Assert.Single(PlaceAt(stock, part, location).Placements);
+
+        Assert.Equal(location.X, placement.X);
+        Assert.Equal(location.Y, placement.Y);
+    }
+
+    [Fact]
+    public void PartFartherOutThanTheFillersTolerance_IsLeftForTheValidationToRefuse()
+    {
+        var stock = SmallSheet();
+        var part = Plate4x3();
+        var location = new Vector(5, 6.001);
+
+        var candidate = PlaceAt(stock, part, location);
+
+        Assert.Equal(location.Y, Assert.Single(candidate.Placements).Y);
+        Assert.Throws<InvalidOperationException>(() => Validate(candidate, stock, part));
+    }
+}

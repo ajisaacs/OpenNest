@@ -51,6 +51,15 @@ see each earlier fill as one envelope, so a part's box can still fit between the
 largest remnant is often a sliver along an edge that holds nothing. Strip packs its leftovers the
 same way, in place of the two orders above.
 
+Strip sorts each fill's rows (or columns) shortest first, so the room beside them is a staircase.
+Rows whose boxes are nearer than the part spacing interlock, keeping the spacing only as they lie,
+so they move as one, and the sorted rows never end farther out than the fill did.
+
+The fillers keep a part, or an interlocked pair, that fits its area to within the geometry
+tolerance (0.00001), while the runner's candidate validation holds the work area closer. In whole
+jobs the four strategies move a part that far past the work area back to its edge
+(`PlateNester.PullInside`); a part farther out is left for the validation to refuse.
+
 Neither Irregular nor Rectangles wins every job, even within its own lane, so Default runs both
 rather than choosing by part shape; Rectangles adds little time and is also the fallback when an
 Irregular layout fails the check. Default runs Rectangles first, then Raster, then Circles, then

@@ -8,7 +8,9 @@ namespace OpenNest.Engine.Jobs;
 /// <summary>Validates a trial against immutable job geometry before the runner commits accounting.</summary>
 internal static class NestJobPlacementValidator
 {
-    private const double Epsilon = 0.0000001;
+    /// <summary>How far past the work area a candidate's contour may reach.</summary>
+    internal const double WorkAreaTolerance = 0.0000001;
+    private const double Epsilon = WorkAreaTolerance;
     // Flattening for the placement overlap check: the same 0.001 Part.Intersects uses. Part
     // spacing is judged by NestLayoutCheck.KeepsSpacing instead, so this validator and the
     // layout check accept exactly the same pairs.

@@ -45,4 +45,78 @@ public class SortStripsTests
             $"Resequenced columns must not exceed the original footprint: original span {originalSpan}, new span {newSpan}"
         );
     }
+
+    private static double Span(IEnumerable<Part> parts) =>
+        parts.Max(p => p.BoundingBox.Top) - parts.Min(p => p.BoundingBox.Bottom);
+
+    [Fact]
+    public void SortRowsByWidth_RowsNearerThanTheSpacing_MoveAsOneAndKeepTheSpan()
+    {
+        // Three rows 4 high whose boxes are 0.2 apart at a 0.25 spacing, as interlocked rows
+        // are: the outlines keep the spacing only as they lie. Restacking them a full spacing
+        // apart would lengthen the fill by 0.05 a gap, past the area it was fitted to.
+        var wide = MakeRectPart(0, 0, 30, 4);
+        var narrow = MakeRectPart(0, 4.2, 10, 4);
+        var medium = MakeRectPart(0, 8.4, 20, 4);
+        var parts = new List<Part> { wide, narrow, medium };
+
+        IterativeShrinkFiller.SortRowsByWidth(parts, spacing: 0.25);
+
+        Assert.Equal(12.4, Span(parts), 9);
+        Assert.Equal(0, wide.BoundingBox.Bottom, 9);
+        Assert.Equal(4.2, narrow.BoundingBox.Bottom, 9);
+        Assert.Equal(8.4, medium.BoundingBox.Bottom, 9);
+    }
+
+    [Fact]
+    public void SortRowsByWidth_RowsAFullSpacingApart_AreSortedNarrowestFirst()
+    {
+        var wide = MakeRectPart(0, 0, 30, 4);
+        var narrow = MakeRectPart(0, 4.25, 10, 4);
+        var medium = MakeRectPart(0, 8.5, 20, 4);
+        var parts = new List<Part> { wide, narrow, medium };
+
+        IterativeShrinkFiller.SortRowsByWidth(parts, spacing: 0.25);
+
+        Assert.Equal(0, narrow.BoundingBox.Bottom, 9);
+        Assert.Equal(4.25, medium.BoundingBox.Bottom, 9);
+        Assert.Equal(8.5, wide.BoundingBox.Bottom, 9);
+        Assert.Equal(12.5, Span(parts), 9);
+    }
+
+    [Fact]
+    public void SortRowsByWidth_InterlockedRowsMoveTogetherPastASeparateRow()
+    {
+        // The two wide rows are 0.2 apart and stay so; the narrow row above them is a full
+        // spacing away and sorts to the bottom.
+        var lower = MakeRectPart(0, 0, 30, 4);
+        var upper = MakeRectPart(0, 4.2, 30, 4);
+        var narrow = MakeRectPart(0, 8.45, 10, 4);
+        var parts = new List<Part> { lower, upper, narrow };
+
+        IterativeShrinkFiller.SortRowsByWidth(parts, spacing: 0.25);
+
+        Assert.Equal(0, narrow.BoundingBox.Bottom, 9);
+        Assert.Equal(4.25, lower.BoundingBox.Bottom, 9);
+        Assert.Equal(8.45, upper.BoundingBox.Bottom, 9);
+        Assert.Equal(12.45, Span(parts), 9);
+    }
+
+    [Fact]
+    public void SortColumnsByHeight_GapsAHairUnderTheSpacing_DoNotAddUpPastTheSpan()
+    {
+        // Columns 4e-6 nearer than the spacing still sort, but never restack wider than the
+        // fill's own gaps: eleven such gaps at the full spacing would end 4.4e-5 farther out.
+        const double gap = 0.25 - 0.000004;
+        var parts = new List<Part>();
+        for (var i = 0; i < 12; i++)
+            parts.Add(MakeRectPart(i * (2 + gap), 0, 2, 30 - i));
+        var originalRight = parts.Max(p => p.BoundingBox.Right);
+
+        IterativeShrinkFiller.SortColumnsByHeight(parts, spacing: 0.25);
+
+        Assert.True(parts.Max(p => p.BoundingBox.Right) <= originalRight + 1e-9);
+        Assert.Equal(19, parts[0].BoundingBox.Width, 9); // shortest column first
+        Assert.Equal(0, parts[0].BoundingBox.Left, 9);
+    }
 }

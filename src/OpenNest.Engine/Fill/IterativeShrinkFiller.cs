@@ -218,14 +218,24 @@ namespace OpenNest.Engine.Fill
 
             parts.Sort((a, b) => primaryEdge(a.BoundingBox).CompareTo(primaryEdge(b.BoundingBox)));
 
+            // A strip ends only where the next part's box is a full spacing away. Rows or columns
+            // nearer than that by their boxes interlock: their outlines keep the spacing only as
+            // they lie, so they move as one strip, and restacking them a spacing apart would
+            // lengthen the fill past the area it was fitted to.
             var strips = new List<List<Part>>();
             var strip = new List<Part> { parts[0] };
             var stripExtent = extentEdge(parts[0].BoundingBox);
+            var gap = spacing;
 
             for (var i = 1; i < parts.Count; i++)
             {
-                if (primaryEdge(parts[i].BoundingBox) > stripExtent + spacing / 2)
+                var room = primaryEdge(parts[i].BoundingBox) - stripExtent;
+                if (room >= spacing - OpenNest.Math.Tolerance.Epsilon)
                 {
+                    // Never restack wider than the fill's own tightest gap, or rounding in the
+                    // gaps would add up past the original footprint.
+                    if (room < gap)
+                        gap = room;
                     strips.Add(strip);
                     strip = new List<Part> { parts[i] };
                     stripExtent = extentEdge(parts[i].BoundingBox);
@@ -246,7 +256,8 @@ namespace OpenNest.Engine.Fill
             // Use the required clearance as the inter-strip gap, not a gap sampled from one
             // original pair: actual placement gaps vary for irregular/mixed-size geometry, and
             // replaying a larger sampled gap across every reordered pair can push the trailing
-            // strip past the original (already plate-fitted) footprint.
+            // strip past the original (already plate-fitted) footprint. Every original gap is
+            // at least this one, so the restacked strips end no farther out than they did.
             strips.Sort((a, b) => sortMetric(a).CompareTo(sortMetric(b)));
 
             var pos = primaryEdge(parts[0].BoundingBox);
@@ -262,7 +273,7 @@ namespace OpenNest.Engine.Fill
                         part.Offset(offset);
                 }
 
-                pos = stripMax(s) + spacing;
+                pos = stripMax(s) + gap;
             }
 
             parts.Clear();

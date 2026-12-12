@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 
 using OpenNest.Engine.Jobs.Adapters;
 using OpenNest.Engine.Jobs.Placement.Fillers;
+using OpenNest.Geometry;
 namespace OpenNest.Engine.Jobs.Placement;
 
 /// <summary>
@@ -66,6 +68,47 @@ internal sealed class PlateNester : IPlateNester
         if (parts == null)
             throw new InvalidOperationException("Filler returned null placements.");
 
+        PullInside(parts, request.Stock.WorkArea);
         return new PlateCandidate(context.MapPlacements(parts));
     }
+
+    /// <summary>
+    /// Moves a part that ends within the fillers' tolerance past the work area back to its edge.
+    /// The fillers keep a part, or an interlocked pair, that fits their area to within the
+    /// geometry tolerance (<see cref="NestTolerances.WorkAreaSlack"/>), while the runner's
+    /// candidate validation holds the work area far closer and refuses the whole plate. The move
+    /// is a small part of the spacing slack, so the part's neighbors stay legal. A part the
+    /// validation already accepts is not touched, and one farther out is left for it to refuse.
+    /// </summary>
+    internal static void PullInside(IEnumerable<Part> parts, Box workArea)
+    {
+        foreach (var part in parts)
+        {
+            if (part == null)
+                continue;
+            var box = part.BoundingBox;
+            var x = Pull(workArea.Left - box.Left, box.Right - workArea.Right);
+            var y = Pull(workArea.Bottom - box.Bottom, box.Top - workArea.Top);
+            if (x != 0 || y != 0)
+                part.Offset(x, y);
+        }
+    }
+
+    /// <summary>
+    /// The move along one axis for a part <paramref name="under"/> past the low edge and
+    /// <paramref name="over"/> past the high edge (negative when inside): back to the edge it
+    /// passed, when that is within the fillers' tolerance and leaves the other edge inside.
+    /// </summary>
+    private static double Pull(double under, double over)
+    {
+        if (InReach(under) && over + under <= 0)
+            return under;
+        if (InReach(over) && under + over <= 0)
+            return -over;
+        return 0;
+    }
+
+    private static bool InReach(double overhang) =>
+        overhang > NestJobPlacementValidator.WorkAreaTolerance
+        && overhang <= NestTolerances.WorkAreaSlack;
 }
