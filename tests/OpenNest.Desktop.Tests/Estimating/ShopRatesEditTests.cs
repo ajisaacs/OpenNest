@@ -118,6 +118,89 @@ public class ShopRatesEditTests
     }
 
     [Fact]
+    public void Kilograms_AreTypedAndShownAsIs_AndStoredInPounds()
+    {
+        var edit = new ShopRatesEdit
+        {
+            WeightUnit = WeightUnit.Kilograms,
+            Machines = [new MachineRateRow("Laser 1", "100", true, "0.35")],
+            Materials = [new MaterialPriceRow("Mild Steel", "", "1.5")],
+            TwoPeopleWeight = 20,
+            CraneWeight = 70,
+        };
+
+        Assert.True(edit.TryBuild(new ShopRates(), out var rates, out var errors, Us), string.Join("; ", errors));
+        Assert.Equal(1.5 * 0.45359237, rates!.Materials.Single().PricePerPound, 12);
+        Assert.Equal(0.35 * 0.45359237, rates.FindMachine("Laser 1")!.PackingPerPound, 12);
+        Assert.Equal(44.092, rates.Handling.TwoPeoplePounds, 3);
+        Assert.Equal(154.324, rates.Handling.CranePounds, 3);
+
+        // What was typed shows again after a save and reload, with no conversion noise.
+        var shown = ShopRatesEdit.From(ShopRates.Parse(rates.ToJson(), out _), new[] { "Laser 1" }, Us);
+        Assert.Equal(WeightUnit.Kilograms, shown.WeightUnit);
+        Assert.Equal("1.5", shown.Materials.Single().Price);
+        Assert.Equal("0.35", shown.Machines.Single().PackingRate);
+        Assert.Equal((20.0, 70.0), (shown.TwoPeopleWeight, shown.CraneWeight));
+    }
+
+    [Fact]
+    public void ConvertTo_KeepsWhatTheRatesMean()
+    {
+        var pounds = new ShopRatesEdit
+        {
+            Machines = [new MachineRateRow("Laser 1", "100", true, "", "5"), new MachineRateRow("Laser 2", "", true, "abc")],
+            Materials = [new MaterialPriceRow("Mild Steel", "", "0,55"), new MaterialPriceRow("Aluminum", "", "")],
+            TwoPeopleWeight = 50,
+        };
+        var german = CultureInfo.GetCultureInfo("de-DE");
+
+        var kilograms = pounds.ConvertTo(WeightUnit.Kilograms, german);
+
+        Assert.Equal("1,2125424", kilograms.Materials[0].Price);
+        Assert.Equal(22.6796185, kilograms.TwoPeopleWeight, 7);
+        Assert.Equal(0, kilograms.CraneWeight); // off stays off
+        // Blank and unreadable cells stay as typed; other cells do not change.
+        Assert.Equal("", kilograms.Materials[1].Price);
+        Assert.Equal(pounds.Machines, kilograms.Machines);
+
+        var back = kilograms.ConvertTo(WeightUnit.Pounds, german);
+        Assert.Equal("0,55", back.Materials[0].Price);
+        Assert.Equal(50, back.TwoPeopleWeight);
+        Assert.Same(back, back.ConvertTo(WeightUnit.Pounds, german));
+    }
+
+    [Theory]
+    [InlineData(WeightUnit.Pounds, WeightUnit.Kilograms)]
+    [InlineData(WeightUnit.Kilograms, WeightUnit.Pounds)]
+    public void SwitchingTheUnitAndBack_GivesWhatWasTyped(WeightUnit typedIn, WeightUnit other)
+    {
+        for (var i = 1; i <= 5000; i++)
+        {
+            var price = (i * 0.0037m).ToString(Us);
+            var edit = new ShopRatesEdit
+            {
+                WeightUnit = typedIn,
+                Materials = [new MaterialPriceRow("Mild Steel", "", price)],
+                CraneWeight = i / 10.0,
+            };
+
+            var back = edit.ConvertTo(other, Us).ConvertTo(typedIn, Us);
+
+            Assert.Equal(double.Parse(price, Us), double.Parse(back.Materials[0].Price, Us));
+            Assert.Equal(edit.CraneWeight, back.CraneWeight);
+        }
+    }
+
+    [Fact]
+    public void APriceProblemNamesTheUnit()
+    {
+        var edit = new ShopRatesEdit { WeightUnit = WeightUnit.Kilograms, Materials = [new MaterialPriceRow("Aluminum", "", "-1")] };
+
+        Assert.False(edit.TryBuild(new ShopRates(), out _, out var errors, Us));
+        Assert.Contains("price per kilogram", Assert.Single(errors));
+    }
+
+    [Fact]
     public void SetupMinutes_ShowsSavesAndIsChecked()
     {
         var stored = new ShopRates
@@ -197,12 +280,12 @@ public class ShopRatesEditTests
             .TryBuild(new ShopRates(), out _, out var errors, Us));
         Assert.Equal(new[] { "Handling times must be zero or more.", "Unload limits must be zero (off) or more." }, errors);
 
-        Assert.False(new ShopRatesEdit { TwoPeoplePounds = 150, CranePounds = 100 }
+        Assert.False(new ShopRatesEdit { TwoPeopleWeight = 150, CraneWeight = 100 }
             .TryBuild(new ShopRates(), out _, out errors, Us));
         Assert.Equal("The crane weight must be above the two-people weight.", Assert.Single(errors));
 
         // Either weight limit may be off on its own.
-        Assert.True(new ShopRatesEdit { TwoPeoplePounds = 0, CranePounds = 100 }.TryBuild(new ShopRates(), out _, out _, Us));
+        Assert.True(new ShopRatesEdit { TwoPeopleWeight = 0, CraneWeight = 100 }.TryBuild(new ShopRates(), out _, out _, Us));
     }
 
     // Made-up rates as an older version saved them, with an efficiency on one machine.

@@ -71,6 +71,38 @@ public class ShopRatesFormTests
     });
 
     [Fact]
+    public void ChoosingKilogramsConvertsTheShownWeightsAndRelabelsThem() => RunSta(() =>
+    {
+        using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        ShopRates? saved = null;
+        form.SaveRates = rates => saved = rates;
+        var materials = Control<DataGridView>(form, "materialsGrid");
+        Assert.Equal("Price per lb", materials.Columns[2].HeaderText);
+
+        Control<ComboBox>(form, "weightUnitBox").SelectedIndex = 1;
+
+        Assert.Equal("Price per kg", materials.Columns[2].HeaderText);
+        Assert.Equal("Packing / kg", Control<DataGridView>(form, "machinesGrid").Columns[2].HeaderText);
+        Assert.Equal(1.1023113.ToString(System.Globalization.CultureInfo.CurrentCulture), materials.Rows[0].Cells[2].Value);
+        var crane = Control<OpenNest.Controls.NumericUpDown>(form, "craneWeightBox");
+        Assert.Equal("kg", crane.Suffix);
+        Assert.Equal(68.038856, (double)crane.Value, 6);
+
+        Click(form);
+
+        Assert.Equal(WeightUnit.Kilograms, saved!.WeightUnit);
+        Assert.Equal(0.5, saved.Materials.Single().PricePerPound, 6);
+        Assert.Equal(6.5, saved.FindMachine("Laser 1")!.PackingPerPound, 6);
+        Assert.Equal(150, saved.Handling.CranePounds, 5);
+        Assert.Equal(100, saved.FindMachine("Laser 1")!.HourlyRate);
+
+        using var reopened = new ShopRatesForm(saved, new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));
+        Assert.Equal(1, Control<ComboBox>(reopened, "weightUnitBox").SelectedIndex);
+        Assert.Equal("1.1023113".Replace(".", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator),
+            Control<DataGridView>(reopened, "materialsGrid").Rows[0].Cells[2].Value);
+    });
+
+    [Fact]
     public void ANegativeHourlyRateIsNotSaved() => RunSta(() =>
     {
         using var form = new ShopRatesForm(Stored(), new[] { "Laser 1" }, Array.Empty<string>(), ("Saved on this PC.", false));

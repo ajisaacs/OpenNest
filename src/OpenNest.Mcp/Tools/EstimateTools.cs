@@ -200,6 +200,7 @@ namespace OpenNest.Mcp.Tools
                     remnantSalvageRate = estimate.Rates.SalvageRate,
                     laborRate = estimate.Rates.LaborRate,
                     packingPerPound = estimate.Rates.PackingPerPound,
+                    shopWeightUnit = WeightUnitHelper.GetShortString(estimate.Rates.WeightUnit),
                     loadMinutesPerSheet = estimate.Rates.LoadMinutes,
                     unloadMinutes = new
                     {

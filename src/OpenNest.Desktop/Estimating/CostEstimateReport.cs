@@ -139,7 +139,8 @@ public sealed class CostEstimateReport
                 + $"load {Minutes(rates.LoadMinutes)} min, unload {Minutes(rates.OnePersonUnloadMinutes)}/"
                 + $"{Minutes(rates.TwoPeopleUnloadMinutes)}/{Minutes(rates.CraneUnloadMinutes)} min";
             if (rates.PackingPerPound > 0)
-                text += $", packing {MoneyText.Format(rates.PackingPerPound, provider)}/lb";
+                text += $", packing {MoneyText.Format(WeightUnitHelper.FromPerPound(rates.PackingPerPound, rates.WeightUnit), provider)}"
+                    + $"/{WeightUnitHelper.GetShortString(rates.WeightUnit)}";
             return rates.SalvageRate > 0
                 ? text + $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
                 : text + ", no remnant credit";
@@ -236,12 +237,15 @@ public sealed class CostEstimateReport
     {
         if (unload == null)
             return "";
+        var weightUnit = Estimate.Rates?.WeightUnit ?? WeightUnit.Pounds;
         var lines = new List<string>
         {
             unload.Overridden
                 ? "Set on the drawing (Drawing Properties)."
                 : "From the shop rates' weight and length limits.",
-            unload.Pounds is { } pounds ? $"Weight {pounds.ToString("0.#", provider)} lb" : "Weight unknown",
+            unload.Pounds is { } pounds
+                ? $"Weight {WeightUnitHelper.FromPounds(pounds, weightUnit).ToString("0.#", provider)} {WeightUnitHelper.GetShortString(weightUnit)}"
+                : "Weight unknown",
         };
         if (unload.LengthRatio is { } ratio)
             lines.Add($"Long side / thickness {ratio.ToString("0", provider)}");

@@ -45,6 +45,27 @@ public sealed class ShopRatesTests : IDisposable
     };
 
     [Fact]
+    public void WeightUnit_IsStoredOnlyForKilograms_AndNeverChangesTheNumbers()
+    {
+        var rates = new ShopRates { Materials = { new MaterialPrice { Name = "Mild Steel", PricePerPound = 0.6 } } };
+        Assert.DoesNotContain("weightUnit", rates.ToJson());
+
+        rates.WeightUnit = WeightUnit.Kilograms;
+        Assert.Contains("\"weightUnit\": \"kg\"", rates.ToJson());
+        var read = ShopRates.Parse(rates.ToJson(), out _);
+        Assert.Equal(WeightUnit.Kilograms, read.WeightUnit);
+        Assert.Equal(0.6, read.Materials.Single().PricePerPound);
+        Assert.Null(read.Unknown);
+    }
+
+    [Theory]
+    [InlineData("{}", WeightUnit.Pounds)]
+    [InlineData("{ \"weightUnit\": \"KG\" }", WeightUnit.Kilograms)]
+    [InlineData("{ \"weightUnit\": \"stone\" }", WeightUnit.Pounds)]
+    public void WeightUnit_ReadsAsPoundsUnlessKilograms(string json, WeightUnit expected) =>
+        Assert.Equal(expected, ShopRates.Parse(json, out _).WeightUnit);
+
+    [Fact]
     public void SaveThenLoad_RoundTrips()
     {
         var path = Path.Combine(directory, "nested", "shop-rates.json");

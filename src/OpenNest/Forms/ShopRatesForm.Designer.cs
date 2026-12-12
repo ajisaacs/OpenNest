@@ -30,6 +30,8 @@ namespace OpenNest.Forms
         {
             System.Windows.Forms.DataGridViewCellStyle rightAligned = new System.Windows.Forms.DataGridViewCellStyle();
             this.sourceLabel = new System.Windows.Forms.Label();
+            this.labelWeightUnit = new System.Windows.Forms.Label();
+            this.weightUnitBox = new System.Windows.Forms.ComboBox();
             this.machinesGroup = new System.Windows.Forms.GroupBox();
             this.machinesGrid = new System.Windows.Forms.DataGridView();
             this.machineColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -67,10 +69,10 @@ namespace OpenNest.Forms
             this.twoPeopleBox = new OpenNest.Controls.NumericUpDown();
             this.labelCrane = new System.Windows.Forms.Label();
             this.craneBox = new OpenNest.Controls.NumericUpDown();
-            this.labelTwoPeoplePounds = new System.Windows.Forms.Label();
-            this.twoPeoplePoundsBox = new OpenNest.Controls.NumericUpDown();
-            this.labelCranePounds = new System.Windows.Forms.Label();
-            this.cranePoundsBox = new OpenNest.Controls.NumericUpDown();
+            this.labelTwoPeopleWeight = new System.Windows.Forms.Label();
+            this.twoPeopleWeightBox = new OpenNest.Controls.NumericUpDown();
+            this.labelCraneWeight = new System.Windows.Forms.Label();
+            this.craneWeightBox = new OpenNest.Controls.NumericUpDown();
             this.labelFlimsy = new System.Windows.Forms.Label();
             this.flimsyBox = new OpenNest.Controls.NumericUpDown();
             this.handlingNote = new System.Windows.Forms.Label();
@@ -95,8 +97,8 @@ namespace OpenNest.Forms
             ((System.ComponentModel.ISupportInitialize)(this.onePersonBox)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.twoPeopleBox)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.craneBox)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.twoPeoplePoundsBox)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.cranePoundsBox)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.twoPeopleWeightBox)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.craneWeightBox)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.flimsyBox)).BeginInit();
             this.bottomPanel1.SuspendLayout();
             this.SuspendLayout();
@@ -109,8 +111,29 @@ namespace OpenNest.Forms
             this.sourceLabel.ForeColor = System.Drawing.SystemColors.GrayText;
             this.sourceLabel.Location = new System.Drawing.Point(12, 10);
             this.sourceLabel.Name = "sourceLabel";
-            this.sourceLabel.Size = new System.Drawing.Size(616, 18);
+            this.sourceLabel.Size = new System.Drawing.Size(380, 18);
             this.sourceLabel.TabIndex = 0;
+            //
+            // labelWeightUnit
+            //
+            this.labelWeightUnit.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelWeightUnit.AutoSize = true;
+            this.labelWeightUnit.Location = new System.Drawing.Point(400, 10);
+            this.labelWeightUnit.Name = "labelWeightUnit";
+            this.labelWeightUnit.TabIndex = 6;
+            this.labelWeightUnit.Text = "Weights in :";
+            //
+            // weightUnitBox
+            //
+            this.weightUnitBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.weightUnitBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.weightUnitBox.Items.AddRange(new object[] { "Pounds (lb)", "Kilograms (kg)" });
+            this.weightUnitBox.Location = new System.Drawing.Point(488, 6);
+            this.weightUnitBox.Name = "weightUnitBox";
+            this.weightUnitBox.Size = new System.Drawing.Size(140, 24);
+            this.weightUnitBox.TabIndex = 6;
+            this.weightUnitBox.MouseWheel += new System.Windows.Forms.MouseEventHandler(this.weightUnitBox_MouseWheel);
+            this.weightUnitBox.SelectedIndexChanged += new System.EventHandler(this.weightUnitBox_SelectedIndexChanged);
             //
             // machinesGroup
             //
@@ -417,10 +440,10 @@ namespace OpenNest.Forms
             this.handlingGroup.Controls.Add(this.twoPeopleBox);
             this.handlingGroup.Controls.Add(this.labelCrane);
             this.handlingGroup.Controls.Add(this.craneBox);
-            this.handlingGroup.Controls.Add(this.labelTwoPeoplePounds);
-            this.handlingGroup.Controls.Add(this.twoPeoplePoundsBox);
-            this.handlingGroup.Controls.Add(this.labelCranePounds);
-            this.handlingGroup.Controls.Add(this.cranePoundsBox);
+            this.handlingGroup.Controls.Add(this.labelTwoPeopleWeight);
+            this.handlingGroup.Controls.Add(this.twoPeopleWeightBox);
+            this.handlingGroup.Controls.Add(this.labelCraneWeight);
+            this.handlingGroup.Controls.Add(this.craneWeightBox);
             this.handlingGroup.Controls.Add(this.labelFlimsy);
             this.handlingGroup.Controls.Add(this.flimsyBox);
             this.handlingGroup.Controls.Add(this.handlingNote);
@@ -503,41 +526,41 @@ namespace OpenNest.Forms
             this.craneBox.Suffix = "min";
             this.craneBox.TabIndex = 12;
             //
-            // labelTwoPeoplePounds
+            // labelTwoPeopleWeight
             //
-            this.labelTwoPeoplePounds.AutoSize = true;
-            this.labelTwoPeoplePounds.Location = new System.Drawing.Point(276, 93);
-            this.labelTwoPeoplePounds.Name = "labelTwoPeoplePounds";
-            this.labelTwoPeoplePounds.TabIndex = 6;
-            this.labelTwoPeoplePounds.Text = "when heavier than";
+            this.labelTwoPeopleWeight.AutoSize = true;
+            this.labelTwoPeopleWeight.Location = new System.Drawing.Point(276, 93);
+            this.labelTwoPeopleWeight.Name = "labelTwoPeopleWeight";
+            this.labelTwoPeopleWeight.TabIndex = 6;
+            this.labelTwoPeopleWeight.Text = "when heavier than";
             //
-            // twoPeoplePoundsBox
+            // twoPeopleWeightBox
             //
-            this.twoPeoplePoundsBox.DecimalPlaces = 1;
-            this.twoPeoplePoundsBox.Location = new System.Drawing.Point(496, 90);
-            this.twoPeoplePoundsBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
-            this.twoPeoplePoundsBox.Name = "twoPeoplePoundsBox";
-            this.twoPeoplePoundsBox.Size = new System.Drawing.Size(110, 22);
-            this.twoPeoplePoundsBox.Suffix = "lb";
-            this.twoPeoplePoundsBox.TabIndex = 7;
+            this.twoPeopleWeightBox.DecimalPlaces = 1;
+            this.twoPeopleWeightBox.Location = new System.Drawing.Point(496, 90);
+            this.twoPeopleWeightBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            this.twoPeopleWeightBox.Name = "twoPeopleWeightBox";
+            this.twoPeopleWeightBox.Size = new System.Drawing.Size(110, 22);
+            this.twoPeopleWeightBox.Suffix = "lb";
+            this.twoPeopleWeightBox.TabIndex = 7;
             //
-            // labelCranePounds
+            // labelCraneWeight
             //
-            this.labelCranePounds.AutoSize = true;
-            this.labelCranePounds.Location = new System.Drawing.Point(276, 157);
-            this.labelCranePounds.Name = "labelCranePounds";
-            this.labelCranePounds.TabIndex = 13;
-            this.labelCranePounds.Text = "when heavier than";
+            this.labelCraneWeight.AutoSize = true;
+            this.labelCraneWeight.Location = new System.Drawing.Point(276, 157);
+            this.labelCraneWeight.Name = "labelCraneWeight";
+            this.labelCraneWeight.TabIndex = 13;
+            this.labelCraneWeight.Text = "when heavier than";
             //
-            // cranePoundsBox
+            // craneWeightBox
             //
-            this.cranePoundsBox.DecimalPlaces = 1;
-            this.cranePoundsBox.Location = new System.Drawing.Point(496, 154);
-            this.cranePoundsBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
-            this.cranePoundsBox.Name = "cranePoundsBox";
-            this.cranePoundsBox.Size = new System.Drawing.Size(110, 22);
-            this.cranePoundsBox.Suffix = "lb";
-            this.cranePoundsBox.TabIndex = 14;
+            this.craneWeightBox.DecimalPlaces = 1;
+            this.craneWeightBox.Location = new System.Drawing.Point(496, 154);
+            this.craneWeightBox.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            this.craneWeightBox.Name = "craneWeightBox";
+            this.craneWeightBox.Size = new System.Drawing.Size(110, 22);
+            this.craneWeightBox.Suffix = "lb";
+            this.craneWeightBox.TabIndex = 14;
             //
             // labelFlimsy
             //
@@ -575,7 +598,7 @@ namespace OpenNest.Forms
             this.bottomPanel1.Location = new System.Drawing.Point(0, 748);
             this.bottomPanel1.Name = "bottomPanel1";
             this.bottomPanel1.Size = new System.Drawing.Size(640, 50);
-            this.bottomPanel1.TabIndex = 6;
+            this.bottomPanel1.TabIndex = 7;
             //
             // helpLink
             //
@@ -616,6 +639,8 @@ namespace OpenNest.Forms
             this.CancelButton = this.cancelButton;
             this.ClientSize = new System.Drawing.Size(640, 798);
             this.Controls.Add(this.sourceLabel);
+            this.Controls.Add(this.labelWeightUnit);
+            this.Controls.Add(this.weightUnitBox);
             this.Controls.Add(this.machinesGroup);
             this.Controls.Add(this.materialsGroup);
             this.Controls.Add(this.otherGroup);
@@ -653,8 +678,8 @@ namespace OpenNest.Forms
             ((System.ComponentModel.ISupportInitialize)(this.onePersonBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.twoPeopleBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.craneBox)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.twoPeoplePoundsBox)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.cranePoundsBox)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.twoPeopleWeightBox)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.craneWeightBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.flimsyBox)).EndInit();
             this.bottomPanel1.ResumeLayout(false);
             this.bottomPanel1.PerformLayout();
@@ -665,6 +690,8 @@ namespace OpenNest.Forms
         #endregion
 
         private System.Windows.Forms.Label sourceLabel;
+        private System.Windows.Forms.Label labelWeightUnit;
+        private System.Windows.Forms.ComboBox weightUnitBox;
         private System.Windows.Forms.GroupBox machinesGroup;
         private System.Windows.Forms.DataGridView machinesGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn machineColumn;
@@ -702,10 +729,10 @@ namespace OpenNest.Forms
         private OpenNest.Controls.NumericUpDown twoPeopleBox;
         private System.Windows.Forms.Label labelCrane;
         private OpenNest.Controls.NumericUpDown craneBox;
-        private System.Windows.Forms.Label labelTwoPeoplePounds;
-        private OpenNest.Controls.NumericUpDown twoPeoplePoundsBox;
-        private System.Windows.Forms.Label labelCranePounds;
-        private OpenNest.Controls.NumericUpDown cranePoundsBox;
+        private System.Windows.Forms.Label labelTwoPeopleWeight;
+        private OpenNest.Controls.NumericUpDown twoPeopleWeightBox;
+        private System.Windows.Forms.Label labelCraneWeight;
+        private OpenNest.Controls.NumericUpDown craneWeightBox;
         private System.Windows.Forms.Label labelFlimsy;
         private OpenNest.Controls.NumericUpDown flimsyBox;
         private System.Windows.Forms.Label handlingNote;

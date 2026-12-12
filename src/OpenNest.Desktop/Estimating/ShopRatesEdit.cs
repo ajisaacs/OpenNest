@@ -8,15 +8,18 @@ namespace OpenNest.Desktop.Estimating;
 
 /// <summary>
 /// One machine row of the Shop Rates dialog, as typed; <see cref="OnFile"/> is false for a rated
-/// machine no longer on file. <see cref="PackingPerPound"/> is money per pound of finished parts
-/// for packing them to ship; blank charges none. <see cref="SetupMinutes"/> is setup minutes per
+/// machine no longer on file. <see cref="PackingRate"/> is money per
+/// <see cref="ShopRatesEdit.WeightUnit"/> of finished parts for packing them to ship; blank charges none. <see cref="SetupMinutes"/> is setup minutes per
 /// program on this machine; blank uses the shop-wide setup minutes.
 /// </summary>
 public sealed record MachineRateRow(
-    string Machine, string HourlyRate, bool OnFile = true, string PackingPerPound = "", string SetupMinutes = "");
+    string Machine, string HourlyRate, bool OnFile = true, string PackingRate = "", string SetupMinutes = "");
 
-/// <summary>One material row of the Shop Rates dialog, as typed; an empty grade prices every grade without its own.</summary>
-public sealed record MaterialPriceRow(string Name, string Grade, string PricePerPound);
+/// <summary>
+/// One material row of the Shop Rates dialog, as typed; an empty grade prices every grade without
+/// its own. <see cref="Price"/> is money per <see cref="ShopRatesEdit.WeightUnit"/>.
+/// </summary>
+public sealed record MaterialPriceRow(string Name, string Grade, string Price);
 
 /// <summary>
 /// What the Shop Rates dialog edits (<see cref="ShopRates"/>), with the rules its Save follows:
@@ -30,6 +33,12 @@ public sealed record ShopRatesEdit
     public IReadOnlyList<MachineRateRow> Machines { get; init; } = Array.Empty<MachineRateRow>();
 
     public IReadOnlyList<MaterialPriceRow> Materials { get; init; } = Array.Empty<MaterialPriceRow>();
+
+    /// <summary>
+    /// The unit of every weight here: the material prices, packing rates and unload limits. The
+    /// rates they build are stored in pounds. Change it with <see cref="ConvertTo"/>.
+    /// </summary>
+    public WeightUnit WeightUnit { get; init; }
 
     public double MaterialMarkup { get; init; } = 1;
 
@@ -48,11 +57,11 @@ public sealed record ShopRatesEdit
     /// <summary>Minutes to unload a part with a crane.</summary>
     public double CraneMinutes { get; init; }
 
-    /// <summary>Pounds above which a part takes two people; zero is off.</summary>
-    public double TwoPeoplePounds { get; init; }
+    /// <summary>Weight above which a part takes two people; zero is off.</summary>
+    public double TwoPeopleWeight { get; init; }
 
-    /// <summary>Pounds above which a part takes a crane; zero is off.</summary>
-    public double CranePounds { get; init; }
+    /// <summary>Weight above which a part takes a crane; zero is off.</summary>
+    public double CraneWeight { get; init; }
 
     /// <summary>Long side over thickness above which a part takes two people; zero is off.</summary>
     public double FlimsyRatio { get; init; }
@@ -75,6 +84,7 @@ public sealed record ShopRatesEdit
     {
         rates ??= new ShopRates();
         provider ??= CultureInfo.CurrentCulture;
+        var unit = rates.WeightUnit;
         var rows = new List<MachineRateRow>();
         var listed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in (knownMachines ?? Enumerable.Empty<string>())
@@ -83,13 +93,13 @@ public sealed record ShopRatesEdit
         {
             if (!listed.Add(SharedListNames.Key(name)))
                 continue;
-            rows.Add(Row(name, rates.FindMachine(name), onFile: true, provider));
+            rows.Add(Row(name, rates.FindMachine(name), onFile: true, unit, provider));
         }
         foreach (var (name, rate) in rates.Machines.OrderBy(m => m.Key, StringComparer.CurrentCultureIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(name) || !listed.Add(SharedListNames.Key(name)))
                 continue;
-            rows.Add(Row(name, rate, onFile: false, provider));
+            rows.Add(Row(name, rate, onFile: false, unit, provider));
         }
 
         var credit = rates.RemnantCredit ?? new RemnantCreditSettings();
@@ -99,8 +109,9 @@ public sealed record ShopRatesEdit
             Machines = rows,
             Materials = rates.Materials
                 .Where(m => m != null)
-                .Select(m => new MaterialPriceRow(m.Name ?? "", m.Grade ?? "", Number(m.PricePerPound, provider)))
+                .Select(m => new MaterialPriceRow(m.Name ?? "", m.Grade ?? "", Number(Shown(WeightUnitHelper.FromPerPound(m.PricePerPound, unit), unit), provider)))
                 .ToList(),
+            WeightUnit = unit,
             MaterialMarkup = rates.MaterialMarkup,
             LaborRate = rates.LaborRate,
             SetupMinutes = rates.SetupMinutes,
@@ -111,17 +122,63 @@ public sealed record ShopRatesEdit
             OnePersonMinutes = handling.OnePersonMinutes,
             TwoPeopleMinutes = handling.TwoPeopleMinutes,
             CraneMinutes = handling.CraneMinutes,
-            TwoPeoplePounds = handling.TwoPeoplePounds,
-            CranePounds = handling.CranePounds,
+            TwoPeopleWeight = Shown(WeightUnitHelper.FromPounds(handling.TwoPeoplePounds, unit), unit),
+            CraneWeight = Shown(WeightUnitHelper.FromPounds(handling.CranePounds, unit), unit),
             FlimsyRatio = handling.FlimsyRatio,
         };
     }
 
-    private static MachineRateRow Row(string name, MachineRate rate, bool onFile, IFormatProvider provider) =>
+    /// <summary>
+    /// These values with every weight in <paramref name="unit"/>, the prices and limits converted
+    /// so they mean the same. Converted numbers are rounded to 7 decimals, and one typed with up
+    /// to 4 comes back as typed when the unit is switched back; text that does not read as a
+    /// number, and a blank, stay as typed.
+    /// </summary>
+    public ShopRatesEdit ConvertTo(WeightUnit unit, IFormatProvider provider = null)
+    {
+        if (unit == WeightUnit)
+            return this;
+        provider ??= CultureInfo.CurrentCulture;
+        double Price(double rate, WeightUnit from, WeightUnit to) =>
+            WeightUnitHelper.FromPerPound(WeightUnitHelper.ToPerPound(rate, from), to);
+        double Limit(double weight, WeightUnit from, WeightUnit to) =>
+            WeightUnitHelper.FromPounds(WeightUnitHelper.ToPounds(weight, from), to);
+        string Rate(string text) => TryNumber(text, provider, out var rate)
+            ? Number(Converted(rate, Price), provider)
+            : text;
+        double Weight(double weight) => Converted(weight, Limit);
+
+        // Rounded to 7 decimals, or to 4 when that converts back to exactly this value (it was
+        // typed in the other unit), so switching there and back gives what was typed.
+        double Converted(double value, Func<double, WeightUnit, WeightUnit, double> convert)
+        {
+            var exact = convert(value, WeightUnit, unit);
+            var typed = System.Math.Round(exact, 4);
+            return System.Math.Round(convert(typed, unit, WeightUnit), 7) == value ? typed : System.Math.Round(exact, 7);
+        }
+
+        return this with
+        {
+            WeightUnit = unit,
+            Machines = Machines.Select(row => row == null ? null : row with { PackingRate = Rate(row.PackingRate) }).ToList(),
+            Materials = Materials.Select(row => row == null ? null : row with { Price = Rate(row.Price) }).ToList(),
+            TwoPeopleWeight = Weight(TwoPeopleWeight),
+            CraneWeight = Weight(CraneWeight),
+        };
+    }
+
+    // A stored number in the shop's unit, without the last-digit noise of converting it from
+    // pounds: 1.5 typed per kilogram reads back as 1.5. Pounds are stored as typed.
+    private static double Shown(double value, WeightUnit unit) =>
+        unit == WeightUnit.Pounds || !double.IsFinite(value)
+            ? value
+            : double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+
+    private static MachineRateRow Row(string name, MachineRate rate, bool onFile, WeightUnit unit, IFormatProvider provider) =>
         new(name,
             rate is { HourlyRate: > 0 } ? Number(rate.HourlyRate, provider) : "",
             onFile,
-            rate is { PackingPerPound: > 0 } ? Number(rate.PackingPerPound, provider) : "",
+            rate is { PackingPerPound: > 0 } ? Number(Shown(WeightUnitHelper.FromPerPound(rate.PackingPerPound, unit), unit), provider) : "",
             rate?.SetupMinutes is { } setup ? Number(setup, provider) : "");
 
     // The shortest text that reads back as the same number.
@@ -190,6 +247,7 @@ public sealed record ShopRatesEdit
             LaborRate = original.LaborRate,
             SetupMinutes = original.SetupMinutes,
             RemnantCredit = original.RemnantCredit,
+            WeightUnit = original.WeightUnit,
             Handling = original.Handling,
             Unknown = original.Unknown,
         };
@@ -223,7 +281,7 @@ public sealed record ShopRatesEdit
     {
         provider ??= CultureInfo.CurrentCulture;
         var problems = new List<string>();
-        rates = new ShopRates { Unknown = original?.Unknown };
+        rates = new ShopRates { WeightUnit = WeightUnit, Unknown = original?.Unknown };
 
         foreach (var row in Machines)
         {
@@ -237,7 +295,7 @@ public sealed record ShopRatesEdit
                 continue;
             }
             var packing = 0.0;
-            if (!string.IsNullOrWhiteSpace(row.PackingPerPound) && !TryNumber(row.PackingPerPound, provider, out packing) || packing < 0)
+            if (!string.IsNullOrWhiteSpace(row.PackingRate) && !TryNumber(row.PackingRate, provider, out packing) || packing < 0)
             {
                 problems.Add($"{name}: the packing rate must be a number of zero or more.");
                 continue;
@@ -258,7 +316,7 @@ public sealed record ShopRatesEdit
             rates.Machines[name] = new MachineRate
             {
                 HourlyRate = hourly,
-                PackingPerPound = packing,
+                PackingPerPound = WeightUnitHelper.ToPerPound(packing, WeightUnit),
                 SetupMinutes = setup,
                 Unknown = stored?.Unknown,
             };
@@ -269,7 +327,7 @@ public sealed record ShopRatesEdit
         {
             var row = Materials[i];
             if (row == null || string.IsNullOrWhiteSpace(row.Name) && string.IsNullOrWhiteSpace(row.Grade)
-                && string.IsNullOrWhiteSpace(row.PricePerPound))
+                && string.IsNullOrWhiteSpace(row.Price))
                 continue;
             var label = string.IsNullOrWhiteSpace(row.Name) ? $"Material row {i + 1}" : MaterialLabel(row);
             if (string.IsNullOrWhiteSpace(row.Name))
@@ -277,9 +335,9 @@ public sealed record ShopRatesEdit
                 problems.Add($"{label}: enter the material's name.");
                 continue;
             }
-            if (!TryNumber(row.PricePerPound, provider, out var price) || price < 0)
+            if (!TryNumber(row.Price, provider, out var price) || price < 0)
             {
-                problems.Add($"{label}: the price per pound must be a number of zero or more.");
+                problems.Add($"{label}: the price per {WeightUnitHelper.GetLongString(WeightUnit)} must be a number of zero or more.");
                 continue;
             }
             if (!priced.Add((SharedListNames.Key(row.Name), SharedListNames.Key(row.Grade ?? ""))))
@@ -287,7 +345,12 @@ public sealed record ShopRatesEdit
                 problems.Add($"{label} is listed more than once.");
                 continue;
             }
-            rates.Materials.Add(new MaterialPrice { Name = row.Name.Trim(), Grade = (row.Grade ?? "").Trim(), PricePerPound = price });
+            rates.Materials.Add(new MaterialPrice
+            {
+                Name = row.Name.Trim(),
+                Grade = (row.Grade ?? "").Trim(),
+                PricePerPound = WeightUnitHelper.ToPerPound(price, WeightUnit),
+            });
         }
 
         if (!double.IsFinite(MaterialMarkup) || MaterialMarkup <= 0)
@@ -302,9 +365,9 @@ public sealed record ShopRatesEdit
             problems.Add("The remnant minimum dimension must be zero or more.");
         if (new[] { LoadMinutesPerSheet, OnePersonMinutes, TwoPeopleMinutes, CraneMinutes }.Any(m => !double.IsFinite(m) || m < 0))
             problems.Add("Handling times must be zero or more.");
-        if (new[] { TwoPeoplePounds, CranePounds, FlimsyRatio }.Any(m => !double.IsFinite(m) || m < 0))
+        if (new[] { TwoPeopleWeight, CraneWeight, FlimsyRatio }.Any(m => !double.IsFinite(m) || m < 0))
             problems.Add("Unload limits must be zero (off) or more.");
-        else if (TwoPeoplePounds > 0 && CranePounds > 0 && CranePounds <= TwoPeoplePounds)
+        else if (TwoPeopleWeight > 0 && CraneWeight > 0 && CraneWeight <= TwoPeopleWeight)
             problems.Add("The crane weight must be above the two-people weight.");
 
         rates.MaterialMarkup = MaterialMarkup;
@@ -322,8 +385,8 @@ public sealed record ShopRatesEdit
             OnePersonMinutes = OnePersonMinutes,
             TwoPeopleMinutes = TwoPeopleMinutes,
             CraneMinutes = CraneMinutes,
-            TwoPeoplePounds = TwoPeoplePounds,
-            CranePounds = CranePounds,
+            TwoPeoplePounds = WeightUnitHelper.ToPounds(TwoPeopleWeight, WeightUnit),
+            CranePounds = WeightUnitHelper.ToPounds(CraneWeight, WeightUnit),
             FlimsyRatio = FlimsyRatio,
         };
 

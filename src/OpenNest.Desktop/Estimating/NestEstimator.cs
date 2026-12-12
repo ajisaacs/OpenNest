@@ -180,7 +180,7 @@ public static partial class NestEstimator
         if (unpriced.Count > 0)
             warnings.Add($"{(unpriced.Count == 1 ? "Plate" : "Plates")} {string.Join(", ", unpriced)} "
                 + $"{(unpriced.Count == 1 ? "has" : "have")} no sheet cost (no plate cost, nest default sheet cost, or price "
-                + $"per pound with a density for {MaterialName(nest)}), so material cost was not estimated.");
+                + $"per {WeightUnitHelper.GetLongString(rates.WeightUnit)} with a density for {MaterialName(nest)}), so material cost was not estimated.");
 
         if (rates.PackingPerPound > 0 && plates.Any(p => p.Cost is { PackingCost: null }))
             warnings.Add($"Some parts' weight is unknown (no density for {MaterialName(nest)} or no thickness), "
@@ -251,6 +251,7 @@ public static partial class NestEstimator
             TwoPeopleUnloadMinutes = Positive(shopRates.Handling?.TwoPeopleMinutes),
             CraneUnloadMinutes = Positive(shopRates.Handling?.CraneMinutes),
             PackingPerPound = Positive(rate?.PackingPerPound),
+            WeightUnit = shopRates.WeightUnit,
         };
     }
 

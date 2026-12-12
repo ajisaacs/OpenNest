@@ -225,5 +225,5 @@ public static class SheetCostText
     public static string BlankCostText(SheetCost automatic, IFormatProvider provider = null) =>
         automatic is { Amount: { } amount } && automatic.Basis != SheetCostBasis.None
             ? $"Blank uses {MoneyText.Format(amount, provider)} ({BasisText(automatic.Basis)})"
-            : "Blank: no sheet cost (no nest default for this size or price per pound)";
+            : "Blank: no sheet cost (no nest default for this size or material price by weight)";
 }

@@ -155,6 +155,8 @@ public sealed class ShopRates
 {
     public const int CurrentVersion = 1;
 
+    private const string KilogramsValue = "kg";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -183,6 +185,13 @@ public sealed class ShopRates
 
     /// <summary>Sheet loading and part unloading, charged at <see cref="LaborRate"/>.</summary>
     public HandlingSettings Handling { get; set; } = new();
+
+    /// <summary>
+    /// The unit the shop types and reads weights in (the Shop Rates dialog and estimates). It never
+    /// changes the stored numbers: prices, packing rates and weight limits here are always in pounds.
+    /// Stored as <c>weightUnit</c> (<c>kg</c>); missing or anything else reads as pounds.
+    /// </summary>
+    public WeightUnit WeightUnit { get; set; }
 
     /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
     public Dictionary<string, JsonElement>? Unknown { get; set; }
@@ -285,6 +294,9 @@ public sealed class ShopRates
         if (dto.MaterialMarkup is { } markup && IsPositive(markup))
             rates.MaterialMarkup = markup;
         rates.LaborRate = NonNegative(dto.LaborRate);
+        rates.WeightUnit = string.Equals(dto.WeightUnit?.Trim(), KilogramsValue, StringComparison.OrdinalIgnoreCase)
+            ? WeightUnit.Kilograms
+            : WeightUnit.Pounds;
         rates.SetupMinutes = NonNegative(dto.SetupMinutes);
         if (dto.RemnantCredit is { } credit)
         {
@@ -353,6 +365,7 @@ public sealed class ShopRates
                     FlimsyRatio = handling.FlimsyRatio,
                 }
                 : new HandlingDto(),
+            WeightUnit = WeightUnit == WeightUnit.Kilograms ? KilogramsValue : null,
             Unknown = Unknown,
         };
         return JsonSerializer.Serialize(dto, JsonOptions);
@@ -377,6 +390,10 @@ public sealed class ShopRates
         public double? SetupMinutes { get; init; }
         public RemnantCreditDto? RemnantCredit { get; init; }
         public HandlingDto? Handling { get; init; }
+
+        // Written only for kilograms, so a shop on pounds keeps the same document.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? WeightUnit { get; init; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Unknown { get; init; }

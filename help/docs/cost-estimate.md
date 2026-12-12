@@ -94,7 +94,7 @@ One sheet's cost comes from the first of these that is set (**Basis**):
 2. **nest default**: the nest's default sheet cost from **Nest > Edit**, **Defaults** tab,
    for plates of the default size (either way round).
 3. **by weight**: the sheet's weight (its area, the nest's thickness and the material's
-   density) times the material's price per pound in the shop rates.
+   density) times the material's price by weight in the shop rates.
 4. **none**: nothing above is set, so the sheet's money is **—**.
 
 Each part carries a share of its sheet in proportion to its area, so the scrap is shared
@@ -156,6 +156,10 @@ estimate turns into money. The line at the top says where they are saved: on thi
 on the nest server for every workstation ([Shared settings](nest-server.md#shared-settings)).
 While the server can't be reached the shared rates are read-only and **Save** is off.
 
+- **Weights in:** **Pounds (lb)** or **Kilograms (kg)**, for the material prices, packing
+  rates and weight limits here and the weights in estimates. Changing it converts the
+  figures already entered, so estimates stay the same. It is saved with the rates, for
+  everyone who uses them.
 - **Machines:** an **Hourly rate** for each machine on file, charged for the estimated
   cutting time and for setup; blank means none. A machine no longer on file keeps its row
   until you delete it. Older versions also had an **Efficiency** for each machine; it is no
@@ -164,14 +168,14 @@ While the server can't be reached the shared rates are read-only and **Save** is
   **Machines** and estimates warn; click **Fold into hourly rate** there, then **Save**.
   The folded rate also prices setup and machine idle, which the old efficiency never
   touched, so those come out slightly higher than before.
-  **Packing / lb** charges the weight of the finished parts for skidding and wrapping them to
+  **Packing / lb** (or **/ kg**) charges the weight of the finished parts for skidding and wrapping them to
   ship, as an outside shop does; it is added to **Handling**. Blank means none. Use it on a
   machine that stands for an outside laser shop, to compare its quotes; a part whose weight
   is unknown (no density for its material) leaves handling and the total as **—**.
   **Setup min** sets the setup minutes per program for that machine alone, for a machine
   whose setup is longer or shorter than the shop's (a manual lens change against a quick
   nozzle swap); **0** charges no setup on it. Blank uses **Setup per program** below.
-- **Material prices:** a **Price per lb** for each material and grade. Leave **Grade**
+- **Material prices:** a **Price per lb** (or **per kg**) for each material and grade. Leave **Grade**
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
 - **Setup per program:** the shop's setup minutes, used by every machine without its own

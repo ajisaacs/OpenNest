@@ -84,6 +84,24 @@ public class CostEstimateReportTests
     }
 
     [Fact]
+    public void AShopOnKilogramsReadsWeightsInKilograms_ForTheSameMoney()
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        var nest = CostEstimateFixture.Nest(machine);
+        var rates = CostEstimateFixture.Rates();
+        rates.Machines[machine.Name].PackingPerPound = 0.45359237; // 1 per kilogram
+        var pounds = CostEstimateFixture.Estimate(nest, machine, rates);
+        rates.WeightUnit = WeightUnit.Kilograms;
+        var kilograms = CostEstimateFixture.Estimate(nest, machine, rates);
+        var report = new CostEstimateReport(kilograms, ShopRatesStatus.Ok, Us);
+
+        Assert.Equal(pounds.TotalCost, kilograms.TotalCost);
+        Assert.Contains("Weight 3.2 kg", report.Drawings.Single().UnloadNote);
+        Assert.Contains(", packing $1.00/kg", report.RatesText);
+        Assert.Contains(", packing $0.45/lb", new CostEstimateReport(pounds, ShopRatesStatus.Ok, Us).RatesText);
+    }
+
+    [Fact]
     public void ALaborRateOfZeroReadsAsNoSeparateCharge()
     {
         var machine = CostEstimateFixture.Laser("60x120");

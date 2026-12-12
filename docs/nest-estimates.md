@@ -106,6 +106,10 @@ ones; tests and docs use made-up rates.
   lens and nozzle change against a fiber that sets up in minutes). Missing, negative or
   non-finite means "use the shop-wide value"; zero is a real override (no setup on that
   machine). It is written only when set; older versions keep it as an unknown field.
+- `weightUnit` (`"kg"`, written only for kilograms; any other text is pounds): the unit the shop
+  types and reads weights in. It changes only what the Shop Rates dialog and estimates show: every
+  stored price, packing rate and weight limit stays in pounds, so workstations on an older version,
+  which keep the field without reading it, still calculate the same money.
 - `materials`: a price per pound per material and grade; an empty grade prices every grade of
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
@@ -327,7 +331,9 @@ It runs on the caller's thread and never changes the nest.
   While a machine's rate holds a stored efficiency it shows the notice under **Machines** (a
   label, hidden otherwise) with **Fold into hourly rate**, which sets each such machine's typed
   rate to rate ÷ efficiency to the cent and drops the key (`ShopRatesEdit.FoldEfficiencies`);
-  nothing is saved until Save.
+  nothing is saved until Save. **Weights in** picks pounds or kilograms
+  (`ShopRates.WeightUnit`) and converts the prices, packing rates and limits as typed
+  (`ShopRatesEdit.ConvertTo`); Save stores them in pounds.
 - **Plate > Edit** edits `Plate.Cost` (blank is null; an untouched box keeps the exact value) and
   `Plate.ChargeFullSheet` (Automatic, Yes, No), showing what Automatic resolves to and the cost a
   blank box gives (`PlateCostContext.FromSavedSettings`). Those hints read the shared settings as
@@ -364,7 +370,8 @@ over every one but `rapidFeedrate`, which a thickness never sets; etch is always
 `cuttingParametersPath` for planning (omitted: each plate's saved settings, else the machine's
 leads for the nest's thickness). It takes no rates: money comes from
 the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is
-rounded to four decimals and null where unknown:
+rounded to four decimals and null where unknown. Weights and rates per weight are in pounds whatever
+`shopWeightUnit` (the unit the shop reads them in, `lb` or `kg`) says:
 
 ```json
 {
@@ -372,7 +379,7 @@ rounded to four decimals and null where unknown:
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
   "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0,
-             "laborRate": 40, "packingPerPound": 0, "loadMinutesPerSheet": 3,
+             "laborRate": 40, "packingPerPound": 0, "shopWeightUnit": "lb", "loadMinutesPerSheet": 3,
              "unloadMinutes": { "onePerson": 0.25, "twoPeople": 1.5, "crane": 5 },
              "unloadLimits": { "twoPeoplePounds": 50, "cranePounds": 150, "flimsyRatio": 400 } },
   "totals": { "seconds": 0, "cut": 0, "pierce": 0, "pierceCount": 0, "etch": 0, "travel": 0,

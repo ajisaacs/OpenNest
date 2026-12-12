@@ -119,6 +119,9 @@ public sealed record CostRates
     /// </summary>
     public double PackingPerPound { get; init; }
 
+    /// <summary>The unit the shop reads weights in, for display only; every amount here is per pound.</summary>
+    public WeightUnit WeightUnit { get; init; }
+
     /// <summary>
     /// Packing <paramref name="pieces"/> parts of <paramref name="pounds"/> each: zero without a
     /// packing rate, null when there is one and the weight is unknown.
