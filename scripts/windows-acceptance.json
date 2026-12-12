@@ -919,17 +919,27 @@
         },
         {
           "project": "OpenNest.WinForms.Tests",
-          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllStopsAtFirstWriteFailure",
+          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllAsksOnceAndWritesEveryPlateWithParts",
+          "minimum_cases": 3
+        },
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllClosedPartWayStopsAfterThePlateBeingWritten",
           "minimum_cases": 1
         },
         {
           "project": "OpenNest.WinForms.Tests",
-          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllStopsWhenSecondDialogIsCanceled",
+          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllKeepsExistingFilesWhenReplacingIsDeclined",
           "minimum_cases": 1
         },
         {
           "project": "OpenNest.WinForms.Tests",
-          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllWritesEveryPlateOnceAndAdvancesToLast",
+          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllNeedsAFolderThatExists",
+          "minimum_cases": 1
+        },
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Forms.PlateExportTests.ExportAllStopsAtFirstWriteFailureAndSaysWhichPlate",
           "minimum_cases": 1
         },
         {
