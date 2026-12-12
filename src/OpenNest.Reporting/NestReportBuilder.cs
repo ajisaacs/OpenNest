@@ -187,7 +187,6 @@ public static class NestReportBuilder
     }
 
     private const double CubicInchesPerCubicMillimeter = 1 / 16387.064;
-    private const double KilogramsPerPound = 0.45359237;
 
     /// <summary>
     /// Net area x nest thickness x density. Density is pounds per cubic inch, as in the
@@ -217,7 +216,7 @@ public static class NestReportBuilder
             return null;
         var volume = area * nest.Thickness;
         return nest.Units == Units.Millimeters
-            ? volume * CubicInchesPerCubicMillimeter * density * KilogramsPerPound
+            ? volume * CubicInchesPerCubicMillimeter * density * WeightUnitHelper.KilogramsPerPound
             : volume * density;
     }
 

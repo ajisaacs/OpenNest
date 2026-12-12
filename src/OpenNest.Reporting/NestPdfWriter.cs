@@ -395,8 +395,8 @@ public static class NestPdfWriter
             : [];
 
     private static string WeightNote(NestReportSnapshot snapshot) => snapshot.Thickness > 0
-        ? "Weights need a material density (lb/in\u00B3); parts without one show \"-\"."
-        : "Weights need the nest thickness and a material density (lb/in\u00B3); parts without them show \"-\".";
+        ? "Weights need a material density; parts without one show \"-\"."
+        : "Weights need the nest thickness and a material density; parts without them show \"-\".";
 
     /// <summary>Three significant figures for light parts, whole units from 1000 up.</summary>
     private static string Weight(double value) => value switch

@@ -59,6 +59,41 @@ public class MachineConfigNestMaterialTests
         }));
     }
 
+    [Theory]
+    [InlineData(UnitSystem.Inches, "Density (lb/in³):", 0.2836, 0.0975, 0.0975)]
+    [InlineData(UnitSystem.Millimeters, "Density (kg/m³):", 7850.0, 2700, 0.09754)]
+    public void Density_ShowsInTheMachinesUnits_AndIsStoredInPoundsPerCubicInch(
+        UnitSystem units, string label, double shown, double typed, double stored)
+    {
+        RunSta(() => WithForm(form =>
+        {
+            var node = form.SelectNestMaterial(new Nest
+            {
+                Machine = new NestMachine(LaserId, "Laser"),
+                Material = new Material("Mild Steel", "A36"),
+                Thickness = 0.375,
+            });
+            var material = Assert.IsType<MaterialConfig>(node.Tag);
+            Assert.IsType<MachineConfig>(Root(node).Tag).Units = units;
+            material.Density = 0.2836;
+            var tree = Find<TreeView>(form, "_tree");
+            tree.SelectedNode = Root(node);
+            tree.SelectedNode = node;
+
+            var caption = Descendants(form).OfType<Label>().Single(l => l.Text.StartsWith("Density"));
+            Assert.Equal(label, caption.Text);
+            var box = (NumericUpDown)caption.Parent!.GetNextControl(caption, true)!;
+            Assert.Equal(shown, (double)box.Value, 1);
+            Assert.Equal(0.2836, material.Density); // looking changes nothing
+
+            box.Value = (decimal)typed;
+            Assert.Equal(stored, material.Density, 5);
+        }));
+    }
+
+    private static IEnumerable<Control> Descendants(Control root) =>
+        root.Controls.Cast<Control>().SelectMany(c => Descendants(c).Prepend(c));
+
     private static void WithForm(Action<MachineConfigForm> test)
     {
         var directory = Path.Combine(

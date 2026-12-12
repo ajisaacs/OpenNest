@@ -188,7 +188,8 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
     - **Check before sending** lists things the other shop will ask about, such as holes
       too small to laser in that thickness.
 - Part weights use the nest's thickness and the material's density from **Tools >
-  Machine Configuration**. When either is missing, the report shows **-** and says
+  Machine Configuration**, and show in kilograms for a millimeter nest and pounds for an
+  inch one. When either is missing, the report shows **-** and says
   what's missing.
 
 ## Other ways to add drawings {#add-drawings}

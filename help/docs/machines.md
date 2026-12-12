@@ -97,7 +97,8 @@ steady it best.
 ## Material heat properties {#material-heat}
 
 Select a grade in **Tools > Machine Configuration** to set its **Thermal conductivity
-(W/m·K)** and **Specific heat (J/kg·K)**. With the grade's **Density**, they drive the
+(W/m·K)** and **Specific heat (J/kg·K)**. With the grade's **Density** (kg/m³ on a
+millimeter machine, lb/in³ on an inch one), they drive the
 [heat map](sequencing.md#simulate-heat) and the part order when a heat start limit is set.
 A value left at 0 uses a typical one for mild steel, stainless or aluminum, shown under
 the boxes. After changing them, plan the cutting again to reorder the parts.

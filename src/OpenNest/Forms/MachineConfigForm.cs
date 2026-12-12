@@ -644,6 +644,9 @@ namespace OpenNest.Forms
             var group = CreateGroup("General");
             var layout = CreateDetailLayout();
             var row = 0;
+            // Stored in lb/in³ whatever the machine's units.
+            var metric = _currentMachine?.Units == UnitSystem.Millimeters;
+            var densityScale = metric ? WeightUnitHelper.KilogramsPerCubicMeterPerPoundPerCubicInch : 1;
 
             var nameBox = CreateTextBox(
                 material.Name,
@@ -669,12 +672,12 @@ namespace OpenNest.Forms
             AddField(
                 layout,
                 ref row,
-                "Density:",
-                CreateNumericBox(material.Density, v =>
+                metric ? "Density (kg/m³):" : "Density (lb/in³):",
+                CreateNumericBox(material.Density * densityScale, v =>
                 {
-                    material.Density = v;
+                    material.Density = v / densityScale;
                     MarkDirty();
-                }, 4, 1000, 0.01m)
+                }, metric ? 1 : 4, metric ? 100000 : 1000, metric ? 10m : 0.01m)
             );
             AddField(
                 layout,

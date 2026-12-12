@@ -9,8 +9,6 @@ namespace OpenNest.Data;
 /// </summary>
 public static class ThermalMaterialLookup
 {
-    private const double KilogramsPerCubicMeterPerPoundPerCubicInch = 27679.904710191;
-
     /// <summary>
     /// Each of conductivity, specific heat and density is the first positive value among the
     /// nest's machine's entries, then any machine's, for the name and grade; a blank grade takes
@@ -40,7 +38,7 @@ public static class ThermalMaterialLookup
             .Select(m => (double?)value(m))
             .FirstOrDefault(v => v > 0 && double.IsFinite(v.Value));
 
-        var density = First(m => m.Density) * KilogramsPerCubicMeterPerPoundPerCubicInch;
+        var density = First(m => m.Density) * WeightUnitHelper.KilogramsPerCubicMeterPerPoundPerCubicInch;
         return preset with
         {
             Conductivity = First(m => m.ThermalConductivity) ?? preset.Conductivity,

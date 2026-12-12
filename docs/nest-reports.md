@@ -137,7 +137,8 @@ PartPrintoutWriter.Write(snapshot, destinationPath);
   geometry. Invalid/missing/nonfinite geometry fails with drawing/plate context.
 - A drawing's weight is its net area (holes excluded) times the nest thickness
   times the material density, read as **pounds per cubic inch** as in the machine
-  material defaults (steel 0.2836). The nest material's density wins. Nest
+  material defaults (steel 0.2836; Machine Configuration shows and takes kg/m³ for a
+  millimeter machine, stored in lb/in³). The nest material's density wins. Nest
   materials picked by name and grade carry none, so the desktop passes
   `Capture(..., catalogDensity)` from `MaterialDensityLookup`: the nest machine's
   exact name and grade, any machine's exact name and grade, then the same material

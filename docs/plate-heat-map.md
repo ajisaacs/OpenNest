@@ -66,7 +66,7 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   piece. Open contours (cut-offs, breaks) change nothing.
 - Material: the preset for the nest's material name and grade (`ThermalMaterial.ForName`:
   stainless, aluminum, otherwise mild steel), with any thermal conductivity (W/m·K), specific heat
-  (J/kg·K) and density (entered in lb/in³) set on that grade in Tools > Machine Configuration
+  (J/kg·K) and density (entered in lb/in³, or kg/m³ for a millimeter machine) set on that grade in Tools > Machine Configuration
   replacing the preset's (`ThermalMaterialLookup`: the nest's machine, then any machine; another
   grade's values are never borrowed). Thickness from the nest. A nest with no thickness has no
   model: with Now or Peak chosen, the plate shows a "No heat map" box where the scale goes, and
