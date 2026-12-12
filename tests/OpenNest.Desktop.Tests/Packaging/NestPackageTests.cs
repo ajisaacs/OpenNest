@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using OpenNest.Bending;
 using OpenNest.Converters;
@@ -122,6 +123,23 @@ public sealed class NestPackageTests : IDisposable
         Assert.Equal(before.Length, NestSnapshot.Capture(nest).Bytes.Length);
     }
 
+    /// <summary>
+    /// The file's text without its compressed bytes, where any short name turns up by chance. For
+    /// a PDF that leaves the metadata, not the text printed on its pages.
+    /// </summary>
+    private static List<string> ReadableTexts(string entry, byte[] bytes)
+    {
+        if (entry.EndsWith(".xlsx"))
+        {
+            using var book = new ZipArchive(new MemoryStream(bytes));
+            return book.Entries.SelectMany(e => new[] { e.FullName, new StreamReader(e.Open()).ReadToEnd() }).ToList();
+        }
+        if (entry.EndsWith(".pdf"))
+            return [Regex.Replace(Encoding.Latin1.GetString(bytes),
+                @"(/FlateDecode(?:(?!endobj).)*?\bstream\r?\n).*?\bendstream", "$1endstream", RegexOptions.Singleline)];
+        return [Encoding.UTF8.GetString(bytes)];
+    }
+
     [Fact]
     public void Write_Anonymous_HidesEveryNameAndListsThemBesideThePackage()
     {
@@ -144,15 +162,12 @@ public sealed class NestPackageTests : IDisposable
             Entries(Zip));
         foreach (var entry in Entries(Zip))
         {
-            var bytes = Entry(Zip, entry);
-            var texts = new List<string> { Encoding.UTF8.GetString(bytes) };
-            if (entry.EndsWith(".xlsx"))
-            {
-                using var book = new ZipArchive(new MemoryStream(bytes));
-                texts.AddRange(book.Entries.Select(e => new StreamReader(e.Open()).ReadToEnd()));
-            }
-            foreach (var hidden in new[] { "1001 A01", "Acme", "N26-0001", "1001-88R", "Somebody", Environment.UserName })
+            var texts = ReadableTexts(entry, Entry(Zip, entry));
+            foreach (var hidden in new[] { "1001 A01", "Acme", "N26-0001", "1001-88R", "Somebody" })
                 Assert.All(texts, t => Assert.DoesNotContain(hidden, t, StringComparison.OrdinalIgnoreCase));
+            // A user name can be as short as initials, so it only counts as a word of its own.
+            var userName = $@"(?<!\w){Regex.Escape(Environment.UserName)}(?!\w)";
+            Assert.All(texts, t => Assert.DoesNotMatch(new Regex(userName, RegexOptions.IgnoreCase), t));
         }
         // The bend keeps its note, built from the bend itself.
         Assert.Contains("UP 90", Encoding.UTF8.GetString(Entry(Zip, parts + "RFQ1211-01.dxf")));
