@@ -142,7 +142,11 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   only what gets cut or marked, without the plate outline, rapids or uncut tabs, with
   each kind of line in its own color so it lands on its own layer.
   The save window starts on the type you picked last time (DXF 2004 the first time).
-  **Export All Plates...** does the same for every plate in turn.
+- **File > Export All Plates...** saves every plate at once. Pick one **File name**,
+  **File type** and **Save in** folder, then **Export**: each plate gets its own file with
+  its plate number on the end, such as `N26-0001-P1.dxf`. Empty plates are skipped. The
+  window shows which files it will write, asks before replacing any that are already
+  there, and **Cancel** stops a long export. It starts on the type and folder you used last.
 - **File > Nest Report...** opens a PDF report of the whole nest in a window, with
   **Save As...** to keep it as a file and **Print...**: each sheet layout, every part
   with its size, weight, and how many are needed and nested, utilization and any

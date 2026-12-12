@@ -308,7 +308,17 @@ namespace OpenNest.Forms
 
         private void Export_Click(object sender, EventArgs e) => WithActive(f => f.Export());
 
-        private void ExportAll_Click(object sender, EventArgs e) => WithActive(f => f.ExportAll());
+        private void ExportAll_Click(object sender, EventArgs e) => WithActive(form =>
+        {
+            if (IsNestJobBusy() || form.IsFillRunning)
+            {
+                MessageBox.Show(this, "Finish or cancel the current nesting first.", "Export All Plates",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (form.ExportAll() is { } summary)
+                statusLabel1.Text = summary;
+        });
 
         /// <summary>
         /// Renders the report to a private temporary file and opens it in a viewer to save or

@@ -38,6 +38,9 @@ public sealed record PlateExportChoice(
     PlateExportFormat Format,
     ACadVersion DxfVersion = Dxf.DefaultExportVersion);
 
+/// <summary>One plate's file in an Export All: the plate, its index in the nest and its file name.</summary>
+public sealed record PlateExportFile(Plate Plate, int Index, string FileName);
+
 /// <summary>
 /// File &gt; Export, Export All and Plate &gt; View in CAD for both desktop apps: the file each
 /// plate is suggested to be saved as, the format a chosen file asks for, and the writers. The
@@ -191,9 +194,56 @@ public static class PlateExport
     }
 
     /// <summary>
-    /// Export All: exports plates 0..<paramref name="plateCount"/>-1 in order through
-    /// <paramref name="exportPlate"/> (which shows the plate, asks for its file and writes it),
-    /// stopping at the first that is cancelled or fails. Returns how many were exported.
+    /// Export All's files: one per plate with anything on it, in plate order, named
+    /// <see cref="SuggestedFileName"/> with the extension of <paramref name="choice"/>. Empty
+    /// plates (the workspace always ends in one) are skipped, and the rest keep their numbers.
+    /// </summary>
+    public static IReadOnlyList<PlateExportFile> AllFiles(Nest nest, string baseName, PlateExportChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(choice);
+        var extension = Path.GetExtension(choice.Pattern);
+        return nest.Plates
+            .Select((plate, i) => new PlateExportFile(plate, i, SuggestedFileName(baseName, i + 1) + extension))
+            .Where(file => file.Plate.Parts.Count > 0)
+            .ToArray();
+    }
+
+    /// <summary>What Export All is about to write, such as "3 files: job-P1.dxf to job-P3.dxf".</summary>
+    public static string DescribeFiles(IReadOnlyList<PlateExportFile> files) => files.Count switch
+    {
+        0 => "No plate in this nest has parts on it.",
+        1 => $"1 file: {files[0].FileName}",
+        _ => $"{files.Count} files: {files[0].FileName} to {files[^1].FileName}",
+    };
+
+    /// <summary>What an Export All that wrote <paramref name="exported"/> of <paramref name="count"/> plates did.</summary>
+    public static string Summarize(int exported, int count, string folder) =>
+        exported < count ? $"Exported {exported} of {count} plates to {folder}"
+        : count == 1 ? $"Exported 1 plate to {folder}"
+        : $"Exported all {count} plates to {folder}";
+
+    /// <summary>
+    /// The question Export All asks before replacing files already in <paramref name="folder"/>,
+    /// or null when none of <paramref name="files"/> is there.
+    /// </summary>
+    public static string ReplaceQuestion(string folder, IReadOnlyList<PlateExportFile> files)
+    {
+        const int listed = 10;
+        var existing = files.Where(f => File.Exists(Path.Combine(folder, f.FileName))).Select(f => f.FileName).ToList();
+        if (existing.Count == 0)
+            return null;
+        var lines = existing.Take(listed).ToList();
+        if (existing.Count > listed)
+            lines.Add($"and {existing.Count - listed} more");
+        return "These files are already in the folder. Replace them?" + Environment.NewLine + Environment.NewLine
+            + string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// Export All: exports files 0..<paramref name="plateCount"/>-1 in order through
+    /// <paramref name="exportPlate"/>, stopping at the first that is canceled or fails. Returns
+    /// how many were exported.
     /// </summary>
     public static async Task<int> ExportAllAsync(int plateCount, Func<int, Task<bool>> exportPlate)
     {

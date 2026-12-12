@@ -1,11 +1,13 @@
 using System.Drawing;
 using System.Globalization;
 using System.Reflection;
+using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.Data;
 using OpenNest.Forms;
 using OpenNest.Geometry;
 using OpenNest.Math;
+using static OpenNest.WinForms.Tests.FormTesting;
 
 namespace OpenNest.WinForms.Tests.Forms;
 
@@ -244,87 +246,95 @@ public class PlateExportTests
         Assert.Empty(form.Failures);
     });
 
-    [Fact]
-    public void ExportAllWritesEveryPlateOnceAndAdvancesToLast() => RunSta(() =>
+    [Theory]
+    [InlineData(1, ".dxf")]
+    [InlineData(8, ".jpg")]
+    [InlineData(9, ".txt")]
+    public void ExportAllAsksOnceAndWritesEveryPlateWithParts(int filterIndex, string extension) => RunSta(() =>
     {
         using var files = new ExportFiles();
         using var form = ShowJob();
-        // EditNestForm adds an empty sentinel, and LoadNext visits it too. Preserve that behavior.
-        var plates = form.Nest.Plates.ToArray();
-        Assert.Equal(4, plates.Length);
-        Assert.All(plates.Take(3), plate => Assert.NotEmpty(plate.Parts));
-        Assert.Empty(plates[^1].Parts);
-        var paths = plates.Select((_, index) => files.PathFor($"plate-{index + 1}.txt")).ToArray();
-        var expected = plates.Select(ExpectedLines).ToArray();
-        foreach (var path in paths)
-            form.DialogResults.Enqueue((path, 9));
-        form.PlateManager.LoadAt(1); // Export All must start at the first, not the selected plate.
+        // EditNestForm adds an empty sentinel plate, which is not exported.
+        var plates = form.Nest.Plates.Take(3).ToArray();
+        Assert.Equal(4, form.Nest.Plates.Count);
+        form.PlateManager.LoadAt(1);
+        var shownWhenWritten = new List<Plate>();
+        form.Written = () => shownWhenWritten.Add(form.PlateView.Plate);
 
-        form.ExportAll();
+        var summary = form.ExportAllTo(files.DirectoryPath, filterIndex);
 
+        Assert.Equal($"Exported all 3 plates to {files.DirectoryPath}", summary);
+        Assert.Empty(form.DialogRequests);
         Assert.Equal(plates, form.WriteRequests.Select(request => request.Plate).ToArray());
-        Assert.Equal(paths, form.WriteRequests.Select(request => request.Destination).ToArray());
-        Assert.All(form.WriteRequests, request => Assert.Equal(9, request.FilterIndex));
-        Assert.Equal(Enumerable.Range(1, plates.Length).Select(index => $"export job-P{index}"),
-            form.DialogRequests);
-        Assert.Empty(form.DialogResults);
-        Assert.Empty(form.Failures);
-        Assert.Equal(plates.Length - 1, form.PlateManager.CurrentIndex);
-        Assert.Same(plates[^1], form.PlateView.Plate);
-        for (var i = 0; i < paths.Length; i++)
-        {
-            Assert.Equal(expected[i], File.ReadAllLines(paths[i]));
-            AssertFileReleased(paths[i]);
-        }
-    });
-
-    [Fact]
-    public void ExportAllStopsWhenSecondDialogIsCanceled() => RunSta(() =>
-    {
-        using var files = new ExportFiles();
-        using var form = ShowJob();
-        var first = files.PathFor("plate-1.txt");
-        var second = files.PathFor("plate-2.txt");
-        var third = files.PathFor("plate-3.txt");
-        form.DialogResults.Enqueue((first, 9));
-        form.DialogResults.Enqueue(null);
-        form.DialogResults.Enqueue((third, 9));
-
-        form.ExportAll();
-
-        Assert.Equal(new[] { "export job-P1", "export job-P2" }, form.DialogRequests);
-        Assert.Single(form.DialogResults);
-        Assert.Same(form.Nest.Plates[0], Assert.Single(form.WriteRequests).Plate);
-        Assert.Equal(ExpectedLines(form.Nest.Plates[0]), File.ReadAllLines(first));
-        Assert.False(File.Exists(second));
-        Assert.False(File.Exists(third));
+        Assert.All(form.WriteRequests, request => Assert.Equal(filterIndex, request.FilterIndex));
+        Assert.Equal(new[] { 1, 2, 3 }.Select(n => files.PathFor($"renamed-P{n}{extension}")),
+            Directory.GetFiles(files.DirectoryPath).Order());
+        // An image is of the shown plate; the plate that was shown comes back after.
+        if (extension == ".jpg")
+            Assert.Equal(plates, shownWhenWritten);
         Assert.Equal(1, form.PlateManager.CurrentIndex);
-        Assert.Same(form.Nest.Plates[1], form.PlateView.Plate);
         Assert.Empty(form.Failures);
     });
 
     [Fact]
-    public void ExportAllStopsAtFirstWriteFailure() => RunSta(() =>
+    public void ExportAllKeepsExistingFilesWhenReplacingIsDeclined() => RunSta(() =>
     {
         using var files = new ExportFiles();
         using var form = ShowJob();
-        var first = files.PathFor(Path.Combine("missing", "plate-1.txt"));
-        var second = files.PathFor("plate-2.txt");
-        form.DialogResults.Enqueue((first, 9));
-        form.DialogResults.Enqueue((second, 9));
+        File.WriteAllText(files.PathFor("renamed-P2.txt"), "keep");
+        form.ReplaceFiles = false;
 
-        form.ExportAll();
+        Assert.Null(form.ExportAllTo(files.DirectoryPath, 9));
 
-        Assert.Equal("export job-P1", Assert.Single(form.DialogRequests));
-        Assert.Single(form.DialogResults);
-        Assert.Same(form.Nest.Plates[0], Assert.Single(form.WriteRequests).Plate);
-        var failure = Assert.Single(form.Failures);
-        Assert.Equal(first, failure.Destination);
-        Assert.IsType<DirectoryNotFoundException>(failure.Error);
-        Assert.False(File.Exists(first));
-        Assert.False(File.Exists(second));
-        Assert.Equal(0, form.PlateManager.CurrentIndex);
-        Assert.Same(form.Nest.Plates[0], form.PlateView.Plate);
+        Assert.Contains("renamed-P2.txt", Assert.Single(form.Questions));
+        Assert.Empty(form.WriteRequests);
+        Assert.Equal("keep", File.ReadAllText(files.PathFor("renamed-P2.txt")));
+    });
+
+    [Fact]
+    public void ExportAllStopsAtFirstWriteFailureAndSaysWhichPlate() => RunSta(() =>
+    {
+        using var files = new ExportFiles();
+        using var form = ShowJob();
+        form.WriteAction = (_, destination, _) =>
+        {
+            if (destination.Contains("-P2"))
+                throw new IOException("Injected failure.");
+        };
+
+        var summary = form.ExportAllTo(files.DirectoryPath, 9);
+
+        Assert.Equal($"Exported 1 of 3 plates to {files.DirectoryPath}", summary);
+        Assert.Equal(2, form.WriteRequests.Count);
+        var message = Assert.Single(form.AllFailures);
+        Assert.Contains("plate 2", message);
+        Assert.Contains("Injected failure.", message);
+        Assert.Contains("1 of 3 plates were exported", message);
+    });
+
+    [Fact]
+    public void ExportAllClosedPartWayStopsAfterThePlateBeingWritten() => RunSta(() =>
+    {
+        using var files = new ExportFiles();
+        using var form = ShowJob();
+        form.Written = () => form.AllDialog!.Close();
+
+        var summary = form.ExportAllTo(files.DirectoryPath, 9);
+
+        Assert.Equal($"Exported 1 of 3 plates to {files.DirectoryPath}", summary);
+        Assert.Single(form.WriteRequests);
+        Assert.Empty(form.AllFailures);
+    });
+
+    [Fact]
+    public void ExportAllNeedsAFolderThatExists() => RunSta(() =>
+    {
+        using var files = new ExportFiles();
+        using var form = ShowJob();
+
+        Assert.Null(form.ExportAllTo(files.PathFor("missing"), 9));
+
+        Assert.Empty(form.WriteRequests);
     });
 
     [Fact]
@@ -449,6 +459,34 @@ public class PlateExportTests
                 WriteAction(plate, destination, filterIndex);
             else
                 base.WritePlateExport(plate, destination, filterIndex);
+            Written?.Invoke();
+        }
+
+        public System.Action? Written { get; set; }
+        public bool ReplaceFiles { get; set; } = true;
+        public List<string> Questions { get; } = [];
+        public List<string> AllFailures { get; } = [];
+        public ExportPlatesForm? AllDialog { get; private set; }
+        private (string Folder, int FilterIndex) allOptions;
+
+        public string? ExportAllTo(string folder, int filterIndex)
+        {
+            allOptions = (folder, filterIndex);
+            return ExportAll();
+        }
+
+        internal override void ShowExportPlatesDialog(ExportPlatesForm dialog)
+        {
+            AllDialog = dialog;
+            dialog.Confirm = question => { Questions.Add(question); return ReplaceFiles; };
+            dialog.ShowFailure = AllFailures.Add;
+            dialog.Show();
+            All<TextBox>(dialog).Single(c => c.Name == "nameBox").Text = "renamed";
+            All<TextBox>(dialog).Single(c => c.Name == "folderBox").Text = allOptions.Folder;
+            All<ComboBox>(dialog).Single().SelectedIndex = allOptions.FilterIndex - 1;
+            var export = dialog.ExportAsync();
+            PumpUntil(() => export.IsCompleted, "the export to finish");
+            export.GetAwaiter().GetResult();
         }
 
         internal override void ReportPlateExportFailure(string destination, Exception error) =>

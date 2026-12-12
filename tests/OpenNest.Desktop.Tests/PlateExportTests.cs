@@ -272,6 +272,51 @@ public sealed class PlateExportTests : IDisposable
     }
 
     [Fact]
+    public void AllFiles_NamesEveryPlateWithParts_KeepingPlateNumbers()
+    {
+        var nest = CreateJob();
+        var drawing = nest.Drawings.First();
+        nest.Plates.Add(new Plate(24, 48));
+        var third = new Plate(24, 48);
+        third.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        nest.Plates.Add(third);
+        nest.Plates.Add(new Plate(24, 48));
+
+        var files = PlateExport.AllFiles(nest, "a/b", PlateExport.FromFilterIndex(10));
+
+        Assert.Equal(new[] { "a_b-P1.svg", "a_b-P3.svg" }, files.Select(f => f.FileName));
+        Assert.Equal(new[] { 0, 2 }, files.Select(f => f.Index));
+        Assert.Same(third, files[1].Plate);
+        Assert.Equal("2 files: a_b-P1.svg to a_b-P3.svg", PlateExport.DescribeFiles(files));
+    }
+
+    [Fact]
+    public void ReplaceQuestion_ListsOnlyFilesAlreadyThere_AndCapsTheList()
+    {
+        var files = Enumerable.Range(1, 14).Select(n => new PlateExportFile(null!, n - 1, $"job-P{n}.dxf")).ToArray();
+        Assert.Null(PlateExport.ReplaceQuestion(folder, files));
+
+        File.WriteAllText(Path.Combine(folder, "job-P2.dxf"), "");
+        var question = PlateExport.ReplaceQuestion(folder, files);
+        Assert.Contains("job-P2.dxf", question);
+        Assert.DoesNotContain("job-P3.dxf", question);
+
+        foreach (var file in files)
+            File.WriteAllText(Path.Combine(folder, file.FileName), "");
+        question = PlateExport.ReplaceQuestion(folder, files);
+        Assert.Contains("job-P10.dxf", question);
+        Assert.DoesNotContain("job-P11.dxf", question);
+        Assert.EndsWith("and 4 more", question);
+    }
+
+    [Theory]
+    [InlineData(1, 1, "Exported 1 plate to C")]
+    [InlineData(3, 3, "Exported all 3 plates to C")]
+    [InlineData(1, 3, "Exported 1 of 3 plates to C")]
+    public void Summarize_SaysHowManyWereExported(int exported, int count, string expected) =>
+        Assert.Equal(expected, PlateExport.Summarize(exported, count, "C"));
+
+    [Fact]
     public void Launcher_OpensThroughTheShellOnWindows()
     {
         var info = ExternalFileLauncher.StartInfo(@"C:\temp\job-P1.dxf", OSPlatform.Windows);

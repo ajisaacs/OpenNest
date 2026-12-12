@@ -149,6 +149,9 @@
     <Setting Name="LibraryExportFileType" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="PlateExportFolder" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="PackageFolder" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

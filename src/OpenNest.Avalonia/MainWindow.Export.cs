@@ -55,8 +55,8 @@ namespace OpenNest.Avalonia
         }
 
         /// <summary>
-        /// As WinForms: Export Plate once per plate, first to last, each plate shown while its
-        /// file is chosen; cancelling or a failure stops the rest.
+        /// As WinForms: one dialog asks for the name, type and folder, then writes every plate that
+        /// has parts; canceling or a failure stops the rest.
         /// </summary>
         private async void OnExportAllPlates(object sender, RoutedEventArgs e)
         {
@@ -66,12 +66,21 @@ namespace OpenNest.Avalonia
             writingFile = true;
             try
             {
-                var count = view.PlateCount;
-                var exported = await PlateExport.ExportAllAsync(count, i => ExportPlateAsync(view, i));
-                if (exported < count)
-                    ShowNotice($"Exported {exported} of {count} plates of {view.Tab.Name}");
-                else
-                    ShowNotice($"Exported all {count} plates of {view.Tab.Name}");
+                var nest = view.Tab.Document.Nest;
+                var shown = view.PlateIndex;
+                var nestFolder = view.Tab.Path != null ? Path.GetDirectoryName(view.Tab.Path) : null;
+                var summary = await ExportPlatesDialog.ShowAsync(this, nest, nestFolder, (file, path, choice) =>
+                {
+                    // The image is of the plate view, so the plate has to be in it.
+                    if (choice.Format == PlateExportFormat.Image)
+                        view.ShowPlate(file.Index);
+                    PlateExport.Write(file.Plate, nest.Units, path, choice.Format,
+                        destination => ViewImage.Save(view.PlateView, destination), choice.DxfVersion);
+                });
+                if (view.PlateIndex != shown)
+                    view.ShowPlate(shown);
+                if (summary != null)
+                    ShowNotice(summary);
             }
             finally
             {

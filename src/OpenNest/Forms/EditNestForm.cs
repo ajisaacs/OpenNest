@@ -853,15 +853,42 @@ namespace OpenNest.Forms
             MessageBox.Show(this, $"Could not export plate to '{destination}': {error.Message}",
                 "Export Plate", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
-        public void ExportAll()
+        /// <summary>
+        /// File &gt; Export All Plates: asks once for the name, type and folder, then writes every
+        /// plate that has parts. Returns the dialog's summary, or null when nothing was exported.
+        /// </summary>
+        public string ExportAll()
         {
-            PlateManager.LoadFirst();
+            var folder = Settings.Default.PlateExportFolder;
+            if (!Directory.Exists(folder))
+                folder = Path.GetDirectoryName(Document.LastSavePath ?? "");
+            if (!Directory.Exists(folder))
+                folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 
-            do
+            var shown = PlateManager.CurrentIndex;
+            using var dialog = new ExportPlatesForm(Nest, folder, WritePlateOfAll);
+            try
             {
-                if (!Export())
-                    return;
-            } while (PlateManager.LoadNext());
+                ShowExportPlatesDialog(dialog);
+            }
+            finally
+            {
+                // An image export shows each plate in turn.
+                if (PlateManager.CurrentIndex != shown)
+                    PlateManager.LoadAt(shown);
+            }
+            return dialog.Summary;
+        }
+
+        /// <summary>Shows the options dialog; internal so tests drive it without a modal loop.</summary>
+        internal virtual void ShowExportPlatesDialog(ExportPlatesForm dialog) => dialog.ShowDialog(this);
+
+        private void WritePlateOfAll(PlateExportFile file, string destination, int filterIndex)
+        {
+            // The image is of the plate view, so the plate has to be in it.
+            if (PlateExport.FromFilterIndex(filterIndex).Format == PlateExportFormat.Image)
+                PlateManager.LoadAt(file.Index);
+            WritePlateExport(file.Plate, destination, filterIndex);
         }
 
         /// <summary>The report target fixed before the save dialog opens.</summary>

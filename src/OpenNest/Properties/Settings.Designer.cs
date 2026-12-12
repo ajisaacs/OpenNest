@@ -622,6 +622,19 @@ namespace OpenNest.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // The folder File > Export All Plates last saved to.
+        public string PlateExportFolder {
+            get {
+                return ((string)(this["PlateExportFolder"]));
+            }
+            set {
+                this["PlateExportFolder"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
         // The drawing library Export dialog's last Save as type label, such as "DXF 2004 (*.dxf)".
         public string LibraryExportFileType {
             get {
