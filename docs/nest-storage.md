@@ -1192,6 +1192,25 @@ endpoints and how the desktop uses them. Schema v13 adds the empty `shared_setti
 `shared_setting_revisions` tables; no other table changes. A server older than v13 refuses
 to open a v13 database, so rolling back needs the pre-upgrade backup.
 
+## Exported package endpoints
+
+What the parts of packages exported with generic names were really called; see
+[past packages](nest-packages.md#past-packages). Records are added once and never changed or
+deleted. The wire type is `OpenNest.Data.ExportedPackage`.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/exported-packages?search=&limit=` | — | `{ "items": [...], "total" }`: the newest matching packages with all their parts. `search` (at most 200 characters) is found in the package name, either part name, the customer or the nests; `limit` is 1 to 200, the default |
+| GET | `/api/exported-packages/names` | — | `[{ "name", "exportedAt" }]`, each name used (case ignored) with its latest use |
+| POST | `/api/exported-packages` | The package with its client-made `id` | 201 when stored; 200 when that id already is, which keeps the first, so a client may send again. Both answer with the id, which a client must match before it drops its own copy |
+
+Validation is 400 with no state change (`ExportedPackageRules`): an id, a name and at least one
+part, no other properties, and a body of at most 16 MiB.
+
+Schema v22 adds the empty `exported_packages` and `exported_package_parts` tables; no other table
+changes. A server older than v22 refuses to open a v22 database, so rolling back needs the
+pre-upgrade backup.
+
 ## Update feed mirror
 
 The server mirrors the desktop app's Velopack update feed so a shop's workstations share

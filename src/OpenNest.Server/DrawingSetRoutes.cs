@@ -95,11 +95,12 @@ internal static class DrawingSetRoutes
             : (null, Results.BadRequest(invalid));
     }
 
-    internal static async Task<(string? Json, IResult? Error)> ReadJson(HttpRequest request, string what)
+    internal static async Task<(string? Json, IResult? Error)> ReadJson(HttpRequest request, string what,
+        int maxBytes = DrawingSetRules.MaxBodyBytes)
     {
         if (!request.HasJsonContentType())
             return (null, Results.BadRequest($"Expected an application/json {what}."));
-        if (request.ContentLength > DrawingSetRules.MaxBodyBytes)
+        if (request.ContentLength > maxBytes)
             return (null, Results.BadRequest($"The {what} is too large."));
 
         // Bounded read: a body without a length, or longer than it claims, stops at the limit.
@@ -108,7 +109,7 @@ internal static class DrawingSetRoutes
         int read;
         while ((read = await request.Body.ReadAsync(chunk, request.HttpContext.RequestAborted)) > 0)
         {
-            if (body.Length + read > DrawingSetRules.MaxBodyBytes)
+            if (body.Length + read > maxBytes)
                 return (null, Results.BadRequest($"The {what} is too large."));
             body.Write(chunk, 0, read);
         }

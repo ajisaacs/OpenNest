@@ -172,6 +172,7 @@ app.MapReleases();
 app.MapMaterials();
 app.MapSettings();
 app.MapNestJobs();
+app.MapExportedPackages();
 if (updatesEnabled)
     app.MapUpdates();
 

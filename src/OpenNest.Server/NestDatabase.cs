@@ -352,7 +352,7 @@ public sealed partial class NestDatabase : IDisposable
             command.Transaction = transaction;
             command.CommandText = "PRAGMA user_version";
             var version = (long)command.ExecuteScalar()!;
-            if (version > 21) throw new InvalidOperationException("Database schema is newer than this server.");
+            if (version > 22) throw new InvalidOperationException("Database schema is newer than this server.");
             if (version == 0)
             {
                 command.CommandText = """
@@ -499,6 +499,12 @@ public sealed partial class NestDatabase : IDisposable
                     }
                 }
                 command.CommandText = "PRAGMA user_version=21";
+                command.ExecuteNonQuery();
+            }
+            if (version < 22)
+            {
+                // Exported packages' original part names; earlier exports left no record.
+                command.CommandText = ExportedPackageSchema;
                 command.ExecuteNonQuery();
             }
             transaction.Commit();
