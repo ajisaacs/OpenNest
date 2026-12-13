@@ -49,8 +49,9 @@ choose, but nothing on screen moves.
    and clamp removal. It shows the same lines as the **Breakdown** tab of
    [Calculate Cut Time](sequencing.md#cut-time) for the plan and settings the estimate
    used. Calculate Cut Time can read differently: it skips etch-only contours unless you
-   untick that box, times a plate without a plan as it is (no leads), and uses the feeds
-   you last entered there.
+   untick that box, times a plate without a plan as it is (no leads), and uses any feeds
+   you change there. Closing that window keeps the changes your machine has no rate for,
+   and the next estimate then uses them.
 8. The **Warnings** tab lists anything the estimate could not price or time.
 
 Money shows as **—** when it can't be worked out, for example when the machine has no

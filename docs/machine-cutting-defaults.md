@@ -115,6 +115,11 @@ each PC's settings and why the dialogs never save them as that PC's values. The 
 (`WriteTo` keeps `Process` as it is), and they reach every PC in Database mode with the shared
 machine, whose replace guard refuses a save from a build that would drop them.
 
+The machine's rapid speed is the same for every thickness, so it lives on the machine itself:
+`MachineConfig.RapidFeedrate` (General tab, **Rapid speed**), optional and in the same units as the
+feeds. It is kept apart from `MachineConfig.Motion`, whose presence means the acceleration limits
+were entered.
+
 ## Plate sizes
 
 Each thickness's Plate Sizes tab lists the sheet sizes stocked for it: standard sizes

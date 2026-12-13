@@ -7,7 +7,7 @@ namespace OpenNest.Desktop.Tests;
 /// <summary>Cut-time estimates take the rates the nest's machine sets for its thickness.</summary>
 public class CutTimeProcessTests
 {
-    private static readonly SavedCutTimeSettings Saved = new(250, 120, 1000, 0.75m, false, SavedCutTimeSettings.FullSpeed);
+    private static readonly SavedCutTimeSettings Saved = new(250, 120, 1000, 0.75m, false);
 
     private static MachineConfig Machine(ProcessConfig process, UnitSystem units = UnitSystem.Inches, double thickness = 0.25) =>
         new()
@@ -116,10 +116,10 @@ public class CutTimeProcessTests
         // The dialog closed with the process feeds (one edited) and a new rapid and etch choice.
         var entered = CutTimeEntry.Parameters(90, 80, 1500, 2, true, Units.Inches, null, process.EtchFeedrate);
 
-        var remembered = Saved.Remember(entered, process);
+        var remembered = Saved.Remember(entered, process, machine);
 
         Assert.Equal(Saved with { RapidFeedrate = 1500, SkipEtch = true }, remembered);
-        Assert.Equal(Saved.With(entered), Saved.Remember(entered, null));
+        Assert.Equal(Saved.With(entered), Saved.Remember(entered, null, null));
     }
 
     [Fact]
@@ -129,12 +129,50 @@ public class CutTimeProcessTests
         var process = CutTimeProcess.For(machine, NestOf(machine));
         var entered = CutTimeEntry.Parameters(80, 80, 300, 0.5m, true, Units.Inches, null);
 
-        var remembered = SavedCutTimeSettings.Unsaved.Remember(entered, process);
+        var remembered = SavedCutTimeSettings.Unsaved.Remember(entered, process, machine);
 
         Assert.Equal((decimal)CutParameters.Default.Feedrate, remembered.Feedrate);
         Assert.Equal((decimal)CutParameters.Default.Feedrate, remembered.HoleFeedrate);
         Assert.Equal(0.5m, remembered.PierceSeconds);
         Assert.False(remembered.IsUnset);
+    }
+
+    // The machine's rapid needs no thickness on file, and is this PC's saved rapid only when blank.
+    [Fact]
+    public void RapidSpeed_ComesFromTheMachine_AndIsNotRemembered()
+    {
+        var machine = Machine(null);
+        Assert.Equal(1000, Saved.ToCutParameters(NestOf(machine), machine).RapidTravelRate);
+
+        machine.RapidFeedrate = 2500;
+        var loaded = Saved.ToCutParameters(NestOf(machine), machine);
+        Assert.Equal(2500, loaded.RapidTravelRate);
+        Assert.Equal((double)Saved.Feedrate, loaded.Feedrate);
+        Assert.Equal(2500, SavedCutTimeSettings.Unsaved.ToCutParameters(NestOf(machine), machine).RapidTravelRate);
+
+        var entered = CutTimeEntry.Parameters(90, 80, 700, 2, true, Units.Inches, machine);
+        Assert.Equal(Saved.With(entered) with { RapidFeedrate = Saved.RapidFeedrate }, Saved.Remember(entered, null, machine));
+        var first = SavedCutTimeSettings.Unsaved.Remember(entered, null, machine);
+        Assert.Equal((decimal)CutParameters.Default.RapidTravelRate, first.RapidFeedrate);
+        Assert.Equal(90, first.Feedrate);
+    }
+
+    [Theory]
+    [InlineData(UnitSystem.Millimeters, 1000, Units.Inches, 1000 * 60 / 25.4)]
+    [InlineData(UnitSystem.Inches, 3000, Units.Millimeters, 3000 * 25.4 / 60)]
+    [InlineData(UnitSystem.Millimeters, 9000, Units.Inches, 9999)] // held to the box's range
+    public void RapidSpeed_IsInTheNestsUnits(UnitSystem from, double rapid, Units to, double expected) =>
+        Assert.Equal(expected, CutTimeEntry.Rapid(new MachineConfig { Units = from, RapidFeedrate = rapid }, to)!.Value, 6);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0d)]
+    [InlineData(-5d)]
+    [InlineData(double.NaN)]
+    public void RapidSpeed_NotSetOrNotANumber_IsNull(double? rapid)
+    {
+        Assert.Null(CutTimeEntry.Rapid(new MachineConfig { RapidFeedrate = rapid }, Units.Inches));
+        Assert.Null(CutTimeEntry.Rapid(null, Units.Inches));
     }
 
     [Fact]
@@ -155,7 +193,6 @@ public class CutTimeProcessTests
             ["LastFeedrate"] = "1000",
             ["LastRapidFeedrate"] = "1000",
             ["LastPierceTime"] = "0",
-            ["CutTimeMachine"] = SavedCutTimeSettings.FullSpeed,
         };
         var plain = Machine(null);
         var slow = Machine(new ProcessConfig { Feedrate = 10 });
@@ -179,7 +216,7 @@ public class CutTimeProcessTests
         Assert.Equal((double)CutTimeEntry.MaximumRate, process.Feedrate);
         Assert.Equal((double)CutTimeEntry.MinimumRate, process.HoleFeedrate);
         Assert.Equal(50 * 60 / 25.4, process.EtchFeedrate!.Value, 9);
-        Assert.Equal((double)CutTimeEntry.DialogMaximumPierce, process.PierceSeconds);
+        Assert.Equal((double)CutTimeEntry.ProcessMaximumPierce, process.PierceSeconds);
 
         // 1 in/min is 0.42 mm/s, below the boxes' minimum.
         var slow = Machine(new ProcessConfig { Feedrate = 1 });
@@ -218,7 +255,7 @@ public class CutTimeProcessTests
 
         // The dialog fills 0-decimal boxes (showing 94) and closes with a new rapid.
         var feed = CutTimeEntry.Clamp(loaded.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate);
-        var pierce = CutTimeEntry.Clamp(loaded.PierceTime.TotalSeconds, 0, CutTimeEntry.DialogMaximumPierce);
+        var pierce = CutTimeEntry.Clamp(loaded.PierceTime.TotalSeconds, 0, CutTimeEntry.ProcessMaximumPierce);
         var entered = CutTimeEntry.Parameters(
             CutTimeEntry.Entered(94, feed, 0), CutTimeEntry.Entered(94, feed, 0), 1200,
             CutTimeEntry.Entered(1.3m, pierce, 1), false, Units.Inches, null, process.EtchFeedrate);
@@ -227,7 +264,7 @@ public class CutTimeProcessTests
         Assert.Equal(1.25, entered.PierceTime.TotalSeconds, 9);
 
         // Only the rapid, which the process does not set, is remembered.
-        Assert.Equal(Saved with { RapidFeedrate = 1200 }, Saved.Remember(entered, process));
+        Assert.Equal(Saved with { RapidFeedrate = 1200 }, Saved.Remember(entered, process, machine));
     }
 
     [Fact]

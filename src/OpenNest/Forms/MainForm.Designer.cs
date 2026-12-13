@@ -161,7 +161,6 @@
             mnuSequenceParts = new System.Windows.Forms.ToolStripMenuItem();
             manualSequenceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             sequenceByPathToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            calculateCutTimeToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateSimulateCutting = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem21 = new System.Windows.Forms.ToolStripSeparator();
             mnuPlatePlanCutting = new System.Windows.Forms.ToolStripMenuItem();
@@ -860,7 +859,7 @@
             //
             // mnuPlate
             //
-            mnuPlate.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuPlateEdit, mnuPlateSetAsDefault, toolStripMenuItem18, mnuPlateCutOff, mnuPlateTrimExtendCutOff, mnuPlateAutomaticCutOff, mnuPlateEditClamps, mnuPlateRotate, mnuResizeToFitParts, toolStripMenuItem13, mnuPlateArrange, mnuSequenceParts, calculateCutTimeToolStripMenuItem1, mnuPlateSimulateCutting, toolStripMenuItem21, mnuPlatePlanCutting, mnuPlatePlaceLeadIn, mnuPlateRemoveLeadIns, toolStripMenuItem20, mnuPlateViewInCad });
+            mnuPlate.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuPlateEdit, mnuPlateSetAsDefault, toolStripMenuItem18, mnuPlateCutOff, mnuPlateTrimExtendCutOff, mnuPlateAutomaticCutOff, mnuPlateEditClamps, mnuPlateRotate, mnuResizeToFitParts, toolStripMenuItem13, mnuPlateArrange, mnuSequenceParts, mnuPlateSimulateCutting, toolStripMenuItem21, mnuPlatePlanCutting, mnuPlatePlaceLeadIn, mnuPlateRemoveLeadIns, toolStripMenuItem20, mnuPlateViewInCad });
             mnuPlate.Name = "mnuPlate";
             mnuPlate.Size = new System.Drawing.Size(45, 20);
             mnuPlate.Text = "&Plate";
@@ -1121,13 +1120,6 @@
             sequenceByPathToolStripMenuItem.Size = new System.Drawing.Size(168, 22);
             sequenceByPathToolStripMenuItem.Text = "Sequence by Path";
             sequenceByPathToolStripMenuItem.Click += SequenceByPath_Click;
-            //
-            // calculateCutTimeToolStripMenuItem1
-            //
-            calculateCutTimeToolStripMenuItem1.Name = "calculateCutTimeToolStripMenuItem1";
-            calculateCutTimeToolStripMenuItem1.Size = new System.Drawing.Size(177, 22);
-            calculateCutTimeToolStripMenuItem1.Text = "Calculate Cut Time";
-            calculateCutTimeToolStripMenuItem1.Click += CalculatePlateCutTime_Click;
             //
             // mnuPlateSimulateCutting
             //
@@ -1580,7 +1572,6 @@
         private System.Windows.Forms.ToolStripMenuItem calculateCutTimeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mnuNestCostEstimate;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem20;
-        private System.Windows.Forms.ToolStripMenuItem calculateCutTimeToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateSimulateCutting;
         private System.Windows.Forms.ToolStripMenuItem mnuSequenceParts;
         private System.Windows.Forms.ToolStripMenuItem closeToolStripMenuItem;

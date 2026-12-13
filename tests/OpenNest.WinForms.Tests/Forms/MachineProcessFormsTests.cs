@@ -10,6 +10,51 @@ namespace OpenNest.WinForms.Tests.Forms;
 /// <summary>The Process tab of a machine thickness: optional feeds and pierce time for cut-time estimates.</summary>
 public class MachineProcessFormsTests
 {
+    [Fact]
+    public void RapidSpeed_IsStoredOnTheMachine_AndLeavesThePlaceholderLimitsAlone() => RunSta(() =>
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "OpenNestTests", Guid.NewGuid().ToString());
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var provider = new LocalJsonProvider(directory);
+            provider.SaveMachine(new MachineConfig { Name = "Laser", Units = UnitSystem.Millimeters });
+            using var form = new MachineConfigForm(provider);
+            var node = Descendants(Find<TreeView>(form, "_tree").Nodes).Single(n => n.Tag is MachineConfig);
+            typeof(MachineConfigForm)
+                .GetMethod("Tree_AfterSelect", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
+            var machine = (MachineConfig)node.Tag;
+            var group = All<GroupBox>(form).Single(g => g.Text.StartsWith("Motion"));
+            var box = All<TextBox>(group).Single(t => t.PlaceholderText == "Not set");
+            Assert.Single(All<Label>(group), l => l.Text == "mm/s");
+
+            box.Text = "2500";
+            Assert.Equal(2500, machine.RapidFeedrate);
+            Assert.Null(machine.Motion);
+
+            box.Text = "";
+            Assert.Null(machine.RapidFeedrate);
+
+            // Placeholder limits follow the units and stay placeholders. The prompt is the handler
+            // after the one that sets the units, so the group is built here with its own units box.
+            var units = new ComboBox { Items = { "Inches", "Millimeters" }, SelectedIndex = 1 };
+            units.SelectedIndexChanged += (_, _) => machine.Units = (UnitSystem)Enum.Parse(typeof(UnitSystem), units.Text);
+            using var motion = (GroupBox)typeof(MachineConfigForm)
+                .GetMethod("BuildMotionGroup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(form, new object[] { machine, units })!;
+            Assert.Equal([4900m, 9800m, 0.025m], All<System.Windows.Forms.NumericUpDown>(motion).Select(n => n.Value));
+            units.SelectedIndex = 0;
+            Assert.Equal([193m, 386m, 0.001m], All<System.Windows.Forms.NumericUpDown>(motion).Select(n => n.Value));
+            Assert.Single(All<Label>(motion), l => l.Text == "in/min");
+            Assert.Null(machine.Motion);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    });
+
     [Theory]
     [InlineData(UnitSystem.Inches, "in/min")]
     [InlineData(UnitSystem.Millimeters, "mm/s")]

@@ -4,7 +4,7 @@ namespace OpenNest.Mcp;
 
 /// <summary>
 /// Feeds for <c>estimate_nest</c> and <c>estimate_set</c> to time with where the machine has no
-/// process rate; each one omitted keeps its built-in default.
+/// process rate or rapid speed; each one omitted keeps its built-in default.
 /// </summary>
 public sealed class FeedsInput
 {
@@ -17,7 +17,7 @@ public sealed class FeedsInput
     [Description("Etch feed in the same units; the machine's process rate wins")]
     public double? EtchFeedrate { get; set; }
 
-    [Description("Rapid traverse rate in the same units")]
+    [Description("Rapid traverse rate in the same units; the machine's rapid speed wins")]
     public double? RapidFeedrate { get; set; }
 
     [Description("Pierce time in seconds; the machine's process rate wins")]

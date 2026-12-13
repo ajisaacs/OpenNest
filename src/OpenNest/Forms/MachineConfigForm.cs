@@ -316,7 +316,7 @@ namespace OpenNest.Forms
                 var confirm = MessageBox.Show(
                     "Changing units does not convert existing thickness, kerf, lead, motion, clamp "
                         + "and cut-time process (feed and pierce) values — they will keep their current "
-                        + "numbers, and process feeds switch between in/min and mm/s. Continue?",
+                        + "numbers, and the rapid speed and process feeds switch between in/min and mm/s. Continue?",
                     "Change Units",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning
@@ -334,7 +334,7 @@ namespace OpenNest.Forms
             group.Controls.Add(layout);
             var general = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             // Docked to the top, so the last added sits first.
-            general.Controls.Add(BuildMotionGroup(machine));
+            general.Controls.Add(BuildMotionGroup(machine, unitsCombo));
             general.Controls.Add(group);
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
@@ -576,12 +576,13 @@ namespace OpenNest.Forms
             return control;
         }
 
-        private GroupBox BuildMotionGroup(MachineConfig machine)
+        private GroupBox BuildMotionGroup(MachineConfig machine, ComboBox unitsCombo)
         {
             var group = CreateGroup("Motion (cut time estimates)");
             var layout = CreateDetailLayout();
             var row = 0;
             var shown = machine.GetMotionOrPlaceholder();
+            var showingPlaceholder = false;
             var note = new Label
             {
                 AutoSize = true,
@@ -590,13 +591,16 @@ namespace OpenNest.Forms
             };
 
             void UpdateNote() =>
-                note.Text = machine.Motion == null
-                    ? "Placeholder values. Enter the controller's acceleration and corner settings."
-                    : "Used by Simulate Cutting and Calculate Cut Time.";
+                note.Text = (machine.Motion == null
+                    ? "The accelerations and corner deviation are placeholders. Enter the controller's own."
+                    : "Used by Simulate Cutting, Calculate Cut Time, Cost Estimate and the nest report.")
+                    + " A blank rapid speed uses the cut-time settings on each PC.";
 
             // The first edit stores the placeholder values along with the change.
             void Set(Action<MotionConfig> apply)
             {
+                if (showingPlaceholder)
+                    return;
                 machine.Motion ??= new MotionConfig
                 {
                     CutAcceleration = shown.CutAcceleration,
@@ -610,12 +614,44 @@ namespace OpenNest.Forms
 
             string AccelerationSuffix(object _) => LengthUnitSuffix(null) + "/s²";
 
-            AddField(layout, ref row, "Cut acceleration:",
-                CreateLabeledNumeric(shown.CutAcceleration, v => Set(m => m.CutAcceleration = v), 0, AccelerationSuffix, 100000, 10));
-            AddField(layout, ref row, "Rapid acceleration:",
-                CreateLabeledNumeric(shown.RapidAcceleration, v => Set(m => m.RapidAcceleration = v), 0, AccelerationSuffix, 100000, 10));
-            AddField(layout, ref row, "Corner deviation:",
-                CreateLabeledNumeric(shown.CornerDeviation, v => Set(m => m.CornerDeviation = v), 4, LengthUnitSuffix, 10, 0.0005m));
+            // Units are picked on this same page, so the units beside the boxes follow the pick.
+            Control WithUnits(Control field, Func<string> suffix)
+            {
+                var label = field.Controls.OfType<Label>().Single();
+                unitsCombo.SelectedIndexChanged += (s, e) => label.Text = suffix();
+                return field;
+            }
+
+            // Apart from the limits below: setting it does not turn their placeholders into entered values.
+            AddField(layout, ref row, "Rapid speed:",
+                WithUnits(CreateOptionalNumber(machine.RapidFeedrate, RateUnitSuffix(), RateRange, v =>
+                {
+                    machine.RapidFeedrate = v;
+                    MarkDirty();
+                }), RateUnitSuffix));
+            var cut = WithUnits(CreateLabeledNumeric(shown.CutAcceleration, v => Set(m => m.CutAcceleration = v), 0,
+                AccelerationSuffix, 100000, 10), () => AccelerationSuffix(null));
+            var rapid = WithUnits(CreateLabeledNumeric(shown.RapidAcceleration, v => Set(m => m.RapidAcceleration = v), 0,
+                AccelerationSuffix, 100000, 10), () => AccelerationSuffix(null));
+            var corner = WithUnits(CreateLabeledNumeric(shown.CornerDeviation, v => Set(m => m.CornerDeviation = v), 4,
+                LengthUnitSuffix, 10, 0.0005m), () => LengthUnitSuffix(null));
+            AddField(layout, ref row, "Cut acceleration:", cut);
+            AddField(layout, ref row, "Rapid acceleration:", rapid);
+            AddField(layout, ref row, "Corner deviation:", corner);
+
+            // Entered limits keep their numbers; placeholders are the new units' own.
+            unitsCombo.SelectedIndexChanged += (s, e) =>
+            {
+                if (machine.Motion != null)
+                    return;
+                shown = machine.GetMotionOrPlaceholder();
+                showingPlaceholder = true;
+                Number(cut).Value = (decimal)shown.CutAcceleration;
+                Number(rapid).Value = (decimal)shown.RapidAcceleration;
+                Number(corner).Value = (decimal)shown.CornerDeviation;
+                showingPlaceholder = false;
+            };
+            static NumericUpDown Number(Control field) => field.Controls.OfType<NumericUpDown>().Single();
 
             UpdateNote();
             layout.RowCount = row + 1;
@@ -1050,7 +1086,7 @@ namespace OpenNest.Forms
             panel.Controls.Add(layout);
             panel.Controls.Add(CreateTabNote(
                 $"Cut-time estimates for this thickness. Feeds in {rate}, from {CutTimeEntry.MinimumRate} to "
-                + $"{CutTimeEntry.MaximumRate}; pierce up to {CutTimeEntry.DialogMaximumPierce} s. A blank box uses "
+                + $"{CutTimeEntry.MaximumRate}; pierce up to {CutTimeEntry.ProcessMaximumPierce} s. A blank box uses "
                 + "the cut-time settings on each PC; a blank hole or etch feed uses the feed."));
             return panel;
         }
@@ -1058,7 +1094,7 @@ namespace OpenNest.Forms
         // The values the cut-time boxes take (CutTimeEntry), which CutTimeProcess clamps to as well.
         private static readonly (double Minimum, double Maximum) RateRange =
             ((double)CutTimeEntry.MinimumRate, (double)CutTimeEntry.MaximumRate);
-        private static readonly (double Minimum, double Maximum) PierceRange = (0, (double)CutTimeEntry.DialogMaximumPierce);
+        private static readonly (double Minimum, double Maximum) PierceRange = (0, (double)CutTimeEntry.ProcessMaximumPierce);
 
         // A number box that may be left blank (null). Text that is not a valid value in range is
         // shown in red and stores nothing, so the last valid value stays until it is fixed.

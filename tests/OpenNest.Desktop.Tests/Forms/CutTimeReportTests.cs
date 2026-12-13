@@ -23,25 +23,6 @@ public sealed class CutTimeReportTests : IDisposable
         return nest;
     }
 
-    // The WinForms TimingForm computed these itself before the report was shared; the report
-    // must give the same numbers for the same inputs.
-    [Fact]
-    public void ForPlate_IsTheTimingTheWinFormsDialogShowed()
-    {
-        var nest = TwoSquares();
-        var plate = nest.Plates[0];
-        var parameters = Entered(machine: new MachineConfig { Units = UnitSystem.Inches });
-
-        var report = CutTimeReport.ForPlate(plate, parameters, nest.Units);
-
-        var info = Timing.GetTimingInfo(plate);
-        Assert.Equal(Timing.CalculateTime(plate, parameters), report.CutTime);
-        Assert.Equal(info.CutDistance, report.Info.CutDistance);
-        Assert.Equal(info.TravelDistance, report.Info.TravelDistance);
-        Assert.Equal(info.PierceCount, report.Info.PierceCount);
-        Assert.Equal(info.IntersectionCount, report.Info.IntersectionCount);
-    }
-
     [Fact]
     public void ForNest_AddsEveryPlate()
     {
@@ -52,7 +33,7 @@ public sealed class CutTimeReportTests : IDisposable
         var report = CutTimeReport.ForNest(nest, parameters);
 
         Assert.Equal(Timing.CalculateTime(nest, parameters), report.CutTime);
-        Assert.Equal(Timing.GetTimingInfo(nest).CutDistance, report.Info.CutDistance);
+        Assert.Equal(report.CutTime, report.KindTimes.Aggregate(TimeSpan.Zero, (sum, time) => sum + time));
         Assert.Equal(
             Timing.CalculateTime(nest.Plates[0], parameters) + Timing.CalculateTime(nest.Plates[1], parameters),
             report.CutTime);
@@ -62,10 +43,10 @@ public sealed class CutTimeReportTests : IDisposable
     // feed, 20 s, plus a 1 s pierce; two squares, two sheets, and the rapid between them at 600
     // in/min.
     [Fact]
-    public void ForPlate_FullSpeed_TheHandWorkedTime()
+    public void ForNest_FullSpeed_TheHandWorkedTime()
     {
         var nest = TwoSquares();
-        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches);
+        var report = CutTimeReport.ForNest(nest, Entered());
 
         var rapid = TimeSpan.FromMinutes(20.0 / 600);
         var sheet = 2 * (TimeSpan.FromSeconds(20) + TimeSpan.FromSeconds(1)) + rapid;
@@ -73,19 +54,46 @@ public sealed class CutTimeReportTests : IDisposable
         Assert.Equal("01m 28s", report.CutTimeText);
     }
 
+    // The headline figures are the tables' own, so they cannot disagree.
     [Fact]
-    public void Texts_AreWordedAsTheWinFormsTimingWindow()
+    public void Figures_AreOverEverySheet()
     {
-        var nest = TwoSquares();
-        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches);
+        var report = CutTimeReport.ForNest(TwoSquares(), Entered());
 
-        // Quantity 2: two squares of 40 in, twice.
-        Assert.Equal("160 in", report.CutDistanceText);
-        Assert.Equal(report.Info.PierceCount.ToString(), report.PierceCountText);
-        Assert.Equal(report.Info.IntersectionCount.ToString(), report.IntersectionCountText);
-        Assert.Equal("120 in/min", report.FeedrateText);
-        Assert.Equal("600 in/min", report.RapidText);
-        Assert.Equal("01s", report.PierceTimeText);
+        Assert.Equal("2 sheets, 4 parts", report.ScopeText);
+        Assert.Equal(
+            [new("Cut length", "160 in"), new("Etch length", "0 in"), new("Travel length", "40 in"), new("Pierces", "4")],
+            report.Figures);
+        Assert.Equal("Cut, outside: 01m 20.0s (90.9%)", report.KindText(0));
+    }
+
+    [Fact]
+    public void Kinds_NameTheBreakdownRowsInOrder()
+    {
+        var rows = CutTimeReport.ForNest(TwoSquares(), Entered()).BreakdownRows;
+
+        Assert.Equal(CutTimeReport.Kinds.Select(k => k.Name), rows.Take(CutTimeReport.Kinds.Count).Select(r => r.Cells[0]));
+        Assert.Equal(CutTimeReport.Kinds.Count, CutTimeReport.Kinds.Select(k => k.Color).Distinct().Count());
+    }
+
+    [Fact]
+    public void IsUnused_TheKindsTheNestSpendsNoTimeOn()
+    {
+        var report = CutTimeReport.ForNest(TwoSquares(), Entered());
+
+        Assert.Equal(["Etch", "Head raised", "Clamps"], CutTimeReport.PlateColumns.Where(report.IsUnused));
+        Assert.Equal(["Leads", "Etch", "Head raised"], CutTimeReport.PartColumns.Where(report.IsUnused));
+    }
+
+    [Fact]
+    public void DrawingRows_GroupTheirPartsOverEverySheet_ThenTheTotal()
+    {
+        var rows = CutTimeReport.ForNest(TwoSquares(), Entered()).DrawingRows;
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(["square", "4", "22.0s", "01m 20.0s", "4.0s", "0.0s", "4.0s", "01m 28.0s", "100.0%"], rows[0].Cells);
+        Assert.Equal(["Total", "4", "", "01m 20.0s", "4.0s", "0.0s", "4.0s", "01m 28.0s", "100.0%"], rows[1].Cells);
+        Assert.True(rows[1].IsTotal);
     }
 
     // Each sheet: 40 s of outside cut, 2 s of pierce and the 20 in rapid between the squares (2 s),
@@ -94,7 +102,7 @@ public sealed class CutTimeReportTests : IDisposable
     public void BreakdownRows_SplitTheTimeOverEverySheet()
     {
         var nest = TwoSquares();
-        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches);
+        var report = CutTimeReport.ForNest(nest, Entered());
 
         var rows = report.BreakdownRows.ToDictionary(r => r.Cells[0]);
 
@@ -111,7 +119,7 @@ public sealed class CutTimeReportTests : IDisposable
     public void PlateRows_OnePlateHasNoTotalLine_SeveralDo()
     {
         var nest = TwoSquares();
-        var single = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches, plateNumber: 1);
+        var single = CutTimeReport.ForNest(nest, Entered());
 
         var row = Assert.Single(single.PlateRows);
         Assert.Equal(["1", "2", "2", "40.0s", "2.0s", "0.0s", "2.0s", "0.0s", "0.0s", "44.0s", "01m 28.0s", "100.0%"], row.Cells);
@@ -128,14 +136,14 @@ public sealed class CutTimeReportTests : IDisposable
     public void PartRows_GiveEachPartsTimeOnOneSheet()
     {
         var nest = TwoSquares();
-        var report = CutTimeReport.ForPlate(nest.Plates[0], Entered(), Units.Inches, plateNumber: 3);
+        var report = CutTimeReport.ForNest(nest, Entered());
 
         var rows = report.PartRows;
 
         Assert.Equal(2, rows.Count);
-        Assert.Equal(["3", "1", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "0.0s", "0.0s", "21.0s", "47.7%"], rows[0].Cells);
+        Assert.Equal(["1", "1", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "0.0s", "0.0s", "21.0s", "47.7%"], rows[0].Cells);
         // The rapid to the second square is charged to it.
-        Assert.Equal(["3", "2", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "2.0s", "0.0s", "23.0s", "52.3%"], rows[1].Cells);
+        Assert.Equal(["1", "2", "square", "20.0s", "0.0s", "1", "1.0s", "0.0s", "2.0s", "0.0s", "23.0s", "52.3%"], rows[1].Cells);
     }
 
     [Fact]
@@ -154,13 +162,6 @@ public sealed class CutTimeReportTests : IDisposable
     [InlineData(3599.96, "1h 00m 00s")]
     public void DetailTime_ToATenth(double seconds, string expected) =>
         Assert.Equal(expected, CutTimeReport.DetailTime(TimeSpan.FromSeconds(seconds)));
-
-    [Fact]
-    public void Millimeters_ReadPerSecond()
-    {
-        Assert.Equal("250 mm/sec", CutTimeReport.RateText(250, Units.Millimeters));
-        Assert.Equal("12.3457 mm", CutTimeReport.DistanceText(12.345678, Units.Millimeters));
-    }
 
     [Theory]
     [InlineData(3723, "1h 02m 03s")]
@@ -202,14 +203,14 @@ public sealed class CutTimeReportTests : IDisposable
     {
         Assert.Equal(CutTimeEntry.MaximumRate, CutTimeEntry.Clamp(20000, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate));
         Assert.Equal(CutTimeEntry.MinimumRate, CutTimeEntry.Clamp(0, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate));
-        Assert.Equal(0.5m, CutTimeEntry.Clamp(0.5, 0, CutTimeEntry.DialogMaximumPierce));
+        Assert.Equal(0.5m, CutTimeEntry.Clamp(0.5, 0, CutTimeEntry.ProcessMaximumPierce));
     }
 
     // The saved settings round trip through the boxes unchanged.
     [Fact]
     public void Entry_FromSavedSettings_GivesTheSavedParameters()
     {
-        var saved = new SavedCutTimeSettings(250, 120.5m, 1000, 0.75m, false, SavedCutTimeSettings.FullSpeed);
+        var saved = new SavedCutTimeSettings(250, 120.5m, 1000, 0.75m, false);
         var loaded = saved.ToCutParameters(Units.Inches, null);
 
         var entered = CutTimeEntry.Parameters(
@@ -220,35 +221,10 @@ public sealed class CutTimeReportTests : IDisposable
     }
 
     [Fact]
-    public void MachineChoices_FullSpeedFirst_ThenByName_MarkingPlaceholders()
+    public void MachineText_MarksNoMachineAndAStandInAcceleration()
     {
-        var machines = new List<MachineConfig>
-        {
-            new() { Name = "Zeta", Motion = new MotionConfig() },
-            new() { Name = "alpha" },
-        };
-
-        var choices = CutTimeMachineChoice.For(machines);
-
-        Assert.Equal(["None (full speed)", "alpha (placeholder)", "Zeta"], choices.Select(c => c.ToString()));
-        Assert.Null(choices[0].GetMotion(Units.Inches));
-        Assert.NotNull(choices[1].GetMotion(Units.Inches));
-    }
-
-    [Fact]
-    public void MachineChoices_SavedIndex()
-    {
-        var id = Guid.NewGuid();
-        var choices = CutTimeMachineChoice.For(
-        [
-            new MachineConfig { Name = "b" },
-            new MachineConfig { Id = id, Name = "c" },
-            new MachineConfig { Name = "a" },
-        ]);
-
-        Assert.Equal(3, CutTimeMachineChoice.SavedIndex(choices, id.ToString()));
-        Assert.Equal(1, CutTimeMachineChoice.SavedIndex(choices, ""));
-        Assert.Equal(0, CutTimeMachineChoice.SavedIndex(choices, SavedCutTimeSettings.FullSpeed));
-        Assert.Equal(0, CutTimeMachineChoice.SavedIndex(CutTimeMachineChoice.For([]), ""));
+        Assert.Equal("None (full speed)", CutTimeEntry.MachineText(null));
+        Assert.Equal("Laser 1 (placeholder acceleration)", CutTimeEntry.MachineText(new MachineConfig { Name = "Laser 1" }));
+        Assert.Equal("Laser 1", CutTimeEntry.MachineText(new MachineConfig { Name = "Laser 1", Motion = new MotionConfig() }));
     }
 }

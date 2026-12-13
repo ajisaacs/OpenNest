@@ -403,8 +403,8 @@ public static partial class NestEstimator
     /// <summary>
     /// The parameters an estimate times <paramref name="nest"/> with: <paramref name="baseParameters"/>
     /// (or <see cref="CutParameters.Default"/>'s values in the nest's units) with
-    /// <paramref name="machine"/>'s acceleration and process rates for the nest's thickness, and etch
-    /// timed (<see cref="CutParameters.SkipScribe"/> false). Without a machine every other value is
+    /// <paramref name="machine"/>'s acceleration, rapid speed and process rates for the nest's
+    /// thickness, and etch timed (<see cref="CutParameters.SkipScribe"/> false). Without a machine every other value is
     /// the base's.
     /// </summary>
     /// <exception cref="ArgumentException">The base parameters are not in the nest's units.</exception>
@@ -420,7 +420,7 @@ public static partial class NestEstimator
             Feedrate = source.Feedrate,
             HoleFeedrate = source.HoleFeedrate,
             EtchFeedrate = source.EtchFeedrate,
-            RapidTravelRate = source.RapidTravelRate,
+            RapidTravelRate = CutTimeEntry.Rapid(machine, nest.Units) ?? source.RapidTravelRate,
             PierceTime = source.PierceTime,
             LeadInLength = source.LeadInLength,
             PostProcessor = source.PostProcessor,

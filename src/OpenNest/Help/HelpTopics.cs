@@ -22,6 +22,7 @@ namespace OpenNest.Help
         public const string SheetCutOff = "sheet-cutoff";
         public const string TrimExtendCutOff = "trim-extend-cutoff";
         public const string CostEstimate = "cost-estimate";
+        public const string CutTime = "cut-time";
         public const string ShopRates = "shop-rates";
 
         /// <summary>Overrides the help folder, e.g. a <c>help/site</c> build.</summary>

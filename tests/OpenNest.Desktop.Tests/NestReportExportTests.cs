@@ -132,7 +132,6 @@ public sealed class NestReportExportTests : IDisposable
             ["LastFeedrate"] = "10",
             ["LastRapidFeedrate"] = "100",
             ["LastPierceTime"] = "1",
-            ["CutTimeMachine"] = SavedCutTimeSettings.FullSpeed,
         };
         var fast = new Dictionary<string, string>(slow) { ["LastFeedrate"] = "1000" };
 
@@ -141,6 +140,38 @@ public sealed class NestReportExportTests : IDisposable
 
         Assert.True(slowReport.HasCutTimes);
         Assert.True(slowReport.Plates.Single().CutTime > fastReport.Plates.Single().CutTime);
+    }
+
+    // The times follow Nest > Machine, whatever machine an older version had saved for cut times.
+    [Fact]
+    public void Capture_TimesWithTheNestsMachinesAcceleration()
+    {
+        var nest = PlateExportTests.CreateJob();
+        MachineConfig Accelerating(string name, double acceleration) => new()
+        {
+            Name = name,
+            Units = UnitSystem.Inches,
+            Motion = new MotionConfig { CutAcceleration = acceleration, RapidAcceleration = acceleration, CornerDeviation = 0.001 },
+        };
+        var slow = Accelerating("Slow", 5);
+        var fast = Accelerating("Fast", 5000);
+        var settings = new Dictionary<string, string>
+        {
+            ["LastFeedrate"] = "1000",
+            ["LastRapidFeedrate"] = "1000",
+            ["LastPierceTime"] = "0",
+            ["CutTimeMachine"] = fast.Id.ToString(),
+        };
+        TimeSpan Time(MachineConfig? machine)
+        {
+            nest.Machine = machine == null ? null : new NestMachine(machine.Id, machine.Name);
+            return NestReportExport.Capture(nest, At, new[] { fast, slow }, settings).Plates.Single().CutTime!.Value;
+        }
+
+        Assert.True(Time(slow) > Time(fast));
+        // Without a machine every move runs at full speed, as in the simulator.
+        Assert.True(Time(fast) > Time(null));
+        Assert.Equal(Time(null), Time(Accelerating("Gone", 5)));
     }
 
     [Fact]

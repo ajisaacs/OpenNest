@@ -78,7 +78,7 @@ between plates, but selecting and editing parts, the menus, toolbars and lists, 
 the nest closes it too.
 
 The time uses the same settings as Calculate Cut Time (below): the outside and hole
-feeds, the machine whose acceleration times the moves, and **Skip etch-only contours**.
+feeds, the nest's machine, whose acceleration times the moves, and **Skip etch-only contours**.
 Rates the nest's machine sets for its thickness are used the same way, noted on the
 **Settings** tab.
 
@@ -111,40 +111,47 @@ plate, not as real readings.
 
 ## Calculate cut time {#cut-time}
 
-**Plate > Calculate Cut Time** estimates the current plate; **Nest > Calculate Cut Time**
-estimates every plate.
+**Nest > Calculate Cut Time** shows how long the nest takes to cut and where the time goes.
 
-1. Enter the **Feedrate** (outside contours and cut-offs), **Hole feed**, **Rapid
-   Feedrate** and **Pierce Time**, and pick the machine for **Acceleration**. The
-   choices are remembered.
-2. Click **Accept**. The **Summary** tab lists the cut and rapid distances, the number
-   of pierces and the estimated **Cut Time**.
-3. The other tabs show where the time goes:
+1. The window opens with the time already worked out for the nest's machine (the one chosen
+   in **Nest > Machine**). The bar under the time shows what it is spent on: each color
+   matches a line of the **Breakdown** tab, and pointing at one shows its name and time.
+2. **Timed with**, on the left, lists the machine and its values. To try others, change the
+   **Outside feed**, **Hole feed**, **Rapid**, **Pierce** or **Skip etch-only contours**. The
+   times update as you go. **Reset** puts back the values the window opened with. **Nest
+   totals** below gives the lengths and the number of pierces.
+3. The tabs show where the time goes:
     - **Breakdown**: the whole time split into outside cutting, hole cutting, lead-ins and
       lead-outs, pierces, etching, travel, travel with the head raised over cut parts, and
       clamp removal, each with its share, distance or count. The last line is how much of
       it the machine spends speeding up and slowing down for corners.
+    - **Drawings**: each drawing's parts on every sheet together, the most time first, with
+      the average time for one. Cut-offs and clamp removal have their own lines.
     - **Plates**: each plate's time for one sheet and for all its sheets.
     - **Parts**: each part's time on one sheet, including the travel to reach it, and its
       share of the sheet. Cut-offs are listed too.
 
+    Columns for etching, lead-ins, raised travel and clamps show only when the nest has some.
     **Copy** puts the open table on the clipboard, ready to paste into a spreadsheet.
 
 Head raises count only their travel: the time to lift and lower the head isn't included.
 
 Feeds are per minute in an inch nest and per second in a millimeter nest.
 
-When the nest's machine sets [cut-time rates](machines.md#machine-process) for the nest's
-material and thickness, the boxes start at those rates and the dialog says
-**Process rates from** *machine* **for** *material and thickness*. Those rates aren't
-remembered as your own: change one and the new value is used for this estimate only, and
-nests without machine rates keep using your remembered values. An etch feed set on the
-machine times the etching; there is no box for it.
+The acceleration always comes from the nest's machine. So does the rapid, when the machine has a
+**Rapid speed**, and so do the feeds and pierce time, when the machine sets [cut-time rates](machines.md#machine-process) for the nest's material and
+thickness; the window then says **Process rates from** *machine* **for** *material and
+thickness*. Changing a value the machine sets lasts only until you close the window. Any
+rate the machine doesn't set starts at the value you last used on this PC: closing the window
+keeps your changes to those, and the cost estimate and nest report use them too. Click **Reset**
+first if you were only trying values out. An etch feed set
+on the machine times the etching; there is no box for it.
 
 To turn the time into money per drawing and per plate, use
 [**Nest > Cost Estimate...**](cost-estimate.md).
 
 !!! note "An estimate, not a quote"
     The acceleration comes from the machine in **Tools > Machine Configuration**. A
-    machine shown as **(placeholder)** has no measured limits yet, so its times are
-    rough. **None (full speed)** ignores acceleration and reads low.
+    machine shown as **(placeholder acceleration)** has no measured limits yet, so its times
+    are rough. A nest with no machine shows **None (full speed)**, which ignores
+    acceleration and reads low.

@@ -1,3 +1,4 @@
+using OpenNest.Data;
 using OpenNest.Desktop;
 
 namespace OpenNest.Forms
@@ -10,37 +11,22 @@ namespace OpenNest.Forms
     internal static class SavedCutParameters
     {
         /// <summary>
-        /// The saved feed, hole feed, rapid, pierce and etch choice, plus the saved machine's
-        /// acceleration in <paramref name="units"/>. Settings never saved (1, 1, 0) would crawl, so
-        /// they fall back to <see cref="CutParameters.Default"/>.
+        /// What times <paramref name="nest"/>: the saved feed, hole feed, rapid, pierce and etch
+        /// choice, with the acceleration of the nest's machine, and its rapid speed and the rates it sets
+        /// for the nest's thickness in place of the saved ones. A nest with no machine on file has no acceleration.
         /// </summary>
-        public static CutParameters Load(Units units) => Load(units, null);
+        public static CutParameters Load(Nest nest) => Load(nest, MachineSettings.FindMachine(nest.Machine));
 
-        /// <summary>
-        /// As <see cref="Load(Units)"/> in the nest's units, with the rates the nest's machine
-        /// sets for its material and thickness in place of the saved ones.
-        /// </summary>
-        public static CutParameters Load(Nest nest) => Load(nest.Units, ProcessFor(nest));
-
-        /// <summary>As <see cref="Load(Units)"/>, with every rate <paramref name="process"/> sets in place of the saved one.</summary>
-        public static CutParameters Load(Units units, CutTimeProcess process)
-        {
-            var saved = Current();
-            var machine = SavedCutTimeSettings.ChooseMachine(MachineSettings.LoadMachines(), saved.Machine);
-            return saved.ToCutParameters(units, machine, process);
-        }
-
-        /// <summary>The process rates of the nest's machine for its thickness, or null.</summary>
-        public static CutTimeProcess ProcessFor(Nest nest) =>
-            nest == null ? null : CutTimeProcess.For(MachineSettings.FindMachine(nest.Machine), nest);
+        /// <summary>As <see cref="Load(Nest)"/>, with the nest's <paramref name="machine"/> already found.</summary>
+        public static CutParameters Load(Nest nest, MachineConfig machine) => Current().ToCutParameters(nest, machine);
 
         /// <summary>
         /// Remembers <paramref name="parameters"/>, except the rates <paramref name="process"/>
-        /// filled the dialog with (see <see cref="SavedCutTimeSettings.Remember"/>).
+        /// and <paramref name="machine"/> filled the boxes with (see <see cref="SavedCutTimeSettings.Remember"/>).
         /// </summary>
-        public static void Save(CutParameters parameters, CutTimeProcess process = null)
+        public static void Save(CutParameters parameters, CutTimeProcess process, MachineConfig machine)
         {
-            var saved = Current().Remember(parameters, process);
+            var saved = Current().Remember(parameters, process, machine);
             var settings = Properties.Settings.Default;
             settings.LastFeedrate = saved.Feedrate;
             settings.LastHoleFeedrate = saved.HoleFeedrate;
@@ -58,8 +44,7 @@ namespace OpenNest.Forms
                 settings.LastHoleFeedrate,
                 settings.LastRapidFeedrate,
                 settings.LastPierceTime,
-                settings.CutTimeSkipEtch,
-                settings.CutTimeMachine);
+                settings.CutTimeSkipEtch);
         }
     }
 }

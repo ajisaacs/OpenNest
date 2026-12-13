@@ -1,77 +1,104 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Forms;
 
 namespace OpenNest.Avalonia
 {
     /// <summary>
-    /// Calculate Cut Time's result, as the WinForms Timing Information window: a Summary tab with
-    /// cut time, cut and rapid distance, pierces and intersections, then the feed, rapid and
-    /// pierce time used; then Breakdown, Plates and Parts tabs showing where the time goes, each
-    /// copyable as tab-separated text.
+    /// Nest &gt; Calculate Cut Time, as the WinForms window: the nest's cut time with a bar splitting
+    /// it by kind of motion, the values it was timed with on the left, and tables by kind, drawing,
+    /// plate and part, each copyable as tab-separated text. It opens timed with the nest's machine;
+    /// the boxes override the rates and the times follow, and Reset puts back the values it opened
+    /// with. Rates the machine supplies are never saved over; the others are remembered on closing.
     /// </summary>
     internal sealed class TimingDialog : Window
     {
         private readonly TabControl tabs;
-        private readonly Button copy;
-
-        private TimingDialog(CutTimeReport report)
+        private readonly TextBlock cutTime = new() { Name = "CutTime", FontSize = 26, FontWeight = FontWeight.Bold };
+        private readonly TextBlock scope = new()
         {
-            Title = "Timing Information";
-            Width = 900;
-            Height = 480;
-            MinWidth = 340;
-            MinHeight = 320;
+            Name = "Scope",
+            Foreground = Brushes.Gray,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 5),
+        };
+        private readonly Grid splitBar = new() { Name = "SplitBar", Height = 14, ColumnSpacing = 2 };
+        private readonly StackPanel figures = new() { Name = "Figures", Spacing = 6 };
+        private readonly Nest nest;
+        private readonly MachineConfig machine;
+        private readonly CutTimeProcess process;
+        private readonly CutParameters defaults;
+        private readonly NumberField feed, holeFeed, rapid, pierce;
+        private readonly CheckBox skipEtch;
+        // Timing a large nest takes a moment, so a run of changes is timed once it settles.
+        private readonly DispatcherTimer recalculate = new() { Interval = TimeSpan.FromMilliseconds(250) };
+        private (IReadOnlyList<string> Columns, IReadOnlyList<CutTimeRow> Rows)[] tables = [];
+        private CutTimeReport report;
+        // The tabs whose tables show an earlier report; each is built when it is opened.
+        private readonly HashSet<int> stale = [];
+
+        private TimingDialog(Nest nest, MachineConfig machine, bool saveSettings)
+        {
+            this.nest = nest;
+            this.machine = machine;
+            process = CutTimeProcess.For(machine, nest);
+            defaults = CutTimeSettingsFile.Read().ToCutParameters(nest, machine);
+            Title = $"Cut Time - {nest.Name}";
+            Width = 1028;
+            Height = 620;
+            MinWidth = 620;
+            MinHeight = 420;
             ShowInTaskbar = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-            var tables = new (string Header, IReadOnlyList<string> Columns, IReadOnlyList<CutTimeRow> Rows, int TextColumn)[]
+            tabs = new TabControl
             {
-                ("Breakdown", CutTimeReport.BreakdownColumns, report.BreakdownRows, 0),
-                ("Plates", CutTimeReport.PlateColumns, report.PlateRows, -1),
-                ("Parts", CutTimeReport.PartColumns, report.PartRows, 2),
+                Name = "Tabs",
+                ItemsSource = new[] { "Breakdown", "Drawings", "Plates", "Parts" }.Select(h => new TabItem { Header = h }).ToList(),
+                SelectedIndex = 0,
             };
 
-            tabs = new TabControl { Name = "Tabs" };
-            var items = new List<TabItem> { new() { Header = "Summary", Content = Summary(report) } };
-            foreach (var (header, columns, rows, textColumn) in tables)
-            {
-                items.Add(new TabItem
-                {
-                    Header = header,
-                    Content = new ScrollViewer
-                    {
-                        Name = header + "Table",
-                        HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                        VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                        Content = Table(columns, rows, textColumn),
-                    },
-                });
-            }
-            tabs.ItemsSource = items;
-            tabs.SelectedIndex = 0;
+            var rate = UnitsHelper.GetShortTimeUnitPair(nest.Units);
+            feed = new NumberField("Feed", defaults.Feedrate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate, unitWidth: 44);
+            holeFeed = new NumberField("HoleFeed", defaults.HoleFeedrate ?? defaults.Feedrate, CutTimeEntry.MinimumRate,
+                CutTimeEntry.MaximumRate, 0, rate, unitWidth: 44);
+            rapid = new NumberField("Rapid", defaults.RapidTravelRate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate, unitWidth: 44);
+            pierce = new NumberField("Pierce", defaults.PierceTime.TotalSeconds, 0, CutTimeEntry.MaximumPierce, 1, "s", unitWidth: 44);
+            skipEtch = new CheckBox { Name = "SkipEtch", Content = "Skip etch-only contours", IsChecked = defaults.SkipScribe };
+            foreach (var field in new[] { feed, holeFeed, rapid, pierce })
+                field.Changed += (_, _) => RecalculateSoon();
+            skipEtch.IsCheckedChanged += (_, _) => RecalculateSoon();
+            recalculate.Tick += (_, _) => Recalculate();
 
-            copy = new Button { Name = "Copy", Content = "Copy", MinWidth = 80, IsEnabled = false };
+            var copy = new Button { Name = "Copy", Content = "Copy", MinWidth = 80 };
             copy.Click += async (_, _) =>
             {
-                var index = tabs.SelectedIndex - 1;
+                var index = tabs.SelectedIndex;
                 if (index < 0 || index >= tables.Length || GetTopLevel(this)?.Clipboard is not { } clipboard)
                     return;
+                if (recalculate.IsEnabled)
+                    Recalculate();
                 await clipboard.SetTextAsync(CutTimeReport.ToTabSeparated(tables[index].Columns, tables[index].Rows));
             };
-            tabs.SelectionChanged += (_, _) => copy.IsEnabled = tabs.SelectedIndex > 0;
+
+            tabs.SelectionChanged += (_, _) => ShowSelectedTable();
 
             var close = new Button
             {
                 Name = "Close",
                 Content = "Close",
-                IsDefault = true,
                 IsCancel = true,
                 MinWidth = 80,
             };
@@ -90,6 +117,12 @@ namespace OpenNest.Avalonia
             var panel = new DockPanel { Margin = new Thickness(12) };
             DockPanel.SetDock(buttons, Dock.Bottom);
             panel.Children.Add(buttons);
+            var header = Header();
+            DockPanel.SetDock(header, Dock.Top);
+            panel.Children.Add(header);
+            var summary = new ScrollViewer { Content = Settings(), Width = 290, Margin = new Thickness(0, 0, 12, 0) };
+            DockPanel.SetDock(summary, Dock.Left);
+            panel.Children.Add(summary);
             panel.Children.Add(tabs);
             Content = panel;
             AddHandler(KeyDownEvent, (_, e) =>
@@ -99,95 +132,244 @@ namespace OpenNest.Avalonia
                 e.Handled = true;
                 Close();
             }, RoutingStrategies.Tunnel);
+            Closed += (_, _) =>
+            {
+                recalculate.Stop();
+                if (saveSettings)
+                    CutTimeSettingsFile.Save(GetCutParameters(), process, machine);
+            };
+            Recalculate();
         }
 
-        private static Control Summary(CutTimeReport report)
+        private StackPanel Header()
         {
-            var rows = new (string Label, string Value, string Name)[]
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            title.Children.Add(cutTime);
+            title.Children.Add(scope);
+            var header = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
+            header.Children.Add(title);
+            header.Children.Add(splitBar);
+            return header;
+        }
+
+        // What it was timed with, then the distances and counts behind the time.
+        private StackPanel Settings()
+        {
+            var (shownFeed, shownHoleFeed, shownRapid, shownPierce) = (feed.Value, holeFeed.Value, rapid.Value, pierce.Value);
+            var reset = new Button { Name = "Reset", Content = "Reset", MinWidth = 80 };
+            reset.Click += (_, _) =>
             {
-                ("Cut Time :", report.CutTimeText, "CutTime"),
-                ("Cut Distance :", report.CutDistanceText, "CutDistance"),
-                ("Rapid Distance :", report.RapidDistanceText, "RapidDistance"),
-                ("# of Pierces :", report.PierceCountText, "Pierces"),
-                ("# of Intersections :", report.IntersectionCountText, "Intersections"),
-                (null, null, null),
-                ("Feedrate :", report.FeedrateText, "Feedrate"),
-                ("Rapid Feedrate :", report.RapidText, "Rapid"),
-                ("Pierce Time :", report.PierceTimeText, "PierceTime"),
+                feed.Box.Value = shownFeed;
+                holeFeed.Box.Value = shownHoleFeed;
+                rapid.Box.Value = shownRapid;
+                pierce.Box.Value = shownPierce;
+                skipEtch.IsChecked = defaults.SkipScribe;
             };
-            var grid = new Grid
+            var heading = Pair(Caption("Timed with"), reset);
+            var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 12, 0) };
+            panel.Children.Add(heading);
+            panel.Children.Add(new TextBlock
             {
-                ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
-                ColumnSpacing = 16,
-                RowSpacing = 6,
-                Margin = new Thickness(4, 8),
-                HorizontalAlignment = HorizontalAlignment.Left,
-            };
-            for (var i = 0; i < rows.Length; i++)
+                Name = "Machine",
+                Text = CutTimeEntry.MachineText(machine),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            if (process != null)
             {
-                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                var (label, value, name) = rows[i];
-                if (label == null)
+                panel.Children.Add(new TextBlock
                 {
-                    var line = new Border { Height = 1, Background = Brushes.Silver, Margin = new Thickness(0, 4) };
-                    Grid.SetRow(line, i);
-                    Grid.SetColumnSpan(line, 2);
-                    grid.Children.Add(line);
+                    Name = "Process",
+                    Text = process.Note,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Brushes.Gray,
+                });
+            }
+            panel.Children.Add(Pair(new TextBlock { Text = "Outside feed" }, feed.View));
+            panel.Children.Add(Pair(new TextBlock { Text = "Hole feed" }, holeFeed.View));
+            panel.Children.Add(Pair(new TextBlock { Text = "Rapid" }, rapid.View));
+            panel.Children.Add(Pair(new TextBlock { Text = "Pierce" }, pierce.View));
+            panel.Children.Add(skipEtch);
+            panel.Children.Add(new Border { Height = 1, Background = Brushes.LightGray, Margin = new Thickness(0, 6) });
+            panel.Children.Add(Caption("Nest totals"));
+            panel.Children.Add(figures);
+            return panel;
+        }
+
+        private static TextBlock Caption(string text) =>
+            new() { Text = text, FontWeight = FontWeight.Bold, Foreground = Brushes.Gray };
+
+        // A label on the left and its value on the right.
+        private static Grid Pair(Control label, Control value)
+        {
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            label.VerticalAlignment = value.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(value);
+            return grid;
+        }
+
+        private CutParameters GetCutParameters() =>
+            CutTimeEntry.Parameters(feed.Value, holeFeed.Value, rapid.Value, pierce.Value,
+                skipEtch.IsChecked == true, nest.Units, machine, process?.EtchFeedrate);
+
+        private void RecalculateSoon()
+        {
+            recalculate.Stop();
+            recalculate.Start();
+        }
+
+        private void Recalculate()
+        {
+            recalculate.Stop();
+            report = CutTimeReport.ForNest(nest, GetCutParameters());
+            tables =
+            [
+                (CutTimeReport.BreakdownColumns, report.BreakdownRows),
+                (CutTimeReport.DrawingColumns, report.DrawingRows),
+                (CutTimeReport.PlateColumns, report.PlateRows),
+                (CutTimeReport.PartColumns, report.PartRows),
+            ];
+            cutTime.Text = report.CutTimeText;
+            scope.Text = "for " + report.ScopeText;
+            ShowSplit(report);
+            figures.Children.Clear();
+            foreach (var figure in report.Figures)
+                figures.Children.Add(Pair(new TextBlock { Text = figure.Label }, new TextBlock { Text = figure.Value }));
+
+            stale.UnionWith(Enumerable.Range(0, tables.Length));
+            ShowSelectedTable();
+        }
+
+        private void ShowSelectedTable()
+        {
+            var index = tabs.SelectedIndex;
+            if (index < 0 || !stale.Remove(index))
+                return;
+            var item = tabs.Items.Cast<TabItem>().ElementAt(index);
+            // A new rate keeps the rows that were in view.
+            var offset = (item.Content as ScrollViewer)?.Offset ?? default;
+            var viewer = new ScrollViewer
+            {
+                Name = item.Header + "Table",
+                HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                Content = Table(tables[index].Columns, tables[index].Rows, tables[index].Columns == CutTimeReport.PartColumns ? 2 : 0,
+                    report, swatches: index == 0),
+            };
+            item.Content = viewer;
+            if (offset != default)
+                Dispatcher.UIThread.Post(() => viewer.Offset = offset, DispatcherPriority.Background);
+        }
+
+        // Each kind's share of the width, in the order and colors of the Breakdown rows.
+        private void ShowSplit(CutTimeReport report)
+        {
+            splitBar.Children.Clear();
+            splitBar.ColumnDefinitions.Clear();
+            for (var kind = 0; kind < report.KindTimes.Count; kind++)
+            {
+                if (report.KindTimes[kind] <= TimeSpan.Zero)
                     continue;
-                }
-                var caption = new TextBlock { Text = label };
-                Grid.SetRow(caption, i);
-                grid.Children.Add(caption);
-                var text = new TextBlock { Name = name, Text = value };
-                Grid.SetRow(text, i);
-                Grid.SetColumn(text, 1);
-                grid.Children.Add(text);
+                var segment = new Border { Background = KindBrush(kind) };
+                ToolTip.SetTip(segment, report.KindText(kind));
+                Grid.SetColumn(segment, splitBar.ColumnDefinitions.Count);
+                splitBar.ColumnDefinitions.Add(
+                    new ColumnDefinition(report.KindTimes[kind].TotalSeconds, GridUnitType.Star) { MinWidth = 1 });
+                splitBar.Children.Add(segment);
             }
-            return grid;
         }
 
-        // The first column and textColumn are left-aligned; numbers are right-aligned. Totals are bold.
-        private static Control Table(IReadOnlyList<string> columns, IReadOnlyList<CutTimeRow> rows, int textColumn)
+        private static SolidColorBrush KindBrush(int kind) =>
+            new(Color.FromUInt32(0xFF000000u | (uint)CutTimeReport.Kinds[kind].Color));
+
+        // The name column is left-aligned and takes the spare width; numbers are right-aligned. Totals
+        // are bold, and lines and columns for motion the nest has none of are grayed or left out. Only
+        // the rows in view are built, so every row holds its columns to the same widths itself.
+        private static StackPanel Table(IReadOnlyList<string> columns, IReadOnlyList<CutTimeRow> rows, int textColumn,
+            CutTimeReport report, bool swatches)
         {
-            var grid = new Grid { ColumnSpacing = 14, RowSpacing = 3, Margin = new Thickness(4, 8) };
-            for (var c = 0; c < columns.Count; c++)
-                grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            var shown = Enumerable.Range(0, columns.Count).Where(i => !report.IsUnused(columns[i])).ToList();
+            // Digits differ in width, so the longest text is measured with its widest ones.
+            var widest = shown.Select(c => WideDigits(rows.Select(r => r.Cells[c]).MaxBy(text => text.Length) ?? "")).ToList();
 
-            void Cell(string text, int row, int column, bool bold)
+            Grid Row(IReadOnlyList<string> cells, bool bold, bool gray, int swatch)
             {
-                var block = new TextBlock
+                var grid = new Grid { ColumnSpacing = 18, Margin = new Thickness(0, 0, 0, 7) };
+                for (var c = 0; c < shown.Count; c++)
                 {
-                    Text = text,
-                    FontWeight = bold ? FontWeight.Bold : FontWeight.Normal,
-                    HorizontalAlignment = column == 0 || column == textColumn
-                        ? HorizontalAlignment.Left
-                        : HorizontalAlignment.Right,
-                };
-                Grid.SetRow(block, row);
-                Grid.SetColumn(block, column);
-                grid.Children.Add(block);
+                    var isText = shown[c] == textColumn;
+                    grid.ColumnDefinitions.Add(new ColumnDefinition(isText ? GridLength.Star : GridLength.Auto));
+                    var indent = swatches && c == 0 ? 19 : 0;
+                    void Add(Control control)
+                    {
+                        Grid.SetColumn(control, c);
+                        grid.Children.Add(control);
+                    }
+                    foreach (var text in new[] { columns[shown[c]], widest[c] })
+                    {
+                        Add(new TextBlock
+                        {
+                            Text = text,
+                            FontWeight = FontWeight.Bold,
+                            Opacity = 0,
+                            Margin = new Thickness(indent, 0, 0, 0),
+                            IsHitTestVisible = false,
+                        });
+                    }
+                    if (c == 0 && swatch >= 0)
+                    {
+                        Add(new Border
+                        {
+                            Width = 11,
+                            Height = 11,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Background = KindBrush(swatch),
+                        });
+                    }
+                    var cell = new TextBlock
+                    {
+                        Text = cells[shown[c]],
+                        FontWeight = bold ? FontWeight.Bold : FontWeight.Normal,
+                        HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                        Margin = new Thickness(ReferenceEquals(cells, columns) ? 0 : indent, 0, 0, 0),
+                    };
+                    if (gray)
+                        cell.Foreground = Brushes.Gray;
+                    Add(cell);
+                }
+                return grid;
             }
 
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            for (var c = 0; c < columns.Count; c++)
-                Cell(columns[c], 0, c, bold: true);
-
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var rule = new Border { Height = 1, Background = Brushes.Silver };
-            Grid.SetRow(rule, 1);
-            Grid.SetColumnSpan(rule, columns.Count);
-            grid.Children.Add(rule);
-
-            for (var r = 0; r < rows.Count; r++)
+            Grid DataRow(int index)
             {
-                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                for (var c = 0; c < rows[r].Cells.Count; c++)
-                    Cell(rows[r].Cells[c], r + 2, c, rows[r].IsTotal);
+                var isKind = swatches && index < CutTimeReport.Kinds.Count;
+                // The last breakdown line is already inside the times above it.
+                var gray = swatches && (isKind ? report.KindTimes[index] <= TimeSpan.Zero : index == rows.Count - 1);
+                return Row(rows[index].Cells, rows[index].IsTotal, gray, isKind ? index : -1);
             }
-            return grid;
+
+            var table = new StackPanel { Margin = new Thickness(4, 8, 14, 8) };
+            table.Children.Add(Row(columns, bold: true, gray: false, swatch: -1));
+            table.Children.Add(new Border { Height = 1, Background = Brushes.Silver, Margin = new Thickness(0, 0, 0, 7) });
+            table.Children.Add(new ItemsControl
+            {
+                ItemsSource = Enumerable.Range(0, rows.Count).ToList(),
+                ItemsPanel = new FuncTemplate<Panel>(() => new VirtualizingStackPanel()),
+                ItemTemplate = new FuncDataTemplate<int>((index, _) => DataRow(index)),
+            });
+            return table;
         }
 
-        public static Task ShowAsync(Window owner, CutTimeReport report) =>
-            new TimingDialog(report).ShowDialog(owner);
+        private static string WideDigits(string text) =>
+            string.Concat(text.Select(ch => char.IsDigit(ch) ? '8' : ch));
+
+        /// <summary>
+        /// Times <paramref name="nest"/> with its <paramref name="machine"/> (null for full speed).
+        /// <paramref name="saveSettings"/> false leaves the remembered values alone.
+        /// </summary>
+        public static Task ShowAsync(Window owner, Nest nest, MachineConfig machine, bool saveSettings = true) =>
+            new TimingDialog(nest, machine, saveSettings).ShowDialog(owner);
     }
 }

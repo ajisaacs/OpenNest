@@ -34,8 +34,6 @@ namespace OpenNest.Forms
 
         private void OpenInExternalCad_Click(object sender, EventArgs e) => WithActive(f => f.OpenCurrentPlate());
 
-        private void CalculatePlateCutTime_Click(object sender, EventArgs e) => WithActive(f => f.CalculateCurrentPlateCutTime());
-
         private void SimulateCutting_Click(object sender, EventArgs e) => WithActive(f => f.SimulateCutting());
 
 

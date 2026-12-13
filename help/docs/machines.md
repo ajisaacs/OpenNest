@@ -138,12 +138,17 @@ Configuration**; either way they're saved on the machine.
 
 The **Process** tab of a thickness can set the rates cut-time estimates use for it:
 **Feed**, **Hole feed**, **Etch feed** and **Pierce time**. Feeds are in in/min on an inch
-machine and mm/s on a metric one; pierce time is in seconds. Calculate Cut Time, the
-[cut simulator](sequencing.md#simulate-cutting) and the nest report use them for nests of
+machine and mm/s on a metric one; pierce time is in seconds. [Calculate Cut Time](sequencing.md#cut-time), the
+[cut simulator](sequencing.md#simulate-cutting), the [cost estimate](cost-estimate.md) and the
+nest report use them for nests of
 that material and thickness on this machine. Leave a box blank to use the
 cut-time settings on each PC instead; a blank **Hole feed** or **Etch feed** uses the
 **Feed**. Feeds go from 1 to 9999 and pierce time up to 100 seconds. A box turns red when
 its text isn't a valid number in that range, and keeps its last valid value until you fix it. **Leads & Tabs…** doesn't change these rates.
+
+The speed the head travels between cuts is the same for every thickness, so it's set once:
+select the machine and enter **Rapid speed** on its **General** tab, in the same units as the
+feeds. Leave it blank to use the cut-time settings on each PC.
 
 ## Spacing from the machine {#machine-spacing}
 

@@ -302,7 +302,8 @@ concurrent calls cannot lay out text differently from a sequential export.
 ## Estimated cut time
 
 When the caller passes `CutParameters` (the desktop always does, from the
-settings last used in Calculate Cut Time or the simulator), each plate gets an
+settings last used in Calculate Cut Time or the simulator, with the acceleration and
+rates of the nest's machine), each plate gets an
 estimated time per copy from `CutSimulation`, plus clamp-removal minutes, the same
 as Calculate Cut Time (see [cut-time estimates](cut-time-estimates.md)). The summary
 shows the job total over all sheets, and the plates table gains an "Est. cut time"

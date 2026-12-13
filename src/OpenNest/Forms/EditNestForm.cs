@@ -1244,12 +1244,15 @@ namespace OpenNest.Forms
         // The trailing empty plate comes back as the new-plate sentinel.
         public void RemoveEmptyPlates() => PlateCommands.RemoveEmptyPlates(Nest, label => BeginChange(label));
 
-        public void CalculateCurrentPlateCutTime() =>
-            ShowCutTime(cutparams => CutTimeReport.ForPlate(PlateView.Plate, cutparams, Nest.Units,
-                Nest.Plates.IndexOf(PlateView.Plate) + 1));
-
-        public void CalculateNestCutTime() =>
-            ShowCutTime(cutparams => CutTimeReport.ForNest(Nest, cutparams));
+        /// <summary>
+        /// Nest &gt; Calculate Cut Time: where the nest's cut time goes, timed with its machine's
+        /// values, which the window lets the user override.
+        /// </summary>
+        public void CalculateNestCutTime()
+        {
+            using var form = new TimingForm(Nest, MachineSettings.FindMachine(Nest.Machine));
+            form.ShowDialog(DialogOwner);
+        }
 
         /// <summary>
         /// Nest &gt; Cost Estimate: times and prices the nest on a copy, so this nest is never
@@ -1259,19 +1262,6 @@ namespace OpenNest.Forms
         {
             using var form = new CostEstimateForm(Nest);
             form.ShowDialog(DialogOwner);
-        }
-
-        private void ShowCutTime(Func<CutParameters, CutTimeReport> report)
-        {
-            var cutParamsForm = new CutParametersForm();
-            cutParamsForm.Nest = Nest;
-
-            if (cutParamsForm.ShowDialog() == DialogResult.OK)
-            {
-                using var timingForm = new TimingForm();
-                timingForm.SetReport(report(cutParamsForm.GetCutParameters()));
-                timingForm.ShowDialog();
-            }
         }
 
         public void SimulateCutting()
@@ -1460,11 +1450,6 @@ namespace OpenNest.Forms
         private void RemoveSelectedPlate_Click(object sender, EventArgs e)
         {
             RemoveCurrentPlate();
-        }
-
-        private void CalculateSelectedPlateCutTime_Click(object sender, EventArgs e)
-        {
-            CalculateCurrentPlateCutTime();
         }
 
         public void RemoveLeadIns_Click(object sender, EventArgs e)

@@ -4,9 +4,8 @@ namespace OpenNest.Desktop.Tests;
 
 public class SavedCutTimeSettingsTests
 {
-    private static readonly Guid MachineId = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3301");
-
-    // As the WinForms app stores them in user-settings.json (System.Configuration's invariant text).
+    // As the WinForms app stores them; CutTimeMachine is an older version's machine choice, no
+    // longer read, in user-settings.json (System.Configuration's invariant text).
     private static Dictionary<string, string> WinFormsSaved() => new()
     {
         ["LastFeedrate"] = "250",
@@ -23,7 +22,7 @@ public class SavedCutTimeSettingsTests
     {
         var saved = SavedCutTimeSettings.Read(WinFormsSaved());
 
-        Assert.Equal(new SavedCutTimeSettings(250m, 120.5m, 1000m, 0.75m, false, MachineId.ToString()), saved);
+        Assert.Equal(new SavedCutTimeSettings(250m, 120.5m, 1000m, 0.75m, false), saved);
     }
 
     [Fact]
@@ -60,7 +59,6 @@ public class SavedCutTimeSettingsTests
             Assert.True(UserSettingsFile.Update(path, saved.WriteTo));
 
             Assert.Equal(250m, saved.Feedrate);
-            Assert.Equal(SavedCutTimeSettings.FullSpeed, saved.Machine);
             Assert.Equal(before, UserSettingsFile.Read(path));
         }
         finally
@@ -74,7 +72,7 @@ public class SavedCutTimeSettingsTests
     {
         var saved = SavedCutTimeSettings.Read(new Dictionary<string, string>());
 
-        Assert.Equal(new SavedCutTimeSettings(1m, 0m, 1m, 0m, true, ""), saved);
+        Assert.Equal(new SavedCutTimeSettings(1m, 0m, 1m, 0m, true), saved);
         Assert.True(saved.IsUnset);
     }
 
@@ -92,7 +90,7 @@ public class SavedCutTimeSettingsTests
 
         var saved = SavedCutTimeSettings.Read(settings);
 
-        Assert.Equal(new SavedCutTimeSettings(1m, 0m, 1m, 0.5m, true, ""), saved);
+        Assert.Equal(new SavedCutTimeSettings(1m, 0m, 1m, 0.5m, true), saved);
     }
 
     [Fact]
@@ -170,35 +168,5 @@ public class SavedCutTimeSettingsTests
         Assert.Equal("300.25", written["LastRapidFeedrate"]);
         Assert.Equal("0.5", written["LastPierceTime"]);
         Assert.Equal("True", written["CutTimeSkipEtch"]);
-        Assert.Equal(MachineId.ToString(), written["CutTimeMachine"]);
-    }
-
-    private static List<MachineConfig> Machines() =>
-    [
-        new MachineConfig { Name = "Zeta" },
-        new MachineConfig { Id = MachineId, Name = "Mid" },
-        new MachineConfig { Name = "alpha" },
-    ];
-
-    [Fact]
-    public void ChooseMachine_TheSavedId()
-    {
-        Assert.Equal("Mid", SavedCutTimeSettings.ChooseMachine(Machines(), MachineId.ToString()).Name);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("00000000-0000-0000-0000-000000000001")]
-    public void ChooseMachine_NoChoiceOrAGoneMachine_IsTheFirstByName(string saved)
-    {
-        Assert.Equal("alpha", SavedCutTimeSettings.ChooseMachine(Machines(), saved).Name);
-    }
-
-    [Fact]
-    public void ChooseMachine_FullSpeedIsNoMachine()
-    {
-        Assert.Null(SavedCutTimeSettings.ChooseMachine(Machines(), "none"));
-        Assert.Equal("none", SavedCutTimeSettings.MachineChoice(null));
-        Assert.Equal(MachineId.ToString(), SavedCutTimeSettings.MachineChoice(Machines()[1]));
     }
 }

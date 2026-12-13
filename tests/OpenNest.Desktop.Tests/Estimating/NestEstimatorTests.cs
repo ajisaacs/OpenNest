@@ -428,6 +428,9 @@ public class NestEstimatorTests
         Assert.NotNull(estimate.Process);
         Assert.Equal(80, estimate.CutParameters.Feedrate);
         Assert.Equal(Timing.CalculateTime(nest, resolved), estimate.Total);
+
+        machine.RapidFeedrate = 2500;
+        Assert.Equal(2500, NestEstimator.CutParametersFor(nest, Feeds, machine).RapidTravelRate);
     }
 
     private static object Sentinel(PropertyInfo property, int index)

@@ -158,7 +158,7 @@ namespace OpenNest.Forms
             // The rates the machine sets for the nest's thickness fill the boxes in place of the saved ones.
             machine = MachineSettings.FindMachine(nestForm.Nest.Machine);
             process = CutTimeProcess.For(machine, nestForm.Nest);
-            var saved = SavedCutParameters.Load(units, process);
+            var saved = SavedCutParameters.Load(nestForm.Nest, machine);
             machineLabel = new Label
             {
                 Text = machine?.Name ?? "None (full speed)",
@@ -170,7 +170,7 @@ namespace OpenNest.Forms
             holeFeedBox = NewNumber(saved.HoleFeedrate ?? saved.Feedrate, CutTimeEntry.MinimumRate,
                 CutTimeEntry.MaximumRate, 0, rateSuffix);
             rapidBox = NewNumber(saved.RapidTravelRate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rateSuffix);
-            pierceBox = NewNumber(saved.PierceTime.TotalSeconds, 0, CutTimeEntry.SimulatorMaximumPierce, 1, " s");
+            pierceBox = NewNumber(saved.PierceTime.TotalSeconds, 0, CutTimeEntry.MaximumPierce, 1, " s");
             (shownFeed, shownHoleFeed, shownRapid, shownPierce) = (feedBox.Value, holeFeedBox.Value, rapidBox.Value, pierceBox.Value);
             heatPowerBox = NewNumber(1000m, 50, 20000, 0, " W");
             heatPowerBox.Increment = 100;
@@ -278,10 +278,10 @@ namespace OpenNest.Forms
             nestForm.PlateView.InspectionCloseRequested = Close;
         }
 
-        private static decimal Entered(NumericUpDown box, decimal shown) =>
+        internal static decimal Entered(NumericUpDown box, decimal shown) =>
             CutTimeEntry.Entered(box.Value, shown, box.DecimalPlaces);
 
-        private static NumericUpDown NewNumber(double value, decimal min, decimal max, int decimals, string suffix) =>
+        internal static NumericUpDown NewNumber(double value, decimal min, decimal max, int decimals, string suffix) =>
             NewNumber(CutTimeEntry.Clamp(value, min, max), min, max, decimals, suffix);
 
         private static NumericUpDown NewNumber(decimal value, decimal min, decimal max, int decimals, string suffix) =>
@@ -676,7 +676,7 @@ namespace OpenNest.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            SavedCutParameters.Save(GetCutParameters(), process);
+            SavedCutParameters.Save(GetCutParameters(), process, machine);
 
             overlay.Changed -= Overlay_Changed;
             heatRun?.Cancel();

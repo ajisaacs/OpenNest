@@ -93,8 +93,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
             [Description("Machine to nest, time and price on, by id or exact name (default: the nest defaults' machine)")]
                 string machine = null,
-            [Description("Base feeds in the drawings' units (in/min or mm/s); the machine's process rate wins over all but "
-                + "rapidFeedrate. Refused when the groups to nest mix inches and millimeters")]
+            [Description("Base feeds in the drawings' units (in/min or mm/s); the rates the machine sets "
+                + "win. Refused when the groups to nest mix inches and millimeters")]
                 FeedsInput feeds = null,
             [Description("Absolute path to a cutting settings JSON file for planning; omit for the machine's leads")]
                 string cuttingParametersPath = null,

@@ -12,12 +12,13 @@ public sealed record NestEstimateOptions
     /// <summary>
     /// The feeds, rapid and pierce time to start from, in the nest's units (this PC's saved
     /// cut-time values, for example); null takes <see cref="CutParameters.Default"/>'s values in
-    /// the nest's units. The machine's process rates for the nest's thickness replace the ones
-    /// it sets, its acceleration replaces the motion, and etch moves are always timed.
+    /// the nest's units. The machine's process rates for the nest's thickness and its rapid
+    /// speed replace the ones it sets, its acceleration replaces the motion, and etch moves are
+    /// always timed.
     /// </summary>
     public CutParameters CutParameters { get; init; }
 
-    /// <summary>The nest's machine (its process rates and acceleration), or null for none.</summary>
+    /// <summary>The nest's machine (its process rates, rapid speed and acceleration), or null for none.</summary>
     public MachineConfig Machine { get; init; }
 
     /// <summary>

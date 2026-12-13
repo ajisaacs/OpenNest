@@ -150,7 +150,8 @@ nest server, without opening the desktop. Each nest is read as `load_nest` reads
 
 - the nest report through `NestReportExport.Capture(nest, now, machines, userSettings)`, as the
   Avalonia desktop does: the nest's machine by id, every machine's materials for the density, and
-  the cut-time settings last used on this PC (`user-settings.json`) for the estimated cut times;
+  the cut-time settings last used on this PC (`user-settings.json`) for the estimated cut times,
+  with the acceleration and rates of the nest's machine;
 - the printouts as `EditNestForm.WritePartPrintouts` does (`PrintTools.CapturePrintouts`): the
   catalog density from `MaterialDensityLookup.Resolve`, the thickness name from
   `NestReportExport.ThicknessName`, and the bend angle from the call's `bendAngle`, else the

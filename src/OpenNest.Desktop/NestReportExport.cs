@@ -74,7 +74,8 @@ public static class NestReportExport
     /// machine (by id) and every machine's materials from <paramref name="machines"/>, and the
     /// cut-time settings last used in Calculate Cut Time or the simulator
     /// (<paramref name="userSettings"/>, the shared user settings) for the estimated cut times,
-    /// with the rates the nest's machine sets for its thickness in their place (<see cref="CutTimeProcess"/>).
+    /// with the nest's machine's acceleration and the rates it sets for the nest's thickness in
+    /// their place (<see cref="SavedCutTimeSettings.ToCutParameters(Nest, MachineConfig)"/>).
     /// </summary>
     public static NestReportSnapshot Capture(
         Nest nest,
@@ -86,10 +87,8 @@ public static class NestReportExport
         ArgumentNullException.ThrowIfNull(machines);
         ArgumentNullException.ThrowIfNull(userSettings);
         var known = machines.Where(m => m != null).ToList();
-        var saved = SavedCutTimeSettings.Read(userSettings);
         var machine = nest.Machine == null ? null : known.FirstOrDefault(m => m.Id == nest.Machine.Id);
-        var cutParameters = saved.ToCutParameters(
-            nest.Units, SavedCutTimeSettings.ChooseMachine(known, saved.Machine), CutTimeProcess.For(machine, nest));
+        var cutParameters = SavedCutTimeSettings.Read(userSettings).ToCutParameters(nest, machine);
         var materials = known.SelectMany(m => m.Materials ?? new List<MaterialConfig>());
         return Capture(nest, generatedAt, machine, materials, cutParameters);
     }

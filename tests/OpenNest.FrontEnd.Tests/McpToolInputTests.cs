@@ -190,7 +190,7 @@ public class McpToolInputTests
         var feeds = parameters.GetProperty("feeds");
         Assert.Equal("object", feeds.GetProperty("type").GetString());
         Assert.Contains("in/min or mm/s", feeds.GetProperty("description").GetString());
-        Assert.Contains("process rate wins", feeds.GetProperty("description").GetString());
+        Assert.Contains("rates the machine sets win", feeds.GetProperty("description").GetString());
         var properties = feeds.GetProperty("properties");
         Assert.Equal(names, properties.EnumerateObject().Select(property => property.Name));
         Assert.All(names, name =>
@@ -199,6 +199,7 @@ public class McpToolInputTests
             Assert.False(string.IsNullOrWhiteSpace(properties.GetProperty(name).GetProperty("description").GetString()));
         });
         Assert.Contains("seconds", properties.GetProperty("pierceSeconds").GetProperty("description").GetString());
+        Assert.Contains("rapid speed wins", properties.GetProperty("rapidFeedrate").GetProperty("description").GetString());
         Assert.All(new[] { "feedrate", "holeFeedrate", "etchFeedrate", "pierceSeconds" }, name => Assert.Contains(
             "process rate wins", properties.GetProperty(name).GetProperty("description").GetString()));
     }

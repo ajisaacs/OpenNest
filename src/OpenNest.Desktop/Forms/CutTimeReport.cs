@@ -10,21 +10,27 @@ namespace OpenNest.Forms
     public sealed record CutTimeRow(IReadOnlyList<string> Cells, bool IsTotal = false);
 
     /// <summary>
-    /// What Calculate Cut Time shows for a plate or a nest, worded as the WinForms timing window:
-    /// the time from <see cref="Timing.CalculateTime(Plate, CutParameters)"/> (the simulation
-    /// with acceleration, plus clamp removal, over the quantity) and the distances and counts from
-    /// <see cref="Timing.GetTimingInfo(Plate)"/>, and where the time goes, by kind of motion, per
-    /// plate and per part (<see cref="CutTimeAnalysis"/>). Numbers are in the current culture.
+    /// One kind of motion the time splits into, with the color (0xRRGGBB) that marks it in the
+    /// time bar and beside its row. A kind keeps its color whatever the nest holds.
+    /// </summary>
+    public sealed record CutTimeKind(string Name, int Color);
+
+    /// <summary>A label and its value in the window's nest totals.</summary>
+    public sealed record CutTimeFigure(string Label, string Value);
+
+    /// <summary>
+    /// What Calculate Cut Time shows for a nest, worded for both desktops: the whole time
+    /// (<see cref="Timing.CalculateTime(Nest, CutParameters)"/>: the simulation with acceleration,
+    /// plus clamp removal, over each plate's quantity), and where it goes by kind of motion, per
+    /// drawing, per plate and per part. Every figure comes from the one <see cref="CutTimeAnalysis"/>,
+    /// so the totals and the tables agree. Numbers are in the current culture.
     /// </summary>
     public sealed class CutTimeReport
     {
-        private CutTimeReport(Units units, CutParameters parameters, TimingInfo info, CutTimeAnalysis analysis)
+        private CutTimeReport(Units units, CutTimeAnalysis analysis)
         {
             Units = units;
-            Parameters = parameters;
-            Info = info;
             Analysis = analysis;
-            CutTime = analysis.Total.Total;
         }
 
         /// <summary>The time by kind of motion, per plate and per part.</summary>
@@ -32,49 +38,60 @@ namespace OpenNest.Forms
 
         public Units Units { get; }
 
-        public CutParameters Parameters { get; }
-
-        public TimingInfo Info { get; }
-
-        public TimeSpan CutTime { get; }
-
-        /// <summary>
-        /// Plate &gt; Calculate Cut Time: <paramref name="plate"/> in its nest's <paramref name="units"/>,
-        /// numbered <paramref name="plateNumber"/> (from 1) in the tables.
-        /// </summary>
-        public static CutTimeReport ForPlate(Plate plate, CutParameters parameters, Units units, int plateNumber = 1)
-        {
-            ArgumentNullException.ThrowIfNull(plate);
-            ArgumentNullException.ThrowIfNull(parameters);
-            return new CutTimeReport(units, parameters, Timing.GetTimingInfo(plate),
-                CutTimeAnalysis.ForPlate(plate, parameters, System.Math.Max(1, plateNumber)));
-        }
+        public TimeSpan CutTime => Analysis.Total.Total;
 
         /// <summary>Nest &gt; Calculate Cut Time: every plate of <paramref name="nest"/>.</summary>
         public static CutTimeReport ForNest(Nest nest, CutParameters parameters)
         {
             ArgumentNullException.ThrowIfNull(nest);
             ArgumentNullException.ThrowIfNull(parameters);
-            return new CutTimeReport(nest.Units, parameters, Timing.GetTimingInfo(nest),
-                CutTimeAnalysis.ForNest(nest, parameters));
+            return new CutTimeReport(nest.Units, CutTimeAnalysis.ForNest(nest, parameters));
         }
 
         public string CutTimeText => FormatTime(CutTime);
 
-        public string CutDistanceText => DistanceText(Info.CutDistance, Units);
+        private IEnumerable<PlateCutTime> UsedPlates =>
+            Analysis.Plates.Where(p => p.Parts.Count > 0 || p.Total.Total > TimeSpan.Zero);
 
-        public string RapidDistanceText => DistanceText(Info.TravelDistance, Units);
+        private int SheetCount => UsedPlates.Sum(p => p.Quantity);
 
-        public string PierceCountText => Info.PierceCount.ToString();
+        private int PartCount => UsedPlates.Sum(p => p.Quantity * p.Parts.Count(part => !part.IsCutOff));
 
-        public string IntersectionCountText => Info.IntersectionCount.ToString();
+        /// <summary>What the time covers, as "2 sheets, 63 parts".</summary>
+        public string ScopeText => $"{Count(SheetCount, "sheet")}, {Count(PartCount, "part")}";
 
-        /// <summary>The outside feed, as the timing window's "Feedrate".</summary>
-        public string FeedrateText => RateText(Parameters.Feedrate, Units);
+        /// <summary>The distances and counts behind the time, over every sheet.</summary>
+        public IReadOnlyList<CutTimeFigure> Figures => new CutTimeFigure[]
+        {
+            new("Cut length", Length(Analysis.Total.CutLength)),
+            new("Etch length", Length(Analysis.Total.EtchLength)),
+            new("Travel length", Length(Analysis.Total.TravelLength + Analysis.Total.HeadRaisedTravelLength)),
+            new("Pierces", Analysis.Total.PierceCount.ToString(CultureInfo.CurrentCulture)),
+        };
 
-        public string RapidText => RateText(Parameters.RapidTravelRate, Units);
+        /// <summary>The kinds of motion, in the order of the first <see cref="BreakdownRows"/>.</summary>
+        public static IReadOnlyList<CutTimeKind> Kinds { get; } = new CutTimeKind[]
+        {
+            new("Cut, outside", 0x257DE0),
+            new("Cut, holes", 0xF47230),
+            new("Lead-ins and lead-outs", 0x00B894),
+            new("Pierce", 0xF2A600),
+            new("Etch", 0xEE7FAC),
+            new("Travel (rapid)", 0x008A17),
+            new("Travel, head raised", 0x6A4CE2),
+            new("Clamp removal", 0xEC4647),
+        };
 
-        public string PierceTimeText => FormatTime(Parameters.PierceTime);
+        /// <summary>The time of each of <see cref="Kinds"/>, in the same order; they sum to <see cref="CutTime"/>.</summary>
+        public IReadOnlyList<TimeSpan> KindTimes => new[]
+        {
+            Analysis.Total.OutsideCut, Analysis.Total.HoleCut, Analysis.Total.Leads, Analysis.Total.Pierce,
+            Analysis.Total.Etch, Analysis.Total.Travel, Analysis.Total.HeadRaisedTravel, Analysis.Total.Clamps,
+        };
+
+        /// <summary>One kind's name, time and share, as the time bar says it on hover.</summary>
+        public string KindText(int kind) =>
+            $"{Kinds[kind].Name}: {DetailTime(KindTimes[kind])} ({Share(KindTimes[kind], CutTime)})";
 
         /// <summary>The columns of <see cref="BreakdownRows"/>.</summary>
         public static IReadOnlyList<string> BreakdownColumns { get; } = new[] { "Activity", "Time", "Share", "Distance / count" };
@@ -99,18 +116,83 @@ namespace OpenNest.Forms
                 new(new[] { name, DetailTime(time), Share(time, total), amount });
             return new[]
             {
-                Line("Cut, outside", t.OutsideCut, Length(t.OutsideCutLength)),
-                Line("Cut, holes", t.HoleCut, Length(t.HoleCutLength)),
-                Line("Lead-ins and lead-outs", t.Leads, Length(t.LeadLength)),
-                Line("Pierce", t.Pierce, Count(t.PierceCount, "pierce")),
-                Line("Etch", t.Etch, Length(t.EtchLength)),
-                Line("Travel (rapid)", t.Travel, Length(t.TravelLength)),
-                Line("Travel, head raised", t.HeadRaisedTravel,
+                Line(Kinds[0].Name, t.OutsideCut, Length(t.OutsideCutLength)),
+                Line(Kinds[1].Name, t.HoleCut, Length(t.HoleCutLength)),
+                Line(Kinds[2].Name, t.Leads, Length(t.LeadLength)),
+                Line(Kinds[3].Name, t.Pierce, Count(t.PierceCount, "pierce")),
+                Line(Kinds[4].Name, t.Etch, Length(t.EtchLength)),
+                Line(Kinds[5].Name, t.Travel, Length(t.TravelLength)),
+                Line(Kinds[6].Name, t.HeadRaisedTravel,
                     t.HeadRaiseCount == 0 ? Count(0, "raise") : $"{Count(t.HeadRaiseCount, "raise")}, {Length(t.HeadRaisedTravelLength)}"),
-                Line("Clamp removal", t.Clamps, string.Empty),
+                Line(Kinds[7].Name, t.Clamps, string.Empty),
                 new CutTimeRow(new[] { "Total", DetailTime(total), Share(total, total), string.Empty }, IsTotal: true),
                 Line("Of which acceleration and corners", t.AccelerationLoss, string.Empty),
             };
+        }
+
+        /// <summary>
+        /// Whether a table column holds a kind of motion this nest spends no time on, so the window
+        /// leaves it out. Cut, pierce and travel always show.
+        /// </summary>
+        public bool IsUnused(string column) => column switch
+        {
+            "Leads" => Analysis.Total.Leads <= TimeSpan.Zero,
+            "Etch" => Analysis.Total.Etch <= TimeSpan.Zero,
+            "Head raised" => Analysis.Total.HeadRaisedTravel <= TimeSpan.Zero,
+            "Clamps" => Analysis.Total.Clamps <= TimeSpan.Zero,
+            _ => false,
+        };
+
+        /// <summary>The columns of <see cref="DrawingRows"/>.</summary>
+        public static IReadOnlyList<string> DrawingColumns { get; } = new[]
+        {
+            "Drawing", "Qty", "Time each", "Cut", "Pierce", "Etch", "Travel", "Total", "Share",
+        };
+
+        /// <summary>
+        /// One line per drawing over every sheet, the most time first: its parts' count, average
+        /// time and times by kind (leads within the cut, travel into each part included). Cut-offs
+        /// and clamp removal follow on their own lines, then the total.
+        /// </summary>
+        public IReadOnlyList<CutTimeRow> DrawingRows
+        {
+            get
+            {
+                // By reference: two drawings may share a name.
+                var groups = UsedPlates
+                    .SelectMany(plate => plate.Parts.Select(part => (part, plate.Quantity)))
+                    .GroupBy(p => p.part.IsCutOff ? null : p.part.Part.BaseDrawing)
+                    .Select(g => (
+                        Name: g.Key == null ? "Cut-offs" : g.First().part.Name,
+                        IsCutOff: g.Key == null,
+                        Quantity: g.Sum(p => p.Quantity),
+                        Time: g.Aggregate(new CutTimeTotals(), (sum, p) => sum.Plus(p.part.Time, p.Quantity))))
+                    .OrderBy(g => g.IsCutOff)
+                    .ThenByDescending(g => g.Time.Total)
+                    .ToList();
+                var rows = groups.Select(g => new CutTimeRow(new[]
+                {
+                    g.Name,
+                    g.Quantity.ToString(CultureInfo.CurrentCulture),
+                    g.Quantity > 0 ? DetailTime(g.Time.Total / g.Quantity) : string.Empty,
+                    DetailTime(g.Time.Cut),
+                    DetailTime(g.Time.Pierce),
+                    DetailTime(g.Time.Etch),
+                    DetailTime(g.Time.AllTravel),
+                    DetailTime(g.Time.Total),
+                    Share(g.Time.Total, CutTime),
+                })).ToList();
+                var total = Analysis.Total;
+                if (total.Clamps > TimeSpan.Zero)
+                    rows.Add(new CutTimeRow(new[]
+                        { "Clamp removal", "", "", "", "", "", "", DetailTime(total.Clamps), Share(total.Clamps, CutTime) }));
+                rows.Add(new CutTimeRow(new[]
+                {
+                    "Total", PartCount.ToString(CultureInfo.CurrentCulture), "", DetailTime(total.Cut), DetailTime(total.Pierce),
+                    DetailTime(total.Etch), DetailTime(total.AllTravel), DetailTime(CutTime), Share(CutTime, CutTime),
+                }, IsTotal: true));
+                return rows;
+            }
         }
 
         /// <summary>The columns of <see cref="PlateRows"/>.</summary>
@@ -129,7 +211,7 @@ namespace OpenNest.Forms
             get
             {
                 var total = Analysis.Total.Total;
-                var plates = Analysis.Plates.Where(p => p.Parts.Count > 0 || p.Total.Total > TimeSpan.Zero).ToList();
+                var plates = UsedPlates.ToList();
                 var rows = plates.Select(p => new CutTimeRow(new[]
                 {
                     p.PlateNumber.ToString(CultureInfo.CurrentCulture),
@@ -226,14 +308,6 @@ namespace OpenNest.Forms
                 ? string.Format(CultureInfo.CurrentCulture, "{0:00}m {1:00.0}s", minutes, seconds)
                 : string.Format(CultureInfo.CurrentCulture, "{0:0.0}s", seconds);
         }
-
-        /// <summary>A distance rounded to four places with the unit, as "12.3457 in".</summary>
-        public static string DistanceText(double distance, Units units) =>
-            string.Format("{0} {1}", System.Math.Round(distance, 4), UnitsHelper.GetShortString(units));
-
-        /// <summary>A rate with its unit pair, as "250 in/min".</summary>
-        public static string RateText(double rate, Units units) =>
-            string.Format("{0} {1}/{2}", rate, UnitsHelper.GetShortString(units), UnitsHelper.GetShortTimeUnit(units));
 
         /// <summary>
         /// "1h 02m 03s" from an hour, "02m 03s" from a minute, otherwise whole seconds as "45s"

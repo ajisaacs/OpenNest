@@ -1,8 +1,8 @@
 # Cut-time estimates
 
-Calculate Cut Time, Plate > Simulate Cutting and the [nest report](nest-reports.md) share one
-timing model (`src/OpenNest.Core/CNC/CutSimulation.cs`, `ContourTiming.cs`, `MotionPlanner.cs`),
-and the last-used settings are shared through `SavedCutTimeSettings` (`OpenNest.Desktop`), which
+Nest > Calculate Cut Time, Plate > Simulate Cutting, the [cost estimate](nest-estimates.md)
+and the [nest report](nest-reports.md) share one timing model
+(`src/OpenNest.Core/CNC/CutSimulation.cs`, `ContourTiming.cs`, `MotionPlanner.cs`), and the last-used settings are shared through `SavedCutTimeSettings` (`OpenNest.Desktop`), which
 both desktop apps read and write in the user settings. Both apps word the timing through
 `CutTimeReport` and play the simulator through `CutSimulationPlayback`.
 
@@ -14,12 +14,15 @@ A click off the toolpath does nothing.
 
 ## Inputs
 
-- **Outside feed, hole feed, rapid and pierce** from the dialog or simulator. Inch rates are per
+- **Outside feed, hole feed, rapid and pierce** from the Calculate Cut Time window or the
+  simulator. Calculate Cut Time opens straight to the times, filled with the values below; its
+  boxes override them and the times follow (`TimingForm`, `TimingDialog`). Reset puts back the
+  values it opened with. Inch rates are per
   minute; millimeter rates are per second (the existing `Timing.CalculateTime` convention).
 - **Thickness process rates.** When the nest's machine (Nest > Machine) keeps
   [process rates](machine-cutting-defaults.md#process-rates) for the nest's material and
   thickness (`MachineCuttingDefaults.Find(machine, nest)?.Process`, the same tolerant match as the
-  leads), Calculate Cut Time, both simulators and the nest report use them (`CutTimeProcess`, in
+  leads), Calculate Cut Time, both simulators, the cost estimate and the nest report use them (`CutTimeProcess`, in
   OpenNest.Desktop). Plan Cutting uses them only in the WinForms panel and only for the opt-in
   heat-aware part order (`HeatStartLimit` above 0), which times with only the outside feed, rapid
   and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), so the hole and etch feeds
@@ -33,23 +36,26 @@ A click off the toolpath does nothing.
   every consumer times a nest with the same values; the Process tab refuses values outside that
   range. A box showing fewer decimals than a converted rate (40 mm/s is 94.488 in/min, shown as
   94) keeps the exact rate until the user changes the box (`CutTimeEntry.Entered`). The
-  dialogs fill their boxes with the process rates and show "Process rates from *machine* for
+  windows fill their boxes with the process rates and show "Process rates from *machine* for
   *material thickness*". The boxes the process filled are never saved as this PC's values, even
   when edited: an edit times that run only, and the saved value stays as it was (the built-in
   defaults when nothing was saved), so one thick nest does not change the times of every other
   (`SavedCutTimeSettings.Remember`). Boxes the process left alone are saved as before.
+- **Rapid speed.** `MachineConfig.RapidFeedrate`, when the nest's machine sets it, replaces the
+  saved rapid for every material and thickness (`CutTimeEntry.Rapid`), converted and clamped like
+  the process feeds. It too only fills the box: an edit times that run, and this PC's saved
+  rapid stays as it was.
 - **Skip etch-only contours** (on by default) leaves out contours that only scribe, as the
   CI Fiber post's `SkipScribe` does, and joins the travel around them.
-- **Acceleration** from a machine in Tools > Machine Configuration (`MachineConfig.Motion`,
-  in the machine's units and converted to the nest's). The simulator always uses the nest's
-  machine (Nest > Machine) and shows its name on the Settings tab; a nest with no machine, or
-  one no longer on file, simulates at full speed. Calculate Cut Time picks a machine,
-  remembered in the `CutTimeMachine` user setting that the nest report also uses (the
-  simulator leaves it alone); until any machine is chosen, the first machine is used. "None (full speed)" gives the old
-  constant-speed estimate.
+- **Acceleration** always from the nest's machine (Nest > Machine; `MachineConfig.Motion` in
+  Tools > Machine Configuration, in the machine's units and converted to the nest's), through
+  `SavedCutTimeSettings.ToCutParameters(nest, machine)` or, for an estimate,
+  `NestEstimator.CutParametersFor`. A nest with no machine, or one no longer on file, is timed
+  at full speed. There is no separate machine choice: the `CutTimeMachine` user setting older
+  versions saved is ignored.
 - A machine with no saved motion values uses `MotionConfig.Placeholder`: about 0.5 G cutting,
   1 G travel and a 0.001 in (0.025 mm) corner deviation. These are stand-ins, not measured
-  values, and the picker labels such machines "(placeholder)".
+  values, and Calculate Cut Time labels such a machine "(placeholder acceleration)".
 
 ## Model
 
@@ -80,12 +86,12 @@ process tables beyond the outside/hole/etch split, and power ramping. With real 
 a known program against the machine's own run time.
 
 The plate time is the simulation total plus clamp-removal minutes, times the plate quantity.
-Distances and counts in the timing dialog still come from `Timing.GetTimingInfo`, which counts
-only Cut-layer moves as cut distance.
+Distances and counts in the timing window come from the same steps, so its cut length includes
+lead-ins and lead-outs.
 
 ## Time breakdown
 
-The timing window's Breakdown, Plates and Parts tabs come from `CutTimeAnalysis`
+The timing window's headline, split bar and Breakdown, Drawings, Plates and Parts tabs all come from `CutTimeAnalysis`
 (`src/OpenNest.Core/Estimating/CutTimeAnalysis.cs`), worded by `CutTimeReport` for both desktops.
 It sums the same simulation steps by kind, so its total equals `Timing.CalculateTime` exactly:
 

@@ -105,7 +105,7 @@ namespace OpenNest.Avalonia
             holeFeed = new NumberField("HoleFeed", loaded.HoleFeedrate ?? loaded.Feedrate, CutTimeEntry.MinimumRate,
                 CutTimeEntry.MaximumRate, 0, rate, 130);
             rapid = new NumberField("Rapid", loaded.RapidTravelRate, CutTimeEntry.MinimumRate, CutTimeEntry.MaximumRate, 0, rate, 130);
-            pierce = new NumberField("Pierce", loaded.PierceTime.TotalSeconds, 0, CutTimeEntry.SimulatorMaximumPierce, 1, "s", 130);
+            pierce = new NumberField("Pierce", loaded.PierceTime.TotalSeconds, 0, CutTimeEntry.MaximumPierce, 1, "s", 130);
             ToolTip.SetTip(feed.Box, "Feed for outside contours and cut-offs (the CI Fiber post's exterior, L4)");
             ToolTip.SetTip(holeFeed.Box, "Feed for holes and other interior contours (the CI Fiber post's interior, L2)");
             var rates = new Grid
@@ -322,7 +322,7 @@ namespace OpenNest.Avalonia
 
         private void OnClosed(object sender, EventArgs e)
         {
-            CutTimeSettingsFile.Save(GetCutParameters(), process);
+            CutTimeSettingsFile.Save(GetCutParameters(), process, machine);
             timer.Stop();
             playback.Changed -= OnPlaybackChanged;
             playback.Clear();

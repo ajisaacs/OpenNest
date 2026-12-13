@@ -1,15 +1,13 @@
 using System.Linq;
-using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using OpenNest.Forms;
 
 namespace OpenNest.Avalonia
 {
     /// <summary>
-    /// Plate &gt; Calculate Cut Time, Nest &gt; Calculate Cut Time and Plate &gt; Simulate Cutting (also
-    /// on the toolbar), as the WinForms main window. Calculate Cut Time asks for the feeds,
-    /// pierce, acceleration and etch choice, then shows the timing. The simulator holds the nest
+    /// Nest &gt; Calculate Cut Time and Plate &gt; Simulate Cutting (also
+    /// on the toolbar), as the WinForms main window. Calculate Cut Time shows the timing
+    /// with the nest's machine's values, which its boxes override. The simulator holds the nest
     /// view-only while it is open: only the plate view, its header's plate and zoom buttons and
     /// the zoom keys stay live, and Escape closes it.
     /// </summary>
@@ -21,37 +19,23 @@ namespace OpenNest.Avalonia
         private void UpdateCutTimeCommands()
         {
             var hasPlate = ActiveView?.PlateView.Plate != null;
-            PlateCutTimeMenuItem.IsEnabled = hasPlate;
             SimulateCuttingMenuItem.IsEnabled = hasPlate;
             SimulateCuttingButton.IsEnabled = hasPlate;
             NestCutTimeMenuItem.IsEnabled = ActiveView != null;
         }
 
-        private async void OnCalculatePlateCutTime(object sender, RoutedEventArgs e) => await CalculateCutTimeAsync(wholeNest: false);
-
-        private async void OnCalculateNestCutTime(object sender, RoutedEventArgs e) => await CalculateCutTimeAsync(wholeNest: true);
-
-        private async Task CalculateCutTimeAsync(bool wholeNest)
+        private async void OnCalculateNestCutTime(object sender, RoutedEventArgs e)
         {
             var view = ActiveView;
-            if (view == null || simulator != null || (!wholeNest && view.PlateView.Plate == null)
-                || IsNesting(view.Tab, "calculating its cut time"))
+            if (view == null || simulator != null || IsNesting(view.Tab, "calculating its cut time"))
                 return;
-            // As the WinForms machine list, read each time it opens.
+            // As the WinForms app, the machines are read each time it opens.
             var machines = await DesktopSettings.RefreshMachinesAsync();
-            if (closed)
+            if (closed || ActiveView != view)
                 return;
             var nest = view.Tab.Document.Nest;
-            var parameters = await CutTimeDialog.ShowAsync(this, nest, machines, saveSettings: !snapshotMode);
-            if (parameters == null || closed)
-                return;
-            var plate = view.PlateView.Plate;
-            if (!wholeNest && plate == null)
-                return;
-            var report = wholeNest
-                ? CutTimeReport.ForNest(nest, parameters)
-                : CutTimeReport.ForPlate(plate, parameters, nest.Units, nest.Plates.IndexOf(plate) + 1);
-            await TimingDialog.ShowAsync(this, report);
+            var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m.Id == nest.Machine.Id);
+            await TimingDialog.ShowAsync(this, nest, machine, saveSettings: !snapshotMode);
         }
 
         private async void OnSimulateCutting(object sender, RoutedEventArgs e)

@@ -57,8 +57,8 @@ namespace OpenNest.Mcp.Tools
             [Description("0-based index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,
             [Description("Plan plates without a current cutting plan on a copy before timing them (default true)")]
                 bool planUnplanned = true,
-            [Description("Base feeds in the nest's units (in/min or mm/s); the machine's process rate wins over all but "
-                + "rapidFeedrate, and omitted feeds use built-in defaults")]
+            [Description("Base feeds in the nest's units (in/min or mm/s); the rates the machine sets win, and "
+                + "omitted feeds use built-in defaults")]
                 FeedsInput feeds = null,
             [Description("Absolute path to a cutting settings JSON file for planning; omit for each plate's saved "
                 + "settings, else the machine's leads")]
@@ -90,9 +90,9 @@ namespace OpenNest.Mcp.Tools
             var warnings = new List<string>();
             var machine = _machines?.Find(nest.Machine);
             if (nest.Machine != null && machine == null)
-                warnings.Add($"Machine '{nest.Machine.Name}' is not on file: no process rates or acceleration were used.");
+                warnings.Add($"Machine '{nest.Machine.Name}' is not on file: no process rates, rapid speed or acceleration were used.");
             else if (nest.Machine == null)
-                warnings.Add("The nest has no machine: no process rates or acceleration were used.");
+                warnings.Add("The nest has no machine: no process rates, rapid speed or acceleration were used.");
 
             ShopRates shopRates = null;
             if (_rates != null)

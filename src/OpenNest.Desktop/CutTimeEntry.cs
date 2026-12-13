@@ -6,14 +6,14 @@ namespace OpenNest.Desktop;
 /// <summary>
 /// The cut-time values entered in Calculate Cut Time or the simulator, with the ranges their
 /// WinForms boxes take: feeds and rapid from 1 to 9999 per time unit, pierce seconds from 0 to
-/// 100 in the dialog and to 999 in the simulator.
+/// 999 and to 100 in a machine's process rates.
 /// </summary>
 public static class CutTimeEntry
 {
     public const decimal MinimumRate = 1;
     public const decimal MaximumRate = 9999;
-    public const decimal DialogMaximumPierce = 100;
-    public const decimal SimulatorMaximumPierce = 999;
+    public const decimal ProcessMaximumPierce = 100;
+    public const decimal MaximumPierce = 999;
 
     /// <summary>A value shown in a box from <paramref name="minimum"/> to <paramref name="maximum"/>.</summary>
     public static decimal Clamp(double value, decimal minimum, decimal maximum) =>
@@ -49,6 +49,26 @@ public static class CutTimeEntry
             PierceTime = TimeSpan.FromSeconds((double)pierceSeconds),
             SkipScribe = skipEtch,
             Units = units,
-            Motion = CutTimeMachineChoice.Motion(machine, units),
+            Motion = Motion(machine, units),
         };
+
+    /// <summary>The machine a cut-time window times with, marked when its acceleration is a stand-in.</summary>
+    public static string MachineText(MachineConfig machine) =>
+        machine == null ? "None (full speed)"
+        : machine.Motion == null ? $"{machine.Name} (placeholder acceleration)"
+        : machine.Name;
+
+    /// <summary>
+    /// <paramref name="machine"/>'s acceleration limits (its placeholder without saved ones) in
+    /// <paramref name="units"/>, or null for full speed.
+    /// </summary>
+    public static MotionProfile Motion(MachineConfig machine, Units units) =>
+        machine?.GetMotionOrPlaceholder().ToProfile(machine.Units, units);
+
+    /// <summary>
+    /// <paramref name="machine"/>'s rapid speed (<see cref="MachineConfig.RapidFeedrate"/>) in
+    /// <paramref name="units"/>, held to the rapid box's range, or null when it sets none.
+    /// </summary>
+    public static double? Rapid(MachineConfig machine, Units units) =>
+        machine == null ? null : CutTimeProcess.Convert(machine.RapidFeedrate, machine.Units, units);
 }

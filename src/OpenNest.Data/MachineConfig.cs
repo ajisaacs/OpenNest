@@ -15,6 +15,12 @@ public class MachineConfig
     public MotionConfig? Motion { get; set; }
 
     /// <summary>
+    /// The machine's rapid speed for cut-time estimates, in inches per minute on an inch machine and
+    /// millimeters per second on a metric one; null (not set) falls back to each PC's cut-time settings.
+    /// </summary>
+    public double? RapidFeedrate { get; set; }
+
+    /// <summary>
     /// The support grid nests assigned this machine rest on; null until saved from
     /// Nest &gt; Support Grid, when the legacy shared support-grid.json stands in.
     /// </summary>

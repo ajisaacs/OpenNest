@@ -251,8 +251,8 @@ share of the setup, each part's unload class (null: one person) and each part's 
 It runs on the caller's thread and never changes the nest.
 
 - **Parameters** (`CutParametersFor`): `options.CutParameters` (in the nest's units, or
-  `CutParameters.Default`'s values in them), with the machine's acceleration and its process
-  rates for the nest's thickness (`CutTimeProcess`), and `SkipScribe = false`. Without a
+  `CutParameters.Default`'s values in them), with the machine's acceleration, its rapid speed
+  when it sets one (`CutTimeEntry.Rapid`) and its process rates for the nest's thickness (`CutTimeProcess`), and `SkipScribe = false`. Without a
   machine every other value is the base's.
 - **Plans.** A plate whose plan is Ready or Unverified (`PlatePlanStatus`) is timed as it is
   (`Planned`). A plate with no plan stamp whose parts already carry lead-ins (imported, older
@@ -365,8 +365,8 @@ result; the pricing model above and the rules below are the contract.
 Parameters: `plateIndex` (0-based; -1 for every occupied plate), `planUnplanned` (default true),
 `feeds` (one optional object of base feeds, each optional: `{feedrate?, holeFeedrate?,
 etchFeedrate?, rapidFeedrate?, pierceSeconds?}` in the nest's units, in/min or mm/s; else
-`CutParameters.Default`; the machine's process rates for the nest's material and thickness win
-over every one but `rapidFeedrate`, which a thickness never sets; etch is always timed) and
+`CutParameters.Default`; the machine's process rates for the nest's material and thickness, and
+its rapid speed, win over them; etch is always timed) and
 `cuttingParametersPath` for planning (omitted: each plate's saved settings, else the machine's
 leads for the nest's thickness). It takes no rates: money comes from
 the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is

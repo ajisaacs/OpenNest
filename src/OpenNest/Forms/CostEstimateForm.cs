@@ -342,7 +342,7 @@ namespace OpenNest.Forms
 
         // Read-only report grids: flat headers, light horizontal rules, banded rows and unknown
         // money in gray, so the figures stand out rather than the grid.
-        private static void StyleGrid(DataGridView grid)
+        internal static void StyleGrid(DataGridView grid)
         {
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
@@ -378,19 +378,19 @@ namespace OpenNest.Forms
         }
 
         // The name or plan column takes the room the others leave.
-        private static void Widen(DataGridViewColumn column, int minimum)
+        internal static void Widen(DataGridViewColumn column, int minimum)
         {
             column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             column.MinimumWidth = minimum;
         }
 
-        private static void AlignLeft(DataGridViewColumn column)
+        internal static void AlignLeft(DataGridViewColumn column)
         {
             column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
             column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
         }
 
-        private static void AddColumns(DataGridView grid, string[] headers, int width = 90)
+        internal static void AddColumns(DataGridView grid, string[] headers, int width = 90)
         {
             for (var i = 0; i < headers.Length; i++)
             {

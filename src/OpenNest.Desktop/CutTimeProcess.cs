@@ -5,13 +5,13 @@ namespace OpenNest.Desktop;
 
 /// <summary>
 /// The process rates a nest's machine keeps for its material and thickness
-/// (<see cref="ThicknessConfig.Process"/>), converted to the nest's units, as Calculate Cut Time,
-/// the simulators and the nest report use them. A rate that is set wins over this PC's saved
+/// (<see cref="ThicknessConfig.Process"/>), converted to the nest's units, as Calculate
+/// Cut Time, the simulators, the cost estimate and the nest report use them. A rate that is set wins over this PC's saved
 /// cut-time value; an unset one leaves the saved value. The rates are never saved as this PC's
 /// values: they belong to the thickness, so one thick nest does not change every other's times.
 /// Feeds are clamped to the cut-time boxes' range (<see cref="CutTimeEntry.MinimumRate"/> to
 /// <see cref="CutTimeEntry.MaximumRate"/>) after conversion and pierce to
-/// <see cref="CutTimeEntry.DialogMaximumPierce"/>, so the dialogs, simulators, Plan Cutting and
+/// <see cref="CutTimeEntry.ProcessMaximumPierce"/>, so Calculate Cut Time, the simulators, Plan Cutting and
 /// the nest report time a nest with the same values.
 /// </summary>
 public sealed class CutTimeProcess
@@ -25,7 +25,7 @@ public sealed class CutTimeProcess
         HoleFeedrate = Convert(process.HoleFeedrate, from, units);
         EtchFeedrate = Convert(process.EtchFeedrate, from, units);
         PierceSeconds = process.PierceSeconds is double pierce && pierce >= 0 && double.IsFinite(pierce)
-            ? System.Math.Min(pierce, (double)CutTimeEntry.DialogMaximumPierce)
+            ? System.Math.Min(pierce, (double)CutTimeEntry.ProcessMaximumPierce)
             : null;
     }
 
@@ -59,7 +59,7 @@ public sealed class CutTimeProcess
     /// <summary>Whether the process sets the pierce time.</summary>
     public bool SuppliesPierce => PierceSeconds != null;
 
-    /// <summary>The note the cut-time dialogs show while these rates are in use.</summary>
+    /// <summary>The note the cut-time windows show while these rates are in use.</summary>
     public string Note => $"Process rates from {MachineName} for {Job}";
 
     /// <summary>
@@ -105,7 +105,11 @@ public sealed class CutTimeProcess
         };
     }
 
-    private static double? Convert(double? rate, UnitSystem from, Units to) =>
+    /// <summary>
+    /// A machine's <paramref name="rate"/> in the nest's units, held to the cut-time boxes' range,
+    /// or null when it is not set (or not a positive number).
+    /// </summary>
+    internal static double? Convert(double? rate, UnitSystem from, Units to) =>
         rate is double value && value > 0 && double.IsFinite(value)
             ? System.Math.Clamp(ProcessConfig.ConvertFeed(value, from, to),
                 (double)CutTimeEntry.MinimumRate, (double)CutTimeEntry.MaximumRate)

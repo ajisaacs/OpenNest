@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using OpenNest.Data;
 
 namespace OpenNest.Desktop;
@@ -8,29 +7,24 @@ namespace OpenNest.Desktop;
 /// <summary>
 /// The cut-time settings last used in Calculate Cut Time or the simulator, under the names and
 /// types the WinForms app stores: LastFeedrate, LastHoleFeedrate, LastRapidFeedrate and
-/// LastPierceTime (seconds) as decimals, CutTimeSkipEtch as "True"/"False" and CutTimeMachine
-/// as a machine id, "none" for full speed or empty until a machine is chosen.
+/// LastPierceTime (seconds) as decimals and CutTimeSkipEtch as "True"/"False". The acceleration is
+/// never saved here: it is the nest's machine's (<see cref="ToCutParameters(Nest, MachineConfig)"/>).
 /// </summary>
 public sealed record SavedCutTimeSettings(
     decimal Feedrate,
     decimal HoleFeedrate,
     decimal RapidFeedrate,
     decimal PierceSeconds,
-    bool SkipEtch,
-    string Machine)
+    bool SkipEtch)
 {
     public const string FeedrateName = "LastFeedrate";
     public const string HoleFeedrateName = "LastHoleFeedrate";
     public const string RapidFeedrateName = "LastRapidFeedrate";
     public const string PierceTimeName = "LastPierceTime";
     public const string SkipEtchName = "CutTimeSkipEtch";
-    public const string MachineName = "CutTimeMachine";
-
-    /// <summary>The saved machine choice that times every move at full speed.</summary>
-    public const string FullSpeed = "none";
 
     /// <summary>The WinForms setting defaults, what a user who never saved has.</summary>
-    public static SavedCutTimeSettings Unsaved { get; } = new(1, 0, 1, 0, true, "");
+    public static SavedCutTimeSettings Unsaved { get; } = new(1, 0, 1, 0, true);
 
     /// <summary>
     /// Feed 1, rapid 1 and no pierce time are the never-saved defaults; estimating with them
@@ -48,8 +42,7 @@ public sealed record SavedCutTimeSettings(
             UserSettingText.ReadDecimal(settings, HoleFeedrateName, unsaved.HoleFeedrate),
             UserSettingText.ReadDecimal(settings, RapidFeedrateName, unsaved.RapidFeedrate),
             UserSettingText.ReadDecimal(settings, PierceTimeName, unsaved.PierceSeconds),
-            UserSettingText.ReadBool(settings, SkipEtchName, unsaved.SkipEtch),
-            UserSettingText.ReadString(settings, MachineName, unsaved.Machine));
+            UserSettingText.ReadBool(settings, SkipEtchName, unsaved.SkipEtch));
     }
 
     /// <summary>Stores every value in the WinForms format.</summary>
@@ -61,13 +54,13 @@ public sealed record SavedCutTimeSettings(
         settings[RapidFeedrateName] = UserSettingText.Format(RapidFeedrate);
         settings[PierceTimeName] = UserSettingText.Format(PierceSeconds);
         settings[SkipEtchName] = UserSettingText.Format(SkipEtch);
-        settings[MachineName] = Machine ?? "";
     }
 
     /// <summary>
     /// The saved feed, hole feed, rapid, pierce and etch choice in <paramref name="units"/>, with
-    /// <paramref name="machine"/>'s acceleration (null for full speed). Never-saved settings fall
-    /// back to <see cref="CutParameters.Default"/>; no hole feed uses the feed.
+    /// <paramref name="machine"/>'s acceleration (null for full speed) and its rapid speed when it
+    /// sets one. Never-saved settings fall back to <see cref="CutParameters.Default"/>; no hole feed
+    /// uses the feed.
     /// </summary>
     public CutParameters ToCutParameters(Units units, MachineConfig machine)
     {
@@ -79,11 +72,12 @@ public sealed record SavedCutTimeSettings(
         {
             Feedrate = feed,
             HoleFeedrate = HoleFeedrate > 0 ? (double)HoleFeedrate : feed,
-            RapidTravelRate = unset ? defaults.RapidTravelRate : (double)RapidFeedrate,
+            RapidTravelRate = CutTimeEntry.Rapid(machine, units)
+                ?? (unset ? defaults.RapidTravelRate : (double)RapidFeedrate),
             PierceTime = unset ? defaults.PierceTime : TimeSpan.FromSeconds((double)PierceSeconds),
             SkipScribe = SkipEtch,
             Units = units,
-            Motion = machine?.GetMotionOrPlaceholder().ToProfile(machine.Units, units),
+            Motion = CutTimeEntry.Motion(machine, units),
         };
     }
 
@@ -99,23 +93,37 @@ public sealed record SavedCutTimeSettings(
     }
 
     /// <summary>
-    /// These settings with what to remember of <paramref name="entered"/>, the values a cut-time
-    /// dialog closed with: everything but the feed, hole feed and pierce time
-    /// <paramref name="process"/> filled the dialog with, which keep their saved values (the
-    /// built-in defaults when none were saved), edited or not. A null process remembers all.
+    /// What times <paramref name="nest"/>: the saved values with the acceleration, rapid speed and process
+    /// rates of <paramref name="machine"/>, the nest's own machine (null when it has none on file: full
+    /// speed and the saved rates).
     /// </summary>
-    public SavedCutTimeSettings Remember(CutParameters entered, CutTimeProcess process)
+    public CutParameters ToCutParameters(Nest nest, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return ToCutParameters(nest.Units, machine, CutTimeProcess.For(machine, nest));
+    }
+
+    /// <summary>
+    /// These settings with what to remember of <paramref name="entered"/>, the values a
+    /// cut-time window closed with: everything but the feed, hole feed and pierce time
+    /// <paramref name="process"/> filled the boxes with, and the rapid when
+    /// <paramref name="machine"/> sets it, which keep their saved values (the built-in defaults when
+    /// none were saved), edited or not.
+    /// </summary>
+    public SavedCutTimeSettings Remember(CutParameters entered, CutTimeProcess process, MachineConfig machine)
     {
         ArgumentNullException.ThrowIfNull(entered);
         var updated = With(entered);
-        if (process == null)
+        var machineSetsRapid = CutTimeEntry.Rapid(machine, entered.Units) != null;
+        if (process == null && !machineSetsRapid)
             return updated;
         var kept = IsUnset ? With(ToCutParameters(entered.Units, null)) : this;
         return updated with
         {
-            Feedrate = process.SuppliesFeed ? kept.Feedrate : updated.Feedrate,
-            HoleFeedrate = process.SuppliesHoleFeed ? kept.HoleFeedrate : updated.HoleFeedrate,
-            PierceSeconds = process.SuppliesPierce ? kept.PierceSeconds : updated.PierceSeconds,
+            Feedrate = process?.SuppliesFeed == true ? kept.Feedrate : updated.Feedrate,
+            HoleFeedrate = process?.SuppliesHoleFeed == true ? kept.HoleFeedrate : updated.HoleFeedrate,
+            RapidFeedrate = machineSetsRapid ? kept.RapidFeedrate : updated.RapidFeedrate,
+            PierceSeconds = process?.SuppliesPierce == true ? kept.PierceSeconds : updated.PierceSeconds,
         };
     }
 
@@ -132,24 +140,4 @@ public sealed record SavedCutTimeSettings(
             SkipEtch = parameters.SkipScribe,
         };
     }
-
-    /// <summary>The machines in the order the cut-time machine list shows them.</summary>
-    public static List<MachineConfig> SortedByName(IEnumerable<MachineConfig> machines) =>
-        machines.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-
-    /// <summary>
-    /// The machine <paramref name="saved"/> names, the first by name until a choice is saved
-    /// (or when the saved one is gone), or null for <see cref="FullSpeed"/>.
-    /// </summary>
-    public static MachineConfig ChooseMachine(IEnumerable<MachineConfig> machines, string saved)
-    {
-        ArgumentNullException.ThrowIfNull(machines);
-        var sorted = SortedByName(machines);
-        return saved == FullSpeed
-            ? null
-            : sorted.FirstOrDefault(m => m.Id.ToString() == saved) ?? sorted.FirstOrDefault();
-    }
-
-    /// <summary>The <see cref="Machine"/> value that saves <paramref name="machine"/> (null for full speed).</summary>
-    public static string MachineChoice(MachineConfig machine) => machine?.Id.ToString() ?? FullSpeed;
 }

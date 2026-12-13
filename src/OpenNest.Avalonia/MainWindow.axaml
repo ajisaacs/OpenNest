@@ -102,7 +102,6 @@
           <MenuItem x:Name="CutCommonLinesTwiceMenuItem" Header="Cut Common Lines T_wice" ToggleType="CheckBox"
                     Click="OnCutCommonLinesTwice" />
         </MenuItem>
-        <MenuItem x:Name="PlateCutTimeMenuItem" Header="Ca_lculate Cut Time" Click="OnCalculatePlateCutTime" />
         <MenuItem x:Name="SimulateCuttingMenuItem" Header="_Simulate Cutting" Click="OnSimulateCutting" />
         <Separator />
         <MenuItem x:Name="ViewInCadMenuItem" Header="_View in CAD" Click="OnViewInCad" />
