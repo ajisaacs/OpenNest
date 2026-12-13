@@ -82,18 +82,7 @@ Run `dotnet run --project src/OpenNest.Console -- --help` for the complete optio
 
 Production projects live in `src/` and test projects in `tests/`; `docs/` holds the developer contracts, `help/` the user guides and `scripts/` the build, test and release tooling.
 
-| Project | Purpose |
-|---------|---------|
-| **OpenNest** | WinForms desktop app |
-| **OpenNest.Core** | Domain model, geometry, CNC primitives; [material-overlap diagnostics](docs/geometry/visual-overlap-check.md) |
-| **OpenNest.Engine** | Nesting algorithms and whole-job contracts |
-| **OpenNest.IO** | DXF/DWG/SVG, `.nest`, G-code, BOM I/O; CAD import |
-| **OpenNest.Console** | Headless batch nesting |
-| **OpenNest.Api / .Data** | Programmatic pipeline; machine & cutting-parameter data |
-| **OpenNest.Benchmark** | Head-to-head engine comparison |
-| **OpenNest.Mcp** | MCP server for AI tool integration |
-| **Posts** | Post-processor plugins (Cincinnati CL / CI Fiber lasers, Gravograph IS8000) |
-| **\*.Tests** | Cross-platform suites; WinForms tests are Windows-only |
+See [src/README.md](src/README.md) for what each project does. Most test suites are cross-platform; `OpenNest.WinForms.Tests` is Windows-only.
 
 ## Nesting Engines
 
