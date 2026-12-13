@@ -4,7 +4,10 @@ using Size = OpenNest.Geometry.Size;
 
 namespace OpenNest.WinForms.Tests.Forms;
 
+// Opens a MainForm, which walks Application.OpenForms to apply the color scheme, so it must
+// not overlap tests that open or close windows.
 /// <summary>Selecting parts on the plate selects their drawing in the drawing list.</summary>
+[Collection("Fill operation lifetime")]
 public class DrawingListSelectionSyncTests
 {
     private static Nest TwoDrawingNest()

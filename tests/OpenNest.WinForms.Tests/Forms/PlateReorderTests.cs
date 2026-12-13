@@ -5,6 +5,9 @@ using OpenNest.Forms;
 
 namespace OpenNest.WinForms.Tests.Forms;
 
+// Opens a MainForm, which walks Application.OpenForms to apply the color scheme, so it must
+// not overlap tests that open or close windows.
+[Collection("Fill operation lifetime")]
 public class PlateReorderTests
 {
     [Theory]
