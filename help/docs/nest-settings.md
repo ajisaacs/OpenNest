@@ -184,9 +184,18 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
       number. If a hidden name would still show somewhere, nothing is saved and a
       message says where.
     - With generic part numbers, an **Original Names - INTERNAL** Excel file is saved
-      beside the zip so you can match the parts up later. Don't send that one.
+      beside the zip so you can match the parts up later. Don't send that one. You can
+      delete it: OpenNest keeps the same list under **File > Past Packages...**
     - **Check before sending** lists things the other shop will ask about, such as holes
-      too small to laser in that thickness.
+      too small to laser in that thickness, or a package name you have used before.
+- **File > Past Packages...** tells you what the generic part numbers stood for. Type a
+  part number from the other shop's quote, or your own, in **Find**: the matching
+  packages are listed at the top, newest first, and the matching parts are in bold below.
+    - **Save Name List...** saves the **Original Names** Excel file again.
+    - In Database mode everyone on the nest server sees the same list. If the server was
+      off when you exported, the list waits on your PC and is sent the next time you
+      export or open this window. In File mode it stays on your PC.
+    - Packages exported before this window was added aren't listed, so keep their Excel files.
 - Part weights use the nest's thickness and the material's density from **Tools >
   Machine Configuration**, and show in kilograms for a millimeter nest and pounds for an
   inch one. When either is missing, the report shows **-** and says

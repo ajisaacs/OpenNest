@@ -95,6 +95,28 @@ public sealed class ExportPackageFormTests : IDisposable
     });
 
     [Fact]
+    public void AGenericNameUsedBefore_IsAWarning_NotAProblem() => RunSta(() =>
+    {
+        using var form = new ExportPackageForm(Job(), Array.Empty<MachineConfig>(), folder)
+        {
+            LoadUsedNames = () => Task.FromResult<IReadOnlyList<ExportedPackageName>>(
+                [new ExportedPackageName { Name = "Quote 5", ExportedAt = DateTimeOffset.Now }]),
+        };
+        form.Show();
+        Application.DoEvents(); // Shown is posted.
+        var warnings = Find<TextBox>(form, "warningsBox");
+        Find<TextBox>(form, "nameBox").Text = "Quote 5";
+        Assert.DoesNotContain("already used", warnings.Text);
+
+        Find<CheckBox>(form, "genericBox").Checked = true;
+        Assert.Contains("Quote 5 was already used", warnings.Text);
+        Assert.Equal("", form.Problem);
+
+        Find<TextBox>(form, "nameBox").Text = "Quote 6";
+        Assert.DoesNotContain("already used", warnings.Text);
+    });
+
+    [Fact]
     public void TwoDrawingsOfOneName_AreAProblem_NotACrash() => RunSta(() =>
     {
         var nest = Job();
@@ -174,8 +196,36 @@ public sealed class ExportPackageFormTests : IDisposable
         Assert.Equal("N26-0001", Assert.Single(host.Dialogs));
     });
 
+    [Fact]
+    public void MenuKeepsTheGenericNames_InPastPackages() => RunSta(() =>
+    {
+        using var host = new TestMainForm();
+        host.Show();
+        using var form = new EditNestForm(Job()) { MdiParent = host };
+        form.PlateView.SetOverlapAutoCheck(null);
+        form.Show();
+        var name = "Quote " + Guid.NewGuid().ToString("N")[..8];
+        host.Use = dialog =>
+        {
+            dialog.Show();
+            Find<TextBox>(dialog, "folderBox").Text = folder;
+            Find<CheckBox>(dialog, "genericBox").Checked = true;
+            Find<TextBox>(dialog, "nameBox").Text = name;
+            dialog.Export();
+            return dialog.DialogResult;
+        };
+
+        ((ToolStripMenuItem)host.MainMenuStrip!.Items.Find("mnuFileExportPackage", true).Single()).PerformClick();
+
+        Assert.Empty(host.Failures);
+        var found = NestStorage.ExportedPackages.SearchAsync(name).GetAwaiter().GetResult();
+        Assert.Equal("1001 A01 PT01", Assert.Single(found.Packages).Parts[0].OriginalName);
+    });
+
     private sealed class TestMainForm : MainForm
     {
+        public Func<ExportPackageForm, DialogResult>? Use { get; set; }
+
         public List<string> Failures { get; } = [];
         public List<string> Dialogs { get; } = [];
 
@@ -187,8 +237,10 @@ public sealed class ExportPackageFormTests : IDisposable
         internal override DialogResult ShowPackageDialog(ExportPackageForm dialog)
         {
             Dialogs.Add(dialog.Options.Name);
-            return DialogResult.Cancel;
+            return Use?.Invoke(dialog) ?? DialogResult.Cancel;
         }
+
+        internal override void ShowPackage(string zipPath) { }
     }
 
     private static void RunSta(System.Action action) =>

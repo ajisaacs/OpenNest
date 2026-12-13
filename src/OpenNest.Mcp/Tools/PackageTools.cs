@@ -17,19 +17,21 @@ namespace OpenNest.Mcp.Tools
 {
     /// <summary>
     /// <c>export_package</c>: the desktop's File &gt; Export Package for one or more nests, from
-    /// <c>.nest</c> files or the nest server, as one zip. Reads the nests only: nothing changes on
-    /// the server, in the files or in the session.
+    /// <c>.nest</c> files or the nest server, as one zip. Reads the nests only: none changes on
+    /// the server, in the files or in the session. Generic part names are recorded as the desktop does.
     /// </summary>
     [McpServerToolType]
     public class PackageTools
     {
         private readonly NestServerContext _server;
         private readonly MachineSettingsSource _machines;
+        private readonly ExportedPackageLog _log;
 
-        public PackageTools(NestServerContext server, MachineSettingsSource machines)
+        public PackageTools(NestServerContext server, MachineSettingsSource machines, ExportedPackageLog log)
         {
             _server = server ?? throw new ArgumentNullException(nameof(server));
             _machines = machines ?? throw new ArgumentNullException(nameof(machines));
+            _log = log ?? throw new ArgumentNullException(nameof(log));
         }
 
         /// <summary>Where a package goes when the call names no folder; the Windows Desktop by default.</summary>
@@ -38,14 +40,14 @@ namespace OpenNest.Mcp.Tools
         /// <summary>The clock the reports are stamped with and the neutral name is dated by.</summary>
         public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
 
-        [McpServerTool(Name = "export_package", Title = "Export Package", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+        [McpServerTool(Name = "export_package", Title = "Export Package", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description(
             "Write one zip of nests to email or store, such as for an outside quote: a part list workbook (name, "
                 + "quantity, material, thickness), a Parts folder with a DXF of each part, and the nest reports. Keeps "
                 + "real names unless genericPartNames or replaceCustomer is given; then the nest names and job numbers "
                 + "are hidden too, the package is checked for any hidden name before it is written, and generic part "
                 + "names are listed against the real ones in an '... Original Names - INTERNAL.xlsx' beside the zip, "
-                + "which must not be sent. The result lists each part and what to check before sending (holes too "
+                + "which must not be sent, and kept in OpenNest (File > Past Packages). The result lists each part and what to check before sending (holes too "
                 + "small to laser, quantities the plates do not hold). Changes no nest."
         )]
         public async Task<string> ExportPackage(
@@ -152,33 +154,42 @@ namespace OpenNest.Mcp.Tools
                 if (existing.Count > 0 && !overwrite)
                     return Error($"Already there: {string.Join(", ", existing)}. Give another name, or overwrite to replace it.");
 
+                var usedName = options.GenericPartNames
+                    ? ExportedPackageLog.UsedNameWarning(await _log.NamesAsync(cancellationToken), options.Name)
+                    : null;
+                NestPackageResult result;
                 try
                 {
-                    return Describe(NestPackage.Write(nests, options, machines, Now(), path), nests);
+                    result = NestPackage.Write(nests, options, machines, Now(), path);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
                 {
                     return Error(ex.Message);
                 }
+                var unsaved = result.Record == null ? null : await _log.RecordAsync(result.Record);
+                return Describe(result, nests, usedName, unsaved);
             }
         }
 
-        private static string Describe(NestPackageResult result, IReadOnlyList<Nest> nests)
+        private static string Describe(NestPackageResult result, IReadOnlyList<Nest> nests, string usedName, string unsaved)
         {
             var sb = new StringBuilder();
             sb.AppendLine($"Wrote {result.ZipPath} ({result.Plan.Parts.Count} part(s), {result.Plan.Parts.Sum(p => (long)p.Quantity)} piece(s)).");
             if (result.NameListPath != null)
                 sb.AppendLine($"Original names, INTERNAL, do not send: {result.NameListPath}");
+            if (result.Record != null)
+                sb.AppendLine(unsaved ?? "The original names are also kept in OpenNest: File > Past Packages.");
             sb.AppendLine("Nests:");
             for (var i = 0; i < nests.Count; i++)
                 sb.AppendLine($"- {Renamed(nests[i].Name, result.Plan.NestNames[i])}: {result.Sheets[i]} sheet(s)");
             sb.AppendLine("Parts:");
             foreach (var part in result.Plan.Parts)
                 sb.AppendLine($"- {Renamed(part.OriginalName, part.Name)}: {part.Quantity} | {part.Material} | {part.Thickness}");
-            if (result.Plan.Warnings.Count > 0)
+            var warnings = result.Plan.Warnings.Prepend(usedName).Where(w => w != null).ToList();
+            if (warnings.Count > 0)
             {
                 sb.AppendLine("Check before sending:");
-                foreach (var warning in result.Plan.Warnings)
+                foreach (var warning in warnings)
                     sb.AppendLine($"- {warning}");
             }
             return sb.ToString();

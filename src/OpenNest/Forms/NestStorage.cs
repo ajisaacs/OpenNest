@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenNest.Data;
+using OpenNest.Desktop.Packaging;
 
 namespace OpenNest.Forms
 {
@@ -26,6 +27,10 @@ namespace OpenNest.Forms
 
         /// <summary>Current settings, loaded once at process start.</summary>
         public static NestStorageSettings Settings => settings;
+
+        /// <summary>What the generic part names of past packages stand for, on the server or this PC by storage mode.</summary>
+        public static ExportedPackageLog ExportedPackages { get; } = new(
+            () => Settings, new ExportedPackageFiles(ExportedPackageFiles.DefaultDirectory), Environment.UserName);
 
         /// <summary>
         /// Persists new settings and invalidates the cached repository so the next

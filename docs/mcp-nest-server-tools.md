@@ -179,8 +179,10 @@ names and absolute `.nest` paths, told apart as `load_nest` does; `.nest` files 
 server. The zip goes to `folder` (the Desktop by default) as `<name>.zip`. Without `name` it is named after the
 first nest, or `RFQ` and the date when `genericPartNames` or `replaceCustomer` hides names. An
 `exclude` name in none of the nests is refused, and so is a package, or its list of original
-names, that is there already unless `overwrite` is given. The result lists the parts, sheets per nest, the internal name list's path and
-what to check before sending. Tests: `tests/OpenNest.Server.Tests/McpExportPackageTests.cs`.
+names, that is there already unless `overwrite` is given. With `genericPartNames` the original
+names are also recorded as a [past package](nest-packages.md#past-packages), on the nest server in
+Database mode. The result lists the parts, sheets per nest, the internal name list's path, where the
+names are kept and what to check before sending. Tests: `tests/OpenNest.Server.Tests/McpExportPackageTests.cs`.
 
 ## Annotations
 
@@ -219,8 +221,9 @@ does:
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
   `fill_plate`, `pack_plate`, `add_library_drawing` (`allowDuplicate` adds another),
-  `make_nests`, `renest_server_nest` and `test_engine`. A repeat is refused (a drawing or set of
-  that name exists, the plate is occupied, the proposal was used, the release is already
+  `make_nests`, `renest_server_nest`, `test_engine` and `export_package` (generic names record
+  a past package each time). A repeat is refused (a drawing or set of that name exists, the
+  plate is occupied, the proposal was used, the release is already
   undone), finds nothing to change, or writes the same thing again (a saved or posted file
   differs only in its time stamp).
 - **`openWorldHint` is false for every tool.** The session and local files are a closed domain,

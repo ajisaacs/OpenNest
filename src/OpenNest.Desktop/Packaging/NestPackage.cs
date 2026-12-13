@@ -15,7 +15,11 @@ namespace OpenNest.Desktop.Packaging;
 /// <param name="NameListPath">The list of original part names beside it, not for sending; null when names were kept.</param>
 /// <param name="Plan">The parts and nests in the package.</param>
 /// <param name="Sheets">Sheets to cut, one count per nest.</param>
-public sealed record NestPackageResult(string ZipPath, string NameListPath, NestPackagePlan Plan, IReadOnlyList<long> Sheets);
+public sealed record NestPackageResult(string ZipPath, string NameListPath, NestPackagePlan Plan, IReadOnlyList<long> Sheets)
+{
+    /// <summary>What the generic part names stand for, to keep in an <see cref="ExportedPackageLog"/>; null when names were kept.</summary>
+    public ExportedPackage Record { get; init; }
+}
 
 /// <summary>
 /// Writes nests as one zip to email or store: a part list workbook, a DXF of each part and the
@@ -116,18 +120,20 @@ public static class NestPackage
             var zip = Path.Combine(work, "package.zip");
             ZipFile.CreateFromDirectory(content, zip);
             string nameList = null;
+            ExportedPackage record = null;
             if (options.GenericPartNames)
             {
                 nameList = NameListPath(zipPath);
                 var list = Path.Combine(work, "names.xlsx");
-                WriteNameList(list, plan);
+                record = Record(plan, options, now);
+                WriteNameList(list, record);
                 PlaceWithNameList(zip, zipPath, list, nameList);
             }
             else
             {
                 Place(zip, zipPath);
             }
-            return new NestPackageResult(zipPath, nameList, plan, sheets);
+            return new NestPackageResult(zipPath, nameList, plan, sheets) { Record = record };
         }
         finally
         {
@@ -201,12 +207,34 @@ public static class NestPackage
         WriteTable(path, name, new[] { "Part Name", "Qty", "Material", "Thickness" }, new[] { 30.0, 8, 30, 18 },
             plan.Parts.Select(p => new XLCellValue[] { p.Name, p.Quantity, p.Material, p.Thickness }));
 
-    private static void WriteNameList(string path, NestPackagePlan plan) =>
+    private static ExportedPackage Record(NestPackagePlan plan, NestPackageOptions options, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = options.Name.Trim(),
+        ExportedAt = now,
+        ReplacementCustomer = options.ReplacementCustomer?.Trim(),
+        Parts = plan.Parts.Select(p => new ExportedPackagePart
+        {
+            Name = p.Name,
+            OriginalName = p.OriginalName,
+            Customer = p.OriginalCustomer,
+            Nests = string.Join(", ", p.NestNames),
+            Material = p.Material,
+            Thickness = p.Thickness,
+            Quantity = p.Quantity,
+        }).ToList(),
+    };
+
+    /// <summary>
+    /// Writes the workbook of original part names; internal, never for sending. Saved beside each
+    /// package with generic names, and again from its record.
+    /// </summary>
+    public static void WriteNameList(string path, ExportedPackage package) =>
         WriteTable(path, "Original Names", new[] { "Package Name", "Original Name", "Customer", "Nests", "Material", "Thickness", "Qty" },
             new[] { 18.0, 36, 24, 24, 30, 18, 8 },
-            plan.Parts.Select(p => new XLCellValue[]
+            package.Parts.Select(p => new XLCellValue[]
             {
-                p.Name, p.OriginalName, p.OriginalCustomer, string.Join(", ", p.NestNames), p.Material, p.Thickness, p.Quantity,
+                p.Name, p.OriginalName, p.Customer, p.Nests, p.Material, p.Thickness, p.Quantity,
             }));
 
     private static void WriteTable(string path, string sheetName, string[] headers, double[] widths, IEnumerable<XLCellValue[]> rows)

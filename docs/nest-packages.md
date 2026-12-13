@@ -42,8 +42,29 @@ after the package (`<Name>`, or `<Name>-A`, `-B`... for several) and their job n
 - A customer run into a part name ("ACME1001") is not a whole word, so it is a warning instead.
 - With generic part names, `<zip name> Original Names - INTERNAL.xlsx` is written beside the zip,
   never in it: package name, original name, customer, nests, material, thickness and quantity. The
-  generic names are stored nowhere else; drawings have no alias, because one drawing can go to
-  several shops under different names.
+  same list is kept as a past package (below), so the file is safe to delete. Drawings have no
+  alias, because one drawing can go to several shops under different names.
+
+## Past packages
+
+Each export with generic part names is recorded as an `ExportedPackage` (`NestPackageResult.Record`):
+the package name, time, Windows user, replacement customer and, per part, what the name list holds.
+Records are only added, each under its own id, because neutral names (`RFQ1211`) repeat every year.
+They hold the names a package hides, so they never go in a zip or a `.nest`.
+
+- `ExportedPackageLog` keeps them on the nest server in Database mode (`/api/exported-packages`,
+  [nest storage](nest-storage.md#exported-package-endpoints)) and in
+  `%APPDATA%\OpenNest\ExportedPackages\<id>.json` (`ExportedPackageFiles`) in File mode.
+- In Database mode the record is written to that folder first, marked with its server, and removed
+  once the server has it. One the server did not take (down, or too old) waits there and is sent
+  to that same server the next time a package is exported or looked up. File-mode records are never sent. Past Packages says how many are waiting.
+- A record that cannot be saved never fails the export: the desktop and the tool say where it is,
+  or to keep the Original Names file when it is nowhere.
+- **File > Past Packages...** (`PastPackagesForm`) lists the server's and this PC's records, finds
+  them by package name, either part name, customer or nest, and saves the name list again. With
+  the server unreachable it shows only this PC's, and says so.
+- A generic package name already used is a warning in the dialog and the tool, not a refusal:
+  exporting a package again is normal.
 
 ## Warnings
 
@@ -54,4 +75,5 @@ was not found. They never stop the export.
 
 Files are built in a temp folder and put in place only when complete, so a failure leaves an
 existing package as it was. Tests: `tests/OpenNest.Desktop.Tests/Packaging/NestPackageTests.cs`,
-`ExportPackageFormTests` (WinForms) and `McpExportPackageTests` (Server).
+`ExportPackageFormTests` and `PastPackagesFormTests` (WinForms), `McpExportPackageTests` and
+`ExportedPackageTests` (Server).

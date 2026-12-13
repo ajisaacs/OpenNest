@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Data;
 using OpenNest.Desktop.Packaging;
@@ -22,6 +23,7 @@ namespace OpenNest.Forms
         private string suggestedName;
         private bool marksChosen;
         private bool updating;
+        private IReadOnlyList<ExportedPackageName> usedNames = Array.Empty<ExportedPackageName>();
 
         public ExportPackageForm(Nest nest, IReadOnlyList<MachineConfig> machines, string folder)
         {
@@ -47,6 +49,9 @@ namespace OpenNest.Forms
         /// <summary>The package written when the dialog closed with OK.</summary>
         public NestPackageResult Result { get; private set; }
 
+        /// <summary>Reads the names of past packages, to warn when one is used again; null skips it.</summary>
+        internal Func<Task<IReadOnlyList<ExportedPackageName>>> LoadUsedNames { get; set; }
+
         /// <summary>Asks before replacing files; replaceable for tests.</summary>
         internal Func<string, bool> Confirm { get; set; }
 
@@ -71,6 +76,19 @@ namespace OpenNest.Forms
         /// <summary>Why Export is disabled; blank when the package can be written.</summary>
         internal string Problem => problemLabel.Text;
 
+        // The server may take seconds to answer, so the dialog is usable meanwhile.
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (LoadUsedNames == null)
+                return;
+            var names = await LoadUsedNames();
+            if (IsDisposed)
+                return;
+            usedNames = names;
+            UpdatePlan();
+        }
+
         // Names, problems and warnings as the package would have them now.
         private void UpdatePlan()
         {
@@ -85,7 +103,8 @@ namespace OpenNest.Forms
             foreach (DataGridViewRow row in partsGrid.Rows)
                 row.Cells[packageNameColumn.Index].Value =
                     plan.PartOf((Drawing)row.Tag)?.Name ?? "";
-            warningsBox.Lines = plan.Warnings.ToArray();
+            var usedName = options.GenericPartNames ? ExportedPackageLog.UsedNameWarning(usedNames, options.Name) : null;
+            warningsBox.Lines = plan.Warnings.Prepend(usedName).Where(w => w != null).ToArray();
 
             problemLabel.Text = NestPackage.Problem(options, plan)
                 ?? (Directory.Exists(folderBox.Text.Trim()) ? "" : "Choose a folder to save in.");

@@ -17,6 +17,8 @@ namespace OpenNest.Forms
         // The Drawing Sets window while it is open, and the release it was building when it last closed.
         private DrawingSetsForm drawingSetsForm;
         private Controls.ReleaseDraft releaseDraft;
+        // Past Packages while it is open.
+        private PastPackagesForm pastPackagesForm;
 
         private void LoadNest(Nest nest, FormWindowState windowState = FormWindowState.Maximized,
             Guid remoteId = default, string serverUrl = null, int remoteRevision = 0)
@@ -396,7 +398,7 @@ namespace OpenNest.Forms
         /// Exports the active nest as one zip to email or store: part files, a part list and the
         /// nest report, with the customer and part numbers replaced when asked.
         /// </summary>
-        private void ExportPackage_Click(object sender, EventArgs e)
+        private async void ExportPackage_Click(object sender, EventArgs e)
         {
             var form = activeForm;
             if (form == null)
@@ -410,11 +412,34 @@ namespace OpenNest.Forms
             var folder = Properties.Settings.Default.PackageFolder;
             if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
                 folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            using var dialog = new ExportPackageForm(form.Nest, MachineSettings.LoadMachines(), folder);
+            using var dialog = new ExportPackageForm(form.Nest, MachineSettings.LoadMachines(), folder)
+            {
+                LoadUsedNames = () => NestStorage.ExportedPackages.NamesAsync(),
+            };
             if (ShowPackageDialog(dialog) != DialogResult.OK)
                 return;
             statusLabel1.Text = $"Saved the package to {dialog.Result.ZipPath}";
             ShowPackage(dialog.Result.ZipPath);
+            if (dialog.Result.Record is not { } record)
+                return;
+            var problem = await NestStorage.ExportedPackages.RecordAsync(record);
+            if (IsDisposed)
+                return;
+            pastPackagesForm?.RefreshPackages();
+            if (problem != null)
+                PackageFailure(problem);
+        }
+
+        private void PastPackages_Click(object sender, EventArgs e)
+        {
+            if (pastPackagesForm is { IsDisposed: false })
+            {
+                pastPackagesForm.Activate();
+                return;
+            }
+            pastPackagesForm = new PastPackagesForm(NestStorage.ExportedPackages);
+            pastPackagesForm.FormClosed += (_, _) => pastPackagesForm = null;
+            pastPackagesForm.Show(this);
         }
 
         /// <summary>Shows the options dialog; internal so tests drive it without a modal loop.</summary>

@@ -5,6 +5,7 @@ using mcp::OpenNest.Mcp.Database;
 using mcp::OpenNest.Mcp.Tools;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Desktop.Packaging;
 using OpenNest.Geometry;
 using OpenNest.Shapes;
 
@@ -28,6 +29,7 @@ public sealed class McpExportPackageTests : IDisposable
     private readonly string desktop;
     private readonly string machinesDirectory;
     private readonly string userSettings;
+    private readonly ExportedPackageLog log;
     private readonly PackageTools tools;
 
     public McpExportPackageTests()
@@ -50,7 +52,11 @@ public sealed class McpExportPackageTests : IDisposable
             Path.Combine(directory, "grid.json"));
         context = new NestServerContext(url, library, sets, nests,
             _ => throw new InvalidOperationException("No new nests here."), () => "Rectangles", null, "Synthetic operator");
-        tools = new PackageTools(context, machines) { DefaultFolder = desktop, Now = () => At };
+        log = new ExportedPackageLog(
+            () => new NestStorageSettings { Mode = NestStorageMode.Database, ServerUrl = url },
+            new ExportedPackageFiles(Path.Combine(directory, "ExportedPackages")), "Synthetic operator",
+            server => new RemoteExportedPackages(client, server));
+        tools = new PackageTools(context, machines, log) { DefaultFolder = desktop, Now = () => At };
     }
 
     public void Dispose()
@@ -130,6 +136,29 @@ public sealed class McpExportPackageTests : IDisposable
         Assert.Contains("- N26-0003 -> RFQ1211: 1 sheet(s)", result);
         Assert.Contains("- 1001 A03 PT01 -> RFQ1211-01: 1 | Synthetic Steel Grade A |", result);
         Assert.DoesNotContain(Entries(Path.Combine(desktop, "RFQ1211.zip")), e => e.Contains("1001") || e.Contains("N26"));
+
+        Assert.Contains("File > Past Packages", result);
+        var package = Assert.Single((await log.SearchAsync("rfq1211-01")).Packages);
+        Assert.Equal(("RFQ1211", At, "Synthetic operator", ""),
+            (package.Name, package.ExportedAt, package.ExportedBy, package.ReplacementCustomer));
+        var part = Assert.Single(package.Parts);
+        Assert.Equal(("1001 A03 PT01", "Acme", "N26-0003"), (part.OriginalName, part.Customer, part.Nests));
+
+        // The second package of that name is a record of its own, with a warning.
+        Assert.DoesNotContain("already used", result);
+        result = await tools.ExportPackage(new[] { "N26-0003" }, genericPartNames: true, replaceCustomer: "", overwrite: true);
+        Assert.Contains("RFQ1211 was already used", result);
+        Assert.Equal(2, (await log.SearchAsync("")).Total);
+    }
+
+    [Fact]
+    public async Task RealNames_AreNotRecorded()
+    {
+        await SaveAsync("N26-0005", null, Rectangle("1001 A05 PT01", 4));
+
+        Assert.DoesNotContain("Past Packages", await tools.ExportPackage(new[] { "N26-0005" }));
+
+        Assert.Empty((await log.SearchAsync("")).Packages);
     }
 
     [Fact]

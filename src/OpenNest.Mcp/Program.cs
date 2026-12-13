@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Desktop.Packaging;
 using OpenNest.Engine.Jobs;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Database;
@@ -25,6 +26,12 @@ builder.Services.AddSingleton(_ => NestServerContext.Load());
 builder.Services.AddSingleton(_ => SharedSettingsSource.FromStorageFile());
 builder.Services.AddSingleton(services => new MachineSettingsSource(services.GetRequiredService<SharedSettingsSource>(),
     new MachineUserSettingsFile(UserSettingsFile.DefaultPath)));
+// export_package keeps what generic part names stand for where the desktop does.
+builder.Services.AddSingleton(_ =>
+{
+    var storage = NestStorageSettings.Load(NestStorageSettings.DefaultPath);
+    return new ExportedPackageLog(() => storage, new ExportedPackageFiles(ExportedPackageFiles.DefaultDirectory), Environment.UserName);
+});
 builder.Services.AddSingleton(services => MachineLookup.From(services.GetRequiredService<MachineSettingsSource>()));
 builder.Services.AddSingleton(services => ShopRatesLookup.From(services.GetRequiredService<MachineSettingsSource>()));
 builder
