@@ -7,7 +7,7 @@ namespace OpenNest.WinForms.Tests.Controls;
 
 public class ShapePreviewConcurrencyTests
 {
-    // Parallel test collections paint previews on separate STA threads at once.
+    // Previews can paint on separate STA threads at once.
     // GDI+ objects are not thread-safe, so any pen, brush or font shared between
     // views fails with "Object is currently in use elsewhere".
     [Fact]

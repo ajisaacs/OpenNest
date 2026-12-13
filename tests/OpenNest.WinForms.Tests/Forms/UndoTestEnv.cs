@@ -10,10 +10,6 @@ using Size = OpenNest.Geometry.Size;
 namespace OpenNest.WinForms.Tests.Forms;
 
 /// <summary>A main window with one nest window open, for undo tests.</summary>
-/// <remarks>
-/// Opening the main window walks Application.OpenForms, which every test thread shares, so a class
-/// calling <see cref="Run"/> must be in the "Fill operation lifetime" collection, which never runs in parallel.
-/// </remarks>
 internal sealed record UndoTestEnv(MainForm Host, EditNestForm Editor)
 {
     public PlateView View => Editor.PlateView;
