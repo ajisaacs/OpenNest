@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenNest.CNC;
 using OpenNest.Collections;
 using OpenNest.CutOffs;
 using OpenNest.Geometry;
@@ -199,6 +200,22 @@ namespace OpenNest
             }
             foreach (var part in separating)
                 Parts.Add(part);
+        }
+
+        /// <summary>
+        /// Drops the safety raises an applied cutting plan left on the cut-offs
+        /// (<see cref="CutOff.SafetyRaises"/>), from the definitions and the placed segments. Nothing
+        /// is regenerated or moved. For removing a plan's lead-ins: its raises go with them.
+        /// </summary>
+        public void ClearCutOffRaises()
+        {
+            foreach (var cutoff in CutOffs.Where(c => c.SafetyRaises.Count > 0))
+            {
+                cutoff.SafetyRaises = null;
+                cutoff.Drawing.Program = HeadRaise.Unmarked(cutoff.Drawing.Program);
+                foreach (var part in Parts.Where(p => ReferenceEquals(p.BaseDrawing, cutoff.Drawing)))
+                    part.ReplaceCutOffProgram(HeadRaise.Unmarked(part.Program));
+            }
         }
 
         /// <summary>

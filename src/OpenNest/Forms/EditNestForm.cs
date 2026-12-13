@@ -1458,7 +1458,7 @@ namespace OpenNest.Forms
                 return;
 
             var plate = PlateView.Plate;
-            if (!plate.Parts.Any(part => part.HasManualLeadIns))
+            if (!plate.Parts.Any(part => part.HasManualLeadIns) && plate.CutOffs.All(c => c.SafetyRaises.Count == 0))
                 return;
 
             using (var change = BeginChange("Remove Lead-Ins"))
@@ -1470,6 +1470,7 @@ namespace OpenNest.Forms
                         part.RemoveLeadIns();
                 }
 
+                plate.ClearCutOffRaises();
                 plate.CuttingParameters = null;
                 // Lead-ins placed again by hand are no plan, even at the planned poses.
                 plate.CuttingPlan = null;
@@ -1494,7 +1495,8 @@ namespace OpenNest.Forms
             using (var change = BeginChange("Remove Lead-Ins"))
             {
                 if (Nest.Plates.Any(plate => plate.CuttingParameters != null || plate.CuttingPlan != null
-                    || plate.Parts.Any(part => part.HasManualLeadIns)))
+                    || plate.Parts.Any(part => part.HasManualLeadIns)
+                    || plate.CutOffs.Any(c => c.SafetyRaises.Count > 0)))
                     change.MarkChanged();
                 foreach (var plate in Nest.Plates)
                 {
@@ -1504,6 +1506,7 @@ namespace OpenNest.Forms
                             part.RemoveLeadIns();
                     }
 
+                    plate.ClearCutOffRaises();
                     plate.CuttingParameters = null;
                     plate.CuttingPlan = null;
                 }

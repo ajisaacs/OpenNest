@@ -113,7 +113,8 @@ settings you used last on this PC are used instead. The leads are on the left; *
    [heat map](sequencing.md#simulate-heat) shows, in °F when **Tools > Options** is set
    to °F.
 9. **Head raise.** **Safety raise rapids over** raises the head higher for every
-   rapid longer than this, so it clears plate that has warped. The plan marks those
+   rapid longer than this, including the ones to scrap cut-offs, so it clears plate that
+   has warped. The plan marks those
    rapids and the post writes the machine's safety head raise before each one. 12 in is
    the default; 0 turns it off.
 10. Click **OK**. The plan starts again with the new settings.

@@ -64,7 +64,7 @@ public class HeadLockedCutOffPlanningTests
         Assert.True(result.Status == CuttingPlanStatus.Ready, Describe(result));
         var proposal = Assert.Single(result.ProposedOrder);
         Assert.False(proposal.ReversesCutOff);
-        Assert.Equal(new Vector(40, 0), ((RapidMove)proposal.CopyProgram().Codes[0]).EndPoint);
+        Assert.Equal(new Vector(40, 0), proposal.CopyProgram().Codes.OfType<RapidMove>().First().EndPoint);
     }
 
     // A line through a part is cut in segments placed before the part; only the segment reaching

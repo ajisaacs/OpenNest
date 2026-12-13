@@ -192,7 +192,7 @@ namespace OpenNest
             BoundingBox = bounds;
         }
 
-        /// <summary>Installs an owned program for a cut-off segment, cut the other way; nothing else changes.</summary>
+        /// <summary>Installs an owned program for a cut-off segment, the same cut raised or reversed; nothing else changes.</summary>
         internal void ReplaceCutOffProgram(Program program)
         {
             var bounds = program.BoundingBox();

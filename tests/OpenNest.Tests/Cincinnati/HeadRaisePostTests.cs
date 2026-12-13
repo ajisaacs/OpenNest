@@ -1,5 +1,6 @@
 using System.Text;
 using OpenNest.CNC;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Posts.Cincinnati;
 using OpenNest.Posts.CincinnatiCIFiber;
@@ -84,6 +85,30 @@ public class HeadRaisePostTests
 
         var raise = Assert.Single(lines, l => l == RaiseCode);
         Assert.Equal("G0X12Y1", lines[lines.IndexOf(raise) + 1]);
+    }
+
+    [Fact]
+    public void BothPosts_RaiseBeforeAMarkedCutOffSegment()
+    {
+        // The second line's arrival rapid is marked, as its definition records it.
+        var nest = new Nest("RAISE");
+        var plate = new Plate(60, 120);
+        nest.Plates.Add(plate);
+        plate.CutOffs.Add(new CutOff(new Vector(40, 0), CutOffAxis.Vertical));
+        plate.CutOffs.Add(new CutOff(new Vector(80, 0), CutOffAxis.Vertical) { SafetyRaises = [true] });
+        plate.RegenerateCutOffs(new CutOffSettings());
+
+        var cl = ClLines(nest, M47Mode.None);
+        var second = cl.FindIndex(l => l.Contains("G0 X80 Y0"));
+        Assert.True(second > 0, string.Join("\n", cl));
+        Assert.StartsWith("M47", cl[second - 1]);
+
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig { HeadRaiseCode = RaiseCode });
+        using var stream = new MemoryStream();
+        post.Post(nest, stream);
+        var lines = Lines(stream);
+        var raise = Assert.Single(lines, l => l == RaiseCode);
+        Assert.Equal("G0X80Y0", lines[lines.IndexOf(raise) + 1]);
     }
 
     // Two squares side by side, each with a line lead-in on its left; the second one's rapid

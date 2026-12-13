@@ -415,7 +415,12 @@ public sealed class FixedProgramPlacement
         }
         return new(SourcePart, SourceOrdinal, Location, Rotation, LeadInsLocked, execution,
             OwnedProgramCopy.Copy(proposed, token), Prepared, Material, choices)
-        { SelectedProgram = selected, IsCutOff = IsCutOff, SeparatesSheet = SeparatesSheet };
+        {
+            SelectedProgram = selected,
+            IsCutOff = IsCutOff,
+            SeparatesSheet = SeparatesSheet,
+            ReversesCutOff = ReversesCutOff
+        };
     }
 
     /// <summary>A cutoff: always a fixed open-cut program, never material or regenerated.</summary>

@@ -114,6 +114,15 @@ namespace OpenNest.CNC
             return copy;
         }
 
+        /// <summary>A copy of <paramref name="program"/> without the markers among its own codes.</summary>
+        public static Program Unmarked(Program program)
+        {
+            ArgumentNullException.ThrowIfNull(program);
+            var copy = (Program)program.Clone();
+            copy.Codes.RemoveAll(IsMarker);
+            return copy;
+        }
+
         /// <summary>
         /// Refuses a nest a post cannot write, before any output is created: a marked rapid needs
         /// the post's head-raise code, and its markers must be well formed.

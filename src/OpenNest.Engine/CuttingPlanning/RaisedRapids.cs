@@ -94,7 +94,8 @@ internal static class RaisedRapids
     /// (<see cref="HeadRaise.SafetyMarker"/>), walked as replay walks it; a rapid already raised
     /// over cut parts keeps its raise as the safety raise. Like the other raises, rapids into or
     /// inside a fixed emission and inside sub-programs are never marked: the rapid arriving at a hole
-    /// sub-program is marked by marking its call. Off (the order as given) when the distance is zero.
+    /// sub-program is marked by marking its call. Unlike them, the rapid to a cutoff segment is
+    /// marked too; the cutoff's definition keeps it (<see cref="CutOffs.CutOff.SafetyRaises"/>). Off (the order as given) when the distance is zero.
     /// </summary>
     internal static IReadOnlyList<FixedProgramPlacement> MarkLongRapids(CuttingPlanSnapshot snapshot,
         IReadOnlyList<FixedProgramPlacement> order, CancellationToken token)
@@ -110,7 +111,7 @@ internal static class RaisedRapids
             var program = proposal.CopyProgram();
             var execution = ExecutionMotionReader.Read(program, proposal.Location, position, token);
             var placement = proposal;
-            if (proposal.Prepared != null && !proposal.IsCutOff
+            if ((proposal.Prepared != null || proposal.IsCutOff)
                 && LongRapids(proposal, execution, position, limit) is { Count: > 0 } rapids)
             {
                 var raised = HeadRaise.MarkSafety(program, rapids);
@@ -124,21 +125,23 @@ internal static class RaisedRapids
     }
 
     /// <summary>
-    /// The rapids in <paramref name="order"/>'s regenerated programs marked for the safety raise;
-    /// marks a kept or locked program carries from an earlier plan are not this plan's.
+    /// The rapids in <paramref name="order"/>'s regenerated programs and to its cutoffs marked for
+    /// the safety raise; marks a kept or locked program carries from an earlier plan are not this plan's.
     /// </summary>
     internal static int CountLongRapids(IEnumerable<FixedProgramPlacement> order) =>
-        order.Where(p => p.Prepared != null && !p.IsCutOff)
+        order.Where(p => p.Prepared != null || p.IsCutOff)
             .Sum(p => p.CopyProgram().Codes.Count(HeadRaise.IsSafetyMarker));
 
     // The own-code indices of the planner's rapids longer than the limit: the rapid itself, or the
-    // call of the sub-program the rapid arrives at.
+    // call of the sub-program the rapid arrives at. A cutoff segment's only other rapid returns along
+    // its overcut with the head height locked, which is never a raise.
     private static HashSet<int> LongRapids(FixedProgramPlacement proposal, OwnedExecution execution,
         Vector arrival, double limit)
     {
         var isFixed = proposal.FixedMotions(execution);
         var codes = new HashSet<int>();
-        for (var index = 0; index < execution.Motions.Count; index++)
+        var count = proposal.IsCutOff ? System.Math.Min(1, execution.Motions.Count) : execution.Motions.Count;
+        for (var index = 0; index < count; index++)
         {
             var motion = execution.Motions[index];
             if (!motion.Rapid || isFixed?.Invoke(index) == true

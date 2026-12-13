@@ -280,6 +280,9 @@ namespace OpenNest
                 (cutoff.StartLimit, cutoff.EndLimit) = reversed ? (end, start) : (start, end);
                 if (cutoff.Gaps.Count > 0)
                     cutoff.Gaps = gaps;
+                // The raised segments are listed in ascending order along the line.
+                if (reversed)
+                    cutoff.SafetyRaises = cutoff.SafetyRaises.Reverse().ToArray();
                 // Plan Cutting chose which end to start from for the old far edge; a turn moves it.
                 if (reversed || nowVertical != vertical)
                     cutoff.FarEdgeFirst = false;

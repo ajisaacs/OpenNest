@@ -107,12 +107,16 @@ public static class CuttingPlanService
                 OwnedProgramCopy.Validate(source.Program, token);
                 if (source.BaseDrawing.IsCutOff)
                 {
-                    // A cutoff is a fixed open cut: never material, never regenerated.
+                    // A cutoff is a fixed open cut: never material, never regenerated. Only the raise
+                    // of the rapid to it is planned, so a raise from an earlier plan is dropped.
                     if (request.Plate == null)
                         throw new NotSupportedException("Cutoff dependencies require a plate-scoped request.");
                     if (eligible.Contains(source))
                         throw new ArgumentException("A cutoff cannot be eligible for regeneration.");
-                    var cut = ExecutionMotionReader.ReadSupported(source.Program, source.Location, request.StartPoint, token);
+                    var placed = OwnedProgramCopy.Copy(source.Program, token);
+                    if (request.ConfirmedParameters != null)
+                        placed = HeadRaise.Unmarked(placed);
+                    var cut = ExecutionMotionReader.ReadSupported(placed, source.Location, request.StartPoint, token);
                     if (!cut.HasCuttingContour)
                         throw new ArgumentException("Placed cutoff program has no nonzero cutting motions.");
                     var defined = definitions.TryGetValue(source.BaseDrawing, out var definition);
@@ -142,7 +146,7 @@ public static class CuttingPlanService
                             ExecutionMotionReader.ReadSupported(flipped, source.Location, request.StartPoint, token), flipped)
                         { IsCutOff = true, SeparatesSheet = separates, ReversesCutOff = true };
                     placements.Add(new(source, index, source.Location, source.Rotation, source.LeadInsLocked,
-                        cut, OwnedProgramCopy.Copy(source.Program, token))
+                        cut, placed)
                     { IsCutOff = true, SeparatesSheet = separates, Reversed = reversed });
                     continue;
                 }
@@ -472,7 +476,9 @@ public static class CuttingPlanService
             var cutOffs = new List<PlannedCutOffProgram>();
             foreach (var proposal in result.ProposedOrder)
             {
-                if (proposal.ReversesCutOff)
+                // A cutoff changes when it is cut the other way or the raise of the rapid to it does.
+                if (proposal.ReversesCutOff || proposal.IsCutOff && snapshot.Regeneration
+                    && !ProgramContent.Equal(proposal.SourcePart.Program, proposal.CopyProgram(), token))
                     cutOffs.Add(new(proposal.SourcePart, proposal.CopyProgram()));
                 if (!proposal.IsRegenerated)
                     continue;
@@ -688,7 +694,8 @@ public static class CuttingPlanService
                 return new(CuttingPlanStatus.InvalidInput, expansions: expansions);
             if (source.Prepared == null)
             {
-                if (!ReferenceEquals(source, proposal) && !ReferenceEquals(source.Reversed, proposal))
+                if (!ReferenceEquals(source, proposal) && !ReferenceEquals(source.Reversed, proposal)
+                    && !IsRaisedCutOff(source, proposal))
                     return new(CuttingPlanStatus.InvalidInput, expansions: expansions);
             }
             else if (proposal.SelectedProgram == null
@@ -699,7 +706,7 @@ public static class CuttingPlanService
             try
             {
                 execution = ExecutionMotionReader.Read(proposal.CopyProgram(), proposal.Location, position, token);
-                // A cutoff is an open cut with no material; it is retained exactly (checked above).
+                // A cutoff is an open cut with no material; its cut is retained exactly (checked above).
                 complete = source.IsCutOff
                     || ContourProgramVerifier.Verify(execution, source.Material, proposal.SelectedProgram, token);
             }
@@ -778,6 +785,11 @@ public static class CuttingPlanService
             rapidDistance: distance, independentlyReplayed: true)
         { HeadRaises = raisedRapids, HeatRaises = heatRaises, LongRapidRaises = RaisedRapids.CountLongRapids(order) };
     }
+
+    // Whether proposal is the captured cutoff segment, cut either way, with only raises marked.
+    private static bool IsRaisedCutOff(FixedProgramPlacement source, FixedProgramPlacement proposal) =>
+        source.IsCutOff && (proposal.ReversesCutOff ? source.Reversed : source) is { } cut
+        && ProgramContent.Equal(cut.CopyProgram(), HeadRaise.Unmarked(proposal.CopyProgram()));
 
     private static CuttingPlanFinding DependencyFinding(CuttingPlanSnapshot snapshot,
         (int Part, int Prerequisite) violation, string subject)

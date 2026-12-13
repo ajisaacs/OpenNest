@@ -1024,9 +1024,12 @@ other raise are settled, each planner-chosen rapid longer than
 comment (`HeadRaise.SafetyMarker`, `RaisedRapids.MarkLongRapids`). The length is the straight
 rapid from where the tool is to where it goes, the arrival into a part included. A rapid already
 raised over cut parts (a slug exit, a heat jump or the fallback below) keeps its raise, now marked
-as the safety one. Like those raises, only rapids in regenerated programs are marked: a rapid into
-or inside a locked program or a cut-off, or inside a hole sub-program, is not, and the rapid
-arriving at a hole sub-program is marked on its call.
+as the safety one. Like those raises, a rapid into or inside a locked program, or inside a hole
+sub-program, is never marked, and the rapid arriving at a hole sub-program is marked on its call.
+Unlike those raises, the rapid to each scrap cut-off segment is marked too. Cut-off programs are
+regenerated from their definitions, so Apply records the marks on the definition
+(`CutOff.SafetyRaises`, one per segment), which regeneration, plate copies and the `.nest` file
+keep; **Remove Lead-Ins** drops them with the plan. Each plan starts from unmarked cut-offs, so planning again drops raises it no longer wants.
 
 The default is 12, read as 12 in: machine defaults give 12 in converted to the nest's units when
 the thickness sets none, and parameters saved before the setting existed load with 12. 0 turns it
@@ -1085,7 +1088,9 @@ along itself as an overcut, leaves from the cut and keeps the head down. A cutou
 part with no cut perimeter leaves into the next part's arrival rapid, which emission cannot mark,
 so that rapid is still checked strictly. Only rapids the planner chose in a
 regenerated program are marked; a rapid into or inside a locked program or a cut-off, and a
-rapid inside a hole sub-program after its arrival, keeps its crossing as a finding. The checker sets a raised rapid's crossings apart
+rapid inside a hole sub-program after its arrival, keeps its crossing as a finding. The exception
+is a rapid to a cut-off long enough for the [safety raise](#long-rapid-safety-raise): it is made
+head-up, so its crossings are noted like any raised rapid's. The checker sets a raised rapid's crossings apart
 instead of reporting them, in replay and in pre-post verification alike.
 
 The walk never goes back to a part it has cut, so a free-order route then tries local changes to

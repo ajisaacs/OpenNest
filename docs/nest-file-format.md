@@ -108,6 +108,11 @@ loads a sheet-separating cut-off last. `headLockOvercut`
 edge and whether its segment starts at that edge (see
 [automatic cutoffs](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge));
 both are omitted when zero or false, and older files load without them.
+`safetyRaises`, an array of booleans with one entry per segment in ascending order along the
+line, records which segments Plan Cutting reaches with the
+[safety head raise](cutting-planner.md#long-rapid-safety-raise) (`CutOff.SafetyRaises`). It is
+omitted when none is. If loading regenerates a different number of segments, the rapid to
+every one of them is raised.
 
 `gaps`, an array of `{ "start", "end" }` objects in model units along the cut-off's
 axis, lists the stretches between the limits left uncut (`CutOff.Gaps`, made by trimming

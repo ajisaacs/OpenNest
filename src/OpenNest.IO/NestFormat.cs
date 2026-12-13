@@ -1091,6 +1091,14 @@ namespace OpenNest.IO
             public bool FarEdgeFirst { get; init; }
 
             /// <summary>
+            /// Which of the cut-off's segments, in ascending order along its axis, a rapid with the
+            /// safety head raise reaches (<c>CutOff.SafetyRaises</c>). Omitted when none is, as in
+            /// older files; older readers ignore it.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public bool[] SafetyRaises { get; init; }
+
+            /// <summary>
             /// Stretches of the line between its limits left uncut (<c>CutOff.Gaps</c>), in
             /// ascending order along its axis. Omitted when there are none; older readers ignore
             /// it and cut through the gaps.

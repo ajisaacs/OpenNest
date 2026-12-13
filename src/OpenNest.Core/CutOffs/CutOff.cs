@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingPlanning;
 using OpenNest.Geometry;
 
 namespace OpenNest.CutOffs
@@ -102,6 +103,21 @@ namespace OpenNest.CutOffs
         /// </summary>
         public bool FarEdgeFirst { get; set; }
 
+        /// <summary>
+        /// Which of the line's trimmed segments, in ascending order along its axis, are reached by a
+        /// rapid Plan Cutting marked for the safety raise (<see cref="HeadRaise.SafetyMarker"/>);
+        /// empty for none. Regeneration marks them again. When it trims a different number of
+        /// segments than the plan had, it marks every one: an extra raise is safe, a lost one is not.
+        /// With the same number the marks go by position, so a layout changed since needs a new plan.
+        /// </summary>
+        public IReadOnlyList<bool> SafetyRaises
+        {
+            get => safetyRaises;
+            set => safetyRaises = value?.Contains(true) == true ? value.ToArray() : [];
+        }
+
+        private IReadOnlyList<bool> safetyRaises = [];
+
         public CutOff(Vector position, CutOffAxis axis)
         {
             Position = position;
@@ -123,7 +139,8 @@ namespace OpenNest.CutOffs
         /// <summary>
         /// The regenerated program split into its cutting segments, one rapid-and-cut program
         /// each in program order, so the plate can sequence every segment on its own. A rapid with
-        /// the head height locked returns along the overcut and stays in its segment.
+        /// the head height locked returns along the overcut and stays in its segment. A head-raise
+        /// marker opens the segment its rapid starts.
         /// </summary>
         public IReadOnlyList<Program> SegmentPrograms()
         {
@@ -135,7 +152,9 @@ namespace OpenNest.CutOffs
             var locked = false;
             foreach (var code in program.Codes)
             {
-                if (code is RapidMove && !locked || current == null)
+                var opens = HeadRaise.IsMarker(code)
+                    || code is RapidMove && !(current?.Codes is [var only] && HeadRaise.IsMarker(only));
+                if (opens && !locked || current == null)
                 {
                     current = new Program(program.Mode);
                     result.Add(current);
@@ -198,12 +217,13 @@ namespace OpenNest.CutOffs
         /// The same segment cut the other way at the far edge: a head-locked segment cut toward the
         /// far edge becomes one started there, and back; null when <paramref name="segment"/> is not
         /// one of the two forms <see cref="Regenerate"/> builds for the segment reaching that edge.
+        /// A head-raise mark belongs to the rapid to the old start, so the result carries none.
         /// </summary>
         public static Program ReverseAtFarEdge(Program segment)
         {
             if (segment?.Codes == null || segment.Mode != Mode.Absolute)
                 return null;
-            var codes = segment.Codes;
+            var codes = HeadRaise.Unmarked(segment).Codes;
             var result = new Program(segment.Mode);
             // Toward the far edge: rapid near, cut to the edge, lock, overcut, unlock.
             if (codes.Count == 5 && codes[0] is RapidMove { Suppressed: false } near
@@ -239,26 +259,35 @@ namespace OpenNest.CutOffs
         }
 
         /// <summary>
-        /// Installs Plan Cutting's choice for the far-edge segment: <paramref name="segment"/> (one
-        /// of this cut-off's placed parts) takes <paramref name="program"/>, the same segment cut the
-        /// other way, and <see cref="FarEdgeFirst"/> and the whole-line program follow it, so
-        /// regeneration keeps the direction. The caller has checked that the program is that flip.
+        /// Installs Plan Cutting's choice for one segment: <paramref name="segment"/> (one of this
+        /// cut-off's placed parts) takes <paramref name="program"/>, the same segment with its arrival
+        /// rapid marked for the safety raise or not, and at the far edge perhaps cut the other way.
+        /// <see cref="FarEdgeFirst"/>, <see cref="SafetyRaises"/> and the whole-line program follow it,
+        /// so regeneration keeps the choice. The caller has checked that the program is only that.
         /// </summary>
-        internal void InstallFarEdgeSegment(Part segment, Program program)
+        internal void InstallPlannedSegment(Part segment, Program program)
         {
-            var codes = new List<ICode>();
-            foreach (var part in SegmentPrograms())
-                codes.AddRange((ReverseAtFarEdge(part) != null ? program : part).Codes);
+            var programs = SegmentPrograms()
+                .Select(placed => ProgramContent.Equal(placed, segment.Program) ? program : placed).ToList();
             var whole = new Program(Drawing.Program?.Mode ?? Mode.Absolute);
-            whole.Codes.AddRange(codes);
+            foreach (var placed in programs)
+                whole.Codes.AddRange(placed.Codes);
             segment.ReplaceCutOffProgram(program);
-            FarEdgeFirst = StartsAtFarEdge(program);
+            if (ReverseAtFarEdge(program) != null)
+                FarEdgeFirst = StartsAtFarEdge(program);
+            SafetyRaises = programs.OrderBy(Low).Select(HeadRaise.IsMarked).ToArray();
             Drawing.Program = whole;
+
+            double Low(Program placed) => CutStrokes(placed)
+                .SelectMany(line => new[] { line.StartPoint, line.EndPoint })
+                .Select(point => Axis == CutOffAxis.Vertical ? point.Y : point.X)
+                .DefaultIfEmpty(double.MaxValue).Min();
         }
 
         /// <summary>Whether <paramref name="segment"/> is the far-edge segment cut from the far edge.</summary>
         public static bool StartsAtFarEdge(Program segment) =>
-            segment?.Codes is { Count: 6 } codes && codes[0] is RapidMove && HeadHeightLock.IsLock(codes[1]);
+            segment?.Codes != null && HeadRaise.Unmarked(segment).Codes is { Count: 6 } codes
+                && codes[0] is RapidMove && HeadHeightLock.IsLock(codes[1]);
 
         /// <summary>Measures the same trimmed, filtered segments as regeneration without building a program.</summary>
         internal (double Length, int SegmentCount) MeasureSegments(
@@ -828,8 +857,12 @@ namespace OpenNest.CutOffs
 
             var cutPos = Axis == CutOffAxis.Vertical ? Position.X : Position.Y;
 
-            foreach (var seg in segments)
+            for (var k = 0; k < segments.Count; k++)
             {
+                var seg = segments[k];
+                if (SafetyRaises.Count == segments.Count ? SafetyRaises[toward ? segments.Count - 1 - k : k]
+                    : SafetyRaises.Count > 0)
+                    program.Codes.Add(new Comment(HeadRaise.SafetyMarker));
                 if (farEdge is var (edge, high) && (high ? seg.End : seg.Start) == edge)
                 {
                     // The segment reaching the far edge overcuts it with the head height locked,

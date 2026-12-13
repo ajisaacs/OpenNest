@@ -289,6 +289,7 @@ namespace OpenNest
                     EndLimit = cutoff.EndLimit,
                     HeadLockOvercut = cutoff.HeadLockOvercut,
                     FarEdgeFirst = cutoff.FarEdgeFirst,
+                    SafetyRaises = cutoff.SafetyRaises,
                     Gaps = cutoff.Gaps,
                 };
                 copy.CutOffs.Add(duplicate);

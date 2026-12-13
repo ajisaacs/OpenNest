@@ -101,7 +101,7 @@ public sealed class PlateCuttingState
         var cutOffs = plate.CutOffs.Select(c => c == null
             ? throw new ArgumentException("Plate contains a missing cutoff definition.")
             : new CutOffRecord(c, c.Drawing, c.Axis, c.Position, c.StartLimit, c.EndLimit, c.Gaps,
-                c.HeadLockOvercut, c.FarEdgeFirst)).ToArray();
+                c.HeadLockOvercut, c.FarEdgeFirst, c.SafetyRaises)).ToArray();
         return new(plate, records.ToArray(), cutOffs, drawings, settings, labels);
 
         void Fingerprint(CuttingParameters parameters)
@@ -182,7 +182,8 @@ public sealed class PlateCuttingState
                 || !Bits(cutOff.StartLimit, record.StartLimit) || !Bits(cutOff.EndLimit, record.EndLimit)
                 // Gaps are replaced, never edited in place, so the reference decides.
                 || !ReferenceEquals(cutOff.Gaps, record.Gaps)
-                || !Bits(cutOff.HeadLockOvercut, record.HeadLockOvercut) || cutOff.FarEdgeFirst != record.FarEdgeFirst)
+                || !Bits(cutOff.HeadLockOvercut, record.HeadLockOvercut) || cutOff.FarEdgeFirst != record.FarEdgeFirst
+                || !cutOff.SafetyRaises.SequenceEqual(record.SafetyRaises))
                 return $"Cutoff {i + 1} definition changed.";
         }
         // Common lines decide which edges each member cuts, and whether they are cut once.
@@ -281,5 +282,5 @@ public sealed class PlateCuttingState
 
     private sealed record CutOffRecord(CutOff CutOff, Drawing Drawing, CutOffAxis Axis, Vector Position,
         double? StartLimit, double? EndLimit, IReadOnlyList<CutOffGap> Gaps, double HeadLockOvercut,
-        bool FarEdgeFirst);
+        bool FarEdgeFirst, IReadOnlyList<bool> SafetyRaises);
 }
