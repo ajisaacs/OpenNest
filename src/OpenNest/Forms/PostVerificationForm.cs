@@ -23,6 +23,7 @@ public partial class PostVerificationForm : Form
         (PostVerificationKind.Overlap, "Overlaps"),
         (PostVerificationKind.OffPlate, "Off the plate"),
         (PostVerificationKind.RapidCrossing, "Rapid crossings"),
+        (PostVerificationKind.LongRapid, "Long rapids"),
         (PostVerificationKind.MissingLeadIn, "Missing lead-ins"),
         (PostVerificationKind.NestedCutOrder, "Nested part order"),
         (PostVerificationKind.NestedLead, "Nested part leads"),

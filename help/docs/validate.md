@@ -124,6 +124,10 @@ The extra checks, listed only when they find something:
 - **Common lines:** [joined parts](edit-plates.md#common-lines) that no longer share
   their edge one kerf apart, a group joined at a different kerf from the plate's, a lead
   that runs into the partner, or a shared edge that isn't cut exactly once.
+- **Long rapids:** the Cincinnati CI Fiber post leaves etch marks out unless you turn them
+  on, so the head goes straight past them. This is a move that gets longer than the
+  plate's safety raise distance that way, with the head down. A move past skipped marks
+  that passes over a cut part is listed under **Rapid crossings**.
 
 Some posts reorder the cutting when they write the program. For those, the review adds
 a warning that the final rapid sequence can't be fully checked, even when the nest has

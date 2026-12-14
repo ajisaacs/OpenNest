@@ -150,6 +150,9 @@ A mark never runs through the cut macros. A path that mixes etch and cut moves i
 or not marks are left out. Plan Cutting already puts a part's marks first. For a nest where it did
 not, pre-post verification says that the order changes. When marks are left out, a head raise marked
 for a mark's rapid is written for the next contour instead, since the head travels straight there.
+Pre-post verification checks that straight rapid: it warns when one with no raise crosses a part
+already cut, or is longer than the plan's safety raise distance (see
+[skipped etch marks](post-verification.md#skipped-etch-marks)).
 
 ## Several sheets
 
@@ -316,7 +319,8 @@ one program per sheet.
 [Condition tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberConditionTests.cs) cover the size
 limits, the size measure and settings saved by older versions;
 [etch tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberEtchTests.cs) the mark blocks and their
-order; [multi-sheet tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMultiSheetTests.cs) plate
+order; [skipped-mark tests](../tests/OpenNest.Tests/Diagnostics/SkippedMarkRapidTests.cs) the check of
+the rapids that replace marks left out; [multi-sheet tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMultiSheetTests.cs) plate
 quantity, the lines between sheets, restart labels and the 9999 limit.
 [Replay tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberReplayTests.cs) read the posted
 program back as the machine would (absolute moves, arc `I`/`J` from the arc start, `G41`/`G42`)

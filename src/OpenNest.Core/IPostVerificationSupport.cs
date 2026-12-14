@@ -16,10 +16,18 @@ public interface IPostVerificationSupport
     /// Why posting <paramref name="nest"/> with the current settings would not move in the
     /// placed order, or null when it would. A post whose order depends on the nest or its
     /// settings overrides this; it must return null only when the posted motion sequence
-    /// provably equals the placed one.
+    /// provably equals the placed one, less the etch marks when <see cref="LeavesOutMarks"/>.
     /// </summary>
     string PlacedProgramOrderChange(Nest nest) =>
         PreservesPlacedProgramOrder ? null : "does not declare that it preserves placed part/contour order and pierce positions";
+
+    /// <summary>
+    /// True when the post, as set, writes no etch marks, so the head travels straight from the contour
+    /// before one to the contour after it. Pre-post verification then checks those joined rapids. The
+    /// post must raise the head for one when any rapid it replaces is marked for it
+    /// (<see cref="CNC.HeadRaise"/>).
+    /// </summary>
+    bool LeavesOutMarks => false;
 
     /// <summary>
     /// False when the post has no head-height lock and unlock codes, so it leaves a cut-off's locked

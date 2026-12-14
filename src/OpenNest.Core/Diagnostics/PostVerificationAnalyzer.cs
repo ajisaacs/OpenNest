@@ -19,7 +19,8 @@ public static class PostVerificationAnalyzer
     public static PostVerificationReport AnalyzeForPost(Nest nest, IPostProcessor postProcessor,
         CancellationToken cancellationToken = default)
     {
-        var report = Analyze(nest, cancellationToken);
+        var leavesOutMarks = postProcessor is IPostVerificationSupport { LeavesOutMarks: true };
+        var report = Analyze(nest, Vector.Zero, leavesOutMarks, cancellationToken);
         var change = postProcessor is IPostVerificationSupport support
             ? support.PlacedProgramOrderChange(nest)
             : "does not declare that it preserves placed part/contour order and pierce positions";
@@ -73,7 +74,11 @@ public static class PostVerificationAnalyzer
         Analyze(nest, Vector.Zero, cancellationToken);
 
     public static PostVerificationReport Analyze(Nest nest, Vector startPoint,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => Analyze(nest, startPoint, false, cancellationToken);
+
+    // With leavesOutMarks, rapids are checked as a post that skips etch marks makes them.
+    private static PostVerificationReport Analyze(Nest nest, Vector startPoint, bool leavesOutMarks,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nest);
         PostVerificationGeometry.Validate(startPoint);
@@ -150,6 +155,7 @@ public static class PostVerificationAnalyzer
                 .ToHashSet();
             var obstacles = new ReleasedContourState(true, null, members.Count == 0 ? null : members.Contains);
             Vector? position = startPoint;
+            var route = leavesOutMarks ? new MarksLeftOutRoute(startPoint, LongRapidRaiseDistance(plate)) : null;
             for (var index = 0; index < plate.Parts.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -182,6 +188,7 @@ public static class PostVerificationAnalyzer
                     if (part == null || !double.IsFinite(part.Rotation))
                         throw new ArgumentException("Missing part or invalid rotation.");
                     var moves = ExecutionMotionReader.Read(part.Program, part.Location, position, cancellationToken).Motions;
+                    position = moves[^1].End;
                     // Executed reads stop at an applied program's display tail, so any display
                     // perimeter left is an unplanned blank whose outline a post would refuse.
                     if (moves.Any(move => move.Layer == LayerType.DisplayPerimeter))
@@ -191,6 +198,10 @@ public static class PostVerificationAnalyzer
                         && move.Layer is LayerType.Cut or LayerType.Display
                         && move.Curve.Length > PostVerificationGeometry.Epsilon))
                         Incomplete("Placed program has no cutting contour motions for this drawing.");
+                    var joined = new List<JoinedRapid>();
+                    if (route != null)
+                        (moves, joined) = route.Next(moves);
+                    var checkedBefore = findings.Count;
                     obstacles.AnalyzeMoves(moves, cutoff, new(findings), plateNumber, partNumber, cancellationToken);
                     if (clamps is { Count: > 0 })
                         foreach (var move in moves)
@@ -232,7 +243,7 @@ public static class PostVerificationAnalyzer
                                     { Location = contact, ClampId = zone.Id });
                                 }
                         }
-                    position = moves[^1].End;
+                    ReportJoinedRapids(joined, findings, checkedBefore, plateNumber, partNumber);
                 }
                 catch (Exception exception) when (IsInvalid(exception))
                 {
@@ -240,6 +251,7 @@ public static class PostVerificationAnalyzer
                     // Subsequent internal moves can still be checked, but the incoming segment
                     // cannot be reconstructed after an invalid program.
                     position = null;
+                    route?.Lose();
                 }
 
                 void Incomplete(string message) => findings.Add(new(PostVerificationKind.Incomplete,
@@ -279,6 +291,41 @@ public static class PostVerificationAnalyzer
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);
+    }
+
+    // The length over which the plate's applied plan raises its rapids. Without a plan none is raised
+    // for its length, so a joined one is no worse than the rest.
+    private static double LongRapidRaiseDistance(Plate plate) =>
+        plate.CuttingPlan == null ? 0 : plate.CuttingParameters?.LongRapidRaiseDistance ?? 0;
+
+    /// <summary>
+    /// Says of each crossing found from <paramref name="first"/> on that its rapid replaces skipped etch
+    /// marks, since the nest shows no such rapid, and reports the joined rapids that got too long.
+    /// </summary>
+    private static void ReportJoinedRapids(List<JoinedRapid> joined, List<PostVerificationFinding> findings,
+        int first, int plateNumber, int partNumber)
+    {
+        foreach (var (rapid, tooLong) in joined)
+        {
+            for (var i = first; i < findings.Count; i++)
+                if (findings[i].Kind == PostVerificationKind.RapidCrossing && findings[i].RapidStart == rapid.Start
+                    && findings[i].RapidEnd == rapid.End)
+                    findings[i] = findings[i] with
+                    {
+                        Message = findings[i].Message + " The post leaves etch marks out, so the head travels "
+                            + "straight here instead of by way of the marks."
+                    };
+            if (tooLong && rapid.Start is { } start)
+                findings.Add(new(PostVerificationKind.LongRapid, plateNumber, partNumber, null,
+                    $"Direct XY rapid is {start.DistanceTo(rapid.End):0.###} long, over the plate's safety raise "
+                    + "distance, with the head down. The post leaves etch marks out, so the head travels straight "
+                    + "here; the plan's shorter rapids by way of the marks needed no raise.")
+                {
+                    Location = (start + rapid.End) * 0.5,
+                    RapidStart = start,
+                    RapidEnd = rapid.End
+                });
+        }
     }
 
     // Lines are tested exactly; an arc conservatively by its whole supporting extent.

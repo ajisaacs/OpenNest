@@ -35,6 +35,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         public string PlacedProgramOrderChange(Nest nest) => new CIFiberProgramWriter(Config).EtchOrderChange(nest);
 
+        public bool LeavesOutMarks => Config.SkipScribe;
+
         public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
         public string Author => "OpenNest";
         public string Description =>
