@@ -20,7 +20,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     /// ( CONFIGURATION - CI FIBER 8K )
     /// ( &lt;month d, yyyy   hh:mm AM|PM&gt; )
     /// ( Material = Mild Steel .060 )
-    /// V.E.MATERIAL = "MSN" ... V.E.UNIT = 1
+    /// V.E.MATERIAL = "MSN" ... V.E.SHEET_WEIGHT = 275.66 (when known) V.E.UNIT = 1
     /// G90
     /// L PROGRAMSTART.NC
     /// P3=V.E.R3
@@ -70,9 +70,22 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         // The machine sample's header values (V.E.THICKNESS = 0.250, sheet size) have three decimals.
         private const int HeaderAccuracy = 3;
 
-        public CIFiberProgramWriter(CIFiberPostConfig config)
+        // Cincinnati's programs write the sheet weight with two decimals (275.66).
+        private const string SheetWeightFormat = "0.00";
+
+        private const double CubicMillimetersPerCubicInch = 16387.064;
+
+        private readonly PostMachineValues _machine;
+
+        /// <param name="config">The post settings.</param>
+        /// <param name="machine">
+        /// What the nest's machine holds for the nest's material and thickness (assist gas and
+        /// density), handed over by the front end; null when it supplied none.
+        /// </param>
+        public CIFiberProgramWriter(CIFiberPostConfig config, PostMachineValues machine = null)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
+            _machine = machine ?? PostMachineValues.None;
             _fmt = new CIFiberFormatter(config.PostedAccuracy);
             _header = new CIFiberFormatter(HeaderAccuracy);
         }
@@ -124,16 +137,54 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void EnsureMaterialMapped(Nest nest)
         {
             var materialName = nest.Material?.Name ?? "";
-            if (_config.ResolveMaterialCode(materialName) == null)
-                throw new InvalidOperationException(MissingMaterialMessage(materialName));
+            var gas = AssistGas(nest);
+            if (_config.ResolveMaterialCode(materialName, gas) == null)
+                throw new InvalidOperationException(MissingMaterialMessage(materialName, gas));
         }
 
-        private static string MissingMaterialMessage(string materialName) =>
-            string.IsNullOrWhiteSpace(materialName)
-                ? "The nest has no material and the Cincinnati CI Fiber post has no default material code. "
-                    + "Set the nest's material before posting."
-                : $"The Cincinnati CI Fiber post has no material code for \"{materialName.Trim()}\". "
-                    + "Add it to the post's material codes before posting.";
+        /// <summary>
+        /// The gas the nest is cut with: the nest's own, else the one its machine holds for the
+        /// material and thickness; blank when neither names one.
+        /// </summary>
+        private string AssistGas(Nest nest) =>
+            !string.IsNullOrWhiteSpace(nest.AssistGas) ? nest.AssistGas.Trim() : (_machine.AssistGas ?? "").Trim();
+
+        /// <summary>
+        /// The weight of one whole sheet, in pounds for an inch nest and kilograms for a millimeter
+        /// one, or null when the thickness or the material's density is not known. The nest
+        /// material's density wins, then the machine catalog's, as in the nest report.
+        /// </summary>
+        private double? SheetWeight(Nest nest, Plate sheet)
+        {
+            var density = nest.Material?.Density ?? 0;
+            if (!(density > 0) || !double.IsFinite(density))
+                density = _machine.MaterialDensity;
+            if (sheet == null || !(density > 0) || !double.IsFinite(density) || !(nest.Thickness > 0))
+                return null;
+
+            var volume = sheet.Volume(nest.Thickness);
+            if (!double.IsFinite(volume) || volume <= 0)
+                return null;
+
+            // Densities are pounds per cubic inch whatever the nest's units.
+            return nest.Units == Units.Millimeters
+                ? volume / CubicMillimetersPerCubicInch * density * WeightUnitHelper.KilogramsPerPound
+                : volume * density;
+        }
+
+        private static string MissingMaterialMessage(string materialName, string gas)
+        {
+            if (string.IsNullOrWhiteSpace(materialName))
+                return "The nest has no material and the Cincinnati CI Fiber post has no default material code. "
+                    + "Set the nest's material before posting.";
+
+            var name = materialName.Trim();
+            return string.IsNullOrWhiteSpace(gas)
+                ? $"The Cincinnati CI Fiber post has no material code for \"{name}\". "
+                    + "Add it to the post's material codes before posting."
+                : $"The Cincinnati CI Fiber post has no material code for \"{name}\" cut with {gas}. Add a row for "
+                    + $"\"{name}, {gas}\" (or \"{name}\", for every gas) to the post's material codes before posting.";
+        }
 
         /// <summary>
         /// Writes one sheet as a complete program. Contour labels restart at 1;
@@ -189,7 +240,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var firstLabels = NumberSheets(runs, cuts);
 
             WriteHeader(nest, runs.Count > 0 ? runs[0].Plate : nest.Plates.FirstOrDefault(), runs, w);
-            WriteRestartSheetSizes(runs, firstLabels, w);
+            WriteRestartSheetSizes(nest, runs, firstLabels, w);
             WriteProgramStart(w);
             CIFiberFormatter.Line(w, "P3=V.E.R3");
             CIFiberFormatter.Line(w, "$GOTO NP3:");
@@ -251,17 +302,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// A restart runs the start macro with the header's values and then jumps past every sheet
-        /// change. When sheets differ in size, this gives the start macro the size of the sheet that
-        /// holds the restart label instead of the first sheet's.
+        /// change. When sheets differ in size, this gives the start macro the size (and weight) of
+        /// the sheet that holds the restart label instead of the first sheet's.
         /// </summary>
-        private void WriteRestartSheetSizes(IReadOnlyList<SheetRun> runs, List<int> firstLabels, TextWriter w)
+        private void WriteRestartSheetSizes(Nest nest, IReadOnlyList<SheetRun> runs, List<int> firstLabels, TextWriter w)
         {
             for (var s = 1; s < runs.Count; s++)
             {
                 if (SameSize(runs[s].Plate.Size, runs[s - 1].Plate.Size))
                     continue;
                 CIFiberFormatter.Line(w, $"$IF V.E.R3 >= {firstLabels[s]}");
-                WriteSheetSize(runs[s].Plate, w);
+                WriteSheetSize(nest, runs[s].Plate, w);
                 CIFiberFormatter.Line(w, "$ENDIF");
             }
         }
@@ -339,15 +390,13 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteSheetValues(Nest nest, Plate sheet, TextWriter w)
         {
             var materialName = nest.Material?.Name ?? "";
-            var code = _config.ResolveMaterialCode(materialName)
-                ?? throw new InvalidOperationException(MissingMaterialMessage(materialName));
+            var gas = AssistGas(nest);
+            var code = _config.ResolveMaterialCode(materialName, gas)
+                ?? throw new InvalidOperationException(MissingMaterialMessage(materialName, gas));
             CIFiberFormatter.Line(w, $"V.E.MATERIAL = \"{code}\"");
             CIFiberFormatter.Line(w, $"V.E.THICKNESS = {_header.Fixed(nest.Thickness)}");
 
-            WriteSheetSize(sheet, w);
-
-            if (_config.EmitSheetWeight)
-                CIFiberFormatter.Line(w, "V.E.SHEET_WEIGHT = 0");
+            WriteSheetSize(nest, sheet, w);
 
             var unit = nest.Units == Units.Millimeters
                 ? _config.MetricUnitCode
@@ -355,10 +404,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, $"V.E.UNIT = {unit}");
         }
 
-        private void WriteSheetSize(Plate sheet, TextWriter w)
+        /// <summary>The sheet's size and, when it is known and wanted, its weight.</summary>
+        private void WriteSheetSize(Nest nest, Plate sheet, TextWriter w)
         {
             CIFiberFormatter.Line(w, $"V.E.X_SIZE = {_header.Fixed(sheet?.Size.Length ?? 0.0)}");
             CIFiberFormatter.Line(w, $"V.E.Y_SIZE = {_header.Fixed(sheet?.Size.Width ?? 0.0)}");
+
+            if (_config.WriteSheetWeight && SheetWeight(nest, sheet) is { } weight)
+                CIFiberFormatter.Line(
+                    w,
+                    $"V.E.SHEET_WEIGHT = {weight.ToString(SheetWeightFormat, CultureInfo.InvariantCulture)}"
+                );
         }
 
         private void WriteTail(TextWriter w)

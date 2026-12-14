@@ -3,7 +3,7 @@
   "PostedAccuracy": 4,
   "InchUnitCode": 1,
   "MetricUnitCode": 0,
-  "EmitSheetWeight": false,
+  "WriteSheetWeight": true,
   "SkipScribe": true,
   "MaxTableX": 160.25,
   "MaxTableY": 81.25,
@@ -29,7 +29,6 @@
   "HeadHeightUnlockCode": "",
   "HeadRaiseCode": "",
   "MaterialCodes": {
-    "Carbon Steel": "MSN",
     "Mild Steel": "MSN",
     "Stainless Steel": "SSN"
   },

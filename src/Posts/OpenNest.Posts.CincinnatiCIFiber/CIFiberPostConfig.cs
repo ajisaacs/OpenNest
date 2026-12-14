@@ -81,11 +81,19 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [PostSetting(OutputSection, 2, Minimum = 0, Maximum = 99)]
         public int MetricUnitCode { get; set; } = 0;
 
-        /// <summary>Emit the V.E.SHEET_WEIGHT header variable (value 0).</summary>
-        [DisplayName("Emit sheet weight")]
-        [Description("Write the V.E.SHEET_WEIGHT header variable (value 0).")]
+        /// <summary>
+        /// Write each sheet's weight as V.E.SHEET_WEIGHT, as every Cincinnati program seen does.
+        /// The line is left out when the material's density is not known. This replaces
+        /// "EmitSheetWeight", which wrote a weight of 0 and was off by default; settings saved
+        /// under that name no longer turn the weight off.
+        /// </summary>
+        [DisplayName("Sheet weight")]
+        [Description(
+            "Write each sheet's weight (V.E.SHEET_WEIGHT), as Cincinnati's own programs do: pounds for inch nests, kilograms "
+                + "for millimeter nests. Left out when the material has no density, on the nest or in Machine Configuration."
+        )]
         [PostSetting(OutputSection, 3)]
-        public bool EmitSheetWeight { get; set; } = false;
+        public bool WriteSheetWeight { get; set; } = true;
 
         /// <summary>
         /// Leave out etch marks (contours whose moves are all LayerType.Scribe). On by default:
@@ -313,12 +321,19 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// Material name (case-insensitive) to machine material code map for
-        /// V.E.MATERIAL. The setter re-keys any assigned map (including one
-        /// deserialized from JSON, which is case-sensitive) case-insensitively;
+        /// V.E.MATERIAL. A key of the form "name, gas" ("Mild Steel, Air") is the code for that
+        /// material cut with that assist gas; a key without a gas serves every gas that has no
+        /// row of its own (see <see cref="ResolveMaterialCode"/>). The setter re-keys any assigned
+        /// map (including one deserialized from JSON, which is case-sensitive) case-insensitively;
         /// if names collide by case, the later entry wins.
         /// </summary>
         [DisplayName("Material codes")]
-        [Description("Material name (not case-sensitive) and the code written to V.E.MATERIAL.")]
+        [Description(
+            "Material name (not case-sensitive) and the code written to V.E.MATERIAL. For a material cut with more than one "
+                + "assist gas, add a row per gas with the gas after a comma (\"Mild Steel, Air\"); the gas comes from the "
+                + "nest, else from the thickness in Machine Configuration. A row without a gas is used for any gas that has "
+                + "no row of its own."
+        )]
         [PostSetting(MaterialSection, 0, KeyHeader = "Material name", ValueHeader = "Machine code")]
         public Dictionary<string, string> MaterialCodes
         {
@@ -328,7 +343,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         private Dictionary<string, string> _materialCodes = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["Carbon Steel"] = "MSN",
             ["Mild Steel"] = "MSN",
             ["Stainless Steel"] = "SSN",
         };
@@ -353,18 +367,50 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public string DefaultMaterialCode { get; set; } = "MSN";
 
         /// <summary>
-        /// The V.E.MATERIAL code for <paramref name="materialName"/>, or null when a named
-        /// material has no mapping (or an unnamed one has no default): the caller must refuse.
+        /// The V.E.MATERIAL code for <paramref name="materialName"/> cut with
+        /// <paramref name="assistGas"/>, or null when a named material has no mapping (or an
+        /// unnamed one has no default): the caller must refuse. The row for the material and gas
+        /// ("Mild Steel, Air") wins; without one, or without a gas, the material's own row is
+        /// used, so a table that names no gas posts as it did before gases were read.
         /// </summary>
-        public string ResolveMaterialCode(string materialName)
+        public string ResolveMaterialCode(string materialName, string assistGas = null)
         {
-            string code;
+            string code = null;
             if (string.IsNullOrWhiteSpace(materialName))
                 code = DefaultMaterialCode;
-            else if (MaterialCodes == null || !MaterialCodes.TryGetValue(materialName.Trim(), out code))
-                code = null;
+            else if (string.IsNullOrWhiteSpace(assistGas) || !TryMaterialCode($"{materialName}, {assistGas}", out code))
+                TryMaterialCode(materialName, out code);
 
             return string.IsNullOrWhiteSpace(code) ? null : code;
+        }
+
+        // Finds a row by its key, ignoring case and the spaces around each comma, so
+        // "Mild Steel,air" and "Mild Steel, Air" are one row. A row with a blank code counts
+        // as no row.
+        private bool TryMaterialCode(string key, out string code)
+        {
+            code = null;
+            if (MaterialCodes == null)
+                return false;
+
+            var wanted = MaterialKey(key);
+            foreach (var entry in MaterialCodes)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Value)
+                    || !string.Equals(MaterialKey(entry.Key), wanted, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                code = entry.Value;
+                return true;
+            }
+            return false;
+        }
+
+        private static string MaterialKey(string key)
+        {
+            var parts = (key ?? "").Split(',');
+            for (var i = 0; i < parts.Length; i++)
+                parts[i] = parts[i].Trim();
+            return string.Join(", ", parts);
         }
 
         /// <summary>

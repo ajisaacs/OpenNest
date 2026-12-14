@@ -39,6 +39,10 @@ namespace OpenNest.Forms.Commands
             if (postProcessor is IPostProcessorNestAware nestAware)
                 nestAware.PrepareForNest(nest);
 
+            // The assist gas and density the nest's machine holds, which a post cannot look up.
+            if (postProcessor is IPostProcessorMachineAware machineAware)
+                machineAware.UseMachineValues(nest, MachineSettings.Source.PostValuesFor(nest));
+
             if (postProcessor is IConfigurablePostProcessor configurable)
             {
                 using var configForm = new PostProcessorConfigForm(configurable);

@@ -8,10 +8,10 @@ using OpenNest.Posts.CincinnatiCIFiber;
 namespace OpenNest.Tests.CincinnatiCIFiber;
 
 /// <summary>
-/// Steel is named "Carbon Steel" across OpenNest (the Cincinnati post's libraries and
-/// the company material list), so the CI Fiber post must list it explicitly rather
-/// than reach MSN only through DefaultMaterialCode. "Mild Steel" stays for
-/// nests that already use it.
+/// The CI Fiber post lists one name per material: "Mild Steel" and "Stainless Steel". Steel
+/// under another name ("Carbon Steel", as the Cincinnati CL post's libraries call it) has no
+/// row and is refused, so a second name cannot miss a gas row and quietly post the first
+/// name's code.
 /// </summary>
 public class CIFiberMaterialNameTests
 {
@@ -43,17 +43,18 @@ public class CIFiberMaterialNameTests
 
     [Theory]
     [MemberData(nameof(Configs))]
-    public void CarbonSteel_IsListedAsMSN(string source)
+    public void CarbonSteel_HasNoRowAndIsRefused(string source)
     {
-        var codes = For(source).MaterialCodes;
+        var config = For(source);
 
-        Assert.True(codes.TryGetValue("Carbon Steel", out var code), $"{source}: no Carbon Steel entry");
-        Assert.Equal("MSN", code);
+        Assert.False(config.MaterialCodes.ContainsKey("Carbon Steel"), $"{source}: Carbon Steel is listed");
+        Assert.Null(config.ResolveMaterialCode("Carbon Steel"));
+        Assert.Null(config.ResolveMaterialCode("Carbon Steel", "N2"));
     }
 
     [Theory]
     [MemberData(nameof(Configs))]
-    public void MildSteel_StillMapsToMSN(string source)
+    public void MildSteel_MapsToMSN(string source)
     {
         var codes = For(source).MaterialCodes;
 

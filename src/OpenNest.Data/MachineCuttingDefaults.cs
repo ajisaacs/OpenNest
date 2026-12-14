@@ -32,6 +32,20 @@ public static class MachineCuttingDefaults
     }
 
     /// <summary>
+    /// What a post reads from the nest's machine (<see cref="IPostProcessorMachineAware"/>): the
+    /// assist gas of <paramref name="machine"/>'s thickness for the nest's material, and the
+    /// material's density from <paramref name="machine"/>, then from <paramref name="catalog"/>
+    /// (<see cref="MaterialDensityLookup"/>). Blank and zero where nothing is on file.
+    /// </summary>
+    public static PostMachineValues PostValuesFor(Nest nest, MachineConfig? machine, IEnumerable<MaterialConfig>? catalog)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var gas = Find(machine, nest)?.AssistGas?.Trim() ?? "";
+        var density = MaterialDensityLookup.Resolve(nest.Material?.Name, nest.Material?.Grade, machine, catalog);
+        return new PostMachineValues(gas, density);
+    }
+
+    /// <summary>
     /// The thickness settings of <paramref name="machine"/> for <paramref name="materialName"/>
     /// (<paramref name="grade"/> when set, otherwise the first grade on file) and
     /// <paramref name="value"/> in <paramref name="units"/>, or null when the machine has none.

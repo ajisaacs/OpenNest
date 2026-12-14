@@ -21,10 +21,17 @@ namespace OpenNest.Mcp.Tools
     public class OutputTools
     {
         private readonly NestSession _session;
+        private readonly MachineSettingsSource _machines;
 
-        public OutputTools(NestSession session)
+        /// <param name="session">The open nest.</param>
+        /// <param name="machines">
+        /// The saved machines, for the assist gas and density a post reads from the nest's
+        /// machine; null posts without them.
+        /// </param>
+        public OutputTools(NestSession session, MachineSettingsSource machines = null)
         {
             _session = session;
+            _machines = machines;
         }
 
         /// <summary>Where post DLLs are looked for when a call names no directory.</summary>
@@ -228,6 +235,10 @@ namespace OpenNest.Mcp.Tools
                     : $"Available: {string.Join(", ", loaded.PostProcessors.Select(p => p.Name))}";
                 return $"Error: post processor '{post}' not found. {available}";
             }
+
+            // The assist gas and density the nest's machine holds, which a post cannot look up.
+            if (_machines != null && processor is IPostProcessorMachineAware machineAware)
+                machineAware.UseMachineValues(_session.Nest, _machines.SavedPostValuesFor(_session.Nest));
 
             return Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
         }

@@ -243,6 +243,27 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
+    /// What a post reads from <paramref name="nest"/>'s machine: its assist gas for the nest's
+    /// material and thickness, and the material's density (<see cref="MachineCuttingDefaults.PostValuesFor"/>).
+    /// Hand it to an <see cref="IPostProcessorMachineAware"/> post before each post.
+    /// </summary>
+    public PostMachineValues PostValuesFor(Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return MachineCuttingDefaults.PostValuesFor(nest, FindMachine(nest.Machine), LoadMaterials());
+    }
+
+    /// <summary>
+    /// <see cref="PostValuesFor"/> that writes no machine (as <see cref="FindSavedMachine"/>),
+    /// for front ends that only read.
+    /// </summary>
+    public PostMachineValues SavedPostValuesFor(Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return MachineCuttingDefaults.PostValuesFor(nest, FindSavedMachine(nest.Machine), LoadSavedMaterials());
+    }
+
+    /// <summary>
     /// <see cref="LoadMaterials"/> that writes no machine (as <see cref="FindSavedMachine"/>):
     /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the
     /// shared copy as last read, never waiting on the server.

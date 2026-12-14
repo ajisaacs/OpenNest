@@ -391,4 +391,39 @@ public class MachineCuttingDefaultsTests
         Assert.Equal(400, process.EtchFeedrate);
         Assert.Equal(0.8, process.PierceSeconds);
     }
+
+    [Fact]
+    public void PostValuesFor_GivesTheThicknessGasAndTheMaterialDensity()
+    {
+        var machine = Machine(LineArc);
+        machine.Materials[0].Density = 0.2836;
+        machine.Materials[0].Thicknesses[0].AssistGas = " Air ";
+        machine.Materials[1].Thicknesses[0].AssistGas = "O2";
+
+        var values = MachineCuttingDefaults.PostValuesFor(NestOf(0.25, "A36"), machine, null);
+
+        Assert.Equal(new PostMachineValues("Air", 0.2836), values);
+        Assert.Equal("O2", MachineCuttingDefaults.PostValuesFor(NestOf(0.25, "A572"), machine, null).AssistGas);
+    }
+
+    [Fact]
+    public void PostValuesFor_AThicknessNotOnFile_HasNoGasButKeepsTheDensity()
+    {
+        var machine = Machine(LineArc);
+        machine.Materials[0].Density = 0.2836;
+        machine.Materials[0].Thicknesses[0].AssistGas = "N2";
+
+        var values = MachineCuttingDefaults.PostValuesFor(NestOf(0.5, "A36"), machine, null);
+
+        Assert.Equal(new PostMachineValues("", 0.2836), values);
+    }
+
+    [Fact]
+    public void PostValuesFor_NoMachine_TakesTheDensityFromTheCatalog()
+    {
+        var catalog = new[] { new MaterialConfig { Name = "Mild Steel", Grade = "A36", Density = 0.284 } };
+
+        Assert.Equal(new PostMachineValues("", 0.284), MachineCuttingDefaults.PostValuesFor(NestOf(0.25, "A36"), null, catalog));
+        Assert.Equal(PostMachineValues.None, MachineCuttingDefaults.PostValuesFor(NestOf(0.25, "A36"), null, null));
+    }
 }

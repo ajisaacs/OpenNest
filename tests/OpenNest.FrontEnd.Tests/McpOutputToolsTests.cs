@@ -1,3 +1,5 @@
+using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Tools;
 
@@ -199,6 +201,50 @@ public sealed class McpOutputToolsTests : IDisposable
         AssertBedsUnchanged();
     }
 
+    [Fact]
+    public void PostHandsAMachineAwarePostTheNestsGasAndDensity()
+    {
+        var machine = new MachineConfig
+        {
+            Name = "Laser",
+            Materials =
+            {
+                new MaterialConfig
+                {
+                    Name = "Mild Steel",
+                    Density = 0.2836,
+                    Thicknesses = { new ThicknessConfig { Value = 0.25, AssistGas = "Air" } },
+                },
+            },
+        };
+        var machines = Path.Combine(directory, "Machines");
+        new LocalJsonProvider(machines).SaveMachine(machine);
+        var settings = new MachineSettingsSource(
+            new SharedSettingsSource(() => new NestStorageSettings(),
+                _ => throw new InvalidOperationException("File mode never reaches the server.")),
+            new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            machines, Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
+            Path.Combine(directory, "grid.json"));
+
+        var (session, _) = FilledSession();
+        session.Nest.Machine = new NestMachine(machine.Id, machine.Name);
+        session.Nest.Material = new Material("Mild Steel");
+        session.Nest.Thickness = 0.25;
+        var posts = Path.Combine(directory, "Posts");
+        Directory.CreateDirectory(posts);
+        File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
+
+        var cnc = Path.Combine(directory, "machine.cnc");
+        var posted = new OutputTools(session, settings).PostNest(FakeMachinePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        Assert.True(File.Exists(cnc), posted);
+        Assert.Equal("gas=Air density=0.2836", File.ReadAllText(cnc));
+
+        // Without the saved machines, the post gets nothing and still posts.
+        var bare = Path.Combine(directory, "bare.cnc");
+        new OutputTools(session).PostNest(FakeMachinePost.PostName, bare, acknowledgeRisks: true, postsDir: posts);
+        Assert.Equal("gas= density=0", File.ReadAllText(bare));
+    }
+
     private static CNC.Program Square(double size)
     {
         var program = new CNC.Program();
@@ -230,6 +276,31 @@ public sealed class McpOutputToolsTests : IDisposable
         Assert.Equal("job", saved.Name);
         Assert.Equal(CommonLines.CommonLineUsage.Whenever, saved.CommonLineUsage);
         Assert.Equal(7, saved.MinimumRemnantDimension);
+    }
+
+    internal sealed class FakeMachinePost : IPostProcessor, IPostProcessorMachineAware
+    {
+        public const string PostName = "MCP Machine Test Post";
+
+        private PostMachineValues values = PostMachineValues.None;
+
+        public string Name => PostName;
+        public string Author => "Tests";
+        public string Description => "Writes the machine values it was handed";
+
+        public void UseMachineValues(Nest nest, PostMachineValues values) => this.values = values;
+
+        public void Post(Nest nest, Stream outputStream)
+        {
+            using var writer = new StreamWriter(outputStream);
+            writer.Write(FormattableString.Invariant($"gas={values.AssistGas} density={values.MaterialDensity}"));
+        }
+
+        public void Post(Nest nest, string outputFile)
+        {
+            using var stream = File.Create(outputFile);
+            Post(nest, stream);
+        }
     }
 
     internal sealed class FakePost : IPostProcessor

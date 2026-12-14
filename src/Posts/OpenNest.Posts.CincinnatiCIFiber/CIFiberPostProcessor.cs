@@ -20,7 +20,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         : IJsonConfigPostProcessor,
             IMultiFilePostProcessor,
             IPostVerificationSupport,
-            ICommonLinePostProcessor
+            ICommonLinePostProcessor,
+            IPostProcessorMachineAware
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -33,7 +34,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Etch marks are written before each part's cuts, which may not be the placed order.</summary>
         public bool PreservesPlacedProgramOrder => Config.SkipScribe;
 
-        public string PlacedProgramOrderChange(Nest nest) => new CIFiberProgramWriter(Config).EtchOrderChange(nest);
+        public string PlacedProgramOrderChange(Nest nest) => Writer(nest).EtchOrderChange(nest);
 
         public bool LeavesOutMarks => Config.SkipScribe;
 
@@ -43,6 +44,30 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             "CI Fiber family laser (TF5200 / nLight CLX), e.g. CI Fiber 4020 8kW";
 
         public CIFiberPostConfig Config { get; private set; }
+
+        // The machine's values for one nest (see UseMachineValues); never used for another. Held
+        // weakly, so a post kept loaded does not keep a closed nest alive.
+        private WeakReference<Nest> _machineValuesNest;
+        private PostMachineValues _machineValues;
+
+        /// <summary>
+        /// Takes the assist gas and material density the nest's machine holds. The gas picks the
+        /// V.E.MATERIAL code when the nest names none; the density gives the sheet weight when the
+        /// nest's material has none.
+        /// </summary>
+        public void UseMachineValues(Nest nest, PostMachineValues values)
+        {
+            _machineValuesNest = nest == null ? null : new WeakReference<Nest>(nest);
+            _machineValues = values;
+        }
+
+        private CIFiberProgramWriter Writer(Nest nest)
+        {
+            var mine = _machineValuesNest != null
+                && _machineValuesNest.TryGetTarget(out var known)
+                && ReferenceEquals(nest, known);
+            return new CIFiberProgramWriter(Config, mine ? _machineValues : null);
+        }
 
         object IConfigurablePostProcessor.Config => Config;
 
@@ -86,7 +111,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     "\"One program per sheet\" writes several files; post this nest to a file path."
                 );
 
-            var program = Render(w => new CIFiberProgramWriter(Config).Write(nest, w));
+            var program = Render(w => Writer(nest).Write(nest, w));
             outputStream.Write(program, 0, program.Length);
         }
 
@@ -109,12 +134,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             if (files.Count == 1)
             {
-                programs.Add(Render(w => new CIFiberProgramWriter(Config).Write(nest, w)));
+                programs.Add(Render(w => Writer(nest).Write(nest, w)));
             }
             else
             {
                 var sheets = CIFiberProgramWriter.PostedSheets(nest);
-                var writer = new CIFiberProgramWriter(Config);
+                var writer = Writer(nest);
                 writer.Validate(sheets, singleProgram: false);
                 for (var i = 0; i < sheets.Count; i++)
                 {

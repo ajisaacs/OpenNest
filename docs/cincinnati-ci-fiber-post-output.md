@@ -18,7 +18,8 @@ The current [writer](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberProgra
 uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 
 - Header: nest/configuration/material comments; `V.E.MATERIAL`, `V.E.THICKNESS`,
-  `V.E.X_SIZE`, `V.E.Y_SIZE`, and `V.E.UNIT`. Sheet weight is omitted by default.
+  `V.E.X_SIZE`, `V.E.Y_SIZE`, `V.E.SHEET_WEIGHT` and `V.E.UNIT`. The weight is left out when the
+  material's density is not known (see [sheet weight](#sheet-weight)).
 - Startup: `G90`, `L PROGRAMSTART.NC`, then `P3=V.E.R3`, `$GOTO NP3:`, and `N0:`.
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
@@ -177,6 +178,7 @@ V.E.MATERIAL = "MSN"
 V.E.THICKNESS = 0.135
 V.E.X_SIZE = 120.000
 V.E.Y_SIZE = 60.000
+V.E.SHEET_WEIGHT = 275.66
 V.E.UNIT = 1
 G90
 L PROGRAMSTART.NC
@@ -253,11 +255,13 @@ In the desktop app these settings open in a sectioned editor (Machine, Sheets,
 Material, Program output, Cutting conditions, Macros) with a material-code table; values are
 validated and saved only when OK is pressed.
 
-Steel is "Carbon Steel" in OpenNest, as in the Cincinnati post's cut libraries.
-The material-code table maps both "Carbon Steel" and "Mild Steel" to `MSN`, and
-"Stainless Steel" to `SSN`, the codes Cincinnati's handbook uses. Saved settings keep
-their own table, so a PC or nest server that already has settings needs any missing row
-added there. A nest whose material has no row is refused.
+The material-code table maps "Mild Steel" to `MSN` and "Stainless Steel" to `SSN`, the
+codes Cincinnati's handbook uses. A nest whose material has no row is refused, and that
+includes steel under another name: the [Cincinnati CL post](cincinnati-post-output.md)'s
+cut libraries call it "Carbon Steel", which has no row here. One name per material keeps
+the gas rows below from being missed for the other name, where the plain row would
+quietly give nitrogen's code. Saved settings keep their own table, so a PC or nest server
+that already has settings needs rows added or removed there.
 
 - Assign linear lead-ins before posting, including circular holes. The writer
   rejects missing or arc-first lead-ins. Its conservative rule cites the G238
@@ -283,6 +287,55 @@ added there. A nest whose material has no row is refused.
   partial output; discard it. Successful generation and tests do not establish
   that a program is safe to run on a particular machine.
 
+### Assist gas
+
+A material cut with more than one gas gets a row per gas, with the gas after a comma:
+
+| Material name | Machine code |
+|---|---|
+| Mild Steel | `MSN` |
+| Mild Steel, Air | `MSA` |
+
+The gas is the nest's own assist gas, else the one the nest's machine holds for the material and
+thickness (Machine Configuration, **Assist gas**). The row for the material and that gas wins;
+without one, or when no gas is known, the material's own row is used. So a table that names no gas
+gives one code whatever the gas, as it did before the post read the gas. Leave the plain row out,
+and a gas with no row of its own is refused. Case and the spaces around the comma do not matter;
+the gas must be spelled as in Machine Configuration (`N2`, `O2`, `Air`).
+
+The post ships no gas rows, and never builds a code from the gas: `MSA` above is the machine
+owner's reading of the third letter, which Cincinnati has not confirmed (see
+[open questions](#open-questions)).
+
+### Sheet weight
+
+**Sheet weight** (on by default) writes each sheet's weight after its size:
+
+```text
+V.E.Y_SIZE = 60.000
+V.E.SHEET_WEIGHT = 275.66
+V.E.UNIT = 1
+```
+
+It is the whole sheet (an outlined sheet's outline area) times the nest's thickness and the
+material's density, with two decimals as in Cincinnati's programs. The density is the nest
+material's, else the one in the machine material catalogs, as in the nest report. With no density
+or no thickness the line is left out, as it was before; the machine has not been seen to need it.
+Inch nests write pounds, which matches the weights in Cincinnati's inch programs. Millimeter nests
+write kilograms, which is a guess: no metric program from this machine has been seen.
+
+The line is also written wherever the sheet's size is: between sheets, and in the header's restart
+lines for a sheet of another size. Settings saved by an older version may hold the retired
+`EmitSheetWeight`, which wrote a weight of 0; it is ignored.
+
+### Machine values
+
+A post is given only the nest, and the assist gas per thickness and the material catalogs belong to
+the machine. So the desktop app and the MCP server hand both to the post before each post
+(`IPostProcessorMachineAware`, `MachineCuttingDefaults.PostValuesFor`). The console has no machine
+settings and hands over nothing: its programs take the gas from the nest alone, and write a weight
+only when the nest's material has a density.
+
 ## Open questions
 
 Nothing below has run on the machine. The evidence is the production nest this post follows
@@ -295,14 +348,45 @@ another CAM system's post settings and output for the same machine.
 | 2 | Are `L1` and `L7` right for etching? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | One other CAM system's program only, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch: start** and **Etch: on**. |
 | 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
 | 4 | Does `M50` alone swap the pallets, and should it follow the last sheet? | Handbook: M50 is Table In, M51 Table Out. August nest: `M50`, `M30`. October samples: `M30` only. | `M50` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
-| 5 | What does `G141` do? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. | Never written. | Write it after `G41`/`G42` if required. |
-| 6 | Is `M104 Z2.0` valid, and what does it do? | Not in the handbook or the samples. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
-| 7 | What do `G32` and `G33` do? | Not in the samples. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If they lock the head height, fill those settings. |
-| 8 | Must restart labels be unique, and is 9999 the limit? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. | Count up through the program; more than 9999 is refused. | None expected. |
+| 5 | Should `G141` follow `G41`/`G42`? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. What it does is [known](#answered-from-the-controller-manual). | Never written. | Write it after `G41`/`G42` if required. |
+| 6 | What raises the head before a rapid, and how high? Is `M104 Z2.0` valid? | The machine owner reads `ZHSOFF` as Z height sensing off, which leaves the head at its height. `L0` precedes every rapid, and the August nest calls it once more before the end macro, so `L0` probably raises the head. That nest has rapids up to 47 in and writes nothing extra for them. Another CAM system's program writes `M104 Z2.0` before some rapids; it is not in the handbook, which lists M20 as tool down and M21 as tool up. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
+| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. Not in the samples, and [not the controller's standard codes](#answered-from-the-controller-manual). | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If the machine defines them to lock the head height, fill those settings. |
+| 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
 | 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L3`, `L4`, `L6` and `ZHSOFF` contain? | Handbook: `L0` is piercing information, `L4` the large parameters. The bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1 to 3, 6, 7 and the items below. |
+
+### Answered from the controller manual
+
+These come from the Beckhoff TF5200 programming manual (Beckhoff Information System, read
+December 14, 2026). They say what the controller does with a standard code, not what Cincinnati's
+macros or M codes do, and none has been tried on the machine.
+
+- **`G141`** selects contour masking and `G140` deselects it, the initial state ("Selecting/deselecting
+  TRC contour masking (G140/G141)"). With compensation active, the controller leaves out a contour
+  element that is too small for the tool radius, to avoid violating the contour. It is modal and stays
+  selected after `G40`. Whether Cincinnati wants it written is question 5.
+- **Restart labels must be unique.** A `$GOTO` whose label is not yet known searches from its own
+  line to the end of the program ("The $GOTO statement"). The manual describes no error for a label
+  defined twice, so `$GOTO NP3:` at the top of a program reaches the first label with that number. A
+  program that starts its labels over for each part would restart in the first part. The manual also
+  gives a configured limit on stored labels; past it the controller warns and searches again on each
+  jump.
+- **`G33` is thread cutting, and there is no `G32`,** in the manual's list of G functions. Around a
+  cut-off they are not standard codes, so they mean something only if the machine builder defined
+  them.
+- **A quoted name after `L` is a macro name** ("Parametric subroutine call"). `L "L4"` calls the
+  subroutine the macro `L4` names, or a subroutine called `L4` when no such macro is defined. Where
+  the machine defines the names is not known; `PROGRAMSTART.NC` is the likely place.
 
 Also unconfirmed, but not asked:
 
+- **Sheet weight:** every Cincinnati program seen, and the handbook's example, sets
+  `V.E.SHEET_WEIGHT`, in pounds in the inch programs. This post writes it when it knows the
+  material's density (see [sheet weight](#sheet-weight)). What reads the value, and whether a
+  program without it loads, is not known.
+- **Assist gas:** every program seen is `MSN`, and the handbook's example is `SSN`. The machine owner
+  reads the third letter as the gas (`N` nitrogen, so `MSO` oxygen and `MSA` air); Cincinnati has not
+  confirmed it. This post takes the code for a material and gas from its table (see
+  [assist gas](#assist-gas)) and ships rows for nitrogen's codes only.
 - **Restart on a sheet of another size:** the header's `$IF` lines (see
   [several sheets](#several-sheets)).
 - **`L4` without compensation** before a cut-off or an uncompensated common-line cut (see
@@ -321,7 +405,9 @@ limits, the size measure and settings saved by older versions;
 [etch tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberEtchTests.cs) the mark blocks and their
 order; [skipped-mark tests](../tests/OpenNest.Tests/Diagnostics/SkippedMarkRapidTests.cs) the check of
 the rapids that replace marks left out; [multi-sheet tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMultiSheetTests.cs) plate
-quantity, the lines between sheets, restart labels and the 9999 limit.
+quantity, the lines between sheets, restart labels and the 9999 limit;
+[machine-value tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMachineValuesTests.cs) the
+material code by assist gas and the sheet weight.
 [Replay tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberReplayTests.cs) read the posted
 program back as the machine would (absolute moves, arc `I`/`J` from the arc start, `G41`/`G42`)
 and check that it cuts the shared contours' pierces, moves and arcs, keeps the kerf in the scrap,

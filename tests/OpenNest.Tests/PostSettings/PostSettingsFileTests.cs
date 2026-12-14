@@ -51,7 +51,7 @@ public class PostSettingsFileTests : IDisposable
     {
         var post = new CIFiberPostProcessor();
 
-        Assert.Contains("Carbon Steel", post.Config.MaterialCodes.Keys);
+        Assert.Contains("Mild Steel", post.Config.MaterialCodes.Keys);
         Assert.False(Directory.Exists(directory));
     }
 }
