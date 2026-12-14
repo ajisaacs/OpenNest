@@ -157,8 +157,8 @@ namespace OpenNest.CNC
             };
 
         /// <summary>
-        /// Matches the posts' perimeter choice (<see cref="Posting.ContourWinding.PerimeterIndex"/>,
-        /// which sets L4 or L2 on the CI Fiber): in each part, the contour enclosing the largest
+        /// Matches the posts' perimeter choice (<see cref="Posting.ContourWinding.PerimeterIndex"/>):
+        /// in each part, the contour enclosing the largest
         /// bounding box is the outside, whichever way it is wound and even when it stops short of
         /// its start (a tab). Every other contour is a hole, open pieces included; a cut-off's
         /// lines are outsides. Lead moves are left out, as the post samples from the lead-in's end.

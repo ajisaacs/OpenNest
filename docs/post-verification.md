@@ -247,7 +247,8 @@ the gate is installed at OpenNest's desktop, console and MCP posting entry point
 ## Selected post and cut order
 
 Cincinnati CI Fiber preserves the placed part/contour order and pierce positions
-used by this check. Cincinnati CL keeps placed part order, including cut-offs, but
+used by this check, except that with etch marks turned on it writes each part's marks
+before its cuts; a nest where that changes the order gets the warning below. Cincinnati CL keeps placed part order, including cut-offs, but
 writes each part's (and hole's) etch features before its cut features, adds a rapid
 ahead of a contour that opens without one, drops rapids with nothing to cut, and with
 **Use part sub-programs** rapids to and from each part's corner. It declares the

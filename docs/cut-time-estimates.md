@@ -68,8 +68,7 @@ A click off the toolpath does nothing.
   strategies emit contour moves on Display, and the posts cut them. Rapids and Tab spans are
   head-up travel, and suppressed moves are left out. A cut that follows travel gets a pierce
   dwell. Scribes are not pierced.
-- Contours follow the posts' perimeter rule (`ContourWinding.PerimeterIndex`, the CI Fiber's
-  `L4`/`L2`): a cut-off, or each part's contour enclosing the largest bounding box (sampled
+- Contours follow the posts' perimeter rule (`ContourWinding.PerimeterIndex`): a cut-off, or each part's contour enclosing the largest bounding box (sampled
   without its lead moves), takes the outside feed, whichever way it is wound and even when it
   stops short of its start at a tab. Everything else, including open pieces, takes the hole feed.
   Scribe/etch moves take `CutParameters.EtchFeedrate` (same units as the feed); when it is unset

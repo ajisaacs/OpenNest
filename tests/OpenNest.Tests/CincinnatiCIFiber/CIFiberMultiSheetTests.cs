@@ -1,0 +1,225 @@
+using System;
+using System.IO;
+using System.Linq;
+using OpenNest.CNC;
+using OpenNest.Geometry;
+using OpenNest.Posts.CincinnatiCIFiber;
+
+namespace OpenNest.Tests.CincinnatiCIFiber;
+
+/// <summary>
+/// Several sheets in one CI Fiber program: every repeat of every plate is cut, with a pallet change
+/// between sheets, restart labels that name one cut each, and refusals for what one program
+/// cannot hold.
+/// </summary>
+public class CIFiberMultiSheetTests
+{
+    /// <summary>Squares along a sheet; each is one contour.</summary>
+    private static Plate Sheet(int parts, int quantity, double width = 60, double length = 120)
+    {
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(0, -0.25)));
+        program.Codes.Add(new LinearMove(Vector.Zero) { Layer = LayerType.Leadin });
+        foreach (var corner in new[] { new Vector(0, 1), new Vector(1, 1), new Vector(1, 0), Vector.Zero })
+            program.Codes.Add(new LinearMove(corner) { Layer = LayerType.Cut });
+
+        var drawing = new Drawing("SYN-SQUARE", program);
+        var plate = new Plate(width, length) { Quantity = quantity };
+        for (var i = 0; i < parts; i++)
+            plate.Parts.Add(new Part(drawing, new Vector(1 + 2 * i, 1)));
+        return plate;
+    }
+
+    private static Nest NestOf(params Plate[] plates)
+    {
+        var nest = new Nest("N26-0001") { Thickness = 0.06, Material = new Material("Mild Steel") };
+        foreach (var plate in plates)
+            nest.Plates.Add(plate);
+        return nest;
+    }
+
+    private static string[] Post(Nest nest, CIFiberPostConfig? config = null) =>
+        CIFiberReplay.Post(nest, config).Split('\n');
+
+    private static int[] Labels(string[] lines) =>
+        lines.Where(l => l.StartsWith('N') && l.EndsWith(':') && l != "N0:").Select(l => int.Parse(l[1..^1])).ToArray();
+
+    /// <summary>The lines between one sheet's last part and the next sheet's comment.</summary>
+    private static string[] SheetChange(string[] lines, int nextSheet)
+    {
+        var end = Array.IndexOf(lines, $"( Sheet number - {nextSheet} )");
+        var start = Array.LastIndexOf(lines, "( PART END )", end) + 1;
+        return lines[start..end];
+    }
+
+    [Fact]
+    public void Default_CutsEveryRepeatOfEveryPlate_InOneProgram()
+    {
+        var nest = NestOf(Sheet(2, 5), Sheet(1, 1), Sheet(0, 3));
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+
+        var lines = Post(nest);
+
+        Assert.Equal(new[] { "JOB.cnc" }, post.GetOutputFiles(nest, "JOB.cnc"));
+        Assert.Equal(
+            new[]
+            {
+                "( Sheet number - 1 )", "( Layout 1 - 1 of 5 )",
+                "( Sheet number - 2 )", "( Layout 1 - 2 of 5 )",
+                "( Sheet number - 3 )", "( Layout 1 - 3 of 5 )",
+                "( Sheet number - 4 )", "( Layout 1 - 4 of 5 )",
+                "( Sheet number - 5 )", "( Layout 1 - 5 of 5 )",
+                "( Sheet number - 6 )",
+            },
+            lines.Where(l => l.StartsWith("( Sheet number") || l.StartsWith("( Layout")));
+        Assert.Equal(6, lines.Count(l => l == "M50")); // five changes and the last sheet out
+        Assert.Single(lines, "M30");
+        Assert.Contains("( 6 SHEETS - SHEET CHANGE NOT YET TRIED ON THE MACHINE )", lines);
+
+        // Part numbers start over on each sheet, and are set twice in each of the five changes.
+        Assert.Equal(6 + 10, lines.Count(l => l == "V.E.R4=1"));
+        Assert.Equal(5, lines.Count(l => l == "V.E.R4=2"));
+    }
+
+    [Fact]
+    public void RestartLabels_AreUniqueAndCountUpThroughTheProgram()
+    {
+        var lines = Post(NestOf(Sheet(3, 4), Sheet(2, 2)));
+
+        Assert.Equal(Enumerable.Range(1, 16), Labels(lines));
+        foreach (var label in Labels(lines))
+        {
+            // Each label is followed by its own V.E.R3, so a restart jumps back to the same cut.
+            var at = Array.IndexOf(lines, $"N{label}:");
+            Assert.Equal($"V.E.R3={label}", lines[at + 2]);
+        }
+    }
+
+    [Fact]
+    public void BetweenSheets_RunsWhatSeparateProgramsWould_AndPointsRestartAtTheNewSheet()
+    {
+        var lines = Post(NestOf(Sheet(2, 2)));
+
+        Assert.Equal(
+            new[]
+            {
+                "/L \"L0\"",
+                "L PROGRAMEND.NC",
+                "M50",
+                "V.E.R3=3",
+                "V.E.R4=1",
+                "V.E.MATERIAL = \"MSN\"",
+                "V.E.THICKNESS = 0.060",
+                "V.E.X_SIZE = 120.000",
+                "V.E.Y_SIZE = 60.000",
+                "V.E.UNIT = 1",
+                "G90",
+                "L PROGRAMSTART.NC",
+                "V.E.R3=3",
+                "V.E.R4=1",
+            },
+            SheetChange(lines, 2));
+        Assert.Contains("N3:", lines.Skip(Array.IndexOf(lines, "( Sheet number - 2 )")));
+        Assert.DoesNotContain(lines, l => l.StartsWith("$IF"));
+    }
+
+    [Fact]
+    public void BetweenSheets_EachPairOfLinesCanBeTurnedOff()
+    {
+        var config = new CIFiberPostConfig
+        {
+            EndStartMacrosBetweenSheets = false,
+            SheetValuesBetweenSheets = false,
+            NoteUntriedSheetChange = false,
+            PalletChangeAtEnd = false,
+            PalletChangeCode = " M51 ",
+        };
+
+        var lines = Post(NestOf(Sheet(1, 2)), config);
+
+        Assert.Equal(new[] { "/L \"L0\"", "M51", "V.E.R3=2", "V.E.R4=1" }, SheetChange(lines, 2));
+        Assert.Contains("( 2 SHEETS )", lines);
+        Assert.Equal(new[] { "L PROGRAMEND.NC", "M30", "%", "" }, lines.TakeLast(4));
+    }
+
+    [Fact]
+    public void DifferentSheetSizes_ShareAProgram_AndARestartGetsItsSheetsSize()
+    {
+        var lines = Post(NestOf(Sheet(2, 2), Sheet(1, 1, 48, 96)));
+
+        Assert.Contains("V.E.X_SIZE = 120.000", SheetChange(lines, 2));
+        Assert.Contains("V.E.X_SIZE = 96.000", SheetChange(lines, 3));
+        Assert.Contains("V.E.Y_SIZE = 48.000", SheetChange(lines, 3));
+
+        // Sheet 3 starts at label 5; the check sits before the first start macro.
+        var check = Array.IndexOf(lines, "$IF V.E.R3 >= 5");
+        Assert.Equal(
+            new[]
+            {
+                "$IF V.E.R3 >= 5", "V.E.X_SIZE = 96.000", "V.E.Y_SIZE = 48.000", "$ENDIF",
+                "G90", "L PROGRAMSTART.NC", "P3=V.E.R3", "$GOTO NP3:", "N0:",
+            },
+            lines.Skip(check).Take(9));
+        Assert.Single(lines, l => l.StartsWith("$IF"));
+    }
+
+    [Fact]
+    public void DifferentSheetSizes_WithoutSheetValues_AreRefused()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            Post(NestOf(Sheet(1, 1), Sheet(1, 1, 48, 96)), new CIFiberPostConfig { SheetValuesBetweenSheets = false }));
+
+        Assert.Contains("One program per sheet", ex.Message);
+    }
+
+    [Fact]
+    public void SeveralSheets_WithoutAPalletChange_AreRefused()
+    {
+        var config = new CIFiberPostConfig { PalletChangeCode = " " };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => Post(NestOf(Sheet(1, 2)), config));
+
+        Assert.Contains("on top of the last", ex.Message);
+        Post(NestOf(Sheet(1, 1)), config); // one sheet needs none
+    }
+
+    [Fact]
+    public void RestartNumbers_StopAt9999_WritingNothing()
+    {
+        // 3 cuts a sheet: 3333 sheets use 9999 restart numbers, one more sheet goes past.
+        var full = Post(NestOf(Sheet(3, 3333)));
+        Assert.Equal(9999, Labels(full).Max());
+
+        var path = Path.Combine(Path.GetTempPath(), $"cifiber-{Guid.NewGuid():N}.cnc");
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            new CIFiberPostProcessor(new CIFiberPostConfig()).Post(NestOf(Sheet(3, 3334)), path));
+        Assert.Contains("10002", ex.Message);
+        Assert.Contains("9999", ex.Message);
+        Assert.Contains("One program per sheet", ex.Message);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void OneProgramPerSheet_SaysHowOftenToRunARepeatedLayout()
+    {
+        var lines = Post(NestOf(Sheet(1, 5)), new CIFiberPostConfig { OneProgramPerSheet = true });
+
+        Assert.Contains("( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )", lines);
+        Assert.Single(lines, l => l.StartsWith("( Sheet number"));
+        Assert.Single(lines, "M50");
+
+        Assert.DoesNotContain(
+            Post(NestOf(Sheet(1, 1)), new CIFiberPostConfig { OneProgramPerSheet = true }),
+            l => l.StartsWith("( RUN"));
+    }
+
+    [Fact]
+    public void OneSheet_HasNoSheetChangeLines()
+    {
+        var lines = Post(NestOf(Sheet(1, 1)));
+
+        Assert.DoesNotContain(lines, l => l.Contains("SHEETS"));
+        Assert.Single(lines, "L PROGRAMSTART.NC");
+        Assert.Equal(new[] { "/L \"L0\"", "L PROGRAMEND.NC", "M50", "M30", "%", "" }, lines.TakeLast(6));
+    }
+}

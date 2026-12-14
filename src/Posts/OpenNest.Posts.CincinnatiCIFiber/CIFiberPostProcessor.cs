@@ -29,7 +29,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         };
 
         public string Name => "Cincinnati CI Fiber";
-        public bool PreservesPlacedProgramOrder => true;
+
+        /// <summary>Etch marks are written before each part's cuts, which may not be the placed order.</summary>
+        public bool PreservesPlacedProgramOrder => Config.SkipScribe;
+
+        public string PlacedProgramOrderChange(Nest nest) => new CIFiberProgramWriter(Config).EtchOrderChange(nest);
+
         public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
         public string Author => "OpenNest";
         public string Description =>
@@ -45,7 +50,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var json = PostSettingsFile.Read(typeof(CIFiberPostProcessor).Assembly);
             Config = json == null
                 ? new CIFiberPostConfig()
-                : JsonSerializer.Deserialize<CIFiberPostConfig>(json, JsonOptions) ?? new CIFiberPostConfig();
+                : CIFiberPostConfig.FromJson(json, JsonOptions) ?? new CIFiberPostConfig();
         }
 
         public CIFiberPostProcessor(CIFiberPostConfig config)
@@ -59,9 +64,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         public void LoadConfig(string json) =>
             Config =
-                JsonSerializer.Deserialize<CIFiberPostConfig>(json, JsonOptions)
+                CIFiberPostConfig.FromJson(json, JsonOptions)
                 ?? throw new JsonException("The post settings are empty.");
-
 
         /// <summary>
         /// Writes every sheet into one program. A stream holds a single program,

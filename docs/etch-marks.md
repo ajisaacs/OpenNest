@@ -63,5 +63,5 @@ can cross a label on the skeleton. Marks inside a part's hole are treated as ins
 ## Output
 
 Marks are emitted as scribe moves. The CI Fiber post omits wholly scribe contours by default
-(`SkipScribe`), so a label is etched there only when that setting is off; see
-[CI Fiber](cincinnati-ci-fiber-post-output.md).
+(**Leave out etch marks**), because its etch macros are unconfirmed, so a label is etched there only
+when that setting is off; see [CI Fiber](cincinnati-ci-fiber-post-output.md#etch-marks).
