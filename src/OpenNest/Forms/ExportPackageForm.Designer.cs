@@ -155,7 +155,7 @@ namespace OpenNest.Forms
             this.marksBox.Name = "marksBox";
             this.marksBox.Size = new System.Drawing.Size(100, 19);
             this.marksBox.TabIndex = 2;
-            this.marksBox.Text = "Etch marks in the part files";
+            this.marksBox.Text = "Etch marks in the part files and reports";
             this.marksBox.CheckedChanged += new System.EventHandler(this.marksBox_CheckedChanged);
             //
             // namesGroup

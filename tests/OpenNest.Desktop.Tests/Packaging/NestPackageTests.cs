@@ -369,4 +369,37 @@ public sealed class NestPackageTests : IDisposable
         Assert.DoesNotContain("SCRIBE", Dxf("RFQ1211-01"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("drill centers", Assert.Single(generic.Plan.Warnings));
     }
+
+    [Fact]
+    public void Write_NestReportDrawsEtchMarksOnlyWhenThePartFilesCarryThem()
+    {
+        // An etched label is strokes no check can read, so a report hiding names must not draw it.
+        var drawing = Rectangle("1001 A01 PT01");
+        var entities = ConvertProgram.ToGeometry(drawing.Program).Where(e => e.Layer != SpecialLayers.Rapid).ToList();
+        entities.AddRange(DrillMarks.CenterMark(new Vector(2, 1), 0.2));
+        drawing.Program = ConvertGeometry.ToProgram(entities);
+        var nest = Job("N26-0001", drawing);
+        bool ReportDrawsEtch()
+        {
+            using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(
+                new MemoryStream(Entry(Zip, Entries(Zip).Single(e => e.EndsWith(".report.pdf")))),
+                PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            // The etch green as a stroke color, in a page's diagram or a card thumbnail.
+            return pdf.Internals.GetAllObjects().OfType<PdfSharp.Pdf.PdfDictionary>()
+                .Where(item => item.Stream != null && !item.Elements.ContainsKey("/Length1"))
+                .Any(item => Encoding.Latin1.GetString(item.Stream.UnfilteredValue).Contains("0.082 0.502 0.239 RG"));
+        }
+
+        NestPackage.Write([nest], new NestPackageOptions { Name = "Job" }, NoMachines, At, Zip);
+        Assert.True(ReportDrawsEtch());
+
+        NestPackage.Write([nest], Anonymous(), NoMachines, At, Zip);
+        Assert.False(ReportDrawsEtch());
+
+        NestPackage.Write([nest], Anonymous() with { IncludeMarks = true }, NoMachines, At, Zip);
+        Assert.True(ReportDrawsEtch());
+
+        NestPackage.Write([nest], new NestPackageOptions { Name = "Job", IncludeMarks = false }, NoMachines, At, Zip);
+        Assert.False(ReportDrawsEtch());
+    }
 }

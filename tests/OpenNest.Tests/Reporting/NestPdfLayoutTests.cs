@@ -590,6 +590,48 @@ public sealed class NestPdfLayoutTests : IDisposable
     }
 
     [Fact]
+    public void Plan_EtchMarkUnderALabelGivesItAWhiteBoxWithoutMovingAnyLabel()
+    {
+        DiagramView Plan(bool etch) => NestReportDiagram.Plan(NestReportBuilder.Capture(
+            NestReportTestData.CreateEtchedNest(etch), NestReportTestData.GeneratedAt).Plates[0], 720, 265);
+        var etched = Plan(etch: true);
+        var bare = Plan(etch: false);
+
+        // Marks are not obstacles: the view, every label's place and the groups stay as they were.
+        Assert.Equal(bare.Fit, etched.Fit);
+        Assert.Equal(bare.Labels.Select(label => (label.Part, label.Id, label.Box, label.Anchor)),
+            etched.Labels.Select(label => (label.Part, label.Id, label.Box, label.Anchor)));
+        Assert.Empty(etched.Groups);
+        Assert.Equal(3, etched.Labels.Count);
+        Assert.All(bare.Labels, label => Assert.False(label.Backed));
+        // The etch line runs through the middle of both etched plates, under their IDs.
+        Assert.True(etched.Labels.Single(label => label.Part == 0).Backed);
+        Assert.True(etched.Labels.Single(label => label.Part == 1).Backed);
+        Assert.False(etched.Labels.Single(label => label.Part == 2).Backed);
+    }
+
+    [Fact]
+    public void Chords_FollowAnArcWithinItsSweep()
+    {
+        // A half turn about the origin from (2, 0) over the top to (-2, 0).
+        var arc = new ReportContour([new ReportSegment(new ReportPoint(2, 0), new ReportPoint(-2, 0),
+            new ReportPoint(0, 0), 2, 0, System.Math.PI)], false);
+
+        var chords = NestReportDiagram.Chords(arc).ToList();
+
+        Assert.Equal(16, chords.Count);
+        Assert.Equal(new ReportPoint(2, 0), chords[0].From);
+        Assert.Equal(-2, chords[^1].To.X, 9);
+        Assert.Equal(0, chords[^1].To.Y, 9);
+        Assert.All(chords, chord =>
+        {
+            Assert.Equal(2, System.Math.Sqrt(chord.To.X * chord.To.X + chord.To.Y * chord.To.Y), 9);
+            Assert.True(chord.To.Y > -1e-9);
+        });
+        Assert.All(chords.Zip(chords.Skip(1)), pair => Assert.Equal(pair.First.To, pair.Second.From));
+    }
+
+    [Fact]
     public void Plan_IdenticalRepeatedPartsGetTheSameLabelPositionOnEveryCopy()
     {
         // A square with a central hole has four equally deep poles; every copy must pick the same one.

@@ -118,6 +118,14 @@ PartPrintoutWriter.Write(snapshot, destinationPath);
 - Actual placed programs already contain rotations. Capture their material paths
   with the location applied once. Preserve holes and intentional tab gaps; exclude
   rapid, scribe, lead-in and lead-out paths. Keep Cut and Display contours.
+- Etch (scribe) moves are captured apart from the material, as the part printout
+  captures them (`NestReportGeometry.CaptureMarks`): `ReportDrawing.Marks` in the
+  drawing's frame and `ReportPlacement.Marks` from the placed program, so they turn
+  and move with the part. They are display only: they add nothing to a part's
+  bounds, its size, weight or area, or the plate's utilization, and a part with no
+  etch has none. `NestReportSnapshot.WithoutMarks()` drops them for a reader who
+  must not see them ([nest packages](nest-packages.md#hidden-names) with hidden
+  names: an etched label could spell one).
 - If any material contour of a part is open (a tabbed part), its outline keeps
   every gap: do not close it or substitute the drawing's nominal outline. It is
   still filled in its drawing's color, the fill bridging each tab gap with a
@@ -256,11 +264,22 @@ other part or cutoff, or if even that fallback finds no place for its label.
 Clearance is tested against real contours, not bounding boxes, so a cluster nested
 in a larger part's cutout or notch is still grouped and labeled. Dotted group outlines are distinct from dashed scrap cutoffs.
 
+Etch marks are stroked in the part printout's green (`NestPdfWriter.EtchColor`) on the
+plate diagram and the card thumbnails, never filled, each stroke its own path. On the
+diagram they go over every part's fill and under the IDs, a little heavier than the
+outlines (0.9 pt) so thin green shows on a colored fill. Marks never move an ID: a mark
+often runs through the very spot a part has room for it. A bare ID a mark passes under
+gets the white box other labels over linework have instead. A thumbnail is fitted to
+the outline and its marks together, so a mark drawn off the part (a label beside it)
+stays in view; the size printed on the card is still the outline's. A plate with any
+etched part adds "Green lines are etched, not cut." to the legend line under its
+diagram; a plate with none is laid out and drawn exactly as before.
+
 Machine clamps appear on the plate diagram as white, diagonally hatched
 rectangles drawn under the parts, and IDs keep clear of them like any other
 obstacle. A clamp taken off the sheet is a dashed rectangle crossed out, drawn
 over the parts (they may sit where it was) so the operator sees it must come off
-before cutting. Only a removed clamp (and a formed or tabbed part) gets a legend
+before cutting. Only a removed clamp (and a formed, tabbed or etched part) gets a legend
 line under the diagram, all sharing one line; hatched
 clamps and the rulers explain themselves, which leaves room for ten parts-table
 rows on a plate page even with an estimated cut time.
@@ -363,7 +382,9 @@ an SHA-256-pinned Poppler binary because the runner's built-in `pdftotext` lacks
 For manual inspection also use `pdfinfo`,
 `pdffonts` and `pdftoppm -png` (Linux verification baseline: poppler-utils
 24.02.0). Confirm page sizes, quantity rows, page X of Y, embedded fonts, native
-vector curves, unfilled holes and visible tab gaps with no connecting stroke.
+vector curves, unfilled holes, visible tab gaps with no connecting stroke and green
+etch marks on a part that has them (a 6 x 4 plate with four holes and one 4.5 etch
+line, placed level and turned a quarter, shows the line along each part's middle).
 Pixel inspection supplements geometry assertions; it is not a CNC-validation
 result.
 

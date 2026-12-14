@@ -32,7 +32,7 @@ public static class PartPrintoutWriter
     private static readonly XColor Dimension = XColor.FromArgb(230, 120, 20);
     // Dark enough to read on a black-and-white printer: bends blue and dashed, etch green.
     private static readonly XColor BendColor = XColor.FromArgb(0x1d, 0x4e, 0xd8);
-    private static readonly XColor EtchColor = XColor.FromArgb(0x15, 0x80, 0x3d);
+    private static readonly XColor EtchColor = NestPdfWriter.EtchColor;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <summary>Thread-safe; renders are serialized with nest reports.</summary>

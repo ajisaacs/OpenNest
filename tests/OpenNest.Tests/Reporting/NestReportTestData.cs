@@ -116,6 +116,46 @@ public static class NestReportTestData
         return nest;
     }
 
+    /// <summary>
+    /// One 24 x 48 sheet: a 6 x 4 "Etched plate" with four holes, placed level at (2, 2) and
+    /// turned a quarter at (20, 2), and a "Plain" rectangle at (30, 2). With
+    /// <paramref name="etch"/> the plate carries one 4.5 etch line along its middle.
+    /// </summary>
+    public static Nest CreateEtchedNest(bool etch = true)
+    {
+        var program = RectangleProgram(6, 4);
+        foreach (var (x, y) in new[] { (0.75, 0.75), (5.25, 0.75), (5.25, 3.25), (0.75, 3.25) })
+        {
+            program.Codes.Add(new RapidMove(x + 0.25, y));
+            program.Codes.Add(new ArcMove(new Vector(x + 0.25, y), new Vector(x, y), RotationType.CW));
+        }
+        if (etch)
+        {
+            program.Codes.Add(new RapidMove(0.75, 2));
+            program.Codes.Add(new LinearMove(5.25, 2) { Layer = LayerType.Scribe });
+        }
+        var etched = new Drawing("Etched plate", program);
+        etched.Quantity.Required = 2;
+        var plain = Rectangle("Plain", 4, 2);
+        var nest = new Nest("Etch report test")
+        {
+            Material = new Material("Steel", "A36", 0.2836),
+            Thickness = 0.125,
+            Units = Units.Inches,
+        };
+        nest.Drawings.Add(etched);
+        nest.Drawings.Add(plain);
+        var plate = new Plate(24, 48) { Quantity = 1, PartSpacing = 0.25 };
+        plate.Parts.Add(new Part(etched, new Vector(2, 2)));
+        var turned = new Part(etched);
+        turned.Rotate(System.Math.PI / 2);
+        turned.Location = new Vector(20, 2);
+        plate.Parts.Add(turned);
+        plate.Parts.Add(new Part(plain, new Vector(30, 2)));
+        nest.Plates.Add(plate);
+        return nest;
+    }
+
     public static Drawing CreateHoledDrawing(string name, int required)
     {
         var program = RectangleProgram(10, 10);

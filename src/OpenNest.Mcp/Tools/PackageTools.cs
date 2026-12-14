@@ -61,7 +61,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Names of drawings to leave out, such as test squares (exact names, case ignored)")] string[] exclude = null,
             [Description("Include the nest report PDFs")] bool includeReports = true,
             [Description("Print each nest's notes in its report")] bool includeNotes = false,
-            [Description("Include etch marks in the DXFs; default: yes, but no with genericPartNames, since they may spell out the real part number")]
+            [Description("Include etch marks in the DXFs and draw them on the nest reports; default: yes, but no with genericPartNames, since they may spell out the real part number")]
                 bool? includeMarks = null,
             [Description("Folder to write to; default: the Desktop")] string folder = null,
             [Description("Replace a package of that name already in the folder")] bool overwrite = false,

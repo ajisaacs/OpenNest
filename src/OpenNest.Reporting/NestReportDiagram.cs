@@ -133,7 +133,67 @@ internal static class NestReportDiagram
         var grouped = groups.SelectMany(group => group.Parts).ToHashSet();
         PlaceLeaders(plate, shapes, obstacles, failed.Where(index => !grouped.Contains(index)), labels, groups,
             fit, canvas, font);
+        BackLabelsOverMarks(plate, labels, fit);
         return new DiagramView(new XSize(width, height), fit, labels, groups, rulers);
+    }
+
+    /// <summary>
+    /// Etch marks are drawn but never move a label: a mark often runs through the very spot a
+    /// part has room for its ID. A bare label a mark touches gets the white box other labels
+    /// over linework have, so the stroke does not cross the text.
+    /// </summary>
+    private static void BackLabelsOverMarks(ReportPlate plate, List<DiagramLabel> labels, Fit fit)
+    {
+        foreach (var part in plate.Parts)
+        {
+            if (part.Marks.IsDefaultOrEmpty)
+                continue;
+            var strokes = part.Marks.SelectMany(Chords)
+                .Select(chord => (From: fit.Point(chord.From), To: fit.Point(chord.To))).ToList();
+            if (strokes.Count == 0)
+                continue;
+            // One part's marks reach few labels; skip the rest without testing every stroke.
+            var left = strokes.Min(stroke => System.Math.Min(stroke.From.X, stroke.To.X));
+            var right = strokes.Max(stroke => System.Math.Max(stroke.From.X, stroke.To.X));
+            var top = strokes.Min(stroke => System.Math.Min(stroke.From.Y, stroke.To.Y));
+            var bottom = strokes.Max(stroke => System.Math.Max(stroke.From.Y, stroke.To.Y));
+            for (var index = 0; index < labels.Count; index++)
+            {
+                var label = labels[index];
+                if (label.Backed || label.Box.Right < left || label.Box.Left > right
+                    || label.Box.Bottom < top || label.Box.Top > bottom)
+                    continue;
+                if (strokes.Any(stroke => SegmentHitsRect(stroke.From, stroke.To, label.Box)))
+                    labels[index] = label with { Backed = true };
+            }
+        }
+    }
+
+    /// <summary>
+    /// A contour as straight pieces in model units, each arc as chords of at most a sixteenth
+    /// of a half turn. Only for testing what a stroke passes under, never for drawing.
+    /// </summary>
+    internal static IEnumerable<(ReportPoint From, ReportPoint To)> Chords(ReportContour contour)
+    {
+        foreach (var segment in contour.Segments)
+        {
+            if (segment.Center == null)
+            {
+                yield return (segment.Start, segment.End);
+                continue;
+            }
+            // The margin keeps a sweep that is a hair long from gaining a chord.
+            var count = System.Math.Max(1,
+                (int)System.Math.Ceiling(System.Math.Abs(segment.SweepAngle) / (System.Math.PI / 16) - 1e-9));
+            var from = segment.Start;
+            for (var index = 1; index <= count; index++)
+            {
+                var (sin, cos) = System.Math.SinCos(segment.StartAngle + segment.SweepAngle * index / count);
+                var to = new ReportPoint(segment.Center.X + segment.Radius * cos, segment.Center.Y + segment.Radius * sin);
+                yield return (from, to);
+                from = to;
+            }
+        }
     }
 
     /// <summary>

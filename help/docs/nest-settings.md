@@ -155,7 +155,8 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   to hold its ID gets it just outside, on a thin leader line. Parts are also filled in
   their drawing's color, and that color sits beside the ID in the parts table, so you
   can match parts that have no room for an ID. A part held by tabs has a **\*** after
-  its ID.
+  its ID. Etch marks are drawn on each part in green, here and on the part's picture
+  on the first page; they are etched on the surface, not cut.
 - **File > Part Printouts...** opens a one-page printout for every part in the
   nest, with **Save As...** and **Print...**: the part drawn to fit the page with its
   overall dimensions, the material and thickness in a gray band as on the nest report,
@@ -183,6 +184,9 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
       customer, or none when left blank. Either one also hides the nest name and job
       number. If a hidden name would still show somewhere, nothing is saved and a
       message says where.
+    - **Etch marks in the part files and reports** puts the etch marks in the DXFs and
+      draws them on the nest reports. It is unticked for you with generic part numbers,
+      because an etched part number would give the real one away.
     - With generic part numbers, an **Original Names - INTERNAL** Excel file is saved
       beside the zip so you can match the parts up later. Don't send that one. You can
       delete it: OpenNest keeps the same list under **File > Past Packages...**

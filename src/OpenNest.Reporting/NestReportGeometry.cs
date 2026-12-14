@@ -100,6 +100,48 @@ internal static class NestReportGeometry
         return contours.ToImmutable();
     }
 
+    /// <summary>
+    /// <paramref name="bounds"/> grown to take in <paramref name="marks"/>, arcs by their true
+    /// extents. Only for fitting a picture that shows both: a part's own bounds never include
+    /// its marks.
+    /// </summary>
+    internal static ReportBounds WithMarks(ReportBounds bounds, ImmutableArray<ReportContour> marks)
+    {
+        var left = bounds.Left;
+        var bottom = bounds.Bottom;
+        var right = bounds.Right;
+        var top = bounds.Top;
+
+        void Include(double x, double y)
+        {
+            left = System.Math.Min(left, x);
+            bottom = System.Math.Min(bottom, y);
+            right = System.Math.Max(right, x);
+            top = System.Math.Max(top, y);
+        }
+
+        foreach (var segment in marks.SelectMany(mark => mark.Segments))
+        {
+            Include(segment.Start.X, segment.Start.Y);
+            Include(segment.End.X, segment.End.Y);
+            if (segment.Center == null)
+                continue;
+            // An arc reaches past its ends wherever it crosses a quadrant direction.
+            for (var quadrant = 0; quadrant < 4; quadrant++)
+            {
+                var angle = quadrant * System.Math.PI / 2;
+                var turn = (angle - segment.StartAngle) * System.Math.Sign(segment.SweepAngle) % (2 * System.Math.PI);
+                if (turn < 0)
+                    turn += 2 * System.Math.PI;
+                if (turn > System.Math.Abs(segment.SweepAngle))
+                    continue;
+                var (sin, cos) = System.Math.SinCos(angle);
+                Include(segment.Center.X + segment.Radius * cos, segment.Center.Y + segment.Radius * sin);
+            }
+        }
+        return new ReportBounds(left, bottom, right, top);
+    }
+
     /// <summary>The entity as a report segment; null for a zero-length line.</summary>
     private static ReportSegment? Segment(Entity entity, Vector location, string context)
     {

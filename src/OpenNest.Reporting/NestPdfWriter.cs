@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
@@ -37,6 +38,9 @@ public static class NestPdfWriter
     private const double FitSlack = 2;
 
     internal static readonly XColor Fill = XColor.FromArgb(222, 222, 222);
+
+    /// <summary>Etch (scribe) marks, on the nest report and the part printout alike.</summary>
+    internal static readonly XColor EtchColor = XColor.FromArgb(0x15, 0x80, 0x3d);
 
     // Each drawing's fill on the plate diagram, its card thumbnail and its parts-table ID cell, so
     // color identifies a part the ID cannot label. Light tints (ColorBrewer Set3, gray moved out
@@ -357,7 +361,7 @@ public static class NestPdfWriter
         var picture = cell.AddParagraph();
         picture.Format.Alignment = ParagraphAlignment.Center;
         picture.Format.SpaceBefore = picture.Format.SpaceAfter = Unit.FromPoint(2);
-        var image = picture.AddImage(Thumbnail(drawing.Geometry, inner, CardThumbnailHeight,
+        var image = picture.AddImage(Thumbnail(drawing.Geometry, drawing.Marks, inner, CardThumbnailHeight,
             ColorOf(DrawingColors(snapshot), drawing.Id)));
         image.Width = Unit.FromPoint(inner);
         image.Height = Unit.FromPoint(CardThumbnailHeight);
@@ -442,7 +446,8 @@ public static class NestPdfWriter
         // Only a removed clamp needs words: it is an action before cutting. Hatched clamps and the
         // rulers (their unit sits in the corner) explain themselves, and the room goes to parts rows.
         // Tabbed parts are marked too: the tabs must be broken to free them. Formed parts are
-        // marked so the operator sorts them onto the forming skid. The lines share one paragraph.
+        // marked so the operator sorts them onto the forming skid. Etch is named so its green
+        // lines are not read as cuts. The lines share one paragraph.
         var tabbed = plate.Parts.Where(part => part.Geometry.StrokeOnly).Select(part => part.ReportId)
             .ToHashSet(StringComparer.Ordinal);
         var notes = new List<string>();
@@ -450,6 +455,8 @@ public static class NestPdfWriter
             notes.Add($"{NestReportDiagram.FormedMark} Formed: goes to forming.");
         if (tabbed.Count > 0)
             notes.Add($"{NestReportDiagram.TabbedMark} Tabbed: held in the sheet by tabs.");
+        if (plate.Parts.Any(part => !part.Marks.IsDefaultOrEmpty))
+            notes.Add("Green lines are etched, not cut.");
         if (plate.Clamps.Any(clamp => clamp.Removed))
             notes.Add("A dashed rectangle crossed out is a clamp to remove before cutting.");
         if (notes.Count > 0)
@@ -614,6 +621,10 @@ public static class NestPdfWriter
         var outline = new XPen(XColors.Black, 0.6);
         foreach (var part in plate.Parts)
             DrawGeometry(gfx, part.Geometry, fit, outline, ColorOf(colors, part.ReportId));
+        // Etch goes over every part's fill, so no neighbor's fill covers a mark drawn off its part.
+        // It is a little heavier than the outlines: thin green is hard to see on a colored fill.
+        foreach (var part in plate.Parts)
+            StrokeMarks(gfx, part.Marks, fit, 0.9);
         var removed = new XPen(XColors.Black, 0.6) { DashPattern = [5, 3] };
         var cross = new XPen(XColors.Black, 0.4);
         foreach (var clamp in plate.Clamps.Where(clamp => clamp.Removed))
@@ -627,7 +638,7 @@ public static class NestPdfWriter
         // these thin widths that they print as solid lines.
         var cutoff = new XPen(XColors.Black, 0.75) { DashPattern = [9, 3] };
         foreach (var geometry in plate.Cutoffs)
-            StrokeContours(gfx, geometry, fit, cutoff);
+            StrokeContours(gfx, geometry.Contours, fit, cutoff);
         var groupPen = new XPen(XColors.Black, 0.6) { DashPattern = [1, 3] };
         foreach (var group in view.Groups)
             gfx.DrawRectangle(groupPen, group.Boundary);
@@ -715,7 +726,12 @@ public static class NestPdfWriter
             XStringFormats.TopRight);
     }
 
-    private static string Thumbnail(ReportGeometry geometry, double width, double height, XColor fill)
+    /// <summary>
+    /// A part's card picture. It is fitted to the outline and its etch marks together, so a mark
+    /// drawn off the part stays in view; without marks that is the outline's own bounds.
+    /// </summary>
+    private static string Thumbnail(ReportGeometry geometry, ImmutableArray<ReportContour> marks, double width,
+        double height, XColor fill)
     {
         using var document = new PdfDocument();
         var page = document.AddPage();
@@ -723,8 +739,10 @@ public static class NestPdfWriter
         page.Height = XUnit.FromPoint(height);
         using (var gfx = XGraphics.FromPdfPage(page))
         {
-            var fit = Fit.Create(geometry.Bounds, new XRect(2, 2, width - 4, height - 4));
+            var fit = Fit.Create(NestReportGeometry.WithMarks(geometry.Bounds, marks),
+                new XRect(2, 2, width - 4, height - 4));
             DrawGeometry(gfx, geometry, fit, new XPen(XColors.Black, 0.5), fill);
+            StrokeMarks(gfx, marks, fit, 0.7);
         }
         using var stream = new MemoryStream();
         document.Save(stream, false);
@@ -746,7 +764,7 @@ public static class NestPdfWriter
                 region.CloseFigure();
             }
             gfx.DrawPath(new XSolidBrush(fill), region);
-            StrokeContours(gfx, geometry, fit, pen);
+            StrokeContours(gfx, geometry.Contours, fit, pen);
             return;
         }
         // Every contour is closed here, so CloseFigure separates the subpaths.
@@ -803,9 +821,9 @@ public static class NestPdfWriter
     /// PDFsharp's StartFigure does not emit a move-to after an open figure, which would draw a
     /// false segment across a tab gap to the next contour. Stroke each contour as its own path.
     /// </summary>
-    private static void StrokeContours(XGraphics gfx, ReportGeometry geometry, Fit fit, XPen pen)
+    private static void StrokeContours(XGraphics gfx, IEnumerable<ReportContour> contours, Fit fit, XPen pen)
     {
-        foreach (var contour in geometry.Contours)
+        foreach (var contour in contours)
         {
             var path = new XGraphicsPath();
             AddContour(path, contour, fit);
@@ -813,6 +831,15 @@ public static class NestPdfWriter
                 path.CloseFigure();
             gfx.DrawPath(pen, path);
         }
+    }
+
+    /// <summary>A part's etch marks in <see cref="EtchColor"/>, stroked over its fill and never filled.</summary>
+    private static void StrokeMarks(XGraphics gfx, ImmutableArray<ReportContour> marks, Fit fit, double width)
+    {
+        if (marks.IsDefaultOrEmpty)
+            return;
+        StrokeContours(gfx, marks, fit,
+            new XPen(EtchColor, width) { LineCap = XLineCap.Round, LineJoin = XLineJoin.Round });
     }
 
     internal static void AddContour(XGraphicsPath path, ReportContour contour, Fit fit)

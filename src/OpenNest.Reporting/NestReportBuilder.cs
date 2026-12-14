@@ -88,6 +88,7 @@ public static class NestReportBuilder
             parts.Add(new ReportPlacement(item.Id, geometry)
             {
                 Formed = part.BaseDrawing.IsFormed,
+                Marks = NestReportGeometry.CaptureMarks(part.Program, part.Location, context),
             });
             perSheet.TryGetValue(item, out var count);
             perSheet[item] = checked(count + 1);
@@ -183,6 +184,7 @@ public static class NestReportBuilder
         {
             Weight = PartWeight(drawing, nest, catalogDensity),
             Formed = drawing.IsFormed,
+            Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
         };
     }
 

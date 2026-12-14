@@ -32,7 +32,8 @@ Nest Reports/<nest>.report.pdf         when IncludeReports
 after the package (`<Name>`, or `<Name>-A`, `-B`... for several) and their job numbers are cleared.
 
 - Etch marks are left out of the DXFs with generic names unless asked for: an etched label is
-  strokes, which no check can read.
+  strokes, which no check can read. The nest reports follow the part files (`WritesMarks`): they
+  draw etch marks only when the DXFs carry them (`NestReportSnapshot.WithoutMarks` otherwise).
 - `PackageLeakCheck` looks for every original name that should be hidden in the package and zip file
   names, part and folder names and the report's text fields, as whole words with case ignored. Any
   hit throws `NestPackageLeakException` and nothing is written. Real part names, folders and the

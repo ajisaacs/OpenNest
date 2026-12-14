@@ -106,6 +106,10 @@ public static class NestPackage
                 // No cut times: the shop the package goes to has its own.
                 var report = NestReportExport.Capture(copies[i], now, machine,
                     machines.Where(m => m != null).SelectMany(m => m.Materials ?? new List<MaterialConfig>()), null);
+                // The report draws etch only when the part files carry it: an etched label could
+                // spell a hidden name, and no check can read strokes.
+                if (!options.WritesMarks)
+                    report = report.WithoutMarks();
                 sheets.Add(report.TotalSheets);
                 if (!options.IncludeReports)
                     continue;

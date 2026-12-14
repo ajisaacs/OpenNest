@@ -208,6 +208,80 @@ public sealed class NestPdfWriterTests : IDisposable
         Assert.Equal([slot], loops[2]);
     }
 
+    // NestPdfWriter.EtchColor as PDFsharp writes a stroke color.
+    private const string EtchStroke = "0.082 0.502 0.239 RG";
+
+    [Fact]
+    public void Write_StrokesEtchMarksInGreenOverThePartsOnThePlateDiagram()
+    {
+        var path = WriteReport(NestReportTestData.CreateEtchedNest());
+        using var pdf = PdfReader.Open(path, PdfDocumentOpenMode.Import);
+        var diagram = ReportPdf.ContentStreams(pdf.Pages[1]).Last();
+
+        // One color change, then each placement's mark as its own unfilled, unclosed stroke.
+        Assert.Single(Regex.Matches(diagram, Regex.Escape(EtchStroke)));
+        var strokes = Regex.Match(diagram, Regex.Escape(EtchStroke) + @"\n((?:[-\d.]+ [-\d.]+ m\n[-\d.]+ [-\d.]+ l\nS\n)+)");
+        Assert.True(strokes.Success, "The etch marks are not stroked as lines.");
+        var lines = Regex.Matches(strokes.Groups[1].Value, @"([-\d.]+) ([-\d.]+) m\n([-\d.]+) ([-\d.]+) l")
+            .Select(match => Enumerable.Range(1, 4).Select(group => double.Parse(match.Groups[group].Value,
+                System.Globalization.CultureInfo.InvariantCulture)).ToArray())
+            .ToList();
+        Assert.Equal(2, lines.Count);
+        // The level part's mark runs along X, the turned part's along Y, both the same 4.5 long.
+        Assert.Equal(lines[0][1], lines[0][3], 3);
+        Assert.Equal(lines[1][0], lines[1][2], 3);
+        var length = System.Math.Abs(lines[0][2] - lines[0][0]);
+        Assert.True(length > 10, "The mark is too short to see.");
+        Assert.Equal(length, System.Math.Abs(lines[1][3] - lines[1][1]), 2);
+        // The marks go over the parts' fills (each closed part is one "B*") and under the labels.
+        var lastFill = diagram.LastIndexOf("\nB*", StringComparison.Ordinal);
+        Assert.InRange(lastFill, 0, strokes.Index);
+        Assert.True(diagram.IndexOf("BT", StringComparison.Ordinal) > strokes.Index);
+    }
+
+    [Fact]
+    public void Write_StrokesEtchMarksOnTheEtchedDrawingsThumbnailOnly()
+    {
+        using var etched = PdfReader.Open(WriteReport(NestReportTestData.CreateEtchedNest()), PdfDocumentOpenMode.Import);
+        var thumbnails = FormStreams(etched);
+
+        // "Etched plate" and "Plain" each have a card thumbnail; only the first has a mark.
+        Assert.Equal(2, thumbnails.Count);
+        Assert.Single(thumbnails, stream => stream.Contains(EtchStroke, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Write_ReportWithoutEtchMarksHasNoEtchStrokeAnywhere()
+    {
+        using var bare = PdfReader.Open(WriteReport(NestReportTestData.CreateEtchedNest(etch: false)), PdfDocumentOpenMode.Import);
+
+        Assert.Equal(2, FormStreams(bare).Count);
+        Assert.DoesNotContain(FormStreams(bare), stream => stream.Contains(EtchStroke, StringComparison.Ordinal));
+        Assert.All(Enumerable.Range(0, bare.PageCount).SelectMany(page => ReportPdf.ContentStreams(bare.Pages[page])),
+            stream => Assert.DoesNotContain(EtchStroke, stream));
+    }
+
+    [SkippableFact]
+    public void Write_NamesEtchUnderThePlateDiagramOnlyWhenAPartHasMarks()
+    {
+        const string note = "Green lines are etched, not cut.";
+        var etched = ReportPdf.Pages(WriteReport(NestReportTestData.CreateEtchedNest()));
+        var bare = ReportPdf.Pages(WriteReport(NestReportTestData.CreateEtchedNest(etch: false), "bare.pdf"));
+
+        Assert.Contains(note, etched[1]);
+        Assert.DoesNotContain(note, etched[0]);
+        Assert.All(bare, page => Assert.DoesNotContain(note, page));
+        // Marks change no number: with the note gone, the pages read the same.
+        Assert.Equal(bare, etched.Select(page => page.Replace(note + "\n", "")));
+    }
+
+    /// <summary>Every form XObject's content: the summary's card thumbnails.</summary>
+    private static List<string> FormStreams(PdfSharp.Pdf.PdfDocument pdf) =>
+        pdf.Internals.GetAllObjects().OfType<PdfSharp.Pdf.PdfDictionary>()
+            .Where(item => item.Stream != null && item.Elements.GetName("/Subtype") == "/Form")
+            .Select(item => Encoding.Latin1.GetString(item.Stream.UnfilteredValue))
+            .ToList();
+
     /// <summary>
     /// The plate diagram's fill and stroke operators for its one tabbed part: the vector diagram
     /// is the last content stream on the plate page, after the drawing area's clip ("W* n").

@@ -117,6 +117,104 @@ public class NestReportGeometryTests
         Assert.Equal(new ReportBounds(2, 2, 4, 3), geometry.Bounds);
     }
 
+    [Fact]
+    public void Capture_KeepsEtchMarksWithEachPartApartFromItsMaterial()
+    {
+        var snapshot = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);
+
+        var drawing = snapshot.Drawings.Single(drawing => drawing.Name == "Etched plate");
+        var mark = Assert.Single(Assert.Single(drawing.Marks).Segments);
+        Assert.Equal(new ReportPoint(0.75, 2), mark.Start);
+        Assert.Equal(new ReportPoint(5.25, 2), mark.End);
+        Assert.Null(mark.Center);
+        // The outline and four holes; the mark is in none of them.
+        Assert.Equal(5, drawing.Geometry.Contours.Length);
+        Assert.All(drawing.Geometry.Contours, contour => Assert.True(contour.Closed));
+        Assert.False(drawing.Geometry.StrokeOnly);
+
+        var level = snapshot.Plates[0].Parts[0];
+        mark = Assert.Single(Assert.Single(level.Marks).Segments);
+        Assert.Equal(new ReportPoint(2.75, 4), mark.Start);
+        Assert.Equal(new ReportPoint(7.25, 4), mark.End);
+        Assert.Equal(5, level.Geometry.Contours.Length);
+    }
+
+    [Fact]
+    public void Capture_TurnsAndMovesEtchMarksWithARotatedPlacement()
+    {
+        var snapshot = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);
+
+        // (0.75, 2)-(5.25, 2) turned a quarter about the origin, then moved to (20, 2).
+        var turned = snapshot.Plates[0].Parts[1];
+        var mark = Assert.Single(Assert.Single(turned.Marks).Segments);
+        Assert.Equal(18, mark.Start.X, 6);
+        Assert.Equal(2.75, mark.Start.Y, 6);
+        Assert.Equal(18, mark.End.X, 6);
+        Assert.Equal(7.25, mark.End.Y, 6);
+        AssertBounds(new ReportBounds(16, 2, 20, 8), turned.Geometry.Bounds);
+        Assert.InRange(mark.Start.X, turned.Geometry.Bounds.Left, turned.Geometry.Bounds.Right);
+    }
+
+    [Fact]
+    public void Capture_PartWithoutEtchHasNoMarks()
+    {
+        var snapshot = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);
+
+        Assert.Empty(snapshot.Drawings.Single(drawing => drawing.Name == "Plain").Marks);
+        Assert.Empty(snapshot.Plates[0].Parts[2].Marks);
+        Assert.All(NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(etch: false), NestReportTestData.GeneratedAt)
+            .Plates[0].Parts, part => Assert.Empty(part.Marks));
+    }
+
+    [Fact]
+    public void Capture_EtchMarksChangeNoBoundsUtilizationOrWeight()
+    {
+        var etched = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);
+        var bare = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(etch: false), NestReportTestData.GeneratedAt);
+
+        Assert.Equal(bare.Plates[0].Utilization, etched.Plates[0].Utilization);
+        Assert.Equal(bare.Plates[0].Bounds, etched.Plates[0].Bounds);
+        Assert.Equal(bare.Plates[0].Parts.Select(part => part.Geometry.Bounds),
+            etched.Plates[0].Parts.Select(part => part.Geometry.Bounds));
+        Assert.Equal(bare.Drawings.Select(drawing => (drawing.Geometry.Bounds, drawing.Weight, drawing.Nested, drawing.Required)),
+            etched.Drawings.Select(drawing => (drawing.Geometry.Bounds, drawing.Weight, drawing.Nested, drawing.Required)));
+    }
+
+    [Fact]
+    public void WithoutMarks_DropsEveryMarkAndNothingElse()
+    {
+        var snapshot = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);
+
+        var stripped = snapshot.WithoutMarks();
+
+        Assert.All(stripped.Drawings, drawing => Assert.Empty(drawing.Marks));
+        Assert.All(stripped.Plates[0].Parts, part => Assert.Empty(part.Marks));
+        Assert.Equal(snapshot.Drawings.Select(drawing => drawing with { Marks = [] }), stripped.Drawings);
+        Assert.Equal(snapshot.Plates[0].Parts.Select(part => (part.ReportId, part.Geometry, part.Formed)),
+            stripped.Plates[0].Parts.Select(part => (part.ReportId, part.Geometry, part.Formed)));
+        Assert.Equal(snapshot.Plates[0].Utilization, stripped.Plates[0].Utilization);
+        // The snapshot it came from keeps its marks.
+        Assert.NotEmpty(snapshot.Plates[0].Parts[0].Marks);
+    }
+
+    [Fact]
+    public void WithMarks_GrowsBoundsByAMarksTrueExtentsOnly()
+    {
+        var bounds = new ReportBounds(0, 0, 6, 4);
+        var inside = new ReportContour([new ReportSegment(new ReportPoint(1, 2), new ReportPoint(5, 2), null, 0, 0, 0)], false);
+        // A quarter arc about (6, 4) from (7, 4) up to (6, 5), and a half arc the other way
+        // about (0, 0) from (1, 0) down and around to (-1, 0).
+        var quarter = new ReportContour([new ReportSegment(new ReportPoint(7, 4), new ReportPoint(6, 5),
+            new ReportPoint(6, 4), 1, 0, System.Math.PI / 2)], false);
+        var half = new ReportContour([new ReportSegment(new ReportPoint(1, 0), new ReportPoint(-1, 0),
+            new ReportPoint(0, 0), 1, 0, -System.Math.PI)], false);
+
+        Assert.Equal(bounds, NestReportGeometry.WithMarks(bounds, []));
+        Assert.Equal(bounds, NestReportGeometry.WithMarks(bounds, [inside]));
+        AssertBounds(new ReportBounds(0, 0, 7, 5), NestReportGeometry.WithMarks(bounds, [quarter]));
+        AssertBounds(new ReportBounds(-1, -1, 6, 4), NestReportGeometry.WithMarks(bounds, [half]));
+    }
+
     [Theory]
     [InlineData("missing")]
     [InlineData("nonfinite")]

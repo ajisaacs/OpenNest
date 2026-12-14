@@ -32,12 +32,24 @@ public sealed record ReportDrawing(string Id, string Name, long Required, long N
 
     /// <summary>True when the part is formed (bent or rolled) after cutting.</summary>
     public bool Formed { get; init; }
+
+    /// <summary>
+    /// The drawing's etch (scribe) marks, in the frame of <see cref="Geometry"/>. Display only:
+    /// they are not material and add nothing to its bounds.
+    /// </summary>
+    public ImmutableArray<ReportContour> Marks { get; init; } = [];
 }
 
 public sealed record ReportPlacement(string ReportId, ReportGeometry Geometry)
 {
     /// <summary>True when the part is formed (bent or rolled) after cutting.</summary>
     public bool Formed { get; init; }
+
+    /// <summary>
+    /// The placed part's etch (scribe) marks, rotated and moved with it. Display only: they are
+    /// not material and add nothing to its bounds or the plate's utilization.
+    /// </summary>
+    public ImmutableArray<ReportContour> Marks { get; init; } = [];
 }
 
 /// <summary>
@@ -92,4 +104,14 @@ public sealed record NestReportSnapshot(string Name, string Customer, string Not
     public TimeSpan? TotalCutTime => !HasCutTimes
         ? null
         : Plates.Aggregate(TimeSpan.Zero, (total, plate) => total + (plate.CutTime ?? TimeSpan.Zero) * plate.Copies);
+
+    /// <summary>
+    /// The same report with no etch marks to draw, for a reader who must not see them: an etched
+    /// label is strokes, which can spell a name the report's text fields hide.
+    /// </summary>
+    public NestReportSnapshot WithoutMarks() => this with
+    {
+        Drawings = [.. Drawings.Select(drawing => drawing with { Marks = [] })],
+        Plates = [.. Plates.Select(plate => plate with { Parts = [.. plate.Parts.Select(part => part with { Marks = [] })] })],
+    };
 }

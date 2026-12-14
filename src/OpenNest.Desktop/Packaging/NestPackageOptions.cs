@@ -34,7 +34,7 @@ public sealed record NestPackageOptions
     /// <summary>True when the customer or the part names are replaced.</summary>
     public bool IsAnonymous => ReplacementCustomer != null || GenericPartNames;
 
-    /// <summary>Whether the part files get etch marks.</summary>
+    /// <summary>Whether the part files get etch marks and the nest reports draw them.</summary>
     public bool WritesMarks => IncludeMarks ?? !GenericPartNames;
 
     /// <summary>The name suggested for an anonymous package made on <paramref name="day"/>, such as "RFQ1211".</summary>
