@@ -33,6 +33,7 @@
     "library-filter": "drawing-library.html#filter",
     "library-save": "drawing-library.html#save-to-library",
     "library-edit-drawing": "drawing-library.html#edit-drawing",
+    "library-update": "drawing-library.html#update-drawings",
     "drawing-sets": "drawing-sets.html",
     "set-editor": "drawing-sets.html#set-editor",
     "set-import-bom": "drawing-sets.html#import-bom",

@@ -23,6 +23,7 @@ namespace OpenNest.CNC.CuttingPlanning;
 public sealed record CuttingPlanStamp(string Fingerprint, bool Verified)
 {
     private const int Places = 9;
+    private const string SupersededPrefix = "replaced:";
     private static readonly double FullTurn = System.Math.Round(Angle.TwoPI, Places);
 
     /// <summary>The stamp for <paramref name="plate"/> as it stands.</summary>
@@ -30,6 +31,19 @@ public sealed record CuttingPlanStamp(string Fingerprint, bool Verified)
 
     /// <summary>True when <paramref name="plate"/> still has the layout this stamp was made for.</summary>
     public bool Matches(Plate plate) => string.Equals(Fingerprint, FingerprintOf(plate), StringComparison.Ordinal);
+
+    /// <summary>
+    /// <paramref name="layout"/> marked as made for outlines since replaced: no layout ever matches it,
+    /// though the fingerprint, which names no drawing, may come out the same again.
+    /// </summary>
+    public static string Supersede(string layout) => SupersededPrefix + layout;
+
+    public static bool IsSuperseded(string layout) =>
+        layout?.StartsWith(SupersededPrefix, StringComparison.Ordinal) == true;
+
+    /// <summary>The layout <see cref="Supersede"/> marked.</summary>
+    public static string BeforeSuperseded(string layout) =>
+        IsSuperseded(layout) ? layout[SupersededPrefix.Length..] : layout;
 
     /// <summary>Uppercase SHA-256 of the plate's planning-relevant layout.</summary>
     public static string FingerprintOf(Plate plate)

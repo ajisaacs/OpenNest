@@ -1,0 +1,73 @@
+{
+  "source": "raw/update-drawings.png",
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        14,
+        87,
+        58,
+        96
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        72,
+        178
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        309,
+        87,
+        208,
+        96
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        413,
+        183
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        517,
+        87,
+        296,
+        96
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        813,
+        135
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        655,
+        431,
+        74,
+        27
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        640,
+        445
+      ]
+    }
+  ]
+}

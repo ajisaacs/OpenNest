@@ -104,18 +104,10 @@ public sealed class LibraryDrawingInsert
             throw new ArgumentException("A library insert needs the server the drawing came from.", nameof(serverUrl));
 
         var label = Describe(record);
-        if (!string.Equals(package.Sha256, record.PackageSha256, StringComparison.OrdinalIgnoreCase))
-            return Refuse(nest, $"The downloaded package for {label} does not match the library record. Try again.");
-        if (package.Units != record.Units)
-            return Refuse(nest, $"The package for {label} is drawn in {UnitName(package.Units)}, "
-                + $"but its library record says {UnitName(record.Units)}.");
-        if (package.Units != nest.Units)
-            return Refuse(nest, $"{label} is drawn in {UnitName(package.Units)} and this nest is in "
-                + $"{UnitName(nest.Units)}. Converting units is not supported.");
+        if (PackageRefusal(nest, record, package) is { } refusal)
+            return Refuse(nest, refusal);
 
-        var link = new DrawingLibraryLink(serverKey, record.Id, record.Revision, record.CutType,
-            record.Thickness, record.MaterialName, record.MaterialGrade, record.Units, record.Notes,
-            record.PackageSha256.ToLowerInvariant());
+        var link = LinkTo(serverKey, record);
 
         var sameRevision = nest.Drawings.FirstOrDefault(d => d.Library?.IsSameRevision(link) == true);
         if (sameRevision != null)
@@ -134,32 +126,15 @@ public sealed class LibraryDrawingInsert
             return Refuse(nest, $"This nest already has a drawing named '{sameName.Name}' "
                 + $"({DescribeExisting(sameName)}), so {label} was not added. Rename one of them first.");
 
-        var blankNest = IsBlank(nest);
-        var differences = blankNest ? new List<string>() : Differences(nest, record);
+        var differences = AdoptRecord(nest, record, package.Drawing, link);
         var warnings = package.Warnings.ToList();
         if (differences.Count > 0)
             warnings.Add($"{label} differs from this nest: {string.Join("; ", differences)}. The drawing is "
                 + "added, but its drawing cut pins are dropped and the nest's cutting settings apply.");
-
-        // The record owns these fields; whatever the package holds for them is ignored.
         var drawing = package.Drawing;
-        drawing.Name = record.Name;
-        drawing.Customer = record.Customer;
-        // A field the record leaves unset means any material, so the copy takes the nest's.
-        var nestMaterial = nest.Material ?? new Material();
-        drawing.Material = new Material(
-            IsSet(record.MaterialName) ? record.MaterialName : nestMaterial.Name,
-            IsSet(record.MaterialGrade) ? record.MaterialGrade : nestMaterial.Grade,
-            drawing.Material?.Density ?? 0);
-        (record.Settings ?? new DrawingNestingSettings()).ApplyTo(drawing);
         drawing.Quantity.Required = quantity;
-        drawing.Library = link;
-        // Pins were authored for the library material and thickness; elsewhere the nest's
-        // cutting settings apply (D3). The link still records the revision the copy came from.
-        if (differences.Count > 0)
-            drawing.CutPins.Clear();
         return new LibraryDrawingInsert(nest, LibraryInsertKind.AddDrawing, drawing, quantity,
-            keepPins: differences.Count == 0, warnings, "", blankNest ? record : null);
+            keepPins: differences.Count == 0, warnings, "", IsBlank(nest) ? record : null);
     }
 
     /// <summary>Changes the planned nest; call at most once, and only for an insert that is not refused.</summary>
@@ -192,6 +167,58 @@ public sealed class LibraryDrawingInsert
         _applied = true;
     }
 
+    /// <summary>
+    /// Why the downloaded package cannot enter <paramref name="nest"/> at all (not the record's
+    /// package, or other units), or null when it can. Shared with <see cref="LibraryDrawingUpdate"/>.
+    /// </summary>
+    internal static string? PackageRefusal(Nest nest, DrawingLibraryRecord record, LibraryPackage package)
+    {
+        var label = Describe(record);
+        if (!string.Equals(package.Sha256, record.PackageSha256, StringComparison.OrdinalIgnoreCase))
+            return $"The downloaded package for {label} does not match the library record. Try again.";
+        if (package.Units != record.Units)
+            return $"The package for {label} is drawn in {UnitName(package.Units)}, "
+                + $"but its library record says {UnitName(record.Units)}.";
+        return UnitsRefusal(nest, record);
+    }
+
+    /// <summary>The refusal for a drawing in other units than the nest, or null when they agree.</summary>
+    internal static string? UnitsRefusal(Nest nest, DrawingLibraryRecord record) =>
+        record.Units == nest.Units ? null
+            : $"{Describe(record)} is drawn in {UnitName(record.Units)} and this nest is in "
+                + $"{UnitName(nest.Units)}. Converting units is not supported.";
+
+    internal static DrawingLibraryLink LinkTo(string serverKey, DrawingLibraryRecord record) =>
+        new(serverKey, record.Id, record.Revision, record.CutType, record.Thickness, record.MaterialName,
+            record.MaterialGrade, record.Units, record.Notes, record.PackageSha256.ToLowerInvariant());
+
+    /// <summary>
+    /// Writes the record's fields, nesting settings and link onto a package's drawing, which is to
+    /// be the nest's copy, and drops its cut pins when the record's material, grade or thickness
+    /// differ from the nest's (D3). Returns those differences; the nest is not changed.
+    /// </summary>
+    internal static IReadOnlyList<string> AdoptRecord(Nest nest, DrawingLibraryRecord record, Drawing drawing,
+        DrawingLibraryLink link)
+    {
+        var differences = IsBlank(nest) ? new List<string>() : Differences(nest, record);
+        // The record owns these fields; whatever the package holds for them is ignored.
+        drawing.Name = record.Name;
+        drawing.Customer = record.Customer;
+        // A field the record leaves unset means any material, so the copy takes the nest's.
+        var nestMaterial = nest.Material ?? new Material();
+        drawing.Material = new Material(
+            IsSet(record.MaterialName) ? record.MaterialName : nestMaterial.Name,
+            IsSet(record.MaterialGrade) ? record.MaterialGrade : nestMaterial.Grade,
+            drawing.Material?.Density ?? 0);
+        (record.Settings ?? new DrawingNestingSettings()).ApplyTo(drawing);
+        drawing.Library = link;
+        // Pins were authored for the library material and thickness; elsewhere the nest's
+        // cutting settings apply (D3). The link still records the revision the copy came from.
+        if (differences.Count > 0)
+            drawing.CutPins.Clear();
+        return differences;
+    }
+
     private static bool IsBlank(Nest nest) =>
         !IsSet(nest.Material?.Name) && !IsSet(nest.Material?.Grade) && nest.Thickness <= 0;
 
@@ -216,7 +243,7 @@ public sealed class LibraryDrawingInsert
 
     private static bool IsSet(string? value) => SharedListNames.Key(value).Length > 0;
 
-    private static string Describe(DrawingLibraryRecord record) =>
+    internal static string Describe(DrawingLibraryRecord record) =>
         string.IsNullOrWhiteSpace(record.Customer)
             ? $"library drawing '{record.Name}' revision {record.Revision}"
             : $"library drawing '{record.Name}' ({record.Customer}) revision {record.Revision}";

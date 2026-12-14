@@ -1,3 +1,4 @@
+using OpenNest.CNC.CuttingPlanning;
 using OpenNest.Undo;
 
 namespace OpenNest.Desktop.Tests;
@@ -103,5 +104,44 @@ public class NestWorkflowTests
 
         recorder.Undo();
         Assert.True(document.Nest.Plates[0].IsPosted);
+    }
+
+    /// <summary>
+    /// A library revision leaves the layout fingerprint alone, so the posted state must follow the
+    /// revision through the history: each one is posted only if its own outline was.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoAndRedoOfALibraryUpdate_KeepEachRevisionsOwnPostedState(bool repost)
+    {
+        var id = Guid.NewGuid();
+        DrawingLibraryLink Link(int revision) => new("http://library.test:8090", id, revision, CutType.Laser, 0.125,
+            "Mild Steel", "A36", Units.Inches, "", "");
+        var document = new Document { Nest = TestNests.OneSquare() };
+        document.Nest.Drawings.Single().Library = Link(1);
+        var recorder = new NestUndoRecorder(document);
+        recorder.Reset();
+        NestWorkflow.MarkPosted(document.Nest);
+
+        recorder.RecordChange("Update Drawings", () =>
+        {
+            var plate = document.Nest.Plates[0];
+            document.Nest.Drawings.Single().Library = Link(2);
+            plate.PostedLayout = CuttingPlanStamp.Supersede(plate.PostedLayout);
+        });
+        Assert.False(document.Nest.Plates[0].IsPosted);
+
+        recorder.Undo();
+        Assert.True(document.Nest.Plates[0].IsPosted);
+        recorder.Redo();
+        Assert.False(document.Nest.Plates[0].IsPosted);
+
+        if (!repost)
+            return;
+        // The new revision is posted; its stamp says nothing about the old one's NC file.
+        NestWorkflow.MarkPosted(document.Nest);
+        recorder.Undo();
+        Assert.False(document.Nest.Plates[0].IsPosted);
     }
 }

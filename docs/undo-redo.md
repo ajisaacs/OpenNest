@@ -34,7 +34,7 @@ Everything stored in the nest:
   Sequence by Path, placing and removing lead-ins, Plan Cutting's Apply, clearing lead-ins and
   cut-offs;
 - drawings: import, Shape Library, edit in the converter, drawing properties and quantities, delete, clean
-  unused, Drawing Library adds, a drawing's library link after Save to Drawing Library;
+  unused, Drawing Library adds, Update Drawings (every drawing updated together is one step), a drawing's library link after Save to Drawing Library;
 - the nest: its machine and the Nest > Edit fields other than identity (below).
 
 The Edit menu names the step: "Undo Rotate", "Redo Fill". `UndoRecordingTests` holds one test
@@ -52,7 +52,9 @@ Deliberately excluded:
 - the nest's identity: `Name`, `Status`, `MadeBy` and `DateCreated`. A restore carries them
   over from the live nest, so a Nest > Edit change of only these records nothing.
 - each plate's post stamp (`Plate.PostedLayout`): a restore gives each plate the live stamp in
-  its place, or a live stamp of the same layout, so posting stays done after Undo or Redo. A post
+  its place, or a live stamp of the same layout, so posting stays done after Undo or Redo. Between
+  plates holding different revisions of a library drawing (Update Drawings) it does not pass:
+  undoing the update restores the stamp it superseded, otherwise a plate keeps its own. A post
   that changes a stamp is saved with the nest, so it marks the nest unsaved without an entry
   (`NestUndoRecorder.MarkChangedOutsideHistory`, `UndoHistory.MarkUnsaved`: no state is the
   saved one until the next save). All `Document`

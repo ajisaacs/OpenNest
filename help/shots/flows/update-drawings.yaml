@@ -1,0 +1,72 @@
+description: >
+  The Update Drawings picture (drawing-library.md): a nest of three library drawings, two
+  of which get a newer revision (changed notes) while it is open. Database mode against
+  the seed server (README.md, Database-mode screens). It saves new library revisions, so
+  run it after the library flow, once per reset.
+steps:
+  - launch: database
+  # A fresh settings copy offers to upload this PC's settings to the server: keep them local.
+  - wait_window: {title: ^Shared Settings$, as: shared}
+  - click: {window: shared, button: 'No'}
+
+  # Cart Handle Gusset gives the empty nest its material, 0.125 Mild Steel A36.
+  - click: {control: Library, type: Button}
+  - wait_window: {title: ^Add from Drawing Library, as: add}
+  - wait: 2
+  - move_window: {window: add, x: 60, y: 40, width: 1400, height: 860}
+  - wait: 1
+  - set_text: {window: add, id: searchBox, text: Cart Handle Gusset, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a2{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  - set_text: {window: add, id: searchBox, text: Light Bracket, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a4{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  - set_text: {window: add, id: searchBox, text: Tongue Clip, wait: 2}
+  - click: {window: add, at: [80, 161], wait: 1}
+  - keys: {window: add, id: quantityBox, text: "^a2{TAB}"}
+  - click: {window: add, id: addButton, wait: 2}
+  - close_window: add
+  - wait: {gone: ^Add from Drawing Library, seconds: 1}
+
+  # Place the parts.
+  - click: {control: Auto Nest}
+  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait: 1
+  - click: {window: auto, button: Accept}
+  # Two top layouts: take the best one.
+  - wait_window: {title: ^Nesting Finished, as: finished, timeout: 120}
+  - click: {window: finished, button: Use This Layout, wait: 4}
+
+  # Someone saves a newer revision of two of them in the library.
+  - click: {menu: [File, Drawing Library...]}
+  - wait_window: {title: ^Drawing Library, as: lib}
+  - wait: 2
+  - move_window: {window: lib, x: 20, y: 20, width: 1880, height: 900}
+  - wait: 1
+  - set_text: {window: lib, id: searchBox, text: Light Bracket, wait: 2}
+  - click: {window: lib, at: [75, 169], wait: 1.5}
+  - click: {window: lib, id: editButton}
+  - wait_window: {title: ^Edit 'Light Bracket', as: edit}
+  - wait: 1.5
+  - keys: {window: edit, id: notesBox, text: Deburr}
+  - wait: 1
+  - click: {window: edit, id: saveButton, wait: 2}
+  - set_text: {window: lib, id: searchBox, text: Tongue Clip, wait: 2}
+  - click: {window: lib, at: [75, 169], wait: 1.5}
+  - click: {window: lib, id: editButton}
+  - wait_window: {title: ^Edit 'Tongue Clip', as: edit2}
+  - wait: 1.5
+  - keys: {window: edit2, id: notesBox, text: Deburr}
+  - wait: 1
+  - click: {window: edit2, id: saveButton, wait: 2}
+  - click: {window: lib, id: closeButton, wait: 1}
+  - wait: {gone: ^Drawing Library, seconds: 2}
+
+  # The first click after the library closes only activates the main window.
+  - click: {at: [150, 560], wait: 1}
+  - click: {menu: [Nest, Update Drawings...]}
+  - wait_window: {title: ^Update Drawings, as: update}
+  - wait: 2
+  - capture: {name: update-drawings, window: update}

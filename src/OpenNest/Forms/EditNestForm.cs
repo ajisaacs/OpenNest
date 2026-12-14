@@ -530,6 +530,7 @@ namespace OpenNest.Forms
 
             drawingListBox1.DeleteRequested += drawingListBox1_DeleteRequested;
             drawingListBox1.SaveToLibraryRequested += drawingListBox1_SaveToLibraryRequested;
+            drawingListBox1.UpdateDrawingsRequested += drawingListBox1_UpdateDrawingsRequested;
             drawingListBox1.AddToSetRequested += drawingListBox1_AddToSetRequested;
             drawingListBox1.RemoveUnusedRequested += drawingListBox1_RemoveUnusedRequested;
             drawingListBox1.OpenInConverterRequested += drawingListBox1_OpenInConverterRequested;
@@ -1672,6 +1673,71 @@ namespace OpenNest.Forms
             Properties.Settings.Default.DrawingLibraryCutType = form.Result.Saved.CutType.ToString();
             Properties.Settings.Default.Save();
             UpdateDrawingList();
+        }
+
+        private async void drawingListBox1_UpdateDrawingsRequested(object sender, Drawing drawing)
+        {
+            await UpdateLibraryDrawingsAsync(drawing);
+        }
+
+        /// <summary>
+        /// Updates chosen drawings to their latest library revision, keeping the layout, as one undo
+        /// step, then checks the changed plates and says what it found. The nest is saved by the user.
+        /// </summary>
+        /// <param name="selected">The drawing the dialog starts with checked; null checks every one with a newer revision.</param>
+        public async Task UpdateLibraryDrawingsAsync(Drawing selected = null)
+        {
+            const string caption = "Update Drawings";
+            if (!NestStorage.Settings.IsDatabaseMode)
+                return;
+            if (IsInspecting || (MdiParent as MainForm)?.IsUndoBusy(this) == true)
+            {
+                MessageBox.Show(this, "Finish or cancel the current nesting, save, cutting inspection or plate action first.",
+                    caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            IDrawingLibraryStore library;
+            try
+            {
+                library = NestStorage.CreateDrawingLibrary();
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(this, ex.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            using var form = new UpdateDrawingsForm(library, NestStorage.Settings.ServerUrl, Nest, selected);
+            if (form.ShowDialog(DialogOwner) != DialogResult.OK || form.PlannedUpdate == null)
+                return;
+
+            await ApplyLibraryUpdateAsync(form.PlannedUpdate, (text, icon) =>
+                MessageBox.Show(DialogOwner, text, caption, MessageBoxButtons.OK, icon));
+        }
+
+        /// <summary>Applies <paramref name="update"/> as one undo step, then reports the layout check.</summary>
+        internal async Task ApplyLibraryUpdateAsync(LibraryDrawingUpdate update, Action<string, MessageBoxIcon> showResult)
+        {
+            // Actions, previews and side panels can hold the parts about to be replaced.
+            PlateView.SetAction(typeof(ActionSelect));
+            PlateView.DeselectAll();
+            PlateView.ClearPreviewParts();
+            drawingListBox1.CancelPickup();
+            addPart = false;
+            if (IsSidePanelVisible)
+                HideSidePanel();
+
+            RecordChange("Update Drawings", update.Apply);
+            UpdateDrawingList();
+            UpdatePlateList();
+            PlateView.Invalidate();
+
+            // The plates are captured before the first await, so later edits cannot reach the check.
+            var checks = await update.CheckAsync();
+            if (!IsDisposed)
+                showResult(update.Describe(checks),
+                    checks.All(check => check.IsClear) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
         private async void drawingListBox1_AddToSetRequested(object sender, EventArgs e)

@@ -444,7 +444,7 @@ plans the insert (`OpenNest.Data.LibraryDrawingInsert`) before changing anything
 - Different units: refused (no conversion).
 - The same revision from the same server already in the nest: only the
   quantity is raised. A different revision of that drawing: refused; change
-  revisions through Update Drawings.
+  revisions through [Update Drawings](#update-drawings-desktop).
 - Another drawing with the same name: refused, naming both.
 
 Each add shows a green banner above the list naming what was added (or how many
@@ -489,6 +489,58 @@ the selected drawing on its own, at the entered **Quantity**, to the window's
 release panel ([below](#make-nests-the-release-panel)); **Edit Drawing...** (the
 button or the right-click menu) edits it. Its right-click menu also has the set
 and release items below.
+
+### Update Drawings (desktop)
+
+**Nest > Update Drawings...**, also on the drawing list's right-click menu (Database mode only),
+updates drawings of the open nest to the library's latest revision and keeps the layout. The
+logic is `OpenNest.Data.LibraryDrawingUpdate` (find, plan, apply, check), with
+`OpenNest.Desktop.LibraryUpdateDownload` fetching the packages; `UpdateDrawingsForm` only
+lists and asks.
+
+The dialog reads each linked drawing's current record and lists every drawing with the
+revision in the nest, the latest one and how many are placed. Every drawing with a newer
+revision starts checked, or only the right-clicked one when opened from the list. The others
+say why they are skipped: not from the library, linked to another server, no longer in the
+library, archived, already the latest, or drawn in other units (refused, as an insert is).
+**Update** downloads the checked revisions, verifies their SHA-256 and shows every warning
+below before anything changes.
+
+What an update does:
+
+- **Drawing.** The new revision takes the old one's place with the record's name, customer,
+  material, nesting settings and link, exactly as an insert maps them. The nest keeps its
+  required quantity, color and common-line permission, and its hand-set unload and formed
+  answers where the revision has none. Edits made to the nest's copy are replaced; the dialog
+  says so. A drawing renamed in the library takes the new name unless another drawing in the
+  nest has it, in which case it keeps its name; both warn. A nest holding two drawings with one
+  name is refused until one is renamed.
+- **Parts.** Every placed part on every plate is replaced at the same place in the cut sequence,
+  with the same rotation and the same choice to ignore the drawing's cut pins.
+- **Another origin or size.** The lower-left corner of the drawing's material (marks excluded, in
+  the drawing's own frame) stays where it was on the sheet. A revision with another origin
+  therefore leaves the material in place, and one with another size grows or shrinks from that
+  corner and warns. A corner that moved 0.001 in (0.025 mm) or less, such as a cleaned-up
+  outline, keeps the exact location.
+- **Lead-ins and cut plans.** Lead-ins on the replaced parts, locked ones included, are removed
+  after a warning, because they belong to the old outline. The plate's plan then reads out of
+  date (or not planned when no lead-ins are left), and a posted plate no longer counts as posted.
+  The old plan and posted stamps are marked superseded, so lead-ins placed again at the same poses
+  match neither. Undoing the update brings the old posted state back; Redo drops it again.
+  This also happens for a revision that changed only details.
+- **Cut-offs** on the changed plates are trimmed again to the new outlines.
+- **Common-line groups** keep their members and kerf. The check reports a group whose new
+  outlines no longer share a cut.
+- **Material, grade or thickness** differing from the nest's: a warning names them and the
+  drawing's cut pins are dropped, as an insert does. The nest's own material and thickness
+  never change.
+
+After the swap the plates that changed go through the layout check
+(`PlateOverlapAnalyzer.CapturePlate` and `Analyze`) and the result is always shown per plate: overlaps,
+part spacing, parts off the plate or outside the work area, clamps, broken common lines and
+parts that could not be checked. An incomplete check is never reported as clear. Problems
+are not undone automatically: one Undo reverts the whole update. Nothing reaches the server
+until the nest is saved.
 
 ### Export from the Drawing Library (desktop)
 

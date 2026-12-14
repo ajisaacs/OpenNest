@@ -115,6 +115,8 @@ Before adding, OpenNest checks the drawing against the nest:
 - **Already in the nest:** only its quantity goes up.
 - **Another drawing with the same name** in the nest: it isn't added. Rename one of
   them first.
+- **An older revision already in the nest:** it isn't added. Use
+  [Update Drawings](#update-drawings) to bring in the newer one.
 
 A drawing saved with no material or grade, or with a thickness of 0, suits every nest,
 for example a test square you cut before each job. It's listed whatever the nest's
@@ -129,6 +131,44 @@ The drawing in the nest is a copy. Editing it in the nest never changes the libr
    **Required**, **Nested** and **Remaining**. Click a **Required** number to change
    it. The change applies to the nest right away.
 2. The totals for the whole nest.
+
+## Update drawings to the latest revision {#update-drawings}
+
+A nest keeps the revision of a library drawing it was made with. When someone saves a
+newer revision, bring it into the nest without laying out the parts again: choose
+**Nest > Update Drawings...**, or right-click a drawing in the drawing list and choose
+**Update Drawings...**.
+
+![Update Drawings dialog](images/update-drawings.png)
+
+1. **Update.** Check the drawings to update. From the Nest menu, every drawing with a
+   newer revision starts checked; from the right-click menu, only the drawing you clicked.
+   **Check All** checks the rest.
+2. **In Nest** and **Latest** are the revision this nest has and the newest one in the
+   library. **Placed** is how many parts are on the plates.
+3. **Status** says when a newer revision is available, or why a drawing is skipped: it isn't
+   from the library, came from another server, is archived, is already the latest, or is
+   drawn in other units.
+4. Click **Update**.
+
+Placed parts stay where they are, at the same rotation and place in the cutting order, and
+the drawing keeps its quantity and color in this nest. Its other details and nesting settings
+come from the library. Any edits made to the drawing in this nest are replaced.
+
+OpenNest asks before updating when you should know something first:
+
+- **The size changed.** Each part keeps its drawing's lower-left corner in place, so it may
+  now overlap a neighbor or leave a gap.
+- **Placed parts have lead-ins.** They are removed, because they were made for the old
+  outline. Run [Plan Cutting](cutting-planner.md) again before posting.
+- **The material, grade or thickness differs** from the nest's. The nest's cutting settings
+  are used, as when you add a drawing.
+- **The drawing was renamed** in the library.
+
+After the update OpenNest checks the plates that changed and tells you about parts that
+overlap, sit too close together or run off the plate, and about parts it couldn't check. To go
+back, choose **Edit > Undo Update Drawings**; one undo puts every updated drawing back.
+Save the nest to keep the update.
 
 ## Import files into the library {#import-files}
 
@@ -200,6 +240,7 @@ Click **Edit Drawing...** in the library, or right-click a drawing and choose
    something.
 
 If your changes would make the drawing match another library drawing, OpenNest names
-it and asks before saving. Nests that already hold the drawing keep their copy.
+it and asks before saving. Nests that already hold the drawing keep their copy until you
+[update it](#update-drawings).
 [Drawing sets](drawing-sets.md) always use the newest revision, so their next release
 gets your changes.

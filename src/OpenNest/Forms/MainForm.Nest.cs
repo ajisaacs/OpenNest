@@ -33,6 +33,12 @@ namespace OpenNest.Forms
             activeForm?.AddFromDrawingLibrary();
         }
 
+        private async void UpdateDrawings_Click(object sender, EventArgs e)
+        {
+            if (activeForm != null)
+                await activeForm.UpdateLibraryDrawingsAsync();
+        }
+
         private void NestMenu_Opening(object sender, EventArgs e)
         {
             // The drawing library lives on the nest server; File mode has nothing to browse.
@@ -40,6 +46,8 @@ namespace OpenNest.Forms
             mnuNest.DropDown.ShowItemToolTips = true;
             mnuNestDrawingLibrary.Enabled = activeForm != null && databaseMode;
             mnuNestDrawingLibrary.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
+            mnuNestUpdateDrawings.Enabled = mnuNestDrawingLibrary.Enabled;
+            mnuNestUpdateDrawings.ToolTipText = mnuNestDrawingLibrary.ToolTipText;
             // Parts can be added without a plate change, so refresh the clear state on open.
             mnuNestClear.Enabled = activeForm?.PlateManager.CanClearAll ?? false;
             BuildMachineMenu();

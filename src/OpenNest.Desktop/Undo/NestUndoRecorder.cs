@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Data;
 using OpenNest.IO;
@@ -271,25 +272,42 @@ namespace OpenNest.Undo
         /// Posting is not undoable, so a restore keeps what the live nest knows about it: each
         /// restored plate takes the stamp of the live plate in its place (a stamp counts only while
         /// its layout matches, so a different layout reads as changed since posting), and a plate
-        /// whose layout the live nest posted elsewhere, after a plate move, counts as posted.
+        /// whose layout the live nest posted elsewhere, after a plate move, counts as posted. A stamp
+        /// names no drawing, so it never passes between plates holding different revisions of a library
+        /// drawing (Update Drawings): undoing the update brings back the stamp it superseded, and
+        /// otherwise the restored plate keeps its own.
         /// </summary>
         internal static void CarryPostedLayouts(Nest live, Nest restored)
         {
-            var posted = live.Plates
-                .Where(plate => plate.IsPosted)
-                .Select(plate => plate.PostedLayout)
-                .ToHashSet(StringComparer.Ordinal);
+            var posted = live.Plates.Where(plate => plate.IsPosted).ToList();
             for (var i = 0; i < restored.Plates.Count; i++)
             {
                 var plate = restored.Plates[i];
                 if (i < live.Plates.Count && live.Plates[i].PostedLayout is { } stamp)
-                    plate.PostedLayout = stamp;
+                {
+                    if (!HoldsOtherRevisions(live.Plates[i], plate))
+                        plate.PostedLayout = stamp;
+                    else if (CNC.CuttingPlanning.CuttingPlanStamp.IsSuperseded(stamp)
+                        && !CNC.CuttingPlanning.CuttingPlanStamp.IsSuperseded(plate.PostedLayout))
+                        plate.PostedLayout = CNC.CuttingPlanning.CuttingPlanStamp.BeforeSuperseded(stamp);
+                }
                 if (plate.IsPosted || posted.Count == 0)
                     continue;
                 var layout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
-                if (posted.Contains(layout))
+                if (posted.Any(other => string.Equals(other.PostedLayout, layout, StringComparison.Ordinal)
+                    && !HoldsOtherRevisions(other, plate)))
                     plate.PostedLayout = layout;
             }
+        }
+
+        /// <summary>True when the plates hold parts of one library drawing at different revisions.</summary>
+        private static bool HoldsOtherRevisions(Plate a, Plate b)
+        {
+            var revisions = Links(a).ToLookup(link => (link.ServerKey, link.Id), link => link.Revision);
+            return Links(b).Any(link => revisions[(link.ServerKey, link.Id)].Any(revision => revision != link.Revision));
+
+            static IEnumerable<DrawingLibraryLink> Links(Plate plate) =>
+                plate.Parts.Select(part => part?.BaseDrawing?.Library).Where(link => link != null).Distinct();
         }
     }
 }

@@ -120,7 +120,8 @@ Needs the .NET 8 SDK and `pip install ezdxf`.
    is refused), and answer **No** when OpenNest offers to upload its settings to it.
    `releases` makes two releases in one session, the second while the first one's drafts
    are still open in tabs. It makes nests, so run it once per reset; the library and
-   sets pictures don't change with it.
+   sets pictures don't change with it. Run `update-drawings` after them: it saves new
+   revisions of two library drawings, so run it once per reset too.
 3. `python tools/seed/copy_nests.py http://127.0.0.1:8095 .seed/catalog.json` adds six
    saved nests in every status by copying the drafts' layouts, for **File > Open**.
 4. `python tools/run_flows.py nest-server`.

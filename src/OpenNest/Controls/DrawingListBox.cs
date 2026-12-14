@@ -41,6 +41,8 @@ namespace OpenNest.Controls
             };
             var addToSetItem = new ToolStripMenuItem("Add Library Drawings to Set...");
             addToSetItem.Click += (s, e) => AddToSetRequested?.Invoke(this, EventArgs.Empty);
+            var updateDrawingsItem = new ToolStripMenuItem("Update Drawings...") { Name = "mnuUpdateDrawings" };
+            updateDrawingsItem.Click += (s, e) => UpdateDrawingsRequested?.Invoke(this, SelectedItem as Drawing);
             var saveToLibrarySeparator = new ToolStripSeparator();
             var openInConverterItem = new ToolStripMenuItem("Open in CAD Converter...");
             openInConverterItem.Click += (s, e) =>
@@ -69,6 +71,9 @@ namespace OpenNest.Controls
                 saveToLibraryItem.Available = hasDrawing && SaveToLibraryRequested != null;
                 saveToLibraryItem.Enabled = SaveToLibraryUnavailableReason == null;
                 saveToLibraryItem.ToolTipText = SaveToLibraryUnavailableReason ?? "";
+                updateDrawingsItem.Available = UpdateDrawingsRequested != null;
+                updateDrawingsItem.Enabled = SaveToLibraryUnavailableReason == null;
+                updateDrawingsItem.ToolTipText = SaveToLibraryUnavailableReason ?? "";
                 addToSetItem.Available = AddToSetRequested != null;
                 addToSetItem.Enabled = SaveToLibraryUnavailableReason == null;
                 addToSetItem.ToolTipText = SaveToLibraryUnavailableReason ?? "";
@@ -81,6 +86,7 @@ namespace OpenNest.Controls
                 e.Cancel = !menu.Items.Cast<ToolStripItem>().Any(item => item.Available);
             };
             menu.Items.Add(saveToLibraryItem);
+            menu.Items.Add(updateDrawingsItem);
             menu.Items.Add(addToSetItem);
             menu.Items.Add(saveToLibrarySeparator);
             menu.Items.Add(openInConverterItem);
@@ -125,14 +131,20 @@ namespace OpenNest.Controls
         public event EventHandler<Drawing> SaveToLibraryRequested;
 
         /// <summary>
+        /// Raised when Update Drawings is chosen, with the selected drawing or null: the command
+        /// lists the whole nest and starts with that drawing checked.
+        /// </summary>
+        public event EventHandler<Drawing> UpdateDrawingsRequested;
+
+        /// <summary>
         /// Raised when Add Library Drawings to Set is chosen; it acts on the whole nest, not the
         /// selected drawing.
         /// </summary>
         public event EventHandler AddToSetRequested;
 
         /// <summary>
-        /// Why Save to Drawing Library and Add Library Drawings to Set are disabled, shown as their
-        /// tooltip; null enables them.
+        /// Why the library commands (Save to Drawing Library, Update Drawings and Add Library
+        /// Drawings to Set) are disabled, shown as their tooltip; null enables them.
         /// </summary>
         public string SaveToLibraryUnavailableReason { get; set; }
 
