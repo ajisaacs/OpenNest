@@ -104,6 +104,20 @@ public class McpToolAnnotationTests
         Assert.Equal(AdditiveTools, Names(additive));
     }
 
+    // A tool that can save is a writing tool even when a call only reports: hints describe the tool,
+    // not one call's arguments, and a client must not run the saving call unasked.
+    [Theory]
+    [InlineData("renest_server_nest", false)]
+    [InlineData("update_server_nest_drawings", true)]
+    public void AToolWithADryRunIsStillDestructive(string name, bool idempotent)
+    {
+        var tool = Assert.Single(PublishedTools(), tool => tool.Name == name);
+
+        Assert.False(tool.Annotations!.ReadOnlyHint);
+        Assert.True(tool.Annotations.DestructiveHint);
+        Assert.Equal(idempotent, tool.Annotations.IdempotentHint);
+    }
+
     [Fact]
     public void NoToolReachesBeyondTheSessionLocalFilesAndTheShopsOwnServers()
     {

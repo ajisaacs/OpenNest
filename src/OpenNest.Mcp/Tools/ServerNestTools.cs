@@ -17,8 +17,8 @@ namespace OpenNest.Mcp.Tools
 {
     /// <summary>
     /// Database-mode tools for the nests saved on the nest server: changing a nest's fields,
-    /// re-nesting it and summarizing it. <c>load_nest</c> (<see cref="InputTools"/>) loads one
-    /// into the session.
+    /// updating its drawings from the library, re-nesting it and summarizing it. <c>load_nest</c>
+    /// (<see cref="InputTools"/>) loads one into the session.
     /// </summary>
     [McpServerToolType]
     public class ServerNestTools
@@ -166,21 +166,9 @@ namespace OpenNest.Mcp.Tools
                     return $"Nothing to change; {record.Name} stays at revision {record.Revision} "
                         + $"({NestStatuses.DisplayName(before.Status)}, {Material(before.MaterialName, before.MaterialGrade, before.Thickness, units)}).";
 
-                var bytes = SheetSizeTrials.Write(read);
-                NestRecord saved;
-                try
-                {
-                    // If-Match: the server refuses the save when the nest has moved past this revision.
-                    saved = await _server.Nests.UpdateFileAsync(record.Id, bytes,
-                        NestRecordFactory.FromNest(read, record.Id, bytes.LongLength), record.Revision, cancellationToken);
-                }
-                catch (IOException)
-                {
-                    var now = await _server.Nests.GetMetadataAsync(record.Id, cancellationToken);
-                    if (now == null || now.Revision == record.Revision)
-                        throw;
-                    return Error(SavedSince(record.Name, record.Revision, now.Revision));
-                }
+                var (saved, saveError) = await SaveRevisionAsync(read, record, cancellationToken);
+                if (saved == null)
+                    return Error(saveError);
 
                 var sb = new StringBuilder();
                 sb.AppendLine($"Saved {saved.Name} revision {saved.Revision} (id {saved.Id}, {NestStatuses.DisplayName(saved.Status)}).");
@@ -206,6 +194,65 @@ namespace OpenNest.Mcp.Tools
                         sb.AppendLine($"- {d.Name}: {Material(d.Library.MaterialName, d.Library.MaterialGrade, d.Library.Thickness, d.Library.Units)} (library rev {d.Library.Revision})");
                 }
                 return sb.ToString();
+            });
+
+        [McpServerTool(Name = "update_server_nest_drawings", Title = "Update Server Nest Drawings", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+        [Description("Update drawings in a saved nest to their latest library revision, keeping the layout: each placed part is replaced at the same place, without its lead-ins. By default a dry run on a copy that saves nothing; save: true saves one new nest revision, also when the layout check finds problems. Returns each drawing's nest and latest revision, why any is skipped, warnings, and the check of the changed plates (overlaps, part spacing, edges, clamps, and whether the check was incomplete). The save is refused when the nest was saved since it was read or since the given revision.")]
+        public Task<string> UpdateServerNestDrawings(
+            [Description("Nest id or exact name (e.g. N26-0001)")] string nest,
+            [Description("Exact names of the nest's drawings to update; omit for every drawing with a newer library revision")] string[] drawings = null,
+            [Description("Save the update to the nest server (default false: only report what it would do)")] bool save = false,
+            [Description("The nest revision you last read, e.g. from the dry run; refused if the nest has been saved since")] int? revision = null,
+            CancellationToken cancellationToken = default) =>
+            _server.RunAsync(async () =>
+            {
+                var (read, record, error) = await _lookup.ReadNestAsync(nest, cancellationToken);
+                if (read == null)
+                    return Error(error);
+                if (revision is { } expected && expected != record.Revision)
+                    return Error(SavedSince(record.Name, expected, record.Revision));
+
+                var candidates = await LibraryDrawingUpdate.FindAsync(read, _server.ServerUrl, _server.Library, cancellationToken);
+                var chosen = candidates;
+                if (drawings is { Length: > 0 })
+                {
+                    var names = drawings.Select(name => name?.Trim() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    chosen = candidates.Where(c => names.Contains(c.Drawing.Name)).ToList();
+                    names.ExceptWith(chosen.Select(c => c.Drawing.Name));
+                    if (names.Count > 0)
+                        return Error($"{record.Name} has no drawing named {string.Join(", ", names.Select(name => $"'{name}'"))}. "
+                            + $"Its drawings: {string.Join(", ", candidates.Select(c => c.Drawing.Name))}.");
+                }
+
+                var update = await LibraryUpdateDownload.PlanAsync(read, _server.ServerUrl, _server.Library, chosen, cancellationToken);
+                var sb = new StringBuilder();
+                sb.AppendLine("Drawings (revision in the nest, latest in the library, copies nested):");
+                // Listed before the update, which replaces the parts it counts.
+                foreach (var candidate in candidates)
+                    AppendCandidate(sb, candidate, update.Items.FirstOrDefault(i => ReferenceEquals(i.Previous, candidate.Drawing)));
+
+                var header = $"{record.Name} | id {record.Id} | revision {record.Revision} | {NestStatuses.DisplayName(record.Status)}{Environment.NewLine}";
+                if (!update.Updates.Any())
+                    return $"Nothing to update; {record.Name} stays at revision {record.Revision}.{Environment.NewLine}{header}{sb}";
+
+                update.Apply();
+                var checks = await update.CheckAsync(cancellationToken);
+                sb.AppendLine(save ? "Result:" : "Result on a copy of the nest:");
+                sb.AppendLine(Echo(update.Describe(checks)));
+                if (checks.Count == 0)
+                    sb.AppendLine("No placed part changed, so there was no plate to check.");
+                var incomplete = checks.Where(check => !check.IsComplete).Select(check => check.PlateNumber).ToList();
+                if (incomplete.Count > 0)
+                    sb.AppendLine($"The check is incomplete on plate {string.Join(", ", incomplete)}: those plates may have problems it did not find.");
+                if (record.Status is not (NestStatus.Draft or NestStatus.Quote))
+                    sb.AppendLine($"Note: this nest is {NestStatuses.DisplayName(record.Status)}, so its sheets may already be posted or cut with the old revision.");
+                if (!save)
+                    return $"Dry run: nothing was saved. Call again with save: true and revision: {record.Revision} to save it.{Environment.NewLine}{header}{sb}";
+
+                var (saved, saveError) = await SaveRevisionAsync(read, record, cancellationToken);
+                if (saved == null)
+                    return Error(saveError);
+                return $"Saved {saved.Name} revision {saved.Revision} (was {record.Revision}).{Environment.NewLine}{header}{sb}";
             });
 
         [McpServerTool(Name = "renest_server_nest", Title = "Re-nest Server Nest", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -290,6 +337,46 @@ namespace OpenNest.Mcp.Tools
                     sb.AppendLine($"  {drawing.Name}: {drawing.Quantity.Required} / {drawing.Quantity.Nested}");
                 return sb.ToString();
             });
+
+        // One drawing of an update: its revisions, what happens to it and the warnings to read first.
+        // planned is null for a drawing that is skipped or was not asked for.
+        private static void AppendCandidate(StringBuilder sb, LibraryUpdateCandidate candidate, LibraryUpdateItem planned)
+        {
+            var outcome = planned switch
+            {
+                { IsRefused: true } => "not updated: " + Echo(planned.Refusal),
+                not null => "update",
+                null when candidate.CanUpdate => "newer revision available, not asked for",
+                null => "skipped: " + Echo(candidate.Reason),
+            };
+            sb.AppendLine($"- {candidate.Drawing.Name}: rev {candidate.NestRevision?.ToString() ?? "(none)"}, "
+                + $"latest {candidate.LatestRevision?.ToString() ?? "(unknown)"}, {candidate.Drawing.Quantity.Nested} nested | {outcome}");
+            foreach (var warning in planned?.Warnings ?? Array.Empty<string>())
+                sb.AppendLine("  Warning: " + Echo(warning));
+        }
+
+        /// <summary>
+        /// Saves <paramref name="nest"/> over the revision <paramref name="read"/> names. Null and an
+        /// error when someone saved the nest since; any other failure is thrown.
+        /// </summary>
+        private async Task<(NestRecord Saved, string Error)> SaveRevisionAsync(Nest nest, NestRecord read,
+            CancellationToken cancellationToken)
+        {
+            var bytes = SheetSizeTrials.Write(nest);
+            try
+            {
+                // If-Match: the server refuses the save when the nest has moved past this revision.
+                return (await _server.Nests.UpdateFileAsync(read.Id, bytes,
+                    NestRecordFactory.FromNest(nest, read.Id, bytes.LongLength), read.Revision, cancellationToken), null);
+            }
+            catch (IOException)
+            {
+                var now = await _server.Nests.GetMetadataAsync(read.Id, cancellationToken);
+                if (now == null || now.Revision == read.Revision)
+                    throw;
+                return (null, SavedSince(read.Name, read.Revision, now.Revision));
+            }
+        }
 
         private static string SavedSince(string name, int expected, int now) =>
             $"Someone saved {name} since revision {expected} (now revision {now}); nothing was changed. Read it again and retry.";

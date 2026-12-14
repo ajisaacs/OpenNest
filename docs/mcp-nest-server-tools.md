@@ -87,6 +87,7 @@ in-memory nest. The table lists the tools that reach the nest server; the sessio
 | `update_set` | server, replaces | Next revision: omitted fields keep their value, `members` replaces the list, and `archived` archives (`true`) or restores (`false`) the set through the server's archive and restore, so releases already made are kept. The `If-Match` revision is the one just read. The server edits only a live set, so an archived set's details change only with `archived: false` (restored first); details plus `archived: true` save the edit, then the archive. Nothing is saved when nothing differs; the result lists each changed field, old -> new. |
 | `plan_release` | no | `sets: [{set, quantity}]` (kits) and `drawings: [{drawing, quantity}]` (on their own) into material groups (`SetReleasePlan.Build`): each group's key, parts, warnings, refusal, and the Draft nests it could merge into (`SetReleasePlan.FindDraftsAsync`). |
 | `make_nests` | server, replaces | The release; see below. |
+| `update_server_nest_drawings` | server, replaces | Updates a saved nest's drawings to their latest library revision and keeps the layout; a dry run unless `save: true`. See below. |
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
@@ -131,6 +132,39 @@ own nest (with ledger stock first when set up), so the kept layout may differ sl
 its trial when the engine is not deterministic. The saved nest keeps the chosen size or options as its
 defaults. The engine's own stock choice with plate options minimizes net area, not sheet
 count, which is why sizes are also tried alone.
+
+### update_server_nest_drawings
+
+The desktop's [Update Drawings](nest-storage.md#update-drawings-desktop) for a nest saved on the
+nest server, with the same code and so the same rules (`LibraryDrawingUpdate`, with
+`LibraryUpdateDownload` fetching the packages): what is skipped, what an update replaces, which
+corner stays in place, and what happens to lead-ins, cut plans, cut-offs and common lines.
+
+- `nest` is an id or exact name. `drawings` limits the update to the nest's drawings with those
+  exact names (case ignored); a name the nest does not have is refused with the names it has.
+  Without it every drawing with a newer revision is updated.
+- **It is a dry run by default.** The nest is read as `load_nest` reads it, and the update and the
+  layout check run on that in-memory copy; nothing goes to the server. Only `save: true` saves
+  the copy, as one new nest revision. There is no undo, but the nest's revision history keeps the
+  revision before it.
+- `revision` refuses the call, dry run or not, when the nest has been saved since. The save itself
+  always sends the revision just read (`UpdateFileAsync` with If-Match), as `update_server_nest`
+  does, so a save someone made meanwhile is never overwritten. The library is read again by each
+  call: a drawing revised after the dry run is saved at its newer revision, and the result says
+  which one.
+- The result lists every drawing with its revision in the nest, the latest one, the copies nested
+  and what happens to it: updated, with its warnings; skipped or not updated, and why; or newer but
+  not asked for. Then come the parts and plates changed and what the layout check found on each of
+  those plates: overlaps, part spacing, parts off the plate or outside the work area, clamps,
+  broken common lines and parts that could not be checked. An incomplete check names its plates and
+  is never reported as clear.
+- The check does not refuse the save, as on the desktop: read the dry run first. Findings are of
+  the whole plate, so they can include problems it had before the update.
+- A nest of any status can be updated. For one that is not Draft or Quote the result notes that
+  its sheets may already be posted or cut with the old revision.
+- When no drawing can be updated, nothing is saved and the answer starts with `Nothing to update`.
+
+Tests: `tests/OpenNest.Server.Tests/McpUpdateNestDrawingsTests.cs`.
 
 ### renest_server_nest
 
@@ -216,8 +250,9 @@ does:
     `export_drawing`, `post_nest` and `export_package` only with `overwrite`; `print_nest` replaces its output PDF;
     `test_engine` its result file;
   - on the nest server: `add_library_drawing` (with `revise`), `update_library_drawing`,
-    `update_set`, `update_server_nest`, `renest_server_nest`, `make_nests` (when it merges into a
-    Draft) and `undo_release`.
+    `update_set`, `update_server_nest`, `update_server_nest_drawings` and `renest_server_nest` (a
+    dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
+    merges into a Draft) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
   `fill_plate`, `pack_plate`, `add_library_drawing` (`allowDuplicate` adds another),
@@ -270,6 +305,9 @@ get_server_nest {"nest": "N26-0001"}
 print_nest {"nest": ["N26-0001"], "what": "parts"}
 load_nest {"nest": "N26-0001"}
 renest_server_nest {"nest": "N26-0001", "sheetSizes": ["72x144"]}
+update_server_nest_drawings {"nest": "N26-0001", "drawings": ["1001 A01 PT01"]}
+update_server_nest_drawings {"nest": "N26-0001", "drawings": ["1001 A01 PT01"],
+                             "save": true, "revision": 2}
 undo_release {"release": "<id from make_nests>"}
 ```
 

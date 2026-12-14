@@ -542,6 +542,10 @@ parts that could not be checked. An incomplete check is never reported as clear.
 are not undone automatically: one Undo reverts the whole update. Nothing reaches the server
 until the nest is saved.
 
+Agents update a saved nest by the same rules with the MCP tool `update_server_nest_drawings`, a dry
+run unless told to save; see
+[MCP nest server tools](mcp-nest-server-tools.md#update_server_nest_drawings).
+
 ### Export from the Drawing Library (desktop)
 
 Both forms of the browser can export without changing the library or any nest
