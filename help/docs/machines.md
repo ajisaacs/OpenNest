@@ -153,7 +153,8 @@ feeds. Leave it blank to use the cut-time settings on each PC.
 **Head raise time**, on the same tab, is how many seconds the machine takes to raise the head and
 lower it again for one rapid, from 0 to 60. Cut times add it to every rapid made with the head
 raised. Time it on the machine: run the same long rapid with and without a head raise, and enter
-the difference. Leave it blank to add nothing.
+the difference. Leave it blank to add nothing. With a heat start limit set, Plan Cutting also uses it
+to choose which part to cut next.
 
 ## Spacing from the machine {#machine-spacing}
 

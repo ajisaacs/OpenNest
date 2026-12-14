@@ -31,11 +31,12 @@ internal sealed record CuttingHeat(double StartLimit, ThermalParameters Thermal,
 /// <summary>
 /// One part as the heat-aware order sees it: where the tool reaches and leaves it, its cut extent
 /// (where its heat goes and what a rapid passes over once it is cut), its cut length and pierces,
-/// and whether it may be reached with the head raised: only a part whose program the planner
-/// writes, since the rapid into a program kept as given cannot be marked.
+/// whether it may be reached with the head raised: only a part whose program the planner
+/// writes, since the rapid into a program kept as given cannot be marked; and whether a long rapid to
+/// it takes the safety raise, as one to a cut-off does too.
 /// </summary>
 internal readonly record struct CuttingHeatItem(Vector Arrival, Vector Exit, Box Extent, double CutLength, int Pierces,
-    bool CanRaise = true);
+    bool CanRaise = true, bool TakesSafetyRaise = true);
 
 /// <summary>
 /// What a heat-aware order is planned from: where the tool starts, every part's data by ordinal,
@@ -47,19 +48,21 @@ internal sealed record CuttingHeatJob(Vector Start, IReadOnlyList<CuttingHeatIte
 
 /// <summary>
 /// When the rest of a plate is planned again: the parts already cut, in order from
-/// <paramref name="Origin"/> (their heat counts and a rapid over them is a jump), and whether the
-/// heat moved their order.
+/// <paramref name="Origin"/> (their heat counts and a rapid over them is a jump), whether the
+/// heat moved their order, and the parts among them reached by a heat jump (null for none).
 /// </summary>
-internal sealed record CuttingHeatReplan(IReadOnlyList<int> CutBefore, Vector Origin, bool MovedBefore);
+internal sealed record CuttingHeatReplan(IReadOnlyList<int> CutBefore, Vector Origin, bool MovedBefore,
+    IReadOnlySet<int> Jumps = null);
 
 /// <summary>
 /// Keeps Plan Cutting from starting work where the cut so far left the sheet hot. The work comes
 /// in pieces in a plain order: single parts along the plain tour, or the lines of a large grid's
 /// serpentine (<see cref="CuttingGridOrder.Lines"/>), each cut in order from whichever end lies
 /// nearer. Before each piece the rule estimates the temperature where it starts when the tool gets
-/// there (<see cref="HeatEstimate"/>): the plain order's next piece is cut when it is at or under
-/// <see cref="CuttingHeat.StartLimit"/>; otherwise the nearest piece under the limit, counting
-/// the head raise time for a move across cut parts; otherwise the coolest. A move whose
+/// there, a head raise of known time included (<see cref="HeatEstimate"/>): the plain order's next
+/// piece is cut when it is at or under <see cref="CuttingHeat.StartLimit"/>; otherwise the nearest
+/// piece under the limit, counting the head raise time for a move across cut parts; otherwise the
+/// coolest. A move whose
 /// straight rapid passes over a part already cut is a heat jump: the search reaches that piece's
 /// first part with the head raised. A part that cannot take a raise is reached across cut parts
 /// head-down only when no other piece is ready. A proposal like the plain order: the search still
@@ -131,7 +134,9 @@ internal static class CuttingHeatOrder
             foreach (var part in cutBefore)
             {
                 var item = job.Items[part];
-                estimate.Cut(item, estimate.TravelSeconds(replayed.DistanceTo(item.Arrival)));
+                var travel = estimate.TravelSeconds(replayed.DistanceTo(item.Arrival));
+                // The jumps are the order's own, which stand for these parts.
+                estimate.Cut(item, travel + estimate.RaiseTime(item, replan.Jumps?.Contains(part) == true, travel));
                 replayed = item.Exit;
             }
             position = job.Start;
@@ -139,6 +144,25 @@ internal static class CuttingHeatOrder
         }
 
         private double Limit => job.Heat.StartLimit;
+
+        // Whether this walk's jumps are sure to be cut head up. Until the heat moves the order, Run may
+        // still return the plain one with no jumps, so a raise must not pass for cooling time yet. A
+        // jump made before then that stands after all is left out of the clock.
+        private bool JumpsStand => moved || movedBefore || options.Planned;
+
+        // The raise time the clock counts for a move to a part.
+        private double RaiseTime(int part, bool jump, double travel) =>
+            estimate.RaiseTime(state.Items[part], jump && JumpsStand, travel);
+
+        // The temperature where the part is entered, when the tool gets there.
+        private double TemperatureOnArrival(int part, double travel, bool jump) =>
+            estimate.TemperatureAt(state.Items[part].Arrival, estimate.Time + travel + RaiseTime(part, jump, travel));
+
+        // Whether a jump to the part would arrive later than a head-down move as long, so its
+        // temperature depends on the crossing test. Never with no measured raise time, and not for a
+        // move long enough to take the safety raise either way.
+        private bool JumpArrivesLater(int part, double travel) =>
+            state.Items[part].CanRaise && RaiseTime(part, true, travel) > RaiseTime(part, false, travel);
 
         internal (int[] Order, int[] Jumps, bool Moved) Run()
         {
@@ -153,10 +177,15 @@ internal static class CuttingHeatOrder
                 var parts = next.Reversed ? pieces[next.Piece].Reverse().ToArray() : pieces[next.Piece];
                 if (next.Jump)
                     jumps.Add(parts[0]);
+                // Only the move to the piece's first part can be a jump; one inside a line is head-down
+                // unless it is long enough for the safety raise.
+                var jump = next.Jump;
                 foreach (var part in parts)
                 {
                     var item = job.Items[part];
-                    estimate.Cut(item, estimate.TravelSeconds(position.DistanceTo(item.Arrival)));
+                    var travel = estimate.TravelSeconds(position.DistanceTo(item.Arrival));
+                    estimate.Cut(item, travel + RaiseTime(part, jump, travel));
+                    jump = false;
                     order.Add(part);
                     position = item.Exit;
                     lastPart = part;
@@ -181,7 +210,13 @@ internal static class CuttingHeatOrder
             var first = state.First(next, reversed);
             var item = state.Items[first];
             var travel = estimate.TravelSeconds(position.DistanceTo(item.Arrival));
-            if (estimate.TemperatureAt(item.Arrival, estimate.Time + travel) > Limit)
+            var plainLeg = next == lastPiece + 1 && !reversed;
+            bool? crosses = null;
+            bool Crosses() => crosses ??= state.Crosses(position, item.Arrival, lastPart, first,
+                options.Planned ? -1 : plainLeg ? next : -1);
+            // Only a planned order jumps from here, so only it is read as arriving after a raise.
+            var jump = options.Planned && JumpArrivesLater(first, travel) && Crosses();
+            if (TemperatureOnArrival(first, travel, jump) > Limit)
             {
                 moved = true;
                 return null;
@@ -189,8 +224,7 @@ internal static class CuttingHeatOrder
             // Taken here only head-down; a leg across cut parts is weighed against the others. The
             // plain order's own leg is as the plain order would cut it but for the parts this order
             // cut ahead of it, and those cut before a replan, which the plain order did not know.
-            var plainLeg = next == lastPiece + 1 && !reversed;
-            if (!state.Crosses(position, item.Arrival, lastPart, first, options.Planned ? -1 : plainLeg ? next : -1))
+            if (!Crosses())
                 return new Choice(next, reversed, false);
             return options.Planned && item.CanRaise ? new Choice(next, reversed, true) : null;
         }
@@ -223,7 +257,9 @@ internal static class CuttingHeatOrder
                 if (!known[index])
                 {
                     var c = candidates[index];
-                    temperatures[index] = estimate.TemperatureAt(state.Items[c.First].Arrival, estimate.Time + c.Travel);
+                    // The crossing test runs here only where a raise would change the reading.
+                    temperatures[index] = TemperatureOnArrival(c.First, c.Travel,
+                        JumpArrivesLater(c.First, c.Travel) && Kind(index) == 1);
                     known[index] = true;
                 }
                 return temperatures[index];
@@ -256,7 +292,8 @@ internal static class CuttingHeatOrder
                         blockedCool = i;
                     continue;
                 }
-                var cost = candidates[i].Travel + estimate.RaiseCost(kind == 1, candidates[i].Travel);
+                var cost = candidates[i].Travel + estimate.RaiseCost(
+                    state.Items[candidates[i].First], kind == 1, candidates[i].Travel);
                 if (cost < bestCost)
                     (best, bestCost) = (i, cost);
             }
@@ -409,7 +446,8 @@ internal static class CuttingHeatOrder
     /// leaves a Gaussian blob of the heat its cut put in (absorbed power times its torch-on time),
     /// as wide as the part to begin with, widening as the heat conducts (4αΔt) and fading with the
     /// loss from both faces. Torch-on time is the part's cut length at the outside feed plus its
-    /// pierces; travel runs at the rapid rate. It ignores kerfs, dropped slugs and the support bed.
+    /// pierces; travel runs at the rapid rate, plus the head raise when the cut times set its time
+    /// (<see cref="RaiseTime"/>). It ignores kerfs, dropped slugs and the support bed.
     /// Like the grid model, its temperatures are relative, for comparing orders.
     /// </summary>
     internal sealed class HeatEstimate
@@ -430,6 +468,7 @@ internal static class CuttingHeatOrder
         private readonly double rapidRate;
         private readonly double pierceSeconds;
         private readonly double raiseSeconds;
+        private readonly bool raiseMeasured;
         private readonly double longRaiseSeconds; // Travel past this takes the safety raise; 0 for never.
         private readonly int maxDeposits;
 
@@ -449,15 +488,27 @@ internal static class CuttingHeatOrder
             rapidRate = heat.Times.RapidTravelRate * perSecond;
             pierceSeconds = System.Math.Max(0, heat.Times.PierceTime.TotalSeconds);
             raiseSeconds = System.Math.Max(0, heat.Times.HeadRaiseTime?.TotalSeconds ?? DefaultRaiseSeconds);
-            longRaiseSeconds = heat.Times.HeadRaiseTime != null ? heat.LongRapidRaiseDistance / rapidRate : 0;
+            raiseMeasured = heat.Times.HeadRaiseTime != null;
+            // The tolerance RaisedRapids.MarkLongRapids allows, so a move of just the distance takes none.
+            longRaiseSeconds = raiseMeasured && heat.LongRapidRaiseDistance > 0
+                ? (heat.LongRapidRaiseDistance + OpenNest.Math.Tolerance.Epsilon) / rapidRate : 0;
         }
 
         /// <summary>
         /// The seconds a move's head raise is taken to cost: for a jump, and, when the machine's own
-        /// raise time is known, for any move long enough to take the safety raise too.
+        /// raise time is known, for any move long enough to take the safety raise too, unless the part
+        /// cannot carry its mark.
         /// </summary>
-        internal double RaiseCost(bool jump, double travelSeconds) =>
-            jump || longRaiseSeconds > 0 && travelSeconds > longRaiseSeconds ? raiseSeconds : 0;
+        internal double RaiseCost(CuttingHeatItem item, bool jump, double travelSeconds) =>
+            jump || item.TakesSafetyRaise && longRaiseSeconds > 0 && travelSeconds > longRaiseSeconds ? raiseSeconds : 0;
+
+        /// <summary>
+        /// The seconds a move's head raise adds to the clock, while the sheet cools:
+        /// <see cref="RaiseCost"/> when the machine's own raise time is known, else zero, since the
+        /// stand-in <see cref="DefaultRaiseSeconds"/> only ranks jumps.
+        /// </summary>
+        internal double RaiseTime(CuttingHeatItem item, bool jump, double travelSeconds) =>
+            raiseMeasured ? RaiseCost(item, jump, travelSeconds) : 0;
 
         /// <summary>Seconds into the cut, after the parts cut so far.</summary>
         internal double Time { get; private set; }
@@ -467,7 +518,7 @@ internal static class CuttingHeatOrder
         internal double TorchSeconds(CuttingHeatItem item) =>
             System.Math.Max(0, item.CutLength) / feedRate + System.Math.Max(0, item.Pierces) * pierceSeconds;
 
-        /// <summary>Travels <paramref name="travelSeconds"/> to the part, then cuts it, laying down its heat.</summary>
+        /// <summary>Takes <paramref name="travelSeconds"/> to reach the part, any raise included, then cuts it, laying down its heat.</summary>
         internal void Cut(CuttingHeatItem item, double travelSeconds)
         {
             var torch = TorchSeconds(item);

@@ -1000,8 +1000,9 @@ search's to judge, as without the limit. So a limit the estimate never reaches l
 order unchanged. The estimate is the removed sequencer's ([plate heat map](plate-heat-map.md#sequencing)):
 a Gaussian per finished part, spreading and fading with time, fed by the Cut Simulator's feeds and
 pierce (`CuttingPlanRequest.CutTimes`, `CutParameters.Default` when not given), and taken at the
-next piece's arrival. It is uncalibrated, so the limit compares orders rather than promising a
-temperature.
+next piece's arrival. A head raise time set for the machine passes on that clock for every jump and
+safety raise, those of parts already cut before a re-plan included; the 2 s stand-in never does. It is
+uncalibrated, so the limit compares orders rather than promising a temperature.
 
 A move to a piece whose straight rapid crosses the box of a part already cut is a heat jump. The
 arrival rapid of a part the order reaches by a heat jump is raised in the strict search

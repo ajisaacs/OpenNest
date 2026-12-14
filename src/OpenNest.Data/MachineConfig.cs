@@ -22,7 +22,7 @@ public class MachineConfig
 
     /// <summary>
     /// Seconds one head raise adds to a rapid, the raise and the lowering together, for cut-time
-    /// estimates; null (not set) adds none.
+    /// estimates and the heat-aware part order; null (not set) adds none.
     /// </summary>
     public double? HeadRaiseSeconds { get; set; }
 

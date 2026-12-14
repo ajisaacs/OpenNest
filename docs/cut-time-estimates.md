@@ -48,7 +48,8 @@ A click off the toolpath does nothing.
 - **Head raise time.** `MachineConfig.HeadRaiseSeconds` (General tab, **Head raise time**, 0 to 60 s):
   what raising and lowering the head adds to one rapid (`CutParameters.HeadRaiseTime`). Not set, the
   default, adds nothing. Like the acceleration it always comes from the nest's machine and has no
-  cut-time box. The opt-in heat-aware part order weighs a jump at this time, or at 2 s when it is not set.
+  cut-time box. The opt-in heat-aware part order weighs a jump at this time and counts it as time
+  the sheet cools; not set, it weighs a jump at 2 s and counts nothing.
 - **Skip etch-only contours** (on by default) leaves out contours that only scribe, as the
   CI Fiber post's `SkipScribe` does, and joins the travel around them.
 - **Acceleration** always from the nest's machine (Nest > Machine; `MachineConfig.Motion` in

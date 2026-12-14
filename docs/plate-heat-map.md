@@ -147,8 +147,14 @@ plans; the order uses a cheaper estimate, ported from the sequencer removed earl
   lines every part does. It is read at the next piece's arrival.
 - Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
   pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
-  elsewhere), and travel time at its rapid rate. The head raise time weighs which piece comes next
-  but is not added to the clock the temperatures are read at, so they err hot.
+  elsewhere), and travel time at its rapid rate. A measured head raise time
+  (`CutParameters.HeadRaiseTime`) is elapsed time too: it is added to the clock once per jump
+  across cut parts and per move long enough for the safety raise, and counts by the time a piece is
+  reached. Both are judged on straight moves and part boxes, so a jump that only clips a box's empty
+  corner counts though the finished plan needs no raise there. A piece close to the last cuts cools during the raise;
+  one a little farther off, where their heat is still arriving, can read hotter. With no time set,
+  the 2 s stand-in only weighs which piece comes next. A jump made before the heat has moved the
+  plain order is not counted, since the order may still come out plain, with no jumps.
 
 The desktop's Plan Cutting uses the same material values as the heat map
 (`CuttingPlanRequest.ThermalMaterial`); the console and MCP planners use the presets. Editing them

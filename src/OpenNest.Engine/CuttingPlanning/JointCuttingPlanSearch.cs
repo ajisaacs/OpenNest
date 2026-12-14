@@ -397,7 +397,8 @@ internal static class JointCuttingPlanSearch
             return order;
         var items = HeatItems(snapshot, nesting);
         var job = new CuttingHeatJob(start, items, nesting.Prerequisites, snapshot.Heat, nesting.Token);
-        var replan = cutBefore == null ? null : new CuttingHeatReplan(cutBefore, snapshot.StartPoint, snapshot.HeatMoved);
+        var replan = cutBefore == null ? null
+            : new CuttingHeatReplan(cutBefore, snapshot.StartPoint, snapshot.HeatMoved, snapshot.HeatJumps);
         var (heated, jumps, moved) = CuttingHeatOrder.Plan(order, job, replan);
         snapshot.HeatMoved = moved || cutBefore != null && snapshot.HeatMoved;
         // A replan keeps the jumps of the parts already cut and decides those of the rest anew.
@@ -425,7 +426,8 @@ internal static class JointCuttingPlanSearch
             torchOn = cuts;
         }
         var extent = CutExtent(placement) ?? new Box(arrival.X, arrival.Y, 0, 0);
-        return new(arrival, exit, extent, length, pierces, placement.Prepared != null && !placement.IsCutOff);
+        return new(arrival, exit, extent, length, pierces, placement.Prepared != null && !placement.IsCutOff,
+            TakesSafetyRaise: placement.Prepared != null || placement.IsCutOff);
     }
 
     private static int[] TravelTour(CuttingPlanSnapshot snapshot, IReadOnlyList<int> parts, Vector start,
