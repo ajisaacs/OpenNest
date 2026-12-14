@@ -36,8 +36,11 @@ public class CIFiberSampleRegressionTests
 {
     private const int ExpectedParts = 109;
     private const int ExpectedContours = 2071;
-    private const int ExpectedL2 = 1962;
-    private const int ExpectedL4 = 109;
+
+    // The sample cuts its holes, all small, with the slow condition (L2) and its perimeters with
+    // the fast one (L4). The post picks by size, and its default limits must agree.
+    private const int ExpectedSlow = 1962;
+    private const int ExpectedFast = 109;
 
     private static (string Nc, string Nest)? ResolveFixture()
     {
@@ -71,7 +74,8 @@ public class CIFiberSampleRegressionTests
     private static string PostNest(Nest nest)
     {
         var post = new CIFiberPostProcessor(
-            new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", PostedAccuracy = 3 }
+            // The sample is one sheet, however often the nest cuts it.
+            new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", PostedAccuracy = 3, OneProgramPerSheet = true }
         );
         using var ms = new MemoryStream();
         post.Post(nest, ms);
@@ -135,7 +139,7 @@ public class CIFiberSampleRegressionTests
         var expected = ProgramBody(File.ReadAllText(fixture.Value.Nc));
         var actual = ProgramBody(PostNest(nest));
 
-        // Pierce points, L2/L4 macro, G41/G42 side, lead-ins and every cut
+        // Pierce points, L2/L4 condition, G41/G42 side, lead-ins and every cut
         // move line up with the machine program exactly.
         Assert.Equal(expected.Count, actual.Count);
         for (var i = 0; i < expected.Count; i++)
@@ -197,10 +201,10 @@ public class CIFiberSampleRegressionTests
         Assert.Equal(ExpectedContours, CountMacroLines(output, "L6")["L6"]);
         Assert.Equal(ExpectedContours, CountMacroLines(output, "ZHSOFF")["ZHSOFF"]);
 
-        // Interior/exterior split matches the sample: 109 exteriors (one
-        // perimeter per part), the remaining 1962 contours interior.
-        Assert.Equal(ExpectedL4, Regex.Matches(output, @"^/L ""L4""$", RegexOptions.Multiline).Count);
-        Assert.Equal(ExpectedL2, Regex.Matches(output, @"^/L ""L2""$", RegexOptions.Multiline).Count);
+        // The size limits split the contours as the sample does: one large
+        // perimeter per part, and every hole small.
+        Assert.Equal(ExpectedFast, Regex.Matches(output, @"^/L ""L4""$", RegexOptions.Multiline).Count);
+        Assert.Equal(ExpectedSlow, Regex.Matches(output, @"^/L ""L2""$", RegexOptions.Multiline).Count);
 
         // Sample cross-check: same counts as the real machine program.
         Assert.Equal(
@@ -208,11 +212,11 @@ public class CIFiberSampleRegressionTests
             CountMacroLines(sample, "L0")["L0"]
         );
         Assert.Equal(
-            ExpectedL2,
+            ExpectedSlow,
             CountMacroLines(sample, "L2")["L2"]
         );
         Assert.Equal(
-            ExpectedL4,
+            ExpectedFast,
             CountMacroLines(sample, "L4")["L4"]
         );
     }

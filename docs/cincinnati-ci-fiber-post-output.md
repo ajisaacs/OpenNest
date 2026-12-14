@@ -23,9 +23,10 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
   lookup (they restart at 1 in each per-sheet program).
-- Each contour: `/L "L0"`, restart number, rapid to pierce, then `/L "L2"`
-  for a hole or `/L "L4"` for the perimeter, `G41` or `G42`, linear lead-in,
-  `/L "L6"`, cutting moves, and `/L "ZHSOFF"`.
+- Each contour: `/L "L0"`, restart number, rapid to pierce, the cutting condition for the
+  contour's size (`/L "L4"`, `"L3"` or `"L2"`, see [cutting conditions](#cutting-conditions)),
+  `G41` or `G42`, linear lead-in, `/L "L6"`, cutting moves, and `/L "ZHSOFF"`.
+- Etch marks are left out by default; see [etch marks](#etch-marks).
 - The perimeter is the part's contour with the largest bounding box, as
   `ShapeProfile` picks it; the others are holes. Compensation follows the
   Cincinnati CNC Codes Handbook (rev 1.0, G-codes): `G41` leaves the product
@@ -37,6 +38,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   enclose no area count as holes with `G41`.
 - Tail: `/L "L0"`, `L PROGRAMEND.NC`, the pallet-change code (`M50`), `M30`,
   and `%`.
+- Several sheets go into one program by default; see [several sheets](#several-sheets).
 - Motion endpoints are sheet-absolute XY. Arc `I`/`J` are offsets from the arc
   start, matching the G162 convention; the post does not explicitly emit G162.
 - Parts and sheet cut-offs post in the plate's cut sequence (`Plate.Parts`
@@ -73,13 +75,147 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   (common-line shared cuts and remainders as described below).
   Suppressed moves are omitted; a cut that resumes after them starts a new contour
   pierced where they end, which this post refuses without a lead-in rather than
-  cutting a chord across the gap. By default, wholly scribe contours are omitted.
+  cutting a chord across the gap.
 - Files use UTF-8 without a BOM and CRLF lines. Coordinates and arc offsets default to
   four decimal places with trailing zeros trimmed; the dimensional header values keep the
   machine sample's three, zeros retained. At three decimals, rounding each endpoint and
   arc offset separately left small arcs up to 0.0016 in off their own radius (a replay of
   four real nests, December 2026); four keeps them within 0.0001 in. The controller's
   circle-endpoint tolerance is unconfirmed.
+
+## Cutting conditions
+
+The post picks the condition macro by each contour's size, whether it is a hole or an outside:
+
+| Size | Macro | Setting |
+|---|---|---|
+| Over **Fast above** (0.2 in) | `L4` | **Fast condition** |
+| Between the two limits | `L3` | **Medium condition** |
+| Up to **Slow up to** (0.2 in, **unconfirmed**) | `L2` | **Slow condition** |
+
+A contour exactly at a limit gets the slower condition. Its size (`CIFiberContourSize`) is a
+circle's diameter, or the smaller side of the smallest rectangle, turned any way, that holds any
+other closed shape. A long narrow slot counts as its width however the part is rotated. A path that
+does not return to its start (a break cut, a piece between tabs) counts as the larger side, since a
+straight line has no width. Lead moves do not count. The
+limits are always in inches; a millimeter nest is converted. Cut-offs, common-line remainders and
+shared cuts always get the fast condition. `L6` follows the lead-in in every case.
+
+Where this comes from:
+
+- Another CAM system's post settings for this machine: fast contouring for cut distances over 0.2 in is condition
+  4, medium (0.2 in and under) is condition 3, and slow is condition 2 with its limit left blank.
+- Cincinnati's CNC Codes Handbook calls `L0` the piercing information subroutine and `L4` the large
+  parameter subroutine with laser emission active, and uses `L4` for both the hole and the outside
+  in its example.
+- Cincinnati's August 2026 production nest uses `L2` on the holes examined, all about 0.15 in, and
+  `L4` on the perimeters. Their October 2026 sample uses `L4` on a 1 in hole and on its outside.
+
+Cincinnati's programs agree with each other: size decides. The two sources do differ at about
+0.15 in, where the other CAM system's table gives `L3` and Cincinnati's own program uses `L2`. The default follows
+Cincinnati: the slow limit equals the fast limit, so `L3` is never written. Once Cincinnati gives
+the slow limit, lower **Slow up to** to it.
+
+Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
+by them still load: `LayerExteriorLeadin` becomes the fast condition and `LayerInteriorLeadin` the
+slow one, so a saved `L2` now reaches only small contours. Every other saved setting is kept, so a saved **One program per sheet** stays on until it
+is cleared.
+
+## Etch marks
+
+With **Leave out etch marks** cleared, each part's marks are written before its holes and outside,
+one block per mark:
+
+```text
+N12:
+/L "L1"
+V.E.R3=12
+G0X3Y3
+/L "L7"
+G1X5Y3
+/L "ZHSOFF"
+```
+
+`L1` stands in place of `L0`. A mark has no lead-in (one stored with a lead-in starts where that
+ends) and no `G41`/`G42`, and it has its own restart label. Both macro names are settings (**Etch:
+start**, **Etch: on**).
+
+This follows another CAM system's program for this machine, whose settings give etching condition 7
+and pierce type 1. It writes the second call as `/L "7"` while every other call is `/L "L<n>"`, so this post takes `L7` to
+be what was meant. Neither `L1` nor `L7` is confirmed by Cincinnati, so marks are left out by
+default: a missing mark is harmless and easy to see, while a wrong macro could cut the mark into
+the part.
+
+A mark never runs through the cut macros. A path that mixes etch and cut moves is refused, whether
+or not marks are left out. Plan Cutting already puts a part's marks first. For a nest where it did
+not, pre-post verification says that the order changes. When marks are left out, a head raise marked
+for a mark's rapid is written for the next contour instead, since the head travels straight there.
+Pre-post verification checks that straight rapid: it warns when one with no raise crosses a part
+already cut, or is longer than the plan's safety raise distance (see
+[skipped etch marks](post-verification.md#skipped-etch-marks)).
+
+## Several sheets
+
+By default one program cuts the whole nest: every plate in nest order, each as often as its
+quantity, with a pallet change between sheets. Five of one layout is five sheets in the program,
+marked `( Layout 1 - 2 of 5 )` and so on. (The [Cincinnati CL post](cincinnati-post-output.md) does
+the same with a main program that calls each sheet's sub-program once per quantity. Here each sheet is
+written out, because a restart needs its own label for each cut on each sheet.)
+
+**Not confirmed by Cincinnati and not yet run on the machine:** the lines between two sheets. The
+program says so in its header until **Note that the sheet change is untried** is cleared. They are
+what running one program per sheet back to back would do:
+
+```text
+( PART END )
+/L "L0"
+L PROGRAMEND.NC
+M50
+V.E.R3=57
+V.E.R4=1
+V.E.MATERIAL = "MSN"
+V.E.THICKNESS = 0.135
+V.E.X_SIZE = 120.000
+V.E.Y_SIZE = 60.000
+V.E.UNIT = 1
+G90
+L PROGRAMSTART.NC
+V.E.R3=57
+V.E.R4=1
+( Sheet number - 2 )
+```
+
+- **End and start macros between sheets** drops `L PROGRAMEND.NC`, `G90` and `L PROGRAMSTART.NC`.
+- **Sheet values between sheets** drops the `V.E.*` values. Sheets of different sizes are then
+  refused.
+- **Pallet change code** is the `M50`. Blank, a program of several sheets is refused, since the next
+  sheet would be cut on top of the last.
+- **Pallet change after last sheet** writes the code at the end of the program too.
+
+Restart:
+
+- Contour labels and `V.E.R3` count up through the whole program, so each names one cut on one
+  sheet. `V.E.R4` and the part comments start over on each sheet.
+- `V.E.R3` and `V.E.R4` are set to the next sheet's first label and part right after the pallet
+  change, and again after the start macro in case it resets them. Otherwise a stop before that
+  sheet's first cut would restart at the last cut of the sheet that just left. This does not cover a
+  stop during the swap itself: check which sheet is in the machine before restarting there.
+- A restart jumps past the sheet changes, so the start macro would see the first sheet's size. When
+  sheets differ in size, the header gives it the right one: `$IF V.E.R3 >= <label>`, the two size
+  values, `$ENDIF`, for each change of size. This is also untried. It relies on `V.E.R3` being 0 at a
+  normal start: if the last run's number is still there until the start macro clears it, a normal run
+  would start with the wrong size. Keep sheets of different sizes in separate programs until
+  Cincinnati answers question 3 below.
+- The handbook lists `V.E.R3` and `V.E.R4` as 0 to 9999. A program that needs more is refused before
+  anything is written, with the number it needs. Turn on **One program per sheet**, or split the
+  sheets between nests.
+
+With **One program per sheet** on, each layout is a complete program: `JOB.cnc` becomes `JOB-1.cnc`,
+`JOB-2.cnc`, ... when there is more than one. A repeated layout is written once, and its header says
+how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This matches Cincinnati's samples,
+which hold one sheet each, and is the fallback until the sheet change has been proven. Posting to a
+stream always makes one program, so it rejects several layouts in this mode. Plates without parts
+are never posted.
 
 ## Common lines
 
@@ -90,7 +226,7 @@ order, member by member, each member's holes first:
   cut before it, it is a normal closed perimeter (`G41`/`G42` from its travel), whose straight
   lead-in runs up the shared edge's axis, so the common line is its first cut.
 - **Remainder** (an open contour after a `COMMON LINE REMAINDER` comment): the normal contour
-  form with the perimeter macro, `/L "L4"`, `G41` for a clockwise perimeter or `G42` for a
+  form with the fast condition, `/L "L4"`, `G41` for a clockwise perimeter or `G42` for a
   counterclockwise one (the side its whole perimeter would get), the straight lead-in, `/L "L6"`,
   the open path and `/L "ZHSOFF"`. A member's closed contours are then all holes; the post picks
   no perimeter among them. An owner whose outside stops in an earlier member's kerf writes each
@@ -114,14 +250,14 @@ See [CIFiberPostConfig](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberPos
 for macro names, material mappings, unit codes, precision, and table limits.
 The post is named for the machine family; table size belongs in configuration.
 In the desktop app these settings open in a sectioned editor (Machine, Sheets,
-Material, Program output, Macros) with a material-code table; values are
+Material, Program output, Cutting conditions, Macros) with a material-code table; values are
 validated and saved only when OK is pressed.
 
 Steel is "Carbon Steel" in OpenNest, as in the Cincinnati post's cut libraries.
-The material-code table maps both "Carbon Steel" and "Mild Steel" to `MSN`. A
-deployed config is copied from the shipped JSON only when a PC has none, so an
-existing PC needs the "Carbon Steel" row added in the material-code table.
-Until then such nests still post `MSN` through `DefaultMaterialCode`.
+The material-code table maps both "Carbon Steel" and "Mild Steel" to `MSN`, and
+"Stainless Steel" to `SSN`, the codes Cincinnati's handbook uses. Saved settings keep
+their own table, so a PC or nest server that already has settings needs any missing row
+added there. A nest whose material has no row is refused.
 
 - Assign linear lead-ins before posting, including circular holes. The writer
   rejects missing or arc-first lead-ins. Its conservative rule cites the G238
@@ -133,28 +269,15 @@ Until then such nests still post `MSN` through `DefaultMaterialCode`.
 - `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0` but remains
   unconfirmed. Table limits compare directly with nest dimensions, without unit
   conversion. Do not assume changing the unit code establishes metric support.
-- Plates without parts are not posted. With **One program per sheet** (the
-  default) and more than one sheet, `JOB.cnc` is written as `JOB-1.cnc`,
-  `JOB-2.cnc`, ..., each a complete program with its own sheet size and pallet
-  change. This follows the CL-series batch rule (EM-423 §7.4: one sheet per
-  program; the operator sets repeats). A single-sheet nest keeps the chosen name.
-  Plate quantity is not written; repeat the program at the machine.
-- With the option off, every sheet goes into one program: `/L "L0"` and the pallet
-  change separate sheets, and the header carries the first sheet's size. Sheets
-  of different sizes are rejected in this mode. Posting to a stream always
-  produces one program, so it rejects a multi-sheet nest in per-sheet mode.
-- `PalletChangeCode` defaults to `M50`, as in the machine sample, which ends
+- `PalletChangeCode` defaults to `M50`, as in Cincinnati's August 2026 program, which ends
   `L PROGRAMEND.NC`, `M50`, `M30`. Cincinnati's CNC Codes Handbook calls M50
   "Table In" and M51 "Table Out". On the CI Fiber the head stays at a fixed height
-  and the pallets shuffle and lift to swap. Table In moves the waiting pallet into
-  the laser, which sends the cut pallet out for unloading, so M50 is the swap
-  (reading confirmed by the machine owner). It expects the waiting pallet to be
-  loaded. Newer Cincinnati samples end with `M30` and no pallet code; clear
-  the setting to match.
-- **Release blocker:** the single-program sequence between sheets (`/L "L0"`, then
-  `M50`, then the next sheet with no new header or start macro) is inferred, not
-  observed. Confirm it against a Cincinnati multi-sheet sample before release, or
-  keep **One program per sheet** on, which matches the single-sheet sample.
+  and the pallets shuffle and lift to swap. The machine owner reads Table In as the swap: it
+  moves the waiting pallet into the laser, which sends the cut pallet out for unloading. It
+  expects the waiting pallet to be loaded. Cincinnati has not confirmed this. Their October 2026
+  samples end with `M30` and no pallet code; clear **Pallet change after last sheet** to match.
+- **Release blocker:** the lines between sheets are inferred, not observed. Confirm them with
+  Cincinnati and on the machine before production, or turn on **One program per sheet**.
 - All programs are generated and every sheet is validated before any file is
   written, so a failed file post writes nothing. A failed stream post may leave
   partial output; discard it. Successful generation and tests do not establish
@@ -162,26 +285,26 @@ Until then such nests still post `MSN` through `DefaultMaterialCode`.
 
 ## Open questions
 
-Nothing below has run on the machine. On November 25, 2026 the shop asked Cincinnati the
-first seven questions; the answers were still pending on December 6, 2026. The evidence
-is the production nest this post follows (`12992-4SS_NEST.nc`, August 20, 2026) and
-the Cincinnati samples named above.
+Nothing below has run on the machine. The evidence is the production nest this post follows
+(Cincinnati, August 20, 2026), the October 2026 Cincinnati samples and handbook named above, and
+another CAM system's post settings and output for the same machine.
 
 | # | Question | Evidence | This post now | If the answer differs |
 |---|---|---|---|---|
-| 1 | Hole lead-in macro: `L2` or `L4`? Does `L2` exist? | Production nest: `L2` before holes, `L4` before perimeters. Cincinnati samples: `L4` before both. | `L2` for holes (**Layer: interior lead-in**). | Change that default to `L4`. |
-| 2 | What does `G141` do? | Cincinnati samples: after every `G41`/`G42`. Production nest: never. Not in the CNC Codes Handbook. | Never written. | Write it after `G41`/`G42` if required. |
-| 3 | Is `M104 Z2.0` valid, and what does it do? | Not in the CNC Codes Handbook or the samples. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
-| 4 | What do `G32` and `G33` do? | Not in the samples. | Never written. **Head height lock** and **unlock** are blank, so head-locked overcuts are refused. | If they lock the head height, fill those settings. |
-| 5 | Must restart labels be unique? | Cincinnati samples: labels and `V.E.R3` count up through the sheet. | Count up through the program (once per per-sheet program). | None expected. |
-| 6 | `M50` or not, and more than one sheet per program? | Production nest: `M50`, `M30`. Cincinnati samples: `M30` only, one sheet per program. | `M50` before `M30`; **One program per sheet** on by default. | Clear **Pallet change code**. The single-program sequence stays a release blocker until confirmed. |
-| 7 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L4`, `L6` and `ZHSOFF` contain? | None: macro bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1, 3, 4 and the items below. |
+| 1 | Up to what size is the slow condition (`L2`) used? Is `L3` the medium one? | See [cutting conditions](#cutting-conditions). No source states the slow limit. | `L2` up to 0.2 in, `L4` above, `L3` unused. | Set **Slow up to**. |
+| 2 | Are `L1` and `L7` right for etching? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | One other CAM system's program only, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch: start** and **Etch: on**. |
+| 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
+| 4 | Does `M50` alone swap the pallets, and should it follow the last sheet? | Handbook: M50 is Table In, M51 Table Out. August nest: `M50`, `M30`. October samples: `M30` only. | `M50` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
+| 5 | What does `G141` do? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. | Never written. | Write it after `G41`/`G42` if required. |
+| 6 | Is `M104 Z2.0` valid, and what does it do? | Not in the handbook or the samples. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
+| 7 | What do `G32` and `G33` do? | Not in the samples. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If they lock the head height, fill those settings. |
+| 8 | Must restart labels be unique, and is 9999 the limit? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. | Count up through the program; more than 9999 is refused. | None expected. |
+| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L3`, `L4`, `L6` and `ZHSOFF` contain? | Handbook: `L0` is piercing information, `L4` the large parameters. The bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1 to 3, 6, 7 and the items below. |
 
 Also unconfirmed, but not asked:
 
-- **Etch.** The etch macros are unknown. This post leaves etch out (**Skip scribe layer**,
-  on by default); turned off, it would write marks through the cut macros (`L4`, `L6`),
-  which likely cuts them. Keep it on until the etch macros are known.
+- **Restart on a sheet of another size:** the header's `$IF` lines (see
+  [several sheets](#several-sheets)).
 - **`L4` without compensation** before a cut-off or an uncompensated common-line cut (see
   [output contract](#output-contract)).
 - **Metric:** `MetricUnitCode` `0` is a guess.
@@ -192,7 +315,13 @@ Also unconfirmed, but not asked:
 cover a square with a hole, kerf side for either winding, coordinate
 transforms/formatting, lead-in rejection,
 cut-off sequencing and output, table bounds, suppression/scribe handling, and
-multi-sheet output in both modes.
+one program per sheet.
+[Condition tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberConditionTests.cs) cover the size
+limits, the size measure and settings saved by older versions;
+[etch tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberEtchTests.cs) the mark blocks and their
+order; [skipped-mark tests](../tests/OpenNest.Tests/Diagnostics/SkippedMarkRapidTests.cs) the check of
+the rapids that replace marks left out; [multi-sheet tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMultiSheetTests.cs) plate
+quantity, the lines between sheets, restart labels and the 9999 limit.
 [Replay tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberReplayTests.cs) read the posted
 program back as the machine would (absolute moves, arc `I`/`J` from the arc start, `G41`/`G42`)
 and check that it cuts the shared contours' pierces, moves and arcs, keeps the kerf in the scrap,

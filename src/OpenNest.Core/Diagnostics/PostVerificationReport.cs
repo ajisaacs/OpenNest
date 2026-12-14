@@ -70,7 +70,13 @@ public enum PostVerificationKind
     /// A head-locked cut-off posts without its overcut because the post has no lock codes, so it
     /// stops at the nominal far edge and oversize stock stays attached.
     /// </summary>
-    HeadLockSkipped
+    HeadLockSkipped,
+
+    /// <summary>
+    /// A post that leaves etch marks out joins the rapids around one into a rapid longer than the
+    /// plan's safety raise distance, made with the head down because neither was marked.
+    /// </summary>
+    LongRapid
 }
 
 /// <summary>Plate and part numbers are one-based; plate zero denotes a whole-post limitation.</summary>
@@ -132,6 +138,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.TabLeadOut, "Tab lead-outs");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.HeadLockSkipped))
             Summary(PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.LongRapid))
+            Summary(PostVerificationKind.LongRapid, "Long rapids");
         foreach (var finding in Findings)
         {
             text.Append(finding.PlateNumber == 0 ? "Post processor" : $"Plate {finding.PlateNumber}");

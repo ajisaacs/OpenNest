@@ -60,4 +60,19 @@ public class CIFiberMaterialNameTests
         Assert.True(codes.TryGetValue("Mild Steel", out var code), $"{source}: no Mild Steel entry");
         Assert.Equal("MSN", code);
     }
+
+    [Theory]
+    [MemberData(nameof(Configs))]
+    public void StainlessSteel_MapsToSSN(string source)
+    {
+        Assert.Equal("SSN", For(source).ResolveMaterialCode("Stainless Steel"));
+    }
+
+    [Fact]
+    public void ShippedJson_MatchesTheBuiltInDefaults()
+    {
+        Assert.Equal(
+            JsonSerializer.Serialize(new CIFiberPostConfig()),
+            JsonSerializer.Serialize(LoadShipped()));
+    }
 }

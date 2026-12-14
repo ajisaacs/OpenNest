@@ -26,6 +26,9 @@ public class CIFiberPostProcessorTests
     private static CIFiberPostConfig MakeConfig() =>
         new() { ConfigurationName = "CI FIBER 8K" };
 
+    private static CIFiberPostConfig PerSheetConfig() =>
+        new() { ConfigurationName = "CI FIBER 8K", OneProgramPerSheet = true };
+
     private static string Post(Nest nest, CIFiberPostConfig? config = null)
     {
         var post = new CIFiberPostProcessor(config ?? MakeConfig());
@@ -124,7 +127,7 @@ public class CIFiberPostProcessorTests
         Assert.Equal("/L \"L0\"", lines[19]);
         Assert.Equal("V.E.R3=1", lines[20]);
         Assert.Equal("G0X6Y6.4", lines[21]); // pierce = part(1,2) + hole(5,5) + (0,-0.6)
-        Assert.Equal("/L \"L2\"", lines[22]);
+        Assert.Equal("/L \"L4\"", lines[22]); // a 1 in hole is large
         Assert.Equal("G41", lines[23]);
         Assert.Equal("G1X6Y6.5", lines[24]); // contour start = hole center + (0,-0.5)
         Assert.Equal("/L \"L6\"", lines[25]);
@@ -161,7 +164,7 @@ public class CIFiberPostProcessorTests
     /// against OpenNest's convention (perimeter CCW, hole CW, as a drawing built
     /// in code may be): the compensation must still keep the product on the side
     /// the controller leaves it (G41 right of travel, G42 left), for the
-    /// perimeter and the hole alike, and each must get its own lead-in macro.
+    /// perimeter and the hole alike.
     /// The wrong side under- or oversizes the cut by a kerf width.
     /// </summary>
     [Fact]
@@ -207,8 +210,7 @@ public class CIFiberPostProcessorTests
             // The lead-in ends on the contour; the first cut after /L "L6" sets
             // the direction of travel there.
             var start = ParseXY(lines[i + 1]);
-            var onPerimeter = start.DistanceTo(holeCenter) > 1.5;
-            Assert.Equal(onPerimeter ? "/L \"L4\"" : "/L \"L2\"", lines[i - 1]);
+            Assert.Equal("/L \"L4\"", lines[i - 1]); // the 2 in hole is large too
             Assert.Equal("/L \"L6\"", lines[i + 2]);
             var cut = lines[i + 3];
             Vector travel;
@@ -508,7 +510,7 @@ public class CIFiberPostProcessorTests
         try
         {
             var chosen = Path.Combine(dir, "JOB.cnc");
-            var post = new CIFiberPostProcessor(MakeConfig());
+            var post = new CIFiberPostProcessor(PerSheetConfig());
 
             var expected = post.GetOutputFiles(nest, chosen);
             post.Post(nest, chosen);
@@ -551,64 +553,6 @@ public class CIFiberPostProcessorTests
     }
 
     [Fact]
-    public void Post_SingleProgram_ChangesPalletBetweenSheets()
-    {
-        var nest = MakeMultiSheetNest((60, 120), (60, 120));
-        var config = MakeConfig();
-        config.OneProgramPerSheet = false;
-        var dir = NewTempDir();
-        try
-        {
-            var chosen = Path.Combine(dir, "JOB.cnc");
-            var post = new CIFiberPostProcessor(config);
-
-            Assert.Equal(new[] { chosen }, post.GetOutputFiles(nest, chosen));
-            post.Post(nest, chosen);
-            Assert.Equal(new[] { chosen }, Directory.GetFiles(dir));
-
-            var lines = Lines(File.ReadAllText(chosen));
-            Assert.Equal(3, lines.Count(l => l == "M50"));
-            Assert.Single(lines, "M30");
-
-            var sheet2 = lines.IndexOf("( Sheet number - 2 )");
-            Assert.Equal(
-                new[] { "( PART END )", "/L \"L0\"", "M50", "( Sheet number - 2 )" },
-                lines.Skip(sheet2 - 3).Take(4)
-            );
-            Assert.True(lines.IndexOf("( Sheet number - 3 )") > sheet2);
-
-            // Restart labels continue across sheets within one program.
-            Assert.Contains("N6:", lines);
-            Assert.Contains("V.E.R3=6", lines);
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void Post_SingleProgram_RejectsMixedSheetSizes_WritingNothing()
-    {
-        var nest = MakeMultiSheetNest((48, 96));
-        var config = MakeConfig();
-        config.OneProgramPerSheet = false;
-        var dir = NewTempDir();
-        try
-        {
-            var ex = Assert.Throws<InvalidOperationException>(() =>
-                new CIFiberPostProcessor(config).Post(nest, Path.Combine(dir, "JOB.cnc"))
-            );
-            Assert.Contains("One program per sheet", ex.Message);
-            Assert.Empty(Directory.GetFiles(dir));
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
     public void Post_OneProgramPerSheet_OversizeSheet_WritesNoFiles()
     {
         var nest = MakeMultiSheetNest((60, 200)); // second sheet 200 long > 160.25 table
@@ -616,7 +560,7 @@ public class CIFiberPostProcessorTests
         try
         {
             var ex = Assert.Throws<InvalidOperationException>(() =>
-                new CIFiberPostProcessor(MakeConfig()).Post(nest, Path.Combine(dir, "JOB.cnc"))
+                new CIFiberPostProcessor(PerSheetConfig()).Post(nest, Path.Combine(dir, "JOB.cnc"))
             );
             Assert.Contains("exceeds maximum table X", ex.Message);
             Assert.Empty(Directory.GetFiles(dir));
@@ -635,7 +579,7 @@ public class CIFiberPostProcessorTests
         try
         {
             var chosen = Path.Combine(dir, "JOB.cnc");
-            var post = new CIFiberPostProcessor(MakeConfig());
+            var post = new CIFiberPostProcessor(PerSheetConfig());
 
             Assert.Equal(new[] { chosen }, post.GetOutputFiles(nest, chosen));
             post.Post(nest, chosen);
@@ -667,18 +611,18 @@ public class CIFiberPostProcessorTests
     public void PostToStream_MultiSheetPerSheetMode_Throws()
     {
         var nest = MakeMultiSheetNest((60, 120));
-        var ex = Assert.Throws<InvalidOperationException>(() => Post(nest));
+        var ex = Assert.Throws<InvalidOperationException>(() => Post(nest, PerSheetConfig()));
         Assert.Contains("file path", ex.Message);
     }
 
     [Fact]
-    public void SavedConfigWithoutSheetSettings_DefaultsToPerSheetAndM50()
+    public void SavedConfigWithoutSheetSettings_DefaultsToOneProgramAndM50()
     {
         var config = System.Text.Json.JsonSerializer.Deserialize<CIFiberPostConfig>(
             """{ "MaxTableX": 120.0 }"""
         )!;
 
-        Assert.True(config.OneProgramPerSheet);
+        Assert.False(config.OneProgramPerSheet);
         Assert.Equal("M50", config.PalletChangeCode);
     }
 }

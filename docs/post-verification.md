@@ -178,6 +178,9 @@ shows the first three check categories, even when there are no findings:
   cut-off; a segment started at the far edge cannot be shortened and is refused when posting. See
   [head-locked overcut](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge). This line
   appears in the summary only when there is such a finding.
+- **Long rapids:** a rapid that a post leaving etch marks out makes longer than the plan's safety
+  raise distance, head down; see [skipped etch marks](#skipped-etch-marks). This line appears in the
+  summary only when there is such a finding.
 
 Findings identify the plate and part's position in the cutting sequence. Read the
 scrollable report, cancel to fix the nest, then post again to rerun verification.
@@ -247,7 +250,9 @@ the gate is installed at OpenNest's desktop, console and MCP posting entry point
 ## Selected post and cut order
 
 Cincinnati CI Fiber preserves the placed part/contour order and pierce positions
-used by this check. Cincinnati CL keeps placed part order, including cut-offs, but
+used by this check, except that with etch marks turned on it writes each part's marks
+before its cuts; a nest where that changes the order gets the warning below. With marks left out, its
+default, the [joined rapids](#skipped-etch-marks) are checked. Cincinnati CL keeps placed part order, including cut-offs, but
 writes each part's (and hole's) etch features before its cut features, adds a rapid
 ahead of a contour that opens without one, drops rapids with nothing to cut, and with
 **Use part sub-programs** rapids to and from each part's corner. It declares the
@@ -259,6 +264,25 @@ the first part it changes, and the CNC output order is left as it was.
 Gravograph builds and optimizes separate tool passes. It, a CL nest that does not
 qualify, and unknown plugins show an additional **incomplete final rapid sequence**
 warning requiring acknowledgment even if the nest-level checks have no findings.
+
+### Skipped etch marks
+
+A post that leaves etch marks out (`IPostVerificationSupport.LeavesOutMarks`; Cincinnati CI Fiber with
+**Leave out etch marks** on, its default) sends the head straight from the contour before a mark to the
+contour after it, through later parts if those hold only marks. `AnalyzeForPost` then checks rapids
+(against cut contours and clamps) with the marks and the rapids to them removed (`MarksLeftOutRoute`):
+
+- A joined rapid over a cut contour or a clamp is a **rapid crossing** whose message says that the post
+  leaves the marks out. A crossing only on the way to or from a skipped mark is not reported.
+- A joined rapid takes the head raise marked on any rapid it replaces, as the post writes it, so its
+  contour crossings are accepted like any raised rapid's.
+- A head-down joined rapid longer than the plate's `LongRapidRaiseDistance` is a **long rapid**. It is
+  reported only on a plate with an applied plan, and only when every rapid it replaces was within the
+  distance: otherwise the placed route already had a long head-down rapid there, which is not a warning.
+
+Turn the marks on, or change the order or the mark, to avoid one; planning again does not, since Plan
+Cutting routes through the marks. **Validate Nest** knows no post, so it checks the placed route only.
+Checks of the marks themselves, such as one off the plate, are unchanged.
 
 ## Limits and maintainer contract
 
@@ -276,8 +300,8 @@ certified. `IPostVerificationSupport.PreservesPlacedProgramOrder` is an opt-in
 contract, not a machine-safety claim; only declare it after verifying the writer's
 part order, contour order, and pierce positions. A post whose order depends on the
 nest or its settings overrides `PlacedProgramOrderChange(nest)` instead, returning
-null only when the posted motion sequence provably equals the placed one and
-otherwise what it changes; the analyzer shows that reason in the warning. The WinForms dialog renders the
+null only when the posted motion sequence provably equals the placed one (less the
+marks, when it declares `LeavesOutMarks`) and otherwise what it changes; the analyzer shows that reason in the warning. The WinForms dialog renders the
 report and enforces per-attempt consent. New callers
 must keep inputs stable until analysis completes, honor cancellation, and never
 treat incomplete analysis as a clear result. Keep analysis out of paint handlers.

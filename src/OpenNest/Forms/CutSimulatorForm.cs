@@ -259,8 +259,8 @@ namespace OpenNest.Forms
             tips.SetToolTip(previousContourButton, "Back to the start of this cutout or perimeter, or the one before (Ctrl+Left)");
             tips.SetToolTip(nextContourButton, "Next cutout or perimeter (Ctrl+Right)");
             tips.SetToolTip(nextPartButton, "Next part (Page Down)");
-            tips.SetToolTip(feedBox, "Feed for outside contours and cut-offs (the CI Fiber post's exterior, L4)");
-            tips.SetToolTip(holeFeedBox, "Feed for holes and other interior contours (the CI Fiber post's interior, L2)");
+            tips.SetToolTip(feedBox, "Feed for outside contours and cut-offs");
+            tips.SetToolTip(holeFeedBox, "Feed for holes and other interior contours");
             tips.SetToolTip(skipEtchBox, "Leave out contours that only etch, as the CI Fiber post does by default");
             tips.SetToolTip(machineLabel, "The nest's machine, whose acceleration limits time the moves (Nest > Machine)");
             tips.SetToolTip(heatBox, "Estimated heat in the sheet: now, or the hottest each area has been so far");

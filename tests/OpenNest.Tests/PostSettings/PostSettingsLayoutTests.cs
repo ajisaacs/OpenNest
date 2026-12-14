@@ -19,7 +19,7 @@ public class PostSettingsLayoutTests
 
         Assert.NotNull(sections);
         Assert.Equal(
-            new[] { "Machine", "Sheets", "Material", "Program output", "Macros" },
+            new[] { "Machine", "Sheets", "Material", "Program output", "Cutting conditions", "Macros" },
             sections.Select(s => s.Name)
         );
         Assert.All(sections, s => Assert.NotEmpty(s.Description));
@@ -43,8 +43,22 @@ public class PostSettingsLayoutTests
         Assert.Contains("0 disables", machine[1].Description);
 
         var sheets = sections[1].Fields;
-        Assert.Equal(new[] { "OneProgramPerSheet", "PalletChangeCode" }, sheets.Select(f => f.Name));
+        Assert.Equal(
+            new[]
+            {
+                "OneProgramPerSheet", "PalletChangeCode", "PalletChangeAtEnd",
+                "EndStartMacrosBetweenSheets", "SheetValuesBetweenSheets", "NoteUntriedSheetChange",
+            },
+            sheets.Select(f => f.Name)
+        );
         Assert.Equal(PostSettingKind.Boolean, sheets[0].Kind);
+
+        var conditions = sections[4].Fields;
+        Assert.Equal(
+            new[] { "FastAboveSize", "SlowUpToSize", "LayerFast", "LayerMedium", "LayerSlow" },
+            conditions.Select(f => f.Name)
+        );
+        Assert.Contains("UNCONFIRMED", conditions[1].Description);
 
         var materials = sections[2].Fields[0];
         Assert.Equal(PostSettingKind.StringMap, materials.Kind);

@@ -27,16 +27,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     /// $GOTO NP3:
     /// N0:
     ///   ( Sheet number - 1 )
-    ///   ... (single-program mode only: /L "L0", pallet change, next sheet)
     ///   ( Part #k ) ( PART:... ) V.E.R4=k
+    ///     N&lt;n&gt;: /L "L1" V.E.R3=&lt;n&gt; G0X..Y..   (etch marks first, when written)
+    ///          /L "L7"  G1/G2/G3 ...  /L "ZHSOFF"
     ///     N&lt;n&gt;: /L "L0" V.E.R3=&lt;n&gt; G0X..Y..
-    ///          /L "L2" (hole) | /L "L4" (perimeter), then G41 | G42
-    ///                            (whichever puts the kerf in the scrap)
+    ///          /L "L4" (fast) | /L "L3" (medium) | /L "L2" (slow), by contour size,
+    ///          then G41 | G42   (whichever puts the kerf in the scrap)
     ///          G1X..Y..          (linear lead-in)
     ///          /L "L6"           (cut layer on)
     ///          G1/G2/G3 ...
     ///          /L "ZHSOFF"
     ///   ( PART END )
+    ///   (between sheets, WriteSheetChange: /L "L0", L PROGRAMEND.NC, M50,
+    ///    V.E.R3 and V.E.R4 of the next cut, V.E.* values, G90, L PROGRAMSTART.NC,
+    ///    V.E.R3 and V.E.R4 again)
     /// /L "L0"
     /// L PROGRAMEND.NC
     /// M50               (configurable pallet change)
@@ -55,6 +59,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private readonly CIFiberFormatter _fmt;
         private readonly CIFiberFormatter _header;
 
+        /// <summary>
+        /// The largest restart label and part number a program may hold: Cincinnati's CNC Codes
+        /// Handbook lists V.E.R3 and V.E.R4 as 0 to 9999.
+        /// </summary>
+        public const int MaxRestartNumber = 9999;
+
+        private const double MillimetersPerInch = 25.4;
+
         // The machine sample's header values (V.E.THICKNESS = 0.250, sheet size) have three decimals.
         private const int HeaderAccuracy = 3;
 
@@ -65,14 +77,21 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             _header = new CIFiberFormatter(HeaderAccuracy);
         }
 
-        /// <summary>The plates that are posted: every plate with parts, in nest order.</summary>
+        /// <summary>One sheet to cut: its layout's number and which of its repeats it is.</summary>
+        private sealed record SheetRun(Plate Plate, int Layout, int Copy, int Copies);
+
+        /// <summary>A part's contours in posting order.</summary>
+        private sealed record PartCut(Part Part, List<PostContour> Contours);
+
+        /// <summary>The layouts that are posted: every plate with parts, in nest order.</summary>
         public static IReadOnlyList<Plate> PostedSheets(Nest nest) =>
             nest?.Plates.Where(p => p.Parts.Count > 0).ToList()
             ?? throw new ArgumentNullException(nameof(nest));
 
         /// <summary>
-        /// Writes every posted sheet into one program, with a pallet change
-        /// between sheets and after the last.
+        /// Writes every posted sheet into one program, each plate as often as its quantity, with a
+        /// pallet change between sheets. With "One program per sheet" a layout is written once and
+        /// the header says how often to run it.
         /// </summary>
         public void Write(Nest nest, TextWriter w)
         {
@@ -82,8 +101,21 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
             HeadRaise.EnsurePostable(nest, _config.HasHeadRaiseCode(), "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
-            Write(nest, PostedSheets(nest), 1, w);
+
+            var runs = new List<SheetRun>();
+            var plates = PostedSheets(nest);
+            for (var i = 0; i < plates.Count; i++)
+            {
+                var copies = Copies(plates[i]);
+                var written = _config.OneProgramPerSheet ? 1 : copies;
+                for (var copy = 1; copy <= written; copy++)
+                    runs.Add(new SheetRun(plates[i], i + 1, copy, copies));
+            }
+            Write(nest, runs, 1, w);
         }
+
+        /// <summary>How many times a plate is cut: at least once, as in the Cincinnati CL post.</summary>
+        private static int Copies(Plate plate) => System.Math.Max(plate.Quantity, 1);
 
         /// <summary>
         /// Refuses a material with no V.E.MATERIAL code: posting it under another material's
@@ -117,12 +149,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
             HeadRaise.EnsurePostable(nest, _config.HasHeadRaiseCode(), "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
-            Write(nest, new[] { sheet }, sheetNumber, w);
+            Write(nest, new[] { new SheetRun(sheet, sheetNumber, 1, Copies(sheet)) }, sheetNumber, w);
         }
 
         /// <summary>
-        /// Throws if any sheet exceeds the table, or if a single program would hold
-        /// sheets of different sizes (its header carries only one size).
+        /// Throws if any sheet exceeds the table, or if one program would hold several sheets that
+        /// the settings give it no way to change between.
         /// </summary>
         public void Validate(IReadOnlyList<Plate> sheets, bool singleProgram)
         {
@@ -132,48 +164,148 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             if (!singleProgram || sheets.Count < 2)
                 return;
 
-            var first = sheets[0].Size;
-            if (sheets.Any(p => !SameSize(p.Size, first)))
+            if (string.IsNullOrWhiteSpace(_config.PalletChangeCode))
                 throw new InvalidOperationException(
-                    "The sheets are different sizes, but one program has a single sheet "
-                        + "size in its header. Turn on \"One program per sheet\" to post them."
+                    "One program cannot cut several sheets without a pallet change: the next sheet would be "
+                        + "cut on top of the last. Set \"Pallet change code\", or turn on \"One program per sheet\"."
+                );
+
+            var first = sheets[0].Size;
+            if (!_config.SheetValuesBetweenSheets && sheets.Any(p => !SameSize(p.Size, first)))
+                throw new InvalidOperationException(
+                    "The sheets are different sizes, but the program would give only the first one's size. Turn on "
+                        + "\"Sheet values between sheets\" or \"One program per sheet\" to post them."
                 );
         }
 
         private static bool SameSize(Size a, Size b) =>
             System.Math.Abs(a.Length - b.Length) < 1e-6 && System.Math.Abs(a.Width - b.Width) < 1e-6;
 
-        private void Write(Nest nest, IReadOnlyList<Plate> sheets, int firstSheetNumber, TextWriter w)
+        private void Write(Nest nest, IReadOnlyList<SheetRun> runs, int firstSheetNumber, TextWriter w)
         {
             // Check every sheet before writing anything.
-            Validate(sheets, singleProgram: true);
+            Validate(runs.Select(run => run.Plate).ToList(), singleProgram: true);
+            var cuts = runs.Select(run => run.Plate).Distinct().ToDictionary(plate => plate, PartCuts);
+            var firstLabels = NumberSheets(runs, cuts);
 
-            WriteHeader(nest, sheets.Count > 0 ? sheets[0] : nest.Plates.FirstOrDefault(), w);
-
-            CIFiberFormatter.Line(w, "G90");
-            CIFiberFormatter.Line(w, $"L {_config.ProgramStartMacro}");
+            WriteHeader(nest, runs.Count > 0 ? runs[0].Plate : nest.Plates.FirstOrDefault(), runs, w);
+            WriteRestartSheetSizes(runs, firstLabels, w);
+            WriteProgramStart(w);
             CIFiberFormatter.Line(w, "P3=V.E.R3");
             CIFiberFormatter.Line(w, "$GOTO NP3:");
             CIFiberFormatter.Line(w, "N0:");
 
-            var contourNumber = 0;
-            for (var s = 0; s < sheets.Count; s++)
+            var inchesPerUnit = nest.Units == Units.Millimeters ? 1.0 / MillimetersPerInch : 1.0;
+            for (var s = 0; s < runs.Count; s++)
             {
+                var run = runs[s];
+                var parts = cuts[run.Plate];
                 if (s > 0)
                 {
-                    // Park, then swap pallets before the next sheet.
-                    CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
-                    WritePalletChange(w);
+                    var firstPart = parts.FindIndex(part => part.Contours.Count > 0) + 1;
+                    WriteSheetChange(nest, run.Plate, firstLabels[s], firstPart, w);
                 }
 
                 CIFiberFormatter.Line(w, $"( Sheet number - {firstSheetNumber + s} )");
-                contourNumber = WriteSheet(sheets[s], w, contourNumber);
+                if (run.Copies > 1 && !_config.OneProgramPerSheet)
+                    CIFiberFormatter.Line(w, $"( Layout {run.Layout} - {run.Copy} of {run.Copies} )");
+                WriteSheet(parts, firstLabels[s], inchesPerUnit, w);
             }
 
             WriteTail(w);
         }
 
-        private void WriteHeader(Nest nest, Plate firstSheet, TextWriter w)
+        /// <summary>
+        /// The restart label each sheet's contours start at. Labels count up through the program, so
+        /// each names one cut on one sheet; a program that would need more than
+        /// <see cref="MaxRestartNumber"/> is refused.
+        /// </summary>
+        private static List<int> NumberSheets(IReadOnlyList<SheetRun> runs, Dictionary<Plate, List<PartCut>> cuts)
+        {
+            var labels = new List<int>();
+            var next = 1;
+            foreach (var run in runs)
+            {
+                var parts = cuts[run.Plate];
+                if (parts.Count > MaxRestartNumber)
+                    throw new InvalidOperationException(
+                        $"A sheet has {parts.Count} parts and cut-offs, but the control numbers at most {MaxRestartNumber} (V.E.R4)."
+                    );
+                labels.Add(next);
+                next += parts.Sum(part => part.Contours.Count);
+            }
+
+            var needed = next - 1;
+            if (needed > MaxRestartNumber)
+                throw new InvalidOperationException(
+                    $"The program needs {needed} restart numbers for its {runs.Count} sheet(s), but the control "
+                        + $"allows at most {MaxRestartNumber} (V.E.R3). "
+                        + (
+                            runs.Count > 1
+                                ? "Turn on \"One program per sheet\", or split the sheets between nests."
+                                : "Split the sheet's parts between sheets."
+                        )
+                );
+            return labels;
+        }
+
+        /// <summary>
+        /// A restart runs the start macro with the header's values and then jumps past every sheet
+        /// change. When sheets differ in size, this gives the start macro the size of the sheet that
+        /// holds the restart label instead of the first sheet's.
+        /// </summary>
+        private void WriteRestartSheetSizes(IReadOnlyList<SheetRun> runs, List<int> firstLabels, TextWriter w)
+        {
+            for (var s = 1; s < runs.Count; s++)
+            {
+                if (SameSize(runs[s].Plate.Size, runs[s - 1].Plate.Size))
+                    continue;
+                CIFiberFormatter.Line(w, $"$IF V.E.R3 >= {firstLabels[s]}");
+                WriteSheetSize(runs[s].Plate, w);
+                CIFiberFormatter.Line(w, "$ENDIF");
+            }
+        }
+
+        private void WriteProgramStart(TextWriter w)
+        {
+            CIFiberFormatter.Line(w, "G90");
+            CIFiberFormatter.Line(w, $"L {_config.ProgramStartMacro}");
+        }
+
+        /// <summary>
+        /// The lines between two sheets of one program. NOT confirmed by Cincinnati or run on the
+        /// machine: by default it is what running one program per sheet back to back would do (end
+        /// macro, pallet change, sheet values, start macro), and settings drop the macros or the
+        /// values. V.E.R3 and V.E.R4 get the new sheet's first label and part right after the swap,
+        /// so a restart before its first cut does not repeat the last cut of the sheet that just left,
+        /// and again after the start macro in case that resets them. <paramref name="firstPart"/> is 0
+        /// when the sheet has nothing to cut.
+        /// </summary>
+        private void WriteSheetChange(Nest nest, Plate next, int firstLabel, int firstPart, TextWriter w)
+        {
+            void WriteRestartNumbers()
+            {
+                if (firstPart == 0)
+                    return;
+                CIFiberFormatter.Line(w, $"V.E.R3={firstLabel}");
+                CIFiberFormatter.Line(w, $"V.E.R4={firstPart}");
+            }
+
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
+            if (_config.EndStartMacrosBetweenSheets)
+                CIFiberFormatter.Line(w, $"L {_config.ProgramEndMacro}");
+            CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
+            WriteRestartNumbers();
+            if (_config.SheetValuesBetweenSheets)
+                WriteSheetValues(nest, next, w);
+            if (_config.EndStartMacrosBetweenSheets)
+            {
+                WriteProgramStart(w);
+                WriteRestartNumbers();
+            }
+        }
+
+        private void WriteHeader(Nest nest, Plate firstSheet, IReadOnlyList<SheetRun> runs, TextWriter w)
         {
             CIFiberFormatter.Line(w, $"( {nest.Name ?? ""} )");
             CIFiberFormatter.Line(w, $"( CONFIGURATION - {_config.ConfigurationName} )");
@@ -190,17 +322,29 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 thickness = thickness.Substring(1); // sample posts ".060"
             CIFiberFormatter.Line(w, $"( Material = {materialName} {thickness} )".TrimEnd());
 
+            if (runs.Count > 1)
+                CIFiberFormatter.Line(
+                    w,
+                    _config.NoteUntriedSheetChange
+                        ? $"( {runs.Count} SHEETS - SHEET CHANGE NOT YET TRIED ON THE MACHINE )"
+                        : $"( {runs.Count} SHEETS )"
+                );
+            else if (_config.OneProgramPerSheet && runs.Count == 1 && runs[0].Copies > 1)
+                CIFiberFormatter.Line(w, $"( RUN THIS PROGRAM {runs[0].Copies} TIMES - {runs[0].Copies} SHEETS )");
+
+            WriteSheetValues(nest, firstSheet, w);
+        }
+
+        /// <summary>The V.E.* values that describe a sheet to the control.</summary>
+        private void WriteSheetValues(Nest nest, Plate sheet, TextWriter w)
+        {
+            var materialName = nest.Material?.Name ?? "";
             var code = _config.ResolveMaterialCode(materialName)
                 ?? throw new InvalidOperationException(MissingMaterialMessage(materialName));
             CIFiberFormatter.Line(w, $"V.E.MATERIAL = \"{code}\"");
             CIFiberFormatter.Line(w, $"V.E.THICKNESS = {_header.Fixed(nest.Thickness)}");
 
-            // A single program holding several sheets still carries only the
-            // first sheet's size (the machine sample has one sheet).
-            var xSize = firstSheet?.Size.Length ?? 0.0;
-            var ySize = firstSheet?.Size.Width ?? 0.0;
-            CIFiberFormatter.Line(w, $"V.E.X_SIZE = {_header.Fixed(xSize)}");
-            CIFiberFormatter.Line(w, $"V.E.Y_SIZE = {_header.Fixed(ySize)}");
+            WriteSheetSize(sheet, w);
 
             if (_config.EmitSheetWeight)
                 CIFiberFormatter.Line(w, "V.E.SHEET_WEIGHT = 0");
@@ -211,73 +355,166 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, $"V.E.UNIT = {unit}");
         }
 
+        private void WriteSheetSize(Plate sheet, TextWriter w)
+        {
+            CIFiberFormatter.Line(w, $"V.E.X_SIZE = {_header.Fixed(sheet?.Size.Length ?? 0.0)}");
+            CIFiberFormatter.Line(w, $"V.E.Y_SIZE = {_header.Fixed(sheet?.Size.Width ?? 0.0)}");
+        }
+
         private void WriteTail(TextWriter w)
         {
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
             CIFiberFormatter.Line(w, $"L {_config.ProgramEndMacro}");
-            WritePalletChange(w);
+            if (_config.PalletChangeAtEnd && !string.IsNullOrWhiteSpace(_config.PalletChangeCode))
+                CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
             CIFiberFormatter.Line(w, "M30");
             CIFiberFormatter.Line(w, "%");
         }
 
-        private void WritePalletChange(TextWriter w)
+        // Plate order is the cut sequence, cut-offs included: the user sets
+        // where each cut-off runs, so the post must not reorder them.
+        private void WriteSheet(List<PartCut> parts, int contourNumber, double inchesPerUnit, TextWriter w)
         {
-            if (!string.IsNullOrWhiteSpace(_config.PalletChangeCode))
-                CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
+            for (var i = 0; i < parts.Count; i++)
+            {
+                WritePart(parts[i], i + 1, contourNumber, inchesPerUnit, w);
+                contourNumber += parts[i].Contours.Count;
+            }
         }
 
-        private int WriteSheet(Plate plate, TextWriter w, int contourNumber)
+        /// <summary>
+        /// Each part's contours in posting order: its etch marks, then its cuts in placed order. A
+        /// path mixing marks and cuts is refused, so a mark never runs through the cut macros. When
+        /// marks are left out, a head raise planned for a mark's rapid moves to the next contour,
+        /// since the head now travels straight there.
+        /// </summary>
+        private List<PartCut> PartCuts(Plate plate)
         {
-            // Plate order is the cut sequence, cut-offs included: the user sets
-            // where each cut-off runs, so the post must not reorder them.
-            var partNumber = 0;
+            var parts = new List<PartCut>();
+            var raise = false;
             foreach (var part in plate.Parts)
             {
-                partNumber++;
-                contourNumber = WritePart(part, partNumber, w, contourNumber);
-            }
+                var marks = new List<PostContour>();
+                var cuts = new List<PostContour>();
+                foreach (var contour in PostContours.Extract(part))
+                {
+                    if (!contour.IsMark && contour.Cuts.Any(IsScribe))
+                        throw new InvalidOperationException(
+                            $"Part \"{PartName(part)}\" has etch marks and cuts in one path, so its marks would be cut. "
+                                + "Run Plan Cutting on the plate again to separate them."
+                        );
 
-            return contourNumber;
+                    if (contour.IsMark && _config.SkipScribe)
+                    {
+                        raise |= contour.Raised;
+                        continue;
+                    }
+
+                    contour.Raised |= raise;
+                    raise = false;
+                    (contour.IsMark ? marks : cuts).Add(contour);
+                }
+                parts.Add(new PartCut(part, marks.Concat(cuts).ToList()));
+            }
+            return parts;
         }
 
-        private int WritePart(Part part, int partNumber, TextWriter w, int contourNumber)
+        private static bool IsScribe(Motion motion) =>
+            motion is LinearMove { Layer: LayerType.Scribe } or ArcMove { Layer: LayerType.Scribe };
+
+        /// <summary>
+        /// The first part whose etch marks are written ahead of cuts placed before them, described for
+        /// pre-post verification, or null when the program keeps the placed order.
+        /// </summary>
+        public string EtchOrderChange(Nest nest)
+        {
+            if (_config.SkipScribe || nest == null)
+                return null;
+
+            for (var p = 0; p < nest.Plates.Count; p++)
+            {
+                var parts = nest.Plates[p].Parts;
+                for (var i = 0; i < parts.Count; i++)
+                {
+                    var cutSeen = false;
+                    foreach (var contour in PostContours.Flatten(parts[i]?.Program, Vector.Zero))
+                    {
+                        if (contour.IsMark && cutSeen)
+                            return $"etches each part's marks before its cuts, which changes the order of plate {p + 1}, part {i + 1}";
+                        cutSeen |= !contour.IsMark;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void WritePart(PartCut cut, int partNumber, int contourNumber, double inchesPerUnit, TextWriter w)
         {
             CIFiberFormatter.Line(w, $"( Part #{partNumber} )");
-
-            var partComment = PartName(part);
-            CIFiberFormatter.Line(w, $"( PART:{partComment} )");
-
+            CIFiberFormatter.Line(w, $"( PART:{PartName(cut.Part)} )");
             CIFiberFormatter.Line(w, $"V.E.R4={partNumber}");
 
-            var contours = PostContours.Extract(part);
-            if (_config.SkipScribe)
-                contours = contours.Where(c => !c.IsMark).ToList();
-
-            var isCutOff = part.BaseDrawing.IsCutOff;
-            foreach (var contour in contours)
+            var isCutOff = cut.Part.BaseDrawing.IsCutOff;
+            foreach (var contour in cut.Contours)
             {
-                contourNumber++;
-                if (isCutOff)
+                if (contour.IsMark)
+                    WriteMark(contour, contourNumber, w);
+                else if (isCutOff)
                     WriteCutOffContour(contour, contourNumber, w);
                 else if (contour.IsCommonLine)
                     WriteCommonLineContour(contour, contourNumber, w);
                 else
-                    WriteContour(contour, contourNumber, w);
+                    WriteContour(contour, contourNumber, inchesPerUnit, w);
+                contourNumber++;
             }
 
             CIFiberFormatter.Line(w, "( PART END )");
-            return contourNumber;
         }
+
+        /// <summary>
+        /// An etch mark: the etch macros in place of the cut ones, no lead-in (a mark stored with one
+        /// starts where it ends) and no G41/G42. The macro names are unconfirmed.
+        /// </summary>
+        private void WriteMark(PostContour contour, int contourNumber, TextWriter w)
+        {
+            var start = CIFiberContourSize.StartOf(contour);
+            CIFiberFormatter.Line(w, $"N{contourNumber}:");
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerEtchStart));
+            CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
+            WriteRapid(contour.Raised, start, w);
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerEtch));
+
+            var prev = start;
+            foreach (var motion in contour.Cuts)
+            {
+                CIFiberFormatter.Line(w, FormatMotion(motion, prev));
+                prev = motion.EndPoint;
+            }
+
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerCutEnd));
+        }
+
+        /// <summary>
+        /// The cutting condition for a contour by its size. A common-line remainder is a piece of an
+        /// outside edge, whose own size says nothing, so it is cut fast.
+        /// </summary>
+        private string ConditionFor(PostContour contour, double inchesPerUnit) =>
+            contour.RemainderWinding != null
+                ? _config.LayerFast
+                : _config.ConditionFor(CIFiberContourSize.Of(contour) * inchesPerUnit);
+
+        private void WriteRapidToPierce(PostContour contour, TextWriter w) =>
+            WriteRapid(contour.Raised, contour.Pierce, w);
 
         // A rapid marked to pass over parts already cut is made with the head raised.
-        private void WriteRapidToPierce(PostContour contour, TextWriter w)
+        private void WriteRapid(bool raised, Vector target, TextWriter w)
         {
-            if (contour.Raised)
+            if (raised)
                 CIFiberFormatter.Line(w, _config.HeadRaiseCode);
-            CIFiberFormatter.Line(w, $"G0X{Fmt(contour.Pierce.X)}Y{Fmt(contour.Pierce.Y)}");
+            CIFiberFormatter.Line(w, $"G0X{Fmt(target.X)}Y{Fmt(target.Y)}");
         }
 
-        private void WriteContour(PostContour contour, int contourNumber, TextWriter w)
+        private void WriteContour(PostContour contour, int contourNumber, double inchesPerUnit, TextWriter w)
         {
             CIFiberFormatter.Line(w, $"N{contourNumber}:");
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
@@ -298,15 +535,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                         + "to be LINEAR."
                 );
 
-            CIFiberFormatter.Line(
-                w,
-                SkippableLine(
-                    contour.IsPerimeter ? _config.LayerExteriorLeadin : _config.LayerInteriorLeadin
-                )
-            );
+            CIFiberFormatter.Line(w, SkippableLine(ConditionFor(contour, inchesPerUnit)));
             // G41 leaves the product right of travel, G42 left (Cincinnati CNC
-            // handbook); the contour's kerf side puts the kerf in the scrap. A
-            // posted scribe mark has none and keeps G41.
+            // handbook); the contour's kerf side puts the kerf in the scrap.
             CIFiberFormatter.Line(w, contour.Kerf == KerfType.Right ? "G42" : "G41");
 
             var prev = contour.LeadIn.EndPoint;
@@ -338,8 +569,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// Cut-offs are open straight lines with no lead-in: the line is the
         /// beam centerline (CutOffSettings clearance already allows for kerf)
         /// and an open line has no inside/outside, so no G41/G42 is selected
-        /// and the §13.2.4.1 linear-lead-in rule does not apply. The exterior
-        /// lead layer still runs so the pierce sequence matches a perimeter.
+        /// and the §13.2.4.1 linear-lead-in rule does not apply. The fast
+        /// condition still runs, so the pierce sequence matches a large contour.
         /// </summary>
         private void WriteCutOffContour(PostContour contour, int contourNumber, TextWriter w)
         {
@@ -347,7 +578,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
             CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
             WriteRapidToPierce(contour, w);
-            CIFiberFormatter.Line(w, SkippableLine(_config.LayerExteriorLeadin));
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerFast));
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCut));
 
             var prev = contour.Pierce;
@@ -391,7 +622,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>
         /// A common line's shared cut (docs/common-line-cutting.md): the cut-off form with a real
         /// lead-in. The line is the beam centerline between two parts one kerf apart, so no
-        /// G41/G42 is selected; the exterior lead macro runs, then the straight lead-in, the cut
+        /// G41/G42 is selected; the fast condition runs, then the straight lead-in, the cut
         /// layer, the cut and its lead-out. Unconfirmed on the machine: that a contour after a
         /// compensated one starts uncompensated, as the post never writes G40.
         /// </summary>
@@ -406,7 +637,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
             CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
             WriteRapidToPierce(contour, w);
-            CIFiberFormatter.Line(w, SkippableLine(_config.LayerExteriorLeadin));
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerFast));
 
             var prev = contour.Pierce;
             if (contour.LeadIn != null)
