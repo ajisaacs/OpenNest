@@ -31,6 +31,7 @@ public class MotionConfigTests : IDisposable
         {
             Name = "Laser",
             RapidFeedrate = 4500,
+            HeadRaiseSeconds = 1.5,
             Motion = new MotionConfig { CutAcceleration = 250, RapidAcceleration = 500, CornerDeviation = 0.002 },
         };
         var older = new MachineConfig { Name = "Older" };
@@ -45,6 +46,8 @@ public class MotionConfigTests : IDisposable
         Assert.Null(provider.GetMachine(older.Id)!.Motion);
         Assert.Equal(4500, loaded.RapidFeedrate);
         Assert.Null(provider.GetMachine(older.Id)!.RapidFeedrate);
+        Assert.Equal(1.5, loaded.HeadRaiseSeconds);
+        Assert.Null(provider.GetMachine(older.Id)!.HeadRaiseSeconds);
         Assert.DoesNotContain("motionOrPlaceholder", File.ReadAllText(Path.Combine(_testDir, $"{machine.Id}.json")));
     }
 

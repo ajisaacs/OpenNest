@@ -821,12 +821,14 @@ public static class CuttingPlanService
         var times = request.CutTimes ?? CutParameters.Default;
         var thermal = ThermalParameters.For(parameters.MaterialName, parameters.Grade, parameters.Thickness, request.Units,
             request.ThermalMaterial);
-        return CuttingHeat.For(parameters.HeatStartLimit, thermal, new CutParameters
+        var heat = CuttingHeat.For(parameters.HeatStartLimit, thermal, new CutParameters
         {
             Feedrate = times.Feedrate,
             RapidTravelRate = times.RapidTravelRate,
             PierceTime = times.PierceTime,
+            HeadRaiseTime = times.HeadRaiseTime,
             Units = request.Units,
         });
+        return heat == null ? null : heat with { LongRapidRaiseDistance = parameters.LongRapidRaiseDistance };
     }
 }

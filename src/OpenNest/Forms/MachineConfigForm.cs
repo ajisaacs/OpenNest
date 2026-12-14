@@ -594,7 +594,8 @@ namespace OpenNest.Forms
                 note.Text = (machine.Motion == null
                     ? "The accelerations and corner deviation are placeholders. Enter the controller's own."
                     : "Used by Simulate Cutting, Calculate Cut Time, Cost Estimate and the nest report.")
-                    + " A blank rapid speed uses the cut-time settings on each PC.";
+                    + " A blank rapid speed uses the cut-time settings on each PC."
+                    + " Head raise time is added to every rapid made with the head raised; blank adds none.";
 
             // The first edit stores the placeholder values along with the change.
             void Set(Action<MotionConfig> apply)
@@ -629,6 +630,12 @@ namespace OpenNest.Forms
                     machine.RapidFeedrate = v;
                     MarkDirty();
                 }), RateUnitSuffix));
+            AddField(layout, ref row, "Head raise time:",
+                CreateOptionalNumber(machine.HeadRaiseSeconds, "s", (0, CutTimeEntry.MaximumHeadRaise), v =>
+                {
+                    machine.HeadRaiseSeconds = v;
+                    MarkDirty();
+                }));
             var cut = WithUnits(CreateLabeledNumeric(shown.CutAcceleration, v => Set(m => m.CutAcceleration = v), 0,
                 AccelerationSuffix, 100000, 10), () => AccelerationSuffix(null));
             var rapid = WithUnits(CreateLabeledNumeric(shown.RapidAcceleration, v => Set(m => m.RapidAcceleration = v), 0,

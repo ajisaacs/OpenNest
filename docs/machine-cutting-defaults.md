@@ -117,7 +117,8 @@ machine, whose replace guard refuses a save from a build that would drop them.
 
 The machine's rapid speed is the same for every thickness, so it lives on the machine itself:
 `MachineConfig.RapidFeedrate` (General tab, **Rapid speed**), optional and in the same units as the
-feeds. It is kept apart from `MachineConfig.Motion`, whose presence means the acceleration limits
+feeds. So does its head raise time: `MachineConfig.HeadRaiseSeconds` (**Head raise time**), the seconds
+one raised rapid takes to raise and lower the head; blank adds none. Both are kept apart from `MachineConfig.Motion`, whose presence means the acceleration limits
 were entered.
 
 ## Plate sizes

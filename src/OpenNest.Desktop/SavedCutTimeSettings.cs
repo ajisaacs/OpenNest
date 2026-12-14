@@ -58,8 +58,8 @@ public sealed record SavedCutTimeSettings(
 
     /// <summary>
     /// The saved feed, hole feed, rapid, pierce and etch choice in <paramref name="units"/>, with
-    /// <paramref name="machine"/>'s acceleration (null for full speed) and its rapid speed when it
-    /// sets one. Never-saved settings fall back to <see cref="CutParameters.Default"/>; no hole feed
+    /// <paramref name="machine"/>'s acceleration (null for full speed), and its rapid speed and head
+    /// raise time when it sets them. Never-saved settings fall back to <see cref="CutParameters.Default"/>; no hole feed
     /// uses the feed.
     /// </summary>
     public CutParameters ToCutParameters(Units units, MachineConfig machine)
@@ -78,6 +78,7 @@ public sealed record SavedCutTimeSettings(
             SkipScribe = SkipEtch,
             Units = units,
             Motion = CutTimeEntry.Motion(machine, units),
+            HeadRaiseTime = CutTimeEntry.HeadRaise(machine),
         };
     }
 

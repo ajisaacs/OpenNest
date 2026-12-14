@@ -403,7 +403,7 @@ public static partial class NestEstimator
     /// <summary>
     /// The parameters an estimate times <paramref name="nest"/> with: <paramref name="baseParameters"/>
     /// (or <see cref="CutParameters.Default"/>'s values in the nest's units) with
-    /// <paramref name="machine"/>'s acceleration, rapid speed and process rates for the nest's
+    /// <paramref name="machine"/>'s acceleration, rapid speed, head raise time and process rates for the nest's
     /// thickness, and etch timed (<see cref="CutParameters.SkipScribe"/> false). Without a machine every other value is
     /// the base's.
     /// </summary>
@@ -426,6 +426,7 @@ public static partial class NestEstimator
             PostProcessor = source.PostProcessor,
             Units = nest.Units,
             Motion = machine == null ? source.Motion : machine.GetMotionOrPlaceholder().ToProfile(machine.Units, nest.Units),
+            HeadRaiseTime = CutTimeEntry.HeadRaise(machine) ?? source.HeadRaiseTime,
             SkipScribe = false,
         };
         return CutTimeProcess.For(machine, nest) is { } process ? process.Apply(parameters) : parameters;

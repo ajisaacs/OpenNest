@@ -90,9 +90,9 @@ namespace OpenNest.Mcp.Tools
             var warnings = new List<string>();
             var machine = _machines?.Find(nest.Machine);
             if (nest.Machine != null && machine == null)
-                warnings.Add($"Machine '{nest.Machine.Name}' is not on file: no process rates, rapid speed or acceleration were used.");
+                warnings.Add($"Machine '{nest.Machine.Name}' is not on file: no process rates, rapid speed, acceleration or head raise time were used.");
             else if (nest.Machine == null)
-                warnings.Add("The nest has no machine: no process rates, rapid speed or acceleration were used.");
+                warnings.Add("The nest has no machine: no process rates, rapid speed, acceleration or head raise time were used.");
 
             ShopRates shopRates = null;
             if (_rates != null)
@@ -189,6 +189,7 @@ namespace OpenNest.Mcp.Tools
                     etchFeedrate = parameters.EtchFeedrate,
                     rapidFeedrate = parameters.RapidTravelRate,
                     pierceSeconds = parameters.PierceTime.TotalSeconds,
+                    headRaiseSeconds = parameters.HeadRaiseTime?.TotalSeconds,
                     acceleration = parameters.Motion != null,
                     processRates = estimate.Process?.Note,
                 },

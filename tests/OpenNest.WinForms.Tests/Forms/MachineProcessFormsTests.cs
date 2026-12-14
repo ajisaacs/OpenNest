@@ -26,7 +26,9 @@ public class MachineProcessFormsTests
                 .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
             var machine = (MachineConfig)node.Tag;
             var group = All<GroupBox>(form).Single(g => g.Text.StartsWith("Motion"));
-            var box = All<TextBox>(group).Single(t => t.PlaceholderText == "Not set");
+            var boxes = All<TextBox>(group).Where(t => t.PlaceholderText == "Not set").ToList();
+            Assert.Equal(2, boxes.Count);
+            var (box, raise) = (boxes[0], boxes[1]);
             Assert.Single(All<Label>(group), l => l.Text == "mm/s");
 
             box.Text = "2500";
@@ -35,6 +37,14 @@ public class MachineProcessFormsTests
 
             box.Text = "";
             Assert.Null(machine.RapidFeedrate);
+
+            raise.Text = "1.5";
+            Assert.Equal(1.5, machine.HeadRaiseSeconds);
+            raise.Text = "-1"; // out of range: the last valid value stays
+            Assert.Equal(1.5, machine.HeadRaiseSeconds);
+            raise.Text = "";
+            Assert.Null(machine.HeadRaiseSeconds);
+            Assert.Null(machine.Motion);
 
             // Placeholder limits follow the units and stay placeholders. The prompt is the handler
             // after the one that sets the units, so the group is built here with its own units box.

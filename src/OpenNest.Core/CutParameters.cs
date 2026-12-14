@@ -7,6 +7,15 @@ public class CutParameters
     public double Feedrate { get; set; }
     public double RapidTravelRate { get; set; }
     public TimeSpan PierceTime { get; set; }
+
+    /// <summary>
+    /// What one head raise adds to the rapid it is made for, the raise and the lowering together;
+    /// null is not set. Estimates then add nothing, and a heat-aware part order takes its own stand-in.
+    /// Applied, like <see cref="Motion"/>, by <see cref="CNC.CutSimulation"/> and the plate/nest overloads of
+    /// <see cref="Timing.CalculateTime(Plate, CutParameters)"/>.
+    /// </summary>
+    public TimeSpan? HeadRaiseTime { get; set; }
+
     public double LeadInLength { get; set; }
     public string PostProcessor { get; set; }
     public Units Units { get; set; }

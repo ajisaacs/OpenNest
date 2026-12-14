@@ -960,8 +960,9 @@ the order does not start work where the cut so far left the sheet hot (`CuttingH
 rule is the same for single parts and for the lines of a large grid: before each next piece of
 work it estimates the temperature where the piece starts when the tool gets there. The plain
 order's next piece is cut when it is at or under the limit and reached without crossing a part
-already cut; otherwise the nearest ready piece under the limit (travel seconds, plus 2 s for a
-move across cut parts); otherwise the coolest. Prerequisites are respected, and a piece whose
+already cut; otherwise the nearest ready piece under the limit (travel seconds, plus the machine's
+head raise time for a move across cut parts or long enough for the safety raise; with no head raise
+time set, 2 s for a move across cut parts only); otherwise the coolest. Prerequisites are respected, and a piece whose
 first part cannot take a raise (below) is reached across cut parts only when no other piece is
 ready.
 

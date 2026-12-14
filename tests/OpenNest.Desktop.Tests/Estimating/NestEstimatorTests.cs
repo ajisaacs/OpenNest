@@ -431,6 +431,10 @@ public class NestEstimatorTests
 
         machine.RapidFeedrate = 2500;
         Assert.Equal(2500, NestEstimator.CutParametersFor(nest, Feeds, machine).RapidTravelRate);
+
+        Assert.Null(resolved.HeadRaiseTime);
+        machine.HeadRaiseSeconds = 1.5;
+        Assert.Equal(TimeSpan.FromSeconds(1.5), NestEstimator.CutParametersFor(nest, Feeds, machine).HeadRaiseTime);
     }
 
     private static object Sentinel(PropertyInfo property, int index)

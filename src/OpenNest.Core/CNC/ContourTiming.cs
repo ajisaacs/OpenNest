@@ -43,6 +43,17 @@ namespace OpenNest.CNC
             if (parameters.Motion != null)
                 MotionPlanner.Plan(steps, parameters.Motion);
 
+            if (parameters.HeadRaiseTime is { } raise && raise > TimeSpan.Zero)
+            {
+                foreach (var step in steps)
+                {
+                    if (!step.HeadRaised)
+                        continue;
+                    step.RaiseTime = raise;
+                    step.Duration += raise;
+                }
+            }
+
             var clock = TimeSpan.Zero;
             foreach (var step in steps)
             {

@@ -107,7 +107,7 @@ public sealed class CutTimeTotals
 
         if (step.NominalSpeed > 0 && step.Length > 0)
         {
-            var loss = step.Duration - TimeSpan.FromSeconds(step.Length / step.NominalSpeed);
+            var loss = step.Duration - step.RaiseTime - TimeSpan.FromSeconds(step.Length / step.NominalSpeed);
             if (loss > TimeSpan.Zero)
                 AccelerationLoss += loss;
         }

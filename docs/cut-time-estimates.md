@@ -25,7 +25,7 @@ A click off the toolpath does nothing.
   leads), Calculate Cut Time, both simulators, the cost estimate and the nest report use them (`CutTimeProcess`, in
   OpenNest.Desktop). Plan Cutting uses them only in the WinForms panel and only for the opt-in
   heat-aware part order (`HeatStartLimit` above 0), which times with only the outside feed, rapid
-  and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), so the hole and etch feeds
+  and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), plus the head raise time, so the hole and etch feeds
   do not reach it; plans without a start limit ignore them. Field by field, a rate that is set
   wins over this PC's saved value: feed, hole feed (a blank one uses the process feed when that is set), etch
   feed and pierce. Unset fields fall back exactly as before; etch feed comes only from the process
@@ -45,6 +45,10 @@ A click off the toolpath does nothing.
   saved rapid for every material and thickness (`CutTimeEntry.Rapid`), converted and clamped like
   the process feeds. It too only fills the box: an edit times that run, and this PC's saved
   rapid stays as it was.
+- **Head raise time.** `MachineConfig.HeadRaiseSeconds` (General tab, **Head raise time**, 0 to 60 s):
+  what raising and lowering the head adds to one rapid (`CutParameters.HeadRaiseTime`). Not set, the
+  default, adds nothing. Like the acceleration it always comes from the nest's machine and has no
+  cut-time box. The opt-in heat-aware part order weighs a jump at this time, or at 2 s when it is not set.
 - **Skip etch-only contours** (on by default) leaves out contours that only scribe, as the
   CI Fiber post's `SkipScribe` does, and joins the travel around them.
 - **Acceleration** always from the nest's machine (Nest > Machine; `MachineConfig.Motion` in
@@ -99,11 +103,13 @@ It sums the same simulation steps by kind, so its total equals `Timing.Calculate
 - **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their contour's feed.
 - **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel**.
 - **Travel, head raised**: rapids marked with `HeadRaise.Marker` or `HeadRaise.SafetyMarker` (or the arrival of a marked
-  sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. The timeline has no
-  Z axis, so this is their XY travel only; the raise and lower themselves add no time.
+  sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. Each
+  counts its XY travel plus the machine's head raise time (above), half before the move and half after,
+  while the simulator's head stands still (`CutSimulationStep.RaiseTime`). Short rapids are not exempt:
+  the mark alone decides.
 - **Clamp removal**, once per sheet.
 - **Of which acceleration and corners**: each motion step's time over its distance at the
-  programmed feed. It is already inside the lines above and is not added to the total.
+  programmed feed, head raise time left out. It is already inside the lines above and is not added to the total.
 
 Each part's line holds its own program's steps, travel into it included; cut-offs are listed as
 parts and marked, and common-line spans stay with the part that cuts them. The cost estimate's

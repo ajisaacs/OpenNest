@@ -134,7 +134,8 @@ plate, not as real readings.
     Columns for etching, lead-ins, raised travel and clamps show only when the nest has some.
     **Copy** puts the open table on the clipboard, ready to paste into a spreadsheet.
 
-Head raises count only their travel: the time to lift and lower the head isn't included.
+Each head raise adds the machine's [**Head raise time**](machines.md#machine-process) to its travel. If the machine
+doesn't set one, only the travel counts.
 
 Feeds are per minute in an inch nest and per second in a millimeter nest.
 

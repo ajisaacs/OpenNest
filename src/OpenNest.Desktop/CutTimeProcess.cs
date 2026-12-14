@@ -85,7 +85,7 @@ public sealed class CutTimeProcess
     /// <summary>
     /// <paramref name="parameters"/> (this PC's values, in <see cref="Units"/>) with every rate
     /// the process sets: feed, hole feed (the process feed when it sets no hole feed), etch feed
-    /// and pierce time. Rapid, acceleration and the etch choice stay as they are.
+    /// and pierce time. Rapid, acceleration, head raise time and the etch choice stay as they are.
     /// </summary>
     public CutParameters Apply(CutParameters parameters)
     {
@@ -101,6 +101,7 @@ public sealed class CutTimeProcess
             PostProcessor = parameters.PostProcessor,
             Units = parameters.Units,
             Motion = parameters.Motion,
+            HeadRaiseTime = parameters.HeadRaiseTime,
             SkipScribe = parameters.SkipScribe,
         };
     }

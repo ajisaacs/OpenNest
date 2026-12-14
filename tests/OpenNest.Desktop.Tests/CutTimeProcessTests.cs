@@ -108,6 +108,25 @@ public class CutTimeProcessTests
         Assert.Equal(TimeSpan.FromSeconds(2), parameters.PierceTime);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(0.0, 0.0)]
+    [InlineData(1.5, 1.5)]
+    [InlineData(500.0, CutTimeEntry.MaximumHeadRaise)]
+    [InlineData(-1.0, null)]
+    [InlineData(double.NaN, null)]
+    public void HeadRaiseTime_ComesFromTheMachineEverywhere(double? seconds, double? expected)
+    {
+        var machine = Machine(new ProcessConfig { Feedrate = 80 });
+        machine.HeadRaiseSeconds = seconds;
+        var nest = NestOf(machine);
+
+        Assert.Equal(expected, CutTimeEntry.HeadRaise(machine)?.TotalSeconds);
+        Assert.Equal(expected, Saved.ToCutParameters(nest, machine).HeadRaiseTime?.TotalSeconds);
+        Assert.Equal(expected, CutTimeEntry.Parameters(90, 80, 1500, 2, true, Units.Inches, machine).HeadRaiseTime?.TotalSeconds);
+        Assert.Null(CutTimeEntry.HeadRaise(null));
+    }
+
     [Fact]
     public void Remember_KeepsTheSavedValuesOfRatesTheProcessFilled()
     {

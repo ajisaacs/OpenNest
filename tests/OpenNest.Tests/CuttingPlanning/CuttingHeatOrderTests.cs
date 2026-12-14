@@ -127,6 +127,44 @@ public class CuttingHeatOrderTests
     }
 
     [Fact]
+    public void Jumps_AreWeighedAtTheHeadRaiseTime()
+    {
+        // Parts 0 and 1 are cut and the tool is on 1. Part 2 beside it is hot; 3 is 6.2 s away across
+        // part 0 (a jump) and 4 is 9 s away head-down, at the default 5 in/s rapid.
+        var items = new[] { (0.0, 0.0), (1, 0), (2, 0), (-30, 0), (1, 45) }.Select(at =>
+        {
+            var center = new Vector(at.Item1, at.Item2);
+            return new CuttingHeatItem(center, center, new Box(center.X - 0.4, center.Y - 0.4, 0.8, 0.8), 3, 1);
+        }).ToArray();
+        (int First, bool Jumped) Next(double? raiseSeconds, double longRapid = 0)
+        {
+            var heat = Heat(1);
+            heat = heat with
+            {
+                LongRapidRaiseDistance = longRapid,
+                Times = new CutParameters
+                {
+                    Feedrate = heat.Times.Feedrate,
+                    RapidTravelRate = heat.Times.RapidTravelRate,
+                    PierceTime = heat.Times.PierceTime,
+                    HeadRaiseTime = raiseSeconds is { } s ? TimeSpan.FromSeconds(s) : null,
+                },
+            };
+            var (order, jumps, _) = CuttingHeatOrder.Plan([2, 3, 4],
+                new CuttingHeatJob(new Vector(1, 0), items, NoPrerequisites(5), heat, CancellationToken.None),
+                new CuttingHeatReplan([0, 1], new Vector(0, 0), MovedBefore: false));
+            return (order[0], jumps.Contains(order[0]));
+        }
+
+        Assert.Equal((3, true), Next(0));
+        Assert.Equal((3, true), Next(null)); // the 2 s stand-in: 8.2 s against 9
+        Assert.Equal((4, false), Next(4));
+        // Both moves are long enough for the safety raise, so it tips neither.
+        Assert.Equal((3, true), Next(4, longRapid: 12));
+        Assert.Equal((4, false), Next(4, longRapid: 50));
+    }
+
+    [Fact]
     public void Limit_WaitsForPrerequisites()
     {
         var items = Row(6);

@@ -147,7 +147,8 @@ plans; the order uses a cheaper estimate, ported from the sequencer removed earl
   lines every part does. It is read at the next piece's arrival.
 - Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
   pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
-  elsewhere), and travel time at its rapid rate.
+  elsewhere), and travel time at its rapid rate. The head raise time weighs which piece comes next
+  but is not added to the clock the temperatures are read at, so they err hot.
 
 The desktop's Plan Cutting uses the same material values as the heat map
 (`CuttingPlanRequest.ThermalMaterial`); the console and MCP planners use the presets. Editing them

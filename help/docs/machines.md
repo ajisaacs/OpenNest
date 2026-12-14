@@ -150,6 +150,11 @@ The speed the head travels between cuts is the same for every thickness, so it's
 select the machine and enter **Rapid speed** on its **General** tab, in the same units as the
 feeds. Leave it blank to use the cut-time settings on each PC.
 
+**Head raise time**, on the same tab, is how many seconds the machine takes to raise the head and
+lower it again for one rapid, from 0 to 60. Cut times add it to every rapid made with the head
+raised. Time it on the machine: run the same long rapid with and without a head raise, and enter
+the difference. Leave it blank to add nothing.
+
 ## Spacing from the machine {#machine-spacing}
 
 The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spacing**. Tick

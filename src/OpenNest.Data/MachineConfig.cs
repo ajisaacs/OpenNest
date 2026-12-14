@@ -21,6 +21,12 @@ public class MachineConfig
     public double? RapidFeedrate { get; set; }
 
     /// <summary>
+    /// Seconds one head raise adds to a rapid, the raise and the lowering together, for cut-time
+    /// estimates; null (not set) adds none.
+    /// </summary>
+    public double? HeadRaiseSeconds { get; set; }
+
+    /// <summary>
     /// The support grid nests assigned this machine rest on; null until saved from
     /// Nest &gt; Support Grid, when the legacy shared support-grid.json stands in.
     /// </summary>

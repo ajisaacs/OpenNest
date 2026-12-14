@@ -42,10 +42,15 @@ namespace OpenNest.CNC
 
         /// <summary>
         /// True for travel made with the head raised over parts already cut: a rapid marked with
-        /// <see cref="HeadRaise.Marker"/>, or the arrival rapid of a marked sub-program call. The
-        /// raise and lower themselves take no time here, since the timeline has no Z axis.
+        /// <see cref="HeadRaise.Marker"/>, or the arrival rapid of a marked sub-program call.
         /// </summary>
         public bool HeadRaised { get; init; }
+
+        /// <summary>
+        /// The part of <see cref="Duration"/> a raised rapid spends raising and lowering the head
+        /// (<see cref="CutParameters.HeadRaiseTime"/>): half before it moves and half after.
+        /// </summary>
+        public TimeSpan RaiseTime { get; internal set; }
 
         /// <summary>
         /// The contour this move or pierce belongs to, numbered in cutting order; -1 for travel.
@@ -81,8 +86,17 @@ namespace OpenNest.CNC
         {
             if (Duration <= TimeSpan.Zero)
                 return elapsed >= TimeSpan.Zero ? 1 : 0;
+            var moving = Duration - RaiseTime;
+            if (RaiseTime > TimeSpan.Zero)
+            {
+                elapsed -= RaiseTime / 2;
+                if (elapsed < TimeSpan.Zero)
+                    return 0; // Not moving yet: the head is going up.
+                if (elapsed >= moving)
+                    return 1; // There, with the head coming down.
+            }
             if (Acceleration <= 0 || Length <= 0)
-                return System.Math.Clamp(elapsed / Duration, 0, 1);
+                return System.Math.Clamp(elapsed / moving, 0, 1);
             return System.Math.Clamp(DistanceAt(elapsed.TotalSeconds) / Length, 0, 1);
         }
 
@@ -91,10 +105,17 @@ namespace OpenNest.CNC
         {
             if (Kind == CutSimulationStepKind.Pierce || Duration <= TimeSpan.Zero)
                 return 0;
+            var moving = Duration - RaiseTime;
+            if (RaiseTime > TimeSpan.Zero)
+            {
+                elapsed -= RaiseTime / 2;
+                if (elapsed < TimeSpan.Zero || elapsed >= moving)
+                    return 0; // Standing still while the head goes up or down.
+            }
             if (Acceleration <= 0)
-                return Length / Duration.TotalSeconds;
+                return Length / moving.TotalSeconds;
 
-            var t = System.Math.Clamp(elapsed.TotalSeconds, 0, Duration.TotalSeconds);
+            var t = System.Math.Clamp(elapsed.TotalSeconds, 0, moving.TotalSeconds);
             var (accelEnd, cruiseEnd) = PhaseEnds();
             if (t < accelEnd)
                 return EntrySpeed + Acceleration * t;

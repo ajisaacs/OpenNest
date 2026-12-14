@@ -32,6 +32,41 @@ public class CutSimulationTests
         return plate;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARaisedRapidStandsStillWhileTheHeadGoesUpAndDown(bool accelerated)
+    {
+        var program = Square(10);
+        program.Codes.Insert(0, new Comment(HeadRaise.Marker));
+        var plate = PlateWith((program, new Vector(30, 40)));
+        var sim = CutSimulation.Build(plate, new CutParameters
+        {
+            Feedrate = 100,
+            RapidTravelRate = 600, // 10 in/s: 5 s for the 50 in rapid
+            PierceTime = TimeSpan.FromSeconds(1),
+            HeadRaiseTime = TimeSpan.FromSeconds(2),
+            Units = Units.Inches,
+            Motion = accelerated ? new MotionProfile { CutAcceleration = 2, RapidAcceleration = 4, CornerDeviation = 0.001 } : null,
+        });
+
+        var rapid = sim.Steps[0];
+        Assert.True(rapid.HeadRaised);
+        Assert.Equal(TimeSpan.FromSeconds(2), rapid.RaiseTime);
+        Assert.Equal(accelerated ? 9.5 : 7, rapid.Duration.TotalSeconds, 6);
+
+        var end = rapid.Duration;
+        foreach (var (time, progress) in new[] { (TimeSpan.FromSeconds(0.9), 0.0), (end / 2, 0.5), (end - TimeSpan.FromSeconds(0.9), 1.0) })
+            Assert.Equal(progress, rapid.ProgressAt(time), 6);
+        Assert.Equal(0, rapid.SpeedAt(TimeSpan.FromSeconds(0.9)));
+        Assert.Equal(10, rapid.SpeedAt(end / 2), 6);
+        Assert.Equal(0, rapid.SpeedAt(end - TimeSpan.FromSeconds(0.9)));
+        Assert.Equal(end, sim.Steps[1].StartTime);
+
+        foreach (var fraction in new[] { 0.1, 0.5, 0.93 })
+            Assert.Equal(fraction, sim.FractionAt(0, sim.TimeAt(0, fraction)), 6);
+    }
+
     [Fact]
     public void TimeAtInvertsFractionAtUnderAcceleration()
     {

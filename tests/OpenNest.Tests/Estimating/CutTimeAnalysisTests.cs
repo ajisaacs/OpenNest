@@ -71,6 +71,28 @@ public class CutTimeAnalysisTests
         Assert.Equal(TimeSpan.Zero, time.AccelerationLoss);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HeadRaiseTime_IsAddedOncePerRaisedRapidAndIsNotAccelerationLoss(bool accelerated)
+    {
+        var plate = PlateOf(1, SquareWithHoleLeadAndEtch(), SquareWithHoleLeadAndEtch());
+        var motion = accelerated
+            ? new MotionProfile { CutAcceleration = 193, RapidAcceleration = 386, CornerDeviation = 0.001 } : null;
+        var without = CutTimeAnalysis.ForPlate(plate, Parameters(motion: motion)).Total;
+        var parameters = Parameters(motion: motion);
+        parameters.HeadRaiseTime = TimeSpan.FromSeconds(1.5);
+
+        var with = CutTimeAnalysis.ForPlate(plate, parameters).Total;
+
+        Assert.Equal(2, with.HeadRaiseCount);
+        Assert.Equal(without.HeadRaisedTravel + TimeSpan.FromSeconds(3), with.HeadRaisedTravel);
+        Assert.Equal(without.Travel, with.Travel);
+        Assert.Equal(without.AccelerationLoss, with.AccelerationLoss);
+        Assert.Equal(without.Total + TimeSpan.FromSeconds(3), with.Total);
+        Assert.Equal(Timing.CalculateTime(plate, parameters), with.Total);
+    }
+
     [Fact]
     public void TotalIsCalculateTimeForPlateAndNest()
     {

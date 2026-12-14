@@ -15,6 +15,9 @@ public static class CutTimeEntry
     public const decimal ProcessMaximumPierce = 100;
     public const decimal MaximumPierce = 999;
 
+    /// <summary>The longest head raise a machine takes, in seconds.</summary>
+    public const double MaximumHeadRaise = 60;
+
     /// <summary>A value shown in a box from <paramref name="minimum"/> to <paramref name="maximum"/>.</summary>
     public static decimal Clamp(double value, decimal minimum, decimal maximum) =>
         System.Math.Clamp((decimal)value, minimum, maximum);
@@ -34,7 +37,7 @@ public static class CutTimeEntry
 
     /// <summary>
     /// The parameters the entered values time with in <paramref name="units"/>, with
-    /// <paramref name="machine"/>'s acceleration (null for full speed). Etch has no box:
+    /// <paramref name="machine"/>'s acceleration (null for full speed) and head raise time. Etch has no box:
     /// <paramref name="etchFeed"/> is the nest's process etch feed, or null to etch at the feed.
     /// </summary>
     public static CutParameters Parameters(
@@ -50,6 +53,7 @@ public static class CutTimeEntry
             SkipScribe = skipEtch,
             Units = units,
             Motion = Motion(machine, units),
+            HeadRaiseTime = HeadRaise(machine),
         };
 
     /// <summary>The machine a cut-time window times with, marked when its acceleration is a stand-in.</summary>
@@ -71,4 +75,14 @@ public static class CutTimeEntry
     /// </summary>
     public static double? Rapid(MachineConfig machine, Units units) =>
         machine == null ? null : CutTimeProcess.Convert(machine.RapidFeedrate, machine.Units, units);
+
+    /// <summary>
+    /// What <paramref name="machine"/> takes to raise and lower the head for one rapid
+    /// (<see cref="MachineConfig.HeadRaiseSeconds"/>), up to <see cref="MaximumHeadRaise"/>, or
+    /// null when it sets none.
+    /// </summary>
+    public static TimeSpan? HeadRaise(MachineConfig machine) =>
+        machine?.HeadRaiseSeconds is { } seconds && seconds >= 0 && double.IsFinite(seconds)
+            ? TimeSpan.FromSeconds(System.Math.Min(seconds, MaximumHeadRaise))
+            : null;
 }

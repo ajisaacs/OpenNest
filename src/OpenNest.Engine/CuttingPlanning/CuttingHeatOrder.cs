@@ -10,10 +10,16 @@ namespace OpenNest.Engine.CuttingPlanning;
 /// <summary>
 /// What a heat-aware part order needs: the start limit (the estimated temperature rise, in °C,
 /// above which the next part or line is not started), the sheet's material and thickness, and the
-/// feeds and pierce time the cut is timed with.
+/// feeds, pierce and head raise times the cut is timed with.
 /// </summary>
 internal sealed record CuttingHeat(double StartLimit, ThermalParameters Thermal, CutParameters Times)
 {
+    /// <summary>
+    /// The length past which a rapid takes the safety raise
+    /// (<see cref="CuttingParameters.LongRapidRaiseDistance"/>); zero for none.
+    /// </summary>
+    internal double LongRapidRaiseDistance { get; init; }
+
     /// <summary>Null unless a positive limit, a thickness and usable feeds make heat matter.</summary>
     internal static CuttingHeat For(double startLimit, ThermalParameters thermal, CutParameters times) =>
         double.IsFinite(startLimit) && startLimit > 0 && thermal is { Thickness: > 0 } && double.IsFinite(thermal.Thickness)
@@ -53,7 +59,7 @@ internal sealed record CuttingHeatReplan(IReadOnlyList<int> CutBefore, Vector Or
 /// nearer. Before each piece the rule estimates the temperature where it starts when the tool gets
 /// there (<see cref="HeatEstimate"/>): the plain order's next piece is cut when it is at or under
 /// <see cref="CuttingHeat.StartLimit"/>; otherwise the nearest piece under the limit, counting
-/// <see cref="RaiseSeconds"/> for a move across cut parts; otherwise the coolest. A move whose
+/// the head raise time for a move across cut parts; otherwise the coolest. A move whose
 /// straight rapid passes over a part already cut is a heat jump: the search reaches that piece's
 /// first part with the head raised. A part that cannot take a raise is reached across cut parts
 /// head-down only when no other piece is ready. A proposal like the plain order: the search still
@@ -61,8 +67,11 @@ internal sealed record CuttingHeatReplan(IReadOnlyList<int> CutBefore, Vector Or
 /// </summary>
 internal static class CuttingHeatOrder
 {
-    /// <summary>What a jump's head raise and lowering is taken to cost, in seconds.</summary>
-    internal const double RaiseSeconds = 2;
+    /// <summary>
+    /// What a jump's head raise and lowering is taken to cost, in seconds, when the cut times set
+    /// no <see cref="CutParameters.HeadRaiseTime"/>.
+    /// </summary>
+    internal const double DefaultRaiseSeconds = 2;
 
     /// <param name="plain">The plain tour of the parts.</param>
     /// <param name="job">The tour's start, parts, prerequisites and heat.</param>
@@ -186,7 +195,7 @@ internal static class CuttingHeatOrder
             return options.Planned && item.CanRaise ? new Choice(next, reversed, true) : null;
         }
 
-        // The nearest ready piece under the limit, a raise counted as RaiseSeconds; else the coolest.
+        // The nearest ready piece under the limit, a raise counted at its time; else the coolest.
         // Pieces whose first part cannot take a raise and is reached across cut parts come last.
         private Choice? Nearest()
         {
@@ -247,7 +256,7 @@ internal static class CuttingHeatOrder
                         blockedCool = i;
                     continue;
                 }
-                var cost = candidates[i].Travel + (kind == 1 ? RaiseSeconds : 0);
+                var cost = candidates[i].Travel + estimate.RaiseCost(kind == 1, candidates[i].Travel);
                 if (cost < bestCost)
                     (best, bestCost) = (i, cost);
             }
@@ -420,6 +429,8 @@ internal static class CuttingHeatOrder
         private readonly double feedRate;
         private readonly double rapidRate;
         private readonly double pierceSeconds;
+        private readonly double raiseSeconds;
+        private readonly double longRaiseSeconds; // Travel past this takes the safety raise; 0 for never.
         private readonly int maxDeposits;
 
         internal HeatEstimate(CuttingHeat heat, int maxDeposits = MaxDeposits)
@@ -437,7 +448,16 @@ internal static class CuttingHeatOrder
             feedRate = heat.Times.Feedrate * perSecond;
             rapidRate = heat.Times.RapidTravelRate * perSecond;
             pierceSeconds = System.Math.Max(0, heat.Times.PierceTime.TotalSeconds);
+            raiseSeconds = System.Math.Max(0, heat.Times.HeadRaiseTime?.TotalSeconds ?? DefaultRaiseSeconds);
+            longRaiseSeconds = heat.Times.HeadRaiseTime != null ? heat.LongRapidRaiseDistance / rapidRate : 0;
         }
+
+        /// <summary>
+        /// The seconds a move's head raise is taken to cost: for a jump, and, when the machine's own
+        /// raise time is known, for any move long enough to take the safety raise too.
+        /// </summary>
+        internal double RaiseCost(bool jump, double travelSeconds) =>
+            jump || longRaiseSeconds > 0 && travelSeconds > longRaiseSeconds ? raiseSeconds : 0;
 
         /// <summary>Seconds into the cut, after the parts cut so far.</summary>
         internal double Time { get; private set; }

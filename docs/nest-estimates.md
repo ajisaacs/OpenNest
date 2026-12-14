@@ -251,7 +251,7 @@ share of the setup, each part's unload class (null: one person) and each part's 
 It runs on the caller's thread and never changes the nest.
 
 - **Parameters** (`CutParametersFor`): `options.CutParameters` (in the nest's units, or
-  `CutParameters.Default`'s values in them), with the machine's acceleration, its rapid speed
+  `CutParameters.Default`'s values in them), with the machine's acceleration, head raise time, its rapid speed
   when it sets one (`CutTimeEntry.Rapid`) and its process rates for the nest's thickness (`CutTimeProcess`), and `SkipScribe = false`. Without a
   machine every other value is the base's.
 - **Plans.** A plate whose plan is Ready or Unverified (`PlatePlanStatus`) is timed as it is
@@ -366,7 +366,7 @@ Parameters: `plateIndex` (0-based; -1 for every occupied plate), `planUnplanned`
 `feeds` (one optional object of base feeds, each optional: `{feedrate?, holeFeedrate?,
 etchFeedrate?, rapidFeedrate?, pierceSeconds?}` in the nest's units, in/min or mm/s; else
 `CutParameters.Default`; the machine's process rates for the nest's material and thickness, and
-its rapid speed, win over them; etch is always timed) and
+its rapid speed, win over them, and the head raise time is the machine's; etch is always timed) and
 `cuttingParametersPath` for planning (omitted: each plate's saved settings, else the machine's
 leads for the nest's thickness). It takes no rates: money comes from
 the stored shop rates (read only; unreadable rates add a warning). Times are seconds; money is
@@ -377,7 +377,7 @@ rounded to four decimals and null where unknown. Weights and rates per weight ar
 {
   "isComplete": true, "isPlanned": true, "units": "in",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
-                     "pierceSeconds": 0.5, "acceleration": true, "processRates": "Process rates from ..." },
+                     "pierceSeconds": 0.5, "headRaiseSeconds": null, "acceleration": true, "processRates": "Process rates from ..." },
   "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0,
              "laborRate": 40, "packingPerPound": 0, "shopWeightUnit": "lb", "loadMinutesPerSheet": 3,
              "unloadMinutes": { "onePerson": 0.25, "twoPeople": 1.5, "crane": 5 },
