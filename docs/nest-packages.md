@@ -34,6 +34,10 @@ after the package (`<Name>`, or `<Name>-A`, `-B`... for several) and their job n
 - Etch marks are left out of the DXFs with generic names unless asked for: an etched label is
   strokes, which no check can read. The nest reports follow the part files (`WritesMarks`): they
   draw etch marks only when the DXFs carry them (`NestReportSnapshot.WithoutMarks` otherwise).
+- With generic names and etch marks asked for, a report's plates show each drawing's own marks,
+  turned and moved with the part, never the marks only its placed program holds
+  (`NestReportBuilder.Capture(..., drawingMarksOnly: true)`): Plan Cutting etches the real part
+  number into the placed parts alone, so the DXFs never carry it and the reports must not draw it.
 - `PackageLeakCheck` looks for every original name that should be hidden in the package and zip file
   names, part and folder names and the report's text fields, as whole words with case ignored. Any
   hit throws `NestPackageLeakException` and nothing is written. Real part names, folders and the

@@ -181,6 +181,71 @@ public class NestReportGeometryTests
     }
 
     [Fact]
+    public void Capture_DrawingMarksOnly_LeavesOutMarksOnlyThePlacedProgramHolds()
+    {
+        // Plan Cutting etches the part number into the placed program, never the drawing's.
+        var nest = NestReportTestData.CreateEtchedNest();
+        foreach (var part in nest.Plates[0].Parts)
+        {
+            part.Program.Codes.Add(new RapidMove(1, 1));
+            part.Program.Codes.Add(new LinearMove(1.5, 1) { Layer = LayerType.Scribe });
+        }
+
+        var placed = NestReportBuilder.Capture(nest, NestReportTestData.GeneratedAt).Plates[0].Parts;
+        var drawn = NestReportBuilder.Capture(nest, NestReportTestData.GeneratedAt, drawingMarksOnly: true);
+
+        Assert.Equal([2, 2, 1], placed.Select(part => part.Marks.Length));
+        Assert.Equal([1, 1, 0], drawn.Plates[0].Parts.Select(part => part.Marks.Length));
+        // The drawing's own mark, where the part puts it: level at (2, 2), a quarter turn at (20, 2).
+        for (var index = 0; index < 2; index++)
+        {
+            var expected = placed[index].Marks[0].Segments[0];
+            var actual = Assert.Single(drawn.Plates[0].Parts[index].Marks[0].Segments);
+            Assert.Equal(expected.Start.X, actual.Start.X, 9);
+            Assert.Equal(expected.Start.Y, actual.Start.Y, 9);
+            Assert.Equal(expected.End.X, actual.End.X, 9);
+            Assert.Equal(expected.End.Y, actual.End.Y, 9);
+        }
+        // Everything but the marks is as placed, and the drawings keep their own.
+        Assert.Equal(placed.Select(part => (part.ReportId, part.Geometry.Bounds)),
+            drawn.Plates[0].Parts.Select(part => (part.ReportId, part.Geometry.Bounds)));
+        Assert.Single(drawn.Drawings.Single(drawing => drawing.Name == "Etched plate").Marks);
+    }
+
+    [Fact]
+    public void PlaceMarks_TurnsAnArcAsTheProgramDoes()
+    {
+        // An etched quarter arc on a rectangle, placed turned 0.7 rad at (10, 5).
+        var drawing = NestReportTestData.Rectangle("Arc etch", 6, 4);
+        drawing.Program.Codes.Add(new RapidMove(4, 2));
+        drawing.Program.Codes.Add(new ArcMove(new Vector(3, 3), new Vector(3, 2), RotationType.CCW) { Layer = LayerType.Scribe });
+        var nest = new Nest("Arc etch test") { Units = Units.Inches };
+        nest.Drawings.Add(drawing);
+        var part = new Part(drawing);
+        part.Rotate(0.7);
+        part.Location = new Vector(10, 5);
+        var plate = new Plate(24, 48) { Quantity = 1 };
+        plate.Parts.Add(part);
+        nest.Plates.Add(plate);
+
+        var expected = Assert.Single(Assert.Single(
+            NestReportBuilder.Capture(nest, NestReportTestData.GeneratedAt).Plates[0].Parts[0].Marks).Segments);
+        var actual = Assert.Single(Assert.Single(
+            NestReportBuilder.Capture(nest, NestReportTestData.GeneratedAt, drawingMarksOnly: true).Plates[0].Parts[0].Marks).Segments);
+
+        Assert.NotNull(actual.Center);
+        foreach (var (first, second) in new[] { (expected.Start, actual.Start), (expected.End, actual.End), (expected.Center!, actual.Center!) })
+        {
+            Assert.Equal(first.X, second.X, 9);
+            Assert.Equal(first.Y, second.Y, 9);
+        }
+        Assert.Equal(expected.Radius, actual.Radius, 9);
+        Assert.Equal(expected.SweepAngle, actual.SweepAngle, 9);
+        Assert.Equal(System.Math.Cos(expected.StartAngle), System.Math.Cos(actual.StartAngle), 9);
+        Assert.Equal(System.Math.Sin(expected.StartAngle), System.Math.Sin(actual.StartAngle), 9);
+    }
+
+    [Fact]
     public void WithoutMarks_DropsEveryMarkAndNothingElse()
     {
         var snapshot = NestReportBuilder.Capture(NestReportTestData.CreateEtchedNest(), NestReportTestData.GeneratedAt);

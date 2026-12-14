@@ -39,6 +39,8 @@ public static class NestReportExport
     /// machine, may be null) and the <paramref name="materials"/> catalog when the material has
     /// none, and the thickness's name ("16 ga", see <see cref="ThicknessName"/>); with
     /// <paramref name="cutParameters"/> each plate gets an estimated cut time.
+    /// With <paramref name="drawingMarksOnly"/> placed parts show only their drawings' own etch
+    /// marks, never a part number Plan Cutting etched (<see cref="NestReportBuilder.Capture"/>).
     /// Capturing reads the nest only: no quantity, selection or dirty-state change.
     /// </summary>
     public static NestReportSnapshot Capture(
@@ -46,12 +48,13 @@ public static class NestReportExport
         DateTimeOffset generatedAt,
         MachineConfig machine,
         IEnumerable<MaterialConfig> materials,
-        CutParameters cutParameters)
+        CutParameters cutParameters,
+        bool drawingMarksOnly = false)
     {
         ArgumentNullException.ThrowIfNull(nest);
         var material = nest.Material;
         var catalogDensity = MaterialDensityLookup.Resolve(material?.Name, material?.Grade, machine, materials);
-        return NestReportBuilder.Capture(nest, generatedAt, cutParameters, catalogDensity) with
+        return NestReportBuilder.Capture(nest, generatedAt, cutParameters, catalogDensity, drawingMarksOnly) with
         {
             ThicknessName = ThicknessName(machine, nest),
         };

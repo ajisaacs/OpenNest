@@ -14,9 +14,12 @@ public static class NestReportBuilder
     /// each plate also gets an estimated cut time from <see cref="CutSimulation"/>.
     /// <paramref name="catalogDensity"/> is the nest material's density from the machine material
     /// defaults (lb/in^3), used when the nest material carries none of its own.
+    /// With <paramref name="drawingMarksOnly"/> each placed part shows only its drawing's own etch
+    /// marks, turned and moved with it, not those its placed program holds: Plan Cutting etches
+    /// the drawing's name there, which a report hiding part names must not draw.
     /// </summary>
     public static NestReportSnapshot Capture(Nest nest, DateTimeOffset generatedAt, CutParameters? cutParameters = null,
-        double catalogDensity = 0)
+        double catalogDensity = 0, bool drawingMarksOnly = false)
     {
         ArgumentNullException.ThrowIfNull(nest);
         var registry = new DrawingRegistry();
@@ -24,7 +27,8 @@ public static class NestReportBuilder
 
         var plateCount = ReportedPlateCount(nest);
         for (var index = 0; index < plateCount; index++)
-            plates.Add(CapturePlate(nest.Plates[index], index + 1, registry, cutParameters, nest, catalogDensity));
+            plates.Add(CapturePlate(nest.Plates[index], index + 1, registry, cutParameters, nest, catalogDensity,
+                drawingMarksOnly));
 
         // OrderBy is stable, so the original enumeration breaks equal name/path ties.
         foreach (var drawing in nest.Drawings
@@ -63,7 +67,7 @@ public static class NestReportBuilder
     }
 
     private static ReportPlate CapturePlate(Plate plate, int number, DrawingRegistry registry, CutParameters? cutParameters,
-        Nest nest, double catalogDensity)
+        Nest nest, double catalogDensity, bool drawingMarksOnly)
     {
         ValidatePlate(plate, number);
         var bounds = CaptureBounds(plate, number);
@@ -88,7 +92,10 @@ public static class NestReportBuilder
             parts.Add(new ReportPlacement(item.Id, geometry)
             {
                 Formed = part.BaseDrawing.IsFormed,
-                Marks = NestReportGeometry.CaptureMarks(part.Program, part.Location, context),
+                Marks = drawingMarksOnly
+                    ? NestReportGeometry.PlaceMarks(DrawingMarks(item), part.Rotation - part.BaseDrawing.Program.Rotation,
+                        part.Location, context)
+                    : NestReportGeometry.CaptureMarks(part.Program, part.Location, context),
             });
             perSheet.TryGetValue(item, out var count);
             perSheet[item] = checked(count + 1);
@@ -113,6 +120,21 @@ public static class NestReportBuilder
             Weight = Weight(plate.Area(), nest, SheetDensity(nest, catalogDensity)),
             Clamps = CaptureClamps(plate, number),
         };
+    }
+
+    /// <summary>
+    /// The drawing's own etch marks in its frame, captured once however many parts place it.
+    /// Capturing the geometry first validates the program, as <see cref="CaptureDrawing"/> will.
+    /// </summary>
+    private static ImmutableArray<ReportContour> DrawingMarks(DrawingCount item)
+    {
+        if (item.Marks is { } marks)
+            return marks;
+        var context = $"Drawing {item.Id} ('{item.Drawing.Name}')";
+        NestReportGeometry.Capture(item.Drawing.Program, new Vector(), context);
+        marks = NestReportGeometry.CaptureMarks(item.Drawing.Program!, new Vector(), context);
+        item.Marks = marks;
+        return marks;
     }
 
     /// <summary>
@@ -264,5 +286,6 @@ public static class NestReportBuilder
         public string Id { get; } = id;
         public long Nested { get; set; }
         public List<int> Plates { get; } = [];
+        public ImmutableArray<ReportContour>? Marks { get; set; }
     }
 }

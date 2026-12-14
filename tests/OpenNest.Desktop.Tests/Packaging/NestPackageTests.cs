@@ -370,6 +370,20 @@ public sealed class NestPackageTests : IDisposable
         Assert.Contains("drill centers", Assert.Single(generic.Plan.Warnings));
     }
 
+    /// <summary>
+    /// Whether the package's nest report strokes anything in the etch green, on a plate diagram
+    /// or a card thumbnail (font programs, which are not drawing, are skipped).
+    /// </summary>
+    private bool ReportDrawsEtch()
+    {
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(
+            new MemoryStream(Entry(Zip, Entries(Zip).Single(e => e.EndsWith(".report.pdf")))),
+            PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        return pdf.Internals.GetAllObjects().OfType<PdfSharp.Pdf.PdfDictionary>()
+            .Where(item => item.Stream != null && !item.Elements.ContainsKey("/Length1"))
+            .Any(item => Encoding.Latin1.GetString(item.Stream.UnfilteredValue).Contains("0.082 0.502 0.239 RG"));
+    }
+
     [Fact]
     public void Write_NestReportDrawsEtchMarksOnlyWhenThePartFilesCarryThem()
     {
@@ -379,17 +393,6 @@ public sealed class NestPackageTests : IDisposable
         entities.AddRange(DrillMarks.CenterMark(new Vector(2, 1), 0.2));
         drawing.Program = ConvertGeometry.ToProgram(entities);
         var nest = Job("N26-0001", drawing);
-        bool ReportDrawsEtch()
-        {
-            using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(
-                new MemoryStream(Entry(Zip, Entries(Zip).Single(e => e.EndsWith(".report.pdf")))),
-                PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-            // The etch green as a stroke color, in a page's diagram or a card thumbnail.
-            return pdf.Internals.GetAllObjects().OfType<PdfSharp.Pdf.PdfDictionary>()
-                .Where(item => item.Stream != null && !item.Elements.ContainsKey("/Length1"))
-                .Any(item => Encoding.Latin1.GetString(item.Stream.UnfilteredValue).Contains("0.082 0.502 0.239 RG"));
-        }
-
         NestPackage.Write([nest], new NestPackageOptions { Name = "Job" }, NoMachines, At, Zip);
         Assert.True(ReportDrawsEtch());
 
@@ -401,5 +404,29 @@ public sealed class NestPackageTests : IDisposable
 
         NestPackage.Write([nest], new NestPackageOptions { Name = "Job", IncludeMarks = false }, NoMachines, At, Zip);
         Assert.False(ReportDrawsEtch());
+    }
+
+    [Fact]
+    public void Write_GenericNames_NeverDrawEtchOnlyThePlacedPartHolds_EvenWithEtchMarksAsked()
+    {
+        // Plan Cutting etches the real part number into the placed part's program, never the
+        // drawing's, so the part files do not carry it and a report hiding names must not draw it.
+        var drawing = Rectangle("1001 A01 PT01");
+        drawing.LabelBox = new OpenNest.Labels.LabelBox(new Vector(2, 1), 3.5, 0.5, 0);
+        var nest = Job("N26-0001", drawing);
+        var part = nest.Plates[0].Parts[0];
+        var program = (OpenNest.CNC.Program)part.Program.Clone();
+        Assert.True(OpenNest.Labels.PartLabels.AddTo(program, drawing, part.Rotation,
+            OpenNest.CNC.CuttingStrategy.PartLabelMode.PartNumber));
+        // Installed as Plan Cutting's Apply leaves it, so the package's copy of the nest keeps it.
+        Assert.True(part.RestoreLeadInProgram(program, locked: false));
+        // Under its real name the report shows what is etched on the sheet.
+        NestPackage.Write([nest], new NestPackageOptions { Name = "Job" }, NoMachines, At, Zip);
+        Assert.True(ReportDrawsEtch());
+
+        NestPackage.Write([nest], Anonymous() with { IncludeMarks = true }, NoMachines, At, Zip);
+        Assert.False(ReportDrawsEtch());
+        Assert.DoesNotContain("SCRIBE", Encoding.UTF8.GetString(Entry(Zip, Entries(Zip).Single(e => e.EndsWith(".dxf")))),
+            StringComparison.OrdinalIgnoreCase);
     }
 }

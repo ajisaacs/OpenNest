@@ -123,8 +123,13 @@ PartPrintoutWriter.Write(snapshot, destinationPath);
   drawing's frame and `ReportPlacement.Marks` from the placed program, so they turn
   and move with the part. They are display only: they add nothing to a part's
   bounds, its size, weight or area, or the plate's utilization, and a part with no
-  etch has none. `NestReportSnapshot.WithoutMarks()` drops them for a reader who
-  must not see them ([nest packages](nest-packages.md#hidden-names) with hidden
+  etch has none. A placement's marks include what Plan Cutting etched into it
+  (the part number and bend group letters), since that is what the sheet gets.
+  `Capture(..., drawingMarksOnly: true)` takes each placement's marks from its
+  drawing instead, turned by the part's rotation and moved to its location
+  (`NestReportGeometry.PlaceMarks`, values only), and
+  `NestReportSnapshot.WithoutMarks()` drops them all; both are for a reader who
+  must not see a name ([nest packages](nest-packages.md#hidden-names) with hidden
   names: an etched label could spell one).
 - If any material contour of a part is open (a tabbed part), its outline keeps
   every gap: do not close it or substitute the drawing's nominal outline. It is

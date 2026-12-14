@@ -103,9 +103,12 @@ public static class NestPackage
             {
                 var machine = NestPackagePlan.FindMachine(copies[i], machines);
                 ShowPackageNames(copies[i], plan.NestNames[i], plan, options);
-                // No cut times: the shop the package goes to has its own.
+                // No cut times: the shop the package goes to has its own. With generic names the
+                // plates show only each drawing's own etch, as its part file does: Plan Cutting
+                // etches the real part number into the placed parts alone.
                 var report = NestReportExport.Capture(copies[i], now, machine,
-                    machines.Where(m => m != null).SelectMany(m => m.Materials ?? new List<MaterialConfig>()), null);
+                    machines.Where(m => m != null).SelectMany(m => m.Materials ?? new List<MaterialConfig>()), null,
+                    drawingMarksOnly: options.GenericPartNames);
                 // The report draws etch only when the part files carry it: an etched label could
                 // spell a hidden name, and no check can read strokes.
                 if (!options.WritesMarks)

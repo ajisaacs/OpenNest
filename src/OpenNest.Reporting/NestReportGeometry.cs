@@ -101,6 +101,29 @@ internal static class NestReportGeometry
     }
 
     /// <summary>
+    /// Marks captured in a drawing's frame, turned by <paramref name="rotation"/> (radians,
+    /// counterclockwise about the origin) and moved to <paramref name="location"/>, as a part
+    /// places its drawing. Values only: no program is cloned or turned.
+    /// </summary>
+    internal static ImmutableArray<ReportContour> PlaceMarks(ImmutableArray<ReportContour> marks, double rotation,
+        Vector location, string context)
+    {
+        if (!double.IsFinite(rotation))
+            throw Error(context, "invalid part rotation.");
+        ValidatePoint(location, context);
+        var (sin, cos) = System.Math.SinCos(rotation);
+        ReportPoint Place(ReportPoint point) =>
+            Point(new Vector(point.X * cos - point.Y * sin, point.X * sin + point.Y * cos), location, context);
+        return [.. marks.Select(mark => new ReportContour([.. mark.Segments.Select(segment => segment with
+        {
+            Start = Place(segment.Start),
+            End = Place(segment.End),
+            Center = segment.Center == null ? null : Place(segment.Center),
+            StartAngle = segment.Center == null ? segment.StartAngle : segment.StartAngle + rotation,
+        })], mark.Closed))];
+    }
+
+    /// <summary>
     /// <paramref name="bounds"/> grown to take in <paramref name="marks"/>, arcs by their true
     /// extents. Only for fitting a picture that shows both: a part's own bounds never include
     /// its marks.
