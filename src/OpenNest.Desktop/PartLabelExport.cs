@@ -43,7 +43,21 @@ public static class PartLabelExport
         PartLabelOptions options)
     {
         ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(options);
+        if (!(options.CatalogDensity > 0))
+            options = options with { CatalogDensity = CatalogDensity(nest, machine, null) };
         return PartLabelBuilder.Capture(nest, generatedAt, options, NestReportExport.ThicknessName(machine, nest));
+    }
+
+    /// <summary>
+    /// The density (lb/in^3) the nest report weighs the nest material with when it has none of its
+    /// own: <paramref name="machine"/>'s (the nest's) material defaults, then <paramref name="materials"/>
+    /// (every machine's); zero when none has one. Box labels are split by the weight it gives.
+    /// </summary>
+    public static double CatalogDensity(Nest nest, MachineConfig machine, IEnumerable<MaterialConfig> materials)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return MaterialDensityLookup.Resolve(nest.Material?.Name, nest.Material?.Grade, machine, materials);
     }
 
     /// <summary>As <see cref="Capture(Nest, DateTimeOffset, MachineConfig, PartLabelOptions)"/>, finding the nest's machine by id.</summary>
@@ -52,7 +66,14 @@ public static class PartLabelExport
     {
         ArgumentNullException.ThrowIfNull(nest);
         ArgumentNullException.ThrowIfNull(machines);
-        var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m != null && m.Id == nest.Machine.Id);
+        ArgumentNullException.ThrowIfNull(options);
+        var known = machines.Where(m => m != null).ToList();
+        var machine = nest.Machine == null ? null : known.FirstOrDefault(m => m.Id == nest.Machine.Id);
+        if (!(options.CatalogDensity > 0))
+            options = options with
+            {
+                CatalogDensity = CatalogDensity(nest, machine, known.SelectMany(m => m.Materials ?? new List<MaterialConfig>())),
+            };
         return Capture(nest, generatedAt, machine, options);
     }
 
@@ -66,9 +87,12 @@ public static class PartLabelExport
 
     /// <summary>
     /// What the dialog says the options print: "47 labels on 2 sheets", or with box labels
-    /// "112 part labels + 6 box labels on 4 sheets", counting the partly used first sheet.
+    /// "112 part labels + 6 box labels on 4 sheets", counting the partly used first sheet and
+    /// every box label a weight split adds. With <paramref name="unweighed"/> (box labels whose
+    /// parts have no weight, so a weight limit could not split them) it says so.
     /// </summary>
-    public static string Summary(PartLabelCount count, LabelSheetLayout layout, int startRow, int startColumn)
+    public static string Summary(PartLabelCount count, LabelSheetLayout layout, int startRow, int startColumn,
+        bool unweighed = false)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var labels = count.Total;
@@ -80,7 +104,8 @@ public static class PartLabelExport
         var what = count.Boxes <= 0 ? Plural(labels, "label")
             : count.Parts <= 0 ? Plural(count.Boxes, "box label")
             : $"{Plural(count.Parts, "part label")} + {Plural(count.Boxes, "box label")}";
-        return $"{what} on {Plural(sheets, "sheet")}";
+        var summary = $"{what} on {Plural(sheets, "sheet")}";
+        return unweighed && count.Boxes > 0 ? summary + NoWeightNote : summary;
     }
 
     /// <summary>What a label choice reads as in the dialogs.</summary>
@@ -95,6 +120,12 @@ public static class PartLabelExport
     public static string DecisionText(PartLabelChoice choice, PartLabelKind kind) => choice == PartLabelChoice.Auto
         ? kind == PartLabelKind.Box ? "Auto (box)" : "Auto (per part)"
         : ChoiceText(choice);
+
+    /// <summary>Added to the summary when a weight limit could not split some box labels.</summary>
+    public const string NoWeightNote = " (no material density: box labels not split by weight)";
+
+    /// <summary>The weight limit as the dialogs show it: "40", "12.5".</summary>
+    public static string WeightText(double pounds) => pounds.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string Plural(int count, string noun) =>
         count.ToString(CultureInfo.InvariantCulture) + " " + noun + (count == 1 ? "" : "s");
@@ -113,6 +144,13 @@ public sealed record PartLabelSettings
     public const string StartColumnName = "PartLabelStartColumn";
     public const string BoxesPerPlateName = "PartLabelBoxesPerPlate";
     public const string ChoicesName = "PartLabelChoices";
+    public const string MaxBoxWeightName = "PartLabelMaxBoxWeight";
+
+    /// <summary>The default most a box label's parts weigh, in pounds.</summary>
+    public const double DefaultMaxBoxWeight = 40;
+
+    /// <summary>The largest limit the dialogs take, in pounds.</summary>
+    public const double MaximumBoxWeight = 10000;
 
     /// <summary>The most drawing choices kept; the longest unchanged go first.</summary>
     public const int MaximumChoices = 2000;
@@ -127,6 +165,12 @@ public sealed record PartLabelSettings
 
     public bool BoxLabelsPerPlate { get; init; }
 
+    /// <summary>
+    /// The most a box label's parts weigh, in pounds (<see cref="PartLabelOptions.MaxBoxWeight"/>);
+    /// 0 does not split. Default <see cref="DefaultMaxBoxWeight"/>.
+    /// </summary>
+    public double MaxBoxWeight { get; init; } = DefaultMaxBoxWeight;
+
     /// <summary>Per part or Box choices by drawing name (case ignored), oldest first; Auto is never stored.</summary>
     public IReadOnlyDictionary<string, PartLabelChoice> Choices { get; init; } =
         new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
@@ -139,11 +183,12 @@ public sealed record PartLabelSettings
         && StartRow == other.StartRow
         && StartColumn == other.StartColumn
         && BoxLabelsPerPlate == other.BoxLabelsPerPlate
+        && MaxBoxWeight.Equals(other.MaxBoxWeight)
         && (Choices ?? new Dictionary<string, PartLabelChoice>()).SequenceEqual(
             other.Choices ?? new Dictionary<string, PartLabelChoice>(), ChoiceComparer.Instance);
 
     public override int GetHashCode() =>
-        HashCode.Combine(Layout, Barcode, StartRow, StartColumn, BoxLabelsPerPlate, Choices?.Count ?? 0);
+        HashCode.Combine(Layout, Barcode, StartRow, StartColumn, BoxLabelsPerPlate, MaxBoxWeight, Choices?.Count ?? 0);
 
     private sealed class ChoiceComparer : IEqualityComparer<KeyValuePair<string, PartLabelChoice>>
     {
@@ -229,6 +274,10 @@ public sealed record PartLabelSettings
             StartColumn = onSheet ? column : 1,
             BoxLabelsPerPlate = UserSettingText.ReadBool(settings, BoxesPerPlateName, false),
             Choices = ReadChoices(settings),
+            MaxBoxWeight = UserSettingText.ReadDouble(settings, MaxBoxWeightName, DefaultMaxBoxWeight) is var weight
+                && double.IsFinite(weight) && weight >= 0 && weight <= MaximumBoxWeight
+                    ? weight
+                    : DefaultMaxBoxWeight,
         };
     }
 
@@ -241,6 +290,7 @@ public sealed record PartLabelSettings
         settings[StartRowName] = StartRow.ToString(CultureInfo.InvariantCulture);
         settings[StartColumnName] = StartColumn.ToString(CultureInfo.InvariantCulture);
         settings[BoxesPerPlateName] = UserSettingText.Format(BoxLabelsPerPlate);
+        settings[MaxBoxWeightName] = MaxBoxWeight.ToString("R", CultureInfo.InvariantCulture);
         var choices = (Choices ?? new Dictionary<string, PartLabelChoice>())
             .Where(item => item.Value != PartLabelChoice.Auto)
             .ToDictionary(item => item.Key, item => item.Value.ToString());
@@ -249,11 +299,15 @@ public sealed record PartLabelSettings
 
     /// <summary>
     /// The builder options for these choices, the chosen plates (null for all) and label copies;
-    /// <paramref name="fit"/> shares the fit checks a dialog already made.
+    /// <paramref name="fit"/> shares the fit checks a dialog already made, and
+    /// <paramref name="catalogDensity"/> weighs parts whose material has no density of its own
+    /// (<see cref="PartLabelExport.CatalogDensity"/>).
     /// </summary>
     public PartLabelOptions ToOptions(IReadOnlyCollection<int> plates = null, int copiesPerPart = 1,
-        PartLabelFit fit = null) => new()
+        PartLabelFit fit = null, double catalogDensity = 0) => new()
         {
+            MaxBoxWeight = MaxBoxWeight,
+            CatalogDensity = catalogDensity,
             Layout = Layout ?? LabelSheetLayout.Avery5160,
             Barcode = Barcode,
             StartRow = StartRow,

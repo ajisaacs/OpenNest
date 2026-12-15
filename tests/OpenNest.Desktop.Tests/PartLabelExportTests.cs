@@ -197,4 +197,85 @@ public sealed class PartLabelExportTests : IDisposable
         Assert.Equal(PartLabelChoice.Box, options.ChoiceFor("syn-a"));
         Assert.Same(fit, options.Fit);
     }
+
+    [Theory]
+    [InlineData(null, 40)]
+    [InlineData("25.5", 25.5)]
+    [InlineData("0", 0)]
+    [InlineData("-3", 40)]
+    [InlineData("NaN", 40)]
+    [InlineData("heavy", 40)]
+    [InlineData("1000000", 40)]
+    public void MaxBoxWeight_ReadsItsDefaultWhenMissingOrUnreadable(string stored, double expected)
+    {
+        var settings = new Dictionary<string, string>();
+        if (stored != null)
+            settings[PartLabelSettings.MaxBoxWeightName] = stored;
+
+        Assert.Equal(expected, PartLabelSettings.Read(settings).MaxBoxWeight);
+    }
+
+    [Fact]
+    public void MaxBoxWeight_RoundTripsAndReachesTheOptions()
+    {
+        var settings = new Dictionary<string, string>();
+        var chosen = new PartLabelSettings { MaxBoxWeight = 12.5 };
+
+        chosen.WriteTo(settings);
+        var read = PartLabelSettings.Read(settings);
+
+        Assert.Equal(chosen, read);
+        Assert.NotEqual(new PartLabelSettings(), read);
+        Assert.Equal(12.5, read.ToOptions().MaxBoxWeight);
+        Assert.Equal(0.25, read.ToOptions(catalogDensity: 0.25).CatalogDensity);
+        Assert.Equal(PartLabelSettings.DefaultMaxBoxWeight, new PartLabelSettings().MaxBoxWeight);
+    }
+
+    [Fact]
+    public void Summary_SaysWhenBoxLabelsCouldNotBeSplit()
+    {
+        Assert.Equal("3 part labels + 2 box labels on 1 sheet" + PartLabelExport.NoWeightNote,
+            PartLabelExport.Summary(new PartLabelCount(3, 2), LabelSheetLayout.Avery5160, 1, 1, unweighed: true));
+        Assert.Equal("3 labels on 1 sheet",
+            PartLabelExport.Summary(new PartLabelCount(3, 0), LabelSheetLayout.Avery5160, 1, 1, unweighed: true));
+    }
+
+    [Fact]
+    public void Capture_WeighsPartsWithTheMachineCatalogDensity()
+    {
+        // A nest material with no density of its own: the nest's machine's material defaults weigh it.
+        var nest = new Nest("N26-0005")
+        {
+            Customer = "Acme",
+            Material = new Material("Steel", "A36", 0),
+            Thickness = 0.25,
+            Units = Units.Inches,
+        };
+        var program = new OpenNest.CNC.Program();
+        program.Codes.Add(new OpenNest.CNC.RapidMove(0, 0));
+        program.Codes.Add(new OpenNest.CNC.LinearMove(0, 5));
+        program.Codes.Add(new OpenNest.CNC.LinearMove(5, 5));
+        program.Codes.Add(new OpenNest.CNC.LinearMove(5, 0));
+        program.Codes.Add(new OpenNest.CNC.LinearMove(0, 0));
+        var drawing = new Drawing("SYN-SQ", program);
+        nest.Drawings.Add(drawing);
+        var plate = new Plate(60, 60) { Quantity = 1 };
+        for (var i = 0; i < 6; i++)
+            plate.Parts.Add(new Part(drawing, new OpenNest.Geometry.Vector(1 + i * 6, 1)));
+        nest.Plates.Add(plate);
+        var machine = new MachineConfig { Materials = [new MaterialConfig { Name = "Steel", Grade = "A36", Density = 0.2836 }] };
+        var options = (new PartLabelSettings { MaxBoxWeight = 10 })
+            .WithChoices([new KeyValuePair<string, PartLabelChoice>("SYN-SQ", PartLabelChoice.Box)])
+            .ToOptions();
+
+        Assert.Equal(0.2836, PartLabelExport.CatalogDensity(nest, machine, null));
+        var weighed = PartLabelExport.Capture(nest, At, machine, options);
+        var unweighed = PartLabelExport.Capture(nest, At, (MachineConfig)null, options);
+
+        // 1.77 lb each: 5 to a 10 lb label; unweighed, all 6 on one.
+        Assert.Equal([5L, 1L], weighed.Labels.Select(l => l.Total).ToArray());
+        Assert.Equal(0, weighed.NoWeightBoxLabelCount);
+        Assert.Equal([6L], unweighed.Labels.Select(l => l.Total).ToArray());
+        Assert.Equal(1, unweighed.NoWeightBoxLabelCount);
+    }
 }

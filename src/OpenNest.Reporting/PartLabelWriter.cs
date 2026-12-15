@@ -172,7 +172,7 @@ public static class PartLabelWriter
             plate += $" (x{label.SheetCopies.ToString(Invariant)})";
         var where = string.Join(" · ", new[] { snapshot.NestName, plate }.Where(text => text.Length > 0));
         var count = box
-            ? $"Qty {label.Total.ToString(Invariant)}"
+            ? BoxCountText(label)
             : $"{label.Index.ToString(Invariant)} of {label.Total.ToString(Invariant)}";
         if (metrics.Large)
         {
@@ -217,6 +217,11 @@ public static class PartLabelWriter
         if (snapshot.Material.Length > 0)
             Line(gfx, snapshot.Material, false, 8, 5.5, width, x, ref y, small, new XSolidBrush(Muted));
     }
+
+    /// <summary>A box label's count: "Qty 40", or split by weight "1 of 3 · Qty 40".</summary>
+    internal static string BoxCountText(PartLabel label) => label.BoxCount > 1
+        ? $"{label.BoxIndex.ToString(Invariant)} of {label.BoxCount.ToString(Invariant)} · Qty {label.Total.ToString(Invariant)}"
+        : $"Qty {label.Total.ToString(Invariant)}";
 
     /// <summary>One line of text fitted to <paramref name="width"/>, then <paramref name="y"/> moves past it.</summary>
     private static void Line(XGraphics gfx, string text, bool bold, double size, double least, double width,

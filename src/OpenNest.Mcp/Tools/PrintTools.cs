@@ -50,7 +50,7 @@ namespace OpenNest.Mcp.Tools
         [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > View Nest Report and Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
         public Task<string> PrintNest(
             [Description("Nest ids or exact names (e.g. N26-0001), in the order to print them")] string[] nest,
-            [Description("'nest' (the nest report), 'parts' (one printout page per drawing), 'both', or 'labels' (part labels on label sheets, one per part in unload order, or one box label per drawing for parts too small to take one)")] string what,
+            [Description("'nest' (the nest report), 'parts' (one printout page per drawing), 'both', or 'labels' (part labels on label sheets, one per part in unload order, or box labels per drawing for parts too small to take one, split by maxBoxWeight)")] string what,
             [Description("Only these drawings' printouts (exact names, case ignored); each must be in one of the nests. Default: every drawing except cut-offs")] string[] drawings = null,
             [Description("PDF path to write; default: the Desktop, named after the nests (e.g. 'N26-0001.printout.pdf')")] string output = null,
             [Description("Bend angle on the printouts: 'both', 'bend' (from flat, as SolidWorks gives it) or 'included' (press brake); default: the desktop's Options choice")] string bendAngle = null,
@@ -60,6 +60,7 @@ namespace OpenNest.Mcp.Tools
             [Description("For 'labels': drawings (exact names, case ignored) whose parts get one box label with their quantity instead of a label each. Drawings not named in boxLabels or partLabels keep the desktop's last choice, else Auto: a label each when one fits on a clear flat spot of the part, else a box label")] string[] boxLabels = null,
             [Description("For 'labels': drawings (exact names, case ignored) that get a label on each part even where it does not fit")] string[] partLabels = null,
             [Description("For 'labels': print box labels per plate, each just before its plate's part labels with that plate's quantity, instead of one per drawing for the whole nest, first; default: the desktop's last choice")] bool? boxLabelsPerPlate = null,
+            [Description("For 'labels': the most a box label's parts may weigh, in pounds; a drawing's box label quantity is split over as many labels as that takes ('1 of 3 · Qty 40'), the last taking the remainder. 0 does not split; default: the desktop's last choice (40 lb unless changed)")] double? maxBoxWeight = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
@@ -86,8 +87,10 @@ namespace OpenNest.Mcp.Tools
                     return Error($"'{startPosition}' is not a label on a {labelSheet.Id} sheet; give 'row,column' with rows 1-{labelSheet.Rows} and columns 1-{labelSheet.Columns}.");
                 var boxNames = Names(boxLabels);
                 var partNames = Names(partLabels);
-                if ((boxNames.Count > 0 || partNames.Count > 0 || boxLabelsPerPlate != null) && !labels)
-                    return Error("boxLabels, partLabels and boxLabelsPerPlate choose part labels; use what 'labels' with them.");
+                if ((boxNames.Count > 0 || partNames.Count > 0 || boxLabelsPerPlate != null || maxBoxWeight != null) && !labels)
+                    return Error("boxLabels, partLabels, boxLabelsPerPlate and maxBoxWeight choose part labels; use what 'labels' with them.");
+                if (maxBoxWeight is { } limit && !(double.IsFinite(limit) && limit >= 0 && limit <= PartLabelSettings.MaximumBoxWeight))
+                    return Error($"maxBoxWeight must be 0 to {PartLabelSettings.MaximumBoxWeight} lb.");
                 var both = boxNames.FirstOrDefault(n => partNames.Contains(n, StringComparer.OrdinalIgnoreCase));
                 if (both != null)
                     return Error($"'{both}' is named in both boxLabels and partLabels.");
@@ -104,6 +107,7 @@ namespace OpenNest.Mcp.Tools
                     Choices = choices,
                     BoxLabelsPerPlate = boxLabelsPerPlate ?? savedLabels.BoxLabelsPerPlate,
                     Fit = new PartLabelFit(),
+                    MaxBoxWeight = maxBoxWeight ?? savedLabels.MaxBoxWeight,
                 };
 
                 var nests = new List<(Nest Nest, NestRecord Record)>();
@@ -181,6 +185,7 @@ namespace OpenNest.Mcp.Tools
                             {
                                 Labels = snapshot.Labels.Length,
                                 BoxLabels = snapshot.BoxLabelCount,
+                                Splits = SplitLines(snapshot),
                             });
                             foreach (var problem in snapshot.BarcodeProblems)
                                 notes.Add($"{record.Name}: no barcode for {problem}");
@@ -194,12 +199,19 @@ namespace OpenNest.Mcp.Tools
                     sb.AppendLine($"Wrote {path} ({pages} page(s)).");
                     foreach (var section in sections)
                         sb.AppendLine(section.Labels > 0
-                            ? section.BoxLabels > 0
+                            ? section.BoxLabels == section.Labels
+                                ? $"- {section.Title}: {section.BoxLabels} box label(s) on {section.Pages} sheet(s)"
+                            : section.BoxLabels > 0
                                 ? $"- {section.Title}: {section.Labels - section.BoxLabels} part label(s) + {section.BoxLabels} box label(s) on {section.Pages} sheet(s)"
                                 : $"- {section.Title}: {section.Labels} label(s) on {section.Pages} sheet(s)"
                             : section.Drawings == null
                             ? $"- {section.Title}: {section.Pages} page(s)"
                             : $"- {section.Title}: {string.Join(", ", section.Drawings)}");
+                    foreach (var section in sections)
+                    {
+                        foreach (var line in section.Splits)
+                            sb.AppendLine($"  - {line}");
+                    }
                     if (parts)
                     {
                         sb.AppendLine($"Bend angles: {PrintoutBendAngleOption.Choices.First(c => c.Angle == angle).Text}.");
@@ -215,6 +227,9 @@ namespace OpenNest.Mcp.Tools
                             sb.AppendLine($"'{name}' is not a drawing in these nests.");
                         if (labelOptions.BoxLabelsPerPlate)
                             sb.AppendLine("Box labels print per plate, before each plate's part labels.");
+                        sb.AppendLine(labelOptions.MaxBoxWeight > 0
+                            ? $"Box labels hold at most {PartLabelExport.WeightText(labelOptions.MaxBoxWeight)} lb of parts each."
+                            : "Box labels are not split by weight.");
                     }
                     foreach (var note in notes)
                         sb.AppendLine(note);
@@ -280,6 +295,34 @@ namespace OpenNest.Mcp.Tools
             public int Labels { get; init; }
 
             public int BoxLabels { get; init; }
+
+            /// <summary>Each box-labeled drawing's labels, one line each.</summary>
+            public IReadOnlyList<string> Splits { get; init; } = [];
+        }
+
+        /// <summary>
+        /// "SYN-TAB: 3 box labels (40, 40, 12)", per plate "SYN-TAB, plate 2: 1 box label (15)",
+        /// saying when parts have no weight, so they were not split, or one part is over the limit.
+        /// </summary>
+        internal static IReadOnlyList<string> SplitLines(PartLabelSnapshot snapshot)
+        {
+            var lines = new List<string>();
+            var boxes = snapshot.Labels.Where(label => label.Kind == PartLabelKind.Box)
+                .DistinctBy(label => (label.PartName, label.PlateNumber, label.BoxIndex));
+            foreach (var group in boxes.GroupBy(label => (label.PartName, label.PlateNumber)))
+            {
+                var first = group.First();
+                var count = group.Count();
+                var where = first.PlateNumber > 0 ? $"{first.PartName}, plate {first.PlateNumber}" : first.PartName;
+                var counts = string.Join(", ", group.Select(label => label.Total.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                var line = $"{where}: {count} box label{(count == 1 ? "" : "s")} ({counts})";
+                if (first.NoWeight)
+                    line += ", not split: no material density or thickness to weigh the parts";
+                else if (first.OverLimit)
+                    line += ", one part each: a part weighs more than the limit";
+                lines.Add(line);
+            }
+            return lines;
         }
 
         private static List<Drawing> Printable(Nest nest, IReadOnlyCollection<string> wanted) =>

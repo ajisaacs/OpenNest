@@ -10,7 +10,9 @@ namespace OpenNest.Forms
     /// <summary>
     /// File &gt; Part Labels: which label sheet, which plates, the barcode, labels per part,
     /// where on a partly used sheet to start, and per drawing whether its parts get their own
-    /// labels or one box label (Auto shows what it decided), with the label and sheet count.
+    /// labels or box labels (Auto shows what it decided), the most a box label's parts weigh and
+    /// how many box labels that splits each drawing into, with the label and sheet count. The
+    /// drawings have a Parts tab of their own, and the dialog resizes, so a long list shows at once.
     /// View Labels closes it; the caller writes and shows the PDF. See docs/part-labels.md.
     /// </summary>
     public partial class PartLabelsForm : Form
@@ -19,13 +21,19 @@ namespace OpenNest.Forms
         private readonly PartLabelSettings saved;
         // Each drawing is checked for room once per layout, however often the count changes.
         private readonly PartLabelFit fit = new();
+        private readonly double catalogDensity;
         private bool updating;
 
-        public PartLabelsForm(Nest nest, PartLabelSettings saved)
+        /// <param name="catalogDensity">
+        /// The machine catalog's density for the nest material (<see cref="PartLabelExport.CatalogDensity"/>),
+        /// to weigh parts whose material has none.
+        /// </param>
+        public PartLabelsForm(Nest nest, PartLabelSettings saved, double catalogDensity = 0)
         {
             this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
             saved ??= new PartLabelSettings();
             this.saved = saved;
+            this.catalogDensity = catalogDensity;
             InitializeComponent();
             foreach (var choice in Enum.GetValues<PartLabelChoice>())
                 choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
@@ -39,6 +47,7 @@ namespace OpenNest.Forms
             sheetPicker.SetStart(saved.StartRow, saved.StartColumn);
             barcodeBox.Checked = saved.Barcode;
             boxesPerPlateBox.Checked = saved.BoxLabelsPerPlate;
+            boxWeightBox.Value = (decimal)System.Math.Clamp(saved.MaxBoxWeight, 0, PartLabelSettings.MaximumBoxWeight);
             FillDrawings();
             for (var number = 1; number <= nest.Plates.Count; number++)
             {
@@ -72,10 +81,11 @@ namespace OpenNest.Forms
             StartRow = sheetPicker.StartRow,
             StartColumn = sheetPicker.StartColumn,
             BoxLabelsPerPlate = boxesPerPlateBox.Checked,
+            MaxBoxWeight = (double)boxWeightBox.Value,
         }).WithChoices(GridChoices());
 
         /// <summary>The builder options as chosen.</summary>
-        internal PartLabelOptions Options => Settings.ToOptions(ChosenPlates(), (int)copiesBox.Value, fit);
+        internal PartLabelOptions Options => Settings.ToOptions(ChosenPlates(), (int)copiesBox.Value, fit, catalogDensity);
 
         /// <summary>The count line: "47 labels on 2 sheets", or "112 part labels + 6 box labels on 4 sheets".</summary>
         internal string Summary => summaryLabel.Text;
@@ -89,7 +99,10 @@ namespace OpenNest.Forms
         internal NumericUpDown CopiesBox => copiesBox;
         internal Controls.LabelSheetPicker SheetPicker => sheetPicker;
         internal DataGridView DrawingsGrid => drawingsGrid;
+        internal TabControl Tabs => tabs;
+        internal TabPage PartsTab => partsTab;
         internal CheckBox BoxesPerPlateBox => boxesPerPlateBox;
+        internal NumericUpDown BoxWeightBox => boxWeightBox;
 
         /// <summary>Sets a drawing's choice as its Label dropdown would; for tests.</summary>
         internal void SetChoice(string drawingName, PartLabelChoice choice)
@@ -103,6 +116,11 @@ namespace OpenNest.Forms
         internal string PrintsFor(string drawingName) => (string)drawingsGrid.Rows.Cast<DataGridViewRow>()
             .First(item => string.Equals((string)item.Tag, drawingName, StringComparison.OrdinalIgnoreCase))
             .Cells[printsColumn.Index].Value;
+
+        /// <summary>What the Box labels column says for a drawing; for tests.</summary>
+        internal string BoxLabelsFor(string drawingName) => (string)drawingsGrid.Rows.Cast<DataGridViewRow>()
+            .First(item => string.Equals((string)item.Tag, drawingName, StringComparison.OrdinalIgnoreCase))
+            .Cells[splitColumn.Index].Value;
 
         /// <summary>One row per part drawing: its name, nest-wide quantity and saved choice.</summary>
         private void FillDrawings()
@@ -120,16 +138,30 @@ namespace OpenNest.Forms
                 if (!quantities.TryGetValue(drawing, out var quantity))
                     continue;
                 var name = drawing.Name ?? "";
-                var index = drawingsGrid.Rows.Add(name, quantity.ToString(), PartLabelExport.ChoiceText(saved.ChoiceFor(name)), "");
+                var index = drawingsGrid.Rows.Add(name, quantity.ToString(), PartLabelExport.ChoiceText(saved.ChoiceFor(name)), "", "");
                 drawingsGrid.Rows[index].Tag = name;
             }
+            partsTab.Text = $"Parts ({drawingsGrid.Rows.Count})";
             UpdateDecisions();
         }
 
-        /// <summary>The Prints column: what each drawing gets with the current layout and choices.</summary>
+        /// <summary>
+        /// The Prints and Box labels columns: what each drawing gets with the current layout and
+        /// choices, and how many box labels its weight splits it into.
+        /// </summary>
         private void UpdateDecisions()
         {
-            var options = new PartLabelOptions { Layout = SelectedLayout, Choices = GridChoices(), Fit = fit };
+            var options = new PartLabelOptions
+            {
+                Layout = SelectedLayout,
+                Choices = GridChoices(),
+                Fit = fit,
+                MaxBoxWeight = (double)boxWeightBox.Value,
+                CatalogDensity = catalogDensity,
+            };
+            var splits = PartLabelBuilder.BoxSplits(nest, options)
+                .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First().Text, StringComparer.OrdinalIgnoreCase);
             var kinds = PartLabelBuilder.Decisions(nest, options)
                 .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
@@ -141,6 +173,7 @@ namespace OpenNest.Forms
                 if (decision.Choice == PartLabelChoice.Auto && text.Length > 0)
                     text += " (auto)";
                 row.Cells[printsColumn.Index].Value = text;
+                row.Cells[splitColumn.Index].Value = splits.GetValueOrDefault((string)row.Tag, "");
             }
         }
 
@@ -178,10 +211,11 @@ namespace OpenNest.Forms
                 return;
             platesList.Enabled = chosenPlatesRadio.Checked;
             var chosen = usePlates ? plates : ChosenPlates();
-            var count = chosen is { Count: 0 }
-                ? default
-                : PartLabelBuilder.Count(nest, Settings.ToOptions(chosen, (int)copiesBox.Value, fit));
-            summaryLabel.Text = PartLabelExport.Summary(count, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn);
+            var options = Settings.ToOptions(chosen, (int)copiesBox.Value, fit, catalogDensity);
+            var count = chosen is { Count: 0 } ? default : PartLabelBuilder.Count(nest, options);
+            var unweighed = count.Boxes > 0 && PartLabelBuilder.BoxSplits(nest, options).Any(item => item.Split.NoWeight);
+            summaryLabel.Text = PartLabelExport.Summary(count, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn,
+                unweighed);
             okButton.Enabled = count.Total > 0;
         }
 
@@ -210,6 +244,14 @@ namespace OpenNest.Forms
         }
 
         private void Option_Changed(object sender, EventArgs e) => UpdateSummary();
+
+        private void boxWeightBox_ValueChanged(object sender, EventArgs e)
+        {
+            if (updating)
+                return;
+            UpdateDecisions();
+            UpdateSummary();
+        }
 
         // ItemCheck fires before the box changes, so count with the new state.
         private void platesList_ItemCheck(object sender, ItemCheckEventArgs e) =>

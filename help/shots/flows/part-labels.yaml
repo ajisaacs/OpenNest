@@ -1,6 +1,6 @@
 description: >
   Part labels pictures (part-labels.md): File > Part Labels on the tutorial nest, starting on
-  the second row of a partly used Avery 5160 sheet.
+  the second row of a partly used Avery 5160 sheet, then its Parts tab.
 steps:
   - launch: {nest: test-data/help-tutorial/first-nest.nest}
   - wait: 2
@@ -10,4 +10,6 @@ steps:
   - keys: {window: labels, id: sheetPicker, text: "{DOWN}"}
   - wait: 1
   - capture: {name: part-labels, window: labels}
+  - select_tab: {window: labels, tab: Parts (4)}
+  - capture: {name: part-labels-parts, window: labels}
   - close_window: labels

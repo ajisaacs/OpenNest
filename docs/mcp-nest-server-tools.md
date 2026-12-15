@@ -213,8 +213,12 @@ desktop's last choice (`PartLabelSettings` in `user-settings.json`), and `startP
 [part or box labels](part-labels.md#part-or-box-labels)): `boxLabels` and `partLabels` name
 drawings to force either way (naming one in both is refused, and a name in no nest is
 noted), other drawings keep the desktop's remembered choice, else Auto; `boxLabelsPerPlate`
-puts box labels before each plate's part labels instead of first. The result counts part and
-box labels for each nest. Every plate is labeled; `drawings` does not apply. A nest with no
+puts box labels before each plate's part labels instead of first; `maxBoxWeight` (pounds, 0 to
+10000, 0 no split) overrides the remembered weight limit that splits box labels
+([weight split](part-labels.md#weight-split)), weighed with the nest's machine catalog density.
+The result counts part and box labels for each nest, lists each box-labeled drawing's labels
+and counts (`SYN-TAB: 3 box labels (5, 5, 2)`), saying when the parts could not be weighed or
+one part is over the limit, and states the limit used. Every plate is labeled; `drawings` does not apply. A nest with no
 parts is skipped with a note, and a name that cannot be a barcode is listed. The default output
 is the nests' names joined by ` + ` with `.labels.pdf`; an unknown layout or a start off the sheet
 writes no file.

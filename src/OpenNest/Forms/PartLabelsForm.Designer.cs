@@ -30,6 +30,9 @@ namespace OpenNest.Forms
         {
             this.labelLayout = new System.Windows.Forms.Label();
             this.layoutCombo = new System.Windows.Forms.ComboBox();
+            this.tabs = new System.Windows.Forms.TabControl();
+            this.sheetTab = new System.Windows.Forms.TabPage();
+            this.partsTab = new System.Windows.Forms.TabPage();
             this.platesGroup = new System.Windows.Forms.GroupBox();
             this.allPlatesRadio = new System.Windows.Forms.RadioButton();
             this.chosenPlatesRadio = new System.Windows.Forms.RadioButton();
@@ -40,22 +43,28 @@ namespace OpenNest.Forms
             this.startGroup = new System.Windows.Forms.GroupBox();
             this.startNote = new System.Windows.Forms.Label();
             this.sheetPicker = new OpenNest.Controls.LabelSheetPicker();
-            this.drawingsGroup = new System.Windows.Forms.GroupBox();
             this.drawingsGrid = new System.Windows.Forms.DataGridView();
             this.drawingColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.quantityColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.choiceColumn = new System.Windows.Forms.DataGridViewComboBoxColumn();
             this.printsColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.splitColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.boxesPerPlateBox = new System.Windows.Forms.CheckBox();
+            this.labelBoxWeight = new System.Windows.Forms.Label();
+            this.boxWeightBox = new System.Windows.Forms.NumericUpDown();
+            this.labelBoxWeightUnits = new System.Windows.Forms.Label();
             this.summaryLabel = new System.Windows.Forms.Label();
             this.bottomPanel1 = new OpenNest.Controls.BottomPanel();
             this.alignmentButton = new System.Windows.Forms.Button();
             this.okButton = new System.Windows.Forms.Button();
             this.cancelButton = new System.Windows.Forms.Button();
+            this.tabs.SuspendLayout();
+            this.sheetTab.SuspendLayout();
+            this.partsTab.SuspendLayout();
             this.platesGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.copiesBox)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.boxWeightBox)).BeginInit();
             this.startGroup.SuspendLayout();
-            this.drawingsGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).BeginInit();
             this.bottomPanel1.SuspendLayout();
             this.SuspendLayout();
@@ -73,21 +82,63 @@ namespace OpenNest.Forms
             //
             this.layoutCombo.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.layoutCombo.FormattingEnabled = true;
+            this.layoutCombo.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.layoutCombo.Location = new System.Drawing.Point(96, 12);
             this.layoutCombo.Name = "layoutCombo";
-            this.layoutCombo.Size = new System.Drawing.Size(416, 23);
+            this.layoutCombo.Size = new System.Drawing.Size(576, 23);
             this.layoutCombo.TabIndex = 1;
             this.layoutCombo.SelectedIndexChanged += new System.EventHandler(this.layoutCombo_SelectedIndexChanged);
+            //
+            // tabs
+            //
+            this.tabs.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right));
+            this.tabs.Controls.Add(this.sheetTab);
+            this.tabs.Controls.Add(this.partsTab);
+            this.tabs.Location = new System.Drawing.Point(12, 46);
+            this.tabs.Name = "tabs";
+            this.tabs.SelectedIndex = 0;
+            this.tabs.Size = new System.Drawing.Size(660, 430);
+            this.tabs.TabIndex = 2;
+            //
+            // sheetTab
+            //
+            this.sheetTab.Controls.Add(this.platesGroup);
+            this.sheetTab.Controls.Add(this.barcodeBox);
+            this.sheetTab.Controls.Add(this.labelCopies);
+            this.sheetTab.Controls.Add(this.copiesBox);
+            this.sheetTab.Controls.Add(this.startGroup);
+            this.sheetTab.Location = new System.Drawing.Point(4, 24);
+            this.sheetTab.Name = "sheetTab";
+            this.sheetTab.Padding = new System.Windows.Forms.Padding(3);
+            this.sheetTab.Size = new System.Drawing.Size(652, 402);
+            this.sheetTab.TabIndex = 0;
+            this.sheetTab.Text = "Sheet";
+            this.sheetTab.UseVisualStyleBackColor = true;
+            //
+            // partsTab
+            //
+            this.partsTab.Controls.Add(this.drawingsGrid);
+            this.partsTab.Controls.Add(this.boxesPerPlateBox);
+            this.partsTab.Controls.Add(this.labelBoxWeight);
+            this.partsTab.Controls.Add(this.boxWeightBox);
+            this.partsTab.Controls.Add(this.labelBoxWeightUnits);
+            this.partsTab.Location = new System.Drawing.Point(4, 24);
+            this.partsTab.Name = "partsTab";
+            this.partsTab.Padding = new System.Windows.Forms.Padding(3);
+            this.partsTab.Size = new System.Drawing.Size(652, 402);
+            this.partsTab.TabIndex = 1;
+            this.partsTab.Text = "Parts";
+            this.partsTab.UseVisualStyleBackColor = true;
             //
             // platesGroup
             //
             this.platesGroup.Controls.Add(this.allPlatesRadio);
             this.platesGroup.Controls.Add(this.chosenPlatesRadio);
             this.platesGroup.Controls.Add(this.platesList);
-            this.platesGroup.Location = new System.Drawing.Point(12, 46);
+            this.platesGroup.Location = new System.Drawing.Point(6, 6);
             this.platesGroup.Name = "platesGroup";
-            this.platesGroup.Size = new System.Drawing.Size(300, 196);
-            this.platesGroup.TabIndex = 2;
+            this.platesGroup.Size = new System.Drawing.Size(446, 196);
+            this.platesGroup.TabIndex = 0;
             this.platesGroup.TabStop = false;
             this.platesGroup.Text = "Plates";
             //
@@ -122,17 +173,17 @@ namespace OpenNest.Forms
             this.platesList.IntegralHeight = false;
             this.platesList.Location = new System.Drawing.Point(30, 70);
             this.platesList.Name = "platesList";
-            this.platesList.Size = new System.Drawing.Size(258, 114);
+            this.platesList.Size = new System.Drawing.Size(404, 114);
             this.platesList.TabIndex = 2;
             this.platesList.ItemCheck += new System.Windows.Forms.ItemCheckEventHandler(this.platesList_ItemCheck);
             //
             // barcodeBox
             //
             this.barcodeBox.AutoSize = true;
-            this.barcodeBox.Location = new System.Drawing.Point(18, 252);
+            this.barcodeBox.Location = new System.Drawing.Point(12, 214);
             this.barcodeBox.Name = "barcodeBox";
             this.barcodeBox.Size = new System.Drawing.Size(238, 19);
-            this.barcodeBox.TabIndex = 3;
+            this.barcodeBox.TabIndex = 1;
             this.barcodeBox.Text = "Barcode of the part name (Code 128)";
             this.barcodeBox.UseVisualStyleBackColor = true;
             this.barcodeBox.CheckedChanged += new System.EventHandler(this.Option_Changed);
@@ -140,20 +191,20 @@ namespace OpenNest.Forms
             // labelCopies
             //
             this.labelCopies.AutoSize = true;
-            this.labelCopies.Location = new System.Drawing.Point(15, 284);
+            this.labelCopies.Location = new System.Drawing.Point(9, 246);
             this.labelCopies.Name = "labelCopies";
             this.labelCopies.Size = new System.Drawing.Size(91, 15);
-            this.labelCopies.TabIndex = 4;
+            this.labelCopies.TabIndex = 2;
             this.labelCopies.Text = "Labels per part:";
             //
             // copiesBox
             //
-            this.copiesBox.Location = new System.Drawing.Point(120, 281);
+            this.copiesBox.Location = new System.Drawing.Point(114, 243);
             this.copiesBox.Maximum = new decimal(new int[] { 20, 0, 0, 0 });
             this.copiesBox.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             this.copiesBox.Name = "copiesBox";
             this.copiesBox.Size = new System.Drawing.Size(60, 23);
-            this.copiesBox.TabIndex = 5;
+            this.copiesBox.TabIndex = 3;
             this.copiesBox.Value = new decimal(new int[] { 1, 0, 0, 0 });
             this.copiesBox.ValueChanged += new System.EventHandler(this.Option_Changed);
             //
@@ -161,10 +212,10 @@ namespace OpenNest.Forms
             //
             this.startGroup.Controls.Add(this.startNote);
             this.startGroup.Controls.Add(this.sheetPicker);
-            this.startGroup.Location = new System.Drawing.Point(324, 46);
+            this.startGroup.Location = new System.Drawing.Point(458, 6);
             this.startGroup.Name = "startGroup";
             this.startGroup.Size = new System.Drawing.Size(188, 258);
-            this.startGroup.TabIndex = 6;
+            this.startGroup.TabIndex = 4;
             this.startGroup.TabStop = false;
             this.startGroup.Text = "Start at";
             //
@@ -184,17 +235,6 @@ namespace OpenNest.Forms
             this.sheetPicker.TabIndex = 1;
             this.sheetPicker.StartChanged += new System.EventHandler(this.Option_Changed);
             //
-            // drawingsGroup
-            //
-            this.drawingsGroup.Controls.Add(this.drawingsGrid);
-            this.drawingsGroup.Controls.Add(this.boxesPerPlateBox);
-            this.drawingsGroup.Location = new System.Drawing.Point(12, 312);
-            this.drawingsGroup.Name = "drawingsGroup";
-            this.drawingsGroup.Size = new System.Drawing.Size(500, 190);
-            this.drawingsGroup.TabIndex = 7;
-            this.drawingsGroup.TabStop = false;
-            this.drawingsGroup.Text = "Part or box labels";
-            //
             // drawingsGrid
             //
             this.drawingsGrid.AllowUserToAddRows = false;
@@ -207,27 +247,29 @@ namespace OpenNest.Forms
             this.drawingColumn,
             this.quantityColumn,
             this.choiceColumn,
-            this.printsColumn});
+            this.printsColumn,
+            this.splitColumn});
             this.drawingsGrid.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter;
-            this.drawingsGrid.Location = new System.Drawing.Point(10, 22);
+            this.drawingsGrid.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right));
+            this.drawingsGrid.Location = new System.Drawing.Point(6, 6);
             this.drawingsGrid.MultiSelect = false;
             this.drawingsGrid.Name = "drawingsGrid";
             this.drawingsGrid.RowHeadersVisible = false;
-            this.drawingsGrid.Size = new System.Drawing.Size(480, 132);
+            this.drawingsGrid.Size = new System.Drawing.Size(640, 358);
             this.drawingsGrid.TabIndex = 0;
             this.drawingsGrid.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.drawingsGrid_CellValueChanged);
             this.drawingsGrid.CurrentCellDirtyStateChanged += new System.EventHandler(this.drawingsGrid_CurrentCellDirtyStateChanged);
             //
             // drawingColumn
             //
-            this.drawingColumn.FillWeight = 46F;
+            this.drawingColumn.FillWeight = 40F;
             this.drawingColumn.HeaderText = "Drawing";
             this.drawingColumn.Name = "drawingColumn";
             this.drawingColumn.ReadOnly = true;
             //
             // quantityColumn
             //
-            this.quantityColumn.FillWeight = 12F;
+            this.quantityColumn.FillWeight = 10F;
             this.quantityColumn.HeaderText = "Qty";
             this.quantityColumn.Name = "quantityColumn";
             this.quantityColumn.ReadOnly = true;
@@ -247,10 +289,18 @@ namespace OpenNest.Forms
             this.printsColumn.Name = "printsColumn";
             this.printsColumn.ReadOnly = true;
             //
+            // splitColumn
+            //
+            this.splitColumn.FillWeight = 34F;
+            this.splitColumn.HeaderText = "Box labels";
+            this.splitColumn.Name = "splitColumn";
+            this.splitColumn.ReadOnly = true;
+            //
             // boxesPerPlateBox
             //
             this.boxesPerPlateBox.AutoSize = true;
-            this.boxesPerPlateBox.Location = new System.Drawing.Point(12, 162);
+            this.boxesPerPlateBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.boxesPerPlateBox.Location = new System.Drawing.Point(6, 374);
             this.boxesPerPlateBox.Name = "boxesPerPlateBox";
             this.boxesPerPlateBox.Size = new System.Drawing.Size(330, 19);
             this.boxesPerPlateBox.TabIndex = 1;
@@ -258,13 +308,45 @@ namespace OpenNest.Forms
             this.boxesPerPlateBox.UseVisualStyleBackColor = true;
             this.boxesPerPlateBox.CheckedChanged += new System.EventHandler(this.Option_Changed);
             //
+            // labelBoxWeight
+            //
+            this.labelBoxWeight.AutoSize = true;
+            this.labelBoxWeight.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelBoxWeight.Location = new System.Drawing.Point(362, 375);
+            this.labelBoxWeight.Name = "labelBoxWeight";
+            this.labelBoxWeight.Size = new System.Drawing.Size(113, 15);
+            this.labelBoxWeight.TabIndex = 2;
+            this.labelBoxWeight.Text = "Most per box label:";
+            //
+            // boxWeightBox
+            //
+            this.boxWeightBox.DecimalPlaces = 2;
+            this.boxWeightBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+            this.boxWeightBox.Location = new System.Drawing.Point(480, 372);
+            this.boxWeightBox.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            this.boxWeightBox.Name = "boxWeightBox";
+            this.boxWeightBox.Size = new System.Drawing.Size(64, 23);
+            this.boxWeightBox.TabIndex = 3;
+            this.boxWeightBox.ValueChanged += new System.EventHandler(this.boxWeightBox_ValueChanged);
+            //
+            // labelBoxWeightUnits
+            //
+            this.labelBoxWeightUnits.AutoSize = true;
+            this.labelBoxWeightUnits.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+            this.labelBoxWeightUnits.Location = new System.Drawing.Point(548, 375);
+            this.labelBoxWeightUnits.Name = "labelBoxWeightUnits";
+            this.labelBoxWeightUnits.Size = new System.Drawing.Size(95, 15);
+            this.labelBoxWeightUnits.TabIndex = 4;
+            this.labelBoxWeightUnits.Text = "lb (0: no split)";
+            //
             // summaryLabel
             //
             this.summaryLabel.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            this.summaryLabel.Location = new System.Drawing.Point(12, 512);
+            this.summaryLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.summaryLabel.Location = new System.Drawing.Point(12, 484);
             this.summaryLabel.Name = "summaryLabel";
-            this.summaryLabel.Size = new System.Drawing.Size(500, 20);
-            this.summaryLabel.TabIndex = 8;
+            this.summaryLabel.Size = new System.Drawing.Size(660, 20);
+            this.summaryLabel.TabIndex = 3;
             this.summaryLabel.Text = "No parts to label.";
             //
             // bottomPanel1
@@ -273,10 +355,10 @@ namespace OpenNest.Forms
             this.bottomPanel1.Controls.Add(this.okButton);
             this.bottomPanel1.Controls.Add(this.cancelButton);
             this.bottomPanel1.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.bottomPanel1.Location = new System.Drawing.Point(0, 542);
+            this.bottomPanel1.Location = new System.Drawing.Point(0, 514);
             this.bottomPanel1.Name = "bottomPanel1";
-            this.bottomPanel1.Size = new System.Drawing.Size(524, 50);
-            this.bottomPanel1.TabIndex = 9;
+            this.bottomPanel1.Size = new System.Drawing.Size(684, 50);
+            this.bottomPanel1.TabIndex = 4;
             //
             // alignmentButton
             //
@@ -293,7 +375,7 @@ namespace OpenNest.Forms
             //
             this.okButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.okButton.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.okButton.Location = new System.Drawing.Point(326, 11);
+            this.okButton.Location = new System.Drawing.Point(486, 11);
             this.okButton.Name = "okButton";
             this.okButton.Size = new System.Drawing.Size(90, 28);
             this.okButton.TabIndex = 0;
@@ -304,7 +386,7 @@ namespace OpenNest.Forms
             //
             this.cancelButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.cancelButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.cancelButton.Location = new System.Drawing.Point(422, 11);
+            this.cancelButton.Location = new System.Drawing.Point(582, 11);
             this.cancelButton.Name = "cancelButton";
             this.cancelButton.Size = new System.Drawing.Size(90, 28);
             this.cancelButton.TabIndex = 1;
@@ -317,21 +399,17 @@ namespace OpenNest.Forms
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.cancelButton;
-            this.ClientSize = new System.Drawing.Size(524, 592);
+            this.ClientSize = new System.Drawing.Size(684, 564);
             this.Controls.Add(this.labelLayout);
             this.Controls.Add(this.layoutCombo);
-            this.Controls.Add(this.platesGroup);
-            this.Controls.Add(this.barcodeBox);
-            this.Controls.Add(this.labelCopies);
-            this.Controls.Add(this.copiesBox);
-            this.Controls.Add(this.startGroup);
-            this.Controls.Add(this.drawingsGroup);
+            this.Controls.Add(this.tabs);
             this.Controls.Add(this.summaryLabel);
             this.Controls.Add(this.bottomPanel1);
             this.Font = new System.Drawing.Font("Segoe UI", 9F);
-            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
+            this.MinimumSize = new System.Drawing.Size(700, 603);
             this.Name = "PartLabelsForm";
             this.ShowIcon = false;
             this.ShowInTaskbar = false;
@@ -341,10 +419,14 @@ namespace OpenNest.Forms
             this.platesGroup.ResumeLayout(false);
             this.platesGroup.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.copiesBox)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.boxWeightBox)).EndInit();
             this.startGroup.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).EndInit();
-            this.drawingsGroup.ResumeLayout(false);
-            this.drawingsGroup.PerformLayout();
+            this.sheetTab.ResumeLayout(false);
+            this.sheetTab.PerformLayout();
+            this.partsTab.ResumeLayout(false);
+            this.partsTab.PerformLayout();
+            this.tabs.ResumeLayout(false);
             this.bottomPanel1.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -354,6 +436,9 @@ namespace OpenNest.Forms
 
         private System.Windows.Forms.Label labelLayout;
         private System.Windows.Forms.ComboBox layoutCombo;
+        private System.Windows.Forms.TabControl tabs;
+        private System.Windows.Forms.TabPage sheetTab;
+        private System.Windows.Forms.TabPage partsTab;
         private System.Windows.Forms.GroupBox platesGroup;
         private System.Windows.Forms.RadioButton allPlatesRadio;
         private System.Windows.Forms.RadioButton chosenPlatesRadio;
@@ -364,13 +449,16 @@ namespace OpenNest.Forms
         private System.Windows.Forms.GroupBox startGroup;
         private System.Windows.Forms.Label startNote;
         private OpenNest.Controls.LabelSheetPicker sheetPicker;
-        private System.Windows.Forms.GroupBox drawingsGroup;
         private System.Windows.Forms.DataGridView drawingsGrid;
         private System.Windows.Forms.DataGridViewTextBoxColumn drawingColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn quantityColumn;
         private System.Windows.Forms.DataGridViewComboBoxColumn choiceColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn printsColumn;
+        private System.Windows.Forms.DataGridViewTextBoxColumn splitColumn;
         private System.Windows.Forms.CheckBox boxesPerPlateBox;
+        private System.Windows.Forms.Label labelBoxWeight;
+        private System.Windows.Forms.NumericUpDown boxWeightBox;
+        private System.Windows.Forms.Label labelBoxWeightUnits;
         private System.Windows.Forms.Label summaryLabel;
         private OpenNest.Controls.BottomPanel bottomPanel1;
         private System.Windows.Forms.Button alignmentButton;

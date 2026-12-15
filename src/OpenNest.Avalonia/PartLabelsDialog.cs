@@ -15,8 +15,9 @@ namespace OpenNest.Avalonia
 {
     /// <summary>
     /// File &gt; Part Labels, as the WinForms dialog: the label sheet, which plates, the barcode,
-    /// labels per part, the first unused label on the sheet and each drawing's part or box labels,
-    /// with the label and sheet count.
+    /// labels per part, the first unused label on the sheet, each drawing's part or box labels and
+    /// the most a box label's parts weigh, with how many box labels each drawing takes and the
+    /// label and sheet count.
     /// The choices are remembered under the setting names both desktops share
     /// (<see cref="PartLabelSettings"/>). See docs/part-labels.md.
     /// </summary>
@@ -26,9 +27,19 @@ namespace OpenNest.Avalonia
         private readonly PartLabelSettings saved;
         // Each drawing is checked for room once per layout, however often the count changes.
         private readonly PartLabelFit fit = new();
+        private readonly double catalogDensity;
+        private readonly NumericUpDown boxWeight = new()
+        {
+            Minimum = 0,
+            Maximum = (decimal)PartLabelSettings.MaximumBoxWeight,
+            Increment = 5,
+            FormatString = "0.#",
+            Width = 120,
+        };
+        private readonly TabItem partsTab = new();
         private readonly CheckBox boxesPerPlate = new() { Content = "Box labels per plate, before each plate's part labels" };
-        private readonly Grid drawingRows = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 10, RowSpacing = 4 };
-        private readonly List<(string Name, ComboBox Choice, TextBlock Prints)> drawings = new();
+        private readonly Grid drawingRows = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 10, RowSpacing = 4 };
+        private readonly List<(string Name, ComboBox Choice, TextBlock Prints, TextBlock Split)> drawings = new();
         private readonly ComboBox layout = new() { Name = "Layout", HorizontalAlignment = HorizontalAlignment.Stretch };
         private readonly RadioButton allPlates = new() { Content = "All plates", IsChecked = true, GroupName = "Plates" };
         private readonly RadioButton chosenPlates = new() { Content = "These plates:", GroupName = "Plates" };
@@ -45,14 +56,18 @@ namespace OpenNest.Avalonia
         private int startColumn;
         private bool accepted;
 
-        private PartLabelsDialog(Nest nest, PartLabelSettings saved, Func<LabelSheetLayout, Task> showAlignment)
+        private PartLabelsDialog(Nest nest, PartLabelSettings saved, double catalogDensity,
+            Func<LabelSheetLayout, Task> showAlignment)
         {
             this.nest = nest;
             this.saved = saved;
+            this.catalogDensity = catalogDensity;
             Title = "Part Labels";
-            Width = 560;
-            SizeToContent = SizeToContent.Height;
-            CanResize = false;
+            Width = 720;
+            Height = 600;
+            MinWidth = 640;
+            MinHeight = 520;
+            CanResize = true;
             ShowInTaskbar = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -61,6 +76,7 @@ namespace OpenNest.Avalonia
             layout.SelectedIndex = index >= 0 ? index : 0;
             barcode.IsChecked = saved.Barcode;
             boxesPerPlate.IsChecked = saved.BoxLabelsPerPlate;
+            boxWeight.Value = (decimal)System.Math.Clamp(saved.MaxBoxWeight, 0, PartLabelSettings.MaximumBoxWeight);
             startRow = saved.StartRow;
             startColumn = saved.StartColumn;
             for (var number = 1; number <= nest.Plates.Count; number++)
@@ -82,6 +98,7 @@ namespace OpenNest.Avalonia
             allPlates.IsCheckedChanged += (_, _) => Update();
             barcode.IsCheckedChanged += (_, _) => Update();
             copies.ValueChanged += (_, _) => Update();
+            boxWeight.ValueChanged += (_, _) => Update();
             alignment.Click += async (_, _) => await showAlignment(SelectedLayout);
             view.Click += (_, _) =>
             {
@@ -134,21 +151,42 @@ namespace OpenNest.Avalonia
             buttons.Children.Add(alignment);
             buttons.Children.Add(right2);
 
-            Content = new StackPanel
+            // The drawings get a tab of their own that grows with the window, so a long list shows at once.
+            var boxOptions = new StackPanel
             {
-                Margin = new Thickness(18),
-                Spacing = 12,
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
                 Children =
                 {
-                    layoutRow,
-                    body,
-                    new TextBlock { Text = "Part or box labels", FontWeight = FontWeight.SemiBold },
-                    new ScrollViewer { MaxHeight = 170, Content = drawingRows },
                     boxesPerPlate,
-                    summary,
-                    buttons,
+                    new TextBlock { Text = "Most per box label:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) },
+                    boxWeight,
+                    new TextBlock { Text = "lb (0: no split)", VerticalAlignment = VerticalAlignment.Center },
                 },
             };
+            var partsPage = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            DockPanel.SetDock(boxOptions, Dock.Bottom);
+            partsPage.Children.Add(boxOptions);
+            partsPage.Children.Add(new ScrollViewer { Content = drawingRows, Margin = new Thickness(0, 0, 0, 8) });
+            partsTab.Header = $"Parts ({drawings.Count})";
+            partsTab.Content = partsPage;
+            var tabs = new TabControl
+            {
+                ItemsSource = new[]
+                {
+                    new TabItem { Header = "Sheet", Content = new Border { Margin = new Thickness(0, 8, 0, 0), Child = body } },
+                    partsTab,
+                },
+            };
+            var footer = new StackPanel { Spacing = 12, Margin = new Thickness(0, 12, 0, 0), Children = { summary, buttons } };
+            var top = new Border { Margin = new Thickness(0, 0, 0, 8), Child = layoutRow };
+            var root = new DockPanel { Margin = new Thickness(18) };
+            DockPanel.SetDock(top, Dock.Top);
+            DockPanel.SetDock(footer, Dock.Bottom);
+            root.Children.Add(top);
+            root.Children.Add(footer);
+            root.Children.Add(tabs);
+            Content = root;
             BuildSheet();
             Update();
         }
@@ -156,11 +194,14 @@ namespace OpenNest.Avalonia
         /// <summary>
         /// Shows the dialog over <paramref name="owner"/> with the saved choices. Returns the options
         /// chosen with View Labels, having remembered them, or null when canceled.
+        /// <paramref name="catalogDensity"/> weighs parts whose material has no density of its own
+        /// (<see cref="PartLabelExport.CatalogDensity"/>).
         /// </summary>
-        public static async Task<PartLabelOptions> ShowAsync(Window owner, Nest nest, Func<LabelSheetLayout, Task> showAlignment)
+        public static async Task<PartLabelOptions> ShowAsync(Window owner, Nest nest, double catalogDensity,
+            Func<LabelSheetLayout, Task> showAlignment)
         {
             var saved = PartLabelSettings.Read(UserSettingsFile.Read(UserSettingsFile.DefaultPath));
-            var dialog = new PartLabelsDialog(nest, saved, showAlignment);
+            var dialog = new PartLabelsDialog(nest, saved, catalogDensity, showAlignment);
             await dialog.ShowDialog(owner);
             if (!dialog.accepted)
                 return null;
@@ -177,12 +218,13 @@ namespace OpenNest.Avalonia
             StartRow = startRow,
             StartColumn = startColumn,
             BoxLabelsPerPlate = boxesPerPlate.IsChecked == true,
+            MaxBoxWeight = (double)(boxWeight.Value ?? 0),
         }).WithChoices(Choices());
 
         private Dictionary<string, PartLabelChoice> Choices()
         {
             var choices = new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (name, box, _) in drawings)
+            foreach (var (name, box, _, _) in drawings)
                 choices[name] = (PartLabelChoice)System.Math.Max(0, box.SelectedIndex);
             return choices;
         }
@@ -200,6 +242,7 @@ namespace OpenNest.Avalonia
             AddCell(new TextBlock { Text = "Qty", FontWeight = FontWeight.SemiBold }, 0, 1);
             AddCell(new TextBlock { Text = "Label", FontWeight = FontWeight.SemiBold }, 0, 2);
             AddCell(new TextBlock { Text = "Prints", FontWeight = FontWeight.SemiBold }, 0, 3);
+            AddCell(new TextBlock { Text = "Box labels", FontWeight = FontWeight.SemiBold }, 0, 4);
             var row = 1;
             foreach (var (drawing, _, _) in PartLabelBuilder.Decisions(nest,
                 new PartLabelOptions { Layout = SelectedLayout, Choices = saved.Choices, Fit = fit }))
@@ -218,8 +261,10 @@ namespace OpenNest.Avalonia
                 AddCell(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, row, 0);
                 AddCell(new TextBlock { Text = quantity.ToString(), VerticalAlignment = VerticalAlignment.Center }, row, 1);
                 AddCell(choice, row, 2);
+                var split = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 150 };
                 AddCell(prints, row, 3);
-                drawings.Add((name, choice, prints));
+                AddCell(split, row, 4);
+                drawings.Add((name, choice, prints, split));
                 row++;
             }
         }
@@ -237,7 +282,7 @@ namespace OpenNest.Avalonia
             ? plates.Where(p => p.Box.IsChecked == true).Select(p => p.Number).ToList()
             : null;
 
-        private PartLabelOptions Options => Settings.ToOptions(ChosenPlates, (int)(copies.Value ?? 1), fit);
+        private PartLabelOptions Options => Settings.ToOptions(ChosenPlates, (int)(copies.Value ?? 1), fit, catalogDensity);
 
         // One button per label, the chosen start highlighted and the labels before it grayed as used.
         private void BuildSheet()
@@ -289,15 +334,20 @@ namespace OpenNest.Avalonia
             var decisions = PartLabelBuilder.Decisions(nest, options)
                 .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-            foreach (var (name, _, prints) in drawings)
+            var splits = PartLabelBuilder.BoxSplits(nest, options)
+                .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, _, prints, split) in drawings)
             {
+                split.Text = splits.TryGetValue(name, out var item) ? item.Text : "";
                 prints.Text = decisions.TryGetValue(name, out var decision)
                     ? (decision.Kind == PartLabelKind.Box ? "Box label" : "Part labels")
                         + (decision.Choice == PartLabelChoice.Auto ? " (auto)" : "")
                     : "";
             }
             var count = chosen is { Count: 0 } ? default : PartLabelBuilder.Count(nest, options);
-            summary.Text = PartLabelExport.Summary(count, SelectedLayout, startRow, startColumn);
+            var unweighed = splits.Values.Any(item => item.Split.NoWeight);
+            summary.Text = PartLabelExport.Summary(count, SelectedLayout, startRow, startColumn, unweighed);
             view.IsEnabled = count.Total > 0;
         }
     }

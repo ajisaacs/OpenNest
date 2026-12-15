@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -272,7 +274,12 @@ namespace OpenNest.Avalonia
             }
             if (!CanWrite(tab, "creating the labels"))
                 return;
-            var options = await PartLabelsDialog.ShowAsync(this, tab.Document.Nest, ViewLabelAlignmentAsync);
+            // The machines weigh the parts the dialog counts per box.
+            await MachinesLoaded;
+            if (!CanWrite(tab, "creating the labels"))
+                return;
+            var options = await PartLabelsDialog.ShowAsync(this, tab.Document.Nest,
+                PartLabelDensity(tab.Document.Nest), ViewLabelAlignmentAsync);
             if (options == null || !CanWrite(tab, "creating the labels"))
                 return;
 
@@ -302,6 +309,14 @@ namespace OpenNest.Avalonia
                 await ConfirmDialog.ShowAsync(this, "Part Labels",
                     "These labels have no barcode:\n" + string.Join("\n", snapshot.BarcodeProblems));
             await OpenViewedPdfAsync(path, "Part Labels", $"Opening the part labels for {tab.Name}");
+        }
+
+        // The machine catalog's density for the nest material, as the nest report weighs parts.
+        private static double PartLabelDensity(Nest nest)
+        {
+            var machines = DesktopSettings.MachineConfigs.Where(m => m != null).ToList();
+            var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m.Id == nest.Machine.Id);
+            return PartLabelExport.CatalogDensity(nest, machine, machines.SelectMany(m => m.Materials ?? new List<MaterialConfig>()));
         }
 
         // The layout's alignment test page, opened in the system's PDF viewer.

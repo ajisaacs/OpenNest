@@ -52,6 +52,31 @@ label** instead: one label for the box (tote) its parts go in, with their quanti
 - Box-labeled drawings get no part labels, and `n of N` counts only part-labeled parts.
   Labels per part (`CopiesPerPart`) repeat box labels too.
 
+## Weight split
+
+`PartLabelOptions.MaxBoxWeight` (pounds, whatever the nest's units; the desktops' default is
+40, `PartLabelSettings.DefaultMaxBoxWeight`) splits each box label's quantity so each label's
+parts weigh at most that much (`BoxLabelSplit`). Which box or bag holds them is the packer's
+call; OpenNest only splits the count.
+
+- **Weight**: the net part weight the nest report computes (`NestReportBuilder.PartWeight`:
+  net area x thickness x density; the nest material's density, then the machine catalog's,
+  `PartLabelOptions.CatalogDensity`, resolved by `PartLabelExport.CatalogDensity` as the nest
+  report does; then the drawing material's). Millimeter nests' kilograms convert to pounds.
+- **Split**: `floor(limit / weight)` parts on each full label, the last taking the remainder,
+  in place of the one label (nest-wide labels split the nest-wide quantity, per-plate labels
+  each plate's). A label reads `1 of 3 · Qty 40`; an unsplit one stays `Qty N`
+  (`PartLabelWriter.BoxCountText`). `PartLabel.BoxIndex`/`BoxCount` number them. The extra
+  labels count in `PartLabelBuilder.Count`, the summary and the start position.
+- **No limit** (0) or room for all: one label, as before.
+- **No weight** (no density anywhere, or no thickness): not split; `PartLabel.NoWeight`, the
+  dialogs' Box labels column says `no weight: not split`, the summary adds
+  `PartLabelExport.NoWeightNote`, and MCP says why.
+- **A part over the limit**: one part per label (`PartLabel.OverLimit`), said in the column
+  (`1 each: a part weighs over 40 lb`) and by MCP.
+- `PartLabelBuilder.BoxSplits` gives the dialogs each box-labeled drawing's nest-wide
+  quantity and split.
+
 ## Order and counting
 
 - One plate at a time, in report plate order (trailing empty stock is left out, as the nest
@@ -78,7 +103,7 @@ every part light gray and this part filled black (`NestPdfWriter.DrawGeometry`, 
 drawn once as a shared PDF form).
 
 A box label has a black `BOX` tag beside the name (and the `F` when formed), `Qty N` in bold
-in place of `n of N`, the nest name with `Plate n` (and `(xN)` for a plate that runs N sheets)
+(`1 of 3 · Qty 40` when split by weight) in place of `n of N`, the nest name with `Plate n` (and `(xN)` for a plate that runs N sheets)
 only when it is per plate, the same customer, job, material and barcode lines, and on 5163
 a picture of the part itself, outlined, instead of the plate.
 
@@ -102,24 +127,32 @@ printer's offset.
 
 ## Remembered choices
 
-Both desktops remember the layout id, barcode, start position, box labels per plate and the
-drawings' choices in `user-settings.json` (`PartLabelLayout`, `PartLabelBarcode`,
-`PartLabelStartRow`, `PartLabelStartColumn`, `PartLabelBoxesPerPlate`, and
+Both desktops remember the layout id, barcode, start position, box labels per plate, the
+weight limit and the drawings' choices in `user-settings.json` (`PartLabelLayout`,
+`PartLabelBarcode`, `PartLabelStartRow`, `PartLabelStartColumn`, `PartLabelBoxesPerPlate`,
+`PartLabelMaxBoxWeight` (pounds; missing, unreadable, negative or over 10000 reads as 40, 0 is
+no split), and
 `PartLabelChoices`, a JSON object of drawing name to `PerPart` or `Box`). Auto is not stored;
 setting a drawing back to Auto forgets it. Choices for drawings of other nests are kept, up to
 `MaximumChoices` (2000), the longest unchanged dropped first. Unreadable values, or a start off
 the saved layout's sheet, fall back to the defaults (5160, no barcode, row 1 column 1, box
-labels for the whole nest, every drawing Auto). MCP takes the layout, barcode, per-plate
-choice and drawing choices from them when the call gives none (`boxLabels` and `partLabels`
+labels for the whole nest, 40 lb per box label, every drawing Auto). MCP takes the layout,
+barcode, per-plate choice, weight limit (`maxBoxWeight`) and drawing choices from them when
+the call gives none (`boxLabels` and `partLabels`
 override a drawing's choice, and naming one drawing in both is refused); its start defaults
-to row 1, column 1. The dialogs list each part drawing with its nest-wide quantity, its
+to row 1, column 1. The dialogs put the drawings on a Parts tab of their own (sheet, plates,
+barcode, copies and start on the Sheet tab; the label sheet and count above and below both),
+and resize, so a nest with 20+ drawings shows them at once. They list each part drawing with its nest-wide quantity, its
 choice and what it prints (`Part labels` or `Box label`, with `(auto)` when Auto decided),
-and the count reads `112 part labels + 6 box labels on 4 sheets`.
+the box labels it takes (`3 (40 each)`), and the count reads
+`112 part labels + 6 box labels on 4 sheets`, box labels counted after the weight split.
 
 ## Tests
 
 `tests/OpenNest.Tests/Reporting/PartLabelSheetTests.cs` (layouts, order, Code 128, writer),
 `tests/OpenNest.Tests/Reporting/PartBoxLabelTests.cs` (fit rule, choices, quantities, order),
+`tests/OpenNest.Tests/Reporting/PartLabelWeightSplitTests.cs` (weight split, remainder,
+per plate, no weight, over the limit, start position),
 `tests/OpenNest.Desktop.Tests/PartLabelExportTests.cs`,
 `tests/OpenNest.WinForms.Tests/Forms/PartLabelsFormTests.cs` and
 `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`. Set `OPENNEST_LABEL_SAMPLES` to a folder

@@ -152,6 +152,43 @@ public sealed class McpPrintNestTests : IDisposable
         Assert.Contains("'SYN-NOWHERE' is not a drawing in these nests.", unknown);
     }
 
+    [Fact]
+    public async Task Labels_SplitBoxLabelsByWeight()
+    {
+        // 1" x 2" x 1/4" steel tabs weigh 0.14 lb: 2 to a 0.3 lb label, so 3 take two labels.
+        await SaveAsync("N26-0015", nest =>
+        {
+            nest.Plates[0].Quantity = 3;
+            nest.Material = new Material("Synthetic Steel", "Grade A", 0.2836);
+        }, Rectangle("SYN-TAB", 1));
+
+        var split = await tools.PrintNest(new[] { "N26-0015" }, "labels", labelLayout: "5160", maxBoxWeight: 0.3);
+        Assert.Contains("- N26-0015 part labels: 2 box label(s) on 1 sheet(s)", split);
+        Assert.Contains("  - SYN-TAB: 2 box labels (2, 1)", split);
+        Assert.Contains("Box labels hold at most 0.3 lb of parts each.", split);
+
+        var over = await tools.PrintNest(new[] { "N26-0015" }, "labels", labelLayout: "5160", maxBoxWeight: 0.1);
+        Assert.Contains("  - SYN-TAB: 3 box labels (1, 1, 1), one part each: a part weighs more than the limit", over);
+
+        var whole = await tools.PrintNest(new[] { "N26-0015" }, "labels", labelLayout: "5160", maxBoxWeight: 0);
+        Assert.Contains("  - SYN-TAB: 1 box label (3)", whole);
+        Assert.Contains("Box labels are not split by weight.", whole);
+
+        var refused = await tools.PrintNest(new[] { "N26-0015" }, "labels", maxBoxWeight: -1);
+        Assert.Contains("maxBoxWeight must be 0 to", refused);
+    }
+
+    [Fact]
+    public async Task Labels_SayWhenBoxLabelsCannotBeWeighed()
+    {
+        // The nest material has no density.
+        await SaveAsync("N26-0016", nest => nest.Plates[0].Quantity = 3, Rectangle("SYN-TAB", 1));
+
+        var result = await tools.PrintNest(new[] { "N26-0016" }, "labels", labelLayout: "5160", maxBoxWeight: 0.3);
+
+        Assert.Contains("  - SYN-TAB: 1 box label (3), not split: no material density or thickness to weigh the parts", result);
+    }
+
     [Theory]
     [InlineData("parts", "SYN-TAB", null, "use what 'labels'")]
     [InlineData("labels", "SYN-TAB", "syn-tab", "named in both")]

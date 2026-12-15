@@ -65,6 +65,19 @@ public sealed record PartLabelOptions
     /// <summary>Whether a label fits each drawing; shared by a dialog so each drawing is checked once per layout.</summary>
     public PartLabelFit? Fit { get; init; }
 
+    /// <summary>
+    /// The most a box label's parts may weigh, in pounds: a box-labeled drawing's quantity is split
+    /// over as many box labels as that takes (<see cref="BoxLabelSplit"/>). Zero, the default,
+    /// does not split.
+    /// </summary>
+    public double MaxBoxWeight { get; init; }
+
+    /// <summary>
+    /// The machine catalog's density (lb/in^3) for the nest material, used when the material has
+    /// none of its own, as the nest report weighs parts; zero when unknown.
+    /// </summary>
+    public double CatalogDensity { get; init; }
+
     /// <summary>The choice for <paramref name="name"/>: its own, else Auto.</summary>
     public PartLabelChoice ChoiceFor(string? name)
     {
@@ -84,6 +97,8 @@ public sealed record PartLabelOptions
 /// of <paramref name="Total"/> counts this drawing's part-labeled parts across every plate and
 /// plate copy of the nest, in unload order. A box label has an <paramref name="Index"/> of 0 and
 /// its quantity in <paramref name="Total"/>.
+/// A box label split by weight (<see cref="PartLabelOptions.MaxBoxWeight"/>) is one of
+/// <see cref="BoxCount"/>, with that label's quantity in <paramref name="Total"/>.
 /// </summary>
 /// <param name="PlateNumber">The report's plate number; 0 for a box label for the whole nest.</param>
 /// <param name="SheetCopy">Which copy of the plate (1 to <paramref name="SheetCopies"/>) this part comes off.</param>
@@ -98,6 +113,81 @@ public sealed record PartLabel(string PartName, string Customer, int PlateNumber
 
     /// <summary>The barcode's symbols (start to stop), or empty when the label has none.</summary>
     public ImmutableArray<int> Barcode { get; init; } = [];
+
+    /// <summary>Which of its drawing's box labels this is (from 1); 0 on a part label.</summary>
+    public int BoxIndex { get; init; }
+
+    /// <summary>How many box labels its drawing's quantity was split over; 0 on a part label.</summary>
+    public int BoxCount { get; init; }
+
+    /// <summary>A weight limit was set but the part's weight is unknown, so the quantity was not split.</summary>
+    public bool NoWeight { get; init; }
+
+    /// <summary>One part weighs more than the limit, so each box label has one part.</summary>
+    public bool OverLimit { get; init; }
+}
+
+/// <summary>
+/// How a box-labeled drawing's quantity is split so each label's parts weigh at most
+/// <paramref name="Limit"/> pounds: full labels, the last taking the remainder. With no limit
+/// (zero) or no weight it is not split; a part heavier than the limit goes one per label.
+/// </summary>
+/// <param name="PartWeight">One part's net weight in pounds; null when unknown.</param>
+public sealed record BoxLabelSplit(double? PartWeight, double Limit)
+{
+    private const double Slack = 1e-9;
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private bool Limited => double.IsFinite(Limit) && Limit > 0;
+
+    /// <summary>Parts on each full label; zero when not split.</summary>
+    public long PerLabel => Limited && PartWeight is { } weight && double.IsFinite(weight) && weight > 0
+        ? System.Math.Max(1, (long)System.Math.Min(System.Math.Floor(Limit / weight + Slack), long.MaxValue / 2))
+        : 0;
+
+    /// <summary>A limit is set but the weight is unknown (no density or thickness): not split.</summary>
+    public bool NoWeight => Limited && PerLabel == 0;
+
+    /// <summary>One part weighs more than the limit: one part per label.</summary>
+    public bool OverLimit => Limited && PartWeight > Limit + Slack;
+
+    /// <summary>Each label's quantity for <paramref name="quantity"/> parts.</summary>
+    public IReadOnlyList<long> Split(long quantity)
+    {
+        if (quantity <= 0)
+            return [];
+        var per = PerLabel;
+        if (per <= 0 || per >= quantity)
+            return [quantity];
+        var result = new List<long>();
+        for (var left = quantity; left > 0; left -= per)
+            result.Add(System.Math.Min(left, per));
+        return result;
+    }
+
+    /// <summary>
+    /// What the dialogs show for <paramref name="quantity"/> parts: "3 (40 each)", "1",
+    /// "1 (no weight: not split)" or "15 (1 each: a part weighs over 40 lb)".
+    /// </summary>
+    public string Describe(long quantity)
+    {
+        var count = Split(quantity).Count.ToString(Invariant);
+        if (NoWeight)
+            return $"{count} (no weight: not split)";
+        if (OverLimit)
+            return $"{count} (1 each: a part weighs over {Limit.ToString("0.##", Invariant)} lb)";
+        return Split(quantity).Count > 1 ? $"{count} ({PerLabel.ToString(Invariant)} each)" : count;
+    }
+}
+
+/// <summary>A box-labeled drawing, its nest-wide quantity and how its box labels split.</summary>
+public sealed record PartBoxSplit(Drawing Drawing, long Quantity, BoxLabelSplit Split)
+{
+    /// <summary>The box labels its nest-wide quantity takes.</summary>
+    public int LabelCount => Split.Split(Quantity).Count;
+
+    /// <summary>What the dialogs show; see <see cref="BoxLabelSplit.Describe"/>.</summary>
+    public string Text => Split.Describe(Quantity);
 }
 
 /// <summary>A detached set of labels in print order, with the plates and drawings their pictures draw.</summary>
@@ -122,6 +212,9 @@ public sealed record PartLabelSnapshot(string NestName, string JobNumber, string
     public int PartLabelCount => Labels.Count(label => label.Kind == PartLabelKind.Part);
 
     public int BoxLabelCount => Labels.Count(label => label.Kind == PartLabelKind.Box);
+
+    /// <summary>Box labels left unsplit because their parts' weight is unknown.</summary>
+    public int NoWeightBoxLabelCount => Labels.Count(label => label.Kind == PartLabelKind.Box && label.NoWeight);
 
     /// <summary>The plate a part label's thumbnail draws.</summary>
     public ReportPlate PlateOf(PartLabel label) => Plates.First(plate => plate.Number == label.PlateNumber);
@@ -241,6 +334,10 @@ public static class PartLabelBuilder
                 Kind = entry.Kind,
                 DrawingId = ids.GetValueOrDefault(drawing, ""),
                 Barcode = options.Barcode ? Barcode(name, layout, barcodes, problems) : [],
+                BoxIndex = entry.BoxIndex,
+                BoxCount = entry.BoxCount,
+                NoWeight = entry.Split?.NoWeight ?? false,
+                OverLimit = entry.Split?.OverLimit ?? false,
             };
             for (var labelCopy = 0; labelCopy < options.CopiesPerPart; labelCopy++)
                 labels.Add(label);
@@ -298,6 +395,40 @@ public static class PartLabelBuilder
         return result;
     }
 
+    /// <summary>
+    /// Each box-labeled part drawing of the nest with its nest-wide quantity (every plate and
+    /// plate copy) and how its box labels split by weight with these options: for the dialogs.
+    /// Nest order.
+    /// </summary>
+    public static IReadOnlyList<PartBoxSplit> BoxSplits(Nest nest, PartLabelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(options);
+        var quantities = new Dictionary<Drawing, long>(ReferenceEqualityComparer.Instance);
+        foreach (var plate in nest.Plates.Where(plate => plate != null))
+        {
+            foreach (var part in Parts(plate))
+                quantities[part.BaseDrawing] = checked(quantities.GetValueOrDefault(part.BaseDrawing) + plate.Quantity);
+        }
+        return Decisions(nest, options)
+            .Where(item => item.Kind == PartLabelKind.Box && quantities.ContainsKey(item.Drawing))
+            .Select(item => new PartBoxSplit(item.Drawing, quantities[item.Drawing], SplitFor(item.Drawing, nest, options)))
+            .ToList();
+    }
+
+    /// <summary>How <paramref name="drawing"/>'s box labels split: its net weight in pounds, as the nest report weighs it.</summary>
+    public static BoxLabelSplit SplitFor(Drawing drawing, Nest nest, PartLabelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(options);
+        var weight = NestReportBuilder.PartWeight(drawing, nest, options.CatalogDensity);
+        double? pounds = weight is { } value && double.IsFinite(value) && value > 0
+            ? nest.Units == Units.Millimeters ? value / WeightUnitHelper.KilogramsPerPound : value
+            : null;
+        return new BoxLabelSplit(pounds, options.MaxBoxWeight);
+    }
+
     private static LabelSheetLayout Validate(PartLabelOptions options)
     {
         var layout = options.Layout ?? throw new ArgumentException("A label layout is required.", nameof(options));
@@ -320,7 +451,22 @@ public static class PartLabelBuilder
         };
 
     private sealed record Entry(PartLabelKind Kind, Drawing Drawing, int Plate, int Copy, int Copies, int PartIndex,
-        long Index, long Total);
+        long Index, long Total)
+    {
+        public BoxLabelSplit? Split { get; init; }
+
+        public int BoxIndex { get; init; }
+
+        public int BoxCount { get; init; }
+    }
+
+    /// <summary>A box label entry as one entry per label its weight split takes, the last taking the remainder.</summary>
+    private static IEnumerable<Entry> SplitBox(Entry box, long quantity, BoxLabelSplit split)
+    {
+        var counts = split.Split(quantity);
+        for (var index = 0; index < counts.Count; index++)
+            yield return box with { Total = counts[index], Split = split, BoxIndex = index + 1, BoxCount = counts.Count };
+    }
 
     /// <summary>
     /// The labels in print order over the reported plates (<paramref name="plateNumbers"/>):
@@ -338,6 +484,13 @@ public static class PartLabelBuilder
             if (!kinds.TryGetValue(drawing, out var kind))
                 kinds[drawing] = kind = KindOf(drawing, options.ChoiceFor(drawing.Name), layout, nest.Units, fit);
             return kind;
+        }
+        var splits = new Dictionary<Drawing, BoxLabelSplit>(ReferenceEqualityComparer.Instance);
+        BoxLabelSplit Split(Drawing drawing)
+        {
+            if (!splits.TryGetValue(drawing, out var split))
+                splits[drawing] = split = SplitFor(drawing, nest, options);
+            return split;
         }
 
         // Each part-labeled drawing's parts across the whole nest, plate copies included, so "n of N"
@@ -378,7 +531,8 @@ public static class PartLabelBuilder
                 {
                     if (options.BoxLabelsPerPlate)
                     {
-                        labels.Add(new Entry(PartLabelKind.Box, drawing, number, 1, plate.Quantity, -1, 0, count));
+                        labels.AddRange(SplitBox(new Entry(PartLabelKind.Box, drawing, number, 1, plate.Quantity, -1, 0, count),
+                            count, Split(drawing)));
                     }
                     else if (nestBoxes.TryGetValue(drawing, out var sum))
                     {
@@ -405,7 +559,7 @@ public static class PartLabelBuilder
                 }
             }
         }
-        return [.. boxes.Select(box => box with { Total = nestBoxes[box.Drawing] }), .. labels];
+        return [.. boxes.SelectMany(box => SplitBox(box, nestBoxes[box.Drawing], Split(box.Drawing))), .. labels];
     }
 
     /// <summary>A plate's parts that get labels: every part but cut-offs, in the plate's order.</summary>

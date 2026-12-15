@@ -83,6 +83,75 @@ public class PartLabelsFormTests
     });
 
     [Fact]
+    public void TheDrawingsHaveATabOfTheirOwnThatGrowsWithTheDialog() => RunSta(() =>
+    {
+        var nest = CreateJob("label job");
+        for (var i = 0; i < 24; i++)
+        {
+            var drawing = new Drawing($"SYN-{i:00}", TestPrograms.Rectangle(4, 2));
+            nest.Drawings.Add(drawing);
+            nest.Plates[0].Parts.Add(new Part(drawing, new Vector(1 + i % 4 * 5, 6 + i / 4 * 3)));
+        }
+        using var dialog = new PartLabelsForm(nest, new PartLabelSettings());
+        dialog.Show();
+
+        Assert.Equal(["Sheet", "Parts (25)"], dialog.Tabs.TabPages.Cast<TabPage>().Select(page => page.Text).ToArray());
+        Assert.Same(dialog.PartsTab, dialog.DrawingsGrid.Parent);
+        dialog.Tabs.SelectedTab = dialog.PartsTab;
+        var height = dialog.DrawingsGrid.Height;
+        Assert.True(height > 300, $"The list is {height} px tall.");
+
+        dialog.Height += 200;
+        Assert.Equal(height + 200, dialog.DrawingsGrid.Height);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void TheWeightLimitSplitsBoxLabels() => RunSta(() =>
+    {
+        // 1" x 3/4" x 1/8" steel tabs weigh 0.0266 lb: 37 to a 1 lb label, so 40 take two.
+        var nest = CreateJob("label job");
+        var tab = new Drawing("SYN-TAB", TestPrograms.Rectangle(1, 0.75));
+        nest.Drawings.Add(tab);
+        for (var i = 0; i < 40; i++)
+            nest.Plates[0].Parts.Add(new Part(tab, new Vector(8 + i % 10 * 1.5, 2 + i / 10 * 1.5)));
+        using var dialog = new PartLabelsForm(nest, new PartLabelSettings());
+
+        Assert.Equal(40m, dialog.BoxWeightBox.Value);
+        Assert.Equal("1", dialog.BoxLabelsFor("SYN-TAB"));
+        Assert.Equal("", dialog.BoxLabelsFor("1001 A01 PT01"));
+        Assert.Equal("3 part labels + 1 box label on 1 sheet", dialog.Summary);
+
+        dialog.BoxWeightBox.Value = 1;
+        Assert.Equal("2 (37 each)", dialog.BoxLabelsFor("SYN-TAB"));
+        Assert.Equal("3 part labels + 2 box labels on 1 sheet", dialog.Summary);
+        Assert.Equal(1, dialog.Settings.MaxBoxWeight);
+        Assert.Equal(1, dialog.Options.MaxBoxWeight);
+
+        dialog.BoxWeightBox.Value = 0.02m;
+        Assert.Equal("40 (1 each: a part weighs over 0.02 lb)", dialog.BoxLabelsFor("SYN-TAB"));
+    });
+
+    [Fact]
+    public void WithNoDensityTheBoxLabelsAreNotSplitAndTheCountSaysWhy() => RunSta(() =>
+    {
+        var nest = CreateJob("label job");
+        nest.Material = new Material("Mystery", "", 0);
+        var tab = new Drawing("SYN-TAB", TestPrograms.Rectangle(1, 0.75));
+        nest.Drawings.Add(tab);
+        nest.Plates[0].Parts.Add(new Part(tab, new Vector(10, 2)));
+
+        using var dialog = new PartLabelsForm(nest, new PartLabelSettings());
+        Assert.Equal("1 (no weight: not split)", dialog.BoxLabelsFor("SYN-TAB"));
+        Assert.EndsWith(PartLabelExport.NoWeightNote, dialog.Summary);
+
+        // The machine catalog's density weighs them.
+        using var weighed = new PartLabelsForm(nest, new PartLabelSettings(), 0.2836);
+        Assert.Equal("1", weighed.BoxLabelsFor("SYN-TAB"));
+        Assert.Equal("3 part labels + 1 box label on 1 sheet", weighed.Summary);
+    });
+
+    [Fact]
     public void ChoicesForOtherNestsDrawingsAreKept() => RunSta(() =>
     {
         var saved = new PartLabelSettings().WithChoices(
@@ -156,7 +225,13 @@ public class PartLabelsFormTests
 
     private static Nest CreateJob(string name)
     {
-        var nest = new Nest(name) { Units = Units.Inches, Customer = "Acme" };
+        var nest = new Nest(name)
+        {
+            Units = Units.Inches,
+            Customer = "Acme",
+            Material = new Material("Steel", "A36", 0.2836),
+            Thickness = 0.125,
+        };
         var drawing = new Drawing("1001 A01 PT01", TestPrograms.Rectangle(4, 2));
         drawing.Quantity.Required = 3;
         nest.Drawings.Add(drawing);

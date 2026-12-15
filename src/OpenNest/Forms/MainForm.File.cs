@@ -422,7 +422,9 @@ namespace OpenNest.Forms
             }
 
             var settingsPath = Properties.AppDataSettingsProvider.DefaultPath;
-            using var dialog = new PartLabelsForm(form.Nest, PartLabelSettings.Read(UserSettingsFile.Read(settingsPath)))
+            var density = PartLabelExport.CatalogDensity(form.Nest, MachineSettings.FindMachine(form.Nest.Machine),
+                MachineSettings.LoadMaterials());
+            using var dialog = new PartLabelsForm(form.Nest, PartLabelSettings.Read(UserSettingsFile.Read(settingsPath)), density)
             {
                 ShowAlignmentPage = ViewLabelAlignmentPage,
             };
