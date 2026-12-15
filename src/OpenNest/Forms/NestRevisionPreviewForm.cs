@@ -29,6 +29,7 @@ public sealed class NestRevisionPreviewForm : Form
             AllowSelect = false,
             AllowDrop = false,
             DrawOrigin = false,
+            ShowOverlapStatus = false,
             Cursor = Cursors.Default,
             TabStop = false
         };

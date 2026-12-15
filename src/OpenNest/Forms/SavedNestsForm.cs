@@ -48,6 +48,10 @@ public sealed class SavedNestsForm : Form
     private readonly DataGridView drawingsGrid;
     private readonly TabControl detailsTabs;
     private readonly TabPage versionsTab;
+    private readonly TabPage platesTab;
+    private readonly TabPage drawingsTab;
+    private const string PlatesTabText = "Plates";
+    private const string DrawingsTabText = "Drawings";
     private NestHistoryForm historyView;
     private Guid? historyId;
     // Historical version shown in the details and preview instead of the current one.
@@ -119,6 +123,8 @@ public sealed class SavedNestsForm : Form
         // Several rows can be chosen for Get Materials; the other commands use the current row.
         nestGrid.MultiSelect = true;
         nestGrid.RowHeadersWidth = 64;
+        // No row errors here; their reserved icon space shifted short row numbers off the right edge.
+        nestGrid.ShowRowErrors = false;
         AddNestColumn("Nest name", NestSortField.Name, 170);
         AddNestColumn("Status", NestSortField.Status, 100);
         AddNestColumn("Modified", NestSortField.DateModified, 140);
@@ -208,8 +214,10 @@ public sealed class SavedNestsForm : Form
         GridStyle.AddTextColumn(drawingsGrid, AreaColumn, "Area", 100, typeof(double), alignRight: true, format: "0.###");
 
         detailsTabs = new TabControl { Dock = DockStyle.Fill };
-        detailsTabs.TabPages.Add(ControlFactory.Tab("Plates", platesGrid));
-        detailsTabs.TabPages.Add(ControlFactory.Tab("Drawings", drawingsGrid));
+        platesTab = ControlFactory.Tab(PlatesTabText, platesGrid);
+        drawingsTab = ControlFactory.Tab(DrawingsTabText, drawingsGrid);
+        detailsTabs.TabPages.Add(platesTab);
+        detailsTabs.TabPages.Add(drawingsTab);
         versionsTab = new TabPage("Versions");
         detailsTabs.TabPages.Add(versionsTab);
         detailsTabs.SelectedIndexChanged += (_, _) => UpdateHistoryView();
@@ -221,6 +229,7 @@ public sealed class SavedNestsForm : Form
             AllowSelect = false,
             AllowDrop = false,
             DrawOrigin = false,
+            ShowOverlapStatus = false,
             Cursor = Cursors.Default,
             TabStop = false,
             Visible = false,
@@ -746,6 +755,8 @@ public sealed class SavedNestsForm : Form
 
         platesGrid.Rows.Clear();
         drawingsGrid.Rows.Clear();
+        platesTab.Text = PlatesTabText;
+        drawingsTab.Text = DrawingsTabText;
         detailsStatus.Text = message;
     }
 
@@ -755,8 +766,9 @@ public sealed class SavedNestsForm : Form
         platesGrid.Columns[PlateSizeColumn].HeaderText = $"Plate size ({unit})";
         drawingsGrid.Columns[AreaColumn].HeaderText = $"Area ({unit}\u00B2)";
 
-        ShowDetailsMessage(
-            $"{nestDetails.Plates.Count:N0} plate(s), {nestDetails.Drawings.Count:N0} drawing(s)");
+        ShowDetailsMessage("");
+        platesTab.Text = $"{PlatesTabText} ({nestDetails.Plates.Count:N0})";
+        drawingsTab.Text = $"{DrawingsTabText} ({nestDetails.Drawings.Count:N0})";
         previewPlates = nestDetails.PlateLayouts;
         foreach (var plate in nestDetails.Plates)
         {
@@ -911,7 +923,7 @@ public sealed class SavedNestsForm : Form
     private void PopulateRevision(NestRecord record, NestDetails nestDetails)
     {
         PopulateDetails(nestDetails);
-        detailsStatus.Text = $"Version {record.Revision} (historical) — {detailsStatus.Text}";
+        detailsStatus.Text = $"Version {record.Revision} (historical)";
     }
 
     private async Task ShowDeletedAsync()

@@ -391,6 +391,20 @@ public class PlateOverlapOverlayTests
     });
 
     [Fact]
+    public void PreviewWithoutOverlapStatusDrawsNoLabel() => RunSta(() =>
+    {
+        using var run = new OverlayRun();
+        run.View.ShowOverlapStatus = false;
+        Assert.Equal(OverlapCheckStatus.NotChecked, run.View.OverlapStatus);
+        Assert.True(run.View.OverlapOverlay.ShowsNoLabel);
+        Assert.True(CornerIsEmpty(run));
+
+        run.View.ShowOverlapStatus = true;
+        Assert.False(run.View.OverlapOverlay.ShowsNoLabel);
+        Assert.False(CornerIsEmpty(run));
+    });
+
+    [Fact]
     public void ClearPlateStaysEmptyWhileRechecking() => RunSta(() =>
     {
         using var run = new OverlayRun();

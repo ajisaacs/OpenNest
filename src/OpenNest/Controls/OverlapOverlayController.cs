@@ -90,9 +90,10 @@ internal sealed class OverlapOverlayController : IDisposable
     /// <summary>
     /// The corner stays empty unless something is wrong: on a clear result, and while an
     /// automatic recheck settles after one or before the first. Views without automatic rechecks
-    /// keep their pending text, because nothing will arrive unless the user asks.
+    /// keep their pending text, because nothing will arrive unless the user asks. Previews with
+    /// <see cref="PlateView.ShowOverlapStatus"/> off never show it.
     /// </summary>
-    internal bool ShowsNoLabel => IsSettling
+    internal bool ShowsNoLabel => !view.ShowOverlapStatus || IsSettling
         ? state.SettledMessage == null || state.SettledClear
         : state.IsAllClear;
 

@@ -60,7 +60,7 @@ public class NestHistoryFormTests
             Application.DoEvents();
             var tabs = Field<TabControl>(browser, "detailsTabs");
             Assert.Equal(new[] { "Plates", "Drawings", "Versions" },
-                tabs.TabPages.Cast<TabPage>().Select(page => page.Text));
+                tabs.TabPages.Cast<TabPage>().Select(page => page.Text.Split(' ')[0]));
             tabs.SelectedIndex = 2;
             Application.DoEvents();
             var first = Field<NestHistoryForm>(browser, "historyView");

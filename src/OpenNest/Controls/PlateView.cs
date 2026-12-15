@@ -169,6 +169,12 @@ namespace OpenNest.Controls
         public ColorScheme ColorScheme { get; set; }
 
         internal bool InspectionOnly { get; set; }
+
+        /// <summary>
+        /// Whether the overlap check's status text is drawn in the corner. Read-only previews that
+        /// never run a check turn it off, so they do not say "not checked".
+        /// </summary>
+        public bool ShowOverlapStatus { get; set; } = true;
         internal System.Action InspectionCloseRequested { get; set; }
 
         /// <summary>

@@ -99,6 +99,7 @@ public class SavedNestsFormTests
 
                 revisions.CurrentCell = revisions.Rows[1].Cells[0];
                 PumpUntil(() => plates.Rows.Count == 2 && status.Text.StartsWith("Version 2"), "version 2's plates");
+                Assert.Equal("Plates (2)", Field<TabControl>(form, "detailsTabs").TabPages[0].Text);
                 Assert.NotSame(currentPlate, preview.Plate);
                 Assert.Equal(3, preview.Plate.Parts.Count);
                 Assert.True(preview.Visible);
