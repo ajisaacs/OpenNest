@@ -24,6 +24,7 @@ namespace OpenNest.Help
         public const string CostEstimate = "cost-estimate";
         public const string CutTime = "cut-time";
         public const string ShopRates = "shop-rates";
+        public const string PartLabels = "part-labels";
 
         /// <summary>Overrides the help folder, e.g. a <c>help/site</c> build.</summary>
         public const string DirectoryVariable = "OPENNEST_HELP_DIR";

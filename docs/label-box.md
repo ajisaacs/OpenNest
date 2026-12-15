@@ -6,6 +6,9 @@ own bend line and needs no box (see [Etching the label](#etching-the-label)). Th
 placement; Plan Cutting etches the text when **Etch part label** is not Off (see
 [Etching the label](#etching-the-label)).
 
+A part with no room for a box, or a job that needs more than a number on each part, can get
+printed stick-on labels instead or as well ([printed part labels](part-labels.md)).
+
 In the CAD Converter, **Label Box...** (bottom bar) finds the best spot for the shown part, for
 the largest text that fits: half inch text if the part has room for it, so the shop can read it
 from farther off, else three eighths, else a quarter inch (12, 9 or 6 mm). The box height is the

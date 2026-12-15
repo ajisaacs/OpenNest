@@ -91,7 +91,7 @@ in-memory nest. The table lists the tools that reach the nest server; the sessio
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
-| `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF; see below. |
+| `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF, or their part labels; see below. |
 | `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | server, replaces | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
@@ -204,6 +204,20 @@ default output is the Windows Desktop, named after the nests joined by ` + ` wit
 Nothing is written to the nest server, and a refusal (unknown nest or drawing, a nest named
 twice, `drawings` with `what: nest`, an output that is not a `.pdf` or whose folder is missing)
 writes no file. Tests: `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`.
+
+`what: labels` writes the nests' stick-on part labels instead, as **File > Part Labels** does
+([printed part labels](part-labels.md)): `PartLabelExport.Capture` with the nest's machine for
+the thickness name, `labelLayout` (`5160` or `5163`) and `barcode` from the call, else the
+desktop's last choice (`PartLabelSettings` in `user-settings.json`), and `startPosition`
+(`"row,column"`, default `1,1`). Parts with no clear spot for a label get box labels (see
+[part or box labels](part-labels.md#part-or-box-labels)): `boxLabels` and `partLabels` name
+drawings to force either way (naming one in both is refused, and a name in no nest is
+noted), other drawings keep the desktop's remembered choice, else Auto; `boxLabelsPerPlate`
+puts box labels before each plate's part labels instead of first. The result counts part and
+box labels for each nest. Every plate is labeled; `drawings` does not apply. A nest with no
+parts is skipped with a note, and a name that cannot be a barcode is listed. The default output
+is the nests' names joined by ` + ` with `.labels.pdf`; an unknown layout or a start off the sheet
+writes no file.
 
 ### export_package
 

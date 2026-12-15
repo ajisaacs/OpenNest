@@ -750,7 +750,7 @@ public static class NestPdfWriter
         return "base64:" + Convert.ToBase64String(stream.ToArray());
     }
 
-    private static void DrawGeometry(XGraphics gfx, ReportGeometry geometry, Fit fit, XPen pen, XColor fill)
+    internal static void DrawGeometry(XGraphics gfx, ReportGeometry geometry, Fit fit, XPen pen, XColor fill)
     {
         if (geometry.StrokeOnly)
         {
@@ -821,7 +821,7 @@ public static class NestPdfWriter
     /// PDFsharp's StartFigure does not emit a move-to after an open figure, which would draw a
     /// false segment across a tab gap to the next contour. Stroke each contour as its own path.
     /// </summary>
-    private static void StrokeContours(XGraphics gfx, IEnumerable<ReportContour> contours, Fit fit, XPen pen)
+    internal static void StrokeContours(XGraphics gfx, IEnumerable<ReportContour> contours, Fit fit, XPen pen)
     {
         foreach (var contour in contours)
         {

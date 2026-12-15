@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using OpenNest.Data;
+using OpenNest.Reporting;
+
+namespace OpenNest.Desktop;
+
+/// <summary>
+/// File &gt; Part Labels for both desktop apps: the labels' file name, capturing and writing the
+/// label PDF and its alignment test page, and the dialog's label count. Viewed labels use the
+/// report viewer's temporary folders (<see cref="NestReportExport.CreateViewPath"/>); see
+/// docs/part-labels.md.
+/// </summary>
+public static class PartLabelExport
+{
+    /// <summary>
+    /// "&lt;nest name&gt;.labels.pdf". Throws <see cref="InvalidOperationException"/> when there is
+    /// no nest or its name cannot be a file name, as <see cref="NestReportExport.ReportFileName"/>.
+    /// </summary>
+    public static string LabelFileName(Nest nest)
+    {
+        var report = NestReportExport.ReportFileName(nest);
+        return report[..^".report.pdf".Length] + ".labels.pdf";
+    }
+
+    /// <summary>"label-alignment-5160.pdf".</summary>
+    public static string AlignmentFileName(LabelSheetLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return $"label-alignment-{layout.Id}.pdf";
+    }
+
+    /// <summary>
+    /// The labels of <paramref name="nest"/>, captured synchronously while the caller keeps the
+    /// nest stable, with the thickness named as the nest report names it from
+    /// <paramref name="machine"/> (the nest's machine, may be null). Reads the nest only.
+    /// </summary>
+    public static PartLabelSnapshot Capture(Nest nest, DateTimeOffset generatedAt, MachineConfig machine,
+        PartLabelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return PartLabelBuilder.Capture(nest, generatedAt, options, NestReportExport.ThicknessName(machine, nest));
+    }
+
+    /// <summary>As <see cref="Capture(Nest, DateTimeOffset, MachineConfig, PartLabelOptions)"/>, finding the nest's machine by id.</summary>
+    public static PartLabelSnapshot Capture(Nest nest, DateTimeOffset generatedAt, IEnumerable<MachineConfig> machines,
+        PartLabelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(machines);
+        var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m != null && m.Id == nest.Machine.Id);
+        return Capture(nest, generatedAt, machine, options);
+    }
+
+    /// <summary>Writes captured labels; an existing destination is replaced only once the new file is complete.</summary>
+    public static void Write(PartLabelSnapshot snapshot, string destination) =>
+        PartLabelWriter.Write(snapshot, destination);
+
+    /// <summary>Writes the layout's alignment test page.</summary>
+    public static void WriteAlignmentPage(LabelSheetLayout layout, string destination) =>
+        PartLabelWriter.WriteAlignmentPage(layout, destination, DateTimeOffset.Now);
+
+    /// <summary>
+    /// What the dialog says the options print: "47 labels on 2 sheets", or with box labels
+    /// "112 part labels + 6 box labels on 4 sheets", counting the partly used first sheet.
+    /// </summary>
+    public static string Summary(PartLabelCount count, LabelSheetLayout layout, int startRow, int startColumn)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        var labels = count.Total;
+        if (labels <= 0)
+            return "No parts to label.";
+        var start = (System.Math.Clamp(startRow, 1, layout.Rows) - 1) * layout.Columns
+            + System.Math.Clamp(startColumn, 1, layout.Columns) - 1;
+        var sheets = (start + labels + layout.LabelsPerSheet - 1) / layout.LabelsPerSheet;
+        var what = count.Boxes <= 0 ? Plural(labels, "label")
+            : count.Parts <= 0 ? Plural(count.Boxes, "box label")
+            : $"{Plural(count.Parts, "part label")} + {Plural(count.Boxes, "box label")}";
+        return $"{what} on {Plural(sheets, "sheet")}";
+    }
+
+    /// <summary>What a label choice reads as in the dialogs.</summary>
+    public static string ChoiceText(PartLabelChoice choice) => choice switch
+    {
+        PartLabelChoice.PerPart => "Per part",
+        PartLabelChoice.Box => "Box",
+        _ => "Auto",
+    };
+
+    /// <summary>What Auto decided, as the dialogs show it: "Auto (per part)" or "Auto (box)".</summary>
+    public static string DecisionText(PartLabelChoice choice, PartLabelKind kind) => choice == PartLabelChoice.Auto
+        ? kind == PartLabelKind.Box ? "Auto (box)" : "Auto (per part)"
+        : ChoiceText(choice);
+
+    private static string Plural(int count, string noun) =>
+        count.ToString(CultureInfo.InvariantCulture) + " " + noun + (count == 1 ? "" : "s");
+}
+
+/// <summary>
+/// The Part Labels choices each desktop remembers in its user settings: the layout, the barcode,
+/// the start position, whether box labels go per plate, and each drawing's Per part or Box
+/// choice by drawing name (Auto is not stored). A missing or unreadable value is its default.
+/// </summary>
+public sealed record PartLabelSettings
+{
+    public const string LayoutName = "PartLabelLayout";
+    public const string BarcodeName = "PartLabelBarcode";
+    public const string StartRowName = "PartLabelStartRow";
+    public const string StartColumnName = "PartLabelStartColumn";
+    public const string BoxesPerPlateName = "PartLabelBoxesPerPlate";
+    public const string ChoicesName = "PartLabelChoices";
+
+    /// <summary>The most drawing choices kept; the longest unchanged go first.</summary>
+    public const int MaximumChoices = 2000;
+
+    public LabelSheetLayout Layout { get; init; } = LabelSheetLayout.Avery5160;
+
+    public bool Barcode { get; init; }
+
+    public int StartRow { get; init; } = 1;
+
+    public int StartColumn { get; init; } = 1;
+
+    public bool BoxLabelsPerPlate { get; init; }
+
+    /// <summary>Per part or Box choices by drawing name (case ignored), oldest first; Auto is never stored.</summary>
+    public IReadOnlyDictionary<string, PartLabelChoice> Choices { get; init; } =
+        new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Equal when every choice is, the drawing choices compared in order with names' case ignored.</summary>
+    public bool Equals(PartLabelSettings other) =>
+        other is not null
+        && Layout == other.Layout
+        && Barcode == other.Barcode
+        && StartRow == other.StartRow
+        && StartColumn == other.StartColumn
+        && BoxLabelsPerPlate == other.BoxLabelsPerPlate
+        && (Choices ?? new Dictionary<string, PartLabelChoice>()).SequenceEqual(
+            other.Choices ?? new Dictionary<string, PartLabelChoice>(), ChoiceComparer.Instance);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(Layout, Barcode, StartRow, StartColumn, BoxLabelsPerPlate, Choices?.Count ?? 0);
+
+    private sealed class ChoiceComparer : IEqualityComparer<KeyValuePair<string, PartLabelChoice>>
+    {
+        public static readonly ChoiceComparer Instance = new();
+
+        public bool Equals(KeyValuePair<string, PartLabelChoice> x, KeyValuePair<string, PartLabelChoice> y) =>
+            string.Equals(x.Key, y.Key, StringComparison.OrdinalIgnoreCase) && x.Value == y.Value;
+
+        public int GetHashCode(KeyValuePair<string, PartLabelChoice> item) =>
+            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(item.Key ?? ""), item.Value);
+    }
+
+    /// <summary>The saved choice for <paramref name="drawingName"/>, Auto when none is saved.</summary>
+    public PartLabelChoice ChoiceFor(string drawingName) =>
+        new PartLabelOptions { Choices = Choices }.ChoiceFor(drawingName);
+
+    /// <summary>
+    /// These settings with <paramref name="choices"/> (drawing name and choice) set: Auto forgets a
+    /// name, others are kept with the most recent last. Other drawings' choices are kept.
+    /// </summary>
+    public PartLabelSettings WithChoices(IEnumerable<KeyValuePair<string, PartLabelChoice>> choices)
+    {
+        ArgumentNullException.ThrowIfNull(choices);
+        var merged = new List<KeyValuePair<string, PartLabelChoice>>(Choices ?? new Dictionary<string, PartLabelChoice>());
+        foreach (var (name, choice) in choices)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                continue;
+            var key = name.Trim();
+            merged.RemoveAll(item => string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (choice != PartLabelChoice.Auto)
+                merged.Add(new KeyValuePair<string, PartLabelChoice>(key, choice));
+        }
+        return this with { Choices = Ordered(merged.Skip(System.Math.Max(0, merged.Count - MaximumChoices))) };
+    }
+
+    private static Dictionary<string, PartLabelChoice> Ordered(IEnumerable<KeyValuePair<string, PartLabelChoice>> items)
+    {
+        var result = new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, choice) in items)
+        {
+            result.Remove(name);
+            result[name] = choice;
+        }
+        return result;
+    }
+
+    private static Dictionary<string, PartLabelChoice> ReadChoices(IReadOnlyDictionary<string, string> settings)
+    {
+        var text = UserSettingText.ReadString(settings, ChoicesName, null);
+        if (string.IsNullOrWhiteSpace(text))
+            return Ordered([]);
+        try
+        {
+            var stored = JsonSerializer.Deserialize<Dictionary<string, string>>(text) ?? [];
+            return Ordered(stored
+                .Where(item => !string.IsNullOrWhiteSpace(item.Key))
+                .Select(item => (item.Key.Trim(), Choice: Enum.TryParse<PartLabelChoice>(item.Value, true, out var choice)
+                    && Enum.IsDefined(choice) ? choice : PartLabelChoice.Auto))
+                .Where(item => item.Choice != PartLabelChoice.Auto)
+                .Select(item => new KeyValuePair<string, PartLabelChoice>(item.Item1, item.Choice)));
+        }
+        catch (JsonException)
+        {
+            return Ordered([]);
+        }
+    }
+
+    /// <summary>The saved choices; a start off the saved layout's sheet is its first label.</summary>
+    public static PartLabelSettings Read(IReadOnlyDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var layout = LabelSheetLayout.Find(UserSettingText.ReadString(settings, LayoutName, null))
+            ?? LabelSheetLayout.Avery5160;
+        var row = (int)UserSettingText.ReadDouble(settings, StartRowName, 1);
+        var column = (int)UserSettingText.ReadDouble(settings, StartColumnName, 1);
+        var onSheet = row >= 1 && row <= layout.Rows && column >= 1 && column <= layout.Columns;
+        return new PartLabelSettings
+        {
+            Layout = layout,
+            Barcode = UserSettingText.ReadBool(settings, BarcodeName, false),
+            StartRow = onSheet ? row : 1,
+            StartColumn = onSheet ? column : 1,
+            BoxLabelsPerPlate = UserSettingText.ReadBool(settings, BoxesPerPlateName, false),
+            Choices = ReadChoices(settings),
+        };
+    }
+
+    /// <summary>Stores the choices; other settings are kept.</summary>
+    public void WriteTo(IDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        settings[LayoutName] = (Layout ?? LabelSheetLayout.Avery5160).Id;
+        settings[BarcodeName] = UserSettingText.Format(Barcode);
+        settings[StartRowName] = StartRow.ToString(CultureInfo.InvariantCulture);
+        settings[StartColumnName] = StartColumn.ToString(CultureInfo.InvariantCulture);
+        settings[BoxesPerPlateName] = UserSettingText.Format(BoxLabelsPerPlate);
+        var choices = (Choices ?? new Dictionary<string, PartLabelChoice>())
+            .Where(item => item.Value != PartLabelChoice.Auto)
+            .ToDictionary(item => item.Key, item => item.Value.ToString());
+        settings[ChoicesName] = JsonSerializer.Serialize(choices);
+    }
+
+    /// <summary>
+    /// The builder options for these choices, the chosen plates (null for all) and label copies;
+    /// <paramref name="fit"/> shares the fit checks a dialog already made.
+    /// </summary>
+    public PartLabelOptions ToOptions(IReadOnlyCollection<int> plates = null, int copiesPerPart = 1,
+        PartLabelFit fit = null) => new()
+        {
+            Layout = Layout ?? LabelSheetLayout.Avery5160,
+            Barcode = Barcode,
+            StartRow = StartRow,
+            StartColumn = StartColumn,
+            Plates = plates,
+            CopiesPerPart = copiesPerPart,
+            BoxLabelsPerPlate = BoxLabelsPerPlate,
+            Choices = Choices,
+            Fit = fit,
+        };
+}

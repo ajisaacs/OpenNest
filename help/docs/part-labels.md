@@ -1,0 +1,90 @@
+# Part labels
+
+**File > Part Labels...** prints a stick-on label for every part of a nest, on standard laser
+label sheets. Stick each label on its part as it comes off the sheet. Parts too small for a
+label get one label for their box instead, with how many go in it. Labels are an option
+beside etched part numbers ([Plan the cutting](cutting-planner.md)), not a replacement:
+
+- A label carries more than an etched number (customer, job, nest, plate, material), takes
+  no laser time and leaves no mark on the part.
+- An etched number survives forming, deburring and handling better, and costs nothing to
+  apply at unload.
+
+Labels never change the nest, its cut order or what gets posted.
+
+## Print labels {#print}
+
+![Part Labels dialog](images/part-labels.png)
+
+1. Open the nest and choose **File > Part Labels...**.
+2. Pick the **Label sheet**:
+    - **Avery 5160 / 5520** (1" x 2-5/8", 30 per sheet). 5520 is the weatherproof label
+      with the same layout.
+    - **Avery 5163** (2" x 4", 10 per sheet). These have room for a picture of the plate
+      with the part shown in black, which helps find it on a crowded sheet.
+3. Under **Plates**, keep **All plates** or choose **These plates** and tick the ones to
+   print.
+4. Tick **Barcode of the part name** to print the part name as a barcode. It is off unless
+   you need it: a barcode only helps once something scans it.
+5. **Labels per part** prints more than one label for each part, side by side.
+6. Under **Part or box labels**, check what each part gets (see
+   [Part or box labels](#box)). Change a part's **Label** when you know better.
+7. Under **Start at**, click the first unused label on your sheet, so a partly used sheet
+   gets used up. Labels before it are grayed out. Later sheets start at their first label.
+8. The line above the buttons counts the labels and sheets, for example
+   **112 part labels + 6 box labels on 4 sheets**. Click **View Labels**: the
+   labels open in the report viewer, where you print them or save the PDF.
+
+The dialog remembers the label sheet, the barcode, the start and each part's **Label**
+choice for next time, in any nest that uses the same part name.
+
+## Part or box labels {#box}
+
+A label only goes on a part with a clear flat spot the size of the label, away from its
+edges, holes and bend lines. A small part, or a large one that is mostly holes, has no such
+spot, so its parts share one **box label** for the box or tote they go in.
+
+The **Part or box labels** list shows every part in the nest with its quantity:
+
+- **Label** is your choice. **Auto** decides from the part's shape. **Per part** puts a
+  label on every piece even where it does not fit well. **Box** always gives one box label.
+- **Prints** shows what each part will get. **(auto)** means Auto decided it. A part can
+  change when you change the label sheet: a 2" x 4" label needs a bigger spot than a 1" one.
+
+A box label has a black **BOX** tag beside the part name and **Qty 24** (how many pieces go in
+the box) in place of the piece count. On 2" x 4" labels it shows a picture of the part.
+
+By default each part gets one box label for the whole nest, and box labels print first, so
+the boxes are labeled before unloading starts. Tick **Box labels per plate** to print each
+plate's box labels just before that plate's part labels, with that plate's quantity (all its
+sheets together).
+
+## What a label shows {#content}
+
+Each label has the part name in large type, then:
+
+- the customer and job number (on a 5160 sheet a barcode takes this line's place),
+- the nest name, the plate number and, when the plate runs more than once, which sheet
+  (**sheet 2/3**), then **3 of 12**: this is the 3rd of the 12 pieces of this part in the
+  whole nest,
+- the thickness and material.
+
+A black **F** in the corner marks a part that goes to forming, as on the nest report. Text
+too long for its line gets smaller, then is cut off with "...".
+
+## Label order {#order}
+
+Box labels print first (or before each plate's labels, with **Box labels per plate**). Then
+labels print one plate at a time, in the order the parts come off: the cut order once
+[Plan Cutting](cutting-planner.md) has run, otherwise the order the parts were placed. A
+plate that runs on several sheets repeats its labels for each sheet. Peel them off in
+order as you unload. Cut-offs get no label.
+
+## Line up the printer {#alignment}
+
+Printers often shift the page a little. Before printing on a new box of labels:
+
+1. Click **Alignment Page...**. A page with the outline of every label opens.
+2. Print it on plain paper at actual size (100%, not "fit to page").
+3. Hold it against a label sheet up to a light. Each outline should sit on its label. If
+   the whole page is off, adjust the printer's margins or paper tray, not the labels.

@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using OpenNest.Avalonia.Rendering;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Reporting;
 
 namespace OpenNest.Avalonia
 {
@@ -35,6 +36,7 @@ namespace OpenNest.Avalonia
             ExportPlateMenuItem.IsEnabled = hasNest;
             ExportAllPlatesMenuItem.IsEnabled = hasNest;
             ViewNestReportMenuItem.IsEnabled = hasNest;
+            ViewPartLabelsMenuItem.IsEnabled = hasNest;
             ViewInCadMenuItem.IsEnabled = hasNest;
         }
 
@@ -247,6 +249,94 @@ namespace OpenNest.Avalonia
             ShowNotice($"Opening the nest report for {tab.Name}");
             await ReportOpenFailureAsync(opened, "Nest Report",
                 $"The nest report was written to '{path}', but it could not be opened");
+        }
+
+        /// <summary>
+        /// File &gt; Part Labels: asks what to print, then writes stick-on labels for the nest's
+        /// parts to a private temporary folder and opens them in the system's PDF viewer to print.
+        /// </summary>
+        private async void OnViewPartLabels(object sender, RoutedEventArgs e)
+        {
+            var tab = tabs.Active;
+            if (tab == null)
+                return;
+            string fileName;
+            try
+            {
+                fileName = PartLabelExport.LabelFileName(tab.Document.Nest);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await ConfirmDialog.ShowAsync(this, "Part Labels", $"Could not create the part labels: {ex.Message}");
+                return;
+            }
+            if (!CanWrite(tab, "creating the labels"))
+                return;
+            var options = await PartLabelsDialog.ShowAsync(this, tab.Document.Nest, ViewLabelAlignmentAsync);
+            if (options == null || !CanWrite(tab, "creating the labels"))
+                return;
+
+            writingFile = true;
+            string path = null;
+            PartLabelSnapshot snapshot;
+            try
+            {
+                await MachinesLoaded;
+                // Captured here, so the nest is read as it stands; written off this thread.
+                snapshot = PartLabelExport.Capture(tab.Document.Nest, DateTimeOffset.Now, DesktopSettings.MachineConfigs, options);
+                path = NestReportExport.CreateViewPath(fileName);
+                await Task.Run(() => PartLabelExport.Write(snapshot, path));
+            }
+            catch (Exception ex) when (IsReportFailure(ex))
+            {
+                if (path != null)
+                    NestReportExport.DeleteReportFolder(path);
+                await ConfirmDialog.ShowAsync(this, "Part Labels", $"Could not create the part labels for '{tab.Name}': {ex.Message}");
+                return;
+            }
+            finally
+            {
+                writingFile = false;
+            }
+            if (!snapshot.BarcodeProblems.IsDefaultOrEmpty)
+                await ConfirmDialog.ShowAsync(this, "Part Labels",
+                    "These labels have no barcode:\n" + string.Join("\n", snapshot.BarcodeProblems));
+            await OpenViewedPdfAsync(path, "Part Labels", $"Opening the part labels for {tab.Name}");
+        }
+
+        // The layout's alignment test page, opened in the system's PDF viewer.
+        private async Task ViewLabelAlignmentAsync(LabelSheetLayout layout)
+        {
+            string path = null;
+            try
+            {
+                path = NestReportExport.CreateViewPath(PartLabelExport.AlignmentFileName(layout));
+                await Task.Run(() => PartLabelExport.WriteAlignmentPage(layout, path));
+            }
+            catch (Exception ex) when (IsReportFailure(ex))
+            {
+                if (path != null)
+                    NestReportExport.DeleteReportFolder(path);
+                await ConfirmDialog.ShowAsync(this, "Part Labels", $"Could not create the alignment page: {ex.Message}");
+                return;
+            }
+            await OpenViewedPdfAsync(path, "Part Labels", "Opening the label alignment page");
+        }
+
+        private async Task OpenViewedPdfAsync(string path, string title, string notice)
+        {
+            Task<string> opened;
+            try
+            {
+                opened = ExternalFileLauncher.OpenAsync(path);
+            }
+            catch (Exception ex)
+            {
+                await ConfirmDialog.ShowAsync(this, title, $"'{path}' was written, but it could not be opened: {ex.Message}");
+                return;
+            }
+            ShowNotice(notice);
+            await ReportOpenFailureAsync(opened, title, $"'{path}' was written, but it could not be opened");
         }
 
         // The report's file name, or false (after saying why) when the nest's name cannot be one.

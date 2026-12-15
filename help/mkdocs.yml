@@ -65,6 +65,7 @@ nav:
       - Edit a plate by hand: edit-plates.md
       - Cut order and simulation: sequencing.md
       - Cost estimate: cost-estimate.md
+      - Part labels: part-labels.md
   - Setting up:
       - Machines: machines.md
       - Nest settings: nest-settings.md

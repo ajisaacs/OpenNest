@@ -18,8 +18,8 @@ using static OpenNest.Mcp.Database.NestServerText;
 namespace OpenNest.Mcp.Tools
 {
     /// <summary>
-    /// <c>print_nest</c>: the desktop's nest report and part printouts (File &gt; View Nest Report
-    /// and Part Printouts) of nests saved on the nest server, as one PDF. Captured as the desktop
+    /// <c>print_nest</c>: the desktop's nest report, part printouts and part labels (File &gt; View
+    /// Nest Report, Part Printouts and Part Labels) of nests saved on the nest server, as one PDF. Captured as the desktop
     /// captures them, from the same machines, materials and user settings; it changes nothing on
     /// the server and writes only the PDF it names.
     /// </summary>
@@ -47,21 +47,27 @@ namespace OpenNest.Mcp.Tools
         public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
 
         [McpServerTool(Name = "print_nest", Title = "Print Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > View Nest Report and Part Printouts make them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
+        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > View Nest Report and Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
         public Task<string> PrintNest(
             [Description("Nest ids or exact names (e.g. N26-0001), in the order to print them")] string[] nest,
-            [Description("'nest' (the nest report), 'parts' (one printout page per drawing) or 'both'")] string what,
+            [Description("'nest' (the nest report), 'parts' (one printout page per drawing), 'both', or 'labels' (part labels on label sheets, one per part in unload order, or one box label per drawing for parts too small to take one)")] string what,
             [Description("Only these drawings' printouts (exact names, case ignored); each must be in one of the nests. Default: every drawing except cut-offs")] string[] drawings = null,
             [Description("PDF path to write; default: the Desktop, named after the nests (e.g. 'N26-0001.printout.pdf')")] string output = null,
             [Description("Bend angle on the printouts: 'both', 'bend' (from flat, as SolidWorks gives it) or 'included' (press brake); default: the desktop's Options choice")] string bendAngle = null,
+            [Description("Label sheet for 'labels': '5160' (Avery 5160/5520, 1 x 2-5/8 in, 30 per sheet) or '5163' (Avery 5163, 2 x 4 in, 10 per sheet, with a plate picture); default: the desktop's last choice")] string labelLayout = null,
+            [Description("For 'labels': print the part name as a Code 128 barcode; default: the desktop's last choice")] bool? barcode = null,
+            [Description("For 'labels': the first unused label on the first sheet as 'row,column' counted from 1 (e.g. '4,2'); default '1,1'")] string startPosition = null,
+            [Description("For 'labels': drawings (exact names, case ignored) whose parts get one box label with their quantity instead of a label each. Drawings not named in boxLabels or partLabels keep the desktop's last choice, else Auto: a label each when one fits on a clear flat spot of the part, else a box label")] string[] boxLabels = null,
+            [Description("For 'labels': drawings (exact names, case ignored) that get a label on each part even where it does not fit")] string[] partLabels = null,
+            [Description("For 'labels': print box labels per plate, each just before its plate's part labels with that plate's quantity, instead of one per drawing for the whole nest, first; default: the desktop's last choice")] bool? boxLabelsPerPlate = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
                 var names = (nest ?? Array.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
                 if (names.Count == 0)
                     return Error("Give at least one nest id or name.");
-                if (!TryParseWhat(what, out var report, out var parts))
-                    return Error($"'{what}' is not a choice; use nest, parts or both.");
+                if (!TryParseWhat(what, out var report, out var parts, out var labels))
+                    return Error($"'{what}' is not a choice; use nest, parts, both or labels.");
                 var wanted = (drawings ?? Array.Empty<string>()).Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d.Trim()).ToList();
                 if (wanted.Count > 0 && !parts)
                     return Error("drawings chooses part printouts; use what 'parts' or 'both' with it.");
@@ -71,6 +77,34 @@ namespace OpenNest.Mcp.Tools
                     angle = PrintoutBendAngleOption.Parse(settings.GetValueOrDefault(PrintoutBendAngleOption.SettingName));
                 else if (!TryParseBendAngle(bendAngle, out angle))
                     return Error($"'{bendAngle}' is not a bend angle; use both, bend or included.");
+                var savedLabels = PartLabelSettings.Read(settings);
+                var labelSheet = labelLayout == null ? savedLabels.Layout : LabelSheetLayout.Find(labelLayout);
+                if (labelSheet == null)
+                    return Error($"'{labelLayout}' is not a label sheet; use {string.Join(" or ", LabelSheetLayout.BuiltIn.Select(l => l.Id))}.");
+                var (startRow, startColumn) = (1, 1);
+                if (startPosition != null && !TryParseStart(startPosition, labelSheet, out startRow, out startColumn))
+                    return Error($"'{startPosition}' is not a label on a {labelSheet.Id} sheet; give 'row,column' with rows 1-{labelSheet.Rows} and columns 1-{labelSheet.Columns}.");
+                var boxNames = Names(boxLabels);
+                var partNames = Names(partLabels);
+                if ((boxNames.Count > 0 || partNames.Count > 0 || boxLabelsPerPlate != null) && !labels)
+                    return Error("boxLabels, partLabels and boxLabelsPerPlate choose part labels; use what 'labels' with them.");
+                var both = boxNames.FirstOrDefault(n => partNames.Contains(n, StringComparer.OrdinalIgnoreCase));
+                if (both != null)
+                    return Error($"'{both}' is named in both boxLabels and partLabels.");
+                var choices = savedLabels
+                    .WithChoices(boxNames.Select(n => new KeyValuePair<string, PartLabelChoice>(n, PartLabelChoice.Box)))
+                    .WithChoices(partNames.Select(n => new KeyValuePair<string, PartLabelChoice>(n, PartLabelChoice.PerPart)))
+                    .Choices;
+                var labelOptions = new PartLabelOptions
+                {
+                    Layout = labelSheet,
+                    Barcode = barcode ?? savedLabels.Barcode,
+                    StartRow = startRow,
+                    StartColumn = startColumn,
+                    Choices = choices,
+                    BoxLabelsPerPlate = boxLabelsPerPlate ?? savedLabels.BoxLabelsPerPlate,
+                    Fit = new PartLabelFit(),
+                };
 
                 var nests = new List<(Nest Nest, NestRecord Record)>();
                 foreach (var name in names)
@@ -96,7 +130,9 @@ namespace OpenNest.Mcp.Tools
                 }
 
                 var path = Path.GetFullPath(output == null
-                    ? Path.Combine(DefaultFolder, DefaultFileName(nests.Select(n => n.Record.Name), report, parts))
+                    ? Path.Combine(DefaultFolder, labels
+                        ? DefaultLabelFileName(nests.Select(n => n.Record.Name))
+                        : DefaultFileName(nests.Select(n => n.Record.Name), report, parts))
                     : Environment.ExpandEnvironmentVariables(output.Trim()));
                 if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
                     return Error($"The output must be a .pdf file: {path}");
@@ -131,13 +167,37 @@ namespace OpenNest.Mcp.Tools
                             sections.Add(new Section(record.Name, $"{record.Name} part printouts", file,
                                 chosen[i].Select(d => d.Name).ToList()));
                         }
+                        if (labels)
+                        {
+                            if (PartLabelBuilder.Count(read, labelOptions).Total == 0)
+                            {
+                                notes.Add($"{record.Name}: no labels (it has no parts on its plates).");
+                                continue;
+                            }
+                            var file = Path.Combine(work, $"{sections.Count}.pdf");
+                            var snapshot = PartLabelExport.Capture(read, now, machines, labelOptions);
+                            PartLabelExport.Write(snapshot, file);
+                            sections.Add(new Section(record.Name, $"{record.Name} part labels", file, null)
+                            {
+                                Labels = snapshot.Labels.Length,
+                                BoxLabels = snapshot.BoxLabelCount,
+                            });
+                            foreach (var problem in snapshot.BarcodeProblems)
+                                notes.Add($"{record.Name}: no barcode for {problem}");
+                        }
                     }
 
+                    if (sections.Count == 0)
+                        return Error(string.Join(" ", notes));
                     var pages = Combine(sections, path, work);
                     var sb = new StringBuilder();
                     sb.AppendLine($"Wrote {path} ({pages} page(s)).");
                     foreach (var section in sections)
-                        sb.AppendLine(section.Drawings == null
+                        sb.AppendLine(section.Labels > 0
+                            ? section.BoxLabels > 0
+                                ? $"- {section.Title}: {section.Labels - section.BoxLabels} part label(s) + {section.BoxLabels} box label(s) on {section.Pages} sheet(s)"
+                                : $"- {section.Title}: {section.Labels} label(s) on {section.Pages} sheet(s)"
+                            : section.Drawings == null
                             ? $"- {section.Title}: {section.Pages} page(s)"
                             : $"- {section.Title}: {string.Join(", ", section.Drawings)}");
                     if (parts)
@@ -145,6 +205,16 @@ namespace OpenNest.Mcp.Tools
                         sb.AppendLine($"Bend angles: {PrintoutBendAngleOption.Choices.First(c => c.Angle == angle).Text}.");
                         foreach (var (_, record) in nests.Where((_, i) => chosen[i].Count == 0))
                             sb.AppendLine($"{record.Name}: no printouts (none of the drawings asked for are in it).");
+                    }
+                    if (labels)
+                    {
+                        sb.AppendLine($"Label sheet: {labelSheet.Name}, starting at row {startRow}, column {startColumn}"
+                            + (labelOptions.Barcode ? ", with barcodes." : "."));
+                        foreach (var name in boxNames.Concat(partNames)
+                            .Where(n => !nests.Any(x => x.Nest.Drawings.Any(d => string.Equals(d.Name?.Trim(), n, StringComparison.OrdinalIgnoreCase)))))
+                            sb.AppendLine($"'{name}' is not a drawing in these nests.");
+                        if (labelOptions.BoxLabelsPerPlate)
+                            sb.AppendLine("Box labels print per plate, before each plate's part labels.");
                     }
                     foreach (var note in notes)
                         sb.AppendLine(note);
@@ -207,6 +277,9 @@ namespace OpenNest.Mcp.Tools
             public string File { get; }
             public IReadOnlyList<string> Drawings { get; }
             public int Pages { get; set; }
+            public int Labels { get; init; }
+
+            public int BoxLabels { get; init; }
         }
 
         private static List<Drawing> Printable(Nest nest, IReadOnlyCollection<string> wanted) =>
@@ -253,9 +326,29 @@ namespace OpenNest.Mcp.Tools
             return sections.Sum(s => s.Pages);
         }
 
-        private static bool TryParseWhat(string what, out bool report, out bool parts)
+        /// <summary>The default labels file name: the nests' names joined by " + ", then ".labels.pdf".</summary>
+        public static string DefaultLabelFileName(IEnumerable<string> nestNames)
         {
-            report = parts = false;
+            var invalid = Path.GetInvalidFileNameChars();
+            return string.Join(" + ", nestNames.Select(n => new string(n.Select(c => invalid.Contains(c) ? '_' : c).ToArray())))
+                + ".labels.pdf";
+        }
+
+        private static List<string> Names(string[] names) =>
+            (names ?? Array.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
+
+        private static bool TryParseStart(string text, LabelSheetLayout layout, out int row, out int column)
+        {
+            row = column = 0;
+            var pieces = text.Split(',');
+            return pieces.Length == 2
+                && int.TryParse(pieces[0].Trim(), out row) && int.TryParse(pieces[1].Trim(), out column)
+                && row >= 1 && row <= layout.Rows && column >= 1 && column <= layout.Columns;
+        }
+
+        private static bool TryParseWhat(string what, out bool report, out bool parts, out bool labels)
+        {
+            report = parts = labels = false;
             switch ((what ?? "").Trim().ToLowerInvariant())
             {
                 case "nest":
@@ -271,6 +364,11 @@ namespace OpenNest.Mcp.Tools
                     return true;
                 case "both":
                     report = parts = true;
+                    return true;
+                case "labels":
+                case "label":
+                case "part labels":
+                    labels = true;
                     return true;
                 default:
                     return false;

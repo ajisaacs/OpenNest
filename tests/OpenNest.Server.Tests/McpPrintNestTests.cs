@@ -117,6 +117,70 @@ public sealed class McpPrintNestTests : IDisposable
     }
 
     [Fact]
+    public async Task Labels_WriteOneLabelPerPart_OnTheChosenSheet()
+    {
+        await SaveAsync("N26-0011", nest => nest.Plates[0].Quantity = 2,
+            Rectangle("1001 A11 PT01", 4), Rectangle("1001 A11 PT02", 5));
+
+        // Neither 2"-wide part has room for a 2" x 4" label; give them one each anyway.
+        var result = await tools.PrintNest(new[] { "N26-0011" }, "labels", labelLayout: "5163", barcode: true, startPosition: "5,2",
+            partLabels: new[] { "1001 A11 PT01", "1001 a11 pt02" });
+
+        var path = Path.Combine(desktop, "N26-0011.labels.pdf");
+        Assert.Equal($"Wrote {path} (2 page(s)).", result.Split('\n')[0].TrimEnd());
+        Assert.Contains("- N26-0011 part labels: 4 label(s) on 2 sheet(s)", result);
+        Assert.Contains("starting at row 5, column 2, with barcodes.", result);
+        using var pdf = PdfReader.Open(path, PdfDocumentOpenMode.Import);
+        Assert.Equal(2, pdf.PageCount);
+    }
+
+    [Fact]
+    public async Task Labels_GiveSmallPartsBoxLabels_UnlessToldOtherwise()
+    {
+        await SaveAsync("N26-0013", nest => nest.Plates[0].Quantity = 3,
+            Rectangle("1001 A13 PT01", 4), Rectangle("SYN-TAB", 1));
+
+        var auto = await tools.PrintNest(new[] { "N26-0013" }, "labels", labelLayout: "5160");
+        Assert.Contains("- N26-0013 part labels: 3 part label(s) + 1 box label(s) on 1 sheet(s)", auto);
+
+        var forced = await tools.PrintNest(new[] { "N26-0013" }, "labels", labelLayout: "5160",
+            boxLabels: new[] { "1001 A13 PT01" }, partLabels: new[] { "SYN-TAB" }, boxLabelsPerPlate: true);
+        Assert.Contains("- N26-0013 part labels: 3 part label(s) + 1 box label(s) on 1 sheet(s)", forced);
+        Assert.Contains("Box labels print per plate", forced);
+
+        var unknown = await tools.PrintNest(new[] { "N26-0013" }, "labels", boxLabels: new[] { "SYN-NOWHERE" });
+        Assert.Contains("'SYN-NOWHERE' is not a drawing in these nests.", unknown);
+    }
+
+    [Theory]
+    [InlineData("parts", "SYN-TAB", null, "use what 'labels'")]
+    [InlineData("labels", "SYN-TAB", "syn-tab", "named in both")]
+    public async Task Labels_RefuseConflictingBoxChoices(string what, string box, string? part, string message)
+    {
+        await SaveAsync("N26-0014", null, Rectangle("SYN-TAB", 1));
+
+        var result = await tools.PrintNest(new[] { "N26-0014" }, what, boxLabels: new[] { box },
+            partLabels: part == null ? null : new[] { part });
+
+        Assert.Contains(message, result);
+        Assert.Empty(Directory.GetFiles(desktop));
+    }
+
+    [Theory]
+    [InlineData("labels", "9999", null, "not a label sheet")]
+    [InlineData("labels", "5160", "11,1", "not a label on a 5160 sheet")]
+    [InlineData("labels", null, "row 2", "not a label on")]
+    public async Task Labels_RefuseAnUnknownSheetOrStart(string what, string? layout, string? start, string message)
+    {
+        await SaveAsync("N26-0012", null, Rectangle("1001 A12 PT01", 4));
+
+        var result = await tools.PrintNest(new[] { "N26-0012" }, what, labelLayout: layout, startPosition: start);
+
+        Assert.Contains(message, result);
+        Assert.Empty(Directory.GetFiles(desktop));
+    }
+
+    [Fact]
     public async Task Parts_DefaultsToEveryDrawing_OnTheDesktopNamedAfterTheNest()
     {
         await SaveAsync("N26-0003", null, Rectangle("1001 A03 PT01", 4), Rectangle("1001 A03 PT02", 3));

@@ -70,6 +70,7 @@
     "shared-settings": "nest-server.html#shared-settings",
     "ledger-holds": "nest-server.html#ledger-holds",
     "cost-estimate": "cost-estimate.html",
-    "shop-rates": "cost-estimate.html#shop-rates"
+    "shop-rates": "cost-estimate.html#shop-rates",
+    "part-labels": "part-labels.html"
   }
 }

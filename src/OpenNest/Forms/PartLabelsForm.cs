@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using OpenNest.Desktop;
+using OpenNest.Reporting;
+
+namespace OpenNest.Forms
+{
+    /// <summary>
+    /// File &gt; Part Labels: which label sheet, which plates, the barcode, labels per part,
+    /// where on a partly used sheet to start, and per drawing whether its parts get their own
+    /// labels or one box label (Auto shows what it decided), with the label and sheet count.
+    /// View Labels closes it; the caller writes and shows the PDF. See docs/part-labels.md.
+    /// </summary>
+    public partial class PartLabelsForm : Form
+    {
+        private readonly Nest nest;
+        private readonly PartLabelSettings saved;
+        // Each drawing is checked for room once per layout, however often the count changes.
+        private readonly PartLabelFit fit = new();
+        private bool updating;
+
+        public PartLabelsForm(Nest nest, PartLabelSettings saved)
+        {
+            this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
+            saved ??= new PartLabelSettings();
+            this.saved = saved;
+            InitializeComponent();
+            foreach (var choice in Enum.GetValues<PartLabelChoice>())
+                choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
+
+            updating = true;
+            foreach (var layout in LabelSheetLayout.BuiltIn)
+                layoutCombo.Items.Add(layout.Name);
+            var index = LabelSheetLayout.BuiltIn.ToList().IndexOf(saved.Layout);
+            layoutCombo.SelectedIndex = index >= 0 ? index : 0;
+            sheetPicker.SheetLayout = SelectedLayout;
+            sheetPicker.SetStart(saved.StartRow, saved.StartColumn);
+            barcodeBox.Checked = saved.Barcode;
+            boxesPerPlateBox.Checked = saved.BoxLabelsPerPlate;
+            FillDrawings();
+            for (var number = 1; number <= nest.Plates.Count; number++)
+            {
+                var plate = nest.Plates[number - 1];
+                var parts = plate?.Parts.Count(part => part?.BaseDrawing is { IsCutOff: false }) ?? 0;
+                if (parts == 0)
+                    continue;
+                var copies = plate.Quantity > 1 ? $", {plate.Quantity} sheets" : "";
+                platesList.Items.Add(new PlateItem(number, $"Plate {number}: {parts} part{(parts == 1 ? "" : "s")}{copies}"), true);
+            }
+            updating = false;
+            UpdateSummary();
+        }
+
+        private PartLabelsForm()
+        {
+            InitializeComponent();
+        }
+
+        /// <summary>Opens the alignment test page for a layout; set by the caller.</summary>
+        internal Action<LabelSheetLayout> ShowAlignmentPage { get; set; }
+
+        private LabelSheetLayout SelectedLayout =>
+            LabelSheetLayout.BuiltIn[System.Math.Max(0, layoutCombo.SelectedIndex)];
+
+        /// <summary>The choices to remember, other nests' drawing choices kept.</summary>
+        internal PartLabelSettings Settings => (saved with
+        {
+            Layout = SelectedLayout,
+            Barcode = barcodeBox.Checked,
+            StartRow = sheetPicker.StartRow,
+            StartColumn = sheetPicker.StartColumn,
+            BoxLabelsPerPlate = boxesPerPlateBox.Checked,
+        }).WithChoices(GridChoices());
+
+        /// <summary>The builder options as chosen.</summary>
+        internal PartLabelOptions Options => Settings.ToOptions(ChosenPlates(), (int)copiesBox.Value, fit);
+
+        /// <summary>The count line: "47 labels on 2 sheets", or "112 part labels + 6 box labels on 4 sheets".</summary>
+        internal string Summary => summaryLabel.Text;
+
+        internal bool CanView => okButton.Enabled;
+
+        /// <summary>Test seams: the dialog's own controls.</summary>
+        internal ComboBox LayoutCombo => layoutCombo;
+        internal CheckedListBox PlatesList => platesList;
+        internal RadioButton ChosenPlatesRadio => chosenPlatesRadio;
+        internal NumericUpDown CopiesBox => copiesBox;
+        internal Controls.LabelSheetPicker SheetPicker => sheetPicker;
+        internal DataGridView DrawingsGrid => drawingsGrid;
+        internal CheckBox BoxesPerPlateBox => boxesPerPlateBox;
+
+        /// <summary>Sets a drawing's choice as its Label dropdown would; for tests.</summary>
+        internal void SetChoice(string drawingName, PartLabelChoice choice)
+        {
+            var row = drawingsGrid.Rows.Cast<DataGridViewRow>()
+                .First(item => string.Equals((string)item.Tag, drawingName, StringComparison.OrdinalIgnoreCase));
+            row.Cells[choiceColumn.Index].Value = PartLabelExport.ChoiceText(choice);
+        }
+
+        /// <summary>What the Prints column says for a drawing; for tests.</summary>
+        internal string PrintsFor(string drawingName) => (string)drawingsGrid.Rows.Cast<DataGridViewRow>()
+            .First(item => string.Equals((string)item.Tag, drawingName, StringComparison.OrdinalIgnoreCase))
+            .Cells[printsColumn.Index].Value;
+
+        /// <summary>One row per part drawing: its name, nest-wide quantity and saved choice.</summary>
+        private void FillDrawings()
+        {
+            var quantities = new Dictionary<Drawing, long>(ReferenceEqualityComparer.Instance);
+            foreach (var plate in nest.Plates.Where(plate => plate != null))
+            {
+                foreach (var part in plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }))
+                    quantities[part.BaseDrawing] = quantities.GetValueOrDefault(part.BaseDrawing) + plate.Quantity;
+            }
+            drawingsGrid.Rows.Clear();
+            foreach (var (drawing, _, _) in PartLabelBuilder.Decisions(nest,
+                new PartLabelOptions { Layout = SelectedLayout, Choices = saved.Choices, Fit = fit }))
+            {
+                if (!quantities.TryGetValue(drawing, out var quantity))
+                    continue;
+                var name = drawing.Name ?? "";
+                var index = drawingsGrid.Rows.Add(name, quantity.ToString(), PartLabelExport.ChoiceText(saved.ChoiceFor(name)), "");
+                drawingsGrid.Rows[index].Tag = name;
+            }
+            UpdateDecisions();
+        }
+
+        /// <summary>The Prints column: what each drawing gets with the current layout and choices.</summary>
+        private void UpdateDecisions()
+        {
+            var options = new PartLabelOptions { Layout = SelectedLayout, Choices = GridChoices(), Fit = fit };
+            var kinds = PartLabelBuilder.Decisions(nest, options)
+                .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            foreach (DataGridViewRow row in drawingsGrid.Rows)
+            {
+                var text = kinds.TryGetValue((string)row.Tag, out var decision)
+                    ? decision.Kind == PartLabelKind.Box ? "Box label" : "Part labels"
+                    : "";
+                if (decision.Choice == PartLabelChoice.Auto && text.Length > 0)
+                    text += " (auto)";
+                row.Cells[printsColumn.Index].Value = text;
+            }
+        }
+
+        /// <summary>Each row's drawing name and Label choice.</summary>
+        private Dictionary<string, PartLabelChoice> GridChoices()
+        {
+            var choices = new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataGridViewRow row in drawingsGrid.Rows)
+            {
+                var text = row.Cells[choiceColumn.Index].Value as string;
+                var choice = Enum.GetValues<PartLabelChoice>().FirstOrDefault(item => PartLabelExport.ChoiceText(item) == text);
+                choices[(string)row.Tag] = choice;
+            }
+            return choices;
+        }
+
+        /// <summary>The plates checked when "These plates" is chosen; null for every plate.</summary>
+        private IReadOnlyCollection<int> ChosenPlates(int changedIndex = -1, CheckState changedTo = CheckState.Unchecked)
+        {
+            if (!chosenPlatesRadio.Checked)
+                return null;
+            var chosen = new List<int>();
+            for (var i = 0; i < platesList.Items.Count; i++)
+            {
+                var isChecked = i == changedIndex ? changedTo == CheckState.Checked : platesList.GetItemChecked(i);
+                if (isChecked)
+                    chosen.Add(((PlateItem)platesList.Items[i]).Number);
+            }
+            return chosen;
+        }
+
+        private void UpdateSummary(IReadOnlyCollection<int> plates = null, bool usePlates = false)
+        {
+            if (updating)
+                return;
+            platesList.Enabled = chosenPlatesRadio.Checked;
+            var chosen = usePlates ? plates : ChosenPlates();
+            var count = chosen is { Count: 0 }
+                ? default
+                : PartLabelBuilder.Count(nest, Settings.ToOptions(chosen, (int)copiesBox.Value, fit));
+            summaryLabel.Text = PartLabelExport.Summary(count, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn);
+            okButton.Enabled = count.Total > 0;
+        }
+
+        private void layoutCombo_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (updating)
+                return;
+            sheetPicker.SheetLayout = SelectedLayout;
+            UpdateDecisions();
+            UpdateSummary();
+        }
+
+        // Commit a Label dropdown's pick at once, so the count follows it without leaving the cell.
+        private void drawingsGrid_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+        {
+            if (drawingsGrid.IsCurrentCellDirty)
+                drawingsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+        }
+
+        private void drawingsGrid_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (updating || e.RowIndex < 0 || e.ColumnIndex != choiceColumn.Index)
+                return;
+            UpdateDecisions();
+            UpdateSummary();
+        }
+
+        private void Option_Changed(object sender, EventArgs e) => UpdateSummary();
+
+        // ItemCheck fires before the box changes, so count with the new state.
+        private void platesList_ItemCheck(object sender, ItemCheckEventArgs e) =>
+            UpdateSummary(ChosenPlates(e.Index, e.NewValue), true);
+
+        private void PartLabelsForm_HelpRequested(object sender, HelpEventArgs e)
+        {
+            OpenNest.Help.HelpTopics.Show(this, OpenNest.Help.HelpTopics.PartLabels);
+            e.Handled = true;
+        }
+
+        private void alignmentButton_Click(object sender, EventArgs e) => ShowAlignmentPage?.Invoke(SelectedLayout);
+
+        private sealed record PlateItem(int Number, string Text)
+        {
+            public override string ToString() => Text;
+        }
+    }
+}

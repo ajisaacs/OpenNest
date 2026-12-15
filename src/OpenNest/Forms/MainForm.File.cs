@@ -9,6 +9,7 @@ using OpenNest.Desktop;
 using OpenNest.Engine.BestFit;
 using OpenNest.Forms.Commands;
 using OpenNest.IO;
+using OpenNest.Reporting;
 
 namespace OpenNest.Forms
 {
@@ -393,6 +394,116 @@ namespace OpenNest.Forms
             }
             ShowPrintoutViewer(path, form.Nest.Name, suggested);
         }
+
+        /// <summary>
+        /// File &gt; Part Labels: asks what to print, then writes stick-on labels for the active
+        /// nest's parts to a private temporary file and opens it in the report viewer to print.
+        /// See docs/part-labels.md.
+        /// </summary>
+        private void ViewPartLabels_Click(object sender, EventArgs e)
+        {
+            var form = activeForm;
+            if (form == null)
+                return;
+            if (IsNestJobBusy() || form.IsFillRunning)
+            {
+                LabelFailure(new InvalidOperationException("Finish or cancel the current nesting first."));
+                return;
+            }
+            string fileName;
+            try
+            {
+                fileName = PartLabelExport.LabelFileName(form.Nest);
+            }
+            catch (InvalidOperationException ex)
+            {
+                LabelFailure(ex);
+                return;
+            }
+
+            var settingsPath = Properties.AppDataSettingsProvider.DefaultPath;
+            using var dialog = new PartLabelsForm(form.Nest, PartLabelSettings.Read(UserSettingsFile.Read(settingsPath)))
+            {
+                ShowAlignmentPage = ViewLabelAlignmentPage,
+            };
+            if (ShowPartLabelsDialog(dialog) != DialogResult.OK)
+                return;
+            UserSettingsFile.Update(settingsPath, dialog.Settings.WriteTo);
+            _ = ViewPartLabelsAsync(form, dialog.Options, fileName);
+        }
+
+        /// <summary>
+        /// Captures the labels on the UI thread, so the nest is read as it stands, writes the PDF
+        /// off it and opens it in the report viewer. A barcode that could not be printed is reported.
+        /// </summary>
+        internal async Task ViewPartLabelsAsync(EditNestForm form, PartLabelOptions options, string fileName)
+        {
+            string path = null;
+            PartLabelSnapshot snapshot;
+            try
+            {
+                snapshot = PartLabelExport.Capture(form.Nest, DateTimeOffset.Now,
+                    MachineSettings.FindMachine(form.Nest.Machine), options);
+                path = NestReportExport.CreateViewPath(fileName);
+                await Task.Run(() => PartLabelExport.Write(snapshot, path));
+            }
+            catch (Exception ex) when (IsLabelFailure(ex))
+            {
+                if (path != null)
+                    NestReportViewerForm.DeleteReportFolder(path);
+                LabelFailure(ex);
+                return;
+            }
+            if (!snapshot.BarcodeProblems.IsDefaultOrEmpty)
+                LabelNotice("These labels have no barcode:" + Environment.NewLine
+                    + string.Join(Environment.NewLine, snapshot.BarcodeProblems));
+            ShowLabelViewer(path, form.Nest.Name, fileName);
+        }
+
+        private void ViewLabelAlignmentPage(LabelSheetLayout layout)
+        {
+            var fileName = PartLabelExport.AlignmentFileName(layout);
+            string path = null;
+            try
+            {
+                path = NestReportExport.CreateViewPath(fileName);
+                PartLabelExport.WriteAlignmentPage(layout, path);
+            }
+            catch (Exception ex) when (IsLabelFailure(ex))
+            {
+                if (path != null)
+                    NestReportViewerForm.DeleteReportFolder(path);
+                LabelFailure(ex);
+                return;
+            }
+            ShowLabelViewer(path, "Label alignment", fileName);
+        }
+
+        private static bool IsLabelFailure(Exception ex) =>
+            ex is InvalidOperationException
+                or NotSupportedException
+                or IOException
+                or UnauthorizedAccessException
+                or ArgumentException;
+
+        /// <summary>Shows the Part Labels dialog; replaceable for tests.</summary>
+        internal virtual DialogResult ShowPartLabelsDialog(PartLabelsForm dialog) => dialog.ShowDialog(this);
+
+        /// <summary>Opens rendered labels; internal so tests observe it without a WebView2 window.</summary>
+        internal virtual void ShowLabelViewer(string pdfPath, string nestName, string suggestedFileName)
+        {
+            var viewer = new NestReportViewerForm(pdfPath, nestName, suggestedFileName, "Part Labels");
+            viewer.Show(this);
+        }
+
+        /// <summary>Failure notice; internal so tests observe it without dialogs.</summary>
+        internal virtual void LabelFailure(Exception error) =>
+            MessageBox.Show(this, $"Could not create the part labels: {error.Message}",
+                "Part Labels", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        /// <summary>A note about labels that were written; internal so tests observe it without dialogs.</summary>
+        internal virtual void LabelNotice(string text) =>
+            MessageBox.Show(this, text, "Part Labels", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
         /// <summary>
         /// Exports the active nest as one zip to email or store: part files, a part list and the
