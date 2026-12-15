@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenNest.Collections;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Engine.Fill;
 using OpenNest.Forms.Commands;
 
@@ -332,6 +333,50 @@ namespace OpenNest.Forms
         private void CostEstimate_Click(object sender, EventArgs e) => WithActive(f => f.ShowCostEstimate());
 
         private void NestRemoveLeadIns_Click(object sender, EventArgs e) => WithActive(f => f.RemoveLeadInsAllPlates());
+
+        // Finds the lead-ins first and changes nothing until the user has seen the list.
+        private void NestRemoveImportedLeadIns_Click(object sender, EventArgs e)
+        {
+            const string title = NestCommands.RemoveImportedLeadInsTitle;
+            var editForm = activeForm;
+            if (editForm == null || editForm.RefuseIfReadOnly(title))
+                return;
+
+            if (storage.IsSaving)
+            {
+                MessageBox.Show(this, NestCommands.ClearNestBusyMessage, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // The inspection panel holds a proposal made from the programs this would change.
+            if (MdiChildren.OfType<EditNestForm>().Any(form => form.CuttingInspection != null))
+            {
+                MessageBox.Show(this, "Close cutting inspection first.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (!TryBeginPlateCommand(editForm.Nest, NestCommands.ClearNestBusyMessage, title))
+                return;
+
+            var found = ImportedLeadIns.Find(editForm.Nest);
+            if (!found.Any)
+            {
+                MessageBox.Show(this, NestCommands.NoImportedLeadInsMessage, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var result = MessageBox.Show(
+                this,
+                NestCommands.RemoveImportedLeadInsQuestion(found),
+                title,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2
+            );
+
+            if (result == DialogResult.Yes)
+                editForm.RemoveImportedLeadIns();
+        }
 
         #endregion Nest Menu Events
     }

@@ -26,6 +26,7 @@ namespace OpenNest.Forms
             mnuNestAutomaticCutOff,
             mnuNestPlanCutting,
             mnuNestRemoveLeadIns,
+            mnuNestRemoveImportedLeadIns,
             mnuPlateEdit,
             mnuPlateSetAsDefault,
             mnuPlateCutOff,

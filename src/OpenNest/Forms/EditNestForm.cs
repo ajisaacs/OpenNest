@@ -1537,6 +1537,37 @@ namespace OpenNest.Forms
             PlateView.Invalidate();
         }
 
+        /// <summary>
+        /// Nest &gt; Remove Imported Lead-ins, once confirmed: removes the lead-ins drawn as cut
+        /// geometry from the nest's drawings and their parts as one undo step, and redraws the
+        /// parts that changed. Returns what was removed.
+        /// </summary>
+        public ImportedLeadInSummary RemoveImportedLeadIns()
+        {
+            if (Nest == null)
+                return new ImportedLeadInSummary([]);
+
+            var removed = NestCommands.RemoveImportedLeadIns(Nest, label => BeginChange(label));
+            if (!removed.Any)
+                return removed;
+
+            var drawings = new HashSet<Drawing>(removed.Drawings.Select(found => found.Drawing),
+                ReferenceEqualityComparer.Instance);
+            PlateView.InvalidateOverlapCheck();
+            foreach (var layoutPart in PlateView.Parts)
+            {
+                if (!drawings.Contains(layoutPart.BasePart.BaseDrawing))
+                    continue;
+
+                layoutPart.IsDirty = true;
+                layoutPart.InvalidateOffset();
+            }
+
+            UpdateDrawingList();
+            PlateView.Invalidate();
+            return removed;
+        }
+
         public void PlaceLeadIn_Click(object sender, EventArgs e)
         {
             if (PlateView?.Plate == null)

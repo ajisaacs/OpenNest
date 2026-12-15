@@ -1,3 +1,4 @@
+using OpenNest.CNC;
 using OpenNest.CommonLines;
 using OpenNest.Data;
 using OpenNest.Geometry;
@@ -10,9 +11,10 @@ public class NestCommandsTests
     /// <summary>A nest window's state: one plate with a part, the trailing empty plate and a history.</summary>
     private sealed class Env
     {
-        public Env()
+        public Env(Action<Nest>? arrange = null)
         {
             var nest = TestNests.OneSquare();
+            arrange?.Invoke(nest);
             nest.PlateDefaults.Size = new Size(48, 96);
             nest.UpdateDrawingQuantities();
             Document = new Document { Nest = nest };
@@ -100,6 +102,97 @@ public class NestCommandsTests
         env.Undo.Undo();
         Assert.Equal(before, env.Nest.Plates.Count);
         Assert.Single(env.Nest.Plates[0].Parts);
+    }
+
+    [Fact]
+    public void RemoveImportedLeadIns_IsOneStep_LeavingThePartInPlace_AndUndoes()
+    {
+        var env = new Env(AddPartWithAnImportedLeadIn);
+        var part = env.Nest.Plates[0].Parts[1];
+        var pose = (part.Location, part.Rotation);
+        Assert.Equal("Lead-ins drawn as cut geometry were found on 1 drawing:\n\n"
+            + "1001 A01 PT01: 1 cutout (1 part on plate 1)\n\n"
+            + "Remove them? The parts stay where they are. Lead-ins already applied to those parts are "
+            + "removed too, so plan cutting again afterward.",
+            NestCommands.RemoveImportedLeadInsQuestion(ImportedLeadIns.Find(env.Nest)));
+
+        var removed = NestCommands.RemoveImportedLeadIns(env.Nest, env.BeginChange);
+
+        Assert.Equal(1, removed.Contours);
+        Assert.Equal("Undo Remove Imported Lead-Ins", env.Undo.UndoText);
+        Assert.Equal(0, ImportedLeadIns.Count(part.Program));
+        Assert.Equal(pose, (part.Location, part.Rotation));
+
+        env.Undo.Undo();
+        var restored = env.Nest.Plates[0].Parts[1];
+        Assert.Equal(1, ImportedLeadIns.Count(restored.BaseDrawing.Program));
+        Assert.Equal(1, ImportedLeadIns.Count(restored.Program));
+        Assert.Equal(pose, (restored.Location, restored.Rotation));
+
+        env.Undo.Redo();
+        Assert.False(ImportedLeadIns.Find(env.Nest).Any);
+    }
+
+    [Fact]
+    public void RemoveImportedLeadIns_WithNoneInTheNest_RecordsNothing()
+    {
+        var env = new Env();
+
+        var removed = NestCommands.RemoveImportedLeadIns(env.Nest, env.BeginChange);
+
+        Assert.False(removed.Any);
+        Assert.Equal(0, env.Steps);
+    }
+
+    [Fact]
+    public void RemoveImportedLeadIns_OnACutNest_IsRefusedAndReportsNothingRemoved()
+    {
+        var env = new Env(nest =>
+        {
+            AddPartWithAnImportedLeadIn(nest);
+            nest.Status = NestStatus.HasBeenCut;
+        });
+        var refused = new List<string>();
+        env.Undo.EditRefused += (_, label) => refused.Add(label);
+
+        var removed = NestCommands.RemoveImportedLeadIns(env.Nest, env.BeginChange);
+
+        Assert.False(removed.Any);
+        Assert.Equal(1, ImportedLeadIns.Find(env.Nest).Contours);
+        Assert.Equal(0, env.Steps);
+        Assert.Equal(new[] { NestCommands.RemoveImportedLeadInsLabel }, refused);
+    }
+
+    [Fact]
+    public void RemoveImportedLeadInsQuestion_NamesAFewDrawingsAndCountsTheRest()
+    {
+        var found = new ImportedLeadInSummary(Enumerable.Range(1, 5)
+            .Select(index => new ImportedLeadInDrawing(new Drawing($"1001 A01 PT0{index}"), index, 0, 0, []))
+            .ToArray());
+
+        var question = NestCommands.RemoveImportedLeadInsQuestion(found, maxDrawings: 2);
+
+        Assert.Contains("found on 5 drawings", question);
+        Assert.Contains("1001 A01 PT02: 2 cutouts (not placed)", question);
+        Assert.DoesNotContain("PT03", question);
+        Assert.Contains("... and 3 more.", question);
+    }
+
+    // A 10 x 10 part with a 2 x 2 cutout pierced at its center: a line to the cutout's edge, the
+    // cutout, and the same line back.
+    private static void AddPartWithAnImportedLeadIn(Nest nest)
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(10, 0); program.LineTo(10, 10); program.LineTo(0, 10); program.LineTo(0, 0);
+        program.MoveTo(5, 5);
+        program.LineTo(5, 4);
+        program.LineTo(6, 4); program.LineTo(6, 6); program.LineTo(4, 6); program.LineTo(4, 4); program.LineTo(5, 4);
+        program.LineTo(5, 5);
+        var drawing = new Drawing("1001 A01 PT01", program);
+        drawing.Quantity.Required = 1;
+        nest.Drawings.Add(drawing);
+        nest.Plates[0].Parts.Add(new Part(drawing, new Vector(20, 20)));
     }
 
     [Fact]

@@ -253,6 +253,26 @@ placed this way are locked, so Plan Cutting keeps them. **Plate > Remove Lead-in
 removes the current plate's lead-ins; **Nest > Remove Lead-ins (All Plates)** removes
 them all.
 
+### Lead-ins that came with a drawing {#imported-lead-ins}
+
+Some drawings, mostly ones brought over from an older nesting system, already have a
+lead-in cut into every hole: a short straight line from inside the hole to its edge,
+cut once on the way in and again on the way out. **Remove Lead-ins** can't take those
+out, because to OpenNest they are part of the hole. Plan Cutting then reports an
+**Unverified plan** and adds its own lead-in on top of the old one.
+
+**Nest > Remove Imported Lead-ins...** takes them out:
+
+1. Choose **Nest > Remove Imported Lead-ins...**. OpenNest lists each drawing that has
+   them, how many holes are affected and which plates its parts are on.
+2. Click **Yes**. The parts stay where they are.
+3. Run [Plan Cutting](cutting-planner.md) again: lead-ins you had on those parts are
+   removed along with the old ones.
+
+**Edit > Undo** puts everything back. Only a straight line that sits in scrap and
+touches nothing else is removed. Arc lead-ins, and lines that cut into the part itself,
+are left as drawn.
+
 ## Other tools {#other-tools}
 
 - **Tools > Measure Area**: point at an empty spot on the plate to see the size of the

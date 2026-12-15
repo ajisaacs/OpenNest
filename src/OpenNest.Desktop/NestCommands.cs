@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using OpenNest.Data;
 using OpenNest.Undo;
 
@@ -73,5 +74,57 @@ public static class NestCommands
             change.MarkChanged();
         plates.ClearAll();
         change.Complete();
+    }
+
+    /// <summary>The undo label of Remove Imported Lead-ins.</summary>
+    public const string RemoveImportedLeadInsLabel = "Remove Imported Lead-Ins";
+
+    /// <summary>The title of Remove Imported Lead-ins' messages.</summary>
+    public const string RemoveImportedLeadInsTitle = "Remove Imported Lead-ins";
+
+    /// <summary>What Remove Imported Lead-ins says when the nest's drawings have none.</summary>
+    public const string NoImportedLeadInsMessage =
+        "No lead-ins drawn as cut geometry were found in this nest's drawings.\n\n"
+        + "Only a straight line from a pierce point in scrap to a contour, cut again on the way out, is recognized.";
+
+    /// <summary>
+    /// Remove Imported Lead-ins' confirmation: what was found on which drawings, at most
+    /// <paramref name="maxDrawings"/> of them by name, and what removing it does.
+    /// </summary>
+    public static string RemoveImportedLeadInsQuestion(ImportedLeadInSummary found, int maxDrawings = 12)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        var count = found.Drawings.Count;
+        var lines = found.Drawings.Take(maxDrawings).Select(drawing => drawing.Describe()).ToList();
+        if (count > maxDrawings)
+            lines.Add($"... and {count - maxDrawings} more.");
+        return $"Lead-ins drawn as cut geometry were found on {count} drawing{(count == 1 ? "" : "s")}:\n\n"
+            + string.Join("\n", lines)
+            + "\n\nRemove them? The parts stay where they are. Lead-ins already applied to those parts are "
+            + "removed too, so plan cutting again afterward.";
+    }
+
+    /// <summary>
+    /// Nest &gt; Remove Imported Lead-ins, as one "Remove Imported Lead-Ins" step: every lead-in
+    /// drawn as cut geometry leaves the nest's drawings and the parts placed from them (see
+    /// <see cref="ImportedLeadIns"/>). A nest with none records nothing.
+    /// </summary>
+    /// <returns>What was removed; nothing when the step is refused (a read-only nest).</returns>
+    public static ImportedLeadInSummary RemoveImportedLeadIns(Nest nest, Func<string, ChangeScope> beginChange)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(beginChange);
+        using var change = beginChange(RemoveImportedLeadInsLabel);
+        // Marked before anything changes, so a failure partway rolls the nest back.
+        var removed = ImportedLeadIns.Find(nest);
+        if (removed.Any)
+        {
+            change.MarkChanged();
+            removed = ImportedLeadIns.Remove(nest);
+        }
+
+        change.Complete();
+        // A refused step is rolled back, so nothing was removed.
+        return change.IsRefused ? new ImportedLeadInSummary([]) : removed;
     }
 }

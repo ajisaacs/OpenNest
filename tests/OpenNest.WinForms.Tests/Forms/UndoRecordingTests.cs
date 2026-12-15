@@ -413,6 +413,21 @@ public class UndoRecordingTests
     }, NestWithLeadIns);
 
     [Fact]
+    public void RemovingImportedLeadInsRecordsOneEntry() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        var poses = env.Nest.Plates.SelectMany(plate => plate.Parts).Select(part => (part.Location, part.Rotation)).ToArray();
+
+        env.AssertOneUndoableEdit("Remove Imported Lead-Ins", () => Assert.Equal(1, env.Editor.RemoveImportedLeadIns().Contours));
+
+        Assert.Equal(poses, env.Nest.Plates.SelectMany(plate => plate.Parts).Select(part => (part.Location, part.Rotation)).ToArray());
+        Assert.False(ImportedLeadIns.Find(env.Nest).Any);
+        var count = env.Editor.History.UndoCount;
+        Assert.False(env.Editor.RemoveImportedLeadIns().Any);
+        Assert.Equal(count, env.Editor.History.UndoCount);
+    }, NestWithImportedLeadIns);
+
+    [Fact]
     public void ApplyingACuttingPlanRecordsOneEntry() => UndoTestEnv.Run(env =>
     {
         env.Editor.PlateManager.LoadAt(0);
@@ -727,6 +742,23 @@ public class UndoRecordingTests
             foreach (var part in plate.Parts)
                 part.ApplyLeadIns(parameters, new Vector(0, 0));
         }
+        return nest;
+    }
+
+    // The square's parts get a 2 x 2 cutout pierced at its center: a line to the cutout's
+    // edge, the cutout, and the same line back, all as cut moves.
+    private static Nest NestWithImportedLeadIns()
+    {
+        var nest = UndoTestEnv.BuildNest();
+        var drawing = nest.Drawings.Single();
+        var program = drawing.Program;
+        program.MoveTo(5, 5);
+        program.LineTo(5, 4);
+        program.LineTo(6, 4); program.LineTo(6, 6); program.LineTo(4, 6); program.LineTo(4, 4); program.LineTo(5, 4);
+        program.LineTo(5, 5);
+        drawing.ProgramChanged();
+        foreach (var part in nest.Plates.SelectMany(plate => plate.Parts))
+            part.Update();
         return nest;
     }
 

@@ -943,7 +943,11 @@ proven cutoff and nested-part prerequisites. `Keep the current part order` still
 order that contradicts a proven prerequisite. Uncertain containment is named as a warning.
 
 No source contours are repaired, removed, simplified, or silently closed. Locked programs
-and cutoffs remain exact. Unknown/null/recursive instruction graphs, suppressed or nonfinite
+and cutoffs remain exact. The one repair on offer is the user's to ask for: Nest > Remove
+Imported Lead-ins takes out lead-in lines that arrived as cut geometry, a common cause of a
+contour that touches itself (see [imported lead-ins](imported-lead-ins.md)).
+
+Unknown/null/recursive instruction graphs, suppressed or nonfinite
 motions and contours the emitter cannot represent still refuse. This fallback is for
 incomplete geometry checks, not every constraint conflict or exhausted search. Known
 inter-part material overlap still blocks the entire batch.

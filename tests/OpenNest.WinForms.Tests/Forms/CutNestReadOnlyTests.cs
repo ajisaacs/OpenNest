@@ -10,7 +10,7 @@ public class CutNestReadOnlyTests
     private static readonly string[] EditCommands =
     {
         "mnuEditCut", "mnuNestImportDrawing", "runAutoNestToolStripMenuItem", "mnuNestPlanCutting",
-        "mnuPlateEdit", "mnuPlateRotate", "mnuPlateArrange", "mnuSequenceParts", "mnuPlateCutOff",
+        "mnuNestRemoveLeadIns", "mnuNestRemoveImportedLeadIns", "mnuPlateEdit", "mnuPlateRotate", "mnuPlateArrange", "mnuSequenceParts", "mnuPlateCutOff",
     };
 
     private static readonly string[] ViewCommands =
@@ -107,6 +107,18 @@ public class CutNestReadOnlyTests
 
         Assert.Null(env.Editor.CuttingInspection);
         Assert.Equal(new[] { "Plan Cutting" }, refused);
+    });
+
+    [Fact]
+    public void ACutNestRefusesRemoveImportedLeadIns() => UndoTestEnv.Run(env =>
+    {
+        var refused = new List<string>();
+        env.Editor.EditRefusedNotice = refused.Add;
+        MarkCut(env);
+
+        env.Click("NestRemoveImportedLeadIns_Click");
+
+        Assert.Equal(new[] { "Remove Imported Lead-ins" }, refused);
     });
 
     [Fact]

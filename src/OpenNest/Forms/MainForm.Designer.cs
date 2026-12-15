@@ -128,6 +128,7 @@
             mnuNestAutomaticCutOff = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestPlanCutting = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestRemoveLeadIns = new System.Windows.Forms.ToolStripMenuItem();
+            mnuNestRemoveImportedLeadIns = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlate = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateEdit = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateSetAsDefault = new System.Windows.Forms.ToolStripMenuItem();
@@ -676,7 +677,7 @@
             // 
             // mnuNest
             // 
-            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, mnuNestUpdateDrawings, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, mnuNestCostEstimate, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns });
+            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, mnuNestUpdateDrawings, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, mnuNestCostEstimate, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns, mnuNestRemoveImportedLeadIns });
             mnuNest.Name = "mnuNest";
             mnuNest.Size = new System.Drawing.Size(43, 20);
             mnuNest.Text = "&Nest";
@@ -872,6 +873,14 @@
             mnuNestRemoveLeadIns.Size = new System.Drawing.Size(205, 22);
             mnuNestRemoveLeadIns.Text = "Remove Lead-ins (All Plates)";
             mnuNestRemoveLeadIns.Click += NestRemoveLeadIns_Click;
+            //
+            // mnuNestRemoveImportedLeadIns
+            //
+            mnuNestRemoveImportedLeadIns.Name = "mnuNestRemoveImportedLeadIns";
+            mnuNestRemoveImportedLeadIns.Size = new System.Drawing.Size(205, 22);
+            mnuNestRemoveImportedLeadIns.Text = "Remove Imported Lead-ins...";
+            mnuNestRemoveImportedLeadIns.ToolTipText = "Removes lead-ins that came in as cut geometry with the drawings";
+            mnuNestRemoveImportedLeadIns.Click += NestRemoveImportedLeadIns_Click;
             //
             // mnuPlate
             //
@@ -1627,5 +1636,6 @@
         private System.Windows.Forms.ToolStripMenuItem mnuNestAutomaticCutOff;
         private System.Windows.Forms.ToolStripMenuItem mnuNestPlanCutting;
         private System.Windows.Forms.ToolStripMenuItem mnuNestRemoveLeadIns;
+        private System.Windows.Forms.ToolStripMenuItem mnuNestRemoveImportedLeadIns;
     }
 }

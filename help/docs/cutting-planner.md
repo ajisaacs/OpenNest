@@ -290,6 +290,10 @@ reads **Unverified plan** and the plate's line says **UNVERIFIED**. Read every i
 look at the plan on the plate, especially its lead-ins and cut order. To use it anyway,
 tick **Accept the unverified plan**, then click **Apply**.
 
+If the parts came from an older nesting system and every hole shows a short line from
+its middle to its edge, the drawing has lead-ins cut into it. Close Plan Cutting, use
+[Nest > Remove Imported Lead-ins](edit-plates.md#imported-lead-ins) and plan again.
+
 **Stale plan.** If the plate changed after planning, **Apply** does nothing and asks
 you to replan.
 
