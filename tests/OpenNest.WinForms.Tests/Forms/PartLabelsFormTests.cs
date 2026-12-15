@@ -98,11 +98,17 @@ public class PartLabelsFormTests
         Assert.Equal(["Sheet", "Parts (25)"], dialog.Tabs.TabPages.Cast<TabPage>().Select(page => page.Text).ToArray());
         Assert.Same(dialog.PartsTab, dialog.DrawingsGrid.Parent);
         dialog.Tabs.SelectedTab = dialog.PartsTab;
-        var height = dialog.DrawingsGrid.Height;
-        Assert.True(height > 300, $"The list is {height} px tall.");
+        Assert.True(dialog.DrawingsGrid.Height > 300, $"The list is {dialog.DrawingsGrid.Height} px tall.");
 
+        // Windows caps a form at the screen's working area (small on CI runners), so grow
+        // it from below its opening size and expect the list to follow what the dialog did.
+        dialog.Height -= 150;
+        var dialogHeight = dialog.Height;
+        var height = dialog.DrawingsGrid.Height;
         dialog.Height += 200;
-        Assert.Equal(height + 200, dialog.DrawingsGrid.Height);
+        var grown = dialog.Height - dialogHeight;
+        Assert.True(grown >= 150, $"The dialog grew {grown} px.");
+        Assert.Equal(height + grown, dialog.DrawingsGrid.Height);
         dialog.Close();
     });
 
