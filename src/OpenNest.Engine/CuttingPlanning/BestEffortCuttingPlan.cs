@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.Diagnostics;
+using OpenNest.Geometry;
 
 namespace OpenNest.Engine.CuttingPlanning;
 
@@ -51,14 +52,14 @@ internal static class BestEffortCuttingPlan
                     var holes = Enumerable.Range(0, prepared.PerimeterOrdinal).ToArray();
                     var route = CuttingHoleOrder.Plan(holes, CuttingHoleOrder.Centers(prepared, approach, token),
                         approach, null, token);
-                    foreach (var contour in prepared.HasCutPerimeter ? route.Append(prepared.PerimeterOrdinal) : route)
+                    int[] contours = prepared.HasCutPerimeter ? [.. route, prepared.PerimeterOrdinal] : [.. route];
+                    foreach (var contour in contours)
                     {
                         token.ThrowIfCancellationRequested();
                         choices.Add(prepared.ClosestEntry(contour, approach));
-                        // Prefixes are standalone programs, not relative to the prior prefix.
-                        var prefix = ExecutionMotionReader.ReadSupported(prepared.EmitPrefix(choices),
-                            source.Location, position, token);
-                        approach = prefix.DeparturePoint - source.Location;
+                        // Nothing is entered after the last contour; the whole program is read below.
+                        if (choices.Count < contours.Length)
+                            approach = Departure(source, prepared, choices, position, token) - source.Location;
                     }
                     var program = prepared.Emit(choices);
                     var emitted = ExecutionMotionReader.ReadSupported(program, source.Location, position, token);
@@ -100,5 +101,31 @@ internal static class BestEffortCuttingPlan
             findings.Add(new(null, null, null, null, PostVerificationKind.Incomplete, exception.Message));
             return new(CuttingPlanStatus.UnsupportedGeometry, findings: findings);
         }
+    }
+
+    // Where the head leaves the last of choices, in plate coordinates. A many-holed part reads
+    // that contour alone, as the search does (JointCuttingPlanSearch.ContinuedContours): contour
+    // emission never reads other choices, and emitting every prefix whole costs the square of the
+    // contour count. The two readings differ only by the rounding of summing incremental moves.
+    // Smaller parts, and a contour whose isolated emission is refused, read the whole prefix, as
+    // they always have.
+    private static Vector Departure(FixedProgramPlacement source, PreparedContours prepared,
+        List<ContourChoice> choices, Vector position, CancellationToken token)
+    {
+        if (prepared.Count >= JointCuttingPlanSearch.ContinuedContours)
+        {
+            try
+            {
+                return ExecutionMotionReader.ReadSupported(prepared.EmitCandidateForValidation(choices[^1]),
+                    source.Location, null, token).DeparturePoint;
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException
+                or InvalidOperationException or ArithmeticException)
+            {
+            }
+        }
+        // Prefixes are standalone programs, not relative to the prior prefix.
+        return ExecutionMotionReader.ReadSupported(prepared.EmitPrefix(choices), source.Location, position, token)
+            .DeparturePoint;
     }
 }

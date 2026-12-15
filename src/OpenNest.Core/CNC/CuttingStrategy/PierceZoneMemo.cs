@@ -5,7 +5,8 @@ using OpenNest.Geometry;
 namespace OpenNest.CNC.CuttingStrategy
 {
     /// <summary>
-    /// Remembers <see cref="ContourCuttingStrategy.ResolvePierceZone"/> for one preparation's
+    /// Remembers <see cref="ContourCuttingStrategy.ResolvePierceZone"/> (and
+    /// <see cref="ContourCuttingStrategy.StopAtCenterLine"/>) for one preparation's
     /// contours. The resolution reads only the cutout's own geometry, the entry, the configured
     /// lead-in and the zone, so for a given contour it is a pure function of those, yet the
     /// search emits every contour of a part's chain again on every expansion, and on a cutout
@@ -17,10 +18,15 @@ namespace OpenNest.CNC.CuttingStrategy
     internal sealed class PierceZoneMemo
     {
         private readonly Dictionary<Key, LeadIn> resolved = new();
+        // Center-line stops, keyed without a zone; null for a lead-in the stop kept as given.
+        private readonly Dictionary<Key, LeadIn> stopped = new();
         private readonly object gate = new();
 
         /// <summary>How many resolutions the memo answered without computing; for tests.</summary>
         internal int Hits { get; private set; }
+
+        /// <summary>How many center-line stops the memo answered without computing; for tests.</summary>
+        internal int CenterLineHits { get; private set; }
 
         internal LeadIn Resolve(int contour, Shape hole, Vector point, LeadIn leadIn, double normal,
             double pierceRadius, RotationType turn)
@@ -40,6 +46,34 @@ namespace OpenNest.CNC.CuttingStrategy
             lock (gate)
             {
                 resolved[key] = result;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// <see cref="ContourCuttingStrategy.StopAtCenterLine"/> for one contour, remembered the
+        /// same way: it too reads only the cutout's own geometry, the entry and the lead-in, and
+        /// measures the cutout's clearance at dozens of points on every emission of the contour.
+        /// A lead-in the stop keeps comes back as the caller's own instance.
+        /// </summary>
+        internal LeadIn StopAtCenterLine(int contour, Shape hole, Vector point, LeadIn leadIn, double normal,
+            RotationType turn)
+        {
+            if (KeyOf(leadIn) is not { } lead)
+                return ContourCuttingStrategy.StopAtCenterLine(hole, point, leadIn, normal, turn);
+            var key = new Key(contour, point.X, point.Y, normal, 0, turn, lead);
+            lock (gate)
+            {
+                if (stopped.TryGetValue(key, out var known))
+                {
+                    CenterLineHits++;
+                    return known ?? leadIn;
+                }
+            }
+            var result = ContourCuttingStrategy.StopAtCenterLine(hole, point, leadIn, normal, turn);
+            lock (gate)
+            {
+                stopped[key] = ReferenceEquals(result, leadIn) ? null : result;
             }
             return result;
         }

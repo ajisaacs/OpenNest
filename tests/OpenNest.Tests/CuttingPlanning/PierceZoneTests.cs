@@ -255,6 +255,47 @@ public class PierceZoneTests
     }
 
     [Fact]
+    public void Emission_RemembersACenterLineStopAcrossEmissionsOfOnePreparation()
+    {
+        // A 0.5 lead-in in a 6 x 0.6 slot would pierce beside the far wall, so it stops at the
+        // slot's center line. Finding that line measures the slot's clearance at dozens of points;
+        // the memo answers the repeats, and identically to a preparation that never asked before.
+        Program Slotted()
+        {
+            var program = Rectangle(0, 0, 10, 10);
+            program.Codes.AddRange(LeadPathValidationTests.Rectangle(2, 4.7, 8, 5.3).Codes);
+            return program;
+        }
+        var parameters = Parameters(0);
+        parameters.InternalLeadIn = new LineLeadIn { Length = 0.5, ApproachAngle = 90 };
+        var prepared = PreparedContours.Capture(Slotted(), parameters);
+        var hole = Enumerable.Range(0, prepared.Count).First(c => c != prepared.PerimeterOrdinal);
+        var chain = new[] { prepared.ClosestEntry(hole, new Vector(3, 4.7)), prepared.ClosestEntry(prepared.PerimeterOrdinal, new Vector(0, 5)) };
+
+        var first = prepared.Emit(chain).ToString();
+        var hits = prepared.PierceZones.CenterLineHits;
+        var second = prepared.Emit(chain).ToString();
+
+        Assert.Equal(first, second);
+        Assert.True(prepared.PierceZones.CenterLineHits > hits, "The second emission did not reuse the first's center-line stop.");
+        var pierce = Assert.Single(Pierces(Read(prepared.Emit(chain))), p => p.X > 2 && p.X < 8);
+        Assert.InRange(pierce.Y, 4.99, 5.01); // The slot's center line, not 0.5 in.
+
+        // Another entry of the same slot, 0.1 from its end wall, stops sooner: each entry has
+        // its own stop, the same one a preparation that never emitted the first entry finds.
+        string NearTheEnd(PreparedContours contours) => contours.Emit([
+            contours.ClosestEntry(hole, new Vector(2.1, 4)),
+            contours.ClosestEntry(contours.PerimeterOrdinal, new Vector(0, 5))]).ToString();
+        var fresh = PreparedContours.Capture(Slotted(), parameters);
+        Assert.Equal(NearTheEnd(fresh), NearTheEnd(prepared));
+        Assert.Equal(first, fresh.Emit([fresh.ClosestEntry(hole, new Vector(3, 4.7)),
+            fresh.ClosestEntry(fresh.PerimeterOrdinal, new Vector(0, 5))]).ToString());
+        var near = Assert.Single(Pierces(Read(prepared.Emit([prepared.ClosestEntry(hole, new Vector(2.1, 4)),
+            prepared.ClosestEntry(prepared.PerimeterOrdinal, new Vector(0, 5))]))), p => p.X > 2 && p.X < 8);
+        Assert.True(near.Y < 4.9, $"The entry beside the end wall pierced at Y {near.Y}, as deep as the first entry.");
+    }
+
+    [Fact]
     public void ScrapPierceEntry_LeadsStraightFromThePierceToTheNearestPoint()
     {
         var prepared = PreparedContours.Capture(Rectangle(0, 0, 10, 10), Parameters(1));

@@ -46,7 +46,9 @@ narrow for their configured pierce spent most of its planning time there (three 
 parts took 41 minutes). The resolution is a pure function of the hole, the entry, the configured
 lead-in, the zone and the turn, so `PreparedContours` keeps a `PierceZoneMemo` of it by contour
 ordinal, shared with its pinned and support-tabbed copies; the first emission of each entry
-computes it and every later emission of the same entry reuses it unchanged. The manual preview
+computes it and every later emission of the same entry reuses it unchanged. The memo keeps each
+entry's [center-line stop](lead-in-placement.md#leads-stop-at-the-center-line) the same way, which
+measures the cutout's clearance at dozens of points. The manual preview
 and `ContourCuttingStrategy.Apply` resolve every call afresh, as before.
 
 ## Perimeter fallback

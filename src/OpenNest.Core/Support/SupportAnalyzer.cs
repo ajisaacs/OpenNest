@@ -67,6 +67,24 @@ namespace OpenNest.Support
         }
 
         /// <summary>
+        /// Whether <paramref name="material"/> rests on at least one contact of <paramref name="bed"/>
+        /// that cannot hold it level: what <see cref="Analyze(SupportBed, int, SupportMaterial, double)"/>
+        /// reports as complete, unsupported and with contacts, without its search for a tab point.
+        /// </summary>
+        internal static bool RestsUnlevel(SupportBed bed, int quadrant, SupportMaterial material)
+        {
+            ArgumentNullException.ThrowIfNull(bed);
+            ArgumentNullException.ThrowIfNull(material);
+            if (!material.IsComplete || !material.TryGetCenterOfGravity(out var center, out _))
+                return false;
+            if (bed.Contacts(material, quadrant, Vector.Zero).Count == 0)
+                return false;
+            var margin = Shifts(bed.RegistrationTolerance)
+                .Min(shift => Margin(center, Hull(bed.Contacts(material, quadrant, shift, extremesOnly: true))));
+            return !(margin > 0 && margin >= bed.StabilityMargin);
+        }
+
+        /// <summary>
         /// A part on a plate with no support bed, tabbed for its <see cref="Width"/> instead
         /// (<see cref="CNC.CuttingStrategy.CuttingParameters.TabsBySizeAt"/>). With no contacts
         /// to judge by, a tab anywhere clear of inside corners is accepted; the best tab point is

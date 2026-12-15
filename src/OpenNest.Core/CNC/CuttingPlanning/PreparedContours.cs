@@ -277,6 +277,7 @@ public sealed class PreparedContours
         var reach = System.Math.Max(clearance,
             ContourCuttingStrategy.CommonLineLeadInReach(parameters.InternalLeadIn ?? new NoLeadIn()));
         var slices = new IReadOnlyList<SlugSlice>[Count];
+        var probes = CutProbes();
         for (var ordinal = 0; ordinal < PerimeterOrdinal; ordinal++)
         {
             token.ThrowIfCancellationRequested();
@@ -286,7 +287,7 @@ public sealed class PreparedContours
             if (otherParts.Any(other => other != null && world.Contains(other)))
                 continue;
             var polygon = hole.ToPolygonWithTolerance(SupportMaterial.ChordTolerance);
-            if (EnclosesOtherCuts(ordinal, polygon)
+            if (EnclosesOtherCuts(ordinal, polygon, probes)
                 || !SlugSlicer.Tips(bed, quadrant, SupportMaterial.FromPolygons(polygon.Vertices.Select(v => v + location))))
                 continue;
             var cuts = SlugSlicer.Slices(bed, quadrant, polygon.Vertices, location, standoff, reach, clearance);
@@ -296,16 +297,45 @@ public sealed class PreparedContours
         return slices.All(cuts => cuts == null) ? this : new PreparedContours(this, slices);
     }
 
-    // Whether another contour, break cut or tabbed cutout of this part lies inside the cutout.
-    private bool EnclosesOtherCuts(int ordinal, Polygon cutout)
+    // One point on each contour (by ordinal; the perimeter has none), then on each break cut and
+    // tabbed cutout: where EnclosesOtherCuts looks for a cut inside a cutout. Null for an empty shape.
+    private Vector?[] CutProbes()
     {
-        var others = shapes.Where((_, index) => index != ordinal && index != PerimeterOrdinal)
+        var others = shapes.Select((shape, index) => index == PerimeterOrdinal ? null : shape)
             .Concat(breakCuts).Concat(tabbedCutouts);
-        return others.Any(other => other.Entities.Count > 0 && cutout.ContainsPoint(other.Entities[0] switch
+        return others.Select(other => other == null || other.Entities.Count == 0 ? (Vector?)null
+            : other.Entities[0] switch
+            {
+                Circle circle => circle.Center + new Vector(circle.Radius, 0),
+                var entity => Start(entity),
+            }).ToArray();
+    }
+
+    // Whether another contour, break cut or tabbed cutout of this part lies inside the cutout.
+    // A point outside the cutout's extents (with room for rounding) is not inside it, which
+    // spares a part with thousands of holes a polygon test of every hole against every other.
+    private static bool EnclosesOtherCuts(int ordinal, Polygon cutout, Vector?[] probes)
+    {
+        double left = double.PositiveInfinity, bottom = double.PositiveInfinity;
+        double right = double.NegativeInfinity, top = double.NegativeInfinity;
+        foreach (var vertex in cutout.Vertices)
         {
-            Circle circle => circle.Center + new Vector(circle.Radius, 0),
-            var entity => Start(entity),
-        }));
+            left = System.Math.Min(left, vertex.X);
+            right = System.Math.Max(right, vertex.X);
+            bottom = System.Math.Min(bottom, vertex.Y);
+            top = System.Math.Max(top, vertex.Y);
+        }
+        const double slack = OpenNest.Math.Tolerance.Epsilon;
+        for (var index = 0; index < probes.Length; index++)
+        {
+            if (index == ordinal || probes[index] is not { } probe)
+                continue;
+            if (probe.X < left - slack || probe.X > right + slack || probe.Y < bottom - slack || probe.Y > top + slack)
+                continue;
+            if (cutout.ContainsPoint(probe))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>The slug slices this preparation cuts directly before contour <paramref name="contourOrdinal"/>.</summary>

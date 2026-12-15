@@ -934,7 +934,11 @@ closed executable contours are readable. The fallback reuses the existing contou
 internal contours first, the largest bounding perimeter last, nearest entry from the preceding
 departure, with the confirmed lead styles. The internal contours follow the same open
 nearest-neighbor + 2-opt/Or-opt tour over hole centers that the strict search proposes, not
-source order, so their rapids do not cross each other. It retains source part order except to satisfy
+source order, so their rapids do not cross each other. On a part with at least 64 contours each
+departure is read from that contour's own emission, as the strict search's middle steps are, not
+from an emission of everything cut so far, which costs the square of the contour count; a
+contour whose isolated emission refuses reads the whole prefix. The two readings agree to within
+the rounding of summing incremental moves, so an entry can differ in its last digits. It retains source part order except to satisfy
 proven cutoff and nested-part prerequisites. `Keep the current part order` still refuses an
 order that contradicts a proven prerequisite. Uncertain containment is named as a warning.
 

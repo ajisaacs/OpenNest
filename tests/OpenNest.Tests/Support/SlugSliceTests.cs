@@ -96,6 +96,28 @@ public class SlugSliceTests
         Assert.False(SlugSlicer.Tips(Bed, 1, World(2.5, 2.5, 3.5, 3.5)));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.125, 0)]
+    [InlineData(0.125, 0.25)]
+    public void Tips_AgreesWithTheFullSupportAnalysis(double registration, double margin)
+    {
+        var bed = new SupportGrid(2, 2, registrationTolerance: registration, stabilityMargin: margin);
+        // Slugs of many sizes and places: on no contact, on one, on a row, and on a block.
+        for (var x = 0.3; x < 6; x += 0.7)
+            for (var width = 0.4; width < 7; width += 1.1)
+                foreach (var height in new[] { 0.4, 1.5, 2.2, 4.6 })
+                {
+                    var y = 1 + x / 3;
+                    var slug = SupportMaterial.FromPolygons(
+                        [new(x, y), new(x + width, y), new(x + width, y + height), new(x, y + height)]);
+                    var support = SupportAnalyzer.Analyze(bed, 1, slug);
+                    Assert.Equal(support.IsComplete && !support.IsSupported && support.Contacts.Count > 0,
+                        SlugSlicer.Tips(bed, 1, slug));
+                }
+        Assert.False(SlugSlicer.Tips(bed, 1, SupportMaterial.FromPolygons([new(0, 0), new(1, 0), new(2, 0)])));
+    }
+
     [Fact]
     public void Slices_RunBetweenTheGridPointsAKerfShortOfTheCutout()
     {
@@ -286,6 +308,21 @@ public class SlugSliceTests
         Assert.True(result.Status == CuttingPlanStatus.Ready, string.Join("\n", result.Findings.Select(f => f.Message)));
         Assert.All(result.ProposedOrder, proposal =>
             Assert.DoesNotContain(Motions(proposal), m => m.Layer == LayerType.Break));
+    }
+
+    [Theory]
+    [InlineData(5, 2.8, false)] // Inside the slot: its slices would cut through the square.
+    [InlineData(5, 6, true)] // Elsewhere in the part: the slot is sliced as usual.
+    [InlineData(10.2, 2.8, true)] // Level with the slot, just past its end.
+    public void Slices_AreLeftOutOfACutoutThatHoldsAnotherOfThePartsCuts(double x, double y, bool sliced)
+    {
+        var drawing = Frame();
+        drawing.Program.Codes.AddRange(LeadPathValidationTests.Rectangle(x, y, x + 0.4, y + 0.4).Codes);
+
+        var prepared = PreparedContours.Capture(drawing.Program, Parameters()).WithSlugSlices(Bed, 1, Location, []);
+
+        var slices = Enumerable.Range(0, prepared.Count).Sum(ordinal => prepared.SlugSlicesFor(ordinal).Count);
+        Assert.Equal(sliced, slices > 0);
     }
 
     [Fact]

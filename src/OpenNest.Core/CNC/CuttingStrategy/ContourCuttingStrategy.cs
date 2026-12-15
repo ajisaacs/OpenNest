@@ -11,8 +11,9 @@ namespace OpenNest.CNC.CuttingStrategy
         public CuttingParameters Parameters { get; set; }
 
         /// <summary>
-        /// Remembers pierce-zone resolutions by contour ordinal across the emissions of one
-        /// preparation (see <see cref="PierceZoneMemo"/>); null resolves every emission afresh.
+        /// Remembers pierce-zone resolutions and center-line stops by contour ordinal across the
+        /// emissions of one preparation (see <see cref="PierceZoneMemo"/>); null resolves every
+        /// emission afresh.
         /// </summary>
         internal PierceZoneMemo PierceZones { get; set; }
 
@@ -535,7 +536,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 else
                 {
                     if (stopAtCenterLine)
-                        leadIn = StopAtCenterLine(shape, point, leadIn, normal, winding);
+                        leadIn = CenterLineStop(memoContour, shape, point, leadIn, normal, winding);
                     leadIn = ClampLeadInForCircle(leadIn, circle, point, normal,
                         Parameters.GetEffectivePierceClearance());
                     leadIn = PierceZone(memoContour, shape, point, leadIn, normal, winding);
@@ -592,7 +593,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 if (contourType == ContourType.Internal)
                 {
                     if (stopAtCenterLine)
-                        leadIn = StopAtCenterLine(shape, point, leadIn, leadInNormal, turn);
+                        leadIn = CenterLineStop(memoContour, shape, point, leadIn, leadInNormal, turn);
                     leadIn = PierceZone(memoContour, shape, point, leadIn, leadInNormal, turn);
                 }
             }
@@ -1354,6 +1355,13 @@ namespace OpenNest.CNC.CuttingStrategy
                 ? PierceZones.Resolve(ordinal, hole, point, leadIn, normal, radius, turn)
                 : ResolvePierceZone(hole, point, leadIn, normal, radius, turn);
         }
+
+        // The memoized center-line stop for a contour the preparation emits by ordinal.
+        private LeadIn CenterLineStop(int? contour, Shape hole, Vector point, LeadIn leadIn, double normal,
+            RotationType turn) =>
+            PierceZones != null && contour is { } ordinal
+                ? PierceZones.StopAtCenterLine(ordinal, hole, point, leadIn, normal, turn)
+                : StopAtCenterLine(hole, point, leadIn, normal, turn);
 
         public static LeadIn ResolvePierceZone(Shape hole, Vector point, LeadIn leadIn, double normal,
             double pierceRadius, RotationType turn)

@@ -35,8 +35,7 @@ namespace OpenNest.Support
         {
             ArgumentNullException.ThrowIfNull(bed);
             ArgumentNullException.ThrowIfNull(slug);
-            var support = SupportAnalyzer.Analyze(bed, quadrant, slug);
-            return support.IsComplete && !support.IsSupported && support.Contacts.Count > 0;
+            return SupportAnalyzer.RestsUnlevel(bed, quadrant, slug);
         }
 
         /// <summary>

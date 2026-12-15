@@ -36,6 +36,12 @@ internal static class JointCuttingPlanSearch
     /// of parts already cut, so the budget they would take goes to the lighter fallbacks instead.
     /// </summary>
     internal const int FallbackStalls = 2;
+
+    /// <summary>
+    /// Contours from which a part's middle steps are read one contour at a time instead of as a
+    /// whole prefix. Parts with fewer always read the whole prefix, as they always have.
+    /// </summary>
+    internal const int ContinuedContours = 64;
     private const int MaximumRecoveryHoles = 30;
     // The most holes recovery's search alone served; parts with more try the reading-order sweep first.
     private const int SearchedRecoveryHoles = 16;
@@ -2097,9 +2103,6 @@ internal static class JointCuttingPlanSearch
             return new(new([.. node.Order, source.Propose(program, execution, choices, token)],
                 execution.DeparturePoint, checker, null, node), severity, execution.RapidDistanceFrom(arrival));
         }
-
-        /// <summary>Parts with fewer contours always check the whole prefix, as they always have.</summary>
-        internal const int ContinuedContours = 64;
 
         // Whether a step may check only the contour it adds: a middle contour (not the first,
         // which also cuts the part's scribes and open cuts, nor the last, whose full prefix is

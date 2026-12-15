@@ -276,6 +276,51 @@ public class BestEffortCuttingPlanTests
         }
     }
 
+    [Fact]
+    public void ManyHoles_AreEnteredFromWhereTheWholePrefixLeavesTheHead()
+    {
+        var program = new Program();
+        program.MoveTo(0, 0); program.LineTo(0, 20); program.LineTo(40, 20);
+        program.LineTo(40, 0); program.LineTo(0, 0);
+        // Touching holes force the best-effort plan.
+        program.MoveTo(2, 2); program.LineTo(4, 2); program.LineTo(4, 4);
+        program.LineTo(2, 4); program.LineTo(2, 2);
+        program.MoveTo(4, 2); program.LineTo(6, 2); program.LineTo(6, 4);
+        program.LineTo(4, 4); program.LineTo(4, 2);
+        // Enough holes that each one's departure is read from that hole alone.
+        for (var column = 0; column < 11; column++)
+            for (var row = 0; row < 7; row++)
+            {
+                var (x, y) = (8 + column * 2.9, 2 + row * 2.6);
+                program.MoveTo(x, y); program.LineTo(x + 1, y); program.LineTo(x + 1, y + 1.2);
+                program.LineTo(x, y + 1.2); program.LineTo(x, y);
+            }
+        var part = new Part(new Drawing("many holes", program), new Vector(1, 1));
+
+        var proposal = CuttingPlanBatch.Capture([Plate(part)], ExplicitContourTests.Parameters(), false).Plan();
+
+        var result = Assert.Single(proposal.Plates).Result;
+        Assert.Equal(CuttingPlanStatus.BestEffort, result.Status);
+        var choices = Assert.Single(result.ProposedOrder).ContourChoices;
+        Assert.Equal(80, choices.Count);
+        var prepared = choices[0].Owner;
+        Assert.True(prepared.Count >= JointCuttingPlanSearch.ContinuedContours);
+        Assert.Equal(prepared.PerimeterOrdinal, choices[^1].ContourOrdinal);
+        // Each hole is emitted a few times, not once for every hole after it: emitting every
+        // prefix whole would ask for each hole's lead about forty times on average.
+        Assert.InRange(prepared.PierceZones.CenterLineHits, 1, 10 * choices.Count);
+        // The slow way: emit everything cut so far and read where the head ends. The two agree
+        // to within the rounding of summing a program's incremental moves, not bit for bit.
+        for (var next = 1; next < choices.Count; next++)
+        {
+            var prefix = ExecutionMotionReader.ReadSupported(prepared.EmitPrefix(choices.Take(next).ToArray()),
+                part.Location, null);
+            var expected = prepared.ClosestEntry(choices[next].ContourOrdinal, prefix.DeparturePoint - part.Location);
+            Assert.True(expected.Point.DistanceTo(choices[next].Point) < 1e-9,
+                $"Contour {next} is entered at {choices[next].Point}, not {expected.Point}.");
+        }
+    }
+
     [SkippableTheory]
     [InlineData(0)]
     [InlineData(45)]
