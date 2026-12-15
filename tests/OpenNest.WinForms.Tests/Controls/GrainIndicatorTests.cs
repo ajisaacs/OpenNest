@@ -22,6 +22,15 @@ public class GrainIndicatorTests
         Assert.Equal(Angle.ToRadians(expected), GrainIndicator.Turned(Angle.ToRadians(degrees)), 9);
     }
 
+    [Theory]
+    [InlineData(0, "Grain runs side to side")]
+    [InlineData(90, "Grain runs front to back")]
+    [InlineData(30, "Grain runs at 30°")]
+    public void Hint_SaysWhichWayTheGrainRunsAndWhatAClickDoes(double degrees, string runs)
+    {
+        Assert.Equal(runs + "\nClick to turn it 90°", GrainIndicator.Hint(Angle.ToRadians(degrees)));
+    }
+
     [Fact]
     public void Bounds_SitDiagonallyOffThePlatesLowerLeftCornerWhenThereIsRoom()
     {

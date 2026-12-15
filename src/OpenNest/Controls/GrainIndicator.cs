@@ -40,6 +40,36 @@ namespace OpenNest.Controls
         public static double Turned(double grainAngle) =>
             Plate.NormalizeGrainAngle(grainAngle + Angle.HalfPI);
 
+        /// <summary>The hover hint: which way the grain runs and what a click does.</summary>
+        public static string Hint(double grainAngle)
+        {
+            var angle = Plate.NormalizeGrainAngle(grainAngle);
+            var runs = angle.IsEqualTo(0) ? "Grain runs side to side"
+                : angle.IsEqualTo(Angle.HalfPI) ? "Grain runs front to back"
+                : $"Grain runs at {Angle.ToDegrees(angle):0.#}°";
+            return runs + "\nClick to turn it 90°";
+        }
+
+        /// <summary>
+        /// The hover hint in control coordinates, beside <paramref name="indicator"/> (also in
+        /// control coordinates) and kept inside the view, styled like the part-name tooltip.
+        /// </summary>
+        public static void DrawHint(Graphics g, RectangleF indicator, double grainAngle, Font font, Size clientSize)
+        {
+            var text = Hint(grainAngle);
+            var size = g.MeasureString(text, font);
+            var rect = new RectangleF(indicator.Right + 6f, indicator.Bottom - size.Height - 4f,
+                size.Width + 6f, size.Height + 4f);
+            if (rect.Right > clientSize.Width)
+                rect.X = indicator.X - rect.Width - 6f;
+            rect.Y = System.Math.Max(0f, rect.Y);
+
+            using (var background = new SolidBrush(Color.FromArgb(230, Color.White)))
+                g.FillRectangle(background, rect);
+            g.DrawRectangle(Pens.DimGray, rect.X, rect.Y, rect.Width, rect.Height);
+            g.DrawString(text, font, Brushes.Black, rect.X + 3f, rect.Y + 2f);
+        }
+
         /// <summary>
         /// Draws a small card holding a brushed-metal swatch whose streaks run with the grain,
         /// a double-headed arrow along them and a "GRAIN" caption underneath.

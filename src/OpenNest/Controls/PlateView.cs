@@ -512,7 +512,11 @@ namespace OpenNest.Controls
             hoverPending = false;
             hoveredPart = null;
             showTooltip = false;
-            grainIndicatorHot = false;
+            if (grainIndicatorHot)
+            {
+                grainIndicatorHot = false;
+                Cursor = Cursors.Cross;
+            }
             Invalidate();
         }
 
@@ -777,6 +781,7 @@ namespace OpenNest.Controls
                 if (hot != grainIndicatorHot)
                 {
                     grainIndicatorHot = hot;
+                    Cursor = hot ? Cursors.Hand : Cursors.Cross;
                     Invalidate();
                 }
             }
@@ -1020,7 +1025,14 @@ namespace OpenNest.Controls
                 e.Graphics.Restore(state);
             }
 
-            if (!InspectionOnly && !overlapOverlay.DrawHover(e.Graphics) && hoveredPart != null && showTooltip)
+            if (grainIndicatorHot && ShowBendLines && DisplayPlate != null)
+            {
+                e.Graphics.ResetTransform();
+                var bounds = GrainIndicator.Bounds(this, DisplayPlate);
+                bounds.Offset(origin.X, origin.Y);
+                GrainIndicator.DrawHint(e.Graphics, bounds, DisplayPlate.GrainAngle, Font, ClientSize);
+            }
+            else if (!InspectionOnly && !overlapOverlay.DrawHover(e.Graphics) && hoveredPart != null && showTooltip)
             {
                 e.Graphics.ResetTransform();
                 var text = hoveredPart.BasePart.BaseDrawing.Name;
