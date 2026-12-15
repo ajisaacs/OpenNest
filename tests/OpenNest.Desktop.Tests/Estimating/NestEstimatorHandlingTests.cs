@@ -266,4 +266,117 @@ public class NestEstimatorHandlingTests
         Assert.Equal(UnloadHandling.OnePerson, unload.Handling);
         Assert.Contains(estimate.Warnings, w => w.StartsWith("1001 A01 PT01: its weight is unknown"));
     }
+
+    private static NestEstimate SingleTableEstimate(ShopRates rates, Action<Nest>? edit = null,
+        Func<Plate, CutParameters, CutSimulation>? simulate = null)
+    {
+        var machine = CostEstimateFixture.Laser("60x120");
+        machine.TableType = MachineTableType.SingleTable;
+        var nest = CostEstimateFixture.Nest(machine);
+        edit?.Invoke(nest);
+        return NestEstimator.Estimate(nest, new NestEstimateOptions
+        {
+            CutParameters = CostEstimateFixture.Feeds,
+            PlanUnplanned = false,
+            ShopRates = rates,
+            Machine = machine,
+            Simulate = simulate,
+        });
+    }
+
+    [Fact]
+    public void TwoPalletsIsTheDefaultTable()
+    {
+        Assert.Equal(MachineTableType.TwoPallet, Estimate(Rates()).TableType);
+        Assert.Equal(MachineTableType.TwoPallet, NestEstimator.Estimate(CostEstimateFixture.Nest(CostEstimateFixture.Laser()),
+            new NestEstimateOptions { CutParameters = CostEstimateFixture.Feeds, PlanUnplanned = false, ShopRates = Rates() }).TableType);
+    }
+
+    [Fact]
+    public void OnASingleTable_EveryHandlingMinuteIsIdle()
+    {
+        var estimate = SingleTableEstimate(Rates());
+
+        // Two sheets loaded (4 min each) and four parts unloaded (1 min each): the machine stands for all 12.
+        Assert.Equal(MachineTableType.SingleTable, estimate.TableType);
+        Assert.Equal(12, estimate.IdleMinutes!.Value, 9);
+        Assert.Equal(estimate.LoadMinutes + estimate.UnloadMinutes, estimate.IdleMinutes.Value, 9);
+        Assert.Equal(12 / 60.0 * 100, estimate.IdleCost!.Value, 9);
+        // Handling is still labor on top of the machine's wait.
+        Assert.Equal(12 / 60.0 * 30, estimate.HandlingCost!.Value, 9);
+        var bracket = estimate.Drawings.Single();
+        Assert.Equal(estimate.IdleCost.Value, bracket.IdleCost!.Value, 9);
+        Assert.Equal(estimate.TotalCost!.Value, bracket.TotalCost!.Value, 9);
+        Assert.Equal(estimate.MaterialCost!.Value + estimate.MachineCost!.Value + estimate.SetupCost!.Value
+            + estimate.HandlingCost.Value + estimate.IdleCost.Value, estimate.TotalCost.Value, 9);
+        // More than the two-pallet wait for the same nest.
+        Assert.True(estimate.IdleMinutes > Estimate(Rates()).IdleMinutes);
+    }
+
+    [Fact]
+    public void OnASingleTable_IdleIsSpreadOverThePlatesAndPartsThatCauseIt()
+    {
+        var estimate = SingleTableEstimate(Rates(), nest =>
+        {
+            // A second plate (one copy) of one crane-lifted part beside the two-copy plate of brackets.
+            var heavy = new Drawing("1001 A01 PT02", CostEstimateFixture.Rectangle(20, 20))
+            {
+                UnloadOverride = UnloadHandling.Crane,
+            };
+            heavy.Quantity.Required = 1;
+            nest.Drawings.Add(heavy);
+            var plate = new Plate(60, 120) { Quantity = 1 };
+            plate.Parts.Add(new Part(heavy, new Vector(1, 1)));
+            nest.Plates.Add(plate);
+        });
+
+        // Plate 1: two sheets (8 min load) and four brackets (4 min unload). Plate 2: one sheet
+        // (4 min load) and one crane lift (6 min unload).
+        var plates = estimate.Plates;
+        Assert.Equal(12, plates[0].Cost.IdleMinutes!.Value, 9);
+        Assert.Equal(10, plates[1].Cost.IdleMinutes!.Value, 9);
+        Assert.Equal(22, estimate.IdleMinutes!.Value, 9);
+        Assert.Equal(12 / 60.0 * 100, estimate.Drawings.Single(d => d.Drawing.Name == "1001 A01 PT01").IdleCost!.Value, 9);
+        Assert.Equal(10 / 60.0 * 100, estimate.Drawings.Single(d => d.Drawing.Name == "1001 A01 PT02").IdleCost!.Value, 9);
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("approximate"));
+    }
+
+    [Fact]
+    public void OnASingleTable_AnUntimedPlatesIdleIsStillItsHandling()
+    {
+        var estimate = SingleTableEstimate(Rates(), nest =>
+        {
+            nest.Plates[0].Quantity = 1;
+            var bracket = nest.Drawings.Single();
+            var plate = new Plate(60, 120) { Quantity = 1 };
+            plate.Parts.Add(new Part(bracket, new Vector(1, 1)));
+            nest.Plates.Add(plate);
+        }, (plate, parameters) => plate.Parts.Count == 1
+            ? throw new InvalidOperationException("Made-up timing failure.")
+            : CutSimulation.Build(plate, parameters));
+
+        // The untimed plate's own machine money is unknown, but its wait (4 min load, 1 min unload)
+        // does not depend on its cut, so it is exact and priced, never a zero.
+        var untimed = estimate.Plates[1];
+        Assert.Null(untimed.Time);
+        Assert.Null(untimed.Cost.MachineCost);
+        Assert.Equal(5, untimed.Cost.IdleMinutes!.Value, 9);
+        Assert.Equal(5 / 60.0 * 100, untimed.Cost.IdleCost!.Value, 9);
+        Assert.Equal(6, estimate.Plates[0].Cost.IdleMinutes!.Value, 9);
+        Assert.Equal(11, estimate.IdleMinutes!.Value, 9);
+        Assert.Contains(estimate.Warnings, w => w.Contains("could not be timed"));
+        Assert.DoesNotContain(estimate.Warnings, w => w.Contains("approximate"));
+    }
+
+    [Fact]
+    public void TheReportNamesASingleTable()
+    {
+        var single = new CostEstimateReport(SingleTableEstimate(Rates()));
+        var shuttle = new CostEstimateReport(Estimate(Rates()));
+
+        Assert.EndsWith(", single table", single.RatesText);
+        Assert.DoesNotContain("table", shuttle.RatesText);
+        Assert.Contains("every handling minute is idle", single.IdleNote);
+        Assert.Contains("pallet changes", shuttle.IdleNote);
+    }
 }

@@ -141,11 +141,20 @@ public sealed class CostEstimateReport
             if (rates.PackingPerPound > 0)
                 text += $", packing {MoneyText.Format(WeightUnitHelper.FromPerPound(rates.PackingPerPound, rates.WeightUnit), provider)}"
                     + $"/{WeightUnitHelper.GetShortString(rates.WeightUnit)}";
-            return rates.SalvageRate > 0
-                ? text + $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
-                : text + ", no remnant credit";
+            text += rates.SalvageRate > 0
+                ? $", remnant credit {rates.SalvageRate.ToString("P0", provider)}"
+                : ", no remnant credit";
+            // Two pallets is the usual table, so only a single table is named.
+            return Estimate.TableType == MachineTableType.SingleTable ? text + ", single table" : text;
         }
     }
+
+    /// <summary>What the idle money is, for the machine's table (<see cref="NestEstimate.TableType"/>).</summary>
+    public string IdleNote => Estimate.TableType == MachineTableType.SingleTable
+        ? "The machine waiting while each sheet is loaded and its parts unloaded: a single table cuts "
+            + "nothing during handling, so every handling minute is idle, at the hourly rate."
+        : "The machine waiting at pallet changes because loading the next sheet and "
+            + "unloading the last one take longer than the sheet now cutting, at the hourly rate.";
 
     /// <summary>The material line's label when a markup applies.</summary>
     public const string MarkedUpMaterialLabel = "Material (with markup)";

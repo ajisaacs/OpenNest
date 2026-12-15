@@ -12,6 +12,7 @@ using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Estimating;
 using OpenNest.Shapes;
 using OpenNest.Support;
 using ControlFactory = OpenNest.Controls.ControlFactory;
@@ -268,6 +269,9 @@ namespace OpenNest.Forms
             return menu;
         }
 
+        // Indexed by MachineTableType.
+        private static readonly string[] TableLabels = { "Two pallets (shuttle)", "Single table" };
+
         private void ShowMachineDetails(MachineConfig machine, TreeNode node)
         {
             var group = CreateGroup("General");
@@ -330,6 +334,30 @@ namespace OpenNest.Forms
                 unitsCombo.Tag = after;
             };
             AddField(layout, ref row, "Units:", unitsCombo);
+            AddField(layout, ref row, "Table:", CreateDropdown(TableLabels[(int)machine.TableType], TableLabels, v =>
+            {
+                // Picking the shown value again keeps a table type a newer OpenNest stored.
+                var table = v == TableLabels[(int)MachineTableType.SingleTable]
+                    ? MachineTableType.SingleTable
+                    : MachineTableType.TwoPallet;
+                if (table == machine.TableType)
+                    return;
+                machine.TableType = table;
+                MarkDirty();
+            }));
+            layout.RowCount = row + 1;
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var tableNote = new Label
+            {
+                AutoSize = true,
+                MaximumSize = new Size(420, 0),
+                ForeColor = SystemColors.GrayText,
+                Text = "For Cost Estimate's idle. With two pallets the operator loads and unloads one while "
+                    + "the other cuts, so the machine waits only when that takes longer than the cut. A single "
+                    + "table waits through every load and unload.",
+            };
+            layout.Controls.Add(tableNote, 0, row);
+            layout.SetColumnSpan(tableNote, 2);
 
             group.Controls.Add(layout);
             var general = new Panel { Dock = DockStyle.Fill, AutoScroll = true };

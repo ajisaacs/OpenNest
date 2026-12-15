@@ -186,7 +186,7 @@ namespace OpenNest.Forms
                 cells[2].ToolTipText = row.TimeNote;
                 cells[3].ToolTipText = row.UnloadNote;
                 cells[7].ToolTipText = row.HandlingNote;
-                cells[8].ToolTipText = IdleNote;
+                cells[8].ToolTipText = report.IdleNote;
             }
             drawingsGrid.ClearSelection();
 
@@ -302,9 +302,6 @@ namespace OpenNest.Forms
                 summaryTable.SetColumnSpan(rule, 2);
             }
         }
-
-        private const string IdleNote = "The machine waiting at pallet changes because loading the next sheet and "
-            + "unloading the last one take longer than the sheet now cutting, at the hourly rate.";
 
         /// <summary>The name of the label holding a total's value, such as "Total" or "Machine time".</summary>
         internal static string TotalValueName(string label) => "totalValue:" + label;

@@ -245,6 +245,45 @@ public sealed class McpEstimateToolsTests : IDisposable
         Assert.Equal(totals.GetProperty("cost").GetProperty("total").GetDouble(), drawing.GetProperty("cost").GetProperty("total").GetDouble(), 3);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EstimateNest_ReportsTheTableTheIdleWasFiguredFor(bool singleTable)
+    {
+        var session = Session();
+        session.Nest!.Plates[0].Cost = 120;
+        var machine = new MachineConfig
+        {
+            Id = Laser.Id,
+            Name = Laser.Name,
+            Materials = Laser.Materials,
+            TableType = singleTable ? Estimating.MachineTableType.SingleTable : Estimating.MachineTableType.TwoPallet,
+        };
+        // Made-up rates.
+        var rates = new ShopRates
+        {
+            Machines = { ["Laser 1"] = new MachineRate { HourlyRate = 90 } },
+            LaborRate = 30,
+            Handling = new HandlingSettings { LoadMinutesPerSheet = 4, OnePersonMinutes = 1 },
+        };
+        var tools = new EstimateTools(session, new MachineLookup(m => m.Id == machine.Id ? machine : null),
+            new ShopRatesLookup(() => rates));
+
+        using var json = JsonDocument.Parse(tools.EstimateNest(planUnplanned: false));
+        var root = json.RootElement;
+
+        Assert.Equal(singleTable ? "singleTable" : "twoPallet", root.GetProperty("tableType").GetString());
+        var totals = root.GetProperty("totals");
+        var idle = totals.GetProperty("idleMinutes").GetDouble();
+        // Two sheets loaded at 4 min and four parts unloaded at 1 min: a single table waits all 12;
+        // two pallets wait only while loading the second sheet outlasts the first's cut.
+        if (singleTable)
+            Assert.Equal(12, idle, 4);
+        else
+            Assert.InRange(idle, 0, 4);
+        Assert.Equal(idle / 60 * 90, totals.GetProperty("cost").GetProperty("idle").GetDouble(), 3);
+    }
+
     [Fact]
     public void EstimateNest_AtALaborRateOfZero_ChargesNoHandlingAndSaysSo()
     {

@@ -140,7 +140,7 @@ public sealed record DrawingEstimate(
 
     /// <summary>
     /// Its share of the machine's wait for sheets to be loaded and parts unloaded (see
-    /// <see cref="PalletIdle"/>) at the hourly rate; null when that wait or the rate is unknown.
+    /// <see cref="MachineIdle"/>) at the hourly rate; null when that wait or the rate is unknown.
     /// </summary>
     public double? IdleCost { get; init; }
 
@@ -165,7 +165,7 @@ public sealed class NestEstimate
 {
     internal NestEstimate(CutParameters cutParameters, CutTimeProcess process, IReadOnlyList<PlateEstimate> plates,
         IReadOnlyList<DrawingEstimate> drawings, IReadOnlyList<string> warnings, CostRates rates,
-        UnloadLimits unloadLimits = null)
+        UnloadLimits unloadLimits = null, MachineTableType tableType = MachineTableType.TwoPallet)
     {
         CutParameters = cutParameters;
         Process = process;
@@ -174,7 +174,14 @@ public sealed class NestEstimate
         Warnings = warnings;
         Rates = rates;
         UnloadLimits = unloadLimits ?? new UnloadLimits();
+        TableType = tableType;
     }
+
+    /// <summary>
+    /// The machine's table the idle was figured for (<see cref="MachineIdle"/>): the nest's machine's
+    /// own, two-pallet when it has none or there is no machine.
+    /// </summary>
+    public MachineTableType TableType { get; }
 
     /// <summary>
     /// The rates the money was figured with, resolved from the shop rates for the nest's machine;
@@ -285,9 +292,10 @@ public sealed class NestEstimate
     public double? HandlingCost => LoadCost + UnloadCost + PackingCost;
 
     /// <summary>
-    /// Minutes the machine waits at pallet changes for sheets to be loaded and parts unloaded
-    /// (<see cref="PalletIdle"/>). Beside a plate that could not be timed the wait is an upper
-    /// bound, and <see cref="Warnings"/> names the plates whose idle is approximate.
+    /// Minutes the machine waits for sheets to be loaded and parts unloaded on its table
+    /// (<see cref="MachineIdle"/>, <see cref="TableType"/>). On two pallets, beside a plate that
+    /// could not be timed the wait is an upper bound, and <see cref="Warnings"/> names the plates
+    /// whose idle is approximate; on a single table it is every handling minute.
     /// </summary>
     public double? IdleMinutes => Plates.Aggregate((double?)0, (total, plate) => total + (plate.Cost?.IdleMinutes ?? 0));
 

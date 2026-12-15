@@ -69,7 +69,7 @@ public static partial class NestEstimator
             }
         }
 
-        // The nest posts as one program, the sheets fed by pallet changes, so setup is paid once and
+        // The nest posts as one program, the sheets fed in turn, so setup is paid once and
         // spread over the nest's plates by sheet area times copies; a plate without parts takes none.
         // Weighing against every plate, not only the estimated ones, keeps a subset to its own share.
         var setupWeight = nest.Plates.Sum(SetupWeight);
@@ -175,7 +175,8 @@ public static partial class NestEstimator
             plates.Add(estimate);
         }
 
-        plates = WithPalletIdle(plates, rates, warnings);
+        var table = options.Machine?.TableType ?? MachineTableType.TwoPallet;
+        plates = WithIdle(plates, table, rates, warnings);
 
         if (unpriced.Count > 0)
             warnings.Add($"{(unpriced.Count == 1 ? "Plate" : "Plates")} {string.Join(", ", unpriced)} "
@@ -200,7 +201,7 @@ public static partial class NestEstimator
                         + "or no thickness), so the weight limits could not judge how it is unloaded.");
             }
         }
-        return new NestEstimate(parameters, process, plates, drawings, warnings, rates, limits);
+        return new NestEstimate(parameters, process, plates, drawings, warnings, rates, limits, table);
     }
 
     /// <summary>
@@ -564,11 +565,13 @@ public static partial class NestEstimator
         return MachineCuttingDefaults.ApplyTo(parameters, machine, nest) ? parameters : null;
     }
 
-    // The estimated plates' sheets in cut order (plate order, each plate's copies together) on a
-    // two-pallet table: each plate's cost gains the machine idle its loading and unloading causes.
-    // An untimed plate's cut counts as zero (PalletIdle), so the idle beside it is an upper bound
-    // and a warning names the plates it touches, rather than leaving their costs unknown.
-    private static List<PlateEstimate> WithPalletIdle(List<PlateEstimate> plates, CostRates rates, List<string> warnings)
+    // The estimated plates' sheets in cut order (plate order, each plate's copies together): each
+    // plate's cost gains the machine idle its loading and unloading causes on the machine's table
+    // (MachineIdle). On two pallets an untimed plate's cut counts as zero (PalletIdle), so the idle
+    // beside it is an upper bound and a warning names the plates it touches, rather than leaving
+    // their costs unknown; on a single table the idle is the handling itself, whatever the cut.
+    private static List<PlateEstimate> WithIdle(List<PlateEstimate> plates, MachineTableType table, CostRates rates,
+        List<string> warnings)
     {
         var sheets = new List<PalletSheet>();
         foreach (var plate in plates)
@@ -577,7 +580,7 @@ public static partial class NestEstimator
             for (var copy = 0; copy < quantity; copy++)
                 sheets.Add(new PalletSheet(plate.Time?.Total, rates.LoadMinutes, plate.Cost.UnloadMinutes / quantity));
         }
-        var idle = PalletIdle.For(sheets);
+        var idle = MachineIdle.For(table, sheets);
 
         var result = new List<PlateEstimate>(plates.Count);
         var approximate = new List<int>();

@@ -206,15 +206,14 @@ share of the setup, each part's unload class (null: one person) and each part's 
   where `NestEstimator.RatesFor` takes the setup minutes from the machine's `setupMinutes` when
   it has one, else the shop-wide value, and the hourly rate is that machine's;
   each part its area share. The estimator charges setup once per nest: the post writes the whole
-  nest as one program and the operator confirms each pallet change, so there is one setup however
-  many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
+  nest as one program and the operator confirms each next sheet (a pallet change, or reloading a
+  single table), so there is one setup however many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
   of it, weighed against every plate in the nest, so estimating some plates charges only their
   share; a plate without parts carries none.
 - **Handling** = loading plus unloading at the labor rate. Loading is `LoadMinutes` × quantity
   (every sheet cut), each part its area share. Unloading is each part's class minutes ×
-  quantity. The operator loads and unloads while the other pallet cuts, so this is labor, not
-  machine time. Minutes of zero cost zero with or without a labor rate, so a shop that sets no
-  handling keeps its totals. A labor rate of zero charges nothing for the minutes (money zero,
+  quantity. This is labor; the machine time it holds up is **Idle** below. Minutes of zero
+  cost zero with or without a labor rate, so a shop that sets no handling keeps its totals. A labor rate of zero charges nothing for the minutes (money zero,
   totals stay numbers); the estimator says so in an informational warning ("Labor rate is 0:
   loading and unloading are not charged separately.") that does not touch `IsComplete`. Only
   minutes without a labor rate (`CostRates.LaborRate` null, which `RatesFor` gives only for a
@@ -224,21 +223,38 @@ share of the setup, each part's unload class (null: one person) and each part's 
   With one, a part whose weight is unknown makes packing, handling and the totals null, and the
   estimator warns. The estimator weighs a part as it does for its unload class
   (`PartUnload.Pounds`: drawing area × nest thickness × density).
-- **Idle** = the machine's wait at pallet changes when handling outlasts a cut, at the hourly
-  rate (`PalletIdle`, applied by `PlateCostBreakdown.WithIdle`). The estimated plates' sheets
-  run in plate order, each plate's copies together. While sheet k cuts, the operator unloads
-  sheet k − 1 and loads sheet k + 1; when that takes longer than sheet k's cut, the machine
-  waits the difference. The first sheet loads before the program (setup) and the last sheet
-  unloads after it, so neither makes the machine wait. Each wait is charged to the sheets that
-  caused it, split by the unload and load minutes: a plate's load wait goes to its parts by area,
-  its unload wait by each part's unload minutes. `IdleMinutes` is over every copy. A sheet whose
-  cut time is unknown (its plate could not be timed) counts as cutting in no time, so the
-  handling beside it is all wait: an upper bound, never an understatement, that keeps the
-  neighbors' costs known (`PalletSheetIdle.Approximate`), and a warning names the plates whose
-  idle is approximate and may be high. The untimed plate's own machine cost and total stay null.
-  A wait without an hourly rate gives null money. No handling minutes means no wait. Estimating some plates
-  (`PlateIndices`, MCP `plateIndex`) runs only those sheets in the chain, as if they were their own
-  program; plates left out do not separate them.
+- **Idle** = the machine's wait for handling, at the hourly rate, figured for the table of the
+  nest's machine (`MachineConfig.TableType`, Tools > Machine Configuration > General > Table;
+  `NestEstimate.TableType`; `MachineIdle.For` picks the model and `PlateCostBreakdown.WithIdle`
+  applies it). A machine with no table type, an unknown one, or no machine at all is two-pallet,
+  so its estimate is the same as before table types existed. A machine file holds `tableType`
+  only once one was set (`"singleTable"`, or `"twoPallet"` after a change back, so the shared
+  settings' replace guard never sees it dropped); a value this version does not know is kept
+  as written.
+  - **Single table** (no pallet changer, `SingleTableIdle`): nothing is handled while a sheet
+    cuts, so the machine stands through every load and unload and each sheet's idle is its own
+    load and unload minutes; `IdleMinutes` equals `LoadMinutes + UnloadMinutes`. Handling is
+    still charged at the labor rate on top. The wait is charged to its causes as on two pallets:
+    a plate's load wait to its parts by area, its unload wait by each part's unload minutes. A
+    sheet's cut time does not enter, so an untimed plate's idle is exact and priced (never
+    approximate, never zero); its own machine cost and total stay null. Every sheet counts,
+    the first load and the last unload included.
+  - **Two pallets** (shuttle, the default, `PalletIdle`): the wait at pallet changes when
+    handling outlasts a cut. While sheet k cuts, the operator unloads sheet k − 1 and loads
+    sheet k + 1; when that takes longer than sheet k's cut, the machine waits the difference.
+    The first sheet loads before the program (setup) and the last sheet unloads after it, so
+    neither makes the machine wait. Each wait is charged to the sheets that caused it, split by
+    the unload and load minutes: a plate's load wait goes to its parts by area, its unload wait
+    by each part's unload minutes. A sheet whose cut time is unknown (its plate could not be
+    timed) counts as cutting in no time, so the handling beside it is all wait: an upper bound,
+    never an understatement, that keeps the neighbors' costs known
+    (`PalletSheetIdle.Approximate`), and a warning names the plates whose idle is approximate
+    and may be high. The untimed plate's own machine cost and total stay null.
+
+  On either table the estimated plates' sheets run in plate order, each plate's copies together,
+  and `IdleMinutes` is over every copy. A wait without an hourly rate gives null money. No
+  handling minutes means no wait. Estimating some plates (`PlateIndices`, MCP `plateIndex`) runs
+  only those sheets, as if they were their own program; plates left out do not separate them.
 - A part's values are over every copy, setup once; they sum to the plate's when it has parts.
   A missing sheet cost, hourly rate or time gives null money, never zero, and a null makes every
   total that includes it null.
@@ -313,6 +329,8 @@ It runs on the caller's thread and never changes the nest.
   materials and the rates `MachineSettingsSource.LoadShopRates` reads (their status names
   missing or unreadable rates). What it shows comes from the toolkit-neutral
   `CostEstimateReport` (`OpenNest.Desktop.Estimating`): totals (handling and idle time and money;
+  the rates line ends with ", single table" for a single-table machine, and the Idle column's
+  tooltip, `IdleNote`, explains the idle for the machine's table;
   material as steps: sheets cost, the remnant credit as a negative line only while the credit is on
   and the markup as a signed line only when it is not 1, down to a **Material** subtotal, labeled
   **Material (with markup)** with a markup; the markup line is the difference of the rounded lines,
@@ -375,7 +393,7 @@ rounded to four decimals and null where unknown. Weights and rates per weight ar
 
 ```json
 {
-  "isComplete": true, "isPlanned": true, "units": "in",
+  "isComplete": true, "isPlanned": true, "units": "in", "tableType": "twoPallet",
   "cutParameters": { "feedrate": 80, "holeFeedrate": 80, "etchFeedrate": null, "rapidFeedrate": 300,
                      "pierceSeconds": 0.5, "headRaiseSeconds": null, "acceleration": true, "processRates": "Process rates from ..." },
   "rates": { "hourlyRate": 100, "materialMarkup": 1.25, "setupMinutes": 12, "remnantSalvageRate": 0,
@@ -414,6 +432,9 @@ rounded to four decimals and null where unknown. Weights and rates per weight ar
 }
 ```
 
+`tableType` is the table the idle was figured for, from the nest's machine: `twoPallet` (also
+with no machine, one not on file or a value this version does not know) or `singleTable`, where
+`idleMinutes` equals the load and unload minutes ([Idle](#plate-money-opennestestimatingplatecostbreakdown)).
 `plan` is `planned`, `plannedForEstimate`, `asSequenced` or `unplanned`; `basis` is `plateCost`,
 `nestDefault`, `weight` or `none`; `unload.handling` is `onePerson`, `twoPeople` or `crane`
 (`pounds` and `lengthRatio` are null when unknown). `totals.breakdown` and each plate's `perSheet.breakdown` are
@@ -518,8 +539,8 @@ the server is only read. Also `sheetSizes` (WIDTHxLENGTH for every group),
 when the groups to nest mix inches and millimeters; refused groups do not count). Nest defaults and machines come from the host's `MachineSettingsSource`
 without writing; money from the stored shop rates. `machine` (an id, or an exact name with case
 ignored; an ambiguous name is refused with the ids) nests, times and prices every group on that
-machine instead of the nest defaults' one: its Plate Sizes, leads, process rates and shop-rate
-hourly rate. It replaces the machine on an in-memory copy of the nest defaults, so the stored
+machine instead of the nest defaults' one: its Plate Sizes, leads, process rates, shop-rate
+hourly rate and table type (each group's `estimate.tableType`). It replaces the machine on an in-memory copy of the nest defaults, so the stored
 defaults never change. It changes neither the session nor the server:
 
 ```json

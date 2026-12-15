@@ -103,8 +103,9 @@ too.
 
 ## Loading and unloading {#handling}
 
-While one pallet cuts, the operator loads the next sheet and unloads the parts from the last
-one, so this time is charged at the **Labor rate**, not the machine's hourly rate:
+Loading sheets and unloading parts is the operator's time, charged at the **Labor rate**.
+Any time the machine stands waiting for it is charged separately as
+[idle](#idle):
 
 - **Loading**: the **Load per sheet** minutes for every sheet cut, so a plate cut three
   times loads three sheets. Each part carries a share by its area, as with the sheet cost.
@@ -126,13 +127,24 @@ To choose for a drawing yourself, double-click it on the main window's **Drawing
 
 ### Machine waiting on handling {#idle}
 
-When loading the next sheet and unloading the last one take longer than the sheet now
-cutting, the machine sits waiting for the pallet change. That wait is the **Idle time**,
-charged at the machine's hourly rate as **Idle**. For example, a sheet that cuts in 4
-minutes while its neighbor's 30 parts take 15 minutes to unload leaves the machine idle
-about 11 minutes, plus the time to load the next sheet. The first sheet is loaded before the program starts and the last sheet
-is unloaded after it ends, so neither makes the machine wait. The wait is charged to the
-parts whose loading and unloading caused it: slow-to-unload parts carry more of it.
+The machine's hourly rate is also charged, as **Idle**, for the **Idle time**: the time the
+machine stands waiting on loading and unloading. How much that is depends on the nest
+machine's **Table** ([Machines](machines.md#table-type)):
+
+- **Two pallets (shuttle)**: while one sheet cuts, the operator loads the next sheet and
+  unloads the last one. When that takes longer than the sheet now cutting, the machine sits
+  waiting for the pallet change. For example, a sheet that cuts in 4 minutes while its
+  neighbor's 30 parts take 15 minutes to unload leaves the machine idle about 11 minutes, plus
+  the time to load the next sheet. The first sheet is loaded before the program starts and the
+  last sheet is unloaded after it ends, so neither makes the machine wait.
+- **Single table**: nothing is loaded or unloaded while the machine cuts, so every minute of
+  loading and unloading is idle. Three sheets at 4 minutes to load and 10 minutes to unload
+  leave the machine idle 42 minutes. The rates line under the totals ends with
+  **single table**.
+
+Either way the wait is charged to the parts whose loading and unloading caused it:
+slow-to-unload parts carry more of it. A nest with no machine, or one not on file, is
+estimated as two pallets.
 
 ### Charge full sheet {#charge-full-sheet}
 
@@ -181,7 +193,7 @@ While the server can't be reached the shared rates are read-only and **Save** is
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
 - **Setup per program:** the shop's setup minutes, used by every machine without its own
   **Setup min**, charged at the machine's hourly rate once for the whole nest, which
-  posts as one program with pallet changes between sheets. The setup is shared across the
+  posts as one program, the operator confirming each next sheet. The setup is shared across the
   plates by sheet area, so a layout cut three times takes three times the share.
 - **Labor rate:** charged for loading sheets and unloading parts (see
   [Loading and unloading](#handling)). Leave it at **0** if your hourly rates already pay

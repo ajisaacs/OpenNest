@@ -51,7 +51,9 @@ namespace OpenNest.Mcp.Tools
                 + "(no rate inputs); a missing hourly rate or sheet cost gives null money and a warning, never zero. "
                 + "Returns JSON. isComplete is false with unplaced parts or an unplanned or untimed plate; an unplanned "
                 + "plate was timed without leads, so its time is low. Times are in seconds, and accelerationLoss is "
-                + "already inside them. Plate indexes are 0-based as in inspect_plate; warnings number plates from 1."
+                + "already inside them. tableType (twoPallet or singleTable, from the nest's machine) decides idle: on "
+                + "two pallets the wait when handling outlasts a cut, on a single table every handling minute. "
+                + "Plate indexes are 0-based as in inspect_plate; warnings number plates from 1."
         )]
         public string EstimateNest(
             [Description("0-based index of the plate to estimate, or -1 for every occupied plate")] int plateIndex = -1,
@@ -182,6 +184,7 @@ namespace OpenNest.Mcp.Tools
                 isComplete = estimate.IsComplete,
                 isPlanned = estimate.IsPlanned,
                 units = nest.Units == Units.Millimeters ? "mm" : "in",
+                tableType = TableTypeName(estimate.TableType),
                 cutParameters = new
                 {
                     feedrate = parameters.Feedrate,
@@ -400,5 +403,9 @@ namespace OpenNest.Mcp.Tools
         internal static double Seconds(TimeSpan time) => System.Math.Round(time.TotalSeconds, 3);
 
         internal static double Round(double value) => System.Math.Round(value, 6);
+
+        // How the machine's table is fed, which decides the idle: "twoPallet" or "singleTable".
+        internal static string TableTypeName(MachineTableType table) =>
+            table == MachineTableType.SingleTable ? "singleTable" : "twoPallet";
     }
 }

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using OpenNest.Estimating;
 using OpenNest.Math;
 
 namespace OpenNest.Data;
@@ -37,6 +40,34 @@ public class MachineConfig
     /// until set (the machine then gives nests no clamps).
     /// </summary>
     public MachineClamps? Clamps { get; set; }
+
+    /// <summary>
+    /// How the table is fed, for the machine idle in cost estimates: two pallets with a shuttle
+    /// (the default) or a single table with no pallet changer. A missing or unknown value reads as
+    /// <see cref="MachineTableType.TwoPallet"/>.
+    /// </summary>
+    [JsonIgnore]
+    public MachineTableType TableType
+    {
+        get => TableTypeValue is { ValueKind: JsonValueKind.String } value
+            && Enum.TryParse<MachineTableType>(value.GetString(), ignoreCase: true, out var table)
+            && Enum.IsDefined(table)
+            && !int.TryParse(value.GetString(), out _)
+                ? table
+                : MachineTableType.TwoPallet;
+        // Two pallets on a machine that never stored a table stays unwritten; once one is stored it
+        // is written out, so the shared settings' replace guard never sees the field dropped.
+        set => TableTypeValue = value == MachineTableType.TwoPallet && TableTypeValue is null
+            ? null
+            : JsonSerializer.SerializeToElement(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
+    }
+
+    // The stored value as read: absent until a table type is set, so older machine files stay as
+    // they are, and kept as given when it is a newer OpenNest's table type this version does not know.
+    [JsonInclude]
+    [JsonPropertyName("tableType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private JsonElement? TableTypeValue { get; set; }
 
     public MotionConfig GetMotionOrPlaceholder() => Motion ?? MotionConfig.Placeholder(Units);
 

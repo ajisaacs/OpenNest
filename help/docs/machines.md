@@ -156,6 +156,19 @@ raised. Time it on the machine: run the same long rapid with and without a head 
 the difference. Leave it blank to add nothing. With a heat start limit set, Plan Cutting also uses it
 to choose which part to cut next.
 
+## Table: two pallets or single table {#table-type}
+
+**Table**, on the machine's **General** tab, says how sheets get onto the machine. The
+[cost estimate](cost-estimate.md#idle) uses it to charge the time the machine stands waiting
+while sheets are loaded and parts unloaded:
+
+- **Two pallets (shuttle)**: the operator loads and unloads one pallet while the other cuts,
+  so the machine waits only when that takes longer than the cut. New machines start here.
+- **Single table**: the machine has no pallet changer, so it stands still through every
+  sheet load and every unload, and all of that time is charged as machine idle.
+
+Click **Save** to keep the change.
+
 ## Spacing from the machine {#machine-spacing}
 
 The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spacing**. Tick

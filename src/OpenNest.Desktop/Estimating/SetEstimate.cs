@@ -217,7 +217,7 @@ public sealed class SetEstimate
     /// <summary>Every group's operator handling time; null when any group was not nested.</summary>
     public TimeSpan? HandlingTime => Groups.Aggregate((TimeSpan?)TimeSpan.Zero, (total, g) => g.Estimate == null ? null : total + g.Estimate.HandlingTime);
 
-    /// <summary>The machine's wait at pallet changes for handling, at the hourly rate.</summary>
+    /// <summary>The machine's wait for handling on each group's machine table, at the hourly rate.</summary>
     public double? IdleCost => SumMoney(e => e.IdleCost);
 
     /// <summary>Every group's machine wait for handling; null when any group was not nested or its wait is unknown.</summary>

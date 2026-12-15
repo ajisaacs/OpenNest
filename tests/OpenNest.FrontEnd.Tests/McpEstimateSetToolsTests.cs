@@ -152,6 +152,7 @@ public sealed class McpEstimateSetToolsTests : IDisposable
         var groups = root.GetProperty("groups").EnumerateArray().ToList();
         Assert.Equal(["Aluminum", "Mild Steel"], groups.Select(g => g.GetProperty("material").GetString()));
         Assert.All(groups, g => Assert.Equal("Rectangles", g.GetProperty("engine").GetString()));
+        Assert.All(groups, g => Assert.Equal("twoPallet", g.GetProperty("estimate").GetProperty("tableType").GetString()));
         Assert.All(groups, g => Assert.Equal("plannedForEstimate",
             g.GetProperty("estimate").GetProperty("plates")[0].GetProperty("plan").GetString()));
         var drawings = root.GetProperty("drawings").EnumerateArray().ToList();
