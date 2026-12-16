@@ -176,6 +176,10 @@ public sealed class BomSetImportTests : IDisposable
         Assert.Equal(new[] { (same.Id, 2), (changed.Id, 6), (created.Id, 1) },
             edit.Members.Select(m => (m.DrawingId, m.Quantity)));
         Assert.Empty(sets.Creates);
+        // What it stored is measured at once, so the library lists its size and holes.
+        Assert.Equal(new[] { (revised.PackageSha256, 3.0), (created.PackageSha256, 4.0) },
+            library.Geometry.Select(g => (g.Key, g.Value.Length)).OrderBy(g => g.Item2));
+        Assert.Equal(new[] { 3.0, 4.0 }, written.Select(r => r.Geometry!.Length));
     }
 
     [Fact]
@@ -228,8 +232,10 @@ public sealed class BomSetImportTests : IDisposable
 
     // What the desktop's Import BOM dialog sends for each drawing.
     private static List<DrawingSetImportItem> Items(IEnumerable<BomSetDrawing> drawings, long[]? quantities = null) =>
-        drawings.Select((d, i) => new DrawingSetImportItem(d.Label, Metadata(d), d.Package, quantities?[i] ?? d.Quantity))
-            .ToList();
+        drawings.Select((d, i) => new DrawingSetImportItem(d.Label, Metadata(d), d.Package, quantities?[i] ?? d.Quantity)
+        {
+            Drawing = d.Drawing,
+        }).ToList();
 
     private static DrawingLibraryRecord Metadata(BomSetDrawing drawing, string? name = null) => new()
     {

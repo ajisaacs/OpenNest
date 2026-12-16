@@ -35,3 +35,27 @@ public interface IDrawingLibraryStore : IDrawingLibrary
     Task<bool> StoreGeometryAsync(string sha256, DrawingGeometrySummary summary,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
+
+internal static class DrawingLibraryStoreExtensions
+{
+    /// <summary>
+    /// Measures <paramref name="drawing"/>, just saved as <paramref name="saved"/>, and stores the
+    /// summary so the library lists its size and holes at once. Best effort: the save already
+    /// succeeded, and the server's worker measures any package left without one.
+    /// </summary>
+    public static async Task StoreMeasuredGeometryAsync(this IDrawingLibraryStore library, DrawingLibraryRecord saved,
+        Drawing drawing, Units units, CancellationToken cancellationToken)
+    {
+        if (saved.Geometry is { Version: >= DrawingGeometrySummary.CurrentVersion } || string.IsNullOrEmpty(saved.PackageSha256))
+            return;
+        try
+        {
+            var summary = await Task.Run(() => DrawingGeometrySummary.Measure(drawing, units), cancellationToken);
+            if (await library.StoreGeometryAsync(saved.PackageSha256.ToLowerInvariant(), summary, cancellationToken))
+                saved.Geometry = summary;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+        }
+    }
+}

@@ -23,6 +23,12 @@ public sealed class DrawingSetImportItem
     public byte[] Package { get; }
 
     public long Quantity { get; }
+
+    /// <summary>
+    /// The drawing the package holds, when the caller has it: a drawing the import stores is
+    /// measured from it so the library lists its size and holes at once.
+    /// </summary>
+    public Drawing? Drawing { get; init; }
 }
 
 /// <summary>What an import does with one drawing.</summary>
@@ -270,7 +276,11 @@ public sealed class DrawingSetImport
                     $"The nest server returned a different library drawing than '{entry.Item.Label}'. Import again to check what was stored.",
                     written, new IOException("Unexpected drawing id."));
             if (entry.Action != DrawingSetImportAction.Reuse)
+            {
                 written.Add(record);
+                if (entry.Item.Drawing is { } drawing)
+                    await library.StoreMeasuredGeometryAsync(record, drawing, entry.Item.Metadata.Units, cancellationToken);
+            }
             members.Add((record, (int)entry.Item.Quantity));
         }
 

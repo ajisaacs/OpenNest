@@ -143,7 +143,8 @@ namespace OpenNest.Forms
                 CutType = cutType,
                 Settings = DrawingNestingSettings.FromDrawing(drawing.Drawing),
                 SavedBy = savedBy,
-            }, drawing.Package, drawing.Quantity);
+            }, drawing.Package, drawing.Quantity)
+            { Drawing = drawing.Drawing };
 
         private void Populate()
         {

@@ -289,25 +289,8 @@ public sealed class DrawingLibrarySaveSession
         var outcome = revise == null ? DrawingLibrarySaveOutcome.Created
             : saved.Revision == revise.Revision ? DrawingLibrarySaveOutcome.Unchanged
             : DrawingLibrarySaveOutcome.Revised;
-        await StoreGeometryAsync(saved, cancellationToken);
+        await _library.StoreMeasuredGeometryAsync(saved, Drawing, Nest.Units, cancellationToken);
         return Finish(saved, outcome, recoveredEarlierSave: false);
-    }
-
-    // Measures the saved drawing so the library shows its size and holes at once. Best effort:
-    // the save already succeeded, and the server's worker measures any package left without one.
-    private async Task StoreGeometryAsync(DrawingLibraryRecord saved, CancellationToken cancellationToken)
-    {
-        if (saved.Geometry is { Version: >= DrawingGeometrySummary.CurrentVersion })
-            return;
-        try
-        {
-            var summary = DrawingGeometrySummary.Measure(Drawing, Nest.Units);
-            if (await _library.StoreGeometryAsync(saved.PackageSha256.ToLowerInvariant(), summary, cancellationToken))
-                saved.Geometry = summary;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-        }
     }
 
     // The revision a pending save would have produced, when the server holds it with exactly

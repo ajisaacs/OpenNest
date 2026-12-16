@@ -20,6 +20,16 @@ internal sealed class InMemoryDrawingLibrary : IDrawingLibraryStore
     /// <summary>Every write requested, in order: ("upload" | "update", id).</summary>
     public List<(string Kind, Guid Id)> Writes { get; } = new();
 
+    /// <summary>Measured sizes stored by package hash.</summary>
+    public Dictionary<string, DrawingGeometrySummary> Geometry { get; } = new();
+
+    public Task<bool> StoreGeometryAsync(string sha256, DrawingGeometrySummary summary,
+        CancellationToken cancellationToken = default)
+    {
+        Geometry[sha256] = summary;
+        return Task.FromResult(true);
+    }
+
     public IEnumerable<DrawingLibraryRecord> Current => _revisions.Values.Select(r => r[^1]);
 
     public DrawingLibraryRecord Get(Guid id) => _revisions[id][^1];
