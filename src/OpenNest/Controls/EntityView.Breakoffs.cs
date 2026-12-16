@@ -191,13 +191,7 @@ namespace OpenNest.Controls
             if (BreakoffLayouts.Count == 0)
                 return;
 
-            using var scrapFill = new SolidBrush(Color.FromArgb(55, 255, 170, 0));
-            using var selectedScrapFill = new SolidBrush(Color.FromArgb(95, 255, 170, 0));
-            using var cutPen = new Pen(Color.FromArgb(0, 200, 255), 2.5f);
-            using var leadPen = new Pen(Color.FromArgb(0, 200, 255), 1.5f);
-            using var tabPen = new Pen(Color.Red, 3f);
-            using var handleBrush = new SolidBrush(Color.Red);
-            using var handlePen = new Pen(Color.White, 1f);
+            using var pens = new FeaturePens();
 
             for (var b = 0; b < BreakoffLayouts.Count; b++)
             {
@@ -206,27 +200,62 @@ namespace OpenNest.Controls
                     continue;
                 var selected = b == SelectedBreakoffIndex;
 
-                var scrap = Outline(layout.Scrap);
-                if (scrap.Length >= 3)
-                    g.FillPolygon(selected ? selectedScrapFill : scrapFill, scrap);
-
-                foreach (var cut in layout.Cuts)
-                {
-                    var points = Outline(cut);
-                    if (points.Length >= 2)
-                        g.DrawLines(cutPen, points);
-                }
+                DrawScrapAndCuts(g, pens, selected, layout.Scrap, layout.Cuts);
 
                 foreach (var center in layout.TabCenters)
                 {
                     var from = PointWorldToGraph(layout.PointAt(center - layout.TabWidth / 2));
                     var to = PointWorldToGraph(layout.PointAt(center + layout.TabWidth / 2));
-                    g.DrawLine(tabPen, from, to);
-                    DrawTabHandle(g, handleBrush, handlePen, layout.PointAt(center), selected);
+                    g.DrawLine(pens.Tab, from, to);
+                    DrawTabHandle(g, pens.Handle, pens.HandleOutline, layout.PointAt(center), selected);
                 }
             }
 
-            DrawEntryMarks(g, leadPen);
+            DrawEntryMarks(g, pens.Lead);
+        }
+
+        // Breakoffs and tabbed cutouts draw in the same colors: scrap (or slug) fill, heavier when
+        // selected; cuts; lead marks; tabs; and tab handles.
+        private sealed class FeaturePens : IDisposable
+        {
+            public SolidBrush Fill { get; } = new(Color.FromArgb(55, 255, 170, 0));
+            public SolidBrush SelectedFill { get; } = new(Color.FromArgb(95, 255, 170, 0));
+            public Pen Cut { get; } = new(Color.FromArgb(0, 200, 255), 2.5f);
+            public Pen Lead { get; } = new(Color.FromArgb(0, 200, 255), 1.5f);
+            public Pen Tab { get; } = new(Color.Red, 3f);
+            public SolidBrush Handle { get; } = new(Color.Red);
+            public Pen HandleOutline { get; } = new(Color.White, 1f);
+
+            public void Dispose()
+            {
+                Fill.Dispose();
+                SelectedFill.Dispose();
+                Cut.Dispose();
+                Lead.Dispose();
+                Tab.Dispose();
+                Handle.Dispose();
+                HandleOutline.Dispose();
+            }
+        }
+
+        // Fills a feature's scrap or slug, then strokes its cuts over it.
+        private void DrawScrapAndCuts(Graphics g, FeaturePens pens, bool selected, IReadOnlyList<Entity> scrap,
+            IEnumerable<IReadOnlyList<Entity>> cuts)
+        {
+            var outline = Outline(scrap);
+            if (outline.Length >= 3)
+                g.FillPolygon(selected ? pens.SelectedFill : pens.Fill, outline);
+            DrawPaths(g, pens.Cut, cuts);
+        }
+
+        private void DrawPaths(Graphics g, Pen pen, IEnumerable<IReadOnlyList<Entity>> paths)
+        {
+            foreach (var path in paths)
+            {
+                var points = Outline(path);
+                if (points.Length >= 2)
+                    g.DrawLines(pen, points);
+            }
         }
 
         // A short stroke from the pierce side into each cut's entry, a fixed size on screen.

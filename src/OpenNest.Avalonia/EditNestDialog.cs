@@ -223,12 +223,12 @@ namespace OpenNest.Avalonia
             AddRow(edges, 2, "Right :", right, UnitLabel());
             AddRow(edges, 3, "Bottom :", bottom, UnitLabel());
 
-            var leftColumn = new StackPanel { Spacing = 14, Width = 280, Children = { plate, Group("Edge Spacing", edges) } };
+            var leftColumn = new StackPanel { Spacing = 14, Width = 280, Children = { plate, DialogLayout.Group("Edge Spacing", edges) } };
             var columns = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 16,
-                Children = { leftColumn, Group("Quadrant", quadrant) },
+                Children = { leftColumn, DialogLayout.Group("Quadrant", quadrant) },
             };
             return new StackPanel { Margin = new Thickness(6, 10), Spacing = 14, Children = { columns, useForNewNests } };
         }
@@ -288,23 +288,6 @@ namespace OpenNest.Avalonia
             Grid.SetColumn(suffix, 2);
             grid.Children.Add(suffix);
         }
-
-        // A titled box, as the WinForms group boxes.
-        private static Control Group(string header, Control content) => new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                new TextBlock { Text = header, FontWeight = FontWeight.SemiBold },
-                new Border
-                {
-                    BorderBrush = Brush.Parse("#C8CDD2"),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(10),
-                    Child = content,
-                },
-            },
-        };
 
         private static IReadOnlyList<string> ThicknessItems(Units units) =>
             StandardThicknesses.Entries.Select(entry => StandardThicknesses.Label(entry, units)).ToList();

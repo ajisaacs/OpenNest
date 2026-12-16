@@ -79,13 +79,7 @@ namespace OpenNest.Controls
             if (TabbedCutoutLayouts.Count == 0)
                 return;
 
-            using var slugFill = new SolidBrush(Color.FromArgb(55, 255, 170, 0));
-            using var selectedSlugFill = new SolidBrush(Color.FromArgb(95, 255, 170, 0));
-            using var cutPen = new Pen(Color.FromArgb(0, 200, 255), 2.5f);
-            using var leadPen = new Pen(Color.FromArgb(0, 200, 255), 1.5f);
-            using var tabPen = new Pen(Color.Red, 3f);
-            using var handleBrush = new SolidBrush(Color.Red);
-            using var handlePen = new Pen(Color.White, 1f);
+            using var pens = new FeaturePens();
 
             for (var c = 0; c < TabbedCutoutLayouts.Count; c++)
             {
@@ -94,32 +88,15 @@ namespace OpenNest.Controls
                     continue;
                 var selected = c == SelectedTabbedCutoutIndex;
 
-                var slug = Outline(layout.Loop);
-                if (slug.Length >= 3)
-                    g.FillPolygon(selected ? selectedSlugFill : slugFill, slug);
-
-                foreach (var piece in layout.Pieces)
-                {
-                    var points = Outline(piece);
-                    if (points.Length >= 2)
-                        g.DrawLines(cutPen, points);
-                }
-
-                foreach (var tab in layout.Tabs)
-                {
-                    var points = Outline(tab);
-                    if (points.Length >= 2)
-                        g.DrawLines(tabPen, points);
-                }
+                DrawScrapAndCuts(g, pens, selected, layout.Loop, layout.Pieces);
+                DrawPaths(g, pens.Tab, layout.Tabs);
 
                 foreach (var center in layout.TabCenters)
-                {
-                    DrawTabHandle(g, handleBrush, handlePen, layout.PointAt(center), selected);
-                }
+                    DrawTabHandle(g, pens.Handle, pens.HandleOutline, layout.PointAt(center), selected);
 
                 // Each piece is pierced in the slug, at its start.
                 foreach (var (entry, slugDirection) in layout.Entries)
-                    DrawEntryMark(g, leadPen, entry, slugDirection);
+                    DrawEntryMark(g, pens.Lead, entry, slugDirection);
             }
         }
     }

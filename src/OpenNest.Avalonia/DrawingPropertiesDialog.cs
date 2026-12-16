@@ -137,10 +137,10 @@ namespace OpenNest.Avalonia
                 Width = 420,
                 Children =
                 {
-                    Group("Drawing", drawingGroup),
-                    Group("Nesting", nestingGroup),
-                    Group("Color", colorGroup),
-                    Group("Details", detailsGroup),
+                    DialogLayout.Group("Drawing", drawingGroup),
+                    DialogLayout.Group("Nesting", nestingGroup),
+                    DialogLayout.Group("Color", colorGroup),
+                    DialogLayout.Group("Details", detailsGroup),
                 },
             };
             var previewBox = new Border
@@ -270,23 +270,6 @@ namespace OpenNest.Avalonia
             }
             return grid;
         }
-
-        // A titled box, as the WinForms group boxes.
-        private static Control Group(string header, Control content) => new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                new TextBlock { Text = header, FontWeight = FontWeight.SemiBold },
-                new Border
-                {
-                    BorderBrush = Brush.Parse("#C8CDD2"),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(10),
-                    Child = content,
-                },
-            },
-        };
     }
 
     /// <summary>

@@ -95,8 +95,8 @@ namespace OpenNest.Avalonia
 
             var groups = new[]
             {
-                Group("General", general), Group("Plate Size", plate), Group("Quadrant", quadrantPanel),
-                Group("Spacing", spacing), Group("Auto Nest", nesting),
+                DialogLayout.Group("General", general), DialogLayout.Group("Plate Size", plate), DialogLayout.Group("Quadrant", quadrantPanel),
+                DialogLayout.Group("Spacing", spacing), DialogLayout.Group("Auto Nest", nesting),
             };
             // Nothing typed here could be saved, so show the values without inviting edits.
             foreach (var group in groups)
@@ -229,22 +229,5 @@ namespace OpenNest.Avalonia
             }
             return grid;
         }
-
-        // A titled box, as the WinForms group boxes.
-        private static Control Group(string header, Control content) => new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                new TextBlock { Text = header, FontWeight = FontWeight.SemiBold },
-                new Border
-                {
-                    BorderBrush = Brush.Parse("#C8CDD2"),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(10),
-                    Child = content,
-                },
-            },
-        };
     }
 }

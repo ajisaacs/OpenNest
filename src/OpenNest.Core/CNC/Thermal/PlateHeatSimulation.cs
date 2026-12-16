@@ -1062,26 +1062,11 @@ namespace OpenNest.CNC.Thermal
                 for (var column = firstColumn; column <= lastColumn; column++)
                 {
                     var index = row * Columns + column;
-                    if (Contains(polygon, CellCenter(index)))
+                    if (RingContainment.Contains(polygon, CellCenter(index)))
                         cells.Add(index);
                 }
             }
             return cells.ToArray();
-        }
-
-        // Even-odd ray test; the polygon need not repeat its first point.
-        private static bool Contains(List<Vector> polygon, Vector point)
-        {
-            var inside = false;
-            for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
-            {
-                var a = polygon[i];
-                var b = polygon[j];
-                if ((a.Y > point.Y) != (b.Y > point.Y)
-                    && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
-                    inside = !inside;
-            }
-            return inside;
         }
 
         private sealed record Checkpoint(double Time, int StraightSteps, int Number,

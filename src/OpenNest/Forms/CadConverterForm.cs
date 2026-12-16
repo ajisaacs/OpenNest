@@ -799,24 +799,43 @@ namespace OpenNest.Forms
         private static bool KeepsTabs(int tabCount, double tabWidth, List<double> currentCenters, double currentWidth) =>
             tabCount == currentCenters.Count && Math.Tolerance.IsEqualTo(tabWidth, currentWidth);
 
-        private void OnBreakoffEdited(object sender, int index)
+        // Breakoffs and tabbed cutouts edit alike: their settings dialog opens loaded with the
+        // feature at the index, and a feature reconfigured from the accepted settings replaces it.
+        // Nothing changes when there is no such feature, the dialog is cancelled or the settings
+        // do not fit (reconfigure returns null).
+        private void EditFeature<T, TDialog>(int index, Func<FileListItem, List<T>> features,
+            Func<TDialog> createDialog, Action<TDialog, T> load, Func<TDialog, bool> ask,
+            Func<FileListItem, T, TDialog, T> reconfigure, Action<FileListItem> changed)
+            where T : class
+            where TDialog : Form
         {
-            if (ItemWithFeature(index, i => i.Breakoffs.Count) is not { } item)
+            if (ItemWithFeature(index, i => features(i).Count) is not { } item)
                 return;
 
-            var current = item.Breakoffs[index];
-            using var dialog = new BreakoffDialog();
-            dialog.LoadBreakoff(current);
-            if (!AskBreakoffSettings(dialog))
+            var current = features(item)[index];
+            using var dialog = createDialog();
+            load(dialog, current);
+            if (!ask(dialog))
                 return;
 
+            if (reconfigure(item, current, dialog) is not { } edited)
+                return;
+
+            features(item)[index] = edited;
+            changed(item);
+        }
+
+        private void OnBreakoffEdited(object sender, int index) =>
+            EditFeature(index, i => i.Breakoffs, () => new BreakoffDialog(),
+                (dialog, current) => dialog.LoadBreakoff(current), AskBreakoffSettings, EditedBreakoff,
+                BreakoffsChanged);
+
+        // A copy of the breakoff with the dialog's settings; null when they do not fit.
+        private Breakoff EditedBreakoff(FileListItem item, Breakoff current, BreakoffDialog dialog)
+        {
             var edited = current.Clone();
             var keepTabs = KeepsTabs(dialog.TabCount, dialog.TabWidth, current.TabCenters, current.TabWidth);
-            if (!TryConfigure(item, edited, dialog, keepTabs))
-                return;
-
-            item.Breakoffs[index] = edited;
-            BreakoffsChanged(item);
+            return TryConfigure(item, edited, dialog, keepTabs) ? edited : null;
         }
 
         // Applies the dialog's settings, spacing the tabs evenly unless asked to keep them, and
@@ -963,24 +982,17 @@ namespace OpenNest.Forms
             TabbedCutoutsChanged(item);
         }
 
-        private void OnTabbedCutoutEdited(object sender, int index)
+        private void OnTabbedCutoutEdited(object sender, int index) =>
+            EditFeature(index, i => i.TabbedCutouts, () => new TabbedCutoutDialog(),
+                (dialog, current) => dialog.LoadCutout(current), AskTabbedCutoutSettings, EditedCutout,
+                TabbedCutoutsChanged);
+
+        // A copy of the cutout with the dialog's settings; null when they do not fit.
+        private TabbedCutout EditedCutout(FileListItem item, TabbedCutout current, TabbedCutoutDialog dialog)
         {
-            if (ItemWithFeature(index, i => i.TabbedCutouts.Count) is not { } item)
-                return;
-
-            var current = item.TabbedCutouts[index];
-            using var dialog = new TabbedCutoutDialog();
-            dialog.LoadCutout(current);
-            if (!AskTabbedCutoutSettings(dialog))
-                return;
-
             var edited = current.Clone();
             var keepTabs = KeepsTabs(dialog.TabCount, dialog.TabWidth, current.TabCenters, current.TabWidth);
-            if (!TryConfigure(item, edited, dialog, keepTabs))
-                return;
-
-            item.TabbedCutouts[index] = edited;
-            TabbedCutoutsChanged(item);
+            return TryConfigure(item, edited, dialog, keepTabs) ? edited : null;
         }
 
         // Applies the dialog's settings, putting the tabs in their default places unless asked to

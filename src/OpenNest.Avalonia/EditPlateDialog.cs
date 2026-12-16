@@ -106,13 +106,13 @@ namespace OpenNest.Avalonia
             {
                 Spacing = 14,
                 Width = 300,
-                Children = { sheet, Group("Edge Spacing", edges) },
+                Children = { sheet, DialogLayout.Group("Edge Spacing", edges) },
             };
             var columns = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 18,
-                Children = { leftColumn, Group("Quadrant", quadrant) },
+                Children = { leftColumn, DialogLayout.Group("Quadrant", quadrant) },
             };
             Content = new StackPanel
             {
@@ -174,23 +174,6 @@ namespace OpenNest.Avalonia
             Grid.SetColumn(unit, 2);
             grid.Children.Add(unit);
         }
-
-        // A titled box, as the WinForms group boxes.
-        private static Control Group(string header, Control content) => new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                new TextBlock { Text = header, FontWeight = global::Avalonia.Media.FontWeight.SemiBold },
-                new Border
-                {
-                    BorderBrush = global::Avalonia.Media.Brush.Parse("#C8CDD2"),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(10),
-                    Child = content,
-                },
-            },
-        };
 
         private static double Number(NumericUpDown box) => (double)(box.Value ?? 0);
 

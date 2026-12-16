@@ -344,16 +344,8 @@ namespace OpenNest.Forms
         private const string NoEditableRowSelected = "Select rows that are not saved yet and whose file was read.";
 
         // A right-click on a row outside the selection selects that row alone, so the menu acts on it.
-        private void DrawingGrid_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
-        {
-            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || drawingGrid.Rows[e.RowIndex].Selected)
-                return;
-            if (!drawingGrid.EndEdit())
-                return;
-
-            drawingGrid.ClearSelection();
-            drawingGrid.CurrentCell = drawingGrid.Rows[e.RowIndex].Cells[System.Math.Max(e.ColumnIndex, 0)];
-        }
+        private void DrawingGrid_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e) =>
+            GridRowMenus.SelectRowUnderRightClick(drawingGrid, e);
 
         private void RowsMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
@@ -432,24 +424,8 @@ namespace OpenNest.Forms
             Func<T, string> text,
             Action<LibraryImportRow, T> set,
             string whyEmpty
-        )
-        {
-            var old = menu.DropDownItems.Cast<ToolStripItem>().ToList();
-            menu.DropDownItems.Clear();
-            foreach (var item in old)
-                item.Dispose();
-
-            foreach (var value in values)
-            {
-                // An ampersand in a name is not a shortcut mark.
-                var item = new ToolStripMenuItem(text(value).Replace("&", "&&"));
-                item.Click += (_, _) => SetOnSelected(row => set(row, value));
-                menu.DropDownItems.Add(item);
-            }
-
-            menu.Enabled = values.Count > 0;
-            menu.ToolTipText = values.Count > 0 ? "" : whyEmpty;
-        }
+        ) =>
+            GridRowMenus.FillSetMenu(menu, values, text, value => SetOnSelected(row => set(row, value)), whyEmpty);
 
         private void SetOnSelected(Action<LibraryImportRow> set)
         {

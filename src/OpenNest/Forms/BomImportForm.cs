@@ -585,16 +585,8 @@ namespace OpenNest.Forms
         #region Drawing Files and Rows
 
         // A right-click acts on the row under it, as in Explorer.
-        private void DgvParts_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
-        {
-            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || dgvParts.Rows[e.RowIndex].Selected)
-                return;
-            if (!dgvParts.EndEdit())
-                return;
-
-            dgvParts.ClearSelection();
-            dgvParts.CurrentCell = dgvParts.Rows[e.RowIndex].Cells[System.Math.Max(e.ColumnIndex, 0)];
-        }
+        private void DgvParts_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e) =>
+            GridRowMenus.SelectRowUnderRightClick(dgvParts, e);
 
         private void PartsMenu_Opening(object sender, CancelEventArgs e)
         {
@@ -670,24 +662,8 @@ namespace OpenNest.Forms
             Func<T, string> text,
             Action<BomPartRow, T> set,
             string whyEmpty
-        )
-        {
-            var old = menu.DropDownItems.Cast<ToolStripItem>().ToList();
-            menu.DropDownItems.Clear();
-            foreach (var item in old)
-                item.Dispose();
-
-            foreach (var value in values)
-            {
-                // An ampersand in a name is not a shortcut mark.
-                var item = new ToolStripMenuItem(text(value).Replace("&", "&&"));
-                item.Click += (_, _) => SetOnSelected(row => set(row, value));
-                menu.DropDownItems.Add(item);
-            }
-
-            menu.Enabled = values.Count > 0;
-            menu.ToolTipText = values.Count > 0 ? "" : whyEmpty;
-        }
+        ) =>
+            GridRowMenus.FillSetMenu(menu, values, text, value => SetOnSelected(row => set(row, value)), whyEmpty);
 
         private void SetOnSelected(Action<BomPartRow> set)
         {
