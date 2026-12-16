@@ -281,9 +281,9 @@ public sealed class SavedNestsForm : Form
             SplitterWidth = 6,
         };
         split.Panel1.Controls.Add(nestGrid);
-        infoButton = new Button { Text = "Nest Information...", AutoSize = true, Dock = DockStyle.Right };
+        infoButton = new Button { Text = "Nest Information...", AutoSize = true, Anchor = AnchorStyles.Right };
         infoButton.Click += async (_, _) => await EditSelectedInfoAsync();
-        materialsButton = new Button { Text = "Get Materials \u25BE", AutoSize = true, Dock = DockStyle.Right };
+        materialsButton = new Button { Text = "Get Materials \u25BE", AutoSize = true, Anchor = AnchorStyles.Right };
         materialsButton.Click += (_, _) =>
         {
             var selected = SelectedNestRecords().Count;
@@ -296,11 +296,6 @@ public sealed class SavedNestsForm : Form
             choices.Closed += (_, _) => BeginInvoke(new Action(choices.Dispose));
             choices.Show(materialsButton, new Point(0, materialsButton.Height));
         };
-        var nestsHeader = new Panel { Dock = DockStyle.Top, Height = 36 };
-        nestsHeader.Controls.Add(infoButton);
-        nestsHeader.Controls.Add(materialsButton);
-        nestsHeader.Controls.Add(SectionLabel("Nests", DockStyle.Left));
-        split.Panel1.Controls.Add(nestsHeader);
         ShowNestInfoDialog = dialog => dialog.ShowDialog(this);
         FormClosing += (_, e) => e.Cancel = editingInfo;
         split.Panel2.Controls.Add(detailsSplit);
@@ -309,9 +304,12 @@ public sealed class SavedNestsForm : Form
         // Find bar and paging.
         searchBox = new TextBox
         {
-            Width = 360,
+            Anchor = AnchorStyles.Left,
+            Width = 420,
+            Margin = new Padding(3, 3, 6, 3),
             MaxLength = NestQuery.MaxSearchLength,
-            PlaceholderText = "Name, customer, job #, material, made by, notes or status",
+            AccessibleName = "Find",
+            PlaceholderText = "Find: name, customer, job #, material, made by, notes or status",
         };
         searchTimer = new Timer { Interval = 300 };
         searchTimer.Tick += async (_, _) =>
@@ -338,13 +336,20 @@ public sealed class SavedNestsForm : Form
             await ShowSelectedRevisionAsync();
         };
 
-        var refreshButton = new Button { Text = "Refresh", AutoSize = true };
+        var refreshButton = new Button { Text = "Refresh", AutoSize = true, Anchor = AnchorStyles.Left };
         refreshButton.Click += async (_, _) => await RunAsync(session.RefreshAsync);
-        previousButton = new Button { Text = "\u25C0", Width = 32, Enabled = false };
+        previousButton = new Button { Text = "\u25C0", Width = 32, Enabled = false, Anchor = AnchorStyles.Right, AccessibleName = "Previous page" };
         previousButton.Click += async (_, _) => await RunAsync(session.PreviousPageAsync);
-        nextButton = new Button { Text = "\u25B6", Width = 32, Enabled = false };
+        nextButton = new Button { Text = "\u25B6", Width = 32, Enabled = false, Anchor = AnchorStyles.Right, AccessibleName = "Next page" };
         nextButton.Click += async (_, _) => await RunAsync(session.NextPageAsync);
-        summaryLabel = new Label { AutoSize = true, Margin = new Padding(12, 8, 3, 0) };
+        // Also carries load errors, so it takes the footer's free width and ellipsizes.
+        summaryLabel = new Label
+        {
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleRight,
+            Margin = new Padding(12, 3, 6, 3),
+        };
         pager = new BrowsePager<NestPage, NestSortField>(
             session, nestGrid, summaryLabel, previousButton, nextButton, "nests from the server")
         {
@@ -352,42 +357,71 @@ public sealed class SavedNestsForm : Form
             Failed = () => UpdateTitle(""),
         };
 
-        var findBar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-        findBar.Controls.Add(new Label { Text = "Find:", AutoSize = true, Margin = new Padding(3, 8, 0, 0) });
-        findBar.Controls.Add(searchBox);
-        findBar.Controls.Add(refreshButton);
         // Off by default: servers that predate the filter refuse it.
         hideSupersededBox = new CheckBox
         {
             Text = "Hide superseded",
             AutoSize = true,
-            Margin = new Padding(9, 7, 3, 0),
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(6, 3, 6, 3),
         };
         hideSupersededBox.CheckedChanged += async (_, _) =>
             await RunAsync(() => session.SetHideSupersededAsync(hideSupersededBox.Checked));
-        findBar.Controls.Add(hideSupersededBox);
-        var recoveryButton = new Button { Text = "Deleted nests...", AutoSize = true };
-        recoveryButton.Click += async (_, _) => await ShowDeletedAsync();
-        findBar.Controls.Add(recoveryButton);
-        findBar.Controls.Add(previousButton);
-        findBar.Controls.Add(nextButton);
-        findBar.Controls.Add(summaryLabel);
 
-        // The find bar sits between the Nests header and the grid it filters, and comes
-        // first in the tab order.
-        var findPanel = new TableLayoutPanel
+        // One toolbar row above the grid: the section title, what filters the list, then
+        // the commands on the selected nests at the right edge. It comes first in the tab order.
+        var toolbar = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            ColumnCount = 1,
-            Padding = new Padding(3, 0, 3, 3),
+            ColumnCount = 7,
+            RowCount = 1,
+            Padding = new Padding(3, 3, 3, 3),
             TabIndex = 0,
         };
-        findPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        findPanel.Controls.Add(findBar);
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var nestsTitle = SectionLabel("Nests", DockStyle.None);
+        nestsTitle.AutoSize = true;
+        nestsTitle.Anchor = AnchorStyles.Left;
+        toolbar.Controls.Add(nestsTitle, 0, 0);
+        toolbar.Controls.Add(searchBox, 1, 0);
+        toolbar.Controls.Add(hideSupersededBox, 2, 0);
+        toolbar.Controls.Add(refreshButton, 3, 0);
+        toolbar.Controls.Add(infoButton, 5, 0);
+        toolbar.Controls.Add(materialsButton, 6, 0);
+
+        // Footer under the grid: recovering deleted nests at the left, paging at the right.
+        var recoveryButton = new Button { Text = "Deleted nests...", AutoSize = true, Anchor = AnchorStyles.Left };
+        recoveryButton.Click += async (_, _) => await ShowDeletedAsync();
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            ColumnCount = 4,
+            RowCount = 1,
+            Padding = new Padding(3, 3, 3, 0),
+            TabIndex = 2,
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.Controls.Add(recoveryButton, 0, 0);
+        footer.Controls.Add(summaryLabel, 1, 0);
+        footer.Controls.Add(previousButton, 2, 0);
+        footer.Controls.Add(nextButton, 3, 0);
+
         nestGrid.TabIndex = 1;
-        split.Panel1.Controls.Add(findPanel);
-        split.Panel1.Controls.SetChildIndex(findPanel, 1);
+        split.Panel1.Controls.Add(toolbar);
+        split.Panel1.Controls.Add(footer);
+        // Docked controls lay out from the highest index: the bars first, the grid fills the rest.
+        split.Panel1.Controls.SetChildIndex(nestGrid, 0);
 
         Controls.Add(split);
 
