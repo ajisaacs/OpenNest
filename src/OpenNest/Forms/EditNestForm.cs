@@ -1996,27 +1996,13 @@ namespace OpenNest.Forms
         /// </summary>
         private void PlateView_SelectionChanged(object sender, EventArgs e)
         {
-            var drawing = SelectedPartsDrawing(PlateView.SelectedParts.Select(p => p.BasePart));
+            var parts = PlateView.SelectedParts.Select(p => p.BasePart);
+            var drawing = DrawingListSync.SharedDrawing(parts);
             if (drawing == null || ReferenceEquals(drawingListBox1.SelectedItem, drawing)
                 || !drawingListBox1.Items.Contains(drawing))
                 return;
 
             drawingListBox1.SelectedItem = drawing;
-        }
-
-        /// <summary>The one drawing every part in <paramref name="parts"/> is made from, or null.</summary>
-        internal static Drawing SelectedPartsDrawing(IEnumerable<Part> parts)
-        {
-            Drawing drawing = null;
-            foreach (var part in parts)
-            {
-                if (drawing == null)
-                    drawing = part.BaseDrawing;
-                else if (!ReferenceEquals(drawing, part.BaseDrawing))
-                    return null;
-            }
-
-            return drawing;
         }
 
         private void PlateView_PartsReordered(object sender, EventArgs e)
