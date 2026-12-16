@@ -17,6 +17,7 @@ namespace OpenNest.Forms
 
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             layoutTable = new System.Windows.Forms.TableLayoutPanel();
             batchGroup = new System.Windows.Forms.GroupBox();
             batchTable = new System.Windows.Forms.TableLayoutPanel();
@@ -35,12 +36,16 @@ namespace OpenNest.Forms
             fileColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             nameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             customerColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            materialColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            gradeColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            thicknessColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            materialColumn = new OpenNest.Controls.EditableComboBoxColumn();
+            gradeColumn = new OpenNest.Controls.EditableComboBoxColumn();
+            thicknessColumn = new OpenNest.Controls.EditableComboBoxColumn();
             sizeColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             actionColumn = new System.Windows.Forms.DataGridViewComboBoxColumn();
             statusColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            rowsMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            mnuSetMaterial = new System.Windows.Forms.ToolStripMenuItem();
+            mnuSetGrade = new System.Windows.Forms.ToolStripMenuItem();
+            mnuSetThickness = new System.Windows.Forms.ToolStripMenuItem();
             summaryLabel = new System.Windows.Forms.Label();
             buttonTable = new System.Windows.Forms.TableLayoutPanel();
             addFilesButton = new System.Windows.Forms.Button();
@@ -52,6 +57,7 @@ namespace OpenNest.Forms
             batchTable.SuspendLayout();
             applyPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)drawingGrid).BeginInit();
+            rowsMenu.SuspendLayout();
             buttonTable.SuspendLayout();
             SuspendLayout();
             //
@@ -208,8 +214,8 @@ namespace OpenNest.Forms
             drawingGrid.AllowUserToAddRows = false;
             drawingGrid.AllowUserToDeleteRows = false;
             drawingGrid.AllowUserToResizeRows = false;
-            drawingGrid.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             drawingGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { fileColumn, nameColumn, customerColumn, materialColumn, gradeColumn, thicknessColumn, sizeColumn, actionColumn, statusColumn });
+            drawingGrid.ContextMenuStrip = rowsMenu;
             drawingGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             drawingGrid.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnKeystrokeOrF2;
             drawingGrid.Name = "drawingGrid";
@@ -217,50 +223,73 @@ namespace OpenNest.Forms
             drawingGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             drawingGrid.TabIndex = 1;
             drawingGrid.CellEndEdit += DrawingGrid_CellEndEdit;
+            drawingGrid.CellMouseDown += DrawingGrid_CellMouseDown;
             drawingGrid.CellValidating += DrawingGrid_CellValidating;
             drawingGrid.CurrentCellDirtyStateChanged += DrawingGrid_CurrentCellDirtyStateChanged;
             drawingGrid.SelectionChanged += DrawingGrid_SelectionChanged;
             //
+            // rowsMenu
+            //
+            rowsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuSetMaterial, mnuSetGrade, mnuSetThickness });
+            rowsMenu.Name = "rowsMenu";
+            rowsMenu.ShowItemToolTips = true;
+            rowsMenu.Opening += RowsMenu_Opening;
+            //
+            // mnuSetMaterial
+            //
+            mnuSetMaterial.Name = "mnuSetMaterial";
+            mnuSetMaterial.Text = "Material";
+            //
+            // mnuSetGrade
+            //
+            mnuSetGrade.Name = "mnuSetGrade";
+            mnuSetGrade.Text = "Grade";
+            //
+            // mnuSetThickness
+            //
+            mnuSetThickness.Name = "mnuSetThickness";
+            mnuSetThickness.Text = "Thickness";
+            //
             // fileColumn
             //
-            fileColumn.FillWeight = 110F;
+            fileColumn.Width = 130;
             fileColumn.HeaderText = "File";
             fileColumn.Name = "fileColumn";
             fileColumn.ReadOnly = true;
             //
             // nameColumn
             //
-            nameColumn.FillWeight = 110F;
+            nameColumn.Width = 130;
             nameColumn.HeaderText = "Name";
             nameColumn.Name = "nameColumn";
             //
             // customerColumn
             //
-            customerColumn.FillWeight = 70F;
+            customerColumn.Width = 90;
             customerColumn.HeaderText = "Customer";
             customerColumn.Name = "customerColumn";
             //
             // materialColumn
             //
-            materialColumn.FillWeight = 70F;
+            materialColumn.Width = 110;
             materialColumn.HeaderText = "Material";
             materialColumn.Name = "materialColumn";
             //
             // gradeColumn
             //
-            gradeColumn.FillWeight = 40F;
+            gradeColumn.Width = 60;
             gradeColumn.HeaderText = "Grade";
             gradeColumn.Name = "gradeColumn";
             //
             // thicknessColumn
             //
-            thicknessColumn.FillWeight = 45F;
+            thicknessColumn.Width = 75;
             thicknessColumn.HeaderText = "Thickness";
             thicknessColumn.Name = "thicknessColumn";
             //
             // sizeColumn
             //
-            sizeColumn.FillWeight = 55F;
+            sizeColumn.Width = 75;
             sizeColumn.HeaderText = "Size";
             sizeColumn.Name = "sizeColumn";
             sizeColumn.ReadOnly = true;
@@ -268,14 +297,14 @@ namespace OpenNest.Forms
             // actionColumn
             //
             actionColumn.DisplayStyle = System.Windows.Forms.DataGridViewComboBoxDisplayStyle.ComboBox;
-            actionColumn.FillWeight = 60F;
+            actionColumn.Width = 95;
             actionColumn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             actionColumn.HeaderText = "Save As";
             actionColumn.Name = "actionColumn";
             //
             // statusColumn
             //
-            statusColumn.FillWeight = 150F;
+            statusColumn.Width = 210;
             statusColumn.HeaderText = "Library";
             statusColumn.Name = "statusColumn";
             statusColumn.ReadOnly = true;
@@ -377,6 +406,7 @@ namespace OpenNest.Forms
             applyPanel.ResumeLayout(false);
             applyPanel.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)drawingGrid).EndInit();
+            rowsMenu.ResumeLayout(false);
             buttonTable.ResumeLayout(false);
             buttonTable.PerformLayout();
             ResumeLayout(false);
@@ -402,12 +432,16 @@ namespace OpenNest.Forms
         private System.Windows.Forms.DataGridViewTextBoxColumn fileColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn nameColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn customerColumn;
-        private System.Windows.Forms.DataGridViewTextBoxColumn materialColumn;
-        private System.Windows.Forms.DataGridViewTextBoxColumn gradeColumn;
-        private System.Windows.Forms.DataGridViewTextBoxColumn thicknessColumn;
+        private OpenNest.Controls.EditableComboBoxColumn materialColumn;
+        private OpenNest.Controls.EditableComboBoxColumn gradeColumn;
+        private OpenNest.Controls.EditableComboBoxColumn thicknessColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn sizeColumn;
         private System.Windows.Forms.DataGridViewComboBoxColumn actionColumn;
         private System.Windows.Forms.DataGridViewTextBoxColumn statusColumn;
+        private System.Windows.Forms.ContextMenuStrip rowsMenu;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetMaterial;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetGrade;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetThickness;
         private System.Windows.Forms.Label summaryLabel;
         private System.Windows.Forms.TableLayoutPanel buttonTable;
         private System.Windows.Forms.Button addFilesButton;

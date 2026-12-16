@@ -179,6 +179,10 @@ To put new parts into the library without making a nest first, click
    you add get these details. **Apply to All** or **Apply to Selected** sets them again
    on rows already listed.
 2. Change any row's name or details in the list. The name starts as the file name.
+   **Material**, **Grade** and **Thickness** cells are drop-downs listing what the boxes
+   at the top list; you can still type one that is not listed. To set them on several
+   rows at once, select the rows, right-click and choose from **Material**, **Grade** or
+   **Thickness**.
 3. Check the **Save As** column. When no library drawing has the name, the file is saved
    as a **New drawing**. When one already has it, the file is saved as its
    **New revision**. When several have it, the row is skipped unless you choose

@@ -128,6 +128,103 @@ public sealed class ImportFilesToLibraryFormTests : IDisposable
             "The Import Files to Library refusal test did not complete.");
     }
 
+    [Fact]
+    public void RightClickMenu_SetsTheLibrarysMaterialGradeAndThicknessOnTheSelectedRows()
+    {
+        StaTestThread.Run(
+            () =>
+            {
+                var library = new InMemoryDrawingLibrary();
+                library.Seed("OTHER1", "Synthetic Steel", 0.25, new byte[] { (byte)'P', (byte)'K', 3, 4 }).MaterialGrade = "A36";
+                library.Seed("OTHER2", "Synthetic Steel", 0.5, new byte[] { (byte)'P', (byte)'K', 3, 5 }).MaterialGrade = "A572";
+                library.Seed("OTHER3", "Synthetic Aluminum", 0.125, new byte[] { (byte)'P', (byte)'K', 3, 6 });
+                using var form = new ImportFilesToLibraryForm(library, Server, Units.Inches, CutType.Laser, "synthetic operator");
+                form.ChooseFiles = () => null;
+                form.Show();
+                Run(form.ChoicesLoaded);
+                Run(form.AddFilesAsync(new[] { Path.Combine(folder, "PT01.dxf"), Path.Combine(folder, "PT02.dxf"), Path.Combine(folder, "missing.dxf") }));
+                var grid = Field<DataGridView>(form, "drawingGrid");
+                var rows = form.Rows;
+                rows[0].MaterialName = "Synthetic Aluminum";
+                grid.ClearSelection();
+                foreach (DataGridViewRow gridRow in grid.Rows)
+                    gridRow.Selected = true;
+
+                // The library's materials; the grades wait for rows of one material.
+                Assert.Contains("Synthetic Steel", OpenRowsMenu(form, "mnuSetMaterial"));
+                Assert.Empty(OpenRowsMenu(form, "mnuSetGrade"));
+                Assert.Equal("Select rows of one material to set their grade.", Field<ToolStripMenuItem>(form, "mnuSetGrade").ToolTipText);
+                ClickSetItem(form, "mnuSetMaterial", "Synthetic Steel");
+                Assert.Equal(new[] { "Synthetic Steel", "Synthetic Steel", "" }, rows.Select(r => r.MaterialName ?? ""));
+                Assert.Equal("Synthetic Steel", grid.Rows[1].Cells["materialColumn"].Value);
+
+                Assert.Equal(new[] { "A36", "A572" }, OpenRowsMenu(form, "mnuSetGrade"));
+                ClickSetItem(form, "mnuSetGrade", "A572");
+                Assert.Equal(new[] { "A572", "A572" }, rows.Take(2).Select(r => r.MaterialGrade));
+
+                // The thicknesses library drawings of that material and grade use.
+                Assert.Equal(new[] { "0.5" }, OpenRowsMenu(form, "mnuSetThickness"));
+                ClickSetItem(form, "mnuSetThickness", "0.5");
+                Assert.Equal(new[] { 0.5, 0.5 }, rows.Take(2).Select(r => r.Thickness));
+
+                // Another material drops a grade it does not have.
+                ClickSetItem(form, "mnuSetMaterial", "Synthetic Aluminum");
+                Assert.Equal(new[] { "", "" }, rows.Take(2).Select(r => r.MaterialGrade));
+
+                // The cells edit in drop-downs that list the same choices for their row and still take typed text.
+                var combo = BeginEditIn(grid, 1, "materialColumn");
+                Assert.Contains("Synthetic Steel", combo.Items.Cast<string>());
+                combo.Text = "Synthetic Steel";
+                Assert.True(grid.EndEdit());
+                Assert.Equal("Synthetic Steel", rows[1].MaterialName);
+
+                combo = BeginEditIn(grid, 1, "gradeColumn");
+                Assert.Equal(new[] { "A36", "A572" }, combo.Items.Cast<string>());
+                combo.Text = "A36";
+                Assert.True(grid.EndEdit());
+                Assert.Equal("A36", rows[1].MaterialGrade);
+
+                combo = BeginEditIn(grid, 1, "thicknessColumn");
+                var items = combo.Items.Cast<string>().ToList();
+                Assert.Equal(StandardThicknesses.Format(0.25, Units.Inches), items[0]);
+                Assert.Contains(StandardThicknesses.Label(StandardThicknesses.Entries[0], Units.Inches), items);
+                combo.Text = "0.1875";
+                Assert.True(grid.EndEdit());
+                Assert.Equal(0.1875, rows[1].Thickness);
+
+                // Only the unreadable row selected: nothing to set, and the menus say so.
+                grid.ClearSelection();
+                grid.Rows[2].Selected = true;
+                Assert.Empty(OpenRowsMenu(form, "mnuSetMaterial"));
+                Assert.False(Field<ToolStripMenuItem>(form, "mnuSetMaterial").Enabled);
+                Assert.Equal("Select rows that are not saved yet and whose file was read.",
+                    Field<ToolStripMenuItem>(form, "mnuSetMaterial").ToolTipText);
+            },
+            TestTimeout,
+            "The Import Files to Library right-click menu test did not complete.");
+    }
+
+    private static string[] OpenRowsMenu(ImportFilesToLibraryForm form, string submenu)
+    {
+        var menu = Field<ContextMenuStrip>(form, "rowsMenu");
+        typeof(ToolStripDropDown).GetMethod("OnOpening", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(menu, new object[] { new System.ComponentModel.CancelEventArgs() });
+        return Field<ToolStripMenuItem>(form, submenu).DropDownItems.Cast<ToolStripItem>().Select(i => i.Text!).ToArray();
+    }
+
+    private static EditableComboBoxEditingControl BeginEditIn(DataGridView grid, int row, string column)
+    {
+        grid.CurrentCell = grid.Rows[row].Cells[column];
+        Assert.True(grid.BeginEdit(selectAll: true));
+        return Assert.IsType<EditableComboBoxEditingControl>(grid.EditingControl);
+    }
+
+    private static void ClickSetItem(ImportFilesToLibraryForm form, string submenu, string text)
+    {
+        OpenRowsMenu(form, submenu);
+        Field<ToolStripMenuItem>(form, submenu).DropDownItems.Cast<ToolStripItem>().Single(i => i.Text == text).PerformClick();
+    }
+
     private void WriteSquare(string name, double size)
     {
         var shape = new Shape();

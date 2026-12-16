@@ -44,10 +44,14 @@ namespace OpenNest.Forms
             string savedBy)
         {
             InitializeComponent();
-            GridStyle.Apply(drawingGrid, sizeColumns: false);
+            GridStyle.Apply(drawingGrid);
             this.library = library ?? throw new ArgumentNullException(nameof(library));
             import = new LibraryFileImport(library, serverUrl, savedBy, units, cutType);
             actionColumn.Items.AddRange(NewDrawing, NewRevision, Skip);
+            // The material, grade and thickness cells list what the boxes above list, for their row.
+            materialColumn.ItemsForRow = _ => choices.Materials;
+            gradeColumn.ItemsForRow = index => choices.GradesOf(RowAt(index)?.MaterialName);
+            thicknessColumn.ItemsForRow = index => ThicknessItems(RowAt(index));
             thicknessBox.Units = units;
             thicknessLabel.Text = $"Thickness ({UnitsHelper.GetShortString(units)}):";
             Text = $"Import Files to Drawing Library — {serverUrl}";
@@ -336,6 +340,131 @@ namespace OpenNest.Forms
 
         private void DrawingGrid_SelectionChanged(object sender, EventArgs e) => UpdateButtons();
 
+        private const string NoEditableRowSelected = "Select rows that are not saved yet and whose file was read.";
+
+        // A right-click on a row outside the selection selects that row alone, so the menu acts on it.
+        private void DrawingGrid_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || drawingGrid.Rows[e.RowIndex].Selected)
+                return;
+            if (!drawingGrid.EndEdit())
+                return;
+
+            drawingGrid.ClearSelection();
+            drawingGrid.CurrentCell = drawingGrid.Rows[e.RowIndex].Cells[System.Math.Max(e.ColumnIndex, 0)];
+        }
+
+        private void RowsMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            // The menu acts on the rows as they stand: a cell still being typed in is committed
+            // first, and text its cell refuses is dropped, as Esc would.
+            if (!drawingGrid.EndEdit())
+            {
+                var refused = drawingGrid.CurrentCell;
+                drawingGrid.CancelEdit();
+                drawingGrid.EndEdit();
+                if (refused != null)
+                    drawingGrid.Rows[refused.RowIndex].ErrorText = "";
+            }
+
+            FillSetMenus();
+            e.Cancel = busy || drawingGrid.SelectedRows.Count == 0;
+        }
+
+        // The selected rows that take a value: those saved already or whose file could not be read stay locked.
+        private List<LibraryImportRow> SelectedEditableRows() =>
+            drawingGrid.SelectedRows.Cast<DataGridViewRow>()
+                .Select(r => (LibraryImportRow)r.Tag)
+                .Where(r => r.Result == null && r.Drawing != null)
+                .ToList();
+
+        // Material, Grade and Thickness list what the drop-downs above list; the one picked is
+        // set on every selected row that can still be edited.
+        private void FillSetMenus()
+        {
+            var rows = SelectedEditableRows();
+            var any = rows.Count > 0;
+
+            FillSetMenu(
+                mnuSetMaterial,
+                any ? choices.Materials : Array.Empty<string>(),
+                name => name,
+                (row, name) =>
+                {
+                    // A grade of another material does not carry over.
+                    if (SharedListNames.Key(row.MaterialName) != SharedListNames.Key(name)
+                        && choices.FindGrade(name, row.MaterialGrade) == null)
+                        row.MaterialGrade = "";
+                    row.MaterialName = name;
+                },
+                any ? "The library has no materials yet. Type the material in its cell." : NoEditableRowSelected
+            );
+
+            // A grade belongs to one material, so the rows must share theirs.
+            var materials = rows.Select(r => SharedListNames.Key(r.MaterialName)).Distinct().ToList();
+            var oneMaterial = materials.Count == 1 && materials[0].Length > 0;
+            FillSetMenu(
+                mnuSetGrade,
+                oneMaterial ? choices.GradesOf(rows[0].MaterialName) : Array.Empty<string>(),
+                grade => grade,
+                (row, grade) => row.MaterialGrade = grade,
+                !any ? NoEditableRowSelected
+                    : oneMaterial ? "The library has no grades for this material. Type the grade in its cell."
+                    : "Select rows of one material to set their grade."
+            );
+
+            FillSetMenu(
+                mnuSetThickness,
+                any
+                    ? rows.SelectMany(r => choices.ThicknessesOf(r.MaterialName, r.MaterialGrade)).Distinct().OrderBy(t => t).ToList()
+                    : new List<double>(),
+                thickness => StandardThicknesses.FormatNumber(thickness, import.Units),
+                (row, thickness) => row.Thickness = thickness,
+                any ? "No library drawing of this material uses a thickness yet. Type the thickness in its cell." : NoEditableRowSelected
+            );
+        }
+
+        // An empty list leaves the menu disabled, with why as its tooltip.
+        private void FillSetMenu<T>(
+            ToolStripMenuItem menu,
+            IReadOnlyList<T> values,
+            Func<T, string> text,
+            Action<LibraryImportRow, T> set,
+            string whyEmpty
+        )
+        {
+            var old = menu.DropDownItems.Cast<ToolStripItem>().ToList();
+            menu.DropDownItems.Clear();
+            foreach (var item in old)
+                item.Dispose();
+
+            foreach (var value in values)
+            {
+                // An ampersand in a name is not a shortcut mark.
+                var item = new ToolStripMenuItem(text(value).Replace("&", "&&"));
+                item.Click += (_, _) => SetOnSelected(row => set(row, value));
+                menu.DropDownItems.Add(item);
+            }
+
+            menu.Enabled = values.Count > 0;
+            menu.ToolTipText = values.Count > 0 ? "" : whyEmpty;
+        }
+
+        private void SetOnSelected(Action<LibraryImportRow> set)
+        {
+            if (busy || !drawingGrid.EndEdit())
+                return;
+
+            foreach (var row in SelectedEditableRows())
+            {
+                set(row);
+                if (GridRowOf(row) is { } gridRow)
+                    ShowRow(gridRow);
+            }
+            summaryLabel.Text = Summary();
+            UpdateButtons();
+        }
+
         private async void ImportButton_Click(object sender, EventArgs e) => await ImportAsync();
 
         /// <summary>
@@ -439,6 +568,17 @@ namespace OpenNest.Forms
                 e.Cancel = true;
             else if (Imported.Count > 0)
                 DialogResult = DialogResult.OK;
+        }
+
+        private LibraryImportRow RowAt(int index) =>
+            index >= 0 && index < drawingGrid.Rows.Count ? drawingGrid.Rows[index].Tag as LibraryImportRow : null;
+
+        // The thicknesses library drawings of the row's material and grade use, then the standard ones.
+        private IEnumerable<string> ThicknessItems(LibraryImportRow row)
+        {
+            var used = row == null ? Array.Empty<double>() : choices.ThicknessesOf(row.MaterialName, row.MaterialGrade);
+            return used.Select(t => StandardThicknesses.Format(t, import.Units))
+                .Concat(StandardThicknesses.Entries.Select(entry => StandardThicknesses.Label(entry, import.Units)));
         }
 
         private DataGridViewRow GridRowOf(LibraryImportRow row) =>
