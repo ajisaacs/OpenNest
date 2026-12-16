@@ -28,6 +28,14 @@ internal sealed class BlockCatalog : IDisposable
     /// <summary>Fewest copies in a block or band; a Fill of fewer proposes nothing.</summary>
     private const int MinCopies = 3;
 
+    /// <summary>
+    /// Least work charged for a band's proposal. A band's Fill takes seconds whatever its
+    /// quantity, while the quantity-based <see cref="Request.Cost"/> of a short band is a few
+    /// hundred units, far below the frontier work the same seconds buy; without a floor a strip's
+    /// band search ran a minute of Fills against a budget that barely moved.
+    /// </summary>
+    private const long BandWork = 100_000;
+
     /// <summary>Most blocks <see cref="Get"/> prepares per type; bands are not limited.</summary>
     private const int MaxPreparationsPerType = 8;
 
@@ -404,7 +412,7 @@ internal sealed class BlockCatalog : IDisposable
         lock (bands)
         {
             if (!bands.TryGetValue(key, out entry))
-                bands[key] = entry = new BandEntry(poses, request.Cost, rejected);
+                bands[key] = entry = new BandEntry(poses, System.Math.Max(request.Cost, BandWork), rejected);
             return entry;
         }
     }

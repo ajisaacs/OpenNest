@@ -90,6 +90,14 @@ namespace OpenNest.Desktop
         public static Task<ReleaseRenestResult> RunHeadlessAsync(Nest nest,
             ReleaseLedgerStock ledger, INestingEngine engine, string engineName,
             double minimumSalvageDimension,
+            CancellationToken token) =>
+            RunHeadlessAsync(nest, ledger, engine, engineName, minimumSalvageDimension, null, token);
+
+        /// <inheritdoc cref="RunHeadlessAsync(Nest, ReleaseLedgerStock, INestingEngine, string, double, CancellationToken)"/>
+        /// <param name="progress">Receives the solve's progress, as Auto Nest reports it; may be null.</param>
+        public static Task<ReleaseRenestResult> RunHeadlessAsync(Nest nest,
+            ReleaseLedgerStock ledger, INestingEngine engine, string engineName,
+            double minimumSalvageDimension, IProgress<NestJobProgress> progress,
             CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(nest);
@@ -99,7 +107,7 @@ namespace OpenNest.Desktop
             nest.UpdateDrawingQuantities();
             return RunAsync(nest, ledger, engineName, minimumSalvageDimension,
                 request => Task.FromResult(
-                    NestPipeline.Run(engine, engineName, request, null, token)),
+                    NestPipeline.Run(engine, engineName, request, progress, token)),
                 (result, finish) =>
                 {
                     var plates = NestPipelineCommit.ApplyToPlates(result, nest.CreatePlate,

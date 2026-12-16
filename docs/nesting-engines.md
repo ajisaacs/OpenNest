@@ -531,6 +531,14 @@ and leaves a strip below it for the smaller leg's last two copies, ending the la
 starts while the work spent stays under three work budgets and replaces the result only by
 beating it, with its own tail re-plan.
 
+Bands cost seconds of Lattice fills whatever their size, so each band pattern is charged at least
+100,000 work when the search first asks for it (about two seconds of frontier work), and the strip
+fills of one stock share one work budget over all the plan's sheets; once it is spent the sheet
+keeps its ordinary fill. Charged by copies alone, a short band cost a few hundred units, and each
+sheet of a job of a dozen sheets searched a minute of bands against a budget that barely moved:
+on a job of 292 parts (seven 82" and six 43" strips with small plates) on twelve 48 x 96 sheets
+the banded variant took 120 s, and with the charge 55 s, for the same layout.
+
 ### Last-sheet bands
 
 The frontier packer is offered Lattice blocks only on an empty sheet and after its first
@@ -554,7 +562,11 @@ The banded sheet stays beside the search. The search keeps its own best plan and
 the pass, on the same work meter and Lattice catalogs: the pass has its own (its orientations
 are numbered apart, as no-fit polygons are kept per orientation). A plan with the banded sheet
 is reported when it beats every plan reported, and returned when the search ends without a plan
-that beats it, so a result is never worse for it.
+that beats it, so a result is never worse for it. The passes run one at a time on a worker beside
+the search, which goes on meanwhile, so they add no wall time unless the search ends first (it then
+waits for them). Plans are still reported in order: a plan the search finds after a banding
+waits until that banding has finished and been reported. On the 292-part job above this took
+about 40 s off the solve.
 
 On the large-first job below, the nine-sheet plan reported 80 s into the solve ended its last
 sheet (six 43 x 6 strips, 27 small plates and 106 triangles on 48 x 144) at 120.8, the triangles

@@ -73,7 +73,7 @@ internal sealed class BandedFill(
     private const long DescentWork = 1_000_000;
 
     /// <summary>Partial sheets carried strip to strip.</summary>
-    private const int Beam = 4;
+    internal const int Beam = 4;
 
     /// <summary>Most copies across in a strip packed as a column of its largest part.</summary>
     private const int MaxColumnCopies = 3;

@@ -6,9 +6,11 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.Mcp.Database;
 using static OpenNest.Mcp.Database.NestServerText;
@@ -263,12 +265,19 @@ namespace OpenNest.Mcp.Tools
             [Description("Save the result as a new revision (default true); false only reports what it would be")] bool save = true,
             [Description("Offer MaterialLedger stock first when it is set up on this PC (default true)")] bool useLedger = true,
             [Description("Whole-job engine name (optional; default: the engine last chosen on the desktop)")] string engine = null,
+            [Description("Optional wall-clock limit in seconds for the whole re-nest, shared by the sheet-size trials (each size "
+                + "alone, all together, then the chosen one again on MaterialLedger stock): each trial gets an equal share of the "
+                + "time left and keeps the best valid layout it found by then. Omit to run every trial to the end, which for a "
+                + "job of a few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
+            IProgress<ProgressNotificationValue> progress = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
                 var engineName = _server.ResolveEngine(engine, out var engineError);
                 if (engineName == null)
                     return Error(engineError);
+                if (timeLimitSeconds is double seconds && !(seconds > 0 && seconds <= DeadlineNestingEngine.MaxLimit.TotalSeconds))
+                    return Error("timeLimitSeconds must be a positive number of seconds.");
                 var sizes = SheetSizes.Parse(sheetSizes, out var sizeError);
                 if (sizes == null)
                     return Error(sizeError);
@@ -282,8 +291,11 @@ namespace OpenNest.Mcp.Tools
                     return Error(archiveError);
 
                 var ledger = useLedger ? _server.CreateLedger(record.Id) : null;
+                var limit = timeLimitSeconds is double total ? TimeSpan.FromSeconds(total) : (TimeSpan?)null;
+                using var notifier = new JobProgressNotifier(progress, $"Re-nest {record.Name}", limit);
                 var (renested, outcome) = await SheetSizeTrials.NestCopyAsync(archive,
-                    copy => NestRecordFactory.ApplyMetadata(copy, record), sizes, ledger, engineName, cancellationToken);
+                    copy => NestRecordFactory.ApplyMetadata(copy, record), sizes, ledger, engineName, cancellationToken,
+                    limit, notifier);
 
                 var sb = new StringBuilder();
                 sb.AppendLine($"{record.Name} | id {record.Id} | revision {record.Revision} | engine {engineName}");

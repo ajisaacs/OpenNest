@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using OpenNest.Engine.Jobs;
 
 namespace OpenNest.Engine.NestingEngines.Irregular;
@@ -206,62 +208,90 @@ public sealed partial class IrregularNestingEngine
         private readonly Dictionary<double, BlockCatalog> tailBlocks = new();
 
         /// <summary>The last sheets <see cref="BandLastSheet"/> has banded, by stock and demand;
-        /// null where the sheet did not band whole.</summary>
+        /// null where the sheet did not band whole. Read and written on the banding worker only.</summary>
         private readonly Dictionary<string, SheetFill?> tailBands = new(StringComparer.Ordinal);
 
+        /// <summary>The last <see cref="BandLastSheet"/> queued: each runs after the one before.</summary>
+        private Task tailQueue = Task.CompletedTask;
+
         /// <summary>
-        /// The plan with its last sheet packed again as bands (<see cref="BandedFill.Fill"/>, full
+        /// Starts packing the plan's last sheet again as bands (<see cref="BandedFill.Fill"/>, full
         /// height only): each like-part group as its Lattice pattern, side by side, as a person
         /// fills the end of a job. The frontier packer is offered Lattice blocks only on an empty
         /// sheet, so the groups that end a job behind other parts go down one copy at a time and
-        /// end ragged. Returns the plan given unless the banded sheet holds every part and the
-        /// plan then beats it.
+        /// end ragged. The task's plan is the one given unless the banded sheet holds every part
+        /// and the plan then beats it; null when the last sheet has no group to band.
         ///
-        /// It runs on a work meter and Lattice catalogs of its own, so every other pass runs as
-        /// without it.
+        /// It runs on a work meter, Lattice catalogs and drawings of its own and changes nothing
+        /// the other passes read, so they run as without it, and it runs beside them: on a worker,
+        /// one sheet after another in the order asked, so its own meter and catalogs see the same
+        /// sequence as if each ran when asked. What it reads of the solver is resolved here first.
         /// </summary>
-        public Plan BandLastSheet(Plan plan)
+        public Task<Plan>? BandLastSheet(Plan plan)
         {
             if (plan.Unplaced != 0 || plan.Sheets.Count == 0)
-                return plan;
+                return null;
             var last = plan.Sheets[^1];
             var stock = last.Stock;
             var demand = new int[types.Count];
             foreach (var part in last.Parts)
                 demand[part.Orientation.TypeIndex]++;
             if (stock.Outline != null || !demand.Any(d => d >= GroupedFill.MinGroup))
-                return plan;
+                return null;
 
+            var cache = CacheFor(stock);
+            var pairs = PairsFor(stock);
+            var clamps = ClampsFor(stock);
+            var catalog = TailBlocksFor(stock, pairs);
             var key = stock.Id + ":" + string.Join(",", demand);
-            if (!tailBands.TryGetValue(key, out var fill))
+            var task = tailQueue.ContinueWith(_ =>
             {
-                FrontierPacker Gaps() => new(types, CacheFor(stock), PairsFor(stock), stock, PackAxis.X, 1.0, tailWork,
-                    clamps: ClampsFor(stock));
-                fill = new BandedFill(types, TailBlocksFor(stock), stock, ClampsFor(stock), Gaps, CompareSheets,
-                    tailWork, tailWork.Value + workBudget, lowerBands: false).Fill(demand, token);
-                if (fill != null && fill.Parts.Count != last.Parts.Count)
-                    fill = null;
-                tailBands[key] = fill;
-                NestTrace.Current?.Write("irregular.bandLastSheet",
-                    new { parts = last.Parts.Count, bandedWhole = fill != null });
-            }
-            if (fill == null)
-                return plan;
-            var candidate = plan with
-            {
-                Sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList(),
-                Cost = NestJobCost.RequireFinite(plan.Cost - NetCost(job.Options, last) + NetCost(job.Options, fill)),
-            };
-            return candidate.IsBetterThan(plan) ? candidate : plan;
+                if (!tailBands.TryGetValue(key, out var fill))
+                {
+                    FrontierPacker Gaps() => new(types, cache, pairs, stock, PackAxis.X, 1.0, tailWork, clamps: clamps);
+                    fill = new BandedFill(types, catalog, stock, clamps, Gaps, CompareSheets,
+                        tailWork, tailWork.Value + workBudget, lowerBands: false).Fill(demand, token);
+                    if (fill != null && fill.Parts.Count != last.Parts.Count)
+                        fill = null;
+                    tailBands[key] = fill;
+                    NestTrace.Current?.Write("irregular.bandLastSheet",
+                        new { parts = last.Parts.Count, bandedWhole = fill != null });
+                }
+                if (fill == null)
+                    return plan;
+                var candidate = plan with
+                {
+                    Sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList(),
+                    Cost = NestJobCost.RequireFinite(plan.Cost - NetCost(job.Options, last) + NetCost(job.Options, fill)),
+                };
+                return candidate.IsBetterThan(plan) ? candidate : plan;
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            tailQueue = task;
+            return task;
         }
 
-        /// <summary>Lattice patterns for this stock's spacing, for <see cref="BandLastSheet"/> alone.</summary>
-        private BlockCatalog TailBlocksFor(NestPlateStock stock)
+        /// <summary>Waits for every <see cref="BandLastSheet"/> queued, ignoring how they ended.</summary>
+        private void WaitForTail()
+        {
+            try
+            {
+                tailQueue.Wait();
+            }
+            catch (AggregateException)
+            {
+                // A failed or cancelled banding is seen by whoever reads its task.
+            }
+        }
+
+        /// <summary>Lattice patterns for this stock's spacing, for <see cref="BandLastSheet"/> alone,
+        /// on drawings of its own: two Fills of one drawing must not run at once (see
+        /// <see cref="BlockCatalog.PrefetchDrawing"/>), and its Fills run beside the solve's.</summary>
+        private BlockCatalog TailBlocksFor(NestPlateStock stock, IReadOnlyDictionary<int, IReadOnlyList<PairPose>> pairs)
         {
             var spacing = Clearance(stock);
             if (!tailBlocks.TryGetValue(spacing, out var found))
-                tailBlocks[spacing] = found = new BlockCatalog(spacing, types, PairsFor(stock), tailWork, workBudget,
-                    engine.DrawingFor, TailOrientations);
+                tailBlocks[spacing] = found = new BlockCatalog(spacing, types, pairs, tailWork, workBudget,
+                    drawingFor: null, TailOrientations);
             return found;
         }
 

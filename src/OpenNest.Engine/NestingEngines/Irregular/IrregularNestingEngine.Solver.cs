@@ -39,6 +39,12 @@ public sealed partial class IrregularNestingEngine
         /// <summary>Work at which the current grouped plan stops starting new fills.</summary>
         private long groupedBudget;
 
+        /// <summary>
+        /// Work each stock's strip fills (<see cref="BandedFill.FillStrips"/>) may still spend in the
+        /// banded plan under way, by stock id; a stock not listed has a whole work budget left.
+        /// </summary>
+        private readonly Dictionary<string, long> stripWork = new(StringComparer.Ordinal);
+
         /// <summary>Whether the decode under way is <see cref="QuickPlan"/>'s, which offers no blocks.</summary>
         private bool quick;
 
@@ -56,6 +62,7 @@ public sealed partial class IrregularNestingEngine
 
         public void Dispose()
         {
+            WaitForTail();
             foreach (var catalog in blocks.Values.Concat(tailBlocks.Values))
                 catalog.Dispose();
         }
@@ -145,6 +152,7 @@ public sealed partial class IrregularNestingEngine
         public Plan Plan(int[] demand, Strategy strategy)
         {
             groupedBudget = Work.Value + workBudget;
+            stripWork.Clear();
             var finishers = new List<Run>();
             var timer = Stopwatch.StartNew();
             var workBefore = Work.Value;
@@ -344,14 +352,28 @@ public sealed partial class IrregularNestingEngine
             if (AreaOf(remaining) > work.Length * work.Width)
             {
                 var plain = Ordinary().Fill(remaining, token);
-                var full = Bands(Work.Value + workBudget).FillStrips(remaining, Within, token, 1);
+                var full = Strips(remaining, 1);
                 return full != null && CompareSheets(full, plain) < 0 ? full : plain;
             }
             var bands = Bands(groupedBudget).Fill(remaining, token);
-            var strips = Bands(Work.Value + workBudget).FillStrips(remaining, Within, token);
+            var strips = Strips(remaining, BandedFill.Beam);
             if (bands == null)
                 return strips ?? Ordinary().Fill(remaining, token);
             return strips != null && CompareSheets(strips, bands) < 0 ? strips : bands;
+
+            // The plan's strip fills of this stock share one work budget over all its sheets: each
+            // strip searches its part's bands, a few seconds of Fills each, so a budget per sheet
+            // let a job of many sheets spend minutes here. None once the budget is spent.
+            SheetFill? Strips(int[] rest, int beamWidth)
+            {
+                var left = stripWork.GetValueOrDefault(stock.Id, workBudget);
+                if (left <= 0)
+                    return null;
+                var before = Work.Value;
+                var fill = Bands(before + left).FillStrips(rest, Within, token, beamWidth);
+                stripWork[stock.Id] = left - (Work.Value - before);
+                return fill;
+            }
         }
 
         /// <summary>

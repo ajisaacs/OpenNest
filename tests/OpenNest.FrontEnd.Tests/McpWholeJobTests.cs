@@ -66,6 +66,61 @@ public class McpWholeJobTests : IDisposable
         Assert.Equal(2, reopened.Plates.Sum(p => p.Parts.Count));
     }
 
+    private sealed class Collect : IProgress<ModelContextProtocol.ProgressNotificationValue>
+    {
+        public List<ModelContextProtocol.ProgressNotificationValue> Notes { get; } = new();
+        public void Report(ModelContextProtocol.ProgressNotificationValue value)
+        {
+            lock (Notes)
+                Notes.Add(value);
+        }
+    }
+
+    [Fact]
+    public void TimeLimitedJobCommitsAndReportsTheBestPlan()
+    {
+        var session = Session();
+        var progress = new Collect();
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 2), ("B", 2)), "Rectangles",
+            timeLimitSeconds: 60, progress: progress);
+        Assert.Contains("Whole job complete", output);
+        Assert.Equal(4, session.Nest.Plates.Sum(p => p.Parts.Count));
+        Assert.Contains(progress.Notes, n => n.Message.Contains("best plan 1 sheet(s)"));
+        Assert.Contains(progress.Notes, n => n.Message.Contains("of 60 s"));
+        var steps = progress.Notes.Select(n => n.Progress).ToList();
+        Assert.Equal(steps.OrderBy(p => p).Distinct(), steps);
+    }
+
+    [Theory]
+    [InlineData(0d)]
+    [InlineData(-5d)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void InvalidTimeLimitsDoNotMutateSession(double seconds)
+    {
+        var session = Session();
+        var output = new NestingTools(session).AutoNestJob(0, McpItems.Of(("A", 1)), "Rectangles",
+            timeLimitSeconds: seconds);
+        Assert.Contains("timeLimitSeconds", output);
+        Assert.Empty(session.GetPlate(0).Parts);
+    }
+
+    [Fact]
+    public void ProgressNotifierSendsStagesInIncreasingOrder()
+    {
+        var progress = new Collect();
+        using (var notifier = new JobProgressNotifier(progress, "60 x 120 (1 of 2)", TimeSpan.FromSeconds(30)))
+        {
+            notifier.Report(new NestJobProgress(NestJobStage.EvaluatingCandidate, null, 0, 0, 0));
+            notifier.Stage("72 x 144 (2 of 2)");
+        }
+        Assert.Contains(progress.Notes, n => n.Message.StartsWith("72 x 144 (2 of 2): no plan yet, ")
+            && n.Message.EndsWith(" s of 30 s"));
+        var steps = progress.Notes.Select(n => n.Progress).ToList();
+        Assert.Equal(steps.OrderBy(p => p).Distinct(), steps);
+        new JobProgressNotifier(null, "nothing").Dispose();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0d)]

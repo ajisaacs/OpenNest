@@ -175,6 +175,14 @@ revision only when a layout was kept and every part is placed, with
 `UpdateFileAsync(id, archive, record, expectedRevision)`, so a nest saved since it was read
 is not overwritten. `save: false` only reports.
 
+`timeLimitSeconds` bounds the whole re-nest: the sheet-size trials (each size alone, all together,
+then the chosen size again on ledger stock) share it, each solve getting an equal share of the time
+left (at least a second) under `DeadlineNestingEngine`, which keeps the best valid plan reported by
+then; a trial with none by its deadline is recorded as not kept. Omitted, every trial runs to the
+end. Either way the tool sends MCP progress notifications when the client asks for them: the
+current trial and the best plan so far (sheets, unplaced parts, elapsed seconds), on every improved
+plan and at least every 15 seconds, so a long re-nest is not taken for a hung call.
+
 ### print_nest
 
 `print_nest` (`src/OpenNest.Mcp/Tools/PrintTools.cs`) writes what the desktop's **File > View Nest

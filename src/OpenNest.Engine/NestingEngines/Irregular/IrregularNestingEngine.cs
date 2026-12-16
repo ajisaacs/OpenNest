@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Threading.Tasks;
 using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Adapters;
@@ -281,8 +282,25 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         public Plan Best => best ?? throw new InvalidOperationException("The strategy variants have not run.");
 
         /// <summary>The plan to return, which is the last one reported as the best: the search's
-        /// best, or a banded plan it has not beaten.</summary>
-        public Plan Result => shown ?? Best;
+        /// best, or a banded plan it has not beaten. Waits for the bandings still running.</summary>
+        public Plan Result
+        {
+            get
+            {
+                Show(wait: true);
+                return shown ?? Best;
+            }
+        }
+
+        /// <summary>
+        /// The plans made the best and the bandings of their last sheets, in the order the search
+        /// came to them; each banding's plan when it has finished. <see cref="Show"/> takes them in
+        /// this order, so <see cref="shown"/> ends as if every banding had run when it was asked.
+        /// </summary>
+        private readonly Queue<(Plan? Plan, Task<Plan>? Banding, Plan? Banded)> pending = new();
+
+        /// <summary>The best plan reported to the progress listener so far.</summary>
+        private Plan? reported;
 
         private long WorkBudget => engine.WorkBudget;
 
@@ -295,11 +313,13 @@ public sealed partial class IrregularNestingEngine : INestingEngine
                 return;
             }
 
+            Show(wait: false);
             var before = shown ?? best;
             var work = solver.Work.Value;
             var timer = Stopwatch.StartNew();
             trace.Write("irregular.passStart", new { pass = name });
             pass();
+            Show(wait: false);
             var after = shown ?? best;
             var improved = !ReferenceEquals(before, after);
             trace.Write("irregular.pass", new
@@ -445,9 +465,9 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             if (!engine.BandLastSheet || job.Parts.Select(p => p.Priority).Distinct().Count() != 1)
                 return;
             token.ThrowIfCancellationRequested();
-            var banded = solver.BandLastSheet(Best);
-            if (!ReferenceEquals(banded, Best))
-                ReportBest(banded);
+            if (solver.BandLastSheet(Best) is { } banding)
+                pending.Enqueue((null, banding, Best));
+            Show(wait: false);
         }
 
         public void ReduceSheets()
@@ -526,9 +546,48 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         /// </summary>
         private void ReportBest(Plan plan)
         {
-            if (shown != null && !plan.IsBetterThan(shown))
+            pending.Enqueue((plan, null, null));
+            // Reported now rather than when the bandings before it finish, so a person stopping
+            // the search, or a time limit, gets it; the order of the plans returned is kept.
+            ReportIfBest(plan);
+            Show(wait: false);
+        }
+
+        /// <summary>
+        /// Takes the plans waiting in <see cref="pending"/>, in order, up to a banding still
+        /// running, or with <paramref name="wait"/> all of them: each replaces <see cref="shown"/>
+        /// when it beats it, as <see cref="ReportBest"/> did when bandings ran in turn. A banding
+        /// that failed or was cancelled throws here.
+        /// </summary>
+        private void Show(bool wait)
+        {
+            while (pending.Count > 0)
+            {
+                var (plan, banding, banded) = pending.Peek();
+                if (banding != null)
+                {
+                    if (!wait && !banding.IsCompleted)
+                        return;
+                    var result = banding.GetAwaiter().GetResult();
+                    pending.Dequeue();
+                    if (ReferenceEquals(result, banded))
+                        continue;
+                    plan = result;
+                    ReportIfBest(plan);
+                }
+                else
+                    pending.Dequeue();
+                if (shown == null || plan!.IsBetterThan(shown))
+                    shown = plan;
+            }
+        }
+
+        /// <summary>Reports the plan when it beats every plan reported so far.</summary>
+        private void ReportIfBest(Plan plan)
+        {
+            if (reported != null && !plan.IsBetterThan(reported))
                 return;
-            shown = plan;
+            reported = plan;
             Report(plan);
         }
 

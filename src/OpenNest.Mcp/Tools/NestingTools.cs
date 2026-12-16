@@ -4,11 +4,13 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenNest.Engine;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.IO;
 
@@ -23,6 +25,12 @@ namespace OpenNest.Mcp.Tools
             "Placement strategy: Lattice (default; lattice fill of repeated copies), Strip, "
             + "Vertical Remnant (keeps a right-side drop), "
             + "Horizontal Remnant (keeps a top-side drop)";
+
+        /// <summary>The time limit of a whole-job solve; shared by the tools that run one.</summary>
+        internal const string TimeLimitHelp =
+            "Optional wall-clock limit in seconds: the search stops then and keeps the best valid layout found so far "
+            + "(Default and Irregular keep improving it until the limit). Omit to search to the end, which on a job of "
+            + "a few hundred parts can take minutes. With a limit, results depend on how fast the machine is.";
 
         /// <summary>Built-in engines with what each suits; a test keeps this in step with the registry.</summary>
         private const string JobEngines =
@@ -321,9 +329,13 @@ namespace OpenNest.Mcp.Tools
             [Description(JobEngines)] string engine = null,
             [Description("Use only already-created empty plates with matching dimensions and spacing; do not add sheets")] bool noNewPlates = false,
             [Description("Optional finite physical sheet stock: width, length, available quantity and optional positive per-sheet cost in common units. Specify costs for every row or omit all. Incompatible with noNewPlates.")] SheetStockInput[] sheets = null,
+            [Description(TimeLimitHelp)] double? timeLimitSeconds = null,
+            IProgress<ProgressNotificationValue> progress = null,
             CancellationToken cancellationToken = default
         )
         {
+            if (timeLimitSeconds is double seconds && !(seconds > 0 && seconds <= DeadlineNestingEngine.MaxLimit.TotalSeconds))
+                return "Error: timeLimitSeconds must be a positive number of seconds. Nothing committed.";
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var template, out var plateError))
                 return plateError;
             if (template.Parts.Count != 0 || template.CutOffs.Count != 0)
@@ -371,15 +383,24 @@ namespace OpenNest.Mcp.Tools
             if (NestingEngineRegistry.ResolveName(engineName) == null)
                 return $"Error: unknown whole-job engine '{engineName}'. Nothing committed. Available: {string.Join(", ", NestingEngineRegistry.AvailableEngines.Select(e => e.Name))}";
             NestPipelineResult result;
+            var timeLimit = timeLimitSeconds is double limitSeconds ? TimeSpan.FromSeconds(limitSeconds) : (TimeSpan?)null;
             try
             {
-                result = NestPipeline.Run(new NestPipelineRequest(engineName, remaining,
+                using var notifier = new JobProgressNotifier(progress, $"Auto Nest ({engineName})", timeLimit);
+                INestingEngine solver = NestingEngineRegistry.Create(engineName);
+                if (timeLimit is TimeSpan bound)
+                    solver = new DeadlineNestingEngine(solver, bound);
+                result = NestPipeline.Run(solver, engineName, new NestPipelineRequest(engineName, remaining,
                     sheets == null ? NestStockBuilder.FromTemplate(template, null, noNewPlates ? available.Count : null) : offeredStock.stock,
-                    new NestJobOptions(maxPlates: limit)), token: cancellationToken);
+                    new NestJobOptions(maxPlates: limit)), notifier, cancellationToken);
             }
             catch (NotSupportedException ex)
             {
                 return $"Error: whole-job request unsupported: {ex.Message}. Nothing committed.";
+            }
+            catch (TimeoutException ex)
+            {
+                return $"Error: {ex.Message} Nothing committed. Allow more time or try another engine.";
             }
             cancellationToken.ThrowIfCancellationRequested();
             if (!result.CanKeep || !result.IsValid)

@@ -9,6 +9,7 @@ using OpenNest.Data.MaterialLedger;
 using OpenNest.Desktop;
 using OpenNest.Engine.BestFit;
 using OpenNest.Engine.Jobs;
+using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.IO;
 
@@ -157,28 +158,37 @@ public static class SheetSizeTrials
     /// The trials on copies of <paramref name="archive"/> and the best copy nested, ledger
     /// first when given; the archive's nest itself is not changed.
     /// </summary>
+    /// <param name="limit">Wall-clock limit for every solve together: each solve gets an equal
+    /// share of the time left when it starts, so time a quick trial leaves goes to the ones after
+    /// it. Null runs each solve to the end.</param>
+    /// <param name="progress">Told which solve is running and how it goes; may be null.</param>
     public static async Task<(Nest Nest, SheetTrialOutcome Outcome)> NestCopyAsync(byte[] archive,
         Action<Nest> prepare, IReadOnlyList<Size> sizes, ReleaseLedgerStock ledger, string engineName,
-        CancellationToken token)
+        CancellationToken token, TimeSpan? limit = null, JobProgressNotifier progress = null)
     {
         var choices = Choices(sizes);
         if (choices.Count == 0)
             choices = new List<SheetChoice> { null };
+        var rerun = choices.Count > 1 && ledger != null;
+        var budget = new SolveBudget(limit, choices.Count + (rerun ? 1 : 0));
         var runs = new List<(Nest Nest, SheetTrial Trial)>();
         foreach (var choice in choices)
         {
             var copy = Read(archive);
             prepare?.Invoke(copy);
-            runs.Add((copy, await RunAsync(copy, choice, choices.Count > 1 ? null : ledger, engineName, token)));
+            progress?.Stage($"{choice?.ToString() ?? "the nest's sheets"} ({runs.Count + 1} of {budget.Solves})");
+            runs.Add((copy, await RunAsync(copy, choice, choices.Count > 1 ? null : ledger, engineName, token,
+                budget.Next(), progress)));
         }
         runs.Sort((a, b) => SheetTrial.Compare(a.Trial, b.Trial));
         var best = runs[0];
-        if (choices.Count > 1 && ledger != null)
+        if (rerun)
         {
             // The ledger's sheets are taken by the nest that keeps them, so only the choice runs on them.
             var copy = Read(archive);
             prepare?.Invoke(copy);
-            best = (copy, await RunAsync(copy, best.Trial.Choice, ledger, engineName, token));
+            progress?.Stage($"{best.Trial.Choice} with MaterialLedger stock ({budget.Solves} of {budget.Solves})");
+            best = (copy, await RunAsync(copy, best.Trial.Choice, ledger, engineName, token, budget.Next(), progress));
         }
         var trials = runs.Select(r => r.Trial).Where(t => t.Choice != null).ToList();
         return (best.Nest, new SheetTrialOutcome(best.Trial.Kept, best.Trial.Note, best.Trial, trials));
@@ -193,12 +203,46 @@ public static class SheetSizeTrials
     }
 
     private static async Task<SheetTrial> RunAsync(Nest nest, SheetChoice choice, ReleaseLedgerStock ledger,
-        string engineName, CancellationToken token)
+        string engineName, CancellationToken token, TimeSpan? limit = null, IProgress<NestJobProgress> progress = null)
     {
         choice?.ApplyTo(nest);
-        var result = await Task.Run(() => ReleaseRenest.RunHeadlessAsync(nest, ledger,
-            NestingEngineRegistry.Create(engineName), engineName, Nest.DefaultMinimumRemnantDimension, token), token);
-        return Measure(nest, choice, result.Nested, result.Note);
+        INestingEngine engine = NestingEngineRegistry.Create(engineName);
+        if (limit is TimeSpan bound)
+            engine = new DeadlineNestingEngine(engine, bound);
+        try
+        {
+            var result = await Task.Run(() => ReleaseRenest.RunHeadlessAsync(nest, ledger,
+                engine, engineName, Nest.DefaultMinimumRemnantDimension, progress, token), token);
+            return Measure(nest, choice, result.Nested, result.Note);
+        }
+        catch (TimeoutException ex) when (!token.IsCancellationRequested)
+        {
+            return Measure(nest, choice, false, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// A time limit shared by several solves run one after another: each gets an equal share of
+    /// what is left when it starts, at least <see cref="MinimumShare"/>.
+    /// </summary>
+    private sealed class SolveBudget(TimeSpan? limit, int solves)
+    {
+        public static readonly TimeSpan MinimumShare = TimeSpan.FromSeconds(1);
+
+        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        private int started;
+
+        public int Solves => solves;
+
+        /// <summary>The next solve's limit; null without a limit.</summary>
+        public TimeSpan? Next()
+        {
+            if (limit is not TimeSpan total)
+                return null;
+            var left = total - clock.Elapsed;
+            var share = left / System.Math.Max(1, solves - started++);
+            return share > MinimumShare ? share : MinimumShare;
+        }
     }
 
     /// <summary>The trial as the nest now stands.</summary>
