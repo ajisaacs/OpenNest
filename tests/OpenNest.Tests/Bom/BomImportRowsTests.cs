@@ -253,7 +253,7 @@ public sealed class BomImportRowsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"C:\jobs\Frame A BOM.xlsx", "Frame A")]
+    [InlineData("Frame A BOM.xlsx", "Frame A")]
     [InlineData("Frame A bom.xlsx", "Frame A")]
     [InlineData("RFQ1211 Part List.xlsx", "RFQ1211")]
     [InlineData("Frame A.xlsx", "Frame A")]
@@ -262,6 +262,13 @@ public sealed class BomImportRowsTests : IDisposable
     public void JobName_IsTheFileNameWithoutItsEnding(string? path, string expected)
     {
         Assert.Equal(expected, BomImportRows.JobName(path!));
+    }
+
+    [Fact]
+    public void JobName_LeavesOutTheFolder()
+    {
+        // Built for the platform: a backslash separates folders only on Windows.
+        Assert.Equal("Frame A", BomImportRows.JobName(Path.Combine(folder, "jobs", "Frame A BOM.xlsx")));
     }
 
     private string Touch(string name)
