@@ -1466,7 +1466,9 @@ powershell -ExecutionPolicy Bypass -File scripts/Deploy-Server.ps1 `
 ```
 
 It builds `opennest-server:<yyyyMMdd>-<short sha>` (`-dirty` and a warning when
-`OpenNest.Server`, `OpenNest.Data` or `OpenNest.Core` have uncommitted changes;
+any directory the image copies (`OpenNest.Server`, `OpenNest.Server.Worker`,
+`OpenNest.Api`, `OpenNest.Engine`, `OpenNest.IO`, `OpenNest.Data`, `OpenNest.Core`)
+has uncommitted changes;
 `VERSION` stays `0.0.0-dev`, `SOURCE_REVISION` is the full commit), copies it with
 `docker save`/`scp`/`docker load`, stops the container, tars the data volume to
 `<BackupRoot>/opennest-<tag>/backup/` with the previous `compose.yml`, rewrites the

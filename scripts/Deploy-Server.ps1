@@ -70,6 +70,22 @@ foreach ($tool in 'ssh', 'scp') {
 }
 $Remote = "${DeployUser}@${DeployHost}"
 
+# Runs a native command and passes its stdout through. Windows PowerShell 5.1 turns
+# each stderr line into an error record whenever stderr is redirected (2>&1, or a
+# host that captures it), and $ErrorActionPreference = 'Stop' would then abort on
+# the first progress line (docker compose writes "Container ... Stopping" there),
+# leaving a remote deploy half done. Stderr is written with Write-Host instead, so
+# it stays visible and *> or a transcript still captures it; callers judge success
+# by $LASTEXITCODE.
+function Invoke-Native {
+    $command = $args[0]
+    $arguments = @($args | Select-Object -Skip 1)
+    $ErrorActionPreference = 'Continue'
+    & $command @arguments 2>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) { Write-Host "$_" } else { $_ }
+    }
+}
+
 function New-WorkDir {
     $script:WorkDir = Join-Path ([IO.Path]::GetTempPath()) "opennest-server-deploy-$Tag"
     New-Item -ItemType Directory -Force -Path $script:WorkDir | Out-Null
@@ -94,14 +110,14 @@ else {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool was not found on PATH" }
     }
 
-    $Revision = (& git -C $RepoRoot rev-parse HEAD).Trim()
+    $Revision = (Invoke-Native git -C $RepoRoot rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed" }
     $ShortRevision = $Revision.Substring(0, 8)
-    $Branch = (& git -C $RepoRoot rev-parse --abbrev-ref HEAD).Trim()
+    $Branch = (Invoke-Native git -C $RepoRoot rev-parse --abbrev-ref HEAD).Trim()
 
     # Only the directories the Dockerfile copies affect the image.
     $ServerSources = 'OpenNest.Server', 'OpenNest.Server.Worker', 'OpenNest.Api', 'OpenNest.Engine', 'OpenNest.IO', 'OpenNest.Data', 'OpenNest.Core'
-    $Dirty = & git -C $RepoRoot status --porcelain -- $ServerSources
+    $Dirty = Invoke-Native git -C $RepoRoot status --porcelain '--' $ServerSources
     if ($Dirty) {
         Write-Warning "Uncommitted changes in server sources are included in this build:"
         $Dirty | ForEach-Object { Write-Warning "  $_" }
@@ -117,7 +133,7 @@ else {
     $buildArgs = @('build', '-f', $Dockerfile, '-t', $Image, '--build-arg', "SOURCE_REVISION=$Revision")
     if (-not $NoPull) { $buildArgs += '--pull' }
     $buildArgs += $RepoRoot
-    & docker @buildArgs
+    Invoke-Native docker @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "docker build failed with exit code $LASTEXITCODE" }
 
     New-WorkDir
@@ -126,7 +142,7 @@ else {
     # PowerShell 5.1 pipes between native commands as text, so save to a file
     # instead of streaming docker save into ssh.
     Write-Host "Saving image to $ImageTar..."
-    & docker save -o $ImageTar $Image
+    Invoke-Native docker save -o $ImageTar $Image
     if ($LASTEXITCODE -ne 0) { throw "docker save failed with exit code $LASTEXITCODE" }
     $Source = "/tmp/$ImageName-$Tag.tar"
 }
@@ -205,16 +221,16 @@ try {
     $RemoteScript = "/tmp/opennest-server-deploy-$Tag.sh"
     if (-not $Published) {
         Write-Host "Copying image to ${Remote}..."
-        & scp $ImageTar "${Remote}:$Source"
+        Invoke-Native scp $ImageTar "${Remote}:$Source"
         if ($LASTEXITCODE -ne 0) { throw "scp of the image failed" }
     }
-    & scp $RemoteScriptPath "${Remote}:$RemoteScript"
+    Invoke-Native scp $RemoteScriptPath "${Remote}:$RemoteScript"
     if ($LASTEXITCODE -ne 0) { throw "scp of the deploy script failed" }
 
     $skip = if ($SkipBackup) { '1' } else { '0' }
-    & ssh $Remote bash $RemoteScript $Source $Image $Tag "'$StackDir'" $ContainerName $VolumeName "'$BackupRoot'" $skip $HealthTimeoutSeconds
+    Invoke-Native ssh $Remote bash $RemoteScript $Source $Image $Tag "'$StackDir'" $ContainerName $VolumeName "'$BackupRoot'" $skip $HealthTimeoutSeconds
     $deployExit = $LASTEXITCODE
-    & ssh $Remote rm -f $RemoteScript
+    Invoke-Native ssh $Remote rm -f $RemoteScript
     if ($deployExit -ne 0) { throw "Remote deploy failed with exit code $deployExit (see output above)" }
 }
 finally {
