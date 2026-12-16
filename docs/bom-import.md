@@ -60,6 +60,18 @@ the material's name.
 - Rows with a drawing can have their material, thickness and quantity typed. The value typed
   in one of several selected rows fills them all. Rows without a drawing take one the operator
   chooses (`BomPartRow.ChooseDrawing`), and rows can be left out.
+- The parts' right-click menu sets a value from the machines' lists on every selected row that
+  has a drawing: **Material** (the names on file), **Grade** (the grades on file for the rows'
+  material, when they share one; it replaces the grade the rows name) and **Thickness** (those
+  on file for the rows' materials, or every thickness on file when those have none). A list
+  with nothing to offer is disabled and its tooltip says why. `BomMaterial` builds the lists:
+  - Thicknesses are listed in the units of the nests being made, converted from each
+    machine's own units, so the one picked finds that machine's settings again.
+  - A grade is not offered when the name and grade together spell another material's name
+    ("Aluminum" with grade "5052" beside a material named "Aluminum 5052"): the one cell
+    would be read as that other material.
+  - Opening the menu commits a cell still being typed in, so the lists are for the rows as
+    they stand; text the cell refuses is dropped, as Esc would.
 - **Nests to create** lists one nest per material and thickness (`BomImportGroups`) with the
   machine's spacing for it and its **Plate Sizes**: every size the new-nest machine lists for
   that material, grade and thickness (`MachineCuttingDefaults.PlateOptionsFor`), or the nest

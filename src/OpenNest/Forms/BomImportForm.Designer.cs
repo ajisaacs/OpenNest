@@ -41,6 +41,10 @@ namespace OpenNest.Forms
             colQty = new System.Windows.Forms.DataGridViewTextBoxColumn();
             colStatus = new System.Windows.Forms.DataGridViewTextBoxColumn();
             partsMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            mnuSetMaterial = new System.Windows.Forms.ToolStripMenuItem();
+            mnuSetGrade = new System.Windows.Forms.ToolStripMenuItem();
+            mnuSetThickness = new System.Windows.Forms.ToolStripMenuItem();
+            mnuPartsSeparator = new System.Windows.Forms.ToolStripSeparator();
             mnuChooseDrawing = new System.Windows.Forms.ToolStripMenuItem();
             mnuRemoveRows = new System.Windows.Forms.ToolStripMenuItem();
             lblEmpty = new System.Windows.Forms.Label();
@@ -335,10 +339,33 @@ namespace OpenNest.Forms
             //
             // partsMenu
             //
-            partsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuChooseDrawing, mnuRemoveRows });
+            partsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuSetMaterial, mnuSetGrade, mnuSetThickness, mnuPartsSeparator, mnuChooseDrawing, mnuRemoveRows });
             partsMenu.Name = "partsMenu";
-            partsMenu.Size = new System.Drawing.Size(201, 48);
+            partsMenu.Size = new System.Drawing.Size(201, 120);
             partsMenu.Opening += PartsMenu_Opening;
+            //
+            // mnuSetMaterial
+            //
+            mnuSetMaterial.Name = "mnuSetMaterial";
+            mnuSetMaterial.Size = new System.Drawing.Size(200, 22);
+            mnuSetMaterial.Text = "Material";
+            //
+            // mnuSetGrade
+            //
+            mnuSetGrade.Name = "mnuSetGrade";
+            mnuSetGrade.Size = new System.Drawing.Size(200, 22);
+            mnuSetGrade.Text = "Grade";
+            //
+            // mnuSetThickness
+            //
+            mnuSetThickness.Name = "mnuSetThickness";
+            mnuSetThickness.Size = new System.Drawing.Size(200, 22);
+            mnuSetThickness.Text = "Thickness";
+            //
+            // mnuPartsSeparator
+            //
+            mnuPartsSeparator.Name = "mnuPartsSeparator";
+            mnuPartsSeparator.Size = new System.Drawing.Size(197, 6);
             //
             // mnuChooseDrawing
             //
@@ -681,6 +708,10 @@ namespace OpenNest.Forms
         private System.Windows.Forms.DataGridViewTextBoxColumn colQty;
         private System.Windows.Forms.DataGridViewTextBoxColumn colStatus;
         private System.Windows.Forms.ContextMenuStrip partsMenu;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetMaterial;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetGrade;
+        private System.Windows.Forms.ToolStripMenuItem mnuSetThickness;
+        private System.Windows.Forms.ToolStripSeparator mnuPartsSeparator;
         private System.Windows.Forms.ToolStripMenuItem mnuChooseDrawing;
         private System.Windows.Forms.ToolStripMenuItem mnuRemoveRows;
         private System.Windows.Forms.Label lblEmpty;

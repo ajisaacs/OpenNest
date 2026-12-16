@@ -32,6 +32,7 @@ namespace OpenNest.Forms
         private static readonly Color ReadyForeColor = Color.FromArgb(30, 120, 50);
         private static readonly Color AttentionForeColor = Color.FromArgb(176, 96, 0);
         private const string PlateSizesColumn = "Plate Sizes";
+        private const string NoDrawingSelected = "Select rows that have a drawing.";
 
         private readonly BindingList<BomPartRow> _parts;
         private readonly DataTable _groups;
@@ -597,9 +598,108 @@ namespace OpenNest.Forms
 
         private void PartsMenu_Opening(object sender, CancelEventArgs e)
         {
+            // The menu acts on the rows as they stand: a cell still being typed in is committed
+            // first, and text its cell refuses is dropped, as Esc would.
+            if (!dgvParts.EndEdit())
+            {
+                var refused = dgvParts.CurrentCell;
+                dgvParts.CancelEdit();
+                dgvParts.EndEdit();
+                if (refused != null)
+                    ShowCellError(dgvParts, refused.RowIndex, refused.ColumnIndex, null);
+            }
+
             mnuChooseDrawing.Enabled = dgvParts.SelectedRows.Count == 1;
             mnuRemoveRows.Enabled = dgvParts.SelectedRows.Count > 0;
+            FillSetMenus();
             e.Cancel = dgvParts.SelectedRows.Count == 0;
+        }
+
+        // The selected rows that take a value: those without a drawing stay locked.
+        private List<BomPartRow> SelectedEditableParts() =>
+            dgvParts.SelectedRows.Cast<DataGridViewRow>()
+                .Select(r => r.DataBoundItem as BomPartRow)
+                .Where(p => p is { IsEditable: true })
+                .ToList();
+
+        // Material, Grade and Thickness list what the machines have on file; the one picked is
+        // set on every selected row that has a drawing.
+        private void FillSetMenus()
+        {
+            var rows = SelectedEditableParts();
+            var catalog = Catalog(_machines).ToList();
+            var any = rows.Count > 0;
+
+            FillSetMenu(
+                mnuSetMaterial,
+                any ? BomMaterial.MaterialNames(catalog) : Array.Empty<string>(),
+                name => name,
+                (row, name) => row.Material = name,
+                any ? "The machines have no materials on file. Type the material in its cell." : NoDrawingSelected
+            );
+
+            // A grade belongs to one material, so the rows must share theirs.
+            var oneMaterial = rows
+                .Select(r => SharedListNames.Key(BomMaterial.Resolve(r.Material, catalog).Name))
+                .Distinct()
+                .Count() == 1;
+            FillSetMenu(
+                mnuSetGrade,
+                oneMaterial ? BomMaterial.Grades(rows[0].Material, catalog) : Array.Empty<string>(),
+                grade => grade,
+                (row, grade) => row.Material = BomMaterial.WithGrade(row.Material, grade, catalog),
+                !any ? NoDrawingSelected
+                    : oneMaterial ? "The machines have no grades on file for this material."
+                    : "Select rows of one material to set their grade."
+            );
+
+            FillSetMenu(
+                mnuSetThickness,
+                // In the units of the nests being made, whatever units a machine is set up in.
+                any ? BomMaterial.Thicknesses(rows.Select(r => r.Material), _machines, _defaults.Units) : Array.Empty<double>(),
+                thickness => thickness.ToString("0.####"),
+                (row, thickness) => row.Thickness = thickness,
+                any ? "The machines have no thicknesses on file. Type the thickness in its cell." : NoDrawingSelected
+            );
+        }
+
+        // An empty list leaves the menu disabled, with why as its tooltip.
+        private void FillSetMenu<T>(
+            ToolStripMenuItem menu,
+            IReadOnlyList<T> values,
+            Func<T, string> text,
+            Action<BomPartRow, T> set,
+            string whyEmpty
+        )
+        {
+            var old = menu.DropDownItems.Cast<ToolStripItem>().ToList();
+            menu.DropDownItems.Clear();
+            foreach (var item in old)
+                item.Dispose();
+
+            foreach (var value in values)
+            {
+                // An ampersand in a name is not a shortcut mark.
+                var item = new ToolStripMenuItem(text(value).Replace("&", "&&"));
+                item.Click += (_, _) => SetOnSelected(row => set(row, value));
+                menu.DropDownItems.Add(item);
+            }
+
+            menu.Enabled = values.Count > 0;
+            menu.ToolTipText = values.Count > 0 ? "" : whyEmpty;
+        }
+
+        private void SetOnSelected(Action<BomPartRow> set)
+        {
+            if (!dgvParts.EndEdit())
+                return;
+
+            var rows = SelectedEditableParts();
+            Change(() =>
+            {
+                foreach (var row in rows)
+                    set(row);
+            });
         }
 
         private void DgvParts_CellDoubleClick(object sender, DataGridViewCellEventArgs e)

@@ -228,7 +228,9 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
 3. Check the **Job name**. Each nest is named after it, with its thickness and material.
 4. Fix the rows that aren't **Ready**. Highlighted cells need a value: type the
    **Material**, **Thickness** (`0.375` or `3/8`) or **Qty**. To fill several rows at
-   once, select them, type the value and press Enter. For a row with **No drawing
+   once, select them, type the value and press Enter. Or right-click the selected rows
+   and pick the **Material**, **Grade** or **Thickness** from the ones set up in
+   **Tools > Machine Configuration**. For a row with **No drawing
    found**, double-click it and choose the file; if you added the file to the folder,
    press Enter in **Drawings folder** to match the parts again. **Several drawings
    found** means more than one subfolder has a file of that name: double-click the row

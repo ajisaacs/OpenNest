@@ -583,6 +583,185 @@ public class BomImportFormTests
         });
     }
 
+    [Fact]
+    public void RightClickMenu_SetsMaterialGradeAndThicknessOnEverySelectedRowWithADrawing()
+    {
+        RunSta(() =>
+        {
+            var machine = Machine();
+            machine.Materials[0].Thicknesses.Add(new ThicknessConfig { Value = 0.5 });
+            machine.Materials.Add(new MaterialConfig
+            {
+                Name = "Steel",
+                Grade = "A572",
+                Thicknesses = [new ThicknessConfig { Value = 0.375 }],
+            });
+            machine.Materials.Add(new MaterialConfig { Name = "Aluminum", Grade = "5052" });
+            using var form = new BomImportForm(
+                new NestDefaults { MachineId = machine.Id },
+                () => new List<MachineConfig> { machine });
+            form.Show();
+            var parts = Field<DataGridView>(form, "dgvParts");
+            var first = Ready("PT01", qty: 1);
+            var second = Ready("PT02", qty: 2);
+            second.Thickness = null;
+            var noDrawing = new BomPartRow { FileName = "PT03", Material = "Brass", Thickness = 0.125, Qty = 1 };
+            var unselected = Ready("PT04", qty: 1);
+            form.LoadRows(new[] { first, second, noDrawing, unselected });
+            parts.ClearSelection();
+            foreach (var index in new[] { 0, 1, 2 })
+                parts.Rows[index].Selected = true;
+
+            // The materials on file, by name; the grades wait for rows of one material on file.
+            Assert.Equal(new[] { "Steel", "Aluminum" }, OpenPartsMenu(form, "mnuSetMaterial"));
+            Assert.Empty(OpenPartsMenu(form, "mnuSetGrade"));
+            Assert.False(Field<ToolStripMenuItem>(form, "mnuSetGrade").Enabled);
+            ClickSetItem(form, "mnuSetMaterial", "Steel");
+            Assert.Equal(new[] { "Steel", "Steel", "Brass", "Stainless" },
+                new[] { first, second, noDrawing, unselected }.Select(p => p.Material));
+
+            Assert.Equal(new[] { "A36", "A572" }, OpenPartsMenu(form, "mnuSetGrade"));
+            ClickSetItem(form, "mnuSetGrade", "A572");
+            Assert.Equal(new[] { "Steel A572", "Steel A572", "Brass" },
+                new[] { first, second, noDrawing }.Select(p => p.Material));
+            // Picking another grade replaces the one the rows name.
+            ClickSetItem(form, "mnuSetGrade", "A36");
+            Assert.Equal(new[] { "Steel A36", "Steel A36" }, new[] { first, second }.Select(p => p.Material));
+
+            // The thicknesses on file for the rows' material and grade.
+            Assert.Equal(new[] { 0.25.ToString("0.####"), 0.5.ToString("0.####") }, OpenPartsMenu(form, "mnuSetThickness"));
+            ClickSetItem(form, "mnuSetThickness", 0.5.ToString("0.####"));
+            Assert.Equal(new double?[] { 0.5, 0.5, 0.125, 0.25 },
+                new[] { first, second, noDrawing, unselected }.Select(p => p.Thickness));
+
+            // The rows are regrouped: two Steel A36 parts in 1/2, and the row left alone.
+            Assert.Equal(BomRowStatus.Ready, second.Status);
+            var groups = GroupsTable(form).Rows.Cast<DataRow>()
+                .Select(g => ((string)g["Material"], (double)g["Thickness"], (int)g["Parts"]))
+                .ToList();
+            Assert.Equal(2, groups.Count);
+            Assert.Contains(("Steel A36", 0.5, 2), groups);
+            Assert.Contains(("Stainless", 0.25, 1), groups);
+
+            // Only rows without a drawing selected: nothing to set, and the menus say so.
+            parts.ClearSelection();
+            parts.Rows[2].Selected = true;
+            Assert.Empty(OpenPartsMenu(form, "mnuSetMaterial"));
+            Assert.False(Field<ToolStripMenuItem>(form, "mnuSetMaterial").Enabled);
+            Assert.False(Field<ToolStripMenuItem>(form, "mnuSetThickness").Enabled);
+            Assert.Equal("Select rows that have a drawing.", Field<ToolStripMenuItem>(form, "mnuSetMaterial").ToolTipText);
+        });
+    }
+
+    [Fact]
+    public void RightClickMenu_ActsOnWhatIsTyped_AndDropsTextItsCellRefuses()
+    {
+        RunSta(() =>
+        {
+            var machine = Machine();
+            machine.Materials.Add(new MaterialConfig
+            {
+                Name = "Aluminum",
+                Grade = "5052",
+                Thicknesses = [new ThicknessConfig { Value = 0.125 }],
+            });
+            using var form = new BomImportForm(
+                new NestDefaults { MachineId = machine.Id },
+                () => new List<MachineConfig> { machine });
+            form.Show();
+            var parts = Field<DataGridView>(form, "dgvParts");
+            var first = Ready("PT01", qty: 1);
+            var second = Ready("PT02", qty: 1);
+            first.Material = second.Material = "Steel A36";
+            form.LoadRows(new[] { first, second });
+            parts.ClearSelection();
+            parts.Rows[0].Selected = parts.Rows[1].Selected = true;
+
+            // A material still being typed in one of the selected rows when the menu opens is
+            // committed first (to both rows), so the lists are for it, not for what it replaces.
+            parts.CurrentCell = parts.Rows[0].Cells["colMaterial"];
+            parts.Rows[1].Selected = true;
+            Assert.True(parts.BeginEdit(selectAll: true));
+            parts.EditingControl!.Text = "Aluminum";
+            Assert.Equal(new[] { "5052" }, OpenPartsMenu(form, "mnuSetGrade"));
+            Assert.False(parts.IsCurrentCellInEditMode);
+            Assert.Equal(new[] { "Aluminum", "Aluminum" }, new[] { first, second }.Select(p => p.Material));
+            Assert.Equal(new[] { 0.125.ToString("0.####") }, OpenPartsMenu(form, "mnuSetThickness"));
+
+            // Text the thickness cell refuses does not keep a pick from being made.
+            Assert.False(Edit(parts, 0, "colThickness", "16GA"));
+            Assert.True(parts.IsCurrentCellInEditMode);
+            parts.Rows[1].Selected = true;
+            ClickSetItem(form, "mnuSetThickness", 0.125.ToString("0.####"));
+            Assert.False(parts.IsCurrentCellInEditMode);
+            Assert.Equal("", parts.Rows[0].Cells["colThickness"].ErrorText);
+            Assert.Equal(new double?[] { 0.125, 0.125 }, new[] { first, second }.Select(p => p.Thickness));
+        });
+    }
+
+    [Fact]
+    public void RightClickMenu_ListsAMillimeterMachinesThicknessesInTheNestsUnits()
+    {
+        RunSta(() =>
+        {
+            var machine = Machine();
+            machine.Units = UnitSystem.Millimeters;
+            machine.Materials[0].Thicknesses[0].Value = 6;
+            // Nests are made in inches (the stock nest defaults).
+            using var form = new BomImportForm(
+                new NestDefaults { MachineId = machine.Id },
+                () => new List<MachineConfig> { machine });
+            form.Show();
+            var parts = Field<DataGridView>(form, "dgvParts");
+            var row = Ready("PT01", qty: 1);
+            row.Material = "Steel A36";
+            form.LoadRows(new[] { row });
+            parts.Rows[0].Selected = true;
+
+            var offered = Assert.Single(OpenPartsMenu(form, "mnuSetThickness"));
+            Assert.Equal((6 / 25.4).ToString("0.####"), offered);
+            ClickSetItem(form, "mnuSetThickness", offered);
+
+            Assert.Equal(6 / 25.4, row.Thickness!.Value, precision: 9);
+            // The nest's row finds the machine's plate sizes for that sheet again.
+            Assert.NotEqual(
+                $"{new NestDefaults().Size.Width:0.####} x {new NestDefaults().Size.Length:0.####}",
+                Assert.Single(PlateSizes(form)));
+        });
+    }
+
+    [Fact]
+    public void RightClickMenu_WithNoMaterialsOnFile_LeavesTheSetMenusOff()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out var parts);
+            form.LoadRows(new[] { Ready("PT01", qty: 1) });
+            parts.Rows[0].Selected = true;
+
+            Assert.Empty(OpenPartsMenu(form, "mnuSetMaterial"));
+            Assert.All(
+                new[] { "mnuSetMaterial", "mnuSetGrade", "mnuSetThickness" },
+                name => Assert.False(Field<ToolStripMenuItem>(form, name).Enabled));
+            Assert.True(Field<ToolStripMenuItem>(form, "mnuRemoveRows").Enabled);
+        });
+    }
+
+    // Opens the parts grid's right-click menu as a right-click would and lists a submenu's items.
+    private static string[] OpenPartsMenu(BomImportForm form, string submenu)
+    {
+        var menu = Field<ContextMenuStrip>(form, "partsMenu");
+        typeof(ToolStripDropDown).GetMethod("OnOpening", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(menu, new object[] { new System.ComponentModel.CancelEventArgs() });
+        return Field<ToolStripMenuItem>(form, submenu).DropDownItems.Cast<ToolStripItem>().Select(i => i.Text!).ToArray();
+    }
+
+    private static void ClickSetItem(BomImportForm form, string submenu, string text)
+    {
+        OpenPartsMenu(form, submenu);
+        Field<ToolStripMenuItem>(form, submenu).DropDownItems.Cast<ToolStripItem>().Single(i => i.Text == text).PerformClick();
+    }
+
     private static void SendKeys(Control control, Keys key)
     {
         var onKeyDown = typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!;

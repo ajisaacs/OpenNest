@@ -511,7 +511,7 @@ public static class MachineCuttingDefaults
         _ => new NoLeadOut(),
     };
 
-    private static double Scale(UnitSystem from, Units to) =>
+    internal static double Scale(UnitSystem from, Units to) =>
         Scale(from == UnitSystem.Millimeters ? Units.Millimeters : Units.Inches, to);
 
     private static double Scale(Units from, UnitSystem to) =>
