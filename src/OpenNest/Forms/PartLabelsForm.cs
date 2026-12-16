@@ -36,6 +36,7 @@ namespace OpenNest.Forms
             this.catalogDensity = catalogDensity;
             InitializeComponent();
             OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(drawingsGrid);
+            OpenNest.Controls.DataGridViewExtensions.SingleClickDropDown(drawingsGrid);
             foreach (var choice in Enum.GetValues<PartLabelChoice>())
                 choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
 

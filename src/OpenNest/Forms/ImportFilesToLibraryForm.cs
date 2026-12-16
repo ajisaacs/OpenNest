@@ -45,6 +45,7 @@ namespace OpenNest.Forms
         {
             InitializeComponent();
             GridStyle.Apply(drawingGrid);
+            drawingGrid.SingleClickDropDown();
             this.library = library ?? throw new ArgumentNullException(nameof(library));
             import = new LibraryFileImport(library, serverUrl, savedBy, units, cutType);
             actionColumn.Items.AddRange(NewDrawing, NewRevision, Skip);

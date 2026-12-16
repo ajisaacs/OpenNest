@@ -129,6 +129,7 @@ namespace OpenNest.Controls
             InitializeComponent();
             GridStyle.Apply(lineGrid);
             GridStyle.Apply(groupGrid);
+            groupGrid.SingleClickDropDown();
             // A refusal or outcome wraps rather than being cut off.
             groupGrid.RowTemplate.MinimumHeight = groupGrid.RowTemplate.Height;
             groupGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
