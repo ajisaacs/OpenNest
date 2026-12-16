@@ -8,7 +8,8 @@ public static class BomImportSummary
 {
     /// <summary>
     /// For example "12 ready, 2 need a thickness, 1 no drawing found, 3 had
-    /// no BOM quantity (1 used)".
+    /// no BOM quantity (1 used)". Drawings matched in subfolders are counted,
+    /// so a file from a folder the operator did not mean is not a surprise.
     /// </summary>
     public static string Describe(IEnumerable<BomPartRow> rows)
     {
@@ -21,6 +22,7 @@ public static class BomImportSummary
         Add(parts, Count(BomRowStatus.NeedsThickness), "needs a thickness", "need a thickness");
         Add(parts, Count(BomRowStatus.NeedsQuantity), "needs a quantity", "need a quantity");
         Add(parts, Count(BomRowStatus.NoDrawing), "no drawing found", "no drawing found");
+        Add(parts, Count(BomRowStatus.SeveralDrawings), "several drawings found", "several drawings found");
         Add(parts, Count(BomRowStatus.NoFileName), "no file name", "no file name");
         Add(
             parts,
@@ -28,6 +30,7 @@ public static class BomImportSummary
             "had no BOM quantity (1 used)",
             "had no BOM quantity (1 used)"
         );
+        Add(parts, list.Count(r => r.FromSubfolder), "drawing from a subfolder", "drawings from subfolders");
         return string.Join(", ", parts);
     }
 

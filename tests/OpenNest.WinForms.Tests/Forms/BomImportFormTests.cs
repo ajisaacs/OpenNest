@@ -1,8 +1,8 @@
 using System.Data;
 using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows.Forms;
+using ClosedXML.Excel;
+using OpenNest.Data;
 using OpenNest.Forms;
 using OpenNest.IO.Bom;
 using static OpenNest.WinForms.Tests.TestReflection;
@@ -91,9 +91,8 @@ public class BomImportFormTests
             using var form = Show(out var parts);
             form.MdiParentForm = host;
             Field<TextBox>(form, "txtJobName").Text = "Acceptance job";
-            Field<TextBox>(form, "txtPlateWidth").Text = "10";
-            Field<TextBox>(form, "txtPlateLength").Text = "20";
             form.LoadRows(rows);
+            Assert.True(Edit(Field<DataGridView>(form, "dgvGroups"), 0, "colPlateSizes", "10x20"));
 
             Assert.Equal(2, parts.Rows.Count);
             Assert.All(rows, row => Assert.Equal(path, row.DxfPath));
@@ -101,58 +100,15 @@ public class BomImportFormTests
             var create = Field<Button>(form, "btnCreateNests");
             Assert.True(create.Enabled);
 
-            // The production event ends in a native MessageBox. A timer in
-            // its modal loop clicks that thread's real OK button, retaining
-            // the actual result text; no builder or success result is stubbed.
-            var dialogTitle = "";
-            var dialogText = "";
-            var okPosted = false;
-            var deadline = DateTime.UtcNow.AddSeconds(10);
-            using var dismiss = new System.Windows.Forms.Timer { Interval = 20 };
-            dismiss.Tick += (_, _) =>
-            {
-                EnumThreadWindows(GetCurrentThreadId(), (window, _) =>
-                {
-                    var className = new StringBuilder(256);
-                    GetClassName(window, className, className.Capacity);
-                    if (className.ToString() != "#32770")
-                        return true;
-
-                    // An OK-only native MessageBox can assign its button the
-                    // IDCANCEL id (2), not IDOK (1). Find its sole real button
-                    // instead of assuming an id, and keep polling until ready.
-                    var ok = FindWindowEx(window, IntPtr.Zero, "Button", null);
-                    if (ok == IntPtr.Zero || FindWindowEx(window, ok, "Button", null) != IntPtr.Zero)
-                        return true;
-
-                    dialogTitle = WindowText(window);
-                    dialogText = "";
-                    var text = FindWindowEx(window, IntPtr.Zero, "Static", null);
-                    while (text != IntPtr.Zero)
-                    {
-                        var value = WindowText(text);
-                        if (!string.IsNullOrEmpty(value))
-                            dialogText += value;
-                        text = FindWindowEx(window, text, "Static", null);
-                    }
-                    okPosted = PostMessage(ok, 0x00F5, IntPtr.Zero, IntPtr.Zero);
-                    if (okPosted)
-                        dismiss.Stop();
-                    return !okPosted;
-                }, IntPtr.Zero);
-                if (DateTime.UtcNow >= deadline && !okPosted)
-                    throw new TimeoutException("The Create Nests result dialog could not be acknowledged.");
-            };
+            var messages = new List<string>();
+            form.ShowMessage = (text, _) => messages.Add(text);
 
             try
             {
-                dismiss.Start();
                 create.PerformClick();
-                dismiss.Stop();
 
-                Assert.True(okPosted, "Create Nests did not show its result dialog.");
-                Assert.Equal("Import Complete", dialogTitle);
-                Assert.Equal("1 nest created.", dialogText);
+                // The nest opening is the result; nothing went wrong, so nothing is said.
+                Assert.Empty(messages);
                 Assert.False(form.Visible);
                 var editor = Assert.IsType<EditNestForm>(Assert.Single(host.MdiChildren));
                 Assert.True(editor.Visible);
@@ -165,14 +121,449 @@ public class BomImportFormTests
                 Assert.Equal($"Acceptance job - {0.25:0.####} Stainless", nest.Name);
                 Assert.Equal("Stainless", nest.Material.Name);
                 Assert.Equal(0.25, nest.Thickness);
+                Assert.Equal((10.0, 20.0), (nest.PlateDefaults.Size.Width, nest.PlateDefaults.Size.Length));
+                Assert.Empty(nest.PlateOptions);
             }
             finally
             {
-                dismiss.Stop();
                 foreach (var child in host.MdiChildren)
                     child.Dispose();
             }
         });
+    }
+
+    [Fact]
+    public void CreateNests_DrawingThatCannotBeImported_SaysSoAndStaysOpen()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out _);
+            var messages = new List<string>();
+            form.ShowMessage = (text, _) => messages.Add(text);
+            form.LoadRows(new[] { Ready("PT01", qty: 1) });
+
+            Field<Button>(form, "btnCreateNests").PerformClick();
+
+            var message = Assert.Single(messages);
+            Assert.StartsWith("0 nests created.", message);
+            Assert.Contains("PT01: DXF file not found", message);
+            Assert.True(form.Visible);
+        });
+    }
+
+    [Fact]
+    public void LoadBom_PackagePartList_ListsItsPartsFromTheSubfoldersAtOnce()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            Directory.CreateDirectory(Path.Combine(files.Folder, "Parts", "Steel A36 - 3-8 in (0.375)"));
+            var square = Path.Combine(files.Folder, "Parts", "Steel A36 - 3-8 in (0.375)", "RFQ1211-01.dxf");
+            File.Move(files.WriteSquare("square"), square);
+            var bom = WriteWorkbook(files.Folder, "RFQ1211 Part List.xlsx", "RFQ1211",
+                ["Part Name", "Qty", "Material", "Thickness"],
+                ["RFQ1211-01", 4, "Steel A36", "0.375\" (3/8)"],
+                ["RFQ1211-02", 1, "Steel A36", "0.375\" (3/8)"]);
+            using var form = Show(out var parts);
+            Assert.False(parts.Visible);
+            Assert.Contains("Choose a BOM file", Field<Label>(form, "lblEmpty").Text);
+
+            form.LoadBom($"\"{bom}\"");
+
+            Assert.True(parts.Visible);
+            Assert.Equal(bom, Field<TextBox>(form, "txtBomFile").Text);
+            Assert.Equal(files.Folder, Field<TextBox>(form, "txtDxfFolder").Text);
+            Assert.Equal("RFQ1211", Field<TextBox>(form, "txtJobName").Text);
+            Assert.Equal(new[] { "Ready", "No drawing found" }, parts.Rows.Cast<DataGridViewRow>().Select(r => r.Cells["colStatus"].Value));
+            Assert.Equal(square, ((BomPartRow)parts.Rows[0].DataBoundItem!).DxfPath);
+            var group = Assert.Single(GroupsTable(form).Rows.Cast<DataRow>());
+            Assert.Equal(("Steel A36", 0.375, 4), ((string)group["Material"], (double)group["Thickness"], (int)group["Total Qty"]));
+            Assert.Equal("Parts (2)", Field<Label>(form, "lblParts").Text);
+            Assert.Equal("Create Nest", Field<Button>(form, "btnCreateNests").Text);
+            Assert.Equal(
+                "1 ready, 1 no drawing found, 1 drawing from a subfolder",
+                Field<Label>(form, "lblSummary").Text);
+            Assert.Contains("\"RFQ1211 - 0.375 Steel A36\"", Field<Label>(form, "lblNestNames").Text);
+        });
+    }
+
+    [Fact]
+    public void LoadBom_ThatCannotBeRead_SaysWhyInPlaceOfTheParts()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            var bom = WriteWorkbook(files.Folder, "Frame BOM.xlsx", "Sheet1", ["Description"], ["Gusset"]);
+            using var form = Show(out var parts);
+            form.LoadRows(new[] { Ready("PT01", qty: 1) });
+
+            form.LoadBom(bom);
+
+            Assert.False(parts.Visible);
+            Assert.Empty(parts.Rows);
+            Assert.Contains("'File Name' or 'Part Name'", Field<Label>(form, "lblEmpty").Text);
+            Assert.False(Field<Button>(form, "btnCreateNests").Enabled);
+
+            form.LoadBom(Path.Combine(files.Folder, "missing.xlsx"));
+
+            Assert.Contains("does not exist", Field<Label>(form, "lblEmpty").Text);
+        });
+    }
+
+    [Fact]
+    public void LoadBom_KeepsAFolderAndJobNameTheOperatorTyped_AndFollowsTheBomOtherwise()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            var other = Directory.CreateDirectory(Path.Combine(files.Folder, "other")).FullName;
+            var first = WriteWorkbook(files.Folder, "Frame A BOM.xlsx", "Parts", ["File Name"], ["PT01"]);
+            var second = WriteWorkbook(other, "Frame B BOM.xlsx", "Parts", ["File Name"], ["PT01"]);
+            using var form = Show(out _);
+            var folder = Field<TextBox>(form, "txtDxfFolder");
+            var job = Field<TextBox>(form, "txtJobName");
+
+            form.LoadBom(first);
+            Assert.Equal((files.Folder, "Frame A"), (folder.Text, job.Text));
+
+            form.LoadBom(second);
+            Assert.Equal((other, "Frame B"), (folder.Text, job.Text));
+
+            folder.Text = files.Folder;
+            job.Text = "1001-88R";
+            form.LoadBom(first);
+            Assert.Equal((files.Folder, "1001-88R"), (folder.Text, job.Text));
+        });
+    }
+
+    [Fact]
+    public void ChangingTheDrawingsFolder_MatchesTheRowsAgain_KeepingWhatWasTyped()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            var drawings = Directory.CreateDirectory(Path.Combine(files.Folder, "drawings")).FullName;
+            var square = Path.Combine(drawings, "PT01.dxf");
+            File.Move(files.WriteSquare("square"), square);
+            var bomFolder = Directory.CreateDirectory(Path.Combine(files.Folder, "bom")).FullName;
+            var bom = WriteWorkbook(bomFolder, "Frame A BOM.xlsx", "Parts",
+                ["File Name", "Qty", "Material", "Thickness"], ["PT01", 2, "Stainless", ""]);
+            using var form = Show(out var parts);
+            form.LoadBom(bom);
+            var row = (BomPartRow)parts.Rows[0].DataBoundItem!;
+            Assert.Equal(BomRowStatus.NoDrawing, row.Status);
+            row.Thickness = 0.25;
+
+            var folder = Field<TextBox>(form, "txtDxfFolder");
+            folder.Focus();
+            folder.Text = drawings;
+            SendKeys(folder, Keys.Enter);
+
+            Assert.Same(row, parts.Rows[0].DataBoundItem);
+            Assert.Equal(square, row.DxfPath);
+            Assert.Equal(0.25, row.Thickness);
+            Assert.Equal("Ready", parts.Rows[0].Cells["colStatus"].Value);
+            Assert.Equal(2, GroupTotal(form, 0));
+            Assert.Equal("1 ready", Field<Label>(form, "lblSummary").Text);
+
+            folder.Text = Path.Combine(files.Folder, "missing");
+            SendKeys(folder, Keys.Enter);
+
+            Assert.Equal(BomRowStatus.NoDrawing, row.Status);
+            Assert.Equal("The drawings folder does not exist. 0 ready, 1 no drawing found", Field<Label>(form, "lblSummary").Text);
+        });
+    }
+
+    [Fact]
+    public void EnterInTheDrawingsFolderBox_MatchesTheSameFolderAgain()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            files.WriteSquare("PT01");
+            var bom = WriteWorkbook(files.Folder, "Frame A BOM.xlsx", "Parts",
+                ["File Name", "Qty", "Material", "Thickness"],
+                ["PT01", 1, "Stainless", 0.25], ["PT02", 1, "Stainless", 0.25]);
+            using var form = Show(out var parts);
+            form.LoadBom(bom);
+            var missing = (BomPartRow)parts.Rows[1].DataBoundItem!;
+            Assert.Equal(BomRowStatus.NoDrawing, missing.Status);
+
+            // The drawing arrives in the folder after the BOM was read.
+            var added = files.WriteSquare("PT02");
+            SendKeys(Field<TextBox>(form, "txtDxfFolder"), Keys.Enter);
+
+            Assert.Equal(added, missing.DxfPath);
+            Assert.Equal("2 ready", Field<Label>(form, "lblSummary").Text);
+        });
+    }
+
+    [Fact]
+    public void PressOnCreateThatLoadsAnotherBom_DoesNotCreateItsNestsUnseen()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            files.WriteSquare("PT01");
+            var first = WriteWorkbook(files.Folder, "Frame A BOM.xlsx", "Parts",
+                ["File Name", "Qty", "Material", "Thickness"], ["PT01", 1, "Stainless", 0.25]);
+            var second = WriteWorkbook(files.Folder, "Frame B BOM.xlsx", "Parts",
+                ["File Name", "Qty", "Material", "Thickness"], ["PT01", 4, "Aluminum", 0.5]);
+            using var host = new Form { IsMdiContainer = true };
+            host.Show();
+            using var form = Show(out var parts);
+            form.MdiParentForm = host;
+            form.LoadBom(first);
+            var create = Field<Button>(form, "btnCreateNests");
+            var box = Field<TextBox>(form, "txtBomFile");
+            var onValidated = typeof(Control).GetMethod("OnValidated", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            // Another path is pasted and the next thing touched is Create: leaving the box loads it.
+            form.PressingCreate = () => true;
+            box.Text = second;
+            onValidated.Invoke(box, new object[] { EventArgs.Empty });
+            Assert.Equal("Aluminum", ((BomPartRow)parts.Rows[0].DataBoundItem!).Material);
+
+            try
+            {
+                create.PerformClick();
+
+                Assert.Empty(host.MdiChildren);
+                Assert.True(form.Visible);
+
+                // The list has been seen now; the next click creates.
+                create.PerformClick();
+
+                var editor = Assert.IsType<EditNestForm>(Assert.Single(host.MdiChildren));
+                Assert.Equal("Aluminum", editor.Nest.Material.Name);
+                Assert.False(form.Visible);
+            }
+            finally
+            {
+                foreach (var child in host.MdiChildren)
+                    child.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void CellHoldingRefusedText_DoesNotKeepTheDialogOpen()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out var parts);
+            form.LoadRows(new[] { Ready("PT01", qty: 1) });
+            var groups = Field<DataGridView>(form, "dgvGroups");
+            Assert.False(Edit(groups, 0, "colPlateSizes", "48x96 60x120"));
+            Assert.True(groups.IsCurrentCellInEditMode);
+
+            Field<Button>(form, "btnClose").PerformClick();
+
+            Assert.False(form.Visible);
+        });
+    }
+
+    [Fact]
+    public void TypingInOneOfSeveralSelectedRows_FillsThemAll()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out var parts);
+            var rows = new[] { Ready("PT01", qty: 1), Ready("PT02", qty: 1), Ready("PT03", qty: 1), Ready("PT04", qty: 1) };
+            foreach (var row in rows)
+                row.Thickness = null;
+            rows[2].DxfPath = null;
+            form.LoadRows(rows);
+            Assert.Empty(GroupsTable(form).Rows);
+
+            parts.CurrentCell = parts.Rows[0].Cells["colThickness"];
+            parts.Rows[1].Selected = true;
+            parts.Rows[2].Selected = true;
+            Assert.True(Edit(parts, "3/8"));
+
+            // The typed row and the other selected rows that can be imported; not the unselected one.
+            Assert.Equal(new double?[] { 0.375, 0.375, null, null }, rows.Select(r => r.Thickness));
+            Assert.Equal(2, GroupTotal(form, 0));
+            Assert.Equal("2 ready, 1 needs a thickness, 1 no drawing found", Field<Label>(form, "lblSummary").Text);
+
+            // A canceled edit fills nothing.
+            parts.ClearSelection();
+            parts.CurrentCell = parts.Rows[0].Cells["colMaterial"];
+            parts.Rows[1].Selected = true;
+            Assert.True(parts.BeginEdit(selectAll: true));
+            parts.EditingControl!.Text = "Aluminum";
+            parts.CancelEdit();
+            Assert.True(parts.EndEdit());
+            Assert.Equal(new[] { "Stainless", "Stainless" }, rows.Take(2).Select(r => r.Material));
+        });
+    }
+
+    [Fact]
+    public void RowWithoutADrawing_TakesTheFileTheOperatorChooses()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out var parts);
+            var row = Ready("PT01", qty: 3);
+            row.DxfPath = null;
+            form.LoadRows(new[] { row });
+            Assert.Empty(GroupsTable(form).Rows);
+            var asked = 0;
+            form.ChooseDrawingFile = () => asked++ == 0 ? null : @"C:\drawings\rev B\PT01.dxf";
+            var doubleClick = typeof(DataGridView).GetMethod("OnCellDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            // Canceling the file dialog changes nothing.
+            doubleClick.Invoke(parts, new object[] { new DataGridViewCellEventArgs(0, 0) });
+            Assert.Equal(BomRowStatus.NoDrawing, row.Status);
+
+            doubleClick.Invoke(parts, new object[] { new DataGridViewCellEventArgs(0, 0) });
+
+            Assert.Equal(2, asked);
+            Assert.Equal(@"C:\drawings\rev B\PT01.dxf", row.DxfPath);
+            Assert.Equal("Ready", parts.Rows[0].Cells["colStatus"].Value);
+            Assert.Equal(3, GroupTotal(form, 0));
+
+            // A row with its drawing is edited by a double-click, not asked for a file.
+            doubleClick.Invoke(parts, new object[] { new DataGridViewCellEventArgs(0, 0) });
+            Assert.Equal(2, asked);
+        });
+    }
+
+    [Fact]
+    public void Nests_StartOnThePlateSizesTheirMachineSettingsList()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            var square = files.WriteSquare("PT01");
+            var machine = Machine();
+            var defaults = new NestDefaults { MachineId = machine.Id };
+            using var host = new Form { IsMdiContainer = true };
+            host.Show();
+            using var form = new BomImportForm(defaults, () => new List<MachineConfig> { machine }) { MdiParentForm = host };
+            form.Show();
+            var listed = Ready("PT01", qty: 2);
+            listed.Material = "Steel A36";
+            listed.DxfPath = square;
+            var unlisted = Ready("PT02", qty: 1);
+            unlisted.Material = "Steel A36";
+            unlisted.Thickness = 0.5;
+            unlisted.DxfPath = square;
+
+            form.LoadRows(new[] { listed, unlisted });
+
+            var groups = Field<DataGridView>(form, "dgvGroups");
+            var nestDefault = $"{defaults.Size.Width:0.####} x {defaults.Size.Length:0.####}";
+            // 0.25 lists its sizes, shorter side first; 0.5 lists none and gets the nest default.
+            Assert.Equal(new[] { "48 x 96, 60 x 120, 50 x 100.0001", nestDefault }, PlateSizes(form));
+            Assert.Contains("Auto Nest chooses among them", CellToolTip(groups, 0, "colPlateSizes"));
+            Assert.Contains("lists no plate sizes", CellToolTip(groups, 1, "colPlateSizes"));
+            Assert.Equal(0.3, (double)GroupsTable(form).Rows[0]["Part Spacing"]);
+
+            // Text that is not plate sizes is refused; sizes typed for a nest are its own.
+            Assert.False(Edit(groups, 1, "colPlateSizes", "48 by 96"));
+            Assert.StartsWith("Enter plate sizes as width x length", groups.CurrentCell!.ErrorText);
+            groups.CancelEdit();
+            Assert.True(groups.EndEdit());
+            Assert.False(Edit(groups, 1, "colEdgeLeft", "abc"));
+            groups.CancelEdit();
+            Assert.True(groups.EndEdit());
+            Assert.True(Edit(groups, 1, "colPlateSizes", "72x144;  60 X 120"));
+            Assert.Equal(new[] { "48 x 96, 60 x 120, 50 x 100.0001", "72 x 144, 60 x 120" }, PlateSizes(form));
+            Assert.StartsWith("Typed here", CellToolTip(groups, 1, "colPlateSizes"));
+
+            // Regrouping keeps what was typed for a nest.
+            unlisted.Qty = 7;
+            Assert.Equal(new[] { "48 x 96, 60 x 120, 50 x 100.0001", "72 x 144, 60 x 120" }, PlateSizes(form));
+
+            try
+            {
+                Field<Button>(form, "btnCreateNests").PerformClick();
+
+                var nests = host.MdiChildren.Cast<EditNestForm>().Select(f => f.Nest).OrderBy(n => n.Thickness).ToList();
+                Assert.Equal(new[] { 0.25, 0.5 }, nests.Select(n => n.Thickness));
+                Assert.All(nests, n => Assert.Equal(("Steel", "A36"), (n.Material.Name, n.Material.Grade)));
+                // The machine's sizes exactly, not as the grid rounds them to show.
+                Assert.Equal(
+                    new[] { (48.0, 96.0), (60.0, 120.0), (50.0, 100.00006) },
+                    nests[0].PlateOptions.Select(o => (o.Width, o.Length)));
+                Assert.Equal((48.0, 96.0), (nests[0].PlateDefaults.Size.Width, nests[0].PlateDefaults.Size.Length));
+                Assert.Equal((48.0, 96.0), (nests[0].Plates[0].Size.Width, nests[0].Plates[0].Size.Length));
+                Assert.Equal(new[] { (72.0, 144.0), (60.0, 120.0) }, nests[1].PlateOptions.Select(o => (o.Width, o.Length)));
+                Assert.Equal((72.0, 144.0), (nests[1].PlateDefaults.Size.Width, nests[1].PlateDefaults.Size.Length));
+            }
+            finally
+            {
+                foreach (var child in host.MdiChildren)
+                    child.Dispose();
+            }
+        });
+    }
+
+    // Steel A36 in 1/4 with three plate sizes and its own part spacing; no other thickness.
+    private static MachineConfig Machine() => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = "Acceptance laser",
+        Units = UnitSystem.Inches,
+        Materials =
+        [
+            new MaterialConfig
+            {
+                Name = "Steel",
+                Grade = "A36",
+                Thicknesses =
+                [
+                    new ThicknessConfig { Value = 0.25, PartSpacing = 0.3, PlateSizes = ["48x96", "60x120", "100.00006 x 50"] },
+                ],
+            },
+        ],
+    };
+
+    private static string[] PlateSizes(BomImportForm form) =>
+        GroupsTable(form).Rows.Cast<DataRow>().Select(row => (string)row["Plate Sizes"]).ToArray();
+
+    // Reading a bound cell's tooltip asks the grid's CellToolTipTextNeeded handler for it.
+    private static string CellToolTip(DataGridView grid, int row, string column) =>
+        grid.Rows[row].Cells[column].ToolTipText;
+
+    [Fact]
+    public void LeavingRowsOut_RemovesThemFromThePartsAndTheNests()
+    {
+        RunSta(() =>
+        {
+            using var form = Show(out var parts);
+            var keep = Ready("PT02", qty: 3);
+            form.LoadRows(new[] { Ready("PT01", qty: 2), keep });
+            parts.CurrentCell = parts.Rows[0].Cells["colFileName"];
+
+            Field<ToolStripMenuItem>(form, "mnuRemoveRows").PerformClick();
+
+            Assert.Same(keep, Assert.Single(parts.Rows.Cast<DataGridViewRow>()).DataBoundItem);
+            Assert.Equal(3, GroupTotal(form, 0));
+            Assert.Equal("Parts (1)", Field<Label>(form, "lblParts").Text);
+        });
+    }
+
+    private static void SendKeys(Control control, Keys key)
+    {
+        var onKeyDown = typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        onKeyDown.Invoke(control, new object[] { new KeyEventArgs(key) });
+    }
+
+    private static string WriteWorkbook(string folder, string fileName, string sheetName, object[] headers, params object[][] rows)
+    {
+        var path = Path.Combine(folder, fileName);
+        using var book = new XLWorkbook();
+        var sheet = book.Worksheets.Add(sheetName);
+        var all = rows.Prepend(headers).ToList();
+        for (var row = 0; row < all.Count; row++)
+        {
+            for (var column = 0; column < all[row].Length; column++)
+                sheet.Cell(row + 1, column + 1).Value = XLCellValue.FromObject(all[row][column]);
+        }
+        book.SaveAs(path);
+        return path;
     }
 
     private static BomItem Item(string fileName, int qty) => new()
@@ -182,35 +573,6 @@ public class BomImportFormTests
         Thickness = 0.25,
         Qty = qty,
     };
-
-    private static string WindowText(IntPtr window)
-    {
-        var text = new StringBuilder(1024);
-        GetWindowText(window, text, text.Capacity);
-        return text.ToString();
-    }
-
-    private delegate bool EnumThreadWindowCallback(IntPtr window, IntPtr parameter);
-
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumThreadWindows(uint threadId, EnumThreadWindowCallback callback, IntPtr parameter);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr window, StringBuilder className, int capacity);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
     [Fact]
     public void PartColumns_KeepBomOrderAndOnlyMaterialThicknessAndQtyAreEditable()
@@ -376,9 +738,10 @@ public class BomImportFormTests
         });
     }
 
+    // With no machines and the stock nest defaults, so no test reads this PC's own.
     private static BomImportForm Show(out DataGridView parts)
     {
-        var form = new BomImportForm();
+        var form = new BomImportForm(new NestDefaults(), () => new List<MachineConfig>());
         form.Show();
         parts = Field<DataGridView>(form, "dgvParts");
         return form;
@@ -392,6 +755,12 @@ public class BomImportFormTests
     private static bool Edit(DataGridView grid, int row, string column, string text)
     {
         grid.CurrentCell = grid.Rows[row].Cells[column];
+        return Edit(grid, text);
+    }
+
+    /// <summary>As <see cref="Edit(DataGridView, int, string, string)"/>, in the current cell with the selection as it is.</summary>
+    private static bool Edit(DataGridView grid, string text)
+    {
         Assert.True(grid.BeginEdit(selectAll: true));
         grid.EditingControl!.Text = text;
         var processEnterKey = typeof(DataGridView).GetMethod(

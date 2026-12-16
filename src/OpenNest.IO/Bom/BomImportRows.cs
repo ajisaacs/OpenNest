@@ -12,7 +12,8 @@ public static class BomImportRows
 {
     /// <summary>
     /// Returns one row per BOM item, in BOM order. Every row with a file
-    /// name gets the drawing it matches in <paramref name="dxfFolder"/>,
+    /// name gets the drawing it matches in <paramref name="dxfFolder"/>
+    /// (or, when that folder holds no drawings itself, in its subfolders),
     /// whether or not its material and thickness are filled in. A blank
     /// BOM quantity becomes 1, marked as assumed.
     /// </summary>
@@ -23,36 +24,61 @@ public static class BomImportRows
 
         foreach (var item in items)
         {
-            rows.Add(
-                new BomPartRow
-                {
-                    ItemNum = item.ItemNum,
-                    FileName = item.FileName,
-                    BomQty = item.Qty,
-                    Qty = item.Qty ?? 1,
-                    QtyAssumed = item.Qty == null,
-                    Description = item.Description,
-                    Material = item.Material,
-                    Thickness = item.Thickness,
-                    DxfPath = string.IsNullOrWhiteSpace(item.FileName)
-                        ? null
-                        : index.Find(item.FileName),
-                }
-            );
+            var row = new BomPartRow
+            {
+                ItemNum = item.ItemNum,
+                FileName = item.FileName,
+                BomQty = item.Qty,
+                Qty = item.Qty ?? 1,
+                QtyAssumed = item.Qty == null,
+                Description = item.Description,
+                Material = item.Material,
+                Thickness = item.Thickness,
+            };
+            Match(row, index);
+            rows.Add(row);
         }
 
         return rows;
     }
 
     /// <summary>
+    /// Matches <paramref name="rows"/> to the drawings of another folder, keeping what the
+    /// operator typed in them and the drawing files chosen by hand.
+    /// </summary>
+    public static void Rematch(IEnumerable<BomPartRow> rows, string dxfFolder)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var index = DrawingFileIndex.Load(dxfFolder);
+        foreach (var row in rows)
+        {
+            if (!row.DrawingChosen)
+                Match(row, index);
+        }
+    }
+
+    private static void Match(BomPartRow row, DrawingFileIndex index)
+    {
+        var named = !string.IsNullOrWhiteSpace(row.FileName);
+        row.SeveralDrawings = named && index.HasSeveral(row.FileName);
+        var path = named ? index.Find(row.FileName) : null;
+        row.FromSubfolder = path != null && index.FromSubfolders;
+        row.DxfPath = path;
+    }
+
+    /// <summary>
     /// The job a BOM file is for: its file name without the extension or a trailing
-    /// " BOM" ("Frame A BOM.xlsx" is "Frame A").
+    /// " BOM" ("Frame A BOM.xlsx" is "Frame A") or, for a nest package's part list,
+    /// " Part List".
     /// </summary>
     public static string JobName(string bomPath)
     {
         var name = Path.GetFileNameWithoutExtension(bomPath ?? "");
-        if (name.EndsWith(" BOM", StringComparison.OrdinalIgnoreCase))
-            name = name.Substring(0, name.Length - 4).TrimEnd();
+        foreach (var ending in new[] { " BOM", " Part List" })
+        {
+            if (name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+                return name.Substring(0, name.Length - ending.Length).TrimEnd();
+        }
         return name;
     }
 }

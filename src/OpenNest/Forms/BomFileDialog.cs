@@ -11,7 +11,7 @@ namespace OpenNest.Forms
             using var dialog = new OpenFileDialog
             {
                 Title = "Select BOM File",
-                Filter = "Excel Files|*.xlsx|All Files|*.*",
+                Filter = "Excel Workbooks|*.xlsx;*.xlsm|All Files|*.*",
                 FilterIndex = 1,
             };
             return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;

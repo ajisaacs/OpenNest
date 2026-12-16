@@ -9,6 +9,7 @@ using OpenNest.Desktop.Packaging;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.IO.Bom;
 using OpenNest.Shapes;
 
 namespace OpenNest.Desktop.Tests.Packaging;
@@ -121,6 +122,46 @@ public sealed class NestPackageTests : IDisposable
         Assert.Equal(("N26-0001", "Acme", "1001-88R"), (nest.Name, nest.Customer, nest.JobNumber));
         Assert.Equal(2, nest.Plates[0].Parts.Count);
         Assert.Equal(before.Length, NestSnapshot.Capture(nest).Bytes.Length);
+    }
+
+    [Fact]
+    public void Write_PartList_ReadsBackThroughBomImport()
+    {
+        var steel = Job("N26-0001", Rectangle("1001 A01 PT01", required: 3), Rectangle("1001/A01 PT02", 6));
+        var aluminum = Job("N26-0002", Rectangle("1001 A01 PT03", 8, required: 2));
+        aluminum.Thickness = 0.25;
+        aluminum.Material = new Material("Aluminum", "5052");
+        NestPackage.Write([steel, aluminum], new NestPackageOptions { Name = "Acme frame" }, NoMachines, At, Zip);
+        var unzipped = Path.Combine(folder, "unzipped");
+        ZipFile.ExtractToDirectory(Zip, unzipped);
+
+        List<BomItem> items;
+        using (var reader = new BomReader(Path.Combine(unzipped, "Acme frame Part List.xlsx")))
+            items = reader.GetItems();
+        // The part list's own folder is where the import dialog first looks for the drawings.
+        var rows = BomImportRows.Build(items, unzipped);
+
+        Assert.Equal(["1001 A01 PT01", "1001/A01 PT02", "1001 A01 PT03"], rows.Select(r => r.FileName));
+        Assert.All(rows, r => Assert.Equal(BomRowStatus.Ready, r.Status));
+        Assert.Equal([3, 1, 2], rows.Select(r => r.Qty ?? 0));
+        Assert.Equal(
+            [
+                Path.Combine(unzipped, "Parts", "Steel A36 - 3-8 in (0.375)", "1001 A01 PT01.dxf"),
+                Path.Combine(unzipped, "Parts", "Steel A36 - 3-8 in (0.375)", "1001-A01 PT02.dxf"),
+                Path.Combine(unzipped, "Parts", "Aluminum 5052 - 1-4 in (0.250)", "1001 A01 PT03.dxf"),
+            ], rows.Select(r => r.DxfPath));
+
+        var groups = BomImportGroups.Build(rows);
+        Assert.Equal([("Aluminum 5052", 0.25), ("Steel A36", 0.375)], groups.Select(g => (g.Material, g.Thickness)));
+        var built = BomNestBuilder.Build(groups[1], new BomGroupPlateSettings { PlateWidth = 48, PlateLength = 96 },
+            "Acme frame", null, new Material("Steel", "A36"));
+
+        Assert.Empty(built.Errors);
+        Assert.Equal("Acme frame - 0.375 Steel A36", built.Nest.Name);
+        Assert.Equal(("Steel", "A36", 0.375), (built.Nest.Material.Name, built.Nest.Material.Grade, built.Nest.Thickness));
+        var drawings = built.Nest.Drawings.OrderBy(d => d.Name, StringComparer.Ordinal).ToList();
+        Assert.Equal([("1001 A01 PT01", 3), ("1001-A01 PT02", 1)], drawings.Select(d => (d.Name, d.Quantity.Required)));
+        Assert.Equal([8.0, 12.0], drawings.Select(d => System.Math.Round(d.Area, 6)));
     }
 
     /// <summary>

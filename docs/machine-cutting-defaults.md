@@ -87,7 +87,7 @@ Each thickness can set a part spacing and an edge spacing (the Spacing tab), eac
 one left unset stays at the nest defaults' value. The machine's spacing replaces the nest's
 plate defaults when Nest > Edit or Nest Information changes the material, grade or thickness
 (a spacing edited in the same dialog stays), when Nest > Machine changes the machine, and when a
-drawing set release creates a nest. BOM import starts each group's row from it. File > New has
+drawing set release creates a nest. BOM import starts each nest's row from it. File > New has
 no material yet, so a new nest starts from the nest defaults; adding a library drawing to a nest
 with no material or thickness gives it the record's (`LibraryDrawingInsert`), and with them this
 spacing. Drawings from files carry no thickness, so they leave the nest blank. Plates are kept as they are, except
@@ -128,8 +128,10 @@ Each thickness's Plate Sizes tab lists the sheet sizes stocked for it: standard 
 Make Nests with Nest after release ticked nests each released nest on these, after any
 MaterialLedger stock: they become the nest's plate-size options, in the nest's units, and
 Auto Nest chooses among them (`MachineCuttingDefaults.ApplyPlateSizesTo`). A thickness
-listing none leaves the nest's plate defaults and options as they were. File > New, BOM
-import and the Auto Nest dialog do not read them.
+listing none leaves the nest's plate defaults and options as they were. File-mode
+[BOM import](bom-import.md) lists them for each nest it makes, where the operator may change
+them: the first becomes the nest's plate size and two or more its plate-size options. File > New
+and the Auto Nest dialog do not read them.
 
 ## Cut-offs
 

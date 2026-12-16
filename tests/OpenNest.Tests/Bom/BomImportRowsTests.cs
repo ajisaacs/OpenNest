@@ -143,7 +143,134 @@ public sealed class BomImportRowsTests : IDisposable
         Assert.Null(rows[0].DxfPath);
     }
 
-    private void Touch(string name) => File.WriteAllText(Path.Combine(folder, name), "");
+    [Fact]
+    public void Build_FolderWithNoDrawingsOfItsOwn_FindsThoseOfItsSubfolders()
+    {
+        // As an unzipped nest package lays them out, seen from the part list's folder.
+        var steel = Touch(Path.Combine("Parts", "Steel A36 - 3-8 in (0.375)", "PT01.dxf"));
+        var aluminum = Touch(Path.Combine("Parts", "Aluminum - 1-4 in (0.250)", "PT02.dxf"));
+        Touch(Path.Combine("Parts", "a", "too deep", "PT03.dxf"));
+        // Only Parts is looked into that far: other folders' subfolders are other jobs'.
+        Touch(Path.Combine("Jobs", "1001", "PT04.dxf"));
+        var beside = Touch(Path.Combine("Drawings", "PT05.dxf"));
+
+        var rows = BomImportRows.Build(
+            new List<BomItem> { Item("PT01"), Item("pt02"), Item("PT03"), Item("PT04"), Item("PT05") },
+            folder
+        );
+
+        Assert.Equal(new[] { steel, aluminum, null, null, beside }, rows.Select(r => r.DxfPath));
+        Assert.Equal(
+            new[]
+            {
+                BomRowStatus.Ready,
+                BomRowStatus.Ready,
+                BomRowStatus.NoDrawing,
+                BomRowStatus.NoDrawing,
+                BomRowStatus.Ready,
+            },
+            rows.Select(r => r.Status)
+        );
+        Assert.Equal(new[] { true, true, false, false, true }, rows.Select(r => r.FromSubfolder));
+        Assert.Equal("3 ready, 2 no drawing found, 3 drawings from subfolders", BomImportSummary.Describe(rows));
+
+        // A file chosen by hand is the operator's own choice, wherever it is.
+        rows[0].ChooseDrawing(aluminum);
+        Assert.False(rows[0].FromSubfolder);
+    }
+
+    [Fact]
+    public void Build_FolderWithDrawingsOfItsOwn_LeavesItsSubfoldersAlone()
+    {
+        Touch("PT01.dxf");
+        Touch(Path.Combine("Superseded", "PT02.dxf"));
+
+        var rows = BomImportRows.Build(new List<BomItem> { Item("PT01"), Item("PT02") }, folder);
+
+        Assert.Equal(Path.Combine(folder, "PT01.dxf"), rows[0].DxfPath);
+        Assert.False(rows[0].FromSubfolder);
+        Assert.Equal(BomRowStatus.NoDrawing, rows[1].Status);
+    }
+
+    [Fact]
+    public void Build_NameInSeveralSubfolders_IsNotGuessed()
+    {
+        Touch(Path.Combine("Rev A", "PT01.dxf"));
+        Touch(Path.Combine("Rev B", "PT01.dxf"));
+        var other = Touch(Path.Combine("Rev B", "PT02.dxf"));
+
+        var rows = BomImportRows.Build(new List<BomItem> { Item("PT01"), Item("PT02") }, folder);
+
+        Assert.Null(rows[0].DxfPath);
+        Assert.Equal(BomRowStatus.SeveralDrawings, rows[0].Status);
+        Assert.Equal("Several drawings found", rows[0].StatusText);
+        Assert.False(rows[0].IsEditable);
+        Assert.Equal(other, rows[1].DxfPath);
+    }
+
+    [Fact]
+    public void Build_SubfolderWithADxfAndDwgOfOneName_TakesTheDxf()
+    {
+        Touch(Path.Combine("Parts", "PT01.dwg"));
+        var dxf = Touch(Path.Combine("Parts", "PT01.dxf"));
+
+        var rows = BomImportRows.Build(new List<BomItem> { Item("PT01") }, folder);
+
+        Assert.Equal(dxf, rows[0].DxfPath);
+    }
+
+    [Fact]
+    public void Build_NameAFileCannotHold_MatchesTheFileAPackageWritesForIt()
+    {
+        var path = Touch("1001-A01 PT02.dxf");
+
+        var rows = BomImportRows.Build(new List<BomItem> { Item("1001/A01 PT02") }, folder);
+
+        Assert.Equal(path, rows[0].DxfPath);
+        Assert.Equal(BomRowStatus.Ready, rows[0].Status);
+    }
+
+    [Fact]
+    public void Rematch_FindsTheDrawingsOfAnotherFolder_KeepingEditsAndChosenFiles()
+    {
+        Touch("PT01.dxf");
+        var rows = BomImportRows.Build(new List<BomItem> { Item("PT01"), Item("PT02"), Item("PT03") }, folder);
+        rows[0].Material = "Aluminum";
+        rows[1].ChooseDrawing(@"C:\elsewhere\PT02 rev B.dxf");
+        var other = Path.Combine(folder, "other");
+        var moved = Touch(Path.Combine("other", "PT03.dxf"));
+
+        BomImportRows.Rematch(rows, other);
+
+        Assert.Null(rows[0].DxfPath);
+        Assert.Equal("Aluminum", rows[0].Material);
+        Assert.Equal(@"C:\elsewhere\PT02 rev B.dxf", rows[1].DxfPath);
+        Assert.Equal(moved, rows[2].DxfPath);
+        Assert.Equal(
+            new[] { BomRowStatus.NoDrawing, BomRowStatus.Ready, BomRowStatus.Ready },
+            rows.Select(r => r.Status)
+        );
+    }
+
+    [Theory]
+    [InlineData(@"C:\jobs\Frame A BOM.xlsx", "Frame A")]
+    [InlineData("Frame A bom.xlsx", "Frame A")]
+    [InlineData("RFQ1211 Part List.xlsx", "RFQ1211")]
+    [InlineData("Frame A.xlsx", "Frame A")]
+    [InlineData("BOM.xlsx", "BOM")]
+    [InlineData(null, "")]
+    public void JobName_IsTheFileNameWithoutItsEnding(string? path, string expected)
+    {
+        Assert.Equal(expected, BomImportRows.JobName(path!));
+    }
+
+    private string Touch(string name)
+    {
+        var path = Path.Combine(folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "");
+        return path;
+    }
 
     private static BomItem Item(
         string? fileName,

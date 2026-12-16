@@ -23,6 +23,9 @@ public enum BomRowStatus
     /// <summary>No drawing file matches the row's file name.</summary>
     NoDrawing,
 
+    /// <summary>More than one subfolder holds a drawing of the row's file name.</summary>
+    SeveralDrawings,
+
     /// <summary>The BOM row has no file name.</summary>
     NoFileName,
 }
@@ -30,7 +33,7 @@ public enum BomRowStatus
 /// <summary>
 /// One BOM line as the import dialog shows and edits it: the values read
 /// from the BOM, the drawing file it resolved to and whether it can be
-/// imported. Changing Material, Thickness or Qty raises
+/// imported. Changing Material, Thickness, Qty or the drawing file raises
 /// <see cref="PropertyChanged"/> for that value and for the status.
 /// </summary>
 public class BomPartRow : INotifyPropertyChanged
@@ -38,6 +41,8 @@ public class BomPartRow : INotifyPropertyChanged
     private string material;
     private double? thickness;
     private int? qty;
+    private string dxfPath;
+    private bool severalDrawings;
 
     public event PropertyChangedEventHandler PropertyChanged;
 
@@ -81,7 +86,30 @@ public class BomPartRow : INotifyPropertyChanged
     }
 
     /// <summary>The matched drawing file, or null when none was found.</summary>
-    public string DxfPath { get; set; }
+    public string DxfPath
+    {
+        get => dxfPath;
+        set => Set(ref dxfPath, value);
+    }
+
+    /// <summary>True when several subfolders hold a drawing of this name, so none was matched.</summary>
+    public bool SeveralDrawings
+    {
+        get => severalDrawings;
+        set => Set(ref severalDrawings, value);
+    }
+
+    /// <summary>
+    /// True once the operator chose the drawing file by hand
+    /// (<see cref="ChooseDrawing"/>); matching leaves such a row alone.
+    /// </summary>
+    public bool DrawingChosen { get; private set; }
+
+    /// <summary>
+    /// True when the drawing was matched in a subfolder of the drawings folder, which held
+    /// none itself.
+    /// </summary>
+    public bool FromSubfolder { get; internal set; }
 
     public BomRowStatus Status
     {
@@ -90,7 +118,7 @@ public class BomPartRow : INotifyPropertyChanged
             if (string.IsNullOrWhiteSpace(FileName))
                 return BomRowStatus.NoFileName;
             if (string.IsNullOrWhiteSpace(DxfPath))
-                return BomRowStatus.NoDrawing;
+                return SeveralDrawings ? BomRowStatus.SeveralDrawings : BomRowStatus.NoDrawing;
             if (string.IsNullOrWhiteSpace(Material))
                 return BomRowStatus.NeedsMaterial;
             if (Thickness is not double t || !double.IsFinite(t) || t <= 0)
@@ -107,7 +135,25 @@ public class BomPartRow : INotifyPropertyChanged
     /// True when the row has a drawing, so the operator can complete its
     /// values; rows without one can never be imported.
     /// </summary>
-    public bool IsEditable => Status is not (BomRowStatus.NoFileName or BomRowStatus.NoDrawing);
+    public bool IsEditable =>
+        Status is not (BomRowStatus.NoFileName or BomRowStatus.NoDrawing or BomRowStatus.SeveralDrawings);
+
+    /// <summary>
+    /// Makes <paramref name="path"/> the row's drawing file, whatever its file name matched.
+    /// A row with no file name is named after the file.
+    /// </summary>
+    public void ChooseDrawing(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(FileName))
+            FileName = System.IO.Path.GetFileNameWithoutExtension(path);
+        DrawingChosen = true;
+        FromSubfolder = false;
+        SeveralDrawings = false;
+        DxfPath = path;
+        // The file name may have changed with an unchanged path.
+        OnPropertyChanged(nameof(FileName));
+    }
 
     /// <summary>
     /// Sets Qty from typed text when <see cref="BomQuantity.TryParse"/>
@@ -130,6 +176,7 @@ public class BomPartRow : INotifyPropertyChanged
             BomRowStatus.NeedsThickness => "Needs thickness",
             BomRowStatus.NeedsQuantity => "Needs quantity",
             BomRowStatus.NoDrawing => "No drawing found",
+            BomRowStatus.SeveralDrawings => "Several drawings found",
             BomRowStatus.NoFileName => "No file name",
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
         };

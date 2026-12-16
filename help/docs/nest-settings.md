@@ -214,9 +214,42 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
   rectangles, circles, rings, triangles, trapezoids, polygons, L and T shapes and pipe
   flanges. Pick a shape, enter its sizes, a **Name** and a **Quantity**, and click
   **Add to Nest**.
-- **File > Import BOM...** in File mode reads a BOM spreadsheet (`.xlsx`). Choose the
-  **BOM File**, the **DXF Folder** that holds its drawings, a **Job Name** and the
-  **Plate Size**, then click **Analyze**. The **Parts** list shows each row and whether
-  its drawing was found; **Groups** has one row per material and thickness. **Create
-  Nests** makes one nest per group. In Database mode the same command makes a
-  [drawing set](drawing-sets.md#import-bom) instead.
+- **File > Import BOM...** in File mode makes nests from a BOM spreadsheet (`.xlsx`) and
+  its drawings. See [Import a BOM](#import-bom) below. In Database mode the same command
+  makes a [drawing set](drawing-sets.md#import-bom) instead.
+
+### Import a BOM {#import-bom}
+
+1. Open **File > Import BOM...** and choose the **BOM file**: click **Browse...**, paste
+   its path, or drop the file on the window. Its parts are listed at once. You can leave
+   the file open in Excel.
+2. Check the **Drawings folder**. It starts as the BOM's own folder; choose another if
+   the `.dxf` or `.dwg` files are somewhere else, and the parts are matched again.
+3. Check the **Job name**. Each nest is named after it, with its thickness and material.
+4. Fix the rows that aren't **Ready**. Highlighted cells need a value: type the
+   **Material**, **Thickness** (`0.375` or `3/8`) or **Qty**. To fill several rows at
+   once, select them, type the value and press Enter. For a row with **No drawing
+   found**, double-click it and choose the file; if you added the file to the folder,
+   press Enter in **Drawings folder** to match the parts again. **Several drawings
+   found** means more than one subfolder has a file of that name: double-click the row
+   and choose the right one. Right-click a row to leave it out.
+5. Check **Nests to create**. There is one nest per material and thickness. **Plate
+   Sizes** lists every sheet size the machine has for that material and thickness on the
+   **Plate Sizes** tab in **Tools > Machine Configuration**; Auto Nest chooses among
+   them, and the first one is the nest's first plate. If the machine lists none, the
+   plate from **Tools > Nest Defaults** is used. To use other sizes for a nest, type
+   them, for example `48 x 96, 60 x 120`.
+6. Click **Create Nests**. Each nest opens with its drawings and quantities, ready for
+   Auto Nest.
+
+The BOM needs a sheet whose first row has a **File Name** or **Part Name** column; a
+sheet named **Parts** is looked at first. **Qty**, **Material**, **Thickness** and
+**Description** columns are used when they're there.
+
+If the drawings folder has no drawings of its own, its subfolders are searched, and the
+line at the bottom of the window says how many drawings came from subfolders. Point to
+a part's **File Name** to see which file it uses.
+
+The part list in a package from **File > Export Package...** works as it is: unzip the
+package, choose its **Part List** file, and the drawings are found in its **Parts**
+folder.

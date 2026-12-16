@@ -177,6 +177,6 @@ The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spaci
 
 A nest takes this spacing when you change its material or thickness in **Nest > Edit**, when
 you change **Nest > Machine**, and when a drawing set release creates it. BOM import starts
-each group from it. **File > New** has no material yet, so it starts from the nest defaults.
+each nest from it. **File > New** has no material yet, so it starts from the nest defaults.
 Spacing you change in the same **Nest > Edit** stays. Plates with parts keep their spacing,
 and so does any plate you've edited; only an untouched empty last plate follows.

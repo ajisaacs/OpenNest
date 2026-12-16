@@ -22,6 +22,9 @@ Nest Reports/<nest>.report.pdf         when IncludeReports
 - A nest with two drawings of one name is refused: reading it back keeps only one of them.
 - Excluded drawings are left off the reports' layouts too, and a plate left with none is dropped.
 - Reports carry no estimated cut times, and no nest notes unless `IncludeNotes`.
+- The part list imports back as it is: unzip the package and choose the list in **File > Import
+  BOM...** ([BOM import](bom-import.md#nest-packages-read-back)). Changing the list's sheet, columns,
+  thickness text or folders means changing what `BomReader` and `DrawingFileIndex` read with it.
 - The `.nest` file itself is never in the package: **File > Save Copy as .nest File...** writes one, and it
   holds names that hidden names could not clean reliably (etched labels, source paths, library links).
 

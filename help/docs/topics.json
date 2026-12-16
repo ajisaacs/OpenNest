@@ -63,7 +63,7 @@
     "machine-configuration": "nest-settings.html#machine-configuration",
     "export": "nest-settings.html#export",
     "shape-library": "nest-settings.html#add-drawings",
-    "bom-import": "nest-settings.html#add-drawings",
+    "bom-import": "nest-settings.html#import-bom",
     "head-locked-overcut": "cutting-planner.html#head-locked-overcut",
     "material-ledger": "auto-nest.html#materialledger",
     "nest-status": "nest-server.html#nest-status",

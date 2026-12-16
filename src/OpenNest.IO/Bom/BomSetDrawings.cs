@@ -95,8 +95,8 @@ public sealed class BomSetDrawings
     /// Imports each drawing file named by <paramref name="rows"/> once and packages it in
     /// <paramref name="units"/>. Rows naming the same file with the same material
     /// (ignoring case) and thickness become one drawing needing their total quantity.
-    /// Rows with no file name, no drawing file or a quantity below 1, and files that
-    /// fail to import, are skipped with a reason.
+    /// Rows with no file name, no drawing file, several drawing files or a quantity below 1,
+    /// and files that fail to import, are skipped with a reason.
     /// </summary>
     public static BomSetDrawings Build(IEnumerable<BomPartRow> rows, Units units)
     {
@@ -112,6 +112,9 @@ public sealed class BomSetDrawings
                     break;
                 case BomRowStatus.NoDrawing:
                     skipped.Add(new BomSetSkip(row, RowName(row), "no drawing file found"));
+                    break;
+                case BomRowStatus.SeveralDrawings:
+                    skipped.Add(new BomSetSkip(row, RowName(row), "several drawing files of this name found"));
                     break;
                 case BomRowStatus.NeedsQuantity:
                     skipped.Add(new BomSetSkip(row, RowName(row), "quantity is below 1"));

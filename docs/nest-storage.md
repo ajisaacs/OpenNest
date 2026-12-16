@@ -727,7 +727,7 @@ new drawing set. It sits in More rather than beside New Set because it is anothe
 way to start a set, used once per job, and the Sets tab keeps New Set, Edit and
 Add to Release as its only buttons; File > Import BOM stays the familiar way in.
 
-1. Choose the BOM (`.xlsx`, read by `BomReader`) and the folder of its drawings,
+1. Choose the BOM (`.xlsx`, read by `BomReader`; see [BOM import](bom-import.md)) and the folder of its drawings,
    the **Set name** (prefilled from the BOM file name without a trailing " BOM")
    and an optional **Customer**, then **Read BOM**. Rows resolve to drawing files
    as in File-mode BOM import (`BomImportRows`). Rows that name the same file with

@@ -91,6 +91,26 @@ public sealed class BomNestBuilderTests : IDisposable
     }
 
     [Fact]
+    public void Build_TwoFilesOfOneName_ReportsTheSecondInsteadOfDroppingIt()
+    {
+        // As when a row's file was chosen by hand from another folder.
+        var first = Row("PT01", qty: 2);
+        var second = Row("PT01 rev B", qty: 3);
+        var elsewhere = Directory.CreateDirectory(Path.Combine(folder, "elsewhere")).FullName;
+        second.DxfPath = Path.Combine(elsewhere, "PT01.dxf");
+        File.Copy(first.DxfPath, second.DxfPath);
+
+        var result = BomNestBuilder.Build(Group(first, second), Plate(), "Job", null);
+
+        Assert.Equal(
+            "PT01 rev B: the nest already has a drawing named PT01, from another file",
+            Assert.Single(result.Errors)
+        );
+        var nest = Assert.IsType<Nest>(result.Nest);
+        Assert.Equal(2, Assert.Single(nest.Drawings).Quantity.Required);
+    }
+
+    [Fact]
     public void Build_WithNoImportedDrawing_ReturnsNoNest()
     {
         var unreadable = Row("PT01");
@@ -100,6 +120,39 @@ public sealed class BomNestBuilderTests : IDisposable
 
         Assert.Null(result.Nest);
         Assert.StartsWith("PT01: ", Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public void Build_SeveralPlateSizes_BecomeTheNestsPlateSizeOptions()
+    {
+        var plate = Plate();
+        plate.PlateSizes = new List<PlateOption>
+        {
+            new() { Width = 60, Length = 120 },
+            new() { Width = 48, Length = 96 },
+        };
+
+        var nest = BomNestBuilder.Build(Group(Row("PT01")), plate, "Job", null, new Material("Stainless", "304")).Nest;
+
+        Assert.Equal(new[] { (60.0, 120.0), (48.0, 96.0) }, nest.PlateOptions.Select(o => (o.Width, o.Length)));
+        Assert.NotSame(plate.PlateSizes[0], nest.PlateOptions[0]);
+        Assert.Equal((60.0, 120.0), (nest.PlateDefaults.Size.Width, nest.PlateDefaults.Size.Length));
+        Assert.Equal(("Stainless", "304"), (nest.Material.Name, nest.Material.Grade));
+        Assert.Equal("304", nest.Drawings.Single().Material.Grade);
+        Assert.Equal("Job - 0.25 Stainless", nest.Name);
+    }
+
+    [Fact]
+    public void Build_OnePlateSize_LeavesTheNestWithNoOptions()
+    {
+        var plate = Plate();
+        plate.PlateSizes = new List<PlateOption> { new() { Width = 60, Length = 120 } };
+
+        var nest = BomNestBuilder.Build(Group(Row("PT01")), plate, "Job", null).Nest;
+
+        Assert.Empty(nest.PlateOptions);
+        Assert.Equal((60.0, 120.0), (nest.PlateDefaults.Size.Width, nest.PlateDefaults.Size.Length));
+        Assert.Null(nest.Material.Grade);
     }
 
     private BomPartRow Row(string name, int? qty = 1) =>

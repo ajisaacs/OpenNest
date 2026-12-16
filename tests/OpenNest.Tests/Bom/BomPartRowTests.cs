@@ -37,6 +37,34 @@ public class BomPartRowTests
         Assert.Equal(expected is not (BomRowStatus.NoFileName or BomRowStatus.NoDrawing), row.IsEditable);
     }
 
+    [Fact]
+    public void ChooseDrawing_GivesARowWithoutADrawingTheChosenFile()
+    {
+        var row = new BomPartRow { FileName = "PT01", Material = "Steel", Thickness = 0.25, Qty = 1, SeveralDrawings = true };
+        Assert.Equal(BomRowStatus.SeveralDrawings, row.Status);
+        var changes = Changes(row);
+
+        row.ChooseDrawing("/d/rev B/PT01.dxf");
+
+        Assert.Equal("/d/rev B/PT01.dxf", row.DxfPath);
+        Assert.Equal("PT01", row.FileName);
+        Assert.True(row.DrawingChosen);
+        Assert.Equal(BomRowStatus.Ready, row.Status);
+        Assert.Contains("DxfPath", changes);
+    }
+
+    [Fact]
+    public void ChooseDrawing_NamesARowWithNoFileNameAfterTheFile()
+    {
+        var row = new BomPartRow { Material = "Steel", Thickness = 0.25, Qty = 1 };
+        Assert.Equal(BomRowStatus.NoFileName, row.Status);
+
+        row.ChooseDrawing(Path.Combine("d", "PT07.dxf"));
+
+        Assert.Equal("PT07", row.FileName);
+        Assert.Equal(BomRowStatus.Ready, row.Status);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
@@ -128,6 +156,7 @@ public class BomPartRowTests
                 "Needs thickness",
                 "Needs quantity",
                 "No drawing found",
+                "Several drawings found",
                 "No file name",
             },
             Enum.GetValues<BomRowStatus>().Select(BomPartRow.Describe)
