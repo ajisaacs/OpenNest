@@ -113,7 +113,6 @@ namespace OpenNest.Controls
             //
             lineGrid.AllowUserToAddRows = false;
             lineGrid.AllowUserToDeleteRows = false;
-            lineGrid.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             lineGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { lineNameColumn, lineQuantityColumn, lineUnitColumn, lineRemoveColumn });
             lineGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             lineGrid.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter;
@@ -131,7 +130,7 @@ namespace OpenNest.Controls
             //
             // lineNameColumn
             //
-            lineNameColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+            lineNameColumn.Width = 220;
             lineNameColumn.HeaderText = "Set or drawing";
             lineNameColumn.Name = "lineNameColumn";
             lineNameColumn.ReadOnly = true;
@@ -257,7 +256,6 @@ namespace OpenNest.Controls
             //
             groupGrid.AllowUserToAddRows = false;
             groupGrid.AllowUserToDeleteRows = false;
-            groupGrid.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             groupGrid.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.AllCells;
             groupGrid.ContextMenuStrip = groupMenu;
             groupGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { includeColumn, groupColumn, partsColumn, targetColumn, statusColumn });
@@ -289,7 +287,7 @@ namespace OpenNest.Controls
             //
             wrapped.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
             groupColumn.DefaultCellStyle = wrapped;
-            groupColumn.FillWeight = 40F;
+            groupColumn.Width = 160;
             groupColumn.HeaderText = "Material";
             groupColumn.Name = "groupColumn";
             groupColumn.ReadOnly = true;
@@ -319,7 +317,7 @@ namespace OpenNest.Controls
             // statusColumn
             //
             statusColumn.DefaultCellStyle = wrapped;
-            statusColumn.FillWeight = 60F;
+            statusColumn.Width = 240;
             statusColumn.HeaderText = "What happens";
             statusColumn.Name = "statusColumn";
             statusColumn.ReadOnly = true;

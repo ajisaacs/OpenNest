@@ -82,7 +82,6 @@ namespace OpenNest.Forms
                 AllowUserToResizeRows = false,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = SystemColors.Window,
                 BorderStyle = BorderStyle.None,
                 TabStop = false,
@@ -91,24 +90,25 @@ namespace OpenNest.Forms
             {
                 Name = "Color",
                 HeaderText = "",
-                FillWeight = 20,
+                Width = 40,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             });
             grid.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "Size",
                 HeaderText = "Diameter",
-                FillWeight = 50,
+                Width = 100,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             });
             grid.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "Quantity",
                 HeaderText = "Qty",
-                FillWeight = 30,
+                Width = 60,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
                 DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleRight },
             });
+            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(grid);
 
             summary = new Label
             {

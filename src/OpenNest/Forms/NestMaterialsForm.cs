@@ -63,7 +63,7 @@ public sealed class NestMaterialsForm : Form
             RowHeadersVisible = false,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
             ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableAlwaysIncludeHeaderText,
-        }, sizeColumns: false);
+        });
         GridStyle.AddTextColumn(grid, "Material", "Material", 160, typeof(string));
         GridStyle.AddTextColumn(grid, "Grade", "Grade", 90, typeof(string));
         GridStyle.AddTextColumn(grid, "Thickness", "Thickness", 80, typeof(double), alignRight: true, format: "0.####");
@@ -71,7 +71,6 @@ public sealed class NestMaterialsForm : Form
         GridStyle.AddTextColumn(grid, "Size", "Size", 130, typeof(string));
         GridStyle.AddTextColumn(grid, "Quantity", "Quantity", 70, typeof(int), alignRight: true, format: "N0");
         var nests = GridStyle.AddTextColumn(grid, "Nests", "Nests", 500, typeof(string));
-        nests.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
         nests.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
 

@@ -71,7 +71,6 @@ namespace OpenNest.Forms
             drawingGrid.AllowUserToAddRows = false;
             drawingGrid.AllowUserToDeleteRows = false;
             drawingGrid.AllowUserToResizeRows = false;
-            drawingGrid.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             drawingGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { checkColumn, nameColumn, nestRevisionColumn, latestRevisionColumn, placedColumn, reasonColumn });
             drawingGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             drawingGrid.MultiSelect = false;
@@ -84,41 +83,41 @@ namespace OpenNest.Forms
             //
             // checkColumn
             //
-            checkColumn.FillWeight = 30F;
+            checkColumn.Width = 60;
             checkColumn.HeaderText = "Update";
             checkColumn.Name = "checkColumn";
             //
             // nameColumn
             //
-            nameColumn.FillWeight = 120F;
+            nameColumn.Width = 220;
             nameColumn.HeaderText = "Drawing";
             nameColumn.Name = "nameColumn";
             nameColumn.ReadOnly = true;
             //
             // nestRevisionColumn
             //
-            nestRevisionColumn.FillWeight = 35F;
+            nestRevisionColumn.Width = 70;
             nestRevisionColumn.HeaderText = "In Nest";
             nestRevisionColumn.Name = "nestRevisionColumn";
             nestRevisionColumn.ReadOnly = true;
             //
             // latestRevisionColumn
             //
-            latestRevisionColumn.FillWeight = 35F;
+            latestRevisionColumn.Width = 70;
             latestRevisionColumn.HeaderText = "Latest";
             latestRevisionColumn.Name = "latestRevisionColumn";
             latestRevisionColumn.ReadOnly = true;
             //
             // placedColumn
             //
-            placedColumn.FillWeight = 35F;
+            placedColumn.Width = 70;
             placedColumn.HeaderText = "Placed";
             placedColumn.Name = "placedColumn";
             placedColumn.ReadOnly = true;
             //
             // reasonColumn
             //
-            reasonColumn.FillWeight = 150F;
+            reasonColumn.Width = 280;
             reasonColumn.HeaderText = "Status";
             reasonColumn.Name = "reasonColumn";
             reasonColumn.ReadOnly = true;

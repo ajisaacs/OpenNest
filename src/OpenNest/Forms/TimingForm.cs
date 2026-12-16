@@ -441,8 +441,6 @@ namespace OpenNest.Forms
                 .Append(grid.Rows.Count - 1).Where(i => i >= 0).ToList();
             foreach (DataGridViewColumn column in grid.Columns)
             {
-                if (column.AutoSizeMode == DataGridViewAutoSizeColumnMode.Fill)
-                    continue;
                 var texts = rows.Select(i => (string)grid.Rows[i].Cells[column.Index].Value)
                     .Concat(column.HeaderText.Split(' '));
                 var width = texts.Max(text => TextRenderer.MeasureText(text, boldFont).Width) + 14;

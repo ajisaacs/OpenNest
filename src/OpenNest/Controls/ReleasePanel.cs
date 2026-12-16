@@ -127,8 +127,8 @@ namespace OpenNest.Controls
         public ReleasePanel()
         {
             InitializeComponent();
-            GridStyle.Apply(lineGrid, sizeColumns: false);
-            GridStyle.Apply(groupGrid, sizeColumns: false);
+            GridStyle.Apply(lineGrid);
+            GridStyle.Apply(groupGrid);
             // A refusal or outcome wraps rather than being cut off.
             groupGrid.RowTemplate.MinimumHeight = groupGrid.RowTemplate.Height;
             groupGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;

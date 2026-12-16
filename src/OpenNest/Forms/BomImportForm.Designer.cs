@@ -277,9 +277,8 @@ namespace OpenNest.Forms
             //
             // colFileName
             //
-            colFileName.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             colFileName.DataPropertyName = "FileName";
-            colFileName.FillWeight = 45F;
+            colFileName.Width = 200;
             colFileName.HeaderText = "File Name";
             colFileName.MinimumWidth = 100;
             colFileName.Name = "colFileName";
@@ -288,9 +287,8 @@ namespace OpenNest.Forms
             //
             // colDescription
             //
-            colDescription.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             colDescription.DataPropertyName = "Description";
-            colDescription.FillWeight = 55F;
+            colDescription.Width = 240;
             colDescription.HeaderText = "Description";
             colDescription.MinimumWidth = 60;
             colDescription.Name = "colDescription";
@@ -446,8 +444,8 @@ namespace OpenNest.Forms
             //
             // colGroupMaterial
             //
-            colGroupMaterial.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             colGroupMaterial.DataPropertyName = "Material";
+            colGroupMaterial.Width = 160;
             colGroupMaterial.HeaderText = "Material";
             colGroupMaterial.MinimumWidth = 120;
             colGroupMaterial.Name = "colGroupMaterial";

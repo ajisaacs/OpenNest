@@ -93,8 +93,8 @@ namespace OpenNest.Forms
             _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
             _loadMachines = loadMachines ?? throw new ArgumentNullException(nameof(loadMachines));
             InitializeComponent();
-            GridStyle.Apply(dgvParts, sizeColumns: false);
-            GridStyle.Apply(dgvGroups, sizeColumns: false);
+            GridStyle.Apply(dgvParts);
+            GridStyle.Apply(dgvGroups);
             dgvParts.BorderStyle = BorderStyle.FixedSingle;
             dgvGroups.BorderStyle = BorderStyle.FixedSingle;
 

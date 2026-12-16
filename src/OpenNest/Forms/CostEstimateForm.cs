@@ -355,6 +355,7 @@ namespace OpenNest.Forms
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(grid);
             var header = grid.ColumnHeadersDefaultCellStyle;
             header.BackColor = Color.FromArgb(243, 243, 243);
             header.ForeColor = SystemColors.ControlText;
@@ -374,11 +375,12 @@ namespace OpenNest.Forms
             };
         }
 
-        // The name or plan column takes the room the others leave.
+        // The name or plan column starts wider than the others; widths stay put as the window
+        // resizes, and the grid scrolls sideways when they do not fit.
         internal static void Widen(DataGridViewColumn column, int minimum)
         {
-            column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             column.MinimumWidth = minimum;
+            column.Width = System.Math.Max(column.Width, minimum + 100);
         }
 
         internal static void AlignLeft(DataGridViewColumn column)

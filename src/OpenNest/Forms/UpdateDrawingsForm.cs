@@ -41,6 +41,7 @@ namespace OpenNest.Forms
             this.serverUrl = serverUrl ?? "";
             this.selected = selected;
             InitializeComponent();
+            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(drawingGrid);
             Text = $"{Caption} — {this.serverUrl}";
             ShowMessage = (text, buttons, icon) => MessageBox.Show(this, text, Caption, buttons, icon);
             FormClosed += (_, _) => closing.Cancel();

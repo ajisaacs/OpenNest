@@ -240,7 +240,6 @@ namespace OpenNest.Forms
             this.drawingsGrid.AllowUserToAddRows = false;
             this.drawingsGrid.AllowUserToDeleteRows = false;
             this.drawingsGrid.AllowUserToResizeRows = false;
-            this.drawingsGrid.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             this.drawingsGrid.BackgroundColor = System.Drawing.SystemColors.Window;
             this.drawingsGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.drawingsGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
@@ -262,14 +261,14 @@ namespace OpenNest.Forms
             //
             // drawingColumn
             //
-            this.drawingColumn.FillWeight = 40F;
+            this.drawingColumn.Width = 200;
             this.drawingColumn.HeaderText = "Drawing";
             this.drawingColumn.Name = "drawingColumn";
             this.drawingColumn.ReadOnly = true;
             //
             // quantityColumn
             //
-            this.quantityColumn.FillWeight = 10F;
+            this.quantityColumn.Width = 50;
             this.quantityColumn.HeaderText = "Qty";
             this.quantityColumn.Name = "quantityColumn";
             this.quantityColumn.ReadOnly = true;
@@ -277,21 +276,21 @@ namespace OpenNest.Forms
             // choiceColumn
             //
             this.choiceColumn.DisplayStyle = System.Windows.Forms.DataGridViewComboBoxDisplayStyle.DropDownButton;
-            this.choiceColumn.FillWeight = 20F;
+            this.choiceColumn.Width = 100;
             this.choiceColumn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.choiceColumn.HeaderText = "Label";
             this.choiceColumn.Name = "choiceColumn";
             //
             // printsColumn
             //
-            this.printsColumn.FillWeight = 22F;
+            this.printsColumn.Width = 110;
             this.printsColumn.HeaderText = "Prints";
             this.printsColumn.Name = "printsColumn";
             this.printsColumn.ReadOnly = true;
             //
             // splitColumn
             //
-            this.splitColumn.FillWeight = 34F;
+            this.splitColumn.Width = 170;
             this.splitColumn.HeaderText = "Box labels";
             this.splitColumn.Name = "splitColumn";
             this.splitColumn.ReadOnly = true;

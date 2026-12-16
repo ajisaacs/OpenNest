@@ -29,8 +29,7 @@ namespace OpenNest.Forms
             {
                 Name = ServerNameColumn,
                 HeaderText = "Name",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 40,
+                Width = 140,
                 MinimumWidth = 100,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             });
@@ -38,8 +37,7 @@ namespace OpenNest.Forms
             {
                 Name = ServerUrlColumn,
                 HeaderText = "URL",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 60,
+                Width = 220,
                 MinimumWidth = 140,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             });

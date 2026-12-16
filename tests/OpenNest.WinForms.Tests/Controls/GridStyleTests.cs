@@ -24,7 +24,8 @@ public class GridStyleTests
         Pump(grid);
 
         Assert.True(shortColumn.Width < 300);
-        Assert.True(longColumn.Width > 40);
+        // The widest text plus a little padding.
+        Assert.Equal(grid.Rows[0].Cells[longColumn.Index].PreferredSize.Width + 5, longColumn.Width);
         Assert.Equal(400, hugeColumn.Width);
         Assert.All(grid.Columns.Cast<DataGridViewColumn>(), column =>
         {
@@ -37,6 +38,26 @@ public class GridStyleTests
         Pump(grid);
         Assert.Equal(77, longColumn.Width);
     });
+
+    [Fact]
+    public void NoGridStretchesItsColumnsToFillIt()
+    {
+        // Columns keep the widths they are given, and a grid too narrow for them scrolls sideways:
+        // stretched columns resize on their own whenever the window or another column does.
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "OpenNest.sln")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+
+        var stretched = Directory.EnumerateFiles(Path.Combine(directory.FullName, "src", "OpenNest"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .SelectMany(path => File.ReadLines(path).Select((line, index) => (path, line, index)))
+            .Where(entry => entry.line.Contains("AutoSizeColumnsMode.Fill") || entry.line.Contains("AutoSizeColumnMode.Fill"))
+            .Select(entry => $"{Path.GetFileName(entry.path)}:{entry.index + 1}")
+            .ToList();
+
+        Assert.Empty(stretched);
+    }
 
     [Fact]
     public void RowsFilledBeforeTheFormOpensArePaintedAtTheirFinalWidths() => ArchUnitsTests.RunSta(() =>

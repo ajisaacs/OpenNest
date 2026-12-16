@@ -18,9 +18,9 @@ namespace OpenNest.Forms
             InitializeComponent();
             planningEffortBox.Minimum = (decimal)CuttingPlanBatch.MinimumBudgetMultiplier;
             planningEffortBox.Maximum = (decimal)CuttingPlanBatch.MaximumBudgetMultiplier;
-            GridStyle.Apply(strategyGrid, sizeColumns: false);
+            GridStyle.Apply(strategyGrid);
             BuildStrategyGrid();
-            GridStyle.Apply(serverGrid, sizeColumns: false);
+            GridStyle.Apply(serverGrid);
             BuildServerGrid();
             navList.SelectedIndex = System.Math.Clamp(lastPageIndex, 0, pages.Length - 1);
         }
@@ -90,7 +90,7 @@ namespace OpenNest.Forms
                     Name = "Name",
                     HeaderText = "Strategy",
                     ReadOnly = true,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                    Width = 220,
                     MinimumWidth = 120,
                 }
             );

@@ -16,14 +16,14 @@ public static class GridStyle
     public const int RowHeight = 22;
     private const int MaxInitialColumnWidth = 400;
     private const int MeasuredRowCount = 50;
+    private const int ColumnPadding = 5;
 
     private static readonly Color HeaderBackColor = Color.FromArgb(245, 245, 245);
     private static readonly Color HeaderForeColor = Color.FromArgb(90, 90, 90);
     private static readonly Color SelectionBackColor = Color.FromArgb(204, 228, 247);
     private static readonly Color LineColor = Color.FromArgb(230, 230, 230);
 
-    /// <param name="sizeColumns">False leaves column widths to the grid, as for columns that fill it.</param>
-    public static T Apply<T>(T grid, bool sizeColumns = true) where T : DataGridView
+    public static T Apply<T>(T grid) where T : DataGridView
     {
         grid.AllowUserToResizeRows = false;
         grid.BackgroundColor = SystemColors.Window;
@@ -48,8 +48,7 @@ public static class GridStyle
         grid.RowHeadersDefaultCellStyle.SelectionBackColor = SelectionBackColor;
         grid.RowHeadersDefaultCellStyle.SelectionForeColor = Color.Black;
         grid.RowHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-        if (sizeColumns)
-            SizeColumnsOnceToContent(grid);
+        SizeColumnsOnceToContent(grid);
         grid.HandleDestroyed += HideToolTipsOnDestroy;
         return grid;
     }
@@ -99,9 +98,11 @@ public static class GridStyle
 
     /// <summary>
     /// Widens each column to fit its header and its first rows, once, then leaves the widths
-    /// to the user. Columns never stretch to fill the grid.
+    /// to the user, with a little padding past the widest text. Columns never stretch to fill the
+    /// grid: one too narrow for them scrolls sideways. <see cref="Apply"/> does this; grids with a
+    /// look of their own call it directly.
     /// </summary>
-    private static void SizeColumnsOnceToContent(DataGridView grid)
+    public static void SizeColumnsOnceToContent(DataGridView grid)
     {
         // Sizing measures the rows rather than waiting for them on screen, so the grid is first
         // painted at its final widths. Rows already there when the handle is created are sized
@@ -163,7 +164,7 @@ public static class GridStyle
                 if (row != grid.NewRowIndex)
                     width = System.Math.Max(width, grid.Rows[row].Cells[column.Index].PreferredSize.Width);
             }
-            column.Width = System.Math.Clamp(width, column.MinimumWidth, MaxInitialColumnWidth);
+            column.Width = System.Math.Clamp(width + ColumnPadding, column.MinimumWidth, MaxInitialColumnWidth);
         }
     }
 }
