@@ -66,6 +66,14 @@ namespace OpenNest.Avalonia
                     HideNestedButton.IsChecked = false;
             };
 
+            // The view's one selection lives as long as the view. A refresh keeping the view
+            // reselects the same parts, which WinForms does not report: a hand-picked row stays.
+            Canvas.Selection.Changed += (_, _) =>
+            {
+                if (!keepView)
+                    SelectSelectedPartsDrawing();
+            };
+
             DrawingList.DoubleTapped += async (_, e) =>
             {
                 if (DrawingAt(e.Source) is { } drawing)
@@ -156,6 +164,26 @@ namespace OpenNest.Avalonia
 
             DrawingEmptyText.IsVisible = drawingItems.Count == 0
                 && DrawingListRow.EmptyText(HidesFullyNestedDrawings, nest.Drawings.Count) != null;
+        }
+
+        /// <summary>
+        /// As the WinForms nest window: selecting parts on the plate that all share one drawing
+        /// selects it in the list and scrolls to it. A mixed or empty selection, or a drawing
+        /// the list hides (cut-offs, or fully nested ones while hidden), leaves the list as it was.
+        /// Selected cut-offs make it mixed, as their segment parts do in WinForms.
+        /// </summary>
+        private void SelectSelectedPartsDrawing()
+        {
+            if (Canvas.Selection.CutOffs.Count > 0)
+                return;
+            var drawing = DrawingListSync.SharedDrawing(Canvas.Selection.Parts);
+            if (drawing == null || ReferenceEquals(SelectedDrawing, drawing))
+                return;
+            var row = drawingItems.FirstOrDefault(item => ReferenceEquals(item.Drawing, drawing));
+            if (row == null)
+                return;
+            DrawingList.SelectedItem = row;
+            DrawingList.ScrollIntoView(row);
         }
 
         // The shown plate's parts change the "[n]" counts and the nested quantities.

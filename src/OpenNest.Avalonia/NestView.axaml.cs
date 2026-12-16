@@ -191,6 +191,8 @@ namespace OpenNest.Avalonia
             {
                 keepView = false;
             }
+            // As WinForms' Reselect: the rebuilt list follows the restored selection's drawing.
+            SelectSelectedPartsDrawing();
         }
 
         // While an Undo or Redo swaps its copy in: the plate is shown without zooming to fit,
