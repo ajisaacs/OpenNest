@@ -416,6 +416,20 @@ public class DrawingLibrarySaveSessionTests
     private static string Sha(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
     /// <summary>An in-memory library that filters like the server and can fail one request either side of storing.</summary>
+    [Fact]
+    public async Task SaveAsync_StoresTheDrawingsSizeAndHoles_SoTheLibraryListsThemAtOnce()
+    {
+        var store = new FakeStore();
+        var session = Session(store);
+
+        var result = await session.SaveAsync(Metadata(), PackageA, revise: null);
+
+        var stored = store.Geometry[result.Saved.PackageSha256];
+        Assert.True(stored.IsMeasured);
+        Assert.Equal((4.0, 2.0, 0), (stored.Length, stored.Width, stored.Holes));
+        Assert.Same(stored, result.Saved.Geometry);
+    }
+
     private sealed class FakeStore : IDrawingLibraryStore
     {
         private readonly Dictionary<Guid, List<DrawingLibraryRecord>> _revisions = new();
@@ -428,6 +442,16 @@ public class DrawingLibrarySaveSessionTests
         public bool LoseNextReply { get; set; }
 
         public List<Guid> Uploads { get; } = new();
+
+        /// <summary>Summaries stored by package hash.</summary>
+        public Dictionary<string, DrawingGeometrySummary> Geometry { get; } = new();
+
+        public Task<bool> StoreGeometryAsync(string sha256, DrawingGeometrySummary summary,
+            CancellationToken cancellationToken = default)
+        {
+            Geometry[sha256] = summary;
+            return Task.FromResult(true);
+        }
 
         public List<(Guid Id, int ExpectedRevision)> Updates { get; } = new();
 

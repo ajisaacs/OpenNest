@@ -122,6 +122,19 @@ public sealed class RemoteDrawingLibrary : NestServerClient, IDrawingLibraryStor
         return saved;
     }
 
+    /// <summary>
+    /// Stores the size and hole count measured for a saved package, so the library lists them at
+    /// once instead of after the worker's next pass; false when the server has no such package.
+    /// </summary>
+    public Task<bool> StoreGeometryAsync(string sha256, DrawingGeometrySummary summary,
+        CancellationToken cancellationToken = default)
+    {
+        if (sha256 is null || !RemoteDrawingGeometry.IsSha256(sha256))
+            throw new ArgumentException("A package hash is 64 lower-case hex characters.", nameof(sha256));
+        return RemoteDrawingGeometry.PutAsync(_httpClient, Url($"api/drawing-packages/{sha256}/geometry"), sha256,
+            summary, cancellationToken);
+    }
+
     /// <summary>Saves new metadata, keeping the geometry, as the next revision.</summary>
     public async Task<DrawingLibraryRecord> UpdateMetadataAsync(Guid id, DrawingLibraryRecord record, int expectedRevision,
         CancellationToken cancellationToken = default)

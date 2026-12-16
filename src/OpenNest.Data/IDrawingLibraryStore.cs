@@ -27,4 +27,11 @@ public interface IDrawingLibraryStore : IDrawingLibrary
     /// </summary>
     Task<DrawingLibraryRecord> UpdateMetadataAsync(Guid id, DrawingLibraryRecord record, int expectedRevision,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores the size and hole count measured for a saved package (the server never parses
+    /// packages; its worker measures any left without one); false when it was not stored.
+    /// </summary>
+    Task<bool> StoreGeometryAsync(string sha256, DrawingGeometrySummary summary,
+        CancellationToken cancellationToken = default) => Task.FromResult(false);
 }

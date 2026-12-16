@@ -56,12 +56,18 @@ public sealed partial class RemoteDrawingGeometry : NestServerClient
     public async Task<bool> PutAsync(string sha256, DrawingGeometrySummary summary, CancellationToken cancellationToken = default)
     {
         ValidateSha(sha256);
+        return await PutAsync(_httpClient, Url($"api/drawing-packages/{sha256}/geometry"), sha256, summary, cancellationToken);
+    }
+
+    // Shared with RemoteDrawingLibrary, which stores a drawing's summary as soon as it saves it.
+    internal static async Task<bool> PutAsync(HttpClient httpClient, Uri url, string sha256,
+        DrawingGeometrySummary summary, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(summary);
         var error = summary.GetValidationError();
         if (error is not null)
             throw new ArgumentException(error, nameof(summary));
-        using var response = await _httpClient.PutAsJsonAsync(
-            Url($"api/drawing-packages/{sha256}/geometry"), summary, NestServerHttp.JsonOptions, cancellationToken);
+        using var response = await httpClient.PutAsJsonAsync(url, summary, NestServerHttp.JsonOptions, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return false;
         await NestServerHttp.EnsureSuccessAsync(response, $"store the size of library package {sha256}", cancellationToken);

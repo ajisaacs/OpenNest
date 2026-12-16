@@ -413,8 +413,13 @@ an `error` and never retried at that version; a server or network failure stores
 nothing. Summaries are keyed by package hash (schema v19,
 `drawing_package_geometry`), so identical geometry is measured once and a
 details-only revision keeps its summary. Raising
-`DrawingGeometrySummary.CurrentVersion` re-measures every package. Without a
-running worker nothing is measured, and size or hole limits match nothing.
+`DrawingGeometrySummary.CurrentVersion` re-measures every package. A desktop
+save through `DrawingLibrarySaveSession` (Save to Drawing Library, Import Files
+to Library, MCP `add_library_drawing`) also measures the drawing it just saved
+and PUTs the summary, so the new row lists its size and holes at once rather
+than after the worker's next poll; that PUT is best effort and the worker
+measures any package it missed. Without a running worker, nothing other
+clients save is measured, and size or hole limits leave those drawings out.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
