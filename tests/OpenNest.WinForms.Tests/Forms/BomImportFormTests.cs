@@ -89,7 +89,7 @@ public class BomImportFormTests
             using var host = new Form { IsMdiContainer = true };
             host.Show();
             using var form = Show(out var parts);
-            form.MdiParentForm = host;
+            form.ShowNest = OpenIn(host);
             Field<TextBox>(form, "txtJobName").Text = "Acceptance job";
             form.LoadRows(rows);
             Assert.True(Edit(Field<DataGridView>(form, "dgvGroups"), 0, "colPlateSizes", "10x20"));
@@ -113,6 +113,8 @@ public class BomImportFormTests
                 var editor = Assert.IsType<EditNestForm>(Assert.Single(host.MdiChildren));
                 Assert.True(editor.Visible);
                 var nest = editor.Nest;
+                // The main window nests what was created once the dialog has closed.
+                Assert.Same(nest, Assert.Single(form.CreatedNests));
                 var drawing = Assert.Single(nest.Drawings);
                 Assert.Equal("acceptance-square", drawing.Name);
                 Assert.Equal(5, drawing.Quantity.Required);
@@ -312,7 +314,7 @@ public class BomImportFormTests
             using var host = new Form { IsMdiContainer = true };
             host.Show();
             using var form = Show(out var parts);
-            form.MdiParentForm = host;
+            form.ShowNest = OpenIn(host);
             form.LoadBom(first);
             var create = Field<Button>(form, "btnCreateNests");
             var box = Field<TextBox>(form, "txtBomFile");
@@ -342,6 +344,42 @@ public class BomImportFormTests
             {
                 foreach (var child in host.MdiChildren)
                     child.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void NestAfterCreating_IsTickedAtFirst_AndRemembersOnlyTheOperatorsClick()
+    {
+        RunSta(() =>
+        {
+            var settings = OpenNest.Properties.Settings.Default;
+            var saved = settings.BomNestAfterCreate;
+            try
+            {
+                settings.BomNestAfterCreate = true;
+                using (var first = Show(out _))
+                {
+                    var box = Field<CheckBox>(first, "chkNestAfter");
+                    Assert.True(first.NestAfterCreate);
+                    // Set by code, it is not remembered; clicked by the operator, it is.
+                    box.Checked = false;
+                    Assert.False(first.NestAfterCreate);
+                    Assert.True(settings.BomNestAfterCreate);
+                    box.Checked = true;
+                    typeof(CheckBox).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(box, new object[] { EventArgs.Empty });
+                    Assert.False(first.NestAfterCreate);
+                    Assert.False(settings.BomNestAfterCreate);
+                }
+
+                using var second = Show(out _);
+                Assert.False(second.NestAfterCreate);
+            }
+            finally
+            {
+                settings.BomNestAfterCreate = saved;
+                settings.Save();
             }
         });
     }
@@ -440,7 +478,7 @@ public class BomImportFormTests
             var defaults = new NestDefaults { MachineId = machine.Id };
             using var host = new Form { IsMdiContainer = true };
             host.Show();
-            using var form = new BomImportForm(defaults, () => new List<MachineConfig> { machine }) { MdiParentForm = host };
+            using var form = new BomImportForm(defaults, () => new List<MachineConfig> { machine }) { ShowNest = OpenIn(host) };
             form.Show();
             var listed = Ready("PT01", qty: 2);
             listed.Material = "Steel A36";
@@ -737,6 +775,9 @@ public class BomImportFormTests
             Assert.Equal("0 ready, 1 needs a material, 1 needs a thickness", Field<Label>(form, "lblSummary").Text);
         });
     }
+
+    // Opens a created nest as the main window would: in a tab of the MDI host.
+    private static Action<Nest> OpenIn(Form host) => nest => new EditNestForm(nest) { MdiParent = host }.Show();
 
     // With no machines and the stock nest defaults, so no test reads this PC's own.
     private static BomImportForm Show(out DataGridView parts)

@@ -506,18 +506,27 @@ namespace OpenNest.Forms.Commands
         // Costs and unplaced parts were shown in the review; clamp removals exist only once kept.
         private static void ShowResultNotices(IWin32Window owner, EditNestForm target, IReadOnlyList<Plate> applied)
         {
-            // D8/D9: name every clamp Auto Nest pulled as a last resort and its added time.
-            var removalNotices = applied
+            var notice = ClampRemovalNotice(target.Nest, applied);
+            if (notice != null)
+                MessageBox.Show(owner, notice, Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        /// <summary>
+        /// D8/D9: names every clamp Auto Nest pulled as a last resort on <paramref name="plates"/>
+        /// and its added time; null when it pulled none.
+        /// </summary>
+        internal static string ClampRemovalNotice(Nest nest, IEnumerable<Plate> plates)
+        {
+            var removals = plates
                 .Where(plate => plate.RemovedClamps.Count > 0)
-                .Select(plate => $"Sheet {target.Nest.Plates.IndexOf(plate) + 1}: remove "
+                .Select(plate => $"Sheet {nest.Plates.IndexOf(plate) + 1}: remove "
                     + $"{string.Join(", ", plate.RemovedClamps.OrderBy(id => id, StringComparer.Ordinal))} "
                     + $"(+{plate.ClampRemovalMinutes:0.#} min)")
                 .ToList();
-            if (removalNotices.Count > 0)
-                MessageBox.Show(owner,
-                    "Auto Nest removed clamps as a last resort so a part that would not "
-                        + "otherwise fit could be nested:\n\n" + string.Join("\n", removalNotices),
-                    Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return removals.Count == 0
+                ? null
+                : "Auto Nest removed clamps as a last resort so a part that would not "
+                    + "otherwise fit could be nested:\n\n" + string.Join("\n", removals);
         }
     }
 }

@@ -239,8 +239,11 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
    them, and the first one is the nest's first plate. If the machine lists none, the
    plate from **Tools > Nest Defaults** is used. To use other sizes for a nest, type
    them, for example `48 x 96, 60 x 120`.
-6. Click **Create Nests**. Each nest opens with its drawings and quantities, ready for
-   Auto Nest.
+6. Click **Create Nests**. Each nest opens with its drawings and quantities, and Auto
+   Nest runs on them one after another. When a search finishes with more than one
+   layout you have a few seconds to click the one you want; otherwise the best one is
+   used. Click **Stop** to leave that nest and the ones after it for you to nest
+   yourself. To only create the nests, untick **Nest after creating** first.
 
 The BOM needs a sheet whose first row has a **File Name** or **Part Name** column; a
 sheet named **Parts** is looked at first. **Qty**, **Material**, **Thickness** and

@@ -63,6 +63,7 @@ namespace OpenNest.Forms
             lblNests = new System.Windows.Forms.Label();
             pnlBottom = new System.Windows.Forms.Panel();
             lblSummary = new System.Windows.Forms.Label();
+            chkNestAfter = new System.Windows.Forms.CheckBox();
             btnCreateNests = new System.Windows.Forms.Button();
             pnlButtonGap = new System.Windows.Forms.Panel();
             btnClose = new System.Windows.Forms.Button();
@@ -549,6 +550,7 @@ namespace OpenNest.Forms
             // pnlBottom
             //
             pnlBottom.Controls.Add(lblSummary);
+            pnlBottom.Controls.Add(chkNestAfter);
             pnlBottom.Controls.Add(btnCreateNests);
             pnlBottom.Controls.Add(pnlButtonGap);
             pnlBottom.Controls.Add(btnClose);
@@ -566,9 +568,23 @@ namespace OpenNest.Forms
             lblSummary.ForeColor = System.Drawing.SystemColors.GrayText;
             lblSummary.Location = new System.Drawing.Point(9, 11);
             lblSummary.Name = "lblSummary";
-            lblSummary.Size = new System.Drawing.Size(730, 30);
+            lblSummary.Size = new System.Drawing.Size(595, 30);
             lblSummary.TabIndex = 0;
             lblSummary.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
+            // chkNestAfter
+            //
+            chkNestAfter.AutoSize = true;
+            chkNestAfter.Checked = true;
+            chkNestAfter.CheckState = System.Windows.Forms.CheckState.Checked;
+            chkNestAfter.Dock = System.Windows.Forms.DockStyle.Right;
+            chkNestAfter.Location = new System.Drawing.Point(604, 11);
+            chkNestAfter.Name = "chkNestAfter";
+            chkNestAfter.Padding = new System.Windows.Forms.Padding(0, 0, 9, 0);
+            chkNestAfter.Size = new System.Drawing.Size(135, 30);
+            chkNestAfter.TabIndex = 1;
+            chkNestAfter.Text = "Nest after creating";
+            chkNestAfter.UseVisualStyleBackColor = true;
             //
             // btnCreateNests
             //
@@ -578,7 +594,7 @@ namespace OpenNest.Forms
             btnCreateNests.Location = new System.Drawing.Point(739, 11);
             btnCreateNests.Name = "btnCreateNests";
             btnCreateNests.Size = new System.Drawing.Size(140, 30);
-            btnCreateNests.TabIndex = 1;
+            btnCreateNests.TabIndex = 2;
             btnCreateNests.Text = "Create Nests";
             btnCreateNests.Click += CreateNests_Click;
             btnCreateNests.MouseUp += CreateNests_MouseUp;
@@ -589,7 +605,7 @@ namespace OpenNest.Forms
             pnlButtonGap.Location = new System.Drawing.Point(879, 11);
             pnlButtonGap.Name = "pnlButtonGap";
             pnlButtonGap.Size = new System.Drawing.Size(6, 30);
-            pnlButtonGap.TabIndex = 3;
+            pnlButtonGap.TabIndex = 4;
             //
             // btnClose
             //
@@ -599,7 +615,7 @@ namespace OpenNest.Forms
             btnClose.Location = new System.Drawing.Point(885, 11);
             btnClose.Name = "btnClose";
             btnClose.Size = new System.Drawing.Size(90, 30);
-            btnClose.TabIndex = 2;
+            btnClose.TabIndex = 3;
             btnClose.Text = "Cancel";
             btnClose.Click += BtnClose_Click;
             //
@@ -687,6 +703,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Label lblNests;
         private System.Windows.Forms.Panel pnlBottom;
         private System.Windows.Forms.Label lblSummary;
+        private System.Windows.Forms.CheckBox chkNestAfter;
         private System.Windows.Forms.Button btnCreateNests;
         private System.Windows.Forms.Panel pnlButtonGap;
         private System.Windows.Forms.Button btnClose;

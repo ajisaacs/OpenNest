@@ -454,6 +454,19 @@ namespace OpenNest.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        // File-mode Import BOM runs Auto Nest on the nests it creates; the dialog remembers the last choice.
+        public bool BomNestAfterCreate {
+            get {
+                return ((bool)(this["BomNestAfterCreate"]));
+            }
+            set {
+                this["BomNestAfterCreate"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0, 0")]
         // The Drawing Sets window's restored location.
         public global::System.Drawing.Point DrawingSetsWindowLocation {

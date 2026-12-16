@@ -70,4 +70,13 @@ the material's name.
 - **Create Nests** builds each nest with `BomNestBuilder` and opens it. A drawing that fails to
   import is reported, as is a second file whose drawing has the name of one already in the nest
   (a nest's drawings are keyed by name); when no nest could be made the dialog stays open.
+- With **Nest after creating** ticked (the default, remembered per user), the main window then
+  runs Auto Nest on each new nest in its tab, in the order listed (`MainForm.NestImportedAsync`).
+  It is Make Nests' live nesting without a ledger: the progress window and plan strip, a layout
+  pick that waits five seconds once a search has finished, the nest's plate sizes, and only a
+  valid layout kept, as one undo step. Stop, or switching tabs, leaves that nest and the ones
+  after it as created. One message at the end names the nests left with parts to place and
+  the clamps Auto Nest removed as a last resort; while another nesting job runs (a fill's
+  progress window does not block the menu) nothing is nested and the message says so.
+  Nothing is saved either way.
 - Text a cell refuses is explained under the cell, and never keeps **Cancel** from closing.

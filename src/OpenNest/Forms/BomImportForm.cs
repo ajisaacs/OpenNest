@@ -16,7 +16,8 @@ namespace OpenNest.Forms
     /// <summary>
     /// File &gt; Import BOM in File mode: reads a BOM, or a nest package's part list, as soon as
     /// it is chosen, shows its parts above the nests they would make (one per material and
-    /// thickness, on the plate sizes the machine lists for them) and creates those nests. See
+    /// thickness, on the plate sizes the machine lists for them) and creates those nests. With
+    /// Nest after creating ticked, the main window then runs Auto Nest on each of them. See
     /// docs/bom-import.md.
     /// </summary>
     public partial class BomImportForm : Form
@@ -59,8 +60,16 @@ namespace OpenNest.Forms
         // True when the press now on Create is what loaded the list (it left the BOM or folder
         // box with new text): that click must not make nests the operator has not seen.
         private bool _skipCreate;
+        private readonly List<Nest> _created = new();
 
-        public Form MdiParentForm { get; set; }
+        /// <summary>Opens a created nest in its own tab; the main window's, so the tab is one of its own.</summary>
+        internal Action<Nest> ShowNest { get; set; }
+
+        /// <summary>The nests the last Create made and opened, in the order of Nests to create.</summary>
+        internal IReadOnlyList<Nest> CreatedNests => _created;
+
+        /// <summary>True when Auto Nest is to run on the created nests once the dialog has closed.</summary>
+        internal bool NestAfterCreate => chkNestAfter.Checked;
 
         /// <summary>Asks for a row's drawing file; null when the operator cancels. Replaceable for tests.</summary>
         internal Func<string> ChooseDrawingFile { get; set; }
@@ -100,6 +109,10 @@ namespace OpenNest.Forms
 
             _machines = _loadMachines() ?? new List<MachineConfig>();
             _materialNames.AddRange(BomMaterial.Names(Catalog(_machines)).ToArray());
+
+            // Only the operator's own click is remembered, so a test or a host setting it is not.
+            chkNestAfter.Checked = Properties.Settings.Default.BomNestAfterCreate;
+            chkNestAfter.Click += NestAfter_Click;
 
             _cellError = new ToolTip(components);
             ChooseDrawingFile = AskForDrawingFile;
@@ -892,7 +905,7 @@ namespace OpenNest.Forms
                 return;
 
             var jobName = txtJobName.Text.Trim();
-            var nestsCreated = 0;
+            _created.Clear();
             var importErrors = new List<string>();
             // Read when the nests are created, like New does.
             var machines = _loadMachines() ?? new List<MachineConfig>();
@@ -920,15 +933,12 @@ namespace OpenNest.Forms
                 if (result.Nest == null)
                     continue;
 
-                var editForm = new EditNestForm(result.Nest);
-                editForm.MdiParent = MdiParentForm;
-                editForm.Show();
-                editForm.PlateView.ZoomToFit();
-
-                nestsCreated++;
+                ShowNest?.Invoke(result.Nest);
+                _created.Add(result.Nest);
             }
 
             // The new nests are on screen, so only what went wrong needs saying.
+            var nestsCreated = _created.Count;
             if (importErrors.Count > 0)
                 ShowMessage(
                     $"{nestsCreated} nest{(nestsCreated != 1 ? "s" : "")} created.\n\n"
@@ -939,6 +949,12 @@ namespace OpenNest.Forms
 
             if (nestsCreated > 0)
                 Close();
+        }
+
+        private void NestAfter_Click(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.BomNestAfterCreate = chkNestAfter.Checked;
+            Properties.Settings.Default.Save();
         }
 
         #endregion

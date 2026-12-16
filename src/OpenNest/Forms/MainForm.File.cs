@@ -119,11 +119,11 @@ namespace OpenNest.Forms
         }
 
         /// <summary>
-        /// File mode: the BOM import dialog, which makes nests directly. Database mode: a BOM
-        /// becomes a drawing set instead (Drawing Sets &gt; More &gt; Import BOM), whose Make Nests
-        /// makes the nests.
+        /// File mode: the BOM import dialog, which makes nests directly and, with Nest after
+        /// creating ticked, has Auto Nest run on each. Database mode: a BOM becomes a drawing set
+        /// instead (Drawing Sets &gt; More &gt; Import BOM), whose Make Nests makes the nests.
         /// </summary>
-        private void ImportBom_Click(object sender, EventArgs e)
+        private async void ImportBom_Click(object sender, EventArgs e)
         {
             if (NestStorage.Settings.IsDatabaseMode)
             {
@@ -131,9 +131,8 @@ namespace OpenNest.Forms
                 return;
             }
 
-            var form = new BomImportForm();
-            form.MdiParentForm = this;
-            form.ShowDialog(this);
+            using var form = new BomImportForm();
+            await RunImportBomAsync(form, dialog => dialog.ShowDialog(this));
         }
 
         private void FileMenu_Opening(object sender, EventArgs e)

@@ -61,6 +61,22 @@ namespace OpenNest.Forms
                 tab.ClearNest();
             nest.UpdateDrawingQuantities();
 
+            var renested = await NestInTabAsync(tab, ledger, token);
+            return new SetReleaseRenest(renested.Nested, renested.Note);
+        }
+
+        /// <summary>
+        /// Auto Nest without its dialog on <paramref name="tab"/>'s nest, which has no parts
+        /// placed: the progress window and plan strip, a layout pick that waits
+        /// <see cref="ReleaseChoiceTimeout"/>, and only a valid layout kept, as one undo step per
+        /// stage. Shared by Make Nests and File-mode Import BOM. Throws
+        /// <see cref="OperationCanceledException"/> when it is stopped; the caller owns the
+        /// nesting lockout.
+        /// </summary>
+        private async Task<ReleaseRenestResult> NestInTabAsync(EditNestForm tab, ReleaseLedgerStock ledger,
+            CancellationToken token)
+        {
+            var nest = tab.Nest;
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
             // As for Auto Nest, switching tabs while it runs (or reads the ledger) stops it.
             nestingCts = cts;
@@ -99,7 +115,7 @@ namespace OpenNest.Forms
                 tab.PlateManager.LoadFirst();
             }
             tab.PlateView.ZoomToFit();
-            return new SetReleaseRenest(renested.Nested, renested.Note);
+            return renested;
         }
 
         void IReleaseNestingHost.End(SetReleaseResult result)
