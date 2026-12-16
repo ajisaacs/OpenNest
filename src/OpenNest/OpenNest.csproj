@@ -10,9 +10,6 @@
     <Version>0.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Controls\LayoutViewGL.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <Content Include="Configurations\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
