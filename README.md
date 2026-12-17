@@ -1,6 +1,6 @@
 # OpenNest
 
-A Windows desktop application for CNC nesting — imports DXF, DWG and SVG drawings, arranges parts on material plates, and exports layouts as DXF, SVG or G-code for cutting.
+A Windows desktop application that nests sheet metal parts on plates for CNC cutting — imports DXF, DWG and SVG drawings and exports layouts as DXF, SVG or G-code.
 
 <p>
   <a href="screenshots/screenshot-plate-view.png"><img src="screenshots/screenshot-plate-view.png" width="860" alt="OpenNest - seven drawings nested on a 60x120 plate with a ready cutting plan"></a>
