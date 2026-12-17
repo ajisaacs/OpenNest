@@ -266,6 +266,58 @@ public class NestLayoutChoicesTests
     }
 
     [Fact]
+    public void BestsGrowingASheetAtATime_OfferOnlyTheLatest()
+    {
+        // Lattice and the other fixed-strategy engines report their committed sheets after each commit.
+        var stock = Stock();
+        var first = Sheet(stock, (0, 0), (0, 28), (10, 0));
+        var second = Sheet(stock, (0, 0), (40, 0));
+        var third = Sheet(stock, (0, 0));
+        var choices = new NestLayoutChoices();
+        var whole = Layout(first, second, third);
+
+        choices.Add(Layout(first), best: true);
+        choices.Add(Layout(first, second), best: true);
+        choices.Add(whole, best: true);
+
+        Assert.Equal(new[] { whole }, choices.Top);
+        // The engine's own result, the same sheets again, leaves it the one layout.
+        var result = Layout(first, second, third);
+        choices.Add(result, best: true);
+        Assert.Equal(new[] { result }, choices.Top);
+    }
+
+    [Fact]
+    public void ALayoutCutShortOfTheBest_IsNotAnAlternative()
+    {
+        var stock = Stock();
+        var first = Sheet(stock, (0, 0), (0, 28), (10, 0));
+        var second = Sheet(stock, (0, 0), (40, 0));
+        var choices = new NestLayoutChoices();
+        var best = Layout(first, second);
+
+        choices.Add(best, best: true);
+
+        Assert.False(choices.Add(Layout(second), best: false));
+        Assert.Equal(new[] { best }, choices.Top);
+    }
+
+    [Fact]
+    public void AnotherLayoutOnFewerSheets_IsStillAnAlternative()
+    {
+        // Its one sheet is none of the best's, so it is not the best cut short.
+        var stock = Stock();
+        var choices = new NestLayoutChoices();
+        var best = Layout(Sheet(stock, (0, 0), (0, 28), (10, 0)), Sheet(stock, (0, 0), (40, 0)));
+        var other = Layout(Sheet(stock, (0, 0), (40, 0), (86, 0)));
+
+        choices.Add(best, best: true);
+        choices.Add(other, best: false);
+
+        Assert.Equal(new[] { best, other }, choices.Top);
+    }
+
+    [Fact]
     public void LayoutReports_CarryEveryPlanAndMarkTheBest()
     {
         var reports = new List<NestLayoutReport>();

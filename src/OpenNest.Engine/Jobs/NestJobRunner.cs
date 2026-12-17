@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 
@@ -47,6 +48,8 @@ public sealed class NestJobRunner : INestingEngine
                         $"Unknown placement strategy: {job.Options.PlacementStrategy}."
                     );
         var reason = NestJobStopReason.Completed;
+        var run = Stopwatch.StartNew();
+        var reporting = TimeSpan.Zero;
         while (remaining.Values.Any(count => count > 0))
         {
             token.ThrowIfCancellationRequested();
@@ -143,14 +146,44 @@ public sealed class NestJobRunner : INestingEngine
                     placed.Values.Sum()
                 )
             );
+            // The committed sheets are the plan so far: each commit places more parts than the
+            // last, so every report beats the one before. Front ends preview it, and a deadline
+            // that stops the run returns the last one. Receivers rebuild or validate the whole
+            // plan, so a plan is skipped while reporting has taken a tenth of the run (a run of
+            // many sheets would otherwise spend time growing with the square of its sheets),
+            // unless this commit ends the run at a known limit.
+            if (progress != null)
+            {
+                var stopReason = PlanStopReason();
+                if (stopReason != NestJobStopReason.NoPlacementFound || reporting.Ticks * 10 <= run.Elapsed.Ticks)
+                {
+                    var started = run.Elapsed;
+                    NestingEngines.CandidateProgress.ReportPlan(Result(stopReason), progress);
+                    reporting += run.Elapsed - started;
+                }
+            }
         }
 
         token.ThrowIfCancellationRequested();
-        return new NestJobResult(
-            reason == NestJobStopReason.Completed
+        return Result(reason);
+
+        // Why the plan so far leaves demand: the limits this run would stop at next, else (still
+        // searching, or stopped by a deadline) the engine has not found the parts a place, as
+        // other engines' partial plans say.
+        NestJobStopReason PlanStopReason() =>
+            !remaining.Values.Any(count => count > 0) ? NestJobStopReason.Completed
+            : job.Options.MaxPlates <= plates.Count ? NestJobStopReason.PlateLimitReached
+            : !job.Plates.Any(stock => stock.Outline == null
+                && (stock.Quantity is not int quantity || used[stock.Id] < quantity))
+                ? NestJobStopReason.StockExhausted
+            : NestJobStopReason.NoPlacementFound;
+
+        // NestJobResult copies its lists, so a reported plan never changes as the run goes on.
+        NestJobResult Result(NestJobStopReason stopReason) => new(
+            stopReason == NestJobStopReason.Completed
                 ? NestJobStatus.Complete
                 : NestJobStatus.Incomplete,
-            reason,
+            stopReason,
             plates,
             job.Parts.Select(part => new PartFulfillment(
                 part.Id,

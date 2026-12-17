@@ -156,11 +156,11 @@ Lattice's rectangle best-fit phase runs the same search, unmemoized, on its own 
 ### Best plan so far
 
 Whole-job engines report each better whole-job plan as `NestJobStage.PlanImproved` with the plan
-in `NestJobProgress.Plan`, built without plate commits; desktop Auto Nest shows it as its "Best
-plan so far" sheet strip (see [automatic nesting](automatic-nesting.md)). Plans are unvalidated
-proposals with no committed counts, all come before the plate commits, and the last one is the
-returned layout. Reporting never changes the search: layouts are identical with or without a
-progress sink.
+in `NestJobProgress.Plan`; desktop Auto Nest shows it as its "Best plan so far" sheet strip (see
+[automatic nesting](automatic-nesting.md)). Plans are unvalidated proposals with no committed
+counts, and the last one is the returned layout. They come before the plate commits, except the
+fixed-strategy engines', which are their commits so far. Reporting never changes the search:
+layouts are identical with or without a progress sink.
 
 - Irregular reports when a strategy variant, a grouped variant or a tail re-plan beats its best plan so far;
   under a time limit it reports a quick plan before them (see [time limits](#time-limits)). It also
@@ -175,7 +175,17 @@ progress sink.
   plans is offered the same way. When the chosen result is not the last plan reported (a
   candidate's plan can outscore every returned result), Default reports it last.
 
-Plug-ins may report plans the same way; FlatBar and the fixed-strategy engines do not.
+- The fixed-strategy engines (Lattice, Strip, Vertical Remnant, Horizontal Remnant) commit one
+  sheet at a time, so after each commit they report the sheets committed so far as the plan; each
+  places more parts than the last. A plan is skipped while reporting (receivers rebuild or
+  validate the whole plan) has taken a tenth of the run, so a short run reports every sheet and a
+  long one fewer, but the plan of a commit that ends the run (every part placed, the sheet limit
+  reached, stock used up) is always reported. A plan's stop reason is that limit or, while the
+  run goes on, no placement found. Under a time limit (`DeadlineNestingEngine`) they therefore return
+  the sheets committed by the limit instead of failing. Desktop Auto Nest offers none of these
+  plans as an alternative to a later one: a layout that is a better one cut short never is.
+
+Plug-ins may report plans the same way; FlatBar does not.
 
 An engine may also report a complete plan that lost to its best as `NestJobStage.PlanAlternative`:
 another layout the desktop may offer beside the best (see [automatic nesting](automatic-nesting.md)).

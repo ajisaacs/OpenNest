@@ -364,6 +364,8 @@ public class GoldenLayoutTests
                 new AuthoritativeStage(NestJobStage.EvaluatingCandidate, "small", 0, 0),
                 new AuthoritativeStage(NestJobStage.EvaluatingCandidate, "large", 0, 0),
                 new AuthoritativeStage(NestJobStage.PlateCommitted, "large", 1, 9),
+                // The committed sheets as the plan so far, for front ends' previews.
+                new AuthoritativeStage(NestJobStage.PlanImproved, string.Empty, 0, 0),
             },
             stages
         );

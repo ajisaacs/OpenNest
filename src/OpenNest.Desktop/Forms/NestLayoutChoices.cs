@@ -171,7 +171,13 @@ namespace OpenNest.Forms
         }
 
         /// <summary>True when both place the same parts at the same poses.</summary>
-        public bool Matches(LayoutArrangement other) => SameItems(sheets, other.sheets, Same);
+        public bool Matches(LayoutArrangement other) => SameItems(sheets, other.sheets, Same, false);
+
+        /// <summary>True when <paramref name="other"/> has every sheet of this one and more: this
+        /// layout is <paramref name="other"/> cut short, such as the sheets an engine that commits
+        /// one sheet at a time had committed when it reported them.</summary>
+        public bool IsPartOf(LayoutArrangement other) =>
+            sheets.Count < other.sheets.Count && SameItems(sheets, other.sheets, Same, true);
 
         private static bool Same(Sheet a, Sheet b)
         {
@@ -181,7 +187,7 @@ namespace OpenNest.Forms
             return a.Poses.Length == b.Poses.Length
                 && System.Math.Abs(a.SumX - b.SumX) <= slack
                 && System.Math.Abs(a.SumY - b.SumY) <= slack
-                && SameItems(a.Poses, b.Poses, Same);
+                && SameItems(a.Poses, b.Poses, Same, false);
         }
 
         private static bool Same(Pose a, Pose b) =>
@@ -190,11 +196,12 @@ namespace OpenNest.Forms
             && System.Math.Abs(a.Y - b.Y) <= Tolerance.Epsilon
             && System.Math.Abs(a.Rotation - b.Rotation) <= Tolerance.Epsilon;
 
-        /// <summary>Pairs every item of one list with its own match in the other, in any order.
-        /// Each search starts where the last match left off, so lists in the same order take one pass.</summary>
-        private static bool SameItems<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, T, bool> same)
+        /// <summary>Pairs every item of one list with its own match in the other, in any order;
+        /// with <paramref name="subset"/>, <paramref name="b"/> may hold more. Each search starts where
+        /// the last match left off, so lists in the same order take one pass.</summary>
+        private static bool SameItems<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, T, bool> same, bool subset)
         {
-            if (a.Count != b.Count)
+            if (subset ? a.Count > b.Count : a.Count != b.Count)
                 return false;
             var used = new bool[b.Count];
             var next = 0;
@@ -220,7 +227,8 @@ namespace OpenNest.Forms
     /// family (sheet count, sheet sizes and free-strip direction), so the list holds real alternatives rather
     /// than near copies of the best. An arrangement counts only on the least sheet area it was
     /// reported on, so the same parts in the same places on a larger sheet are never offered
-    /// as another layout. Not thread-safe: use it from one thread.
+    /// as another layout, and a layout that is a better one cut short (some of its sheets, as
+    /// they stand) is never offered beside it. Not thread-safe: use it from one thread.
     /// </summary>
     internal sealed class NestLayoutChoices
     {
@@ -256,8 +264,13 @@ namespace OpenNest.Forms
             if (choice.Sheets.Count == 0)
                 return false;
             if (best)
+            {
                 Best = choice;
-            if (Register(choice))
+                // Engines that commit a sheet at a time report each prefix of their job as their
+                // best so far; the prefixes are the new best cut short, not alternatives to it.
+                kept.RemoveAll(c => c.Arrangement.IsPartOf(choice.Arrangement));
+            }
+            if (Register(choice) && (best || Best == null || !choice.Arrangement.IsPartOf(Best.Arrangement)))
                 Keep(choice);
 
             var top = new List<NestLayoutChoice>();
