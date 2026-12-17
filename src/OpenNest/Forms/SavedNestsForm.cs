@@ -703,12 +703,12 @@ public sealed class SavedNestsForm : Form
 
             if (details.IsLoading)
             {
-                ShowDetailsMessage(LoadingDetailsText);
+                ShowDetailsMessage(LoadingDetailsText, keepPreview: true);
                 return;
             }
         }
 
-        ShowDetailsMessage(LoadingDetailsText);
+        ShowDetailsMessage(LoadingDetailsText, keepPreview: true);
         detailsTimer.Start();
     }
 
@@ -778,11 +778,17 @@ public sealed class SavedNestsForm : Form
             cancellationToken);
     }
 
-    private void ShowDetailsMessage(string message)
+    /// <summary>
+    /// Clears the details and shows <paramref name="message"/> in their place. With
+    /// <paramref name="keepPreview"/> the last plate stays drawn until the next one replaces it,
+    /// so stepping through nests does not blank the preview between each one.
+    /// </summary>
+    private void ShowDetailsMessage(string message, bool keepPreview = false)
     {
         previewPlates = Array.Empty<Plate>();
         previewIndex = -1;
-        platePreview.Visible = false;
+        if (!keepPreview)
+            platePreview.Visible = false;
         plateLabel.Text = "";
         previousPlateButton.Enabled = false;
         nextPlateButton.Enabled = false;
@@ -800,7 +806,7 @@ public sealed class SavedNestsForm : Form
         platesGrid.Columns[PlateSizeColumn].HeaderText = $"Plate size ({unit})";
         drawingsGrid.Columns[AreaColumn].HeaderText = $"Area ({unit}\u00B2)";
 
-        ShowDetailsMessage("");
+        ShowDetailsMessage("", keepPreview: nestDetails.PlateLayouts.Count > 0);
         platesTab.Text = $"{PlatesTabText} ({nestDetails.Plates.Count:N0})";
         drawingsTab.Text = $"{DrawingsTabText} ({nestDetails.Drawings.Count:N0})";
         previewPlates = nestDetails.PlateLayouts;
@@ -930,7 +936,7 @@ public sealed class SavedNestsForm : Form
             return;
         }
 
-        ShowDetailsMessage($"Loading version {record.Revision}...");
+        ShowDetailsMessage($"Loading version {record.Revision}...", keepPreview: true);
         try
         {
             var bytes = await view.DownloadRevisionAsync(record.Revision);
