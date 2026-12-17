@@ -128,9 +128,10 @@ namespace OpenNest.Forms
                 Resources.cut_simulate, SimulateCutting_Click);
             btnSequenceByPath = CreateActionButton("btnSequenceByPath", "Sequence by Path",
                 Resources.manual_sequence, SequenceByPath_Click);
+            // Parts are put in order before the cut is planned, and planned before it is simulated.
+            toolStrip1.Items.Add(btnSequenceByPath);
             toolStrip1.Items.Add(btnCutPlanner);
             toolStrip1.Items.Add(btnSimulateCutting);
-            toolStrip1.Items.Add(btnSequenceByPath);
             toolStrip1.Items.Add(postButton);
             storageModeMenu.Click += StorageMode_Click;
             exportNestMenu.Click += ExportNest_Click;

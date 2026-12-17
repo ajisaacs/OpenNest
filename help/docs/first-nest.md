@@ -12,8 +12,8 @@ numbered steps under it.
 2. **Toolbar.** Shortcuts for common jobs:
     - **New**, **Open**, **Save** and **Save As**
     - The nesting **Engine**, **Auto Nest** and **Remnants**
-    - **Sheet Cut-Off**, **Trim/Extend Cut-Off**, **Plan Cutting**, **Simulate Cutting**
-      and **Sequence by Path**
+    - **Sheet Cut-Off**, **Trim/Extend Cut-Off**, **Sequence by Path**, **Plan Cutting**
+      and **Simulate Cutting**
     - **Post**
 3. **Drawings and Plates tabs.** **Drawings** lists the parts in this nest and how many
    are nested; a number in brackets first, such as **[12]**, is how many are on the plate

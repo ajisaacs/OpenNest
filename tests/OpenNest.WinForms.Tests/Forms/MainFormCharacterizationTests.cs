@@ -135,7 +135,7 @@ public class MainFormCharacterizationTests
     private static readonly string[] ToolbarPlateCommands =
     {
         "btnSave", "btnSaveAs", "btnAutoNest", "btnShowRemnants", "btnCutOff", "btnTrimExtendCutOff",
-        "btnCutPlanner", "btnSimulateCutting", "btnSequenceByPath", "postButton",
+        "btnSequenceByPath", "btnCutPlanner", "btnSimulateCutting", "postButton",
     };
 
     private sealed record Guards(bool ExpandSpacing, bool CuttingPlan, bool Clamps, bool NestJob);
