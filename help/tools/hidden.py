@@ -164,10 +164,20 @@ def seed_appdata(target, server_url=None, settings=None, files=None):
         storage = '{ "mode": 1, "serverUrl": "%s" }' % server_url
     (target / "storage.json").write_text(storage, encoding="utf-8")
 
-    # The tutorials start from the empty nest OpenNest opens by default, in a normal window.
+    # The tutorials start from the empty nest OpenNest opens by default, in a normal window,
+    # with drawings listed by name as the pages describe them, whatever order you use.
     path = target / "user-settings.json"
     values = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
-    values.update(CreateNewNestOnOpen="True", MainWindowState="Normal")
+    values.update(CreateNewNestOnOpen="True", MainWindowState="Normal", DrawingSortOrder="Name")
+    # The heat jumps are opt-in; a capturer's own limit would fill the tutorials' plans
+    # with head raises the pages don't describe.
+    try:
+        cutting = json.loads(values.get("CuttingParametersJson") or "null")
+    except ValueError:
+        cutting = None  # The app ignores an unreadable value too.
+    if isinstance(cutting, dict):
+        cutting["heatStartLimit"] = 0
+        values["CuttingParametersJson"] = json.dumps(cutting, separators=(",", ":"))
     values.update(settings or {})
     path.write_text(json.dumps(values, indent=2), encoding="utf-8")
     for name, source in (files or {}).items():
