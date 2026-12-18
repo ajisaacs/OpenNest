@@ -30,7 +30,7 @@ Everything stored in the nest:
   resize, cutting parameters, clamps and clamp rail, the support grid, the nest's default plate,
   a sheet's cost and charge-full-sheet choice and the nest's default sheet cost (the fingerprint
   includes them, so an editor that forgets to record one is still caught);
-- cutting: manual and automatic cut-offs and their drags, Set Sequence,
+- cutting: manual and automatic cut-offs and their drags, grain marks placed or removed by hand, Set Sequence,
   Sequence by Path, placing and removing lead-ins, Plan Cutting's Apply, clearing lead-ins and
   cut-offs;
 - drawings: import, Shape Library, edit in the converter, Remove Imported Lead-ins, drawing properties and quantities, delete, clean

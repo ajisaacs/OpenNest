@@ -511,6 +511,8 @@ public sealed class CuttingPlanProposal
                     EndLimit = cutoff.EndLimit,
                     Gaps = cutoff.Gaps,
                 });
+        // Marks placed by hand are etched whatever the settings, so they always show.
+        preview.GrainMarkSpots.AddRange(source.GrainMarkSpots);
         foreach (var proposal in planned.Result.ProposedOrder)
         {
             var part = (Part)proposal.SourcePart.Clone();
@@ -551,6 +553,8 @@ public sealed class CuttingPlanProposal
             lines.AddRange(DescribePlate(plate, unit, changeSettings));
             if (ownedParameters?.EtchGrainMarks == true && plate.Plate != null)
                 lines.Add(DescribeGrainMarks(plate.Plate));
+            if (plate.Plate != null && GrainMarks.PlacedSpots(plate.Plate).Count is var placed and > 0)
+                lines.Add($"  Grain marks placed by hand: {placed} etched before anything is cut.");
         }
         return lines;
     }

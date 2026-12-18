@@ -169,6 +169,7 @@ public static class PostVerificationAnalyzer
                     var moves = ExecutionMotionReader.Read(grain.Program, grain.Location, position, cancellationToken).Motions;
                     position = moves[^1].End;
                     ReportClampRapids(moves, clamps, findings, plateNumber, null, cancellationToken);
+                    ReportClampEtches(moves, clamps, findings, plateNumber, cancellationToken);
                 }
                 catch (Exception exception) when (IsInvalid(exception))
                 {
@@ -320,6 +321,28 @@ public static class PostVerificationAnalyzer
                         ClampId = zone.Id
                     });
         }
+    }
+
+    // A grain mark etched over an active clamp: hand-placed marks sit where they were put, so their
+    // strokes, not only the rapids to them, are checked. One finding per clamp.
+    private static void ReportClampEtches(IReadOnlyList<ExecutionMotion> moves, IReadOnlyList<ClampZone> clamps,
+        List<PostVerificationFinding> findings, int plateNumber, CancellationToken cancellationToken)
+    {
+        if (clamps is not { Count: > 0 })
+            return;
+        foreach (var zone in clamps)
+            foreach (var move in moves)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (move.Rapid || move.Start is not { } from
+                    || !ClampCutDiagnostics.Intersects(from, move.End, zone.Bounds, out var contact))
+                    continue;
+                findings.Add(new(PostVerificationKind.Overlap, plateNumber, null, null,
+                    $"A grain mark is etched over active clamp '{zone.Id}'. "
+                    + "Move or remove the mark (Plate > Grain Mark) before posting.")
+                { Location = contact, ClampId = zone.Id });
+                break;
+            }
     }
 
     // The length over which the plate's applied plan raises its rapids. Without a plan none is raised

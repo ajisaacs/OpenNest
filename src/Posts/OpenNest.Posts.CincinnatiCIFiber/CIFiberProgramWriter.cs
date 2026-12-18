@@ -474,8 +474,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 parts.Add(new PartCut(part, marks.Concat(cuts).ToList()));
             }
 
-            // The drops' grain marks are etched before anything is cut (docs/grain-marks.md), as
-            // the first part's leading marks so part numbers are unchanged.
+            // The grain marks (the drops' and any placed by hand) are etched before anything is cut
+            // (docs/grain-marks.md), as the first part's leading marks so part numbers are unchanged.
             if (!_config.SkipScribe && parts.Count > 0 && GrainMarks.PostPart(plate) is { } grain)
             {
                 var marks = PostContours.Extract(grain);
@@ -487,7 +487,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     first.Raised = true;
                 if ((first?.Raised == true || marks.Any(mark => mark.Raised)) && !_config.HasHeadRaiseCode())
                     throw new InvalidOperationException(
-                        "The drops' grain marks need a head raise for a long rapid, but the Cincinnati CI Fiber post "
+                        "The grain marks need a head raise for a long rapid, but the Cincinnati CI Fiber post "
                             + "has no head-raise code. Enter it in \"Head raise\" in the post settings.");
                 parts[0].Contours.InsertRange(0, marks);
             }

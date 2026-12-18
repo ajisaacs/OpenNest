@@ -200,6 +200,27 @@ drop is nested again no part lands on it. It follows the plate's
 It's off by default and kept for each thickness. On the CI Fiber the arrows are etched
 only when its post writes etch marks.
 
+### Grain marks by hand {#grain-marks-by-hand}
+
+The drop arrows only go on drops the cut-offs free. For other material you keep, such as a
+big cutout inside a part that you'll use as a remnant, place the arrow yourself:
+
+1. Choose **Plate > Grain Mark**. An arrow follows the pointer, running along the plate's
+   [grain](edit-plates.md#grain).
+2. Click where you want it. It's etched there, centered on the click, at full size (3" long).
+   Keep it clear of parts you'll nest there later: it isn't moved into the edge spacing. An
+   arrow that would run off the sheet (or off an outlined sheet's material) shows red and
+   can't be placed there, and the check before posting warns of one etched over a clamp.
+3. Click a placed arrow (it turns red under the pointer) to remove it. Press **Esc** when
+   you're done.
+
+Arrows you place are etched before anything is cut, with or without **Etch the grain on
+drops**, and they're saved with the nest. They turn with the grain and move with the plate
+when you rotate it. Placing or removing one after posting means posting the plate again. The
+plan's summary counts them, and **Edit > Undo** takes back each one
+placed or removed. As with the drop arrows, the CI Fiber etches them only when its post writes
+etch marks.
+
 ## When a plate already has lead-ins {#existing-lead-ins}
 
 If a plate already has lead-ins or cut-offs, a red banner above the settings says how

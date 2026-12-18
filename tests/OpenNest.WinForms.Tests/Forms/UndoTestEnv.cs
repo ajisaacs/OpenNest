@@ -149,6 +149,8 @@ internal sealed record UndoTestEnv(MainForm Host, EditNestForm Editor)
             }
             foreach (var cutOff in plate.CutOffs)
                 Line($"  cutoff {cutOff.Axis} {cutOff.Position.X:F4},{cutOff.Position.Y:F4}");
+            foreach (var spot in plate.GrainMarkSpots)
+                Line($"  grain mark {spot.X:F4},{spot.Y:F4}");
         }
         return text.ToString();
     }

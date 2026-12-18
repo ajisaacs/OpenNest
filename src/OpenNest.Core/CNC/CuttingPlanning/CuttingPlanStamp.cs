@@ -119,6 +119,24 @@ public sealed record CuttingPlanStamp(string Fingerprint, bool Verified)
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
+    /// <summary>
+    /// The fingerprint a post stamps on the plate (<see cref="Plate.PostedLayout"/>): the layout
+    /// fingerprint, and the grain marks placed by hand when there are any. A plan never reads them,
+    /// so they stay out of <see cref="FingerprintOf"/>, but the posted program etches them, so
+    /// placing or removing one means posting again. A plate without placed marks gets exactly
+    /// <see cref="FingerprintOf"/>, so stamps from before placed marks existed still match.
+    /// </summary>
+    public static string PostedFingerprintOf(Plate plate)
+    {
+        var layout = FingerprintOf(plate);
+        if (plate.GrainMarkSpots.Count == 0)
+            return layout;
+        var text = new StringBuilder(layout).Append(";grainMarks;");
+        foreach (var spot in plate.GrainMarkSpots)
+            Values(text, spot.X, spot.Y);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+
     private static string Rotation(double radians)
     {
         if (!double.IsFinite(radians))

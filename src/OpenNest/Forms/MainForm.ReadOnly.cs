@@ -31,6 +31,7 @@ namespace OpenNest.Forms
             mnuPlateSetAsDefault,
             mnuPlateCutOff,
             mnuPlateAutomaticCutOff,
+            mnuPlateGrainMark,
             mnuPlateEditClamps,
             mnuPlateRotate,
             mnuResizeToFitParts,

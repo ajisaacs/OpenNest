@@ -877,6 +877,70 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             [JsonConverter(typeof(LenientFlagConverter))]
             public bool? ChargeFullSheet { get; init; }
+
+            /// <summary>
+            /// The centers of the grain marks placed by hand (<c>Plate.GrainMarkSpots</c>), in plate
+            /// coordinates, in the order placed. Omitted when there are none; older files have none.
+            /// Read leniently: a wrongly shaped value reads as none, and an entry that is not an object
+            /// with finite numeric <c>x</c> and <c>y</c> is skipped.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            [JsonConverter(typeof(LenientPointListConverter))]
+            public List<PointDto> GrainMarks { get; init; }
+        }
+
+        /// <summary>
+        /// Reads a list of points leniently: a value that is not an array reads as empty, and an
+        /// entry that is not an object with finite numeric <c>x</c> and <c>y</c> is skipped.
+        /// </summary>
+        public sealed class LenientPointListConverter : JsonConverter<List<PointDto>>
+        {
+            public override List<PointDto> Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            )
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                var list = new List<PointDto>();
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
+                    return list;
+                foreach (var element in document.RootElement.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object
+                        || !TryNumber(element, "x", out var x) || !TryNumber(element, "y", out var y))
+                        continue;
+                    list.Add(new PointDto { X = x, Y = y });
+                }
+                return list;
+            }
+
+            private static bool TryNumber(JsonElement element, string name, out double value)
+            {
+                value = 0;
+                foreach (var property in element.EnumerateObject())
+                    if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                        return property.Value.ValueKind == JsonValueKind.Number
+                            && property.Value.TryGetDouble(out value) && double.IsFinite(value);
+                return false;
+            }
+
+            public override void Write(
+                Utf8JsonWriter writer,
+                List<PointDto> value,
+                JsonSerializerOptions options
+            )
+            {
+                writer.WriteStartArray();
+                foreach (var point in value)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("x", point.X);
+                    writer.WriteNumber("y", point.Y);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
         }
 
         /// <summary>A non-rectangular sheet: its vertices and the vertices of each obstacle.</summary>

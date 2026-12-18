@@ -808,6 +808,8 @@ namespace OpenNest.IO
                 plate.Outline = ReadOutline(p.Outline, p.Id);
                 plate.Cost = p.Cost;
                 plate.ChargeFullSheet = p.ChargeFullSheet;
+                foreach (var spot in p.GrainMarks ?? [])
+                    plate.GrainMarkSpots.Add(new Vector(spot.X, spot.Y));
 
                 // Clamp zones: older files have no key at all; an individually invalid
                 // entry is dropped rather than poisoning the whole nest.

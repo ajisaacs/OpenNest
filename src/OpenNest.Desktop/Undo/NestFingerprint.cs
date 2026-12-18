@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 namespace OpenNest.Undo
 {
     /// <summary>
-    /// A cheap hash of what edits usually change: plates, their parts' poses, programs and
-    /// cut-offs, and the drawings with their required quantities. Two equal fingerprints do not
+    /// A cheap hash of what edits usually change: plates, their parts' poses, programs,
+    /// cut-offs and hand-placed grain marks, and the drawings with their required quantities. Two equal fingerprints do not
     /// prove two nests equal; a differing one means the nest changed since it was taken. Objects
     /// count by reference, so compare fingerprints of one live nest, never across a restore.
     /// Derived values (nested counts, colors, the modified date) are left out.
@@ -44,6 +44,12 @@ namespace OpenNest.Undo
                     hash.Add(cutOff.Position.X);
                     hash.Add(cutOff.Position.Y);
                     hash.Add(cutOff.Axis);
+                }
+                hash.Add(plate.GrainMarkSpots.Count);
+                foreach (var spot in plate.GrainMarkSpots)
+                {
+                    hash.Add(spot.X);
+                    hash.Add(spot.Y);
                 }
                 hash.Add(plate.CutCommonLinesTwice);
                 hash.Add(plate.CommonLines.Count);

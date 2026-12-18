@@ -409,6 +409,7 @@ namespace OpenNest.IO
                     !KeepEmptyPlates
                     && plate.Parts.Count(p => !p.BaseDrawing.IsCutOff) == 0
                     && plate.CutOffs.Count == 0
+                    && plate.GrainMarkSpots.Count == 0
                     && plate.Outline == null
                     && (
                         (plate.ClampZones.Count == 0 && plate.RemovedClamps.Count == 0)
@@ -550,6 +551,8 @@ namespace OpenNest.IO
                         Outline = ToDto(plate.Outline),
                         Cost = plate.Cost,
                         ChargeFullSheet = plate.ChargeFullSheet,
+                        GrainMarks = plate.GrainMarkSpots.Count == 0 ? null
+                            : plate.GrainMarkSpots.Select(spot => new PointDto { X = spot.X, Y = spot.Y }).ToList(),
                     }
                 );
             }

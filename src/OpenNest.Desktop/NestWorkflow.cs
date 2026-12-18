@@ -64,7 +64,7 @@ public static class NestWorkflow
         var changed = false;
         foreach (var plate in PlatesWithParts(nest))
         {
-            var layout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
+            var layout = CNC.CuttingPlanning.CuttingPlanStamp.PostedFingerprintOf(plate);
             if (string.Equals(plate.PostedLayout, layout, StringComparison.Ordinal))
                 continue;
             plate.PostedLayout = layout;

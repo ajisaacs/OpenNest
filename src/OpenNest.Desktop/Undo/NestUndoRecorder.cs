@@ -329,7 +329,7 @@ namespace OpenNest.Undo
                 }
                 if (plate.IsPosted || posted.Count == 0)
                     continue;
-                var layout = CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(plate);
+                var layout = CNC.CuttingPlanning.CuttingPlanStamp.PostedFingerprintOf(plate);
                 if (posted.Any(other => string.Equals(other.PostedLayout, layout, StringComparison.Ordinal)
                     && !HoldsOtherRevisions(other, plate)))
                     plate.PostedLayout = layout;

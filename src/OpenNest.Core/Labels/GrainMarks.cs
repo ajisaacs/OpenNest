@@ -26,7 +26,8 @@ namespace OpenNest.Labels
     /// settings, every drop its cut-offs free gets the plate's grain direction etched on it, so a drop
     /// cut down again and again still shows which way its grain runs. The marks are derived from the
     /// plate as it stands (sheet, grain, parts, cut-offs, clamps), never stored, and posts etch them
-    /// before anything on the sheet is cut.
+    /// before anything on the sheet is cut. Marks placed by hand (<see cref="Plate.GrainMarkSpots"/>)
+    /// are etched with them, setting or not.
     /// </summary>
     public static class GrainMarks
     {
@@ -177,22 +178,120 @@ namespace OpenNest.Labels
         }
 
         /// <summary>
-        /// The marks <paramref name="plate"/>'s post etches first, as a detached part at the plate
-        /// origin whose program holds every fitting mark as scribe moves; null when the setting is off
-        /// or no mark fits. The part belongs to no plate: it never counts as a part. Its rapids longer
+        /// Every stroke <paramref name="plate"/>'s post etches before anything is cut: each fitting
+        /// drop mark when the setting is on (<see cref="IsOn"/>), then each hand-placed mark
+        /// (<see cref="Plate.GrainMarkSpots"/>, on the sheet), whatever the setting.
+        /// </summary>
+        public static IReadOnlyList<Stroke> Strokes(Plate plate)
+        {
+            if (plate == null)
+                return [];
+            var strokes = new List<Stroke>();
+            if (IsOn(plate))
+                strokes.AddRange(For(plate).Where(m => m.Fits).SelectMany(m => m.Strokes));
+            foreach (var spot in PlacedSpots(plate))
+                strokes.AddRange(PlacedMark(plate, spot));
+            return strokes;
+        }
+
+        /// <summary>
+        /// The hand-placed marks of <paramref name="plate"/> that are etched: those lying wholly on
+        /// the sheet's material (<see cref="PlacedMarkFits"/>), in the order they were placed. A mark
+        /// a resize, a turn of the grain or a new outline leaves past the material is kept on the
+        /// plate but etched nowhere.
+        /// </summary>
+        public static IReadOnlyList<Vector> PlacedSpots(Plate plate)
+        {
+            if (plate == null || plate.GrainMarkSpots.Count == 0)
+                return [];
+            return plate.GrainMarkSpots.Where(spot => PlacedMarkFits(plate, spot)).ToList();
+        }
+
+        /// <summary>
+        /// Whether the mark placed at <paramref name="center"/> lies wholly on the sheet's material:
+        /// every point of its stroke on the sheet, and on an outlined sheet
+        /// (<see cref="Plate.Outline"/>) its whole box inside the outline and clear of its
+        /// obstacles. The head never etches past the material's edge.
+        /// </summary>
+        public static bool PlacedMarkFits(Plate plate, Vector center)
+        {
+            ArgumentNullException.ThrowIfNull(plate);
+            if (!double.IsFinite(center.X) || !double.IsFinite(center.Y))
+                return false;
+            var sheet = plate.BoundingBox(includeParts: false);
+            var points = PlacedMark(plate, center).SelectMany(s => s.Points()).ToList();
+            if (points.Any(p => p.X < sheet.Left - Tolerance.Epsilon || p.X > sheet.Right + Tolerance.Epsilon
+                    || p.Y < sheet.Bottom - Tolerance.Epsilon || p.Y > sheet.Top + Tolerance.Epsilon))
+                return false;
+            if (plate.Outline is not { } outline)
+                return true;
+            var (height, length, angle) = PlacedSize(plate);
+            var along = new Vector(length / 2, 0).Rotate(angle);
+            var across = new Vector(0, height / 2).Rotate(angle);
+            var box = new Clipper2Lib.PathD
+            {
+                Point(center - along - across), Point(center + along - across),
+                Point(center + along + across), Point(center - along + across),
+            };
+            return outline.Holds(new Clipper2Lib.PathsD { box }, 0, outline.PlacementOrigin(plate.Quadrant), 0);
+
+            static Clipper2Lib.PointD Point(Vector v) => new(v.X, v.Y);
+        }
+
+        /// <summary>
+        /// The mark placed by hand at <paramref name="center"/> on <paramref name="plate"/>: the
+        /// grain symbol at its full size (3 in long, 0.25 in tall, times 25.4 on a millimeter plate),
+        /// centered there and running along <see cref="Plate.GrainAngle"/>, at any angle.
+        /// </summary>
+        public static IReadOnlyList<Stroke> PlacedMark(Plate plate, Vector center)
+        {
+            ArgumentNullException.ThrowIfNull(plate);
+            var (height, length, angle) = PlacedSize(plate);
+            return Mark(height, length, center, angle);
+        }
+
+        /// <summary>
+        /// The index in <see cref="Plate.GrainMarkSpots"/> of the hand-placed mark under
+        /// <paramref name="point"/>, within <paramref name="tolerance"/> of its outline; the last
+        /// placed wins where marks overlap. -1 when none is.
+        /// </summary>
+        public static int PlacedMarkAt(Plate plate, Vector point, double tolerance)
+        {
+            if (plate == null)
+                return -1;
+            var (height, length, angle) = PlacedSize(plate);
+            for (var i = plate.GrainMarkSpots.Count - 1; i >= 0; i--)
+            {
+                var local = (point - plate.GrainMarkSpots[i]).Rotate(-angle);
+                if (System.Math.Abs(local.X) <= length / 2 + tolerance && System.Math.Abs(local.Y) <= height / 2 + tolerance)
+                    return i;
+            }
+            return -1;
+        }
+
+        private static (double Height, double Length, double Angle) PlacedSize(Plate plate)
+        {
+            var scale = plate.Units == Units.Millimeters ? 25.4 : 1.0;
+            return (MaxHeight * scale, Lengths[0] * scale, Plate.NormalizeGrainAngle(plate.GrainAngle));
+        }
+
+        /// <summary>
+        /// The marks <paramref name="plate"/>'s post etches first (<see cref="Strokes"/>), as a
+        /// detached part at the plate origin whose program holds them as scribe moves; null when the
+        /// plate has no parts or no mark. The part belongs to no plate: it never counts as a part. Its rapids longer
         /// than <see cref="SafetyRaiseDistance"/>, measured from the plate origin for the first, are
         /// marked for the safety raise (<see cref="HeadRaise.SafetyMarker"/>), as Plan Cutting marks
         /// its own; the post marks the rapid on to the first part (<see cref="ArrivalNeedsSafetyRaise"/>).
         /// </summary>
         public static Part PostPart(Plate plate)
         {
-            if (!IsOn(plate) || plate.Parts.Count == 0)
+            if (plate == null || plate.Parts.Count == 0)
                 return null;
-            var strokes = For(plate).Where(m => m.Fits).SelectMany(m => m.Strokes).ToList();
+            var strokes = Strokes(plate);
             if (strokes.Count == 0)
                 return null;
             var program = new Program(Mode.Absolute);
-            PartLabels.Append(program, strokes);
+            PartLabels.Append(program, strokes.ToList());
 
             var limit = SafetyRaiseDistance(plate);
             if (limit > 0)

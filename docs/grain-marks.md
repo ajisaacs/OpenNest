@@ -3,7 +3,8 @@
 A drop cut down again and again ends up too small to tell which way its grain runs. With
 **Cutting Parameters > Marks > Etch the grain on drops** (`CuttingParameters.EtchGrainMarks`,
 off by default) every drop a plate's cut-offs free gets the plate's grain etched on it before
-anything on the sheet is cut.
+anything on the sheet is cut. Material the drops do not cover, such as a large cutout kept as a
+remnant, gets a mark [placed by hand](#marks-placed-by-hand).
 
 ## What a drop is
 
@@ -46,6 +47,38 @@ one; the middle of the drop is never used.
 Sizes are in inches, times 25.4 on a millimeter plate. Drops are marked nearest the plate origin
 first.
 
+## Marks placed by hand
+
+**Plate > Grain Mark** (`ActionGrainMark`, edits through `GrainMarkEdits`) places a mark where
+the user clicks and removes one clicked on (`GrainMarks.PlacedMarkAt`), each one undo step ("Add
+Grain Mark", "Remove Grain Mark"); a mark that would reach past the sheet's material places
+nothing (`GrainMarks.PlacedMarkFits`: every stroke point on the sheet and, on an outlined
+sheet, the mark's box inside the outline and clear of its obstacles), and the tool shows it in
+red. The plate stores only
+the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
+[nest file format](nest-file-format.md#grain-marks-placed-by-hand)).
+
+- The mark (`GrainMarks.PlacedMark`) is the same symbol at its largest size, 3 in long and
+  0.25 in tall (times 25.4 on a millimeter plate), centered on its spot along
+  `Plate.GrainAngle` at any angle: a slanted grain is marked too. It is drawn from the spot and
+  the grain each time, so turning the grain turns every placed mark.
+- It sits where it was placed: it is not moved into an edge spacing or clear of clamps, cuts or
+  parts. Keeping it where no later part is nested is the user's call. Pre-post verification
+  checks its strokes, not only the rapids to them, against the clamp zones and warns of a mark
+  etched over a clamp.
+- It is etched whatever `EtchGrainMarks` says: placing one is the request. A mark no longer
+  wholly on the material (`GrainMarks.PlacedSpots`, after a resize, a turn of the grain or a new
+  outline) is kept but etched nowhere.
+- Spots move and turn with the plate's contents (`Plate.Rotate90`, `Rotate180`, `Rotate`,
+  `Offset`) and are kept by `Plate.CopyLayout`, undo snapshots and Plan Cutting's preview.
+- They are not part of the plan fingerprint (`CuttingPlanStamp.FingerprintOf`): a plan never
+  reads them, so placing one leaves the plan Ready. The posted stamp
+  (`CuttingPlanStamp.PostedFingerprintOf`, the layout fingerprint plus the spots when there are
+  any) does count them, so a plate posted before a mark was placed or removed reads as changed
+  since posting.
+- Clear Nest clears them, and a trailing empty plate holding one is not the untouched sheet the
+  nest defaults move.
+
 ## When and how it is etched
 
 The marks are derived from the plate as it stands (sheet, grain, parts, cut-offs, clamps) and
@@ -58,7 +91,9 @@ applied cutting work clears them. The setting is saved per machine thickness
 it is part of the settings fingerprint (`grainMarks;`, only when on).
 
 `GrainMarks.PostPart` gives the posts one detached part (drawing `GRAIN`, at the plate origin)
-holding every mark as scribe moves. It belongs to no plate: it never counts as a part, in
+holding every mark as scribe moves (`GrainMarks.Strokes`: the drops' marks when the setting is
+on, nearest the plate origin first, then the placed marks in the order placed), or none for a
+plate with no parts. It belongs to no plate: it never counts as a part, in
 quantities, utilization, overlap checks or cut order.
 
 - **Cincinnati CL** writes it as the sheet's first etch features, before the first part, and
@@ -78,8 +113,10 @@ head-raise code. Pre-post verification walks the same route: when the post write
 (`IPostVerificationSupport.WritesGrainMarks`), the grain marks come first, their rapids are checked against the clamp zones and the first part's
 arrival is checked from where they end.
 
-The plate view draws the marks in the etch color, on a Plan Cutting proposal too: its preview
+The plate view draws the marks in the etch color (placed marks on a plate with no parts too,
+though nothing is posted for one), on a Plan Cutting proposal too: its preview
 (`CuttingPlanProposal.BuildPreview`) carries the plate's grain, units and cut-off definitions and,
 when the confirmed parameters ask for marks, the parameters Apply installs and the plate's clamp
-rail (so the clamp clearance matches), so the marks show where Apply will put them. The summary counts them as well. The cut-time
+rail (so the clamp clearance matches), and the placed marks always, so the marks show where
+Apply will put them. The summary counts them as well, the placed ones on a line of their own. The cut-time
 estimate and the simulator leave them out: a few inches of etch per drop.

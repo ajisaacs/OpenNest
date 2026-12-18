@@ -57,6 +57,8 @@ namespace OpenNest.Forms
 
         private void TrimExtendCutOff_Click(object sender, EventArgs e) => WithActive(f => f.PlateView.SetAction(typeof(ActionTrimExtendCutOff)));
 
+        private void GrainMark_Click(object sender, EventArgs e) => WithActive(f => f.PlateView.SetAction(typeof(ActionGrainMark)));
+
         private void EditClamps_Click(object sender, EventArgs e) => WithActive(f => f.PlateView.SetAction(typeof(ActionClampEdit)));
 
         private void AutomaticCutOff_Click(object sender, EventArgs e) => ShowAutomaticCutOff(allPlates: false);

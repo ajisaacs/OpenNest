@@ -176,6 +176,7 @@
             mnuPlateCutOff = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateTrimExtendCutOff = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateEditClamps = new System.Windows.Forms.ToolStripMenuItem();
+            mnuPlateGrainMark = new System.Windows.Forms.ToolStripMenuItem();
             mnuPlateAutomaticCutOff = new System.Windows.Forms.ToolStripMenuItem();
             mnuWindow = new System.Windows.Forms.ToolStripMenuItem();
             mnuWindowCascade = new System.Windows.Forms.ToolStripMenuItem();
@@ -899,7 +900,7 @@
             //
             // mnuPlate
             //
-            mnuPlate.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuPlateEdit, mnuPlateSetAsDefault, toolStripMenuItem18, mnuPlateCutOff, mnuPlateTrimExtendCutOff, mnuPlateAutomaticCutOff, mnuPlateEditClamps, mnuPlateRotate, mnuResizeToFitParts, toolStripMenuItem13, mnuPlateArrange, mnuSequenceParts, mnuPlateSimulateCutting, toolStripMenuItem21, mnuPlatePlanCutting, mnuPlatePlaceLeadIn, mnuPlateRemoveLeadIns, toolStripMenuItem20, mnuPlateViewInCad });
+            mnuPlate.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuPlateEdit, mnuPlateSetAsDefault, toolStripMenuItem18, mnuPlateCutOff, mnuPlateTrimExtendCutOff, mnuPlateAutomaticCutOff, mnuPlateGrainMark, mnuPlateEditClamps, mnuPlateRotate, mnuResizeToFitParts, toolStripMenuItem13, mnuPlateArrange, mnuSequenceParts, mnuPlateSimulateCutting, toolStripMenuItem21, mnuPlatePlanCutting, mnuPlatePlaceLeadIn, mnuPlateRemoveLeadIns, toolStripMenuItem20, mnuPlateViewInCad });
             mnuPlate.Name = "mnuPlate";
             mnuPlate.Size = new System.Drawing.Size(45, 20);
             mnuPlate.Text = "&Plate";
@@ -943,6 +944,14 @@
             mnuPlateEditClamps.Size = new System.Drawing.Size(177, 22);
             mnuPlateEditClamps.Text = "Edit Clamps";
             mnuPlateEditClamps.Click += EditClamps_Click;
+            //
+            // mnuPlateGrainMark
+            //
+            mnuPlateGrainMark.Name = "mnuPlateGrainMark";
+            mnuPlateGrainMark.Size = new System.Drawing.Size(177, 22);
+            mnuPlateGrainMark.Text = "Grain Mark";
+            mnuPlateGrainMark.ToolTipText = "Place or remove grain marks by hand, etched before anything is cut";
+            mnuPlateGrainMark.Click += GrainMark_Click;
             //
             // mnuPlateAutomaticCutOff
             //
@@ -1533,6 +1542,7 @@
         private System.Windows.Forms.ToolStripMenuItem mnuNestSupportGrid;
         private System.Windows.Forms.ToolStripMenuItem mnuNestMachine;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateEditClamps;
+        private System.Windows.Forms.ToolStripMenuItem mnuPlateGrainMark;
         private System.Windows.Forms.ToolStripMenuItem mnuNestImportDrawing;
         private System.Windows.Forms.ToolStripMenuItem mnuNestShapeLibrary;
         private System.Windows.Forms.ToolStripMenuItem mnuNestDrawingLibrary;

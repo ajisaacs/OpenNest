@@ -279,6 +279,24 @@ public class UndoRecordingTests
     });
 
     [Fact]
+    public void PlacingAndRemovingAGrainMarkRecordOneEntryEach() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        var at = env.View.PointWorldToControl(new Vector(70, 50));
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, at);
+
+        env.AssertOneUndoableEdit("Add Grain Mark", () => UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, at));
+        Assert.Single(env.View.Plate.GrainMarkSpots);
+        // A click on the placed mark takes it off again. Undo ended the tool, so it is picked again.
+        env.View.SetAction(typeof(ActionGrainMark));
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, at);
+        env.AssertOneUndoableEdit("Remove Grain Mark", () => UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, at));
+        Assert.Empty(env.View.Plate.GrainMarkSpots);
+    });
+
+    [Fact]
     public void DraggingACutOffRecordsOneEntry() => UndoTestEnv.Run(env =>
     {
         env.Editor.PlateManager.LoadAt(0);

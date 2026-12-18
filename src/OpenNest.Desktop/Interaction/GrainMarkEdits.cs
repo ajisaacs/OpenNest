@@ -1,0 +1,55 @@
+using System;
+using OpenNest.Geometry;
+using OpenNest.Labels;
+using OpenNest.Undo;
+
+namespace OpenNest.Desktop.Interaction;
+
+/// <summary>
+/// The plate view's hand-placed grain marks, toolkit-neutral: placing one where the user clicks
+/// and removing one, each one undo step. Only <see cref="Plate.GrainMarkSpots"/> changes; the mark
+/// itself is drawn from the spot and the plate's grain (<see cref="GrainMarks.PlacedMark"/>). See
+/// docs/grain-marks.md, "Marks placed by hand".
+/// </summary>
+public static class GrainMarkEdits
+{
+    public const string AddLabel = "Add Grain Mark";
+    public const string RemoveLabel = "Remove Grain Mark";
+
+    /// <summary>
+    /// Places a grain mark centered on <paramref name="point"/>, as one "Add Grain Mark" step.
+    /// False, changing nothing, when the mark would reach past the sheet's material
+    /// (<see cref="GrainMarks.PlacedMarkFits"/>), where it would never be etched.
+    /// </summary>
+    public static bool Add(Plate plate, Vector point, Func<string, ChangeScope> beginChange)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        ArgumentNullException.ThrowIfNull(beginChange);
+        if (!OnSheet(plate, point))
+            return false;
+        using var change = beginChange(AddLabel);
+        change.MarkChanged();
+        plate.GrainMarkSpots.Add(point);
+        change.Complete();
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the hand-placed mark at <paramref name="index"/> in
+    /// <see cref="Plate.GrainMarkSpots"/>, as one "Remove Grain Mark" step.
+    /// </summary>
+    public static void Remove(Plate plate, int index, Func<string, ChangeScope> beginChange)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        ArgumentNullException.ThrowIfNull(beginChange);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, plate.GrainMarkSpots.Count);
+        using var change = beginChange(RemoveLabel);
+        change.MarkChanged();
+        plate.GrainMarkSpots.RemoveAt(index);
+        change.Complete();
+    }
+
+    /// <summary>Whether a mark centered on <paramref name="point"/> lies wholly on the plate's material.</summary>
+    public static bool OnSheet(Plate plate, Vector point) => GrainMarks.PlacedMarkFits(plate, point);
+}

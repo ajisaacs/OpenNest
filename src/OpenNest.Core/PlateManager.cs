@@ -138,6 +138,7 @@ namespace OpenNest
             var trailing = plate;
             return trailing.Parts.Count == 0
                 && trailing.CutOffs.Count == 0
+                && trailing.GrainMarkSpots.Count == 0
                 && trailing.Outline == null
                 && trailing.Size.Width == defaults.Size.Width
                 && trailing.Size.Length == defaults.Size.Length
@@ -354,7 +355,7 @@ namespace OpenNest
 
         /// <summary>
         /// Whether <see cref="ClearAll"/> would change anything: more than one plate, or the
-        /// remaining plate still holds parts or cut-off definitions.
+        /// remaining plate still holds parts, cut-off definitions or placed grain marks.
         /// </summary>
         public bool CanClearAll
         {
@@ -367,13 +368,14 @@ namespace OpenNest
                 return Count > 1
                     || remaining.Parts.Count > 0
                     || remaining.CutOffs.Count > 0
+                    || remaining.GrainMarkSpots.Count > 0
                     || remaining.Quantity > 1;
             }
         }
 
         /// <summary>
         /// Clears the nest: removes every plate after the first and empties the remaining
-        /// plate (parts and cut-off definitions), resetting its repeat quantity. Nest metadata
+        /// plate (parts, cut-off definitions and placed grain marks), resetting its repeat quantity. Nest metadata
         /// and plate defaults are preserved; the first plate's configuration stays as the
         /// workspace sentinel — the same result as removing every other plate one at a time.
         /// The plate count never reaches zero, so observers never see a null current plate.
@@ -391,6 +393,7 @@ namespace OpenNest
 
                 var remaining = nest.Plates[0];
                 remaining.CutOffs.Clear();
+                remaining.GrainMarkSpots.Clear();
                 remaining.Parts.Clear();
                 remaining.Quantity = 1;
                 remaining.StockItemCodes = Array.Empty<string>();

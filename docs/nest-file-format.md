@@ -239,7 +239,7 @@ use close to zero. It is omitted when the rail uses the sheet's bottom edge
 spacing, which is also what a missing, negative or non-finite value (and an older
 reader) uses.
 
-An empty plate (no parts, no cut-offs) is omitted from the file unless that
+An empty plate (no parts, no cut-offs, no placed grain marks) is omitted from the file unless that
 would lose clamp zones: it is omitted like any other empty plate only when a
 new plate from the saved defaults would recreate it (same size, quadrant, edge
 and part spacing, zones the saved rail recreates), which keeps the editor's trailing empty sheet
@@ -282,6 +282,17 @@ files and older readers have none. Read leniently: a cost that is not a finite n
 or more, or a `chargeFullSheet` that is not a boolean, loads as not set. Undo snapshots,
 `NestSnapshot` copies and `Plate.CopyLayout` keep them; a resize keeps the cost as entered.
 An empty plate is still dropped on save whatever its cost.
+
+## Grain marks placed by hand
+
+A plate may carry `grainMarks`, the centers of the grain marks placed by hand
+(`Plate.GrainMarkSpots`, see [grain marks](grain-marks.md#marks-placed-by-hand)): an array of
+`{ "x", "y" }` in plate coordinates, in the order placed. The mark itself is not stored: it is
+drawn from the center and the plate's `grainAngle`. The key is written only when the plate has
+a mark, so files without them are unchanged; older files have none and older readers ignore the
+key. Read leniently: a value that is not an array loads as none, and an entry that is not an
+object with finite numeric `x` and `y` is skipped. An empty plate with a placed mark is still
+written. Undo snapshots, `NestSnapshot` copies and `Plate.CopyLayout` keep them.
 
 ## Expected remnants
 

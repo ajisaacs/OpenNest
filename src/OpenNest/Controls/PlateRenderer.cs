@@ -211,26 +211,31 @@ namespace OpenNest.Controls
                 DrawAllCutDirectionArrows(g);
         }
 
-        // The drops' grain marks as the post etches them (docs/grain-marks.md), on a Plan Cutting
-        // proposal too: its preview carries the cut-off definitions and settings Apply installs.
+        // The grain marks as the post etches them (docs/grain-marks.md): the drops' when the setting
+        // is on and those placed by hand, on a Plan Cutting proposal too: its preview carries the
+        // cut-off definitions, settings and placed marks Apply leaves. Placed marks show on a plate
+        // with no parts yet, though nothing is posted for one.
         public void DrawGrainMarks(Graphics g)
         {
             var plate = view.DisplayPlate;
-            if (!GrainMarks.IsOn(plate) || plate.Parts.Count == 0)
+            if (plate == null)
+                return;
+            var strokes = plate.Parts.Count > 0
+                ? GrainMarks.Strokes(plate)
+                : GrainMarks.PlacedSpots(plate).SelectMany(spot => GrainMarks.PlacedMark(plate, spot)).ToList();
+            if (strokes.Count == 0)
                 return;
 
             using var pen = new Pen(view.ColorScheme.EtchColor, 1.5f);
-            foreach (var mark in GrainMarks.For(plate))
-            {
-                if (!mark.Fits)
-                    continue;
-                foreach (var stroke in mark.Strokes)
-                {
-                    var points = stroke.Points().Select(point => view.PointWorldToGraph(point)).ToArray();
-                    if (points.Length > 1)
-                        g.DrawLines(pen, points);
-                }
-            }
+            foreach (var stroke in strokes)
+                DrawStroke(g, pen, stroke);
+        }
+
+        public void DrawStroke(Graphics g, Pen pen, Stroke stroke)
+        {
+            var points = stroke.Points().Select(point => view.PointWorldToGraph(point)).ToArray();
+            if (points.Length > 1)
+                g.DrawLines(pen, points);
         }
 
         // Machine clamps are fixtures, not material: a hatched amber keep-out drawn over the

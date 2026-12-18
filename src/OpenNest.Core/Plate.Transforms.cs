@@ -186,6 +186,7 @@ namespace OpenNest
             for (var i = 0; i < Parts.Count; ++i)
                 Parts[i].Rotate(angle);
             TransformCutOffs(point => point.Rotate(angle));
+            TransformGrainMarkSpots(point => point.Rotate(angle));
         }
 
         /// <summary>
@@ -235,6 +236,7 @@ namespace OpenNest
             for (var i = 0; i < Parts.Count; ++i)
                 Parts[i].Rotate(angle, origin);
             TransformCutOffs(point => (point - origin).Rotate(angle) + origin);
+            TransformGrainMarkSpots(point => (point - origin).Rotate(angle) + origin);
         }
 
         private void OffsetContents(Vector offset)
@@ -242,6 +244,14 @@ namespace OpenNest
             for (var i = 0; i < Parts.Count; ++i)
                 Parts[i].Offset(offset);
             TransformCutOffs(point => point + offset);
+            TransformGrainMarkSpots(point => point + offset);
+        }
+
+        // Hand-placed grain marks stay on the material they were placed on.
+        private void TransformGrainMarkSpots(System.Func<Vector, Vector> map)
+        {
+            for (var i = 0; i < GrainMarkSpots.Count; i++)
+                GrainMarkSpots[i] = map(GrainMarkSpots[i]);
         }
 
         /// <summary>

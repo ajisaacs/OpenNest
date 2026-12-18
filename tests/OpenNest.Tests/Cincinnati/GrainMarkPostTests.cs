@@ -10,7 +10,8 @@ namespace OpenNest.Tests.Cincinnati;
 
 /// <summary>
 /// Both Cincinnati posts etch the drops' grain marks (docs/grain-marks.md) before anything on the
-/// sheet is cut, and write nothing for them when the plate's settings leave them off.
+/// sheet is cut, and write nothing for them when the plate's settings leave them off; marks placed
+/// by hand are etched the same way, setting or not.
 /// </summary>
 public class GrainMarkPostTests
 {
@@ -92,6 +93,23 @@ public class GrainMarkPostTests
         var lines = CiFiberLines(Nest(on), config);
 
         Assert.DoesNotContain($"/L \"{config.LayerEtchStart}\"", lines);
+    }
+
+    [Fact]
+    public void BothPosts_EtchAPlacedMarkWithTheDropSettingOff()
+    {
+        var nest = Nest(on: false);
+        nest.Plates[0].GrainMarkSpots.Add(new Vector(30, 20));
+
+        var cl = ClLines(nest);
+        var grain = cl.FindIndex(line => line.Contains("GRAIN"));
+        Assert.True(grain >= 0 && grain < cl.FindIndex(line => line.Contains("SQ")), string.Join("\n", cl));
+        Assert.Equal("G85", cl.First(line => line is "G84" or "G85"));
+
+        var config = new CIFiberPostConfig { SkipScribe = false, HeadRaiseCode = "M47" };
+        var fiber = CiFiberLines(nest, config);
+        var first = fiber.IndexOf("N1:");
+        Assert.True($"/L \"{config.LayerEtchStart}\"" == fiber[first + 1], string.Join("\n", fiber));
     }
 
     // A 60 x 120 sheet (Y x X) with one part and a separator freeing the tail beyond X 40.

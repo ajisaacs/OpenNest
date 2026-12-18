@@ -206,12 +206,21 @@ namespace OpenNest
         /// <summary>True when the plate was posted and its layout has not changed since.</summary>
         public bool IsPosted =>
             PostedLayout is { } posted
-            && string.Equals(posted, CNC.CuttingPlanning.CuttingPlanStamp.FingerprintOf(this), StringComparison.Ordinal);
+            && string.Equals(posted, CNC.CuttingPlanning.CuttingPlanStamp.PostedFingerprintOf(this), StringComparison.Ordinal);
 
         /// <summary>
         /// Material grain direction in radians. 0 = horizontal.
         /// </summary>
         public double GrainAngle { get; set; }
+
+        /// <summary>
+        /// Grain marks placed by hand (see docs/grain-marks.md), each the center of a mark in plate
+        /// coordinates, for material the drop marks do not cover, such as a large cutout kept as a
+        /// remnant. Each is etched along <see cref="GrainAngle"/> wherever it was placed, before
+        /// anything is cut, whether or not the plate's settings ask for drop marks. Moves and turns
+        /// with the plate's contents. Saved with the nest.
+        /// </summary>
+        public List<Vector> GrainMarkSpots { get; } = new();
 
         /// <summary>
         /// The parts that the plate contains.
@@ -227,7 +236,7 @@ namespace OpenNest
 
         /// <summary>
         /// A new, unowned plate with this plate's sheet and layout: size, outline, spacing,
-        /// quadrant, grain, clamps, support bed, sheet cost and charge-full-sheet choice, parts
+        /// quadrant, grain and hand-placed grain marks, clamps, support bed, sheet cost and charge-full-sheet choice, parts
         /// (programs and lead-in state included),
         /// common-line groups and cut-off definitions, regenerated in their places in the
         /// sequence. It is one sheet (<see cref="Quantity"/> 1) with no stock item codes, since
@@ -254,6 +263,7 @@ namespace OpenNest
                 ChargeFullSheet = ChargeFullSheet,
             };
             copy.Outline = Outline;
+            copy.GrainMarkSpots.AddRange(GrainMarkSpots);
 
             if (ClampRail != null)
                 copy.SetClampRail(ClampRail, RemovedClamps);
