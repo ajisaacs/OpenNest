@@ -19,16 +19,32 @@ line around the parts it crosses is ignored: it happens only where material is.
 
 ## The mark
 
-A double-headed arrow along `Plate.GrainAngle`, 3 in long, with `GRAIN` in the stroke font above
-it, read left to right or upward. It is centered in a rectangle of the drop's cells
-joined only across uncut edges (the largest first, up to 64 tried), so a strip line that stops at a
-separator splits the grid without crowding the mark, and it keeps half an inch inside that
-rectangle's edges and clear of every stretch a cut-off cuts, a line stopping inside the drop
-included. Each size is tried in every rectangle before the
-next smaller one: full, then three-quarter, then half size. A mark that fits nowhere clear of the
-clamp zones and their clearance (`ClampZoneFrame.ToPlacement`, `Plate.ClampClearance`) is left out,
-and Plan Cutting's summary says how many drops have no clear spot. Sizes are in inches, times
-25.4 on a millimeter plate. Drops are marked nearest the plate origin first.
+A double-headed arrow along `Plate.GrainAngle` with `GRAIN` in the middle of its shaft, read left
+to right or upward, etched in the **edge spacing** along one of the drop's edges that runs with the
+grain. Parts nested on the drop later keep the edge spacing clear, so the mark never ends up on
+one; the middle of the drop is never used.
+
+- The edges are the drop's boundary stretches (`GrainMarks.DropEdge`): cut-off lines with another
+  piece beyond them first, then the sheet's origin-side edges. Its far edges are left out, since
+  oversize stock puts the real edge beyond them, and so is a line that stops inside the drop,
+  which has the drop on both sides. An edge's depth is how far the drop reaches in from it. Longer edges come first; along an edge the middle is tried first, then spots
+  out from it.
+- The band is the plate's narrowest `EdgeSpacing` side (the drop may be loaded either way round),
+  from 0.03 in off the edge (clear of the kerf) to the spacing line. The mark is as tall as its
+  text, as tall as the band holds up to 0.25 in, centered in the band, and 3 in long, or 2 in on a
+  shorter edge.
+- Where the band holds less than 0.08 in, a 0.08 in mark is centered on the spacing line, where a
+  part nested against the spacing is cut over it: at most 0.04 in reaches past the line. Spacing
+  too narrow for that to keep clear of the kerf (under 0.07 in) gets no marks
+  (`GrainMarks.NarrowEdgeSpacing`), and so does a plate with a side that has no edge spacing
+  (`GrainMarks.NoEdgeSpacing`): parts nest flush to that edge, so nowhere is clear of them.
+- The mark keeps clear of every stretch a cut-off cuts (a line stopping inside the drop included)
+  and of the clamp zones and their clearance (`ClampZoneFrame.ToPlacement`,
+  `Plate.ClampClearance`). A drop with no clear spot, or a grain that is not square to the sheet
+  edges, gets none, and Plan Cutting's summary gives the count and the reason.
+
+Sizes are in inches, times 25.4 on a millimeter plate. Drops are marked nearest the plate origin
+first.
 
 ## When and how it is etched
 
@@ -62,6 +78,8 @@ head-raise code. Pre-post verification walks the same route: when the post write
 (`IPostVerificationSupport.WritesGrainMarks`), the grain marks come first, their rapids are checked against the clamp zones and the first part's
 arrival is checked from where they end.
 
-The plate view draws the marks in the etch color; a Plan Cutting proposal is drawn without
-them (its preview has no cut-off definitions), and the summary lists them instead. The cut-time
+The plate view draws the marks in the etch color, on a Plan Cutting proposal too: its preview
+(`CuttingPlanProposal.BuildPreview`) carries the plate's grain, units and cut-off definitions and,
+when the confirmed parameters ask for marks, the parameters Apply installs and the plate's clamp
+rail (so the clamp clearance matches), so the marks show where Apply will put them. The summary counts them as well. The cut-time
 estimate and the simulator leave them out: a few inches of etch per drop.

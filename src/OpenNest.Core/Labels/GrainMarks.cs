@@ -11,9 +11,9 @@ namespace OpenNest.Labels
 {
     /// <summary>
     /// One drop's grain mark: the piece the plate's cut-offs free with no part material in it,
-    /// and the etch strokes (a double-headed arrow along the grain with "GRAIN" beside it) in plate
-    /// coordinates. <see cref="Strokes"/> is null, with a <see cref="Reason"/>, when the drop has no
-    /// clear spot for the mark.
+    /// and the etch strokes (a double-headed arrow along the grain with "GRAIN" in its shaft) in
+    /// plate coordinates, in the edge spacing along one of the drop's edges. <see cref="Strokes"/> is
+    /// null, with a <see cref="Reason"/>, when the drop has no clear spot for the mark.
     /// </summary>
     public sealed record GrainMark(Box Drop, IReadOnlyList<Stroke> Strokes, string Reason)
     {
@@ -33,16 +33,15 @@ namespace OpenNest.Labels
         /// <summary>The name posts give the marks' program.</summary>
         public const string Name = "GRAIN";
 
-        // Sizes in inches, scaled for a millimeter plate.
-        private const double ShaftLength = 3.0;
-        private const double HeadLength = 0.3;
-        private const double HeadHalfWidth = 0.15;
-        private const double TextHeight = 0.25;
-        private const double TextGap = 0.12;
-        // The mark keeps this far inside its drop's edges, clear of the cut-off kerf.
-        private const double DropMargin = 0.5;
-        // Where the full-size mark does not fit, these smaller sizes are tried.
-        private static readonly double[] Scales = [1.0, 0.75, 0.5];
+        // Sizes in inches, scaled for a millimeter plate. The mark is as tall as its text: as tall
+        // as the edge spacing holds clear of the kerf, up to the most; under the least, the least
+        // centered on the spacing line.
+        private const double MaxHeight = 0.25;
+        private const double MinHeight = 0.08;
+        // Arrow lengths tried along an edge, longest first.
+        private static readonly double[] Lengths = [3.0, 2.0];
+        // The mark keeps this far from a cut or sheet edge, clear of the kerf.
+        private const double EdgeClearance = 0.03;
 
         /// <summary>Whether the plate's cutting settings ask for grain marks on its drops.</summary>
         public static bool IsOn(Plate plate) => plate?.CuttingParameters?.EtchGrainMarks == true;
@@ -59,28 +58,122 @@ namespace OpenNest.Labels
                 return [];
 
             var scale = plate.Units == Units.Millimeters ? 25.4 : 1.0;
-            var keepOuts = KeepOuts(plate, DropMargin * scale);
-            var angle = Readable(Plate.NormalizeGrainAngle(plate.GrainAngle));
+            var clearance = EdgeClearance * scale;
+            var keepOuts = KeepOuts(plate, clearance);
+            var band = EdgeBand(plate);
+            var grain = Plate.NormalizeGrainAngle(plate.GrainAngle);
+            // The arrow lies along an edge, so it runs with the grain only on a square grain.
+            bool? alongX = System.Math.Abs(PortableMath.Sin(grain)) <= GrainTolerance ? true
+                : System.Math.Abs(PortableMath.Cos(grain)) <= GrainTolerance ? false
+                : null;
             var marks = new List<GrainMark>();
-            foreach (var (outline, rooms) in drops)
+            foreach (var (outline, edges) in drops)
             {
-                // Rectangles wholly inside the drop, largest first: a strip line stopping at a
-                // separator splits the grid without cutting the drop, so cells are joined first.
-                // The largest size that fits anywhere wins over a larger rectangle.
-                List<Stroke> strokes = null;
-                foreach (var size in Scales)
+                if (alongX == null)
                 {
-                    foreach (var room in rooms)
-                        if ((strokes = Place(room, angle, scale, size, keepOuts)) != null)
-                            break;
-                    if (strokes != null)
-                        break;
+                    marks.Add(new GrainMark(outline, null, NotSquare));
+                    continue;
                 }
-                marks.Add(new GrainMark(outline, strokes, strokes == null
-                    ? "the drop has no clear spot for the grain mark"
-                    : null));
+                if (!(band > 0))
+                {
+                    marks.Add(new GrainMark(outline, null, NoEdgeSpacing));
+                    continue;
+                }
+                if (band < clearance + MinHeight * scale / 2 - Tolerance.Epsilon)
+                {
+                    marks.Add(new GrainMark(outline, null, NarrowEdgeSpacing));
+                    continue;
+                }
+                var runs = edges.Where(edge => edge.Horizontal == alongX).ToList();
+                var strokes = Place(runs, band, clearance, scale, keepOuts);
+                marks.Add(new GrainMark(outline, strokes, strokes == null ? NoClearSpot : null));
             }
             return marks;
+        }
+
+        /// <summary>Why a drop gets no mark: no edge spacing clear of clamps and cuts holds it.</summary>
+        public const string NoClearSpot = "the drop's edge spacing has no clear spot for the grain mark";
+
+        /// <summary>Why no drop gets a mark: parts nest flush to the edges, so no spot is clear of them.</summary>
+        public const string NoEdgeSpacing = "the plate has no edge spacing to hold the grain mark";
+
+        /// <summary>
+        /// Why no drop gets a mark: the edge spacing is too narrow for even the smallest mark centered
+        /// on its line to keep clear of the edge's kerf.
+        /// </summary>
+        public const string NarrowEdgeSpacing = "the plate's edge spacing is too narrow for the grain mark";
+
+        /// <summary>Why no drop gets a mark: an arrow along an edge cannot show a slanted grain.</summary>
+        public const string NotSquare = "the grain is not square to the sheet edges";
+
+        // How far from square the grain may be for an arrow along an edge to show it.
+        private const double GrainTolerance = 1e-6;
+
+        /// <summary>
+        /// One straight stretch of a drop's boundary: a cut-off line or the sheet's origin-side edge
+        /// (its far edges are left out: oversize stock puts the real edge beyond them). The stretch
+        /// runs along X when <see cref="Horizontal"/>, at <see cref="At"/>, from
+        /// <see cref="From"/> to <see cref="To"/>; the drop lies on its <see cref="Inward"/> side
+        /// (+1 or -1) at least <see cref="Depth"/> deep.
+        /// </summary>
+        internal sealed record DropEdge(bool Horizontal, double At, int Inward, double From, double To, double Depth,
+            bool IsCut);
+
+        // The plate's edge spacing, which a drop used again keeps clear of parts: its narrowest
+        // side, since the drop may be loaded either way round.
+        private static double EdgeBand(Plate plate)
+        {
+            var sides = new[] { plate.EdgeSpacing.Left, plate.EdgeSpacing.Bottom, plate.EdgeSpacing.Right, plate.EdgeSpacing.Top };
+            return sides.All(side => double.IsFinite(side) && side > 0) ? sides.Min() : 0;
+        }
+
+        /// <summary>
+        /// The mark along the first of <paramref name="edges"/> that holds it, in the edge spacing
+        /// (<paramref name="band"/>): as tall as the band holds clear of the edge's kerf, up to the
+        /// largest height, or under the smallest, the smallest centered on the spacing line, where a
+        /// part nested against the spacing is cut over it. Cut edges come before the sheet's, longer before shorter; along an edge the
+        /// middle is tried first, then spots out from it. Null when none is clear of the keep-outs.
+        /// </summary>
+        private static List<Stroke> Place(List<DropEdge> edges, double band, double clearance, double scale,
+            List<Box> keepOuts)
+        {
+            var ordered = edges.OrderByDescending(edge => edge.IsCut).ThenByDescending(edge => edge.To - edge.From).ToList();
+            var fits = System.Math.Min(MaxHeight * scale, band - clearance);
+            var tries = new[]
+            {
+                fits >= MinHeight * scale
+                    ? (Height: fits, Offset: clearance + (band - clearance) / 2)
+                    : (Height: MinHeight * scale, Offset: band),
+            };
+
+            foreach (var (height, offset) in tries)
+                foreach (var length in Lengths.Select(length => length * scale))
+                    foreach (var edge in ordered)
+                    {
+                        // The mark's center line across the edge, and its reach along it.
+                        if (offset + height / 2 > edge.Depth - clearance + Tolerance.Epsilon)
+                            continue;
+                        var low = edge.From + clearance + length / 2;
+                        var high = edge.To - clearance - length / 2;
+                        if (high < low - Tolerance.Epsilon)
+                            continue;
+                        var middle = (low + high) / 2;
+                        var step = length / 4;
+                        for (var k = 0; middle - k * step >= low - Tolerance.Epsilon || middle + k * step <= high + Tolerance.Epsilon; k++)
+                            foreach (var along in k == 0 ? new[] { middle } : new[] { middle - k * step, middle + k * step })
+                            {
+                                if (along < low - Tolerance.Epsilon || along > high + Tolerance.Epsilon)
+                                    continue;
+                                var across = edge.At + edge.Inward * offset;
+                                var placed = Mark(height, length, edge.Horizontal
+                                    ? new Vector(along, across)
+                                    : new Vector(across, along), edge.Horizontal ? 0 : Angle.HalfPI);
+                                var bounds = Bounds(placed);
+                                if (!keepOuts.Any(keepOut => Overlaps(keepOut, bounds)))
+                                    return placed;
+                            }
+                    }
+            return null;
         }
 
         /// <summary>
@@ -148,14 +241,14 @@ namespace OpenNest.Labels
 
         /// <summary>
         /// The pieces the plate's cut-off lines cut free that no part material reaches into, each as
-        /// its bounding box and the rectangles of joined cells inside it (<see cref="Rooms"/>). The sheet is split into cells along
+        /// its bounding box and its boundary stretches (<see cref="DropEdge"/>). The sheet is split into cells along
         /// every cut-off line; neighbors stay joined unless a cut-off covers their whole shared edge
         /// (a gap or a limit short of it leaves them joined). A piece of joined cells with no part
         /// material is a drop.
         /// </summary>
-        internal static List<(Box Outline, List<Box> Rooms)> Drops(Plate plate)
+        internal static List<(Box Outline, List<DropEdge> Edges)> Drops(Plate plate)
         {
-            var drops = new List<(Box, List<Box>)>();
+            var drops = new List<(Box, List<DropEdge>)>();
             if (plate == null || plate.Outline != null || plate.CutOffs.Count == 0
                 || !plate.Parts.Any(p => p?.BaseDrawing != null && !p.BaseDrawing.IsCutOff))
                 return drops;
@@ -221,61 +314,96 @@ namespace OpenNest.Labels
                 var (bottom, top) = (indices.Min(c => c.J), indices.Max(c => c.J) + 1);
                 var outline = new Box(xs[left], ys[bottom], xs[right] - xs[left], ys[top] - ys[bottom]);
                 if (!HoldsMaterial(parts, cells, outline))
-                    drops.Add((outline, Rooms(xs, ys, left, right, (i, j) => Find(i * rows + j) == root, openRight, openUp)));
+                    drops.Add((outline, Edges(xs, ys, indices, (i, j) => Find(i * rows + j) == root,
+                        openRight, openUp, origin)));
             }
             return drops.OrderBy(d => d.Item1.Center.DistanceTo(origin)).ToList();
         }
 
-        // At most this many of a drop's rectangles are tried for its mark.
-        private const int MaxRectangles = 64;
-
         /// <summary>
-        /// The rectangles of a drop's grid cells (columns <paramref name="left"/> to
-        /// <paramref name="right"/>) joined only across uncut edges, so none spans a cut, each as
-        /// tall as its column span allows, largest first.
+        /// The boundary of a drop made of grid <paramref name="cells"/> as straight stretches: each
+        /// cell side on the sheet's origin-side edge or on a cut with a cell of another piece beyond
+        /// it, joined with the next along the same line. Far sheet edges are left out, and so is a
+        /// line that stops inside the drop: the drop lies on both its sides. Each side's depth is how
+        /// far the drop reaches in from it through open cell edges.
         /// </summary>
-        private static List<Box> Rooms(List<double> xs, List<double> ys, int left, int right,
-            Func<int, int, bool> inside, bool[,] openRight, bool[,] openUp)
+        private static List<DropEdge> Edges(List<double> xs, List<double> ys, List<(int I, int J)> cells,
+            Func<int, int, bool> inside, bool[,] openRight, bool[,] openUp, Vector origin)
         {
+            var columns = xs.Count - 1;
             var rows = ys.Count - 1;
-            var found = new List<Box>();
-            var covered = new bool[rows];
-            // Whether rows j and j + 1 are joined across every column of the span.
-            var joined = new bool[rows];
-            for (var first = left; first < right; first++)
+            // Key: along X, the grid line, the inward side.
+            var sides = new Dictionary<(bool, int, int), List<(int From, int To, double Depth, bool Cut)>>();
+            void Add(bool horizontal, int line, int inward, int from, double depth, bool cut, bool keep)
             {
-                for (var j = 0; j < rows; j++)
-                {
-                    covered[j] = inside(first, j);
-                    joined[j] = j + 1 < rows && openUp[first, j];
-                }
-                for (var last = first; last < right; last++)
-                {
-                    var any = false;
-                    for (var j = 0; j < rows; j++)
-                    {
-                        if (last > first)
-                        {
-                            covered[j] &= inside(last, j) && openRight[last - 1, j];
-                            joined[j] &= j + 1 < rows && openUp[last, j];
-                        }
-                        any |= covered[j];
-                    }
-                    if (!any)
-                        break;
-                    // Each run of covered rows joined across the span is one rectangle.
-                    for (var j = 0; j < rows; j++)
-                    {
-                        if (!covered[j] || j > 0 && covered[j - 1] && joined[j - 1])
-                            continue;
-                        var top = j;
-                        while (top + 1 < rows && covered[top + 1] && joined[top])
-                            top++;
-                        found.Add(new Box(xs[first], ys[j], xs[last + 1] - xs[first], ys[top + 1] - ys[j]));
-                    }
-                }
+                if (!keep)
+                    return;
+                if (!sides.TryGetValue((horizontal, line, inward), out var list))
+                    sides[(horizontal, line, inward)] = list = [];
+                list.Add((from, from + 1, depth, cut));
             }
-            return found.OrderByDescending(box => box.Area()).Take(MaxRectangles).ToList();
+            // How far the drop reaches from cell (i, j) on through open edges, one step at a time.
+            double Up(int i, int j)
+            {
+                var k = j;
+                while (k + 1 < rows && openUp[i, k] && inside(i, k + 1))
+                    k++;
+                return ys[k + 1] - ys[j];
+            }
+            double Down(int i, int j)
+            {
+                var k = j;
+                while (k > 0 && openUp[i, k - 1] && inside(i, k - 1))
+                    k--;
+                return ys[j + 1] - ys[k];
+            }
+            double Right(int i, int j)
+            {
+                var k = i;
+                while (k + 1 < columns && openRight[k, j] && inside(k + 1, j))
+                    k++;
+                return xs[k + 1] - xs[i];
+            }
+            double Left(int i, int j)
+            {
+                var k = i;
+                while (k > 0 && openRight[k - 1, j] && inside(k - 1, j))
+                    k--;
+                return xs[i + 1] - xs[k];
+            }
+
+            foreach (var (i, j) in cells)
+            {
+                Add(true, j, 1, i, Up(i, j), j > 0,
+                    j > 0 ? !openUp[i, j - 1] && !inside(i, j - 1) : ys[0] == origin.Y);
+                Add(true, j + 1, -1, i, Down(i, j), j + 1 < rows,
+                    j + 1 < rows ? !openUp[i, j] && !inside(i, j + 1) : ys[rows] == origin.Y);
+                Add(false, i, 1, j, Right(i, j), i > 0,
+                    i > 0 ? !openRight[i - 1, j] && !inside(i - 1, j) : xs[0] == origin.X);
+                Add(false, i + 1, -1, j, Left(i, j), i + 1 < columns,
+                    i + 1 < columns ? !openRight[i, j] && !inside(i + 1, j) : xs[columns] == origin.X);
+            }
+
+            var edges = new List<DropEdge>();
+            foreach (var ((horizontal, line, inward), list) in sides)
+            {
+                var along = horizontal ? xs : ys;
+                var at = horizontal ? ys[line] : xs[line];
+                list.Sort((a, b) => a.From.CompareTo(b.From));
+                var (from, to, depth, cut) = list[0];
+                foreach (var next in list.Skip(1))
+                {
+                    if (next.From == to)
+                    {
+                        (to, depth) = (next.To, System.Math.Min(depth, next.Depth));
+                        continue;
+                    }
+                    edges.Add(new DropEdge(horizontal, at, inward, along[from], along[to], depth, cut));
+                    (from, to, depth) = (next.From, next.To, next.Depth);
+                }
+                edges.Add(new DropEdge(horizontal, at, inward, along[from], along[to], depth, cut));
+            }
+            return edges;
         }
 
         // The sheet edges and every cut-off line strictly inside them, sorted and without repeats.
@@ -332,9 +460,9 @@ namespace OpenNest.Labels
             a.Right > b.Left + Tolerance.Epsilon && a.Left < b.Right - Tolerance.Epsilon
             && a.Top > b.Bottom + Tolerance.Epsilon && a.Bottom < b.Top - Tolerance.Epsilon;
 
-        // Clamp footprints and their clearance, which no mark is etched over,
-        // and every stretch a cut-off cuts, kept margin clear: a line that stops inside a drop's
-        // rectangle still runs into it.
+        // Clamp footprints and their clearance, which no mark is etched over, and every stretch a
+        // cut-off cuts, kept margin clear for its kerf: a line that stops inside a drop still runs
+        // into it.
         private static List<Box> KeepOuts(Plate plate, double margin)
         {
             var keepOuts = new List<Box>();
@@ -381,47 +509,31 @@ namespace OpenNest.Labels
             return keepOuts;
         }
 
-        // The grain as a direction that reads left to right or upward: a line has two.
-        private static double Readable(double angle) =>
-            angle > Angle.HalfPI + Tolerance.Epsilon ? angle - System.Math.PI : angle;
-
-        // The mark at one size centered in the rectangle along the grain, when it fits clear of
-        // the rectangle's edges and the keep-outs; null when it does not.
-        private static List<Stroke> Place(Box cell, double angle, double scale, double size, List<Box> keepOuts)
+        /// <summary>
+        /// The mark, <paramref name="height"/> tall and <paramref name="length"/> long, centered on
+        /// <paramref name="center"/> and turned by <paramref name="angle"/> (0 along X, a quarter turn
+        /// to read upward along Y): a double-headed arrow with "GRAIN" in the middle of its shaft.
+        /// </summary>
+        private static List<Stroke> Mark(double height, double length, Vector center, double angle)
         {
-            var margin = DropMargin * scale;
-            var room = new Box(cell.Left + margin, cell.Bottom + margin, cell.Length - 2 * margin, cell.Width - 2 * margin);
-            if (!(room.Length > 0) || !(room.Width > 0))
-                return null;
-            var strokes = Mark(size * scale);
-            var center = Bounds(strokes).Center;
-            var placed = strokes.ConvertAll(stroke => stroke.Map(point =>
-                room.Center + (point - center).Rotate(angle)));
-            var bounds = Bounds(placed);
-            return room.Contains(bounds) && !keepOuts.Any(keepOut => Overlaps(keepOut, bounds)) ? placed : null;
-        }
-
-        // The mark at one size, in its own frame: the arrow along X, "GRAIN" centered above it.
-        private static List<Stroke> Mark(double size)
-        {
-            var length = ShaftLength * size;
-            var head = HeadLength * size;
-            var half = HeadHalfWidth * size;
-            var a = new Vector(0, 0);
-            var b = new Vector(length, 0);
+            var half = height / 2;
+            var head = height;
+            var textWidth = StrokeFont.Measure(Name) * height;
+            var gap = 0.4 * height;
+            var textLeft = (length - textWidth) / 2;
 
             var strokes = new List<Stroke>();
-            var textHeight = TextHeight * size;
-            var textLeft = (length - StrokeFont.Measure(Name) * textHeight) / 2;
-            var textBottom = half + TextGap * size;
-            foreach (var stroke in StrokeFont.Strokes(Name, textHeight))
-                strokes.Add(stroke.Map(point => new Vector(point.X + textLeft, point.Y + textBottom)));
+            foreach (var stroke in StrokeFont.Strokes(Name, height))
+                strokes.Add(stroke.Map(point => new Vector(point.X + textLeft, point.Y - half)));
+            // The arrow in four strokes, each short rapid moving on along it.
+            strokes.Add(Line(new Vector(head, -half * 0.8), new Vector(0, 0)));
+            strokes.Add(Line(new Vector(head, half * 0.8), new Vector(0, 0), new Vector(textLeft - gap, 0)));
+            strokes.Add(Line(new Vector(textLeft + textWidth + gap, 0), new Vector(length, 0),
+                new Vector(length - head, half * 0.8)));
+            strokes.Add(Line(new Vector(length - head, -half * 0.8), new Vector(length, 0)));
 
-            // The arrow in three strokes, each short rapid moving on along it.
-            strokes.Add(Line(new Vector(head, -half), a));
-            strokes.Add(Line(new Vector(head, half), a, b, new Vector(length - head, half)));
-            strokes.Add(Line(new Vector(length - head, -half), b));
-            return strokes;
+            var middle = new Vector(length / 2, 0);
+            return strokes.ConvertAll(stroke => stroke.Map(point => center + (point - middle).Rotate(angle)));
         }
 
         private static Stroke Line(Vector start, params Vector[] points)

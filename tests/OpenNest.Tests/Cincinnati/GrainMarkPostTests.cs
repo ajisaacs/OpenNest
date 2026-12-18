@@ -100,6 +100,7 @@ public class GrainMarkPostTests
         var nest = new Nest("MARKPOST") { Thickness = 0.06, Material = new Material("Mild Steel") };
         var plate = new Plate(60, 120)
         {
+            EdgeSpacing = new Spacing(0.25, 0.25),
             CuttingParameters = new CuttingParameters
             {
                 ExternalLeadIn = new LineLeadIn { Length = 0.125, ApproachAngle = 90 },

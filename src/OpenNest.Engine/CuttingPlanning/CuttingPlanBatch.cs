@@ -6,6 +6,7 @@ using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Thermal;
+using OpenNest.CutOffs;
 using OpenNest.Diagnostics;
 using OpenNest.Labels;
 
@@ -485,10 +486,31 @@ public sealed class CuttingPlanProposal
             EdgeSpacing = source.EdgeSpacing,
             // View > Draw Support shows the proposal on the same bed.
             SupportBed = source.SupportBed,
+            // The drops' grain marks show on the proposal as Apply will set them (docs/grain-marks.md).
+            GrainAngle = source.GrainAngle,
+            Units = source.Units,
+            // What Apply installs, so the support overlay and the marks read the same settings.
+            CuttingParameters = ownedParameters?.EtchGrainMarks == true
+                ? OwnedCuttingParameters.Copy(ownedParameters)
+                : null,
         };
-        // Machine clamps stay visible while inspecting the proposal; zones are immutable.
-        foreach (var zone in source.ClampZones)
-            preview.ClampZones.Add(zone);
+        // Machine clamps stay visible while inspecting the proposal; zones are immutable. A rail
+        // plate follows its rail, so the clamp clearance the grain marks keep is the plate's.
+        if (source.ClampRail != null && ownedParameters?.EtchGrainMarks == true)
+            preview.SetClampRail(source.ClampRail, source.RemovedClamps);
+        else
+            foreach (var zone in source.ClampZones)
+                preview.ClampZones.Add(zone);
+        // Cut-off definitions only, for the grain marks: the proposal's parts already hold the
+        // cut-off segments, so nothing is regenerated.
+        if (ownedParameters?.EtchGrainMarks == true)
+            foreach (var cutoff in source.CutOffs)
+                preview.CutOffs.Add(new CutOff(cutoff.Position, cutoff.Axis)
+                {
+                    StartLimit = cutoff.StartLimit,
+                    EndLimit = cutoff.EndLimit,
+                    Gaps = cutoff.Gaps,
+                });
         foreach (var proposal in planned.Result.ProposedOrder)
         {
             var part = (Part)proposal.SourcePart.Clone();
@@ -694,9 +716,14 @@ public sealed class CuttingPlanProposal
         var fitting = marks.Count(m => m.Fits);
         var line = $"  Grain marks: {Count(fitting, "drop")} {(fitting == 1 ? "gets" : "get")} the grain "
             + "etched before anything is cut.";
-        var missing = marks.Count - fitting;
-        return missing == 0 ? line
-            : line + $" {Count(missing, "drop")} {(missing == 1 ? "has" : "have")} no clear spot for one.";
+        foreach (var group in marks.Where(m => !m.Fits).GroupBy(m => m.Reason))
+        {
+            var missing = group.Count();
+            line += group.Key == GrainMarks.NoClearSpot
+                ? $" {Count(missing, "drop")} {(missing == 1 ? "has" : "have")} no clear spot for one."
+                : $" {Count(missing, "drop")} {(missing == 1 ? "gets" : "get")} none: {group.Key}.";
+        }
+        return line;
     }
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? string.Empty : "s")}";

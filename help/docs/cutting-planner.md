@@ -180,18 +180,22 @@ the plan is stale: replan before **Apply**.
 
 A drop cut down a few times gets too small to tell which way its grain runs. Tick **Marks >
 Etch the grain on drops** and every drop the plate's [cut-offs](#scrap-cut-offs) free from the
-sheet gets an arrow along the grain, with **GRAIN** beside it, etched on it before
-anything on the sheet is cut. The arrow follows the plate's
+sheet gets an arrow along the grain, with **GRAIN** in it, etched before anything on the
+sheet is cut. The arrow sits in the edge spacing along one of the drop's edges, so when the
+drop is nested again no part lands on it. It follows the plate's
 [grain](edit-plates.md#grain), so set it before you plan.
 
 - A drop is a piece the cut-offs cut all the way around with no part in it: the tail beyond
   a separator, a band kept across the top, the corner piece beside it. Strips with parts in
   them aren't drops.
-- A small drop gets a smaller arrow. One too small even for that, or with a clamp in its
-  middle, gets none; the plan's summary says how many drops are marked and how many have
-  no room.
-- The arrows follow the plate: move a cut-off or turn the grain and they move with it.
-  They're shown on the plate once the plan is applied, not on the plan's preview.
+- The arrow goes along a cut-off line or the sheet's edge at the origin, never the far
+  sheet edges, which can be oversize. Narrow edge spacing gets a smaller arrow; spacing too
+  narrow even for that puts it on the spacing line, where a part nested against the
+  spacing is cut over it. Edge spacing under about 1/16" on any side gets no arrows.
+- A short edge gets a shorter arrow. A drop with no clear edge (clamps along it, say) gets
+  none; the plan's summary says how many drops are marked and how many have no room.
+- The arrows show on the plan's preview before you apply it, and they follow the plate:
+  move a cut-off or turn the grain and they move with it.
 
 It's off by default and kept for each thickness. On the CI Fiber the arrows are etched
 only when its post writes etch marks.

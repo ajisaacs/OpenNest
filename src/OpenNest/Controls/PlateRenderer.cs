@@ -211,12 +211,12 @@ namespace OpenNest.Controls
                 DrawAllCutDirectionArrows(g);
         }
 
-        // The drops' grain marks as the post etches them (docs/grain-marks.md). A Plan Cutting
-        // proposal is drawn without the plate's cut-off definitions, so only the plate shows them.
+        // The drops' grain marks as the post etches them (docs/grain-marks.md), on a Plan Cutting
+        // proposal too: its preview carries the cut-off definitions and settings Apply installs.
         public void DrawGrainMarks(Graphics g)
         {
             var plate = view.DisplayPlate;
-            if (view.HasProposalDisplay || !GrainMarks.IsOn(plate) || plate.Parts.Count == 0)
+            if (!GrainMarks.IsOn(plate) || plate.Parts.Count == 0)
                 return;
 
             using var pen = new Pen(view.ColorScheme.EtchColor, 1.5f);
@@ -460,8 +460,8 @@ namespace OpenNest.Controls
         }
 
         /// <summary>
-        /// A proposal preview carries cut-off parts but no cut-off definitions, so draw each
-        /// cut-off part's own (absolute) cutting moves in the same dashed style.
+        /// A proposal preview's cut-offs are drawn from its cut-off parts (it carries definitions only
+        /// for the grain marks): each cut-off part's own (absolute) cutting moves in the same dashed style.
         /// </summary>
         private void DrawProposedCutOffs(Graphics g, Plate plate)
         {
