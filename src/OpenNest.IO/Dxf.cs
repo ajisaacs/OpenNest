@@ -169,7 +169,7 @@ namespace OpenNest.IO
 
             foreach (var entity in doc.Entities)
             {
-                if (filter(entity.Layer?.Name))
+                if (filter(LayerFor(entity)))
                     continue;
 
                 switch (entity)
@@ -230,6 +230,14 @@ namespace OpenNest.IO
 
             return entities;
         }
+
+        // A bend line drawn on layer 0 (exporters that put everything on one layer mark bends
+        // only by linetype) is filtered as if it were on the BEND layer, so it imports as a bend
+        // and never also as cut geometry.
+        private static string LayerFor(ACadSharp.Entities.Entity entity) =>
+            entity is AcadLine line && Bending.SolidWorksBendDetector.IsBendLine(line)
+                ? "BEND"
+                : entity.Layer?.Name;
 
         private static bool IsRepairMarkLayer(string name) =>
             string.Equals(name, "ETCH", StringComparison.OrdinalIgnoreCase)

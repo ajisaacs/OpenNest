@@ -151,17 +151,18 @@ namespace OpenNest.IO.Bending
 
         private List<ACadSharp.Entities.Line> FindBendLines(CadDocument document)
         {
-            return document
-                .Entities.OfType<ACadSharp.Entities.Line>()
-                .Where(l =>
-                    (l.Layer?.Name == "BEND" || l.Layer?.Name == "0")
-                    && (
-                        l.LineType?.Name?.Contains("CENTER") == true
-                        || l.LineType?.Name == "CENTERX2"
-                    )
-                )
-                .ToList();
+            return document.Entities.OfType<ACadSharp.Entities.Line>().Where(IsBendLine).ToList();
         }
+
+        /// <summary>
+        /// A bend line as SolidWorks flat-pattern exports draw it: a center-type line
+        /// (<c>CENTER</c>, <c>CENTERX2</c>, ...) on the <c>BEND</c> layer or on layer 0, where
+        /// exporters that put everything on one layer mark bends only by linetype. DXF import
+        /// treats these lines as bend geometry, never as cut geometry.
+        /// </summary>
+        internal static bool IsBendLine(ACadSharp.Entities.Line line) =>
+            (line.Layer?.Name == "BEND" || line.Layer?.Name == "0")
+            && line.LineType?.Name?.Contains("CENTER") == true;
 
         private List<MText> FindBendNotes(CadDocument document)
         {
