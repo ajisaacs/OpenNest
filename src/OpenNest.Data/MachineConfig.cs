@@ -71,6 +71,35 @@ public class MachineConfig
 
     public MotionConfig GetMotionOrPlaceholder() => Motion ?? MotionConfig.Placeholder(Units);
 
+    /// <summary>
+    /// A separate machine with every setting of this one, fields a newer OpenNest wrote included,
+    /// under a new id and <paramref name="name"/>. Nothing is shared with this machine, so editing
+    /// the copy leaves it as it is.
+    /// </summary>
+    public MachineConfig Copy(string name)
+    {
+        var json = JsonSerializer.Serialize(this, LocalJsonProvider.JsonOptions);
+        var copy = JsonSerializer.Deserialize<MachineConfig>(json, LocalJsonProvider.JsonOptions)!;
+        copy.Id = Guid.NewGuid();
+        copy.Name = name;
+        return copy;
+    }
+
+    /// <summary>
+    /// The name for a copy of a machine named <paramref name="name"/>: "<c>name</c> (copy)", or
+    /// "(copy 2)", "(copy 3)" and on when an existing machine already has that name (compared as
+    /// <see cref="SharedListNames.Key"/> does).
+    /// </summary>
+    public static string CopyName(string name, IEnumerable<string> existingNames)
+    {
+        var taken = existingNames.Select(SharedListNames.Key).ToHashSet();
+        var baseName = string.IsNullOrWhiteSpace(name) ? "Machine" : name.Trim();
+        var candidate = $"{baseName} (copy)";
+        for (var n = 2; taken.Contains(SharedListNames.Key(candidate)); n++)
+            candidate = $"{baseName} (copy {n})";
+        return candidate;
+    }
+
     /// <summary>The machine's clamps in its units; off, at the default clamp size, when it has none.</summary>
     public ClampSettings GetClampSettings() =>
         Clamps?.ToSettings(Units) ?? ClampSettings.FromRail(null, MachineClamps.UnitsOf(Units), enabled: false);

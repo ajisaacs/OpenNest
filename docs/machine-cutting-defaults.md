@@ -58,7 +58,9 @@ save to the machine clears the record. Changing the settings, machine, material 
 not rewrite the leads a plate was planned with: its programs and stored parameters stay until a
 plan is applied.
 
-Tools > Machine Configuration's thickness menu has Copy Tabs & Pierce To..., which copies one
+Tools > Machine Configuration's machine menu has Copy Machine, which adds `MachineConfig.Copy`: a
+deep copy of the machine as edited so far (unknown fields kept) under a new id and the first free
+"<name> (copy)" / "(copy N)" name, saved with the others. Its thickness menu has Copy Tabs & Pierce To..., which copies one
 thickness's Tabs & Pierce (or their absence) to the thicknesses picked, with Thinner and Thicker
 shortcuts.
 

@@ -1,4 +1,5 @@
 using OpenNest.Data;
+using OpenNest.Estimating;
 
 namespace OpenNest.Tests.Data;
 
@@ -208,4 +209,54 @@ public class MachineConfigTests
         Assert.False(new ProcessConfig { EtchFeedrate = 300 }.IsEmpty);
         Assert.False(new ProcessConfig { PierceSeconds = 0 }.IsEmpty);
     }
+
+    [Fact]
+    public void Copy_KeepsEverySettingUnderANewIdAndName()
+    {
+        var machine = CreateTestMachine();
+        machine.RapidFeedrate = 8000;
+        machine.TableType = MachineTableType.SingleTable;
+        machine.Motion = new MotionConfig { CutAcceleration = 400, RapidAcceleration = 450, CornerDeviation = 0.002 };
+        machine.Materials[0].Thicknesses[0].Process = new ProcessConfig { Feedrate = 200, PierceSeconds = 0.3 };
+        machine.Unknown = new Dictionary<string, System.Text.Json.JsonElement>
+        {
+            ["futureSetting"] = System.Text.Json.JsonSerializer.SerializeToElement(42),
+        };
+
+        var copy = machine.Copy("Test Laser (copy)");
+
+        Assert.NotEqual(machine.Id, copy.Id);
+        Assert.Equal("Test Laser (copy)", copy.Name);
+        Assert.Equal(8000, copy.RapidFeedrate);
+        Assert.Equal(MachineTableType.SingleTable, copy.TableType);
+        Assert.Equal(450, copy.Motion!.RapidAcceleration);
+        Assert.Equal(200, copy.Materials[0].Thicknesses[0].Process!.Feedrate);
+        Assert.Equal(0.3, copy.Materials[0].Thicknesses[0].Process!.PierceSeconds);
+        Assert.Equal(42, copy.Unknown!["futureSetting"].GetInt32());
+        // Same settings once the id and name are set back.
+        copy.Id = machine.Id;
+        copy.Name = machine.Name;
+        Assert.Equal(SharedMachineProvider.Serialize(machine), SharedMachineProvider.Serialize(copy));
+    }
+
+    [Fact]
+    public void Copy_SharesNothingWithTheOriginal()
+    {
+        var machine = CreateTestMachine();
+
+        var copy = machine.Copy("Copy");
+        copy.Materials[0].Thicknesses[0].Kerf = 0.5;
+        copy.Materials[0].Thicknesses[0].PlateSizes.Add("72x144");
+        copy.Materials.RemoveAt(0);
+
+        Assert.Equal(0.012, machine.Materials[0].Thicknesses[0].Kerf);
+        Assert.Equal(new[] { "60x120", "48x96" }, machine.Materials[0].Thicknesses[0].PlateSizes);
+    }
+
+    [Theory]
+    [InlineData(new string[] { "CL-960" }, "CL-960 (copy)")]
+    [InlineData(new[] { "CL-960", "cl-960 (COPY)" }, "CL-960 (copy 2)")]
+    [InlineData(new[] { "CL-960", "CL-960 (copy)", "CL-960 (copy 2)" }, "CL-960 (copy 3)")]
+    public void CopyName_SkipsNamesInUse(string[] existing, string expected) =>
+        Assert.Equal(expected, MachineConfig.CopyName("CL-960", existing));
 }

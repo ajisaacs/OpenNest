@@ -12,6 +12,9 @@ Machines and their settings for each material and thickness are set up in
 Laser**: mild steel (CR, HR, HR P&O), stainless (304, 316) and aluminum (5052, 6061) in
 gauge and plate thicknesses, with fiber-laser kerfs, line lead-ins and the usual plate
 sizes up to 72 × 144. Change its values, or add your own machines, before you cut.
+To start a machine from one you already have, right-click it and choose **Copy
+Machine**: the copy, named like `Generic Laser (copy)`, has every setting of the original,
+ready to rename and change. **Save** keeps it.
 Each thickness can have a **Name / Gauge**, such as `16 ga`, shown beside its value in
 the list. In Database mode every PC shares one set of machines
 from the nest server; see [Shared settings](nest-server.md#shared-settings).

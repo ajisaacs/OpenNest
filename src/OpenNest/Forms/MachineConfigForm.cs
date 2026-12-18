@@ -243,6 +243,7 @@ namespace OpenNest.Forms
             {
                 case MachineConfig:
                     menu.Items.Add("Add Material", null, AddMaterial_Click);
+                    menu.Items.Add("Copy Machine", null, CopyMachine_Click);
                     menu.Items.Add(new ToolStripSeparator());
                     menu.Items.Add("Delete Machine", null, RemoveMachine_Click);
                     break;
@@ -1721,6 +1722,32 @@ namespace OpenNest.Forms
             _tree.Nodes.Add(node);
             _tree.SelectedNode = node;
             MarkDirty();
+        }
+
+        private void CopyMachine_Click(object sender, EventArgs e) => CopyMachine();
+
+        /// <summary>
+        /// Adds a copy of the selected machine (every setting, as edited so far, under a new id and
+        /// "(copy)" name) below it and selects it. Like Add Machine, it is saved with the others.
+        /// </summary>
+        internal TreeNode CopyMachine()
+        {
+            // A right-click leaves focus in the detail box: commit what is typed there first.
+            ValidateChildren();
+            if (_tree.SelectedNode?.Tag is not MachineConfig source)
+                return null;
+
+            var names = _tree.Nodes.Cast<TreeNode>()
+                .Select(n => n.Tag)
+                .OfType<MachineConfig>()
+                .Select(m => m.Name);
+            var copy = source.Copy(MachineConfig.CopyName(source.Name, names));
+            var node = BuildMachineNode(copy);
+            _tree.Nodes.Insert(_tree.SelectedNode.Index + 1, node);
+            node.ExpandAll();
+            _tree.SelectedNode = node;
+            MarkDirty();
+            return node;
         }
 
         private void RemoveMachine_Click(object sender, EventArgs e)
