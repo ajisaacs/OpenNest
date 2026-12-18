@@ -24,9 +24,10 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
   lookup (they restart at 1 in each per-sheet program).
-- Each contour: `/L "L0"`, restart number, rapid to pierce, the cutting condition for the
+- Each contour: `/L "L0"` (pierce), restart number, rapid to pierce, the cutting condition for the
   contour's size (`/L "L4"`, `"L3"` or `"L2"`, see [cutting conditions](#cutting-conditions)),
-  `G41` or `G42`, linear lead-in, `/L "L6"`, cutting moves, and `/L "ZHSOFF"`.
+  `G41` or `G42`, linear lead-in, `/L "L6"` (nozzle cooling), cutting moves, and `/L "ZHSOFF"`
+  (laser off, height sensing off). See [macro meanings](#macro-meanings).
 - Etch marks are left out by default; see [etch marks](#etch-marks).
 - The perimeter is the part's contour with the largest bounding box, as
   `ShapeProfile` picks it; the others are holes. Compensation follows the
@@ -84,42 +85,71 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   four real nests, December 2026); four keeps them within 0.0001 in. The controller's
   circle-endpoint tolerance is unconfirmed.
 
+## Macro meanings
+
+Each `/L "<name>"` line calls a machine macro; the names are settings. Their meanings come from three
+sources: Cincinnati's CNC Codes Handbook, Cincinnati's own programs, and a code list received
+12/18/2026, not yet confirmed by Cincinnati.
+
+| Macro | Meaning | Where the post calls it | Source |
+|---|---|---|---|
+| `L0` | Piercing subroutine | Before the rapid to each through-cut, between sheets and before the end macro | Handbook ("piercing information") and the code list |
+| `L1` | Etch/marking setup | In place of `L0`, before the rapid to each etch mark | Code list only |
+| `L2` | Small contour cutting parameters | Before the lead-in of a small contour | Code list; Cincinnati's programs use it on small holes |
+| `L3` | Medium contour cutting parameters | Before the lead-in of a medium contour (none by default) | Code list only; never seen in a Cincinnati program |
+| `L4` | Large contour cutting parameters | Before the lead-in of a large contour, cut-offs and common-line cuts | Handbook ("large parameter", laser emission active) and the code list |
+| `L6` | Nozzle cooling | After each lead-in, where Cincinnati's programs call it | Code list only. Earlier versions of this page called it the main cut; that was a guess |
+| `L7` | Etch/marking execution | After the rapid to each etch mark, before its moves | Code list only |
+| `ZHSOFF` | Laser emission off, height sensing off | At the end of each contour and etch mark | Handbook ("laser emission deactive") and the code list. It does not raise the head |
+
+The code list changes no output: it names what the post already writes where Cincinnati's programs
+write it. `L6` stays after the lead-in because that is where every Cincinnati program calls it.
+
 ## Cutting conditions
 
 The post picks the condition macro by each contour's size, whether it is a hole or an outside:
 
 | Size | Macro | Setting |
 |---|---|---|
-| Over **Fast above** (0.2 in) | `L4` | **Fast condition** |
-| Between the two limits | `L3` | **Medium condition** |
-| Up to **Slow up to** (0.2 in, **unconfirmed**) | `L2` | **Slow condition** |
+| Over **Large contours above** (0.2 in, **unconfirmed**) | `L4` | **Large contour condition** |
+| Between the two limits | `L3` | **Medium contour condition** |
+| Up to **Small contours up to** (0.2 in, **unconfirmed**) | `L2` | **Small contour condition** |
 
-A contour exactly at a limit gets the slower condition. Its size (`CIFiberContourSize`) is a
+A contour exactly at a limit gets the smaller condition. Its size (`CIFiberContourSize`) is a
 circle's diameter, or the smaller side of the smallest rectangle, turned any way, that holds any
 other closed shape. A long narrow slot counts as its width however the part is rotated. A path that
 does not return to its start (a break cut, a piece between tabs) counts as the larger side, since a
 straight line has no width. Lead moves do not count. The
 limits are always in inches; a millimeter nest is converted. Cut-offs, common-line remainders and
-shared cuts always get the fast condition. `L6` follows the lead-in in every case.
+shared cuts always get the large condition. `L6` follows the lead-in in every case.
 
 Where this comes from:
 
-- Another CAM system's post settings for this machine: fast contouring for cut distances over 0.2 in is condition
-  4, medium (0.2 in and under) is condition 3, and slow is condition 2 with its limit left blank.
+- The code list received 12/18/2026: `L2`, `L3` and `L4` are small, medium and large contour
+  cutting. It gives no sizes.
+- Another CAM system's post settings for this machine: contours over 0.2 in get condition 4, 0.2 in
+  and under condition 3, and condition 2 has its limit left blank.
 - Cincinnati's CNC Codes Handbook calls `L0` the piercing information subroutine and `L4` the large
   parameter subroutine with laser emission active, and uses `L4` for both the hole and the outside
   in its example.
-- Cincinnati's August 2026 production nest uses `L2` on the holes examined, all about 0.15 in, and
+- Cincinnati's August 2026 production nest uses `L2` on the holes examined, 0.14 to 0.16 in, and
   `L4` on the perimeters. Their October 2026 sample uses `L4` on a 1 in hole and on its outside.
 
-Cincinnati's programs agree with each other: size decides. The two sources do differ at about
-0.15 in, where the other CAM system's table gives `L3` and Cincinnati's own program uses `L2`. The default follows
-Cincinnati: the slow limit equals the fast limit, so `L3` is never written. Once Cincinnati gives
-the slow limit, lower **Slow up to** to it.
+Cincinnati's programs agree with each other: size decides. They show `L2` up to 0.16 in and `L4`
+from 1 in, so where small ends and large begins inside that range is not known. The other CAM
+system's table gives `L3` at 0.15 in, where Cincinnati's own program uses `L2`. The default follows
+Cincinnati and writes no `L3`: the small limit equals the large limit, 0.2 in, the only size any
+source names. Both limits are **unconfirmed**. Once Cincinnati gives them, set **Small contours up
+to** and **Large contours above**; a small limit below the large one makes the range between them
+medium (`L3`).
+
+The size settings were first named for speed: settings saved as `FastAboveSize`, `SlowUpToSize`,
+`LayerFast` and `LayerSlow` load as **Large contours above**, **Small contours up to**, **Large
+contour condition** and **Small contour condition**.
 
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
-by them still load: `LayerExteriorLeadin` becomes the fast condition and `LayerInteriorLeadin` the
-slow one, so a saved `L2` now reaches only small contours. Every other saved setting is kept, so a saved **One program per sheet** stays on until it
+by them still load: `LayerExteriorLeadin` becomes the large condition and `LayerInteriorLeadin` the
+small one, so a saved `L2` now reaches only small contours. Every other saved setting is kept, so a saved **One program per sheet** stays on until it
 is cleared.
 
 ## Etch marks
@@ -137,13 +167,14 @@ G1X5Y3
 /L "ZHSOFF"
 ```
 
-`L1` stands in place of `L0`. A mark has no lead-in (one stored with a lead-in starts where that
-ends) and no `G41`/`G42`, and it has its own restart label. Both macro names are settings (**Etch:
-start**, **Etch: on**).
+`L1`, the etch setup, stands in place of `L0` before the rapid, and `L7`, the etch itself, in place
+of the contour condition after it. A mark has no lead-in (one stored with a lead-in starts where that
+ends) and no `G41`/`G42`, and it has its own restart label. Both macro names are settings (**Etch
+setup**, **Etch**).
 
-This follows another CAM system's program for this machine, whose settings give etching condition 7
-and pierce type 1. It writes the second call as `/L "7"` while every other call is `/L "L<n>"`, so this post takes `L7` to
-be what was meant. Neither `L1` nor `L7` is confirmed by Cincinnati, so marks are left out by
+The code list received 12/18/2026 names `L1` etch/marking setup and `L7` etch/marking execution.
+Another CAM system's program for this machine calls them in the same places but writes the second
+as `/L "7"`; this post always writes `/L "L7"`. Neither is confirmed by Cincinnati, so marks are left out by
 default: a missing mark is harmless and easy to see, while a wrong macro could cut the mark into
 the part.
 
@@ -228,7 +259,7 @@ order, member by member, each member's holes first:
   cut before it, it is a normal closed perimeter (`G41`/`G42` from its travel), whose straight
   lead-in runs up the shared edge's axis, so the common line is its first cut.
 - **Remainder** (an open contour after a `COMMON LINE REMAINDER` comment): the normal contour
-  form with the fast condition, `/L "L4"`, `G41` for a clockwise perimeter or `G42` for a
+  form with the large condition, `/L "L4"`, `G41` for a clockwise perimeter or `G42` for a
   counterclockwise one (the side its whole perimeter would get), the straight lead-in, `/L "L6"`,
   the open path and `/L "ZHSOFF"`. A member's closed contours are then all holes; the post picks
   no perimeter among them. An owner whose outside stops in an earlier member's kerf writes each
@@ -340,19 +371,20 @@ only when the nest's material has a density.
 
 Nothing below has run on the machine. The evidence is the production nest this post follows
 (Cincinnati, August 20, 2026), the October 2026 Cincinnati samples and handbook named above, and
-another CAM system's post settings and output for the same machine.
+another CAM system's post settings and output for the same machine, and a code list received
+12/18/2026, not yet confirmed by Cincinnati.
 
 | # | Question | Evidence | This post now | If the answer differs |
 |---|---|---|---|---|
-| 1 | Up to what size is the slow condition (`L2`) used? Is `L3` the medium one? | See [cutting conditions](#cutting-conditions). No source states the slow limit. | `L2` up to 0.2 in, `L4` above, `L3` unused. | Set **Slow up to**. |
-| 2 | Are `L1` and `L7` right for etching? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | One other CAM system's program only, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch: start** and **Etch: on**. |
+| 1 | What sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? Do they change with thickness? | See [cutting conditions](#cutting-conditions). The code list names the three tiers but gives no sizes; Cincinnati's programs use `L2` up to 0.16 in and `L4` from 1 in. | `L2` up to 0.2 in, `L4` above, `L3` unused, for every thickness. | Set **Small contours up to** and **Large contours above**. |
+| 2 | Are `L1` (etch setup) and `L7` (etch) right? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | The code list received 12/18/2026, and one other CAM system's program, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch setup** and **Etch**. |
 | 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
 | 4 | Does `M50` alone swap the pallets, and should it follow the last sheet? | Handbook: M50 is Table In, M51 Table Out. August nest: `M50`, `M30`. October samples: `M30` only. | `M50` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
 | 5 | Should `G141` follow `G41`/`G42`? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. What it does is [known](#answered-from-the-controller-manual). | Never written. | Write it after `G41`/`G42` if required. |
 | 6 | What raises the head before a rapid, and how high? Is `M104 Z2.0` valid? | The machine owner reads `ZHSOFF` as Z height sensing off, which leaves the head at its height. `L0` precedes every rapid, and the August nest calls it once more before the end macro, so `L0` probably raises the head. That nest has rapids up to 47 in and writes nothing extra for them. Another CAM system's program writes `M104 Z2.0` before some rapids; it is not in the handbook, which lists M20 as tool down and M21 as tool up. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
 | 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. Not in the samples, and [not the controller's standard codes](#answered-from-the-controller-manual). | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If the machine defines them to lock the head height, fill those settings. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
-| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L3`, `L4`, `L6` and `ZHSOFF` contain? | Handbook: `L0` is piercing information, `L4` the large parameters. The bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1 to 3, 6, 7 and the items below. |
+| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L3`, `L4`, `L6` and `ZHSOFF` contain? Is `L6` nozzle cooling, and is after the lead-in the right place for it? | Handbook: `L0` is piercing information, `L4` the large parameters. The code list: see [macro meanings](#macro-meanings). The bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1 to 3, 6, 7 and the items below. |
 
 ### Answered from the controller manual
 

@@ -34,7 +34,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     [PostSettingsSection(
         ConditionsSection,
         4,
-        Description = "Which cutting condition each contour gets, by its size: fast for large ones, medium, or slow for small holes. Cut-offs and common-line cuts always use fast."
+        Description = "Which cutting condition each contour gets, by its size: small (L2), medium (L3) or large (L4). Cut-offs and common-line cuts always use large."
     )]
     [PostSettingsSection(
         MacrosSection,
@@ -196,80 +196,107 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public bool NoteUntriedSheetChange { get; set; } = true;
 
         /// <summary>
-        /// Contours larger than this, in inches, get the fast condition. See
+        /// Contours larger than this, in inches, get the large contour condition. See
         /// <see cref="CIFiberContourSize"/> for the measure. Millimeter nests are converted.
         /// </summary>
-        [DisplayName("Fast above (in)")]
+        [DisplayName("Large contours above (in)")]
         [Description(
-            "Contours larger than this get the fast condition. The size is a circle's diameter, or the width across the narrow "
-                + "way of any other closed shape (the length of an open path). Always in inches, for millimeter nests too."
+            "Contours larger than this get the large contour condition. The size is a circle's diameter, or the width across "
+                + "the narrow way of any other closed shape (the length of an open path). Always in inches, for millimeter nests "
+                + "too. UNCONFIRMED: Cincinnati's programs use L2 at 0.16 in and L4 at 1 in; the limit between is not known."
         )]
         [PostSetting(ConditionsSection, 0, Minimum = 0, Maximum = 100, DecimalPlaces = 4)]
-        public double FastAboveSize { get; set; } = 0.2;
+        public double LargeAboveSize { get; set; } = 0.2;
 
         /// <summary>
-        /// Contours up to this size, in inches, get the slow condition; those between it and
-        /// <see cref="FastAboveSize"/> get medium. Unconfirmed. The default equals the fast limit,
-        /// so medium is not used: Cincinnati's own program cuts its 0.15 in holes with L2, though
-        /// another CAM system's table would give them L3, and no source states a slow limit.
+        /// Contours up to this size, in inches, get the small contour condition; those between it
+        /// and <see cref="LargeAboveSize"/> get medium. Unconfirmed. The default equals the large
+        /// limit, so medium is not used: Cincinnati's own program cuts its 0.14 to 0.16 in holes with
+        /// L2, and no source states where small ends.
         /// </summary>
-        [DisplayName("Slow up to (in)")]
+        [DisplayName("Small contours up to (in)")]
         [Description(
-            "Contours up to this size get the slow condition; sizes between this and \"Fast above\" get medium. UNCONFIRMED: "
-                + "Cincinnati has not given this limit. At 0.2, the same as \"Fast above\", medium is never used, which matches "
-                + "Cincinnati's own program (0.15 in holes cut slow)."
+            "Contours up to this size get the small contour condition; sizes between this and \"Large contours above\" get "
+                + "medium. UNCONFIRMED: Cincinnati has not given this limit. At 0.2, the same as \"Large contours above\", medium "
+                + "is never used, which matches Cincinnati's own program (0.14 to 0.16 in holes cut with L2). Lower it to use L3."
         )]
         [PostSetting(ConditionsSection, 1, Minimum = 0, Maximum = 100, DecimalPlaces = 4)]
-        public double SlowUpToSize { get; set; } = 0.2;
+        public double SmallUpToSize { get; set; } = 0.2;
 
-        /// <summary>Skippable global subroutine for large contours, cut-offs and common lines.</summary>
-        [DisplayName("Fast condition (L4)")]
-        [Description("Called before the lead-in of a large contour, and for cut-offs and common-line cuts.")]
+        /// <summary>Skippable global subroutine with the large contour cutting parameters.</summary>
+        [DisplayName("Large contour condition (L4)")]
+        [Description(
+            "Large contour cutting parameters. Called before the lead-in of a large contour, and for cut-offs and "
+                + "common-line cuts."
+        )]
         [PostSetting(ConditionsSection, 2)]
-        public string LayerFast { get; set; } = "L4";
+        public string LayerLarge { get; set; } = "L4";
 
-        /// <summary>Skippable global subroutine for medium contours.</summary>
-        [DisplayName("Medium condition (L3)")]
-        [Description("Called before the lead-in of a medium contour. Taken from another CAM system's settings; not seen in a Cincinnati program.")]
+        /// <summary>Skippable global subroutine with the medium contour cutting parameters.</summary>
+        [DisplayName("Medium contour condition (L3)")]
+        [Description(
+            "Medium contour cutting parameters. Called before the lead-in of a medium contour. UNCONFIRMED: from a code list "
+                + "received 12/18/2026, not yet confirmed by Cincinnati; not seen in a Cincinnati program."
+        )]
         [PostSetting(ConditionsSection, 3)]
         public string LayerMedium { get; set; } = "L3";
 
-        /// <summary>Skippable global subroutine for small contours.</summary>
-        [DisplayName("Slow condition (L2)")]
-        [Description("Called before the lead-in of a small contour.")]
+        /// <summary>Skippable global subroutine with the small contour cutting parameters.</summary>
+        [DisplayName("Small contour condition (L2)")]
+        [Description("Small contour cutting parameters. Called before the lead-in of a small contour.")]
         [PostSetting(ConditionsSection, 4)]
-        public string LayerSlow { get; set; } = "L2";
+        public string LayerSmall { get; set; } = "L2";
 
-        /// <summary>Skippable global subroutine used to cancel comp / park between features.</summary>
-        [DisplayName("Layer: cancel (L0)")]
-        [Description("Called before each contour and at the end to cancel compensation and park.")]
+        /// <summary>
+        /// Skippable global subroutine with the piercing information, called before the rapid to each
+        /// through-cut and once more before the end macro.
+        /// </summary>
+        [DisplayName("Pierce (L0)")]
+        [Description(
+            "Piercing subroutine. Called before the rapid to each through-cut, between sheets and before the end macro."
+        )]
         [PostSetting(MacrosSection, 0)]
         public string LayerCancel { get; set; } = "L0";
 
-        /// <summary>Skippable global subroutine that switches the cut layer on.</summary>
-        [DisplayName("Layer: cut on (L6)")]
-        [Description("Switches the cut layer on after the lead-in.")]
+        /// <summary>
+        /// Skippable global subroutine for nozzle cooling, called after each lead-in where Cincinnati's
+        /// programs call it. Unconfirmed: the meaning comes from a code list received 12/18/2026.
+        /// </summary>
+        [DisplayName("Nozzle cooling (L6)")]
+        [Description(
+            "Nozzle cooling. Called after the lead-in of each cut, where Cincinnati's programs call it. UNCONFIRMED: the "
+                + "meaning is from a code list received 12/18/2026, not yet confirmed by Cincinnati."
+        )]
         [PostSetting(MacrosSection, 1)]
         public string LayerCut { get; set; } = "L6";
 
-        /// <summary>Skippable global subroutine at the end of each contour (head separation / comp off).</summary>
-        [DisplayName("Layer: cut end (ZHSOFF)")]
-        [Description("Called at the end of each contour (head separation).")]
+        /// <summary>Skippable global subroutine at the end of each contour: laser emission off, height sensing off.</summary>
+        [DisplayName("Cut end (ZHSOFF)")]
+        [Description(
+            "Called at the end of each contour and etch mark: laser emission off and height sensing off. It does not raise "
+                + "the head."
+        )]
         [PostSetting(MacrosSection, 2)]
         public string LayerCutEnd { get; set; } = "ZHSOFF";
 
-        /// <summary>Skippable global subroutine written before an etch mark in place of <see cref="LayerCancel"/>.</summary>
-        [DisplayName("Etch: start (L1)")]
-        [Description("Called before each etch mark, in place of L0. UNCONFIRMED: taken from another CAM system's program, not from Cincinnati.")]
+        /// <summary>
+        /// Skippable global subroutine with the etch (marking) setup, written before an etch mark's
+        /// rapid in place of <see cref="LayerCancel"/>.
+        /// </summary>
+        [DisplayName("Etch setup (L1)")]
+        [Description(
+            "Etch/marking setup. Called before the rapid to each etch mark, in place of L0. UNCONFIRMED: from a code list "
+                + "received 12/18/2026, not yet confirmed by Cincinnati."
+        )]
         [PostSetting(MacrosSection, 3)]
         public string LayerEtchStart { get; set; } = "L1";
 
-        /// <summary>
-        /// Skippable global subroutine that etches. The program it comes from writes "7", while every other call is
-        /// "L" and a number, so L7 is taken to be the intended name. Unconfirmed.
-        /// </summary>
-        [DisplayName("Etch: on (L7)")]
-        [Description("Called at the start of each etch mark. UNCONFIRMED: the program it comes from writes \"7\", which looks like a mistake for L7.")]
+        /// <summary>Skippable global subroutine that runs the etch (marking), written after the rapid to the mark.</summary>
+        [DisplayName("Etch (L7)")]
+        [Description(
+            "Etch/marking execution. Called after the rapid to each etch mark, before its moves. UNCONFIRMED: from a code "
+                + "list received 12/18/2026, not yet confirmed by Cincinnati."
+        )]
         [PostSetting(MacrosSection, 4)]
         public string LayerEtch { get; set; } = "L7";
 
@@ -433,17 +460,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>The cutting-condition macro for a contour of <paramref name="inches"/> size.</summary>
         public string ConditionFor(double inches)
         {
-            if (inches > FastAboveSize + ToleranceEpsilon)
-                return LayerFast;
-            return inches > SlowUpToSize + ToleranceEpsilon ? LayerMedium : LayerSlow;
+            if (inches > LargeAboveSize + ToleranceEpsilon)
+                return LayerLarge;
+            return inches > SmallUpToSize + ToleranceEpsilon ? LayerMedium : LayerSmall;
         }
 
         /// <summary>
-        /// Reads saved settings. Those saved before conditions went by size hold two retired names.
-        /// "LayerExteriorLeadin", the perimeter macro, becomes <see cref="LayerFast"/>.
-        /// "LayerInteriorLeadin", the macro for every hole, becomes <see cref="LayerSlow"/>, so it now
-        /// reaches small contours only: a saved L2 no longer slows large holes, and a name the shop
-        /// changed on purpose is kept.
+        /// Reads saved settings, including names since retired. The size tiers were first saved as
+        /// fast and slow: "FastAboveSize", "SlowUpToSize", "LayerFast" and "LayerSlow" become
+        /// <see cref="LargeAboveSize"/>, <see cref="SmallUpToSize"/>, <see cref="LayerLarge"/> and
+        /// <see cref="LayerSmall"/>. Before conditions went by size, "LayerExteriorLeadin", the
+        /// perimeter macro, becomes <see cref="LayerLarge"/>, and "LayerInteriorLeadin", the macro
+        /// for every hole, becomes <see cref="LayerSmall"/>, so it now reaches small contours only:
+        /// a saved L2 no longer slows large holes, and a name the shop changed on purpose is kept.
+        /// A newer name wins over an older one saved beside it.
         /// </summary>
         public static CIFiberPostConfig FromJson(string json, JsonSerializerOptions options = null)
         {
@@ -453,18 +483,32 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            config.LayerFast = Retired(root, "LayerExteriorLeadin", nameof(LayerFast)) ?? config.LayerFast;
-            config.LayerSlow = Retired(root, "LayerInteriorLeadin", nameof(LayerSlow)) ?? config.LayerSlow;
+            config.LargeAboveSize = Retired(root, JsonValueKind.Number, nameof(LargeAboveSize), "FastAboveSize")?.GetDouble()
+                ?? config.LargeAboveSize;
+            config.SmallUpToSize = Retired(root, JsonValueKind.Number, nameof(SmallUpToSize), "SlowUpToSize")?.GetDouble()
+                ?? config.SmallUpToSize;
+            config.LayerLarge = RetiredName(root, nameof(LayerLarge), "LayerFast", "LayerExteriorLeadin") ?? config.LayerLarge;
+            config.LayerSmall = RetiredName(root, nameof(LayerSmall), "LayerSlow", "LayerInteriorLeadin") ?? config.LayerSmall;
             return config;
         }
 
-        // The value saved under a retired name, or null when there is none or the new name is saved too.
-        private static string Retired(JsonElement root, string oldName, string newName) =>
-            !root.TryGetProperty(newName, out _)
-            && root.TryGetProperty(oldName, out var old)
-            && old.ValueKind == JsonValueKind.String
-            && !string.IsNullOrWhiteSpace(old.GetString())
-                ? old.GetString()
+        // The value saved under the newest retired name present, or null when the current name is
+        // saved or no retired one holds a value of the kind.
+        private static JsonElement? Retired(JsonElement root, JsonValueKind kind, string name, params string[] retired)
+        {
+            if (root.TryGetProperty(name, out _))
+                return null;
+            foreach (var oldName in retired)
+            {
+                if (root.TryGetProperty(oldName, out var old))
+                    return old.ValueKind == kind ? old : null;
+            }
+            return null;
+        }
+
+        private static string RetiredName(JsonElement root, string name, params string[] retired) =>
+            Retired(root, JsonValueKind.String, name, retired)?.GetString() is { } value && !string.IsNullOrWhiteSpace(value)
+                ? value
                 : null;
 
         private const double ToleranceEpsilon = 1e-6;

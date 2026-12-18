@@ -55,7 +55,7 @@ public class PostSettingsLayoutTests
 
         var conditions = sections[4].Fields;
         Assert.Equal(
-            new[] { "FastAboveSize", "SlowUpToSize", "LayerFast", "LayerMedium", "LayerSlow" },
+            new[] { "LargeAboveSize", "SmallUpToSize", "LayerLarge", "LayerMedium", "LayerSmall" },
             conditions.Select(f => f.Name)
         );
         Assert.Contains("UNCONFIRMED", conditions[1].Description);

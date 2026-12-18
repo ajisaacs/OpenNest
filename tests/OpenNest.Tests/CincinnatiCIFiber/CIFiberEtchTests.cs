@@ -113,17 +113,36 @@ public class CIFiberEtchTests
     }
 
     [Fact]
+    public void EtchSetupThenEtch_AreCalledByName_NeverABareNumber()
+    {
+        var program = new Program(Mode.Absolute);
+        AddMark(program, new Vector(2, 2), new Vector(4, 2));
+        AddMark(program, new Vector(6, 2), new Vector(6, 4));
+        AddSquare(program);
+
+        var lines = CIFiberReplay.Post(NestOf(program), Etching()).Split('\n');
+
+        Assert.DoesNotContain("/L \"7\"", lines);
+        Assert.DoesNotContain("/L \"1\"", lines);
+        var setups = Enumerable.Range(0, lines.Length).Where(i => lines[i] == "/L \"L1\"").ToArray();
+        Assert.Equal(2, setups.Length);
+        // L1 before the rapid to each mark, L7 after it.
+        Assert.All(setups, i => Assert.Equal("/L \"L7\"", lines[i + 3]));
+        Assert.All(setups, i => Assert.StartsWith("G0X", lines[i + 2]));
+    }
+
+    [Fact]
     public void MacroNames_AreConfigurable()
     {
         var program = new Program(Mode.Absolute);
         AddMark(program, new Vector(2, 2), new Vector(4, 2));
         AddSquare(program);
-        var config = new CIFiberPostConfig { SkipScribe = false, LayerEtchStart = "E1", LayerEtch = "7" };
+        var config = new CIFiberPostConfig { SkipScribe = false, LayerEtchStart = "E1", LayerEtch = "E7" };
 
         var body = PartBody(CIFiberReplay.Post(NestOf(program), config));
 
         Assert.Equal("/L \"E1\"", body[1]);
-        Assert.Equal("/L \"7\"", body[4]);
+        Assert.Equal("/L \"E7\"", body[4]);
     }
 
     [Fact]

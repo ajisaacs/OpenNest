@@ -28,15 +28,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     /// N0:
     ///   ( Sheet number - 1 )
     ///   ( Part #k ) ( PART:... ) V.E.R4=k
-    ///     N&lt;n&gt;: /L "L1" V.E.R3=&lt;n&gt; G0X..Y..   (etch marks first, when written)
-    ///          /L "L7"  G1/G2/G3 ...  /L "ZHSOFF"
-    ///     N&lt;n&gt;: /L "L0" V.E.R3=&lt;n&gt; G0X..Y..
-    ///          /L "L4" (fast) | /L "L3" (medium) | /L "L2" (slow), by contour size,
+    ///     N&lt;n&gt;: /L "L1" V.E.R3=&lt;n&gt; G0X..Y..   (etch setup; etch marks first, when written)
+    ///          /L "L7"  G1/G2/G3 ...  /L "ZHSOFF"   (etch)
+    ///     N&lt;n&gt;: /L "L0" V.E.R3=&lt;n&gt; G0X..Y..   (pierce)
+    ///          /L "L4" (large) | /L "L3" (medium) | /L "L2" (small), by contour size,
     ///          then G41 | G42   (whichever puts the kerf in the scrap)
     ///          G1X..Y..          (linear lead-in)
-    ///          /L "L6"           (cut layer on)
+    ///          /L "L6"           (nozzle cooling)
     ///          G1/G2/G3 ...
-    ///          /L "ZHSOFF"
+    ///          /L "ZHSOFF"       (laser off, height sensing off)
     ///   ( PART END )
     ///   (between sheets, WriteSheetChange: /L "L0", L PROGRAMEND.NC, M50,
     ///    V.E.R3 and V.E.R4 of the next cut, V.E.* values, G90, L PROGRAMSTART.NC,
@@ -528,8 +528,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         }
 
         /// <summary>
-        /// An etch mark: the etch macros in place of the cut ones, no lead-in (a mark stored with one
-        /// starts where it ends) and no G41/G42. The macro names are unconfirmed.
+        /// An etch mark: the etch setup (L1) in place of the pierce (L0) before the rapid, the etch
+        /// (L7) after it in place of the contour condition, no lead-in (a mark stored with one starts
+        /// where it ends) and no G41/G42. The macro meanings are unconfirmed.
         /// </summary>
         private void WriteMark(PostContour contour, int contourNumber, TextWriter w)
         {
@@ -552,11 +553,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// The cutting condition for a contour by its size. A common-line remainder is a piece of an
-        /// outside edge, whose own size says nothing, so it is cut fast.
+        /// outside edge, whose own size says nothing, so it gets the large condition.
         /// </summary>
         private string ConditionFor(PostContour contour, double inchesPerUnit) =>
             contour.RemainderWinding != null
-                ? _config.LayerFast
+                ? _config.LayerLarge
                 : _config.ConditionFor(CIFiberContourSize.Of(contour) * inchesPerUnit);
 
         private void WriteRapidToPierce(PostContour contour, TextWriter w) =>
@@ -603,7 +604,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             );
 
             // Additional lead-layer moves (e.g. CleanHole arc) still run
-            // before the cut layer turns on.
+            // before nozzle cooling (L6) is called.
             foreach (var extra in contour.LeadInExtra)
             {
                 CIFiberFormatter.Line(w, FormatMotion(extra, prev));
@@ -625,7 +626,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// Cut-offs are open straight lines with no lead-in: the line is the
         /// beam centerline (CutOffSettings clearance already allows for kerf)
         /// and an open line has no inside/outside, so no G41/G42 is selected
-        /// and the §13.2.4.1 linear-lead-in rule does not apply. The fast
+        /// and the §13.2.4.1 linear-lead-in rule does not apply. The large
         /// condition still runs, so the pierce sequence matches a large contour.
         /// </summary>
         private void WriteCutOffContour(PostContour contour, int contourNumber, TextWriter w)
@@ -634,7 +635,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
             CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
             WriteRapidToPierce(contour, w);
-            CIFiberFormatter.Line(w, SkippableLine(_config.LayerFast));
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerLarge));
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCut));
 
             var prev = contour.Pierce;
@@ -678,8 +679,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>
         /// A common line's shared cut (docs/common-line-cutting.md): the cut-off form with a real
         /// lead-in. The line is the beam centerline between two parts one kerf apart, so no
-        /// G41/G42 is selected; the fast condition runs, then the straight lead-in, the cut
-        /// layer, the cut and its lead-out. Unconfirmed on the machine: that a contour after a
+        /// G41/G42 is selected; the large condition runs, then the straight lead-in, nozzle
+        /// cooling, the cut and its lead-out. Unconfirmed on the machine: that a contour after a
         /// compensated one starts uncompensated, as the post never writes G40.
         /// </summary>
         private void WriteCommonLineContour(PostContour contour, int contourNumber, TextWriter w)
@@ -693,7 +694,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
             CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
             WriteRapidToPierce(contour, w);
-            CIFiberFormatter.Line(w, SkippableLine(_config.LayerFast));
+            CIFiberFormatter.Line(w, SkippableLine(_config.LayerLarge));
 
             var prev = contour.Pierce;
             if (contour.LeadIn != null)

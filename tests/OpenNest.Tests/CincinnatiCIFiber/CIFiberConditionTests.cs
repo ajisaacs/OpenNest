@@ -7,12 +7,12 @@ using OpenNest.Posts.CincinnatiCIFiber;
 namespace OpenNest.Tests.CincinnatiCIFiber;
 
 /// <summary>
-/// The CI Fiber post picks the cutting condition (L4 fast, L3 medium, L2 slow) by each contour's
+/// The CI Fiber post picks the cutting condition (L4 large, L3 medium, L2 small) by each contour's
 /// size, never by whether it is a hole or the outside.
 /// </summary>
 public class CIFiberConditionTests
 {
-    private static CIFiberPostConfig ThreeConditions() => new() { SlowUpToSize = 0.1 };
+    private static CIFiberPostConfig ThreeConditions() => new() { SmallUpToSize = 0.1 };
 
     /// <summary>The condition macro of each contour, in posting order.</summary>
     private static string[] Conditions(Nest nest, CIFiberPostConfig? config = null)
@@ -53,7 +53,9 @@ public class CIFiberConditionTests
             corner, corner + new Vector(width, 0), corner + new Vector(width, height), corner + new Vector(0, height), corner);
 
     [Theory]
-    [InlineData(0.15, "L2")] // Cincinnati's own program; another CAM system's table would say L3
+    [InlineData(0.14, "L2")] // Cincinnati's own program cuts 0.14 to 0.16 in holes with L2
+    [InlineData(0.15, "L2")]
+    [InlineData(0.16, "L2")]
     [InlineData(0.2, "L2")]
     [InlineData(0.201, "L4")]
     [InlineData(1.0, "L4")] // Cincinnati's October 2026 sample
@@ -72,7 +74,7 @@ public class CIFiberConditionTests
     [InlineData(0.101, "L3")]
     [InlineData(0.2, "L3")]
     [InlineData(0.201, "L4")]
-    public void Limits_BelongToTheSlowerCondition(double diameter, string expected)
+    public void Limits_BelongToTheSmallerCondition(double diameter, string expected)
     {
         var program = new Program(Mode.Absolute);
         AddCircle(program, new Vector(5, 5), diameter);
@@ -146,8 +148,8 @@ public class CIFiberConditionTests
         AddRectangle(program, Vector.Zero, 10, 10);
         var nest = NestOf(program);
 
-        Assert.Equal("/L \"L4\"", Conditions(nest, new CIFiberPostConfig { FastAboveSize = 0.299 })[0]);
-        Assert.Equal("/L \"L3\"", Conditions(nest, new CIFiberPostConfig { FastAboveSize = 0.301 })[0]);
+        Assert.Equal("/L \"L4\"", Conditions(nest, new CIFiberPostConfig { LargeAboveSize = 0.299 })[0]);
+        Assert.Equal("/L \"L3\"", Conditions(nest, new CIFiberPostConfig { LargeAboveSize = 0.301 })[0]);
     }
 
     [Theory]
@@ -169,7 +171,7 @@ public class CIFiberConditionTests
         AddCircle(program, new Vector(5, 5), 0.05);
         AddCircle(program, new Vector(6, 5), 0.15);
         AddRectangle(program, Vector.Zero, 10, 10);
-        var config = new CIFiberPostConfig { SlowUpToSize = 0.1, LayerSlow = "S", LayerMedium = "M", LayerFast = "F" };
+        var config = new CIFiberPostConfig { SmallUpToSize = 0.1, LayerSmall = "S", LayerMedium = "M", LayerLarge = "F" };
 
         Assert.Equal(new[] { "/L \"S\"", "/L \"M\"", "/L \"F\"" }, Conditions(NestOf(program), config));
     }
@@ -208,6 +210,42 @@ public class CIFiberConditionTests
     }
 
     [Fact]
+    public void Defaults_NeverWriteTheMediumCondition()
+    {
+        var config = new CIFiberPostConfig();
+
+        Assert.Equal(config.LargeAboveSize, config.SmallUpToSize);
+        Assert.All(new[] { 0.01, 0.15, 0.2, 0.2001, 0.5, 1.0, 40.0 }, size => Assert.NotEqual("L3", config.ConditionFor(size)));
+    }
+
+    [Fact]
+    public void FastAndSlowSettings_LoadAsLargeAndSmall()
+    {
+        var config = CIFiberPostConfig.FromJson(
+            """{ "FastAboveSize": 0.5, "SlowUpToSize": 0.12, "LayerFast": "L44", "LayerSlow": "L22", "LayerExteriorLeadin": "X" }"""
+        );
+        var both = CIFiberPostConfig.FromJson(
+            """{ "FastAboveSize": 0.5, "LargeAboveSize": 0.3, "SlowUpToSize": 0.12, "SmallUpToSize": 0.1, "LayerFast": "L44", "LayerLarge": "L4" }"""
+        );
+
+        Assert.Equal(0.5, config.LargeAboveSize);
+        Assert.Equal(0.12, config.SmallUpToSize);
+        Assert.Equal("L44", config.LayerLarge);
+        Assert.Equal("L22", config.LayerSmall);
+        Assert.Equal("L3", config.ConditionFor(0.3));
+        Assert.Equal(0.3, both.LargeAboveSize);
+        Assert.Equal(0.1, both.SmallUpToSize);
+        Assert.Equal("L4", both.LayerLarge);
+
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+        post.LoadConfig("""{ "FastAboveSize": 0.5, "LayerSlow": "L22" }""");
+        var saved = post.SerializeConfig();
+        Assert.DoesNotContain("FastAboveSize", saved);
+        Assert.DoesNotContain("LayerSlow", saved);
+        Assert.Contains("\"LargeAboveSize\": 0.5", saved);
+    }
+
+    [Fact]
     public void OldSettings_MacrosTheShopChangedAreKept_UnlessTheNewNamesAreSaved()
     {
         var changed = OldSettings.Replace("\"L4\"", "\"L44\"").Replace("\"L2\"", "\"L22\"");
@@ -215,10 +253,10 @@ public class CIFiberConditionTests
         var config = CIFiberPostConfig.FromJson(changed);
         var both = CIFiberPostConfig.FromJson("""{ "LayerExteriorLeadin": "L44", "LayerInteriorLeadin": "L22", "LayerFast": "L5", "LayerSlow": "L6" }""");
 
-        Assert.Equal("L44", config.LayerFast);
-        Assert.Equal("L22", config.LayerSlow);
-        Assert.Equal("L5", both.LayerFast);
-        Assert.Equal("L6", both.LayerSlow);
+        Assert.Equal("L44", config.LayerLarge);
+        Assert.Equal("L22", config.LayerSmall);
+        Assert.Equal("L5", both.LayerLarge);
+        Assert.Equal("L6", both.LayerSmall);
         Assert.Throws<JsonException>(() => new CIFiberPostProcessor(new CIFiberPostConfig()).LoadConfig("null"));
     }
 }
