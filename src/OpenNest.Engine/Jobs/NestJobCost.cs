@@ -55,6 +55,30 @@ public static class NestJobCost
     public static double CompactnessOffcut(NestJob job, NestJobResult result) =>
         RequireFinite(result.Plates.Sum(sheet => CompactnessOffcut(job, sheet)));
 
+    /// <summary>
+    /// Whole-job <see cref="CompactnessOffcut(NestJob, NestJobResult)"/> and the free strip: the
+    /// same largest edge offcut with no minimum dimension, summed over sheets. The strip tells
+    /// apart layouts whose offcuts are all too small to count, such as a small sheet's drops.
+    /// Each sheet's material envelope is measured once for both.
+    /// </summary>
+    internal static (double Offcut, double Strip) CompactnessOffcuts(NestJob job, NestJobResult result)
+    {
+        var minimum = System.Math.Max(0, job.Options.MinimumSalvageDimension);
+        double offcut = 0, strip = 0;
+        foreach (var sheet in result.Plates)
+        {
+            if (sheet.Placements.Count == 0)
+                continue;
+            var (left, bottom, right, top) = MaterialEnvelope(job, sheet);
+            var sheetOffcut = LargestOffcut(sheet.Stock, left, bottom, right, top, minimum, job.Options.OffcutCut);
+            offcut += sheetOffcut;
+            strip += minimum > 0
+                ? LargestOffcut(sheet.Stock, left, bottom, right, top, 0, job.Options.OffcutCut)
+                : sheetOffcut;
+        }
+        return (RequireFinite(offcut), RequireFinite(strip));
+    }
+
     /// <summary>Bounds of the sheet's rotated material contours; scribe/etch marks are excluded.</summary>
     private static (double Left, double Bottom, double Right, double Top) MaterialEnvelope(
         NestJob job, NestJobPlateResult sheet)

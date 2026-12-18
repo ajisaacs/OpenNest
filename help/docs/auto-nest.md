@@ -47,7 +47,7 @@ engine beside its name.
 
 | Engine | Use it for |
 | --- | --- |
-| **Default** | Most jobs. It tries Rectangles, Raster, Circles and Irregular, in that order, and keeps the best layout. Because Raster runs early, a run you stop soon still has an interlocking plan. |
+| **Default** | Most jobs. It tries Rectangles, Raster, Circles and Irregular, in that order, and keeps the best layout. Because Raster runs early, a run you stop soon still has an interlocking plan. When the job has only one part, it also tries the two remnant patterns, so you can choose between a layout that keeps the drop on the right side and one that keeps it at the top. |
 | **Rectangles** | Rectangular and nearly rectangular parts. Each part is packed as its bounding box, so it never tucks a part into another's notch. It is the fastest. |
 | **Irregular** | Odd shapes that should interlock. |
 | **Circles** | Jobs where every part is round: blanks, washers, flanges. If any part isn't round it places nothing. |

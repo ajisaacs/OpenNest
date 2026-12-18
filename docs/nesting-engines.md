@@ -11,7 +11,7 @@ in `src/OpenNest.Engine/NestingEngines/<Name>/`, its tests in `tests/OpenNest.En
 
 | Engine | Best for | Method |
 |---|---|---|
-| Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut; remaining ties keep the engine listed first here |
+| Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, plus Vertical Remnant and Horizontal Remnant on a job of one part type, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut, then the largest free strip at any size; remaining ties keep the engine listed first here |
 | Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list, plus packings seeded with a pinwheel of one part type when it holds more than any grid or guillotine layout; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
 | Circles | Round parts: blanks, washers, flanges, gears by their tip circle | Each part packed as its minimum enclosing circle at centers tangent to two of walls, placed discs and clamp keep-outs, with hexagonal and square lattice seeds; bids only when every part is round; stock chosen as Rectangles does, plus whole-job runs preferring each stock and a tail re-plan |
 | Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling and best-fit pairs, six whole-job strategy variants (each also keeping a stock that finished the job when the per-sheet estimate passed it over for a plan that ended up dearer) and a tail re-plan, then large-first variants that pack each sheet's large parts before any small one, then grouped variants that pack like parts together, then a banded variant that packs each sheet in full-height strips, each group as its Lattice band or each strip from the largest parts down, with the last sheet of every plan it makes its best packed again as such bands, then a sheet-reduction pass that packs edge parts first and turns a key part by its contacts, then a squeeze that packs the last sheet again, largest part first, in ever shorter strips; under a time limit it first reports a quick plan without Lattice blocks, and after its search keeps trying seeded variants until the limit |
@@ -43,6 +43,16 @@ layout. The chosen pair then slides left and down against the true outlines arou
 one group. Trimming a fill to quantity keeps its interlocked pairs whole, so the spare space stays
 one usable cell rather than two half gaps.
 
+The two Remnant strategies rank a fill untrimmed, so a quantity that does not fill whole columns
+(rows for Horizontal Remnant) would end in a partial column laid the way that filled the whole
+area best. After the trim they step back past up to eight column ends, keep the columns inside
+each (interlocked pairs whole) and pack the rest of the quantity around them as boxes at 0 or 90
+degrees, clamp keep-outs occupied, down to packing the whole quantity. A repacked layout is kept
+only when it places every part and ends sooner along the remnant axis; otherwise the trimmed fill
+stands, so a quantity that fills whole columns is unchanged. At most 200 parts a step and 500 in
+all are repacked. Round parts keep their disc-by-disc trim, and Strip's strip fills, being remnant
+fills, repack the same way.
+
 Lattice and the two Remnant strategies then offer whatever is still unplaced, fill items the fills
 left short as well as leftovers, to every remnant of the finished layout (`LeftoverPacker`): the
 remnants in order, edge-touching first and then by area, the first that takes a part packed as
@@ -60,12 +70,20 @@ tolerance (0.00001), while the runner's candidate validation holds the work area
 jobs the four strategies move a part that far past the work area back to its edge
 (`PlateNester.PullInside`); a part farther out is left for the validation to refuse.
 
+On a job of one part type Default also runs Vertical Remnant and Horizontal Remnant, after Raster
+and before Circles and Irregular, last in tie-break order: such jobs are often cut so the drop
+beside or above the parts can be kept, and the remnant strategies leave the widest one. Their
+layouts are offered like any candidate's (see [best plan so far](#best-plan-so-far)), so Auto Nest
+can show a right-edge and a top drop side by side. A job of more than one part type gets no result
+from them. Sheets whose drops are all narrower than the minimum salvage dimension tie on cost and
+compactness offcut; the larger free strip, measured the same way with no minimum, then decides.
+
 Neither Irregular nor Rectangles wins every job, even within its own lane, so Default runs both
 rather than choosing by part shape; Rectangles adds little time and is also the fallback when an
-Irregular layout fails the check. Default runs Rectangles first, then Raster, then Circles, then
-Irregular, so a search stopped early already holds a valid plan, an irregular one within seconds
+Irregular layout fails the check. Default runs Rectangles first, then Raster, then the remnant strategies,
+then Circles, then Irregular, so a search stopped early already holds a valid plan, an irregular one within seconds
 from Raster, and Irregular can keep searching last; it chooses only after all have run, in the
-order Irregular, Rectangles, Circles, Raster, so the run order never changes the choice and Raster
+order Irregular, Rectangles, Circles, Raster, Vertical Remnant, Horizontal Remnant, so the run order never changes the choice and Raster
 wins only with a strictly better score. A candidate that throws is skipped. Default routes the whole job:
 engines cannot share a sheet, so a job mixing plain and irregular parts goes to both engines whole.
 Circles is a third candidate that bids only on round jobs (see below), so a job mixing round and
@@ -1128,7 +1146,9 @@ Irregular then break exact cost ties by `NestJobCost.CompactnessOffcut`: the lar
 full-width or full-length edge offcut, measured as salvage measures it but whatever the
 salvage rate (it honors a positive minimum salvage dimension; with none, any offcut counts).
 Larger wins, summed over a job's sheets. It is never part of the cost, so it cannot outrank a
-cheaper layout or change a reported cost.
+cheaper layout or change a reported cost. Where offcuts tie, as when every drop is narrower than
+the minimum, Default and Circles (and time-limited solves, which rank as Default does) then take
+the larger free strip: the same offcut measured with no minimum.
 
 `NestJobOptions.OffcutCut` narrows which strips count, for salvage credit and this tie-break
 alike: `CutOffAxis.Horizontal` counts only the full-width strips at the bottom and top (the

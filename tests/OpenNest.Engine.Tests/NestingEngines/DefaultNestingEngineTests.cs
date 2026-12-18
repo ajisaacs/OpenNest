@@ -42,8 +42,9 @@ public class DefaultNestingEngineTests
         // Rectangles is the cheap, always-valid fallback and Raster the fast irregular plan:
         // under a limit both must have reported before the slower Irregular search starts, and
         // Irregular, which may search until cancelled, must not keep the others from running.
-        // Candidates stay in tie-break order Irregular, Rectangles, Circles, Raster.
-        Assert.Equal(new[] { 1, 3, 2, 0 }, new DefaultNestingEngine().RunOrder);
+        // Candidates stay in tie-break order Irregular, Rectangles, Circles, Raster, Vertical
+        // Remnant, Horizontal Remnant; the remnant strategies run before Circles and Irregular.
+        Assert.Equal(new[] { 1, 3, 4, 5, 2, 0 }, new DefaultNestingEngine().RunOrder);
     }
 
     [Fact]
@@ -203,6 +204,56 @@ public class DefaultNestingEngineTests
 
         Assert.Same(compact, Choose(job, Returns(_ => loose), Returns(_ => compact)));
         Assert.Same(compact, Choose(job, Returns(_ => compact), Returns(_ => loose)));
+    }
+
+    [Fact]
+    public void TheLargerFreeStripWinsWhenNoOffcutIsLargeEnoughToSalvage()
+    {
+        // With a 7 minimum neither layout's strip counts as an offcut (10 x 6 and 10 x 5 are too
+        // narrow), so the layouts tie on cost and offcut; the wider strip still decides.
+        var plain = SquaresJob();
+        var job = new NestJob(plain.Parts, plain.Plates, new NestJobOptions(minimumSalvageDimension: 7));
+        var wide = OneSheet(job);
+        var narrow = Raised(job, 1);
+        Assert.Equal(CandidateScore.Of(job, wide, 0).Offcut, CandidateScore.Of(job, narrow, 0).Offcut);
+
+        Assert.Same(wide, Choose(job, Returns(_ => narrow), Returns(_ => wide)));
+        Assert.Same(wide, Choose(job, Returns(_ => wide), Returns(_ => narrow)));
+    }
+
+    [Fact]
+    public void RemnantCandidatesBidOnlyOnAJobOfOnePartType()
+    {
+        var one = Job([Part("bar", Rectangle(2.04, 1), 63)], [Stock("s", 19, 13, 0.25)]);
+        var two = Job([Part("bar", Rectangle(2.04, 1), 20), Part("tab", Rectangle(1, 1), 4)],
+            [Stock("s", 19, 13, 0.25)]);
+
+        foreach (var strategy in new[] { "Vertical Remnant", "Horizontal Remnant" })
+        {
+            var candidate = new DefaultNestingEngine.RemnantCandidate(strategy);
+            Assert.Null(candidate.Solve(two));
+            var result = candidate.Solve(one);
+            Assert.NotNull(result);
+            LayoutAssert.Valid(one, result!);
+            Assert.Equal(NestJobStatus.Complete, result!.Status);
+        }
+    }
+
+    [Fact]
+    public void AJobOfOnePartTypeKeepsTheLargestFreeStripOfTheRemnantStrategies()
+    {
+        // 63 bars on a 13 x 19 sheet: every layout fits one sheet and no strip is wide enough
+        // to salvage, so the free strip decides, and Default must do at least as well as either
+        // remnant strategy on its own.
+        var job = Job([Part("bar", Rectangle(2.04, 1), 63)], [Stock("s", 19, 13, 0.25)],
+            new NestJobOptions(salvageRate: 0.5, minimumSalvageDimension: 12));
+
+        var result = new DefaultNestingEngine().Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        var strip = CandidateScore.Of(job, result, 0).Strip;
+        foreach (var strategy in new[] { "Vertical Remnant", "Horizontal Remnant" })
+            Assert.True(strip >= CandidateScore.Of(job, new FixedStrategyNestingEngine(strategy).Solve(job), 0).Strip - 1e-9);
     }
 
     [Fact]

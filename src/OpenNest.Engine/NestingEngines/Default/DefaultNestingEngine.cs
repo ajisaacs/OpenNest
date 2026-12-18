@@ -17,13 +17,17 @@ namespace OpenNest.Engine.NestingEngines.Default;
 /// The engine used when the caller names none. It runs each candidate engine on the whole job,
 /// checks every result with <see cref="NestLayoutCheck"/> and returns the best one: a valid
 /// layout before an invalid one, then the fewest unplaced parts, then the lowest
-/// <see cref="NestJobCost"/>; remaining ties keep candidate order.
+/// <see cref="NestJobCost"/>, then the larger compactness offcut and the larger free strip
+/// (<see cref="CandidateScore"/>); remaining ties keep candidate order.
 ///
-/// Candidates are Irregular, then Rectangles, then Circles, then Raster. Neither of the first two
+/// Candidates are Irregular, then Rectangles, then Circles, then Raster, then Vertical Remnant and
+/// Horizontal Remnant. Neither of the first two
 /// wins every job: Rectangles packs each part as its box, which is often best for plain plates and
 /// is a cheap, valid fallback for the rest. Circles bids only when every part is round, and
 /// otherwise returns everything unplaced at once. Raster is a fast irregular nest whose plan comes
-/// long before Irregular's; it is last in tie-break order, so it wins only by a better score.
+/// long before Irregular's, so it wins only by a better score. The two remnant strategies bid only
+/// on a job of one part type, where a user often wants the drop beside or above the parts rather
+/// than the tightest layout; they offer their layouts as plans and win only by a better score.
 /// A candidate that throws or returns no result is skipped; when every candidate throws, the
 /// exception of the first in tie-break order is rethrown. Cancellation stops the search.
 /// Candidates' plate commits are not forwarded; the chosen result's commits are reported once it
@@ -34,8 +38,8 @@ namespace OpenNest.Engine.NestingEngines.Default;
 /// worse plan after a better one. A candidate result that beats them is reported too, and the
 /// chosen result is always the last plan reported.
 ///
-/// Rectangles, the quick and always-valid fallback, runs first, then Raster, then Circles, then
-/// Irregular, so a caller that stops the search early, such as <see cref="DeadlineNestingEngine"/>,
+/// Rectangles, the quick and always-valid fallback, runs first, then Raster, then the remnant
+/// strategies, then Circles, then Irregular, so a caller that stops the search early, such as <see cref="DeadlineNestingEngine"/>,
 /// already holds a valid plan (an irregular one within seconds), and Irregular can search until
 /// cancelled
 /// (<see cref="NestJobOptions.SearchUntilCancelled"/>) last. The choice is made after all have
@@ -59,8 +63,10 @@ public sealed class DefaultNestingEngine : INestingEngine
                 () => new RectanglesNestingEngine(),
                 () => new CirclesNestingEngine(),
                 () => new RasterNestingEngine(),
+                () => new RemnantCandidate("Vertical Remnant"),
+                () => new RemnantCandidate("Horizontal Remnant"),
             },
-            new[] { 1, 3, 2, 0 })
+            new[] { 1, 3, 4, 5, 2, 0 })
     {
     }
 
@@ -130,7 +136,7 @@ public sealed class DefaultNestingEngine : INestingEngine
             try
             {
                 var engine = candidates[order]();
-                names[order] = engine.GetType().Name;
+                names[order] = engine is RemnantCandidate remnant ? remnant.Name : engine.GetType().Name;
                 trace?.Write("candidate.start", new { engine = names[order], order });
                 result = engine.Solve(job, forward, token);
             }
@@ -181,6 +187,19 @@ public sealed class DefaultNestingEngine : INestingEngine
         return best.Result;
     }
 
+    /// <summary>
+    /// A fixed remnant strategy that bids only on a job of one part type: it returns no result
+    /// for any other job, which Default skips.
+    /// </summary>
+    internal sealed class RemnantCandidate(string strategy) : INestingEngine
+    {
+        public string Name => strategy;
+
+        public NestJobResult? Solve(NestJob job, IProgress<NestJobProgress>? progress = null,
+            CancellationToken token = default) =>
+            job.Parts.Count == 1 ? new FixedStrategyNestingEngine(strategy).Solve(job, progress, token) : null;
+    }
+
     private static void TraceCandidate(NestTrace trace, NestJob job, string engine, CandidateScore score,
         long solveMs, long scoreMs)
     {
@@ -222,7 +241,8 @@ public sealed class DefaultNestingEngine : INestingEngine
             : best.Valid != second.Valid ? "only valid layout"
             : best.Unplaced != second.Unplaced ? "fewer unplaced"
             : costDecides ? "lower cost"
-            : (best with { Order = second.Order }).IsBetterThan(second) ? "same cost, larger offcut"
+            : (best with { Order = second.Order, Strip = second.Strip }).IsBetterThan(second) ? "same cost, larger offcut"
+            : (best with { Order = second.Order }).IsBetterThan(second) ? "same cost and offcut, larger free strip"
             : "tie, candidate order";
         var runnerUp = second == null ? null : names[second.Order];
         trace.Write("default.chosen", new
