@@ -163,6 +163,7 @@ public static class MachineCuttingDefaults
             SliceTippingSlugs = parameters.SliceTippingSlugs,
             LabelMode = parameters.LabelMode,
             BendLabelHeight = parameters.BendLabelHeight * scale,
+            EtchGrainMarks = parameters.EtchGrainMarks,
             HeatStartLimit = parameters.HeatStartLimit,
             LongRapidRaiseDistance = parameters.LongRapidRaiseDistance * scale,
             PierceClearance = parameters.PierceClearance * scale,
@@ -185,6 +186,7 @@ public static class MachineCuttingDefaults
         parameters.LabelMode = cutting.ResolvedLabelMode;
         parameters.BendLabelHeight = double.IsFinite(cutting.BendLabelHeight) && cutting.BendLabelHeight > 0
             ? cutting.BendLabelHeight * scale : 0;
+        parameters.EtchGrainMarks = cutting.EtchGrainMarks;
         parameters.HeatStartLimit = double.IsFinite(cutting.HeatStartLimit) && cutting.HeatStartLimit > 0 ? cutting.HeatStartLimit : 0;
         parameters.PierceClearance = cutting.PierceClearance * scale;
         parameters.PierceDiameter = cutting.PierceDiameter * scale;

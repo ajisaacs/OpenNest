@@ -96,6 +96,7 @@ public static class CuttingParametersSerializer
             SliceTippingSlugs = parameters.SliceTippingSlugs,
             LabelMode = parameters.LabelMode,
             BendLabelHeight = parameters.BendLabelHeight,
+            EtchGrainMarks = parameters.EtchGrainMarks,
             HeatStartLimit = parameters.HeatStartLimit,
             LongRapidRaiseDistance = parameters.LongRapidRaiseDistance,
         };
@@ -135,6 +136,7 @@ public static class CuttingParametersSerializer
             SliceTippingSlugs = dto.SliceTippingSlugs,
             LabelMode = dto.ResolvedLabelMode,
             BendLabelHeight = double.IsFinite(dto.BendLabelHeight) && dto.BendLabelHeight > 0 ? dto.BendLabelHeight : 0,
+            EtchGrainMarks = dto.EtchGrainMarks,
             HeatStartLimit = double.IsFinite(dto.HeatStartLimit) && dto.HeatStartLimit > 0 ? dto.HeatStartLimit : 0,
             LongRapidRaiseDistance = dto.LongRapidRaiseDistance is { } distance
                 ? double.IsFinite(distance) && distance > 0 ? distance : 0

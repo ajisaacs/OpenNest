@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenNest.CNC;
+using OpenNest.Labels;
 
 namespace OpenNest.Posts.Cincinnati
 {
@@ -30,6 +31,8 @@ namespace OpenNest.Posts.Cincinnati
         public bool PreservesPlacedProgramOrder => false;
 
         public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
+
+        public bool WritesGrainMarks => true;
 
         /// <summary>
         /// Null when this nest posts with the current settings in exactly its placed motion order,
@@ -289,7 +292,10 @@ namespace OpenNest.Posts.Cincinnati
                     $"The nest is in {nest.Units} but the {Name} post writes {Config.PostedUnits}. "
                         + "Change the post's Posted units, or the nest's units, so they match.");
 
-            var parts = nest.Plates.SelectMany(p => p.Parts).Where(p => p?.Program != null).ToList();
+            // Each sheet's drop grain marks are etched too (docs/grain-marks.md).
+            var parts = nest.Plates
+                .SelectMany(p => GrainMarks.PostPart(p) is { } grain ? p.Parts.Prepend(grain) : p.Parts)
+                .Where(p => p?.Program != null).ToList();
             if (!Config.RequireLibraries || parts.Count == 0)
                 return;
 

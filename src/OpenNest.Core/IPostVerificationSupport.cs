@@ -30,6 +30,13 @@ public interface IPostVerificationSupport
     bool LeavesOutMarks => false;
 
     /// <summary>
+    /// True when the post, as set, etches the drops' grain marks before anything is cut
+    /// (<see cref="Labels.GrainMarks.PostPart"/>, docs/grain-marks.md). Pre-post verification then
+    /// starts each plate's route with them.
+    /// </summary>
+    bool WritesGrainMarks => false;
+
+    /// <summary>
     /// False when the post has no head-height lock and unlock codes, so it leaves a cut-off's locked
     /// overcut out and the cut stops at the nominal far edge. Pre-post verification then warns.
     /// </summary>

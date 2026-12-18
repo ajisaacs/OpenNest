@@ -67,6 +67,13 @@ public class CuttingParametersSerializerTests
     }
 
     [Fact]
+    public void GrainMarks_AreWrittenOnlyWhenOn()
+    {
+        Assert.DoesNotContain("\"etchGrainMarks\"", CuttingParametersSerializer.Serialize(new CuttingParameters()));
+        Assert.Contains("\"etchGrainMarks\"", CuttingParametersSerializer.Serialize(new CuttingParameters { EtchGrainMarks = true }));
+    }
+
+    [Fact]
     public void SettingsRoundTrip_PreservesAllFields()
     {
         var original = CreateParameters();
@@ -326,6 +333,7 @@ public class CuttingParametersSerializerTests
         SupportTabs = true,
         TabConfig = CreateTab("Breaker"),
         TabsEnabled = true,
+        EtchGrainMarks = true,
     };
 
     private static LeadIn CreateLeadIn(string type) => type switch

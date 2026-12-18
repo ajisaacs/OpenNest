@@ -127,6 +127,14 @@ namespace OpenNest.CNC.CuttingStrategy
         public double BendLabelHeight { get; set; }
 
         /// <summary>
+        /// Etches the plate's grain direction on every drop its cut-offs free, before anything on the
+        /// sheet is cut, so a drop cut down again and again still shows which way its grain runs (see
+        /// docs/grain-marks.md). Off by default. Read from the plate's own settings, which Plan
+        /// Cutting's Apply sets; the marks follow the plate as it stands and are never stored.
+        /// </summary>
+        public bool EtchGrainMarks { get; set; }
+
+        /// <summary>
         /// The temperature rise, in °C, above which Plan Cutting's order does not start the next part
         /// (or line of a large grid), by an estimate of the heat the parts cut before it left; it
         /// goes to the nearest part under the limit instead (see docs/plate-heat-map.md#sequencing).

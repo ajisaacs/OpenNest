@@ -7,6 +7,7 @@ using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Thermal;
 using OpenNest.Diagnostics;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.CuttingPlanning;
 
@@ -526,6 +527,8 @@ public sealed class CuttingPlanProposal
         {
             lines.Add(string.Empty);
             lines.AddRange(DescribePlate(plate, unit, changeSettings));
+            if (ownedParameters?.EtchGrainMarks == true && plate.Plate != null)
+                lines.Add(DescribeGrainMarks(plate.Plate));
         }
         return lines;
     }
@@ -680,6 +683,21 @@ public sealed class CuttingPlanProposal
     private static string Name(Part part) => Name(part?.BaseDrawing?.Name);
 
     private static string Name(string name) => string.IsNullOrWhiteSpace(name) ? string.Empty : $" ({name})";
+
+    // Where the drops' grain marks go once applied (docs/grain-marks.md): they follow the plate as
+    // it stands, so this reads the live plate, whose parts the plan does not move.
+    private static string DescribeGrainMarks(Plate plate)
+    {
+        var marks = GrainMarks.For(plate);
+        if (marks.Count == 0)
+            return "  Grain marks: no cut-off frees a drop on this plate, so none is etched.";
+        var fitting = marks.Count(m => m.Fits);
+        var line = $"  Grain marks: {Count(fitting, "drop")} {(fitting == 1 ? "gets" : "get")} the grain "
+            + "etched before anything is cut.";
+        var missing = marks.Count - fitting;
+        return missing == 0 ? line
+            : line + $" {Count(missing, "drop")} {(missing == 1 ? "has" : "have")} no clear spot for one.";
+    }
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? string.Empty : "s")}";
 }

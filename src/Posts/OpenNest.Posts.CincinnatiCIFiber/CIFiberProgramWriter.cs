@@ -7,6 +7,7 @@ using OpenNest;
 using OpenNest.CNC;
 using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
 {
@@ -471,6 +472,24 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     (contour.IsMark ? marks : cuts).Add(contour);
                 }
                 parts.Add(new PartCut(part, marks.Concat(cuts).ToList()));
+            }
+
+            // The drops' grain marks are etched before anything is cut (docs/grain-marks.md), as
+            // the first part's leading marks so part numbers are unchanged.
+            if (!_config.SkipScribe && parts.Count > 0 && GrainMarks.PostPart(plate) is { } grain)
+            {
+                var marks = PostContours.Extract(grain);
+                var first = parts[0].Contours.FirstOrDefault();
+                // The plan measured the part's arrival from the machine's start; it now starts where
+                // the marks end.
+                if (marks.Count > 0 && first != null && GrainMarks.ArrivalNeedsSafetyRaise(plate,
+                        marks[^1].Cuts[^1].EndPoint, first.IsMark ? CIFiberContourSize.StartOf(first) : first.Pierce))
+                    first.Raised = true;
+                if ((first?.Raised == true || marks.Any(mark => mark.Raised)) && !_config.HasHeadRaiseCode())
+                    throw new InvalidOperationException(
+                        "The drops' grain marks need a head raise for a long rapid, but the Cincinnati CI Fiber post "
+                            + "has no head-raise code. Enter it in \"Head raise\" in the post settings.");
+                parts[0].Contours.InsertRange(0, marks);
             }
             return parts;
         }

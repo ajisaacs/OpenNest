@@ -284,6 +284,14 @@ Turn the marks on, or change the order or the mark, to avoid one; planning again
 Cutting routes through the marks. **Validate Nest** knows no post, so it checks the placed route only.
 Checks of the marks themselves, such as one off the plate, are unchanged.
 
+### Grain marks on drops
+
+A post that etches the drops' grain marks (`IPostVerificationSupport.WritesGrainMarks`: Cincinnati CL,
+and CI Fiber with its etch marks written) makes them before anything is cut. `AnalyzeForPost` starts
+each plate's route with them: their rapids are checked against the clamps (a crossing names no part),
+and the first part's arrival is checked from where they end. **Validate Nest** knows no post and walks
+them whenever the plate's settings ask for them. See [grain marks on drops](grain-marks.md).
+
 ## Limits and maintainer contract
 
 These checks are warnings, not a machine safety certification. They inspect the

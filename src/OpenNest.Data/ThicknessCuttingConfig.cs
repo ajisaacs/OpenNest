@@ -43,6 +43,10 @@ public class ThicknessCuttingConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double BendLabelHeight { get; set; }
 
+    /// <summary>Whether Plan Cutting's plates etch the grain on their drops; written only when on.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EtchGrainMarks { get; set; }
+
     /// <summary>
     /// Read only: the old on/off part label option, which meant the number with its bend
     /// groups. Never written; files saved with it load as <see cref="PartLabelMode.PartNumberAndBendGroups"/>.

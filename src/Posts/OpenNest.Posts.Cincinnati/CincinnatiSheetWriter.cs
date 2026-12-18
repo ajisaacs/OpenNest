@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using OpenNest.CNC;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Posts.Cincinnati;
 
@@ -94,8 +95,12 @@ public sealed class CincinnatiSheetWriter
             w.WriteLine($"GOTO{_config.FeatureLineNumberStart}( Goto Feature )");
 
         // 3. Plate order is the cut sequence, cut-offs included: manual, cut-first
-        //    and automatic sequencing all set it, so the post must not reorder.
-        var items = BuildItems(plate.Parts, partSubprograms);
+        //    and automatic sequencing all set it, so the post must not reorder. The
+        //    drops' grain marks come first, before anything is cut (docs/grain-marks.md).
+        var grain = GrainMarks.PostPart(plate);
+        var items = BuildItems(grain == null ? plate.Parts : plate.Parts.Prepend(grain), partSubprograms);
+        if (grain != null)
+            RaiseArrivalAfterGrainMarks(plate, grain, items);
 
         // 4. Emit parts
         WriteItems(w, items, cutLibrary, etchLibrary, sheetDiagonal, width, length, userVarMapping);
@@ -131,10 +136,27 @@ public sealed class CincinnatiSheetWriter
         public Vector Exit { get; init; }
 
         /// <summary>Whether the rapid into this item raises the head (<see cref="HeadRaise"/>).</summary>
-        public bool Raised { get; init; }
+        public bool Raised { get; set; }
 
         /// <summary>Whether that raise is the safety raise (<see cref="HeadRaise.SafetyMarker"/>).</summary>
-        public bool Safety { get; init; }
+        public bool Safety { get; set; }
+    }
+
+    // The plan measured the first part's arrival from the machine's start; after the grain marks
+    // it starts where they end, so a long one takes the safety raise (docs/grain-marks.md).
+    private static void RaiseArrivalAfterGrainMarks(Plate plate, Part grain, List<SheetItem> items)
+    {
+        var first = items.FindIndex(item => !ReferenceEquals(item.Part, grain));
+        if (first <= 0)
+            return;
+        var item = items[first];
+        // A sub-program part's rapid goes on from its corner to the pierce with the head down.
+        var from = items[first - 1].Exit;
+        if (GrainMarks.ArrivalNeedsSafetyRaise(plate, from.DistanceTo(item.Entry) + item.Entry.DistanceTo(item.Start)))
+        {
+            item.Raised = true;
+            item.Safety = true;
+        }
     }
 
     private static List<SheetItem> BuildItems(

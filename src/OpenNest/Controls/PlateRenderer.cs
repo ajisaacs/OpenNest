@@ -9,6 +9,7 @@ using OpenNest.CNC;
 using OpenNest.CommonLines;
 using OpenNest.CutOffs;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 using OpenNest.Math;
 
 namespace OpenNest.Controls
@@ -208,6 +209,28 @@ namespace OpenNest.Controls
 
             if (view.DrawCutDirection)
                 DrawAllCutDirectionArrows(g);
+        }
+
+        // The drops' grain marks as the post etches them (docs/grain-marks.md). A Plan Cutting
+        // proposal is drawn without the plate's cut-off definitions, so only the plate shows them.
+        public void DrawGrainMarks(Graphics g)
+        {
+            var plate = view.DisplayPlate;
+            if (view.HasProposalDisplay || !GrainMarks.IsOn(plate) || plate.Parts.Count == 0)
+                return;
+
+            using var pen = new Pen(view.ColorScheme.EtchColor, 1.5f);
+            foreach (var mark in GrainMarks.For(plate))
+            {
+                if (!mark.Fits)
+                    continue;
+                foreach (var stroke in mark.Strokes)
+                {
+                    var points = stroke.Points().Select(point => view.PointWorldToGraph(point)).ToArray();
+                    if (points.Length > 1)
+                        g.DrawLines(pen, points);
+                }
+            }
         }
 
         // Machine clamps are fixtures, not material: a hatched amber keep-out drawn over the

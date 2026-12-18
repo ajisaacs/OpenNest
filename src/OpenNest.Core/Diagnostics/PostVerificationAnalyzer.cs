@@ -6,6 +6,7 @@ using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Diagnostics;
 
@@ -20,7 +21,8 @@ public static class PostVerificationAnalyzer
         CancellationToken cancellationToken = default)
     {
         var leavesOutMarks = postProcessor is IPostVerificationSupport { LeavesOutMarks: true };
-        var report = Analyze(nest, Vector.Zero, leavesOutMarks, cancellationToken);
+        var etchesGrain = postProcessor is IPostVerificationSupport { WritesGrainMarks: true };
+        var report = Analyze(nest, Vector.Zero, leavesOutMarks, etchesGrain, cancellationToken);
         var change = postProcessor is IPostVerificationSupport support
             ? support.PlacedProgramOrderChange(nest)
             : "does not declare that it preserves placed part/contour order and pierce positions";
@@ -74,11 +76,12 @@ public static class PostVerificationAnalyzer
         Analyze(nest, Vector.Zero, cancellationToken);
 
     public static PostVerificationReport Analyze(Nest nest, Vector startPoint,
-        CancellationToken cancellationToken = default) => Analyze(nest, startPoint, false, cancellationToken);
+        CancellationToken cancellationToken = default) => Analyze(nest, startPoint, false, true, cancellationToken);
 
-    // With leavesOutMarks, rapids are checked as a post that skips etch marks makes them.
+    // With leavesOutMarks, rapids are checked as a post that skips etch marks makes them; with
+    // etchesGrain, the route starts with the drops' grain marks (docs/grain-marks.md).
     private static PostVerificationReport Analyze(Nest nest, Vector startPoint, bool leavesOutMarks,
-        CancellationToken cancellationToken)
+        bool etchesGrain, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nest);
         PostVerificationGeometry.Validate(startPoint);
@@ -156,6 +159,24 @@ public static class PostVerificationAnalyzer
             var obstacles = new ReleasedContourState(true, null, members.Count == 0 ? null : members.Contains);
             Vector? position = startPoint;
             var route = leavesOutMarks ? new MarksLeftOutRoute(startPoint, LongRapidRaiseDistance(plate)) : null;
+            // The drops' grain marks are etched before anything is cut (docs/grain-marks.md): the
+            // route starts with them, so their rapids meet the clamp check and the first part's
+            // arrival is checked from where they end. Nothing is cut yet for a rapid to cross.
+            if (etchesGrain && GrainMarks.PostPart(plate) is { } grain)
+            {
+                try
+                {
+                    var moves = ExecutionMotionReader.Read(grain.Program, grain.Location, position, cancellationToken).Motions;
+                    position = moves[^1].End;
+                    ReportClampRapids(moves, clamps, findings, plateNumber, null, cancellationToken);
+                }
+                catch (Exception exception) when (IsInvalid(exception))
+                {
+                    findings.Add(new(PostVerificationKind.Incomplete, plateNumber, null, null,
+                        "Grain mark check: " + exception.Message));
+                    position = null;
+                }
+            }
             for (var index = 0; index < plate.Parts.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -203,27 +224,7 @@ public static class PostVerificationAnalyzer
                         (moves, joined) = route.Next(moves);
                     var checkedBefore = findings.Count;
                     obstacles.AnalyzeMoves(moves, cutoff, new(findings), plateNumber, partNumber, cancellationToken);
-                    if (clamps is { Count: > 0 })
-                        foreach (var move in moves)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            if (!move.Rapid || move.Start is not { } from
-                                || from.X == move.End.X && from.Y == move.End.Y)
-                                continue;
-                            foreach (var zone in clamps)
-                                if (ClampCutDiagnostics.Intersects(from, move.End, zone.Bounds, out var contact))
-                                    findings.Add(new(PostVerificationKind.RapidCrossing, plateNumber,
-                                        partNumber, null,
-                                        $"Direct XY rapid crosses active clamp '{zone.Id}'. "
-                                        + "Head height is not modeled; review the posted route and clamp setup.")
-                                    {
-                                        Location = (from + move.End) * 0.5,
-                                        RapidStart = from,
-                                        RapidEnd = move.End,
-                                        ContactPoints = new[] { contact },
-                                        ClampId = zone.Id
-                                    });
-                        }
+                    ReportClampRapids(moves, clamps, findings, plateNumber, partNumber, cancellationToken);
                     // The placed program is what posts: a definition edited without
                     // regenerating it can still cut through a clamp its nominal line misses.
                     if (cutoff && clamps is { Count: > 0 })
@@ -291,6 +292,34 @@ public static class PostVerificationAnalyzer
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);
+    }
+
+    // Each rapid of moves that crosses an active clamp, which head height is not modeled for.
+    private static void ReportClampRapids(IReadOnlyList<ExecutionMotion> moves, IReadOnlyList<ClampZone> clamps,
+        List<PostVerificationFinding> findings, int plateNumber, int? partNumber, CancellationToken cancellationToken)
+    {
+        if (clamps is not { Count: > 0 })
+            return;
+        foreach (var move in moves)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!move.Rapid || move.Start is not { } from
+                || from.X == move.End.X && from.Y == move.End.Y)
+                continue;
+            foreach (var zone in clamps)
+                if (ClampCutDiagnostics.Intersects(from, move.End, zone.Bounds, out var contact))
+                    findings.Add(new(PostVerificationKind.RapidCrossing, plateNumber,
+                        partNumber, null,
+                        $"Direct XY rapid crosses active clamp '{zone.Id}'. "
+                        + "Head height is not modeled; review the posted route and clamp setup.")
+                    {
+                        Location = (from + move.End) * 0.5,
+                        RapidStart = from,
+                        RapidEnd = move.End,
+                        ContactPoints = new[] { contact },
+                        ClampId = zone.Id
+                    });
+        }
     }
 
     // The length over which the plate's applied plan raises its rapids. Without a plan none is raised

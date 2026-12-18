@@ -107,6 +107,9 @@ internal static class StateFingerprint
                 text.Append("bendLabelHeight;");
                 Number(p.BendLabelHeight);
             }
+            // Only when on, so fingerprints taken before the setting existed still match.
+            if (p.EtchGrainMarks)
+                text.Append("grainMarks;");
             // Only when set, so fingerprints taken before the setting existed still match.
             if (p.HeatStartLimit != 0)
             {

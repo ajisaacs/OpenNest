@@ -38,6 +38,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         public bool LeavesOutMarks => Config.SkipScribe;
 
+        public bool WritesGrainMarks => !Config.SkipScribe;
+
         public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
         public string Author => "OpenNest";
         public string Description =>

@@ -39,6 +39,7 @@ namespace OpenNest.Controls
         private readonly CheckBox chkSliceSlugs;
         private readonly ComboBox cboLabelMode;
         private readonly NumericUpDown nudBendLabelHeight;
+        private readonly CheckBox chkGrainMarks;
         private readonly NumericUpDown nudPierceClearance;
         private readonly NumericUpDown nudPierceDiameter;
         private readonly NumericUpDown nudHeatStartLimit;
@@ -347,6 +348,19 @@ namespace OpenNest.Controls
                 OnParametersChanged();
             };
 
+            chkGrainMarks = new CheckBox
+            {
+                Text = "Etch the grain on drops",
+                AutoSize = true,
+                Margin = new Padding(0, 3, 0, 3),
+            };
+            toolTip.SetToolTip(chkGrainMarks,
+                "Before anything on the sheet is cut, etches an arrow along the plate's grain with GRAIN beside it "
+                + "in the middle of every drop the cut-offs free from the sheet, so a drop cut down again "
+                + "still shows which way its grain runs.");
+            column.Controls.Add(chkGrainMarks);
+            chkGrainMarks.CheckedChanged += (s, e) => OnParametersChanged();
+
             // Pierce
             AddSection("Pierce");
 
@@ -490,6 +504,7 @@ namespace OpenNest.Controls
             parameters.SliceTippingSlugs = chkSliceSlugs.Checked;
             parameters.LabelMode = (PartLabelMode)System.Math.Max(0, cboLabelMode.SelectedIndex);
             parameters.BendLabelHeight = BendLabelHeight(parameters.BendLabelHeight);
+            parameters.EtchGrainMarks = chkGrainMarks.Checked;
             parameters.HeatStartLimit = HeatStartLimitCelsius(parameters.HeatStartLimit);
             parameters.LongRapidRaiseDistance = LongRapidRaiseDistance(parameters.LongRapidRaiseDistance);
             return parameters;
@@ -522,6 +537,7 @@ namespace OpenNest.Controls
             nudBendLabelHeight.Value = ShownBendLabelHeight(p.BendLabelHeight);
             shownBendLabelHeight = nudBendLabelHeight.Value;
             nudBendLabelHeight.Enabled = cboLabelMode.SelectedIndex == (int)PartLabelMode.PartNumberAndBendGroups;
+            chkGrainMarks.Checked = p.EtchGrainMarks;
             nudPierceClearance.Value = Clamp(nudPierceClearance, p.PierceClearance);
             nudPierceDiameter.Value = Clamp(nudPierceDiameter, p.PierceDiameter);
             nudHeatStartLimit.Value = ShownHeatStartLimit(p.HeatStartLimit);

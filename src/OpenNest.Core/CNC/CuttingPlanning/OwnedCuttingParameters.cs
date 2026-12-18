@@ -40,6 +40,7 @@ internal static class OwnedCuttingParameters
             SliceTippingSlugs = source.SliceTippingSlugs,
             LabelMode = source.LabelMode,
             BendLabelHeight = Dimension(source.BendLabelHeight),
+            EtchGrainMarks = source.EtchGrainMarks,
             HeatStartLimit = Dimension(source.HeatStartLimit),
             LongRapidRaiseDistance = Dimension(source.LongRapidRaiseDistance)
         };

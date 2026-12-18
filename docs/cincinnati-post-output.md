@@ -84,6 +84,10 @@ hole's posted motions exactly equal to its placed ones. Plan Cutting already cut
 part's scribes first, so planned nests qualify; otherwise posting warns that the
 final rapid sequence is unverified. Output is the same either way.
 
+A plate set to etch the grain on its drops gets those marks as its first etch features, before
+the first part, and the rapid on to that part takes the safety raise when it is longer than the
+plate's safety raise distance; see [grain marks on drops](grain-marks.md).
+
 ### Sheet header
 
 Each sheet sub-program re-anchors the work frame with `G92 X#5021 Y#5022`

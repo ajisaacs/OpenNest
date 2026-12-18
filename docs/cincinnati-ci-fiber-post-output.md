@@ -186,6 +186,11 @@ Pre-post verification checks that straight rapid: it warns when one with no rais
 already cut, or is longer than the plan's safety raise distance (see
 [skipped etch marks](post-verification.md#skipped-etch-marks)).
 
+With marks written, a plate set to etch the grain on its drops gets those marks first, as part 1's
+leading marks, so later restart labels move up by their count; a long rapid out to them or back to
+the first part takes `HeadRaiseCode`, and the post refuses the nest without one. See
+[grain marks on drops](grain-marks.md).
+
 ## Several sheets
 
 By default one program cuts the whole nest: every plate in nest order, each as often as its

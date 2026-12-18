@@ -989,6 +989,7 @@ namespace OpenNest.Controls
 
             renderer.DrawPlate(e.Graphics);
             renderer.DrawParts(e.Graphics);
+            renderer.DrawGrainMarks(e.Graphics);
             renderer.DrawClampZones(e.Graphics);
             renderer.DrawRemovedClamps(e.Graphics);
             renderer.DrawCutOffs(e.Graphics);

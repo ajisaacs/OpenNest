@@ -101,7 +101,9 @@ settings you used last on this PC are used instead. The leads are on the left; *
 5. **Cutouts.** **Slice slugs the support grid can't hold level** cuts slugs that could
    tip into pieces first; see [Slice slugs that would tip](#slug-slices).
 6. **Marks.** **Etch part label** etches each part's number, and its bend groups if you
-   choose, before its cuts; see [Etch part labels](#part-labels).
+   choose, before its cuts; see [Etch part labels](#part-labels). **Etch the grain on
+   drops** marks the grain on every drop the cut-offs free; see
+   [Grain on drops](#grain-marks).
 7. **Pierce.** **Clearance from contour** is how far each pierce stays from the contour
    it leads into. **Pierce zone diameter** is the size of the hole a pierce blows
    through the plate; when it's above 0, every pierce keeps half of it clear of all
@@ -173,6 +175,26 @@ get labels only when they're planned again. Nothing is etched on parts whose cut
 locked or left out of the plan, or on parts joined on a common line. If you change the
 choice, or a drawing's name, label box or bends, or the plate's grain, after planning,
 the plan is stale: replan before **Apply**.
+
+### Grain on drops {#grain-marks}
+
+A drop cut down a few times gets too small to tell which way its grain runs. Tick **Marks >
+Etch the grain on drops** and every drop the plate's [cut-offs](#scrap-cut-offs) free from the
+sheet gets an arrow along the grain, with **GRAIN** beside it, etched on it before
+anything on the sheet is cut. The arrow follows the plate's
+[grain](edit-plates.md#grain), so set it before you plan.
+
+- A drop is a piece the cut-offs cut all the way around with no part in it: the tail beyond
+  a separator, a band kept across the top, the corner piece beside it. Strips with parts in
+  them aren't drops.
+- A small drop gets a smaller arrow. One too small even for that, or with a clamp in its
+  middle, gets none; the plan's summary says how many drops are marked and how many have
+  no room.
+- The arrows follow the plate: move a cut-off or turn the grain and they move with it.
+  They're shown on the plate once the plan is applied, not on the plan's preview.
+
+It's off by default and kept for each thickness. On the CI Fiber the arrows are etched
+only when its post writes etch marks.
 
 ## When a plate already has lead-ins {#existing-lead-ins}
 

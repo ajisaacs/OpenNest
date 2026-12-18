@@ -121,7 +121,8 @@ Configuration**; either way they're saved on the machine.
 - The **Tabs & Pierce** tab sets lead-in angle rounding,
   [**Tabs**](cutting-planner.md#cutting-settings),
   [**Cutouts**](cutting-planner.md#slug-slices) (slicing slugs that would tip),
-  [**Marks**](cutting-planner.md#part-labels) (**Etch part label**) and **Pierce** for
+  [**Marks**](cutting-planner.md#part-labels) (**Etch part label** and
+  [**Etch the grain on drops**](cutting-planner.md#grain-marks)) and **Pierce** for
   the thickness. Tick **Use for this thickness** to give it its own; unticked, nests of
   that thickness use the settings last used on each PC.
 - To give several thicknesses the same tabs, cutouts, marks and pierce, right-click the
