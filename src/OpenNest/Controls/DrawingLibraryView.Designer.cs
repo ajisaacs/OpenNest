@@ -43,6 +43,7 @@ namespace OpenNest.Controls
             searchBox = new System.Windows.Forms.TextBox();
             showAllCheckBox = new System.Windows.Forms.CheckBox();
             importButton = new System.Windows.Forms.Button();
+            labelQueueButton = new System.Windows.Forms.Button();
             filterButton = new System.Windows.Forms.Button();
             filterLabel = new System.Windows.Forms.Label();
             splitContainer = new System.Windows.Forms.SplitContainer();
@@ -101,6 +102,9 @@ namespace OpenNest.Controls
             exportSeparator = new System.Windows.Forms.ToolStripSeparator();
             exportMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             exportListedMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            labelsSeparator = new System.Windows.Forms.ToolStripSeparator();
+            addToLabelQueueMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            clearLabelQueueMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             exportListedDxfMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             exportListedSvgMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             exportListedNestMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -282,9 +286,10 @@ namespace OpenNest.Controls
             // filterTable
             //
             filterTable.AutoSize = true;
-            filterTable.ColumnCount = 5;
+            filterTable.ColumnCount = 6;
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             filterTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
@@ -293,8 +298,9 @@ namespace OpenNest.Controls
             filterTable.Controls.Add(filterButton, 2, 0);
             filterTable.Controls.Add(showAllCheckBox, 3, 0);
             filterTable.Controls.Add(importButton, 4, 0);
+            filterTable.Controls.Add(labelQueueButton, 5, 0);
             filterTable.Controls.Add(filterLabel, 1, 1);
-            filterTable.SetColumnSpan(filterLabel, 4);
+            filterTable.SetColumnSpan(filterLabel, 5);
             filterTable.Dock = System.Windows.Forms.DockStyle.Fill;
             filterTable.Margin = new System.Windows.Forms.Padding(0, 0, 0, 6);
             filterTable.Name = "filterTable";
@@ -341,6 +347,18 @@ namespace OpenNest.Controls
             importButton.UseVisualStyleBackColor = true;
             importButton.Visible = false;
             importButton.Click += ImportButton_Click;
+            //
+            // labelQueueButton
+            //
+            labelQueueButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            labelQueueButton.AutoSize = true;
+            labelQueueButton.Enabled = false;
+            labelQueueButton.Margin = new System.Windows.Forms.Padding(12, 2, 0, 2);
+            labelQueueButton.Name = "labelQueueButton";
+            labelQueueButton.TabIndex = 5;
+            labelQueueButton.Text = "Label Queue (0)...";
+            labelQueueButton.UseVisualStyleBackColor = true;
+            labelQueueButton.Click += LabelQueueButton_Click;
             //
             // filterButton
             //
@@ -393,7 +411,7 @@ namespace OpenNest.Controls
             drawingGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { nameColumn, customerColumn, materialColumn, gradeColumn, thicknessColumn, sizeColumn, holesColumn, cutTypeColumn, cutFirstColumn, revisionColumn, savedColumn });
             drawingGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             drawingGrid.Margin = new System.Windows.Forms.Padding(0);
-            drawingGrid.MultiSelect = false;
+            drawingGrid.MultiSelect = true;
             drawingGrid.Name = "drawingGrid";
             drawingGrid.ReadOnly = true;
             drawingGrid.RowHeadersVisible = false;
@@ -825,7 +843,7 @@ namespace OpenNest.Controls
             //
             // drawingMenu
             //
-            drawingMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { editMenuItem, editSeparator, usedInSetsMenuItem, addToSetMenuItem, releaseSeparator, releaseMenuItem, releasesMenuItem, exportSeparator, exportMenuItem, exportListedMenuItem });
+            drawingMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { editMenuItem, editSeparator, usedInSetsMenuItem, addToSetMenuItem, releaseSeparator, releaseMenuItem, releasesMenuItem, exportSeparator, exportMenuItem, exportListedMenuItem, labelsSeparator, addToLabelQueueMenuItem, clearLabelQueueMenuItem });
             drawingMenu.Name = "drawingMenu";
             drawingMenu.Opening += DrawingMenu_Opening;
             //
@@ -881,6 +899,23 @@ namespace OpenNest.Controls
             exportMenuItem.Text = "Export...";
             exportMenuItem.ToolTipText = "Save this drawing's listed revision as DXF, SVG or an OpenNest nest";
             exportMenuItem.Click += ExportButton_Click;
+            //
+            // labelsSeparator
+            //
+            labelsSeparator.Name = "labelsSeparator";
+            //
+            // addToLabelQueueMenuItem
+            //
+            addToLabelQueueMenuItem.Name = "addToLabelQueueMenuItem";
+            addToLabelQueueMenuItem.Text = "Add to Label Queue";
+            addToLabelQueueMenuItem.ToolTipText = "Queue the selected drawings for stick-on labels, to print with drawings from other searches in one run (Ctrl+click or Shift+click to select several)";
+            addToLabelQueueMenuItem.Click += AddToLabelQueueMenuItem_Click;
+            //
+            // clearLabelQueueMenuItem
+            //
+            clearLabelQueueMenuItem.Name = "clearLabelQueueMenuItem";
+            clearLabelQueueMenuItem.Text = "Clear Label Queue";
+            clearLabelQueueMenuItem.Click += ClearLabelQueueMenuItem_Click;
             //
             // exportListedMenuItem
             //
@@ -1028,6 +1063,10 @@ namespace OpenNest.Controls
         private System.Windows.Forms.Button exportButton;
         private System.Windows.Forms.ToolStripSeparator exportSeparator;
         private System.Windows.Forms.ToolStripMenuItem exportMenuItem;
+        private System.Windows.Forms.ToolStripSeparator labelsSeparator;
+        private System.Windows.Forms.ToolStripMenuItem addToLabelQueueMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem clearLabelQueueMenuItem;
+        private System.Windows.Forms.Button labelQueueButton;
         private System.Windows.Forms.ToolStripMenuItem exportListedMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportListedDxfMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportListedSvgMenuItem;

@@ -11,6 +11,7 @@ using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Forms;
 using OpenNest.IO;
+using OpenNest.Reporting;
 
 namespace OpenNest.Controls
 {
@@ -88,6 +89,34 @@ namespace OpenNest.Controls
         /// replaced by tests.
         /// </summary>
         internal Func<DrawingLibraryRecord, (string Path, LibraryExportChoice Choice)?> ChooseExportFile { get; set; }
+
+        /// <summary>
+        /// Shows the Part Labels dialog for library drawings: whether View Labels was clicked, the
+        /// items with the quantities entered (kept even when canceled) and the options chosen.
+        /// Replaced by tests.
+        /// </summary>
+        internal Func<IReadOnlyList<LibraryLabelItem>, (bool Ok, IReadOnlyList<LibraryLabelItem> Items, PartLabelOptions Options)> ChooseLabels { get; set; }
+
+        /// <summary>The label queue this view adds to and prints; the app's shared one unless a test replaces it.</summary>
+        internal LibraryLabelQueue LabelQueue
+        {
+            get => labelQueue;
+            set
+            {
+                labelQueue.Changed -= LabelQueue_Changed;
+                labelQueue = value ?? throw new ArgumentNullException(nameof(value));
+                labelQueue.Changed += LabelQueue_Changed;
+                UpdateLabelQueueButton();
+            }
+        }
+
+        private LibraryLabelQueue labelQueue = LibraryLabelQueue.Shared;
+
+        /// <summary>Opens a written label PDF (path, suggested file name); replaced by tests.</summary>
+        internal Action<string, string> ShowLabels { get; set; }
+
+        /// <summary>The machines whose catalogs name thicknesses and give densities for labels; replaced by tests.</summary>
+        internal Func<IReadOnlyList<MachineConfig>> LoadMachines { get; set; } = () => MachineSettings.LoadMachines();
 
         /// <summary>Imports files straight into the library and returns the revisions saved; replaced by tests.</summary>
         internal Func<IReadOnlyList<DrawingLibraryRecord>> ImportFiles { get; set; }
@@ -215,6 +244,20 @@ namespace OpenNest.Controls
                 return bytes == null ? null : await Task.Run(() => DrawingPackage.Read(bytes).Drawing, token);
             };
             ImportFiles = () => ImportFilesToLibraryForm.ShowImport(DialogOwner, library, this.serverUrl);
+            ChooseLabels = items =>
+            {
+                var settingsPath = Properties.AppDataSettingsProvider.DefaultPath;
+                using var form = new PartLabelsForm(items, PartLabelSettings.Read(UserSettingsFile.Read(settingsPath)))
+                {
+                    ShowAlignmentPage = ShowLabelAlignmentPage,
+                };
+                var ok = form.ShowDialog(DialogOwner) == DialogResult.OK;
+                if (ok)
+                    UserSettingsFile.Update(settingsPath, form.Settings.WriteTo);
+                return (ok, form.Items, form.Options);
+            };
+            ShowLabels = (path, fileName) =>
+                new NestReportViewerForm(path, "Drawing Library", fileName, "Part Labels").Show(DialogOwner);
 
             GridStyle.Apply(drawingGrid);
             GridStyle.Apply(nestGrid);
@@ -246,6 +289,9 @@ namespace OpenNest.Controls
             }
 
             drawingGrid.ContextMenuStrip = drawingMenu;
+            labelQueue.Changed += LabelQueue_Changed;
+            Disposed += (_, _) => labelQueue.Changed -= LabelQueue_Changed;
+            UpdateLabelQueueButton();
             editSeparator.Visible = sets != null;
             usedInSetsMenuItem.Visible = addToSetMenuItem.Visible = releasesMenuItem.Visible = sets != null;
             showAllCheckBox.Enabled = session.IsFilteredToNest;
@@ -549,7 +595,187 @@ namespace OpenNest.Controls
             releasesMenuItem.Enabled = record != null && !adding;
             exportMenuItem.Enabled = record != null && !adding;
             exportListedMenuItem.Enabled = session.Page?.Items.Count > 0 && !adding;
+            addToLabelQueueMenuItem.Enabled = SelectedRecords().Count > 0 && !adding;
+            clearLabelQueueMenuItem.Enabled = LabelQueue.Count > 0 && !adding;
         }
+
+        private void AddToLabelQueueMenuItem_Click(object sender, EventArgs e) => AddSelectedToLabelQueue();
+
+        private async void LabelQueueButton_Click(object sender, EventArgs e) => await PrintLabelQueueAsync();
+
+        private void ClearLabelQueueMenuItem_Click(object sender, EventArgs e)
+        {
+            LabelQueue.Clear();
+            statusLabel.Text = "Cleared the label queue.";
+        }
+
+        /// <summary>Adds the selected drawings to the label queue, one part each until the queue's dialog sets how many.</summary>
+        internal void AddSelectedToLabelQueue()
+        {
+            var records = SelectedRecords();
+            if (records.Count == 0 || adding)
+                return;
+            var fresh = records.Count(record => LabelQueue.Entries.All(entry => entry.Record.Id != record.Id));
+            if (LabelQueue.Count + fresh > LibraryLabelExport.MaximumDrawings)
+            {
+                ShowMessage($"The label queue holds at most {LibraryLabelExport.MaximumDrawings:N0} drawings. Print the queue first.",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var added = LabelQueue.Add(records);
+            var queued = LabelQueue.Count;
+            statusLabel.Text = (added == records.Count
+                    ? $"Added {Plural(added, "drawing")} to the label queue"
+                    : $"Added {Plural(added, "drawing")} to the label queue ({records.Count - added:N0} already in it)")
+                + $": {queued:N0} queued. Click {LabelQueueText} to print them.";
+        }
+
+        private string LabelQueueText => $"Label Queue ({LabelQueue.Count:N0})...";
+
+        private void UpdateLabelQueueButton()
+        {
+            if (IsDisposed)
+                return;
+            labelQueueButton.Text = LabelQueueText;
+            labelQueueButton.Enabled = LabelQueue.Count > 0 && !adding;
+        }
+
+        private void LabelQueue_Changed(object sender, EventArgs e)
+        {
+            if (IsDisposed)
+                return;
+            if (InvokeRequired)
+                BeginInvoke(UpdateLabelQueueButton);
+            else
+                UpdateLabelQueueButton();
+        }
+
+        private static string Plural(int count, string noun) => $"{count:N0} {noun}{(count == 1 ? "" : "s")}";
+
+        /// <summary>
+        /// Label Queue: downloads every queued drawing's revision, asks how many of each to label and
+        /// how (the Part Labels dialog, whose quantities are kept in the queue even when canceled),
+        /// then writes all the labels as one run of sheets, opens them to print and empties the
+        /// queue. Drawings that could not be read are listed and left out. See docs/part-labels.md.
+        /// </summary>
+        internal async Task PrintLabelQueueAsync()
+        {
+            var entries = LabelQueue.Entries;
+            if (entries.Count == 0 || adding)
+                return;
+            var records = entries.Select(entry => entry.Record).ToList();
+
+            IReadOnlyList<LibraryLabelSource> sources;
+            adding = true;
+            UpdateCommands();
+            statusLabel.Text = $"Reading 0 of {records.Count:N0} drawings...";
+            var progress = new Progress<int>(done =>
+            {
+                if (!IsDisposed)
+                    statusLabel.Text = $"Reading {done:N0} of {records.Count:N0} drawings...";
+            });
+            try
+            {
+                sources = await LibraryLabelExport.LoadAsync(library, records, LoadMachines(), progress);
+            }
+            catch (Exception ex) when (ex is IOException || ex is HttpRequestException || ex is TaskCanceledException)
+            {
+                Fail($"Could not read the drawings: {ex.Message}");
+                return;
+            }
+            finally
+            {
+                adding = false;
+                if (!IsDisposed)
+                    UpdateCommands();
+            }
+            if (IsDisposed)
+                return;
+            statusLabel.Text = "";
+
+            var missing = sources.Where(source => source.Item == null).ToList();
+            var read = sources.Select((source, index) => (source, entries[index].Quantity))
+                .Where(pair => pair.source.Item != null)
+                .ToList();
+            if (missing.Count > 0)
+            {
+                var lines = string.Join(Environment.NewLine, missing.Take(15).Select(source => $"- {source.Record.Name}: {source.Problem}"));
+                var more = missing.Count > 15 ? $"{Environment.NewLine}...and {missing.Count - 15:N0} more." : "";
+                if (read.Count == 0)
+                {
+                    ShowMessage("None of the queued drawings could be read:" + Environment.NewLine + lines + more,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (ShowMessage("These queued drawings could not be read and get no labels:" + Environment.NewLine + lines + more
+                        + Environment.NewLine + Environment.NewLine + "Label the others?",
+                        MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+                    return;
+            }
+
+            var ids = read.Select(pair => pair.source.Record.Id).ToList();
+            var chosen = ChooseLabels(read.Select(pair => pair.source.Item with { Quantity = pair.Quantity }).ToList());
+            // The quantities entered stay queued, so a canceled dialog loses nothing.
+            if (chosen.Items != null && chosen.Items.Count == ids.Count)
+                LabelQueue.SetQuantities(ids.Select((id, index) => (id, chosen.Items[index].Quantity)));
+            if (!chosen.Ok || IsDisposed)
+                return;
+
+            string path = null;
+            PartLabelSnapshot snapshot;
+            try
+            {
+                snapshot = LibraryLabelBuilder.Capture(chosen.Items, DateTimeOffset.Now, chosen.Options);
+                path = NestReportExport.CreateViewPath(LibraryLabelExport.FileName);
+                await Task.Run(() => PartLabelExport.Write(snapshot, path));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException
+                or UnauthorizedAccessException or ArgumentException)
+            {
+                if (path != null)
+                    NestReportViewerForm.DeleteReportFolder(path);
+                Fail($"Could not create the labels: {ex.Message}");
+                return;
+            }
+            if (IsDisposed)
+                return;
+            // Printed drawings leave the queue; ones that could not be read stay for another try.
+            LabelQueue.Remove(ids);
+            statusLabel.Text = $"Wrote {Plural(snapshot.Labels.Length, "label")} on {Plural(snapshot.SheetCount, "sheet")}"
+                + (LabelQueue.Count > 0 ? $"; {LabelQueue.Count:N0} unread drawings stay queued." : "; the label queue is empty.");
+            if (!snapshot.BarcodeProblems.IsDefaultOrEmpty)
+                ShowMessage("These labels have no barcode:" + Environment.NewLine + string.Join(Environment.NewLine, snapshot.BarcodeProblems),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ShowLabels(path, LibraryLabelExport.FileName);
+        }
+
+        private void ShowLabelAlignmentPage(LabelSheetLayout layout, double offsetX, double offsetY)
+        {
+            var fileName = PartLabelExport.AlignmentFileName(layout);
+            string path = null;
+            try
+            {
+                path = NestReportExport.CreateViewPath(fileName);
+                PartLabelExport.WriteAlignmentPage(layout, path, offsetX, offsetY);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException
+                or ArgumentException)
+            {
+                if (path != null)
+                    NestReportViewerForm.DeleteReportFolder(path);
+                Fail($"Could not create the alignment page: {ex.Message}");
+                return;
+            }
+            ShowLabels(path, fileName);
+        }
+
+        /// <summary>The selected rows' records, top to bottom.</summary>
+        internal IReadOnlyList<DrawingLibraryRecord> SelectedRecords() =>
+            drawingGrid.SelectedRows.Cast<DataGridViewRow>()
+                .OrderBy(row => row.Index)
+                .Select(row => row.Tag as DrawingLibraryRecord)
+                .Where(record => record != null)
+                .ToList();
 
         private async void ExportButton_Click(object sender, EventArgs e) => await ExportSelectedAsync();
 
@@ -1000,6 +1226,7 @@ namespace OpenNest.Controls
                 : AddToRelease != null && SelectedRecord() is { Archived: false });
             editButton.Enabled = !adding && SelectedRecord() is { Archived: false };
             exportButton.Enabled = !adding && SelectedRecord() != null;
+            UpdateLabelQueueButton();
         }
 
         private void UpdateFilterLabel(bool showAll = false)

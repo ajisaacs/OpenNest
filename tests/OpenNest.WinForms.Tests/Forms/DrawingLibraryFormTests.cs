@@ -739,6 +739,74 @@ public class DrawingLibraryFormTests
         return task.Result;
     }
 
+    [Fact]
+    public void LabelQueue_GathersDrawingsAndPrintsThemInOneRun()
+    {
+        StaTestThread.Run(
+            () =>
+            {
+                var library = new FakeLibrary();
+                var plate = library.Add("SYN-201", "Synthetic Steel", "Grade A", 0.25, Units.Inches, "");
+                library.Add("SYN-202", "Synthetic Steel", "Grade A", 0.25, Units.Inches, "");
+                var bracket = library.Add("SYN-203", "Synthetic Steel", "Grade A", 0.1345, Units.Inches, "");
+                var messages = new List<string>();
+                var queue = new OpenNest.Desktop.LibraryLabelQueue();
+                var offers = new List<IReadOnlyList<OpenNest.Reporting.LibraryLabelItem>>();
+                var accept = false;
+                string shown = null;
+
+                using var form = new DrawingLibraryForm(library, Server, nest: null);
+                form.View.ShowMessage = (text, _, _) => { messages.Add(text); return DialogResult.OK; };
+                form.View.LoadPreview = (_, _) => Task.FromResult<Drawing>(null!);
+                form.View.LoadMachines = () => [];
+                form.View.LabelQueue = queue;
+                form.View.ChooseLabels = items =>
+                {
+                    offers.Add(items);
+                    return (accept, items.Select((item, index) => item with { Quantity = index == 0 ? 3 : 2 }).ToList(),
+                        new OpenNest.Reporting.PartLabelOptions());
+                };
+                form.View.ShowLabels = (path, _) => shown = path;
+                form.Show();
+                var grid = Field<DataGridView>(form, "drawingGrid");
+                var button = Field<Button>(form, "labelQueueButton");
+                PumpUntil(() => grid.Rows.Count == 3, "the library page");
+                Assert.False(button.Enabled);
+
+                // Two separate picks (as from two searches) gather in one queue; a repeat is not doubled.
+                grid.ClearSelection();
+                grid.Rows[0].Selected = true;
+                form.View.AddSelectedToLabelQueue();
+                grid.ClearSelection();
+                grid.Rows[0].Selected = true;
+                grid.Rows[2].Selected = true;
+                form.View.AddSelectedToLabelQueue();
+                Assert.Equal(new[] { plate.Id, bracket.Id }, queue.Entries.Select(entry => entry.Record.Id));
+                Assert.Equal("Label Queue (2)...", button.Text);
+                Assert.True(button.Enabled);
+
+                // Canceling keeps the drawings and the quantities entered.
+                Run(form.View.PrintLabelQueueAsync());
+                Assert.Null(shown);
+                Assert.Equal(new[] { 3L, 2L }, queue.Entries.Select(entry => entry.Quantity));
+
+                accept = true;
+                Run(form.View.PrintLabelQueueAsync());
+
+                Assert.Empty(messages);
+                Assert.Equal(new[] { "SYN-201", "SYN-203" }, offers[1].Select(item => item.Drawing.Name));
+                Assert.Equal(new[] { 3L, 2L }, offers[1].Select(item => item.Quantity));
+                Assert.Equal("Synthetic customer", offers[1][0].Customer);
+                Assert.NotNull(shown);
+                Assert.True(File.Exists(shown));
+                Assert.Equal(0, queue.Count);
+                Assert.Equal("Label Queue (0)...", button.Text);
+                OpenNest.Forms.NestReportViewerForm.DeleteReportFolder(shown);
+            },
+            TestTimeout,
+            "The library labels test did not complete.");
+    }
+
     /// <summary>
     /// Waits for the one-row page, then makes that row current. The grid only picks a current
     /// row on its own when the row is already laid out as displayed, which a CI desktop does not

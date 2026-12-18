@@ -89,6 +89,12 @@ To find parts no bigger than 4 in square, 16 ga to 3/16 thick, with at least 2 h
 
 To go back to the whole library, open **Filter (on)...**, click **Clear**, then **OK**.
 
+## Print labels for library parts {#labels}
+
+To label parts that are already cut, add their drawings to the label queue (right-click,
+**Add to Label Queue**) from as many searches as you need, then click **Label Queue (N)...**
+to print all their labels in one run. See [Label parts from the library](part-labels.md#library).
+
 ## Add library drawings to a nest {#add-to-nest}
 
 With a nest open, choose **Nest > Add from Drawing Library...**, or click the

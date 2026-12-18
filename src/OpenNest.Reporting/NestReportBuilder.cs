@@ -234,12 +234,19 @@ public static class NestReportBuilder
     }
 
     /// <summary>Area x nest thickness x density (lb/in^3); null when any of them is missing.</summary>
-    private static double? Weight(double area, Nest nest, double density)
+    private static double? Weight(double area, Nest nest, double density) =>
+        Weight(area, nest.Thickness, nest.Units, density);
+
+    /// <summary>
+    /// Area x thickness x density (lb/in^3), in pounds for inches and kilograms for millimeters;
+    /// null when any of them is missing.
+    /// </summary>
+    internal static double? Weight(double area, double thickness, Units units, double density)
     {
-        if (!PositiveFinite(density) || !PositiveFinite(nest.Thickness) || !double.IsFinite(area) || area < 0)
+        if (!PositiveFinite(density) || !PositiveFinite(thickness) || !double.IsFinite(area) || area < 0)
             return null;
-        var volume = area * nest.Thickness;
-        return nest.Units == Units.Millimeters
+        var volume = area * thickness;
+        return units == Units.Millimeters
             ? volume * CubicInchesPerCubicMillimeter * density * WeightUnitHelper.KilogramsPerPound
             : volume * density;
     }

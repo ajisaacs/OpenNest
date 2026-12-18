@@ -14,10 +14,14 @@ namespace OpenNest.Forms
     /// how many box labels that splits each drawing into, with the label and sheet count. The
     /// drawings have a Parts tab of their own, and the dialog resizes, so a long list shows at once.
     /// View Labels closes it; the caller writes and shows the PDF. See docs/part-labels.md.
+    /// Opened on library drawings instead of a nest (the Drawing Library's Print Labels), it has
+    /// no plates: the Parts tab opens first and its Qty column takes how many of each drawing to label.
     /// </summary>
     public partial class PartLabelsForm : Form
     {
         private readonly Nest nest;
+        // Library mode: the drawings, in row order, with the quantities as first given.
+        private readonly IReadOnlyList<LibraryLabelItem> libraryItems;
         private readonly PartLabelSettings saved;
         // Each drawing is checked for room once per layout, however often the count changes.
         private readonly PartLabelFit fit = new();
@@ -66,9 +70,75 @@ namespace OpenNest.Forms
             UpdateSummary();
         }
 
+        /// <summary>Labels for library drawings, with no nest: one row per item, its quantity editable.</summary>
+        public PartLabelsForm(IReadOnlyList<LibraryLabelItem> items, PartLabelSettings saved)
+        {
+            libraryItems = items ?? throw new ArgumentNullException(nameof(items));
+            saved ??= new PartLabelSettings();
+            this.saved = saved;
+            InitializeComponent();
+            Text = "Part Labels: Drawing Library";
+            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(drawingsGrid);
+            OpenNest.Controls.DataGridViewExtensions.SingleClickDropDown(drawingsGrid);
+            foreach (var choice in Enum.GetValues<PartLabelChoice>())
+                choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
+            platesGroup.Visible = false;
+            boxesPerPlateBox.Visible = false;
+            quantityColumn.ReadOnly = false;
+            quantityColumn.ToolTipText = "How many of this part to label";
+            drawingsGrid.CellValidating += drawingsGrid_CellValidating;
+
+            updating = true;
+            foreach (var layout in LabelSheetLayout.BuiltIn)
+                layoutCombo.Items.Add(layout.Name);
+            var index = LabelSheetLayout.BuiltIn.ToList().IndexOf(saved.Layout);
+            layoutCombo.SelectedIndex = index >= 0 ? index : 0;
+            sheetPicker.SheetLayout = SelectedLayout;
+            sheetPicker.SetStart(saved.StartRow, saved.StartColumn);
+            barcodeBox.Checked = saved.Barcode;
+            boxWeightBox.Value = (decimal)System.Math.Clamp(saved.MaxBoxWeight, 0, PartLabelSettings.MaximumBoxWeight);
+            offsetXBox.Value = (decimal)System.Math.Clamp(saved.OffsetX, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
+            offsetYBox.Value = (decimal)System.Math.Clamp(saved.OffsetY, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
+            FillDrawings();
+            tabs.SelectedTab = partsTab;
+            updating = false;
+            UpdateSummary();
+        }
+
         private PartLabelsForm()
         {
             InitializeComponent();
+        }
+
+        private bool IsLibrary => libraryItems != null;
+
+        /// <summary>Library mode: the drawings with the quantities as entered, in row order; null for a nest.</summary>
+        internal IReadOnlyList<LibraryLabelItem> Items => IsLibrary
+            ? libraryItems.Select((item, row) => item with { Quantity = RowQuantity(row) }).ToList()
+            : null;
+
+        private long RowQuantity(int row) =>
+            long.TryParse(drawingsGrid.Rows[row].Cells[quantityColumn.Index].Value?.ToString(),
+                System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.CurrentCulture, out var quantity)
+            && quantity >= 0 ? quantity : 0;
+
+        /// <summary>Sets a library row's quantity as typing it would; for tests.</summary>
+        internal void SetQuantity(int row, long quantity) =>
+            drawingsGrid.Rows[row].Cells[quantityColumn.Index].Value = quantity.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+        private void drawingsGrid_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
+        {
+            if (e.ColumnIndex != quantityColumn.Index)
+                return;
+            var text = e.FormattedValue?.ToString()?.Trim() ?? "";
+            if (long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.CurrentCulture,
+                    out var quantity) && quantity >= 0 && quantity <= LibraryLabelBuilder.MaximumLabels)
+            {
+                drawingsGrid.Rows[e.RowIndex].ErrorText = "";
+                return;
+            }
+            drawingsGrid.Rows[e.RowIndex].ErrorText = $"Enter a whole number from 0 to {LibraryLabelBuilder.MaximumLabels:N0}.";
+            e.Cancel = true;
         }
 
         /// <summary>Opens the alignment test page for a layout, moved by the offset (inches right, down); set by the caller.</summary>
@@ -134,6 +204,21 @@ namespace OpenNest.Forms
         /// <summary>One row per part drawing: its name, nest-wide quantity and saved choice.</summary>
         private void FillDrawings()
         {
+            if (IsLibrary)
+            {
+                drawingsGrid.Rows.Clear();
+                foreach (var item in libraryItems)
+                {
+                    var name = item.Drawing.Name ?? "";
+                    var row = drawingsGrid.Rows.Add(name,
+                        item.Quantity.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                        PartLabelExport.ChoiceText(saved.ChoiceFor(name)), "", "");
+                    drawingsGrid.Rows[row].Tag = name;
+                }
+                partsTab.Text = $"Parts ({drawingsGrid.Rows.Count})";
+                UpdateDecisions();
+                return;
+            }
             var quantities = new Dictionary<Drawing, long>(ReferenceEqualityComparer.Instance);
             foreach (var plate in nest.Plates.Where(plate => plate != null))
             {
@@ -168,6 +253,21 @@ namespace OpenNest.Forms
                 MaxBoxWeight = (double)boxWeightBox.Value,
                 CatalogDensity = catalogDensity,
             };
+            if (IsLibrary)
+            {
+                // Rows follow the items one to one, so same-named drawings keep their own rows.
+                var items = Items;
+                var decisions = LibraryLabelBuilder.Decisions(items, options);
+                for (var row = 0; row < items.Count; row++)
+                {
+                    var (item, choice, kind) = decisions[row];
+                    drawingsGrid.Rows[row].Cells[printsColumn.Index].Value = PrintsText(choice, kind);
+                    drawingsGrid.Rows[row].Cells[splitColumn.Index].Value = kind == PartLabelKind.Box && item.Quantity > 0
+                        ? LibraryLabelBuilder.SplitFor(item, options).Describe(item.Quantity)
+                        : "";
+                }
+                return;
+            }
             var splits = PartLabelBuilder.BoxSplits(nest, options)
                 .GroupBy(item => item.Drawing.Name ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First().Text, StringComparer.OrdinalIgnoreCase);
@@ -176,15 +276,15 @@ namespace OpenNest.Forms
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
             foreach (DataGridViewRow row in drawingsGrid.Rows)
             {
-                var text = kinds.TryGetValue((string)row.Tag, out var decision)
-                    ? decision.Kind == PartLabelKind.Box ? "Box label" : "Part labels"
+                row.Cells[printsColumn.Index].Value = kinds.TryGetValue((string)row.Tag, out var decision)
+                    ? PrintsText(decision.Choice, decision.Kind)
                     : "";
-                if (decision.Choice == PartLabelChoice.Auto && text.Length > 0)
-                    text += " (auto)";
-                row.Cells[printsColumn.Index].Value = text;
                 row.Cells[splitColumn.Index].Value = splits.GetValueOrDefault((string)row.Tag, "");
             }
         }
+
+        private static string PrintsText(PartLabelChoice choice, PartLabelKind kind) =>
+            (kind == PartLabelKind.Box ? "Box label" : "Part labels") + (choice == PartLabelChoice.Auto ? " (auto)" : "");
 
         /// <summary>Each row's drawing name and Label choice.</summary>
         private Dictionary<string, PartLabelChoice> GridChoices()
@@ -219,6 +319,19 @@ namespace OpenNest.Forms
             if (updating)
                 return;
             platesList.Enabled = chosenPlatesRadio.Checked;
+            if (IsLibrary)
+            {
+                var libraryOptions = Settings.ToOptions(null, (int)copiesBox.Value, fit);
+                var items = Items;
+                var labels = LibraryLabelBuilder.Count(items, libraryOptions);
+                var noWeight = labels.Boxes > 0 && LibraryLabelBuilder.BoxSplits(items, libraryOptions).Any(item => item.Split.NoWeight);
+                var tooMany = labels.Total > LibraryLabelBuilder.MaximumLabels;
+                summaryLabel.Text = tooMany
+                    ? $"{labels.Total:N0} labels: more than {LibraryLabelBuilder.MaximumLabels:N0}, print fewer at a time."
+                    : PartLabelExport.Summary(labels, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn, noWeight);
+                okButton.Enabled = labels.Total > 0 && !tooMany;
+                return;
+            }
             var chosen = usePlates ? plates : ChosenPlates();
             var options = Settings.ToOptions(chosen, (int)copiesBox.Value, fit, catalogDensity);
             var count = chosen is { Count: 0 } ? default : PartLabelBuilder.Count(nest, options);
@@ -246,7 +359,7 @@ namespace OpenNest.Forms
 
         private void drawingsGrid_CellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
-            if (updating || e.RowIndex < 0 || e.ColumnIndex != choiceColumn.Index)
+            if (updating || e.RowIndex < 0 || (e.ColumnIndex != choiceColumn.Index && e.ColumnIndex != quantityColumn.Index))
                 return;
             UpdateDecisions();
             UpdateSummary();

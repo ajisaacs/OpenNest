@@ -157,12 +157,40 @@ choice and what it prints (`Part labels` or `Box label`, with `(auto)` when Auto
 the box labels it takes (`3 (40 each)`), and the count reads
 `112 part labels + 6 box labels on 4 sheets`, box labels counted after the weight split.
 
+## Library labels
+
+For parts already cut with no nest (unlabeled parts on a skid), the Drawing Library (WinForms,
+`DrawingLibraryView`) keeps a **label queue** (`OpenNest.Desktop/LibraryLabelQueue.cs`): its
+menu's **Add to Label Queue** adds the selected rows (the grid is multi-select) from any search
+or page, and **Label Queue (N)...** prints them all in one run so a label sheet goes through the
+printer once. The queue is `LibraryLabelQueue.Shared`, kept in memory across library windows
+until the app closes, never saved; it holds at most `LibraryLabelExport.MaximumDrawings` (200).
+A drawing added again keeps its place and quantity and takes the listed revision.
+
+- **Reading**: `LibraryLabelExport.LoadAsync` downloads each queued revision; one gone from the
+  server or unreadable is listed and left out (and stays queued). `ToItem` makes a
+  `LibraryLabelItem`: the record's name and customer, the material line from the record's
+  thickness (named by the machines, else the standard gauges, as `ThicknessNames`), material and
+  grade, and the catalog density (`MaterialDensityLookup`), weighed in the package's units.
+- **Dialog**: `PartLabelsForm` opened on items has no plates or per-plate box labels, opens on
+  the Parts tab and its **Qty** column is editable (0 to `LibraryLabelBuilder.MaximumLabels`).
+  The quantities typed are written back to the queue even when canceled; drawings printed leave it.
+- **Labels** (`LibraryLabelBuilder`): drawing after drawing in queue order; a part-labeled
+  drawing's labels read `n of N` for its quantity, a box-labeled one's are split by weight
+  (`SplitFor`: area x item thickness x density, the drawing material's density as fallback).
+  Choices, the fit rule, barcode, copies, start and offset follow `PartLabelOptions` and the
+  remembered settings as for a nest. Labels carry no nest, job or plate (`PlateNumber` 0); each
+  carries its own `PartLabel.Material`. The 2" label draws the part itself. More than
+  `MaximumLabels` (3000) labels in one capture is refused.
+
 ## Tests
 
 `tests/OpenNest.Tests/Reporting/PartLabelSheetTests.cs` (layouts, order, Code 128, writer),
 `tests/OpenNest.Tests/Reporting/PartBoxLabelTests.cs` (fit rule, choices, quantities, order),
 `tests/OpenNest.Tests/Reporting/PartLabelWeightSplitTests.cs` (weight split, remainder,
 per plate, no weight, over the limit, start position),
+`tests/OpenNest.Tests/Reporting/LibraryLabelTests.cs` (library labels),
+`tests/OpenNest.Desktop.Tests/LibraryLabelExportTests.cs` (reading and the queue),
 `tests/OpenNest.Desktop.Tests/PartLabelExportTests.cs`,
 `tests/OpenNest.WinForms.Tests/Forms/PartLabelsFormTests.cs` and
 `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`. Set `OPENNEST_LABEL_SAMPLES` to a folder

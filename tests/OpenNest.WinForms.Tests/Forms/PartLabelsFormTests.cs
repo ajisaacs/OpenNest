@@ -293,6 +293,48 @@ public class PartLabelsFormTests
         internal override void LabelNotice(string text) => Failures.Add(text);
     }
 
+    [Fact]
+    public void LibraryDialogTakesQuantitiesAndHasNoPlates() => RunSta(() =>
+    {
+        LibraryLabelItem Item(string name, double length, double width) =>
+            new(new Drawing(name, TestPrograms.Rectangle(length, width)), 1)
+            {
+                Customer = "Acme",
+                Material = "0.25\" Steel A36",
+                Thickness = 0.25,
+                Density = 0.2836,
+            };
+        using var dialog = new PartLabelsForm([Item("SYN-PLATE", 4, 2), Item("SYN-TAB", 1, 0.75)],
+            new PartLabelSettings { MaxBoxWeight = 0 });
+
+        Assert.False(dialog.PlatesList.Parent!.Visible);
+        Assert.False(dialog.BoxesPerPlateBox.Visible);
+        Assert.Same(dialog.PartsTab, dialog.Tabs.SelectedTab);
+        Assert.Equal("Part labels (auto)", dialog.PrintsFor("SYN-PLATE"));
+        Assert.Equal("Box label (auto)", dialog.PrintsFor("SYN-TAB"));
+        Assert.Equal("1 part label + 1 box label on 1 sheet", dialog.Summary);
+
+        dialog.SetQuantity(0, 12);
+        dialog.SetQuantity(1, 50);
+        Assert.Equal("12 part labels + 1 box label on 1 sheet", dialog.Summary);
+        Assert.Equal([12L, 50L], dialog.Items.Select(item => item.Quantity));
+
+        // 1 lb holds 18 of the 0.053 lb tabs: 50 take three box labels.
+        dialog.BoxWeightBox.Value = 1;
+        Assert.Equal("3 (18 each)", dialog.BoxLabelsFor("SYN-TAB"));
+        Assert.Equal("12 part labels + 3 box labels on 1 sheet", dialog.Summary);
+
+        dialog.SetQuantity(0, 0);
+        dialog.SetQuantity(1, 0);
+        Assert.Equal("No parts to label.", dialog.Summary);
+        Assert.False(dialog.CanView);
+
+        dialog.SetQuantity(0, LibraryLabelBuilder.MaximumLabels);
+        dialog.CopiesBox.Value = 2;
+        Assert.False(dialog.CanView);
+        Assert.Contains("print fewer at a time", dialog.Summary);
+    });
+
     private static void RunSta(System.Action action) =>
         StaTestThread.Run(action, TimeSpan.FromSeconds(90), "The STA test did not complete.");
 }

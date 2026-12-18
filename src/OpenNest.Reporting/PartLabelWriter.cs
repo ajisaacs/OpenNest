@@ -127,6 +127,8 @@ public static class PartLabelWriter
             ReportFonts.ValidateText(name, $"Drawing '{name}' name");
         foreach (var customer in snapshot.Labels.Select(label => label.Customer).Distinct())
             ReportFonts.ValidateText(customer, "Customer");
+        foreach (var material in snapshot.Labels.Select(label => label.Material).OfType<string>().Distinct())
+            ReportFonts.ValidateText(material, "Material");
     }
 
     /// <summary>One label, drawn with its top-left corner at the origin.</summary>
@@ -139,6 +141,7 @@ public static class PartLabelWriter
         var width = metrics.TextWidth;
         var who = string.Join(" · ", new[] { label.Customer, snapshot.JobNumber }.Where(text => text.Length > 0));
         var hasBarcode = !label.Barcode.IsDefaultOrEmpty;
+        var material = label.Material ?? snapshot.Material;
         var small = metrics.SmallHeight;
         // A small box label gives up some barcode height for its quantity line.
         var barcodeHeight = box ? metrics.BarcodeHeight - small - 1 : metrics.BarcodeHeight;
@@ -147,7 +150,7 @@ public static class PartLabelWriter
             // Center the lines a small label has in its height.
             var used = metrics.NameHeight + metrics.SmallHeight + (box ? small + 1 : 0)
                 + (hasBarcode ? barcodeHeight + 2 : who.Length > 0 ? metrics.SmallHeight : 0)
-                + (snapshot.Material.Length > 0 ? metrics.SmallHeight : 0);
+                + (material.Length > 0 ? metrics.SmallHeight : 0);
             y += System.Math.Max(0, (metrics.Height - 2 * metrics.PaddingY - used) / 2);
         }
 
@@ -197,15 +200,16 @@ public static class PartLabelWriter
                 Line(gfx, count, true, 14, 8, width, x, ref y, small + 5, XBrushes.Black);
             else
                 Line(gfx, count, true, 10, 6, width, x, ref y, small + 1, XBrushes.Black);
-            if (snapshot.Material.Length > 0)
-                Line(gfx, snapshot.Material, false, 9, 6, width, x, ref y, small, new XSolidBrush(Muted));
+            if (material.Length > 0)
+                Line(gfx, material, false, 9, 6, width, x, ref y, small, new XSolidBrush(Muted));
             if (hasBarcode)
             {
                 var bottom = metrics.Height - metrics.PaddingY;
                 var top = System.Math.Max(y + 2, bottom - 30);
                 DrawBarcode(gfx, label.Barcode, new XRect(x, top, width, bottom - top));
             }
-            if (box)
+            // A label with no plate (a library label) draws the part itself.
+            if (box || label.PlateNumber <= 0)
                 DrawPart(gfx, snapshot.DrawingOf(label), metrics);
             else
                 DrawThumbnail(gfx, pdf, snapshot.PlateOf(label), label.PartIndex, metrics, thumbnails);
@@ -224,9 +228,10 @@ public static class PartLabelWriter
         {
             Line(gfx, who, false, 8, 5.5, width, x, ref y, small, XBrushes.Black);
         }
-        Line(gfx, box ? where : $"{where} · {count}", false, 8, 5.5, width, x, ref y, small, XBrushes.Black);
-        if (snapshot.Material.Length > 0)
-            Line(gfx, snapshot.Material, false, 8, 5.5, width, x, ref y, small, new XSolidBrush(Muted));
+        Line(gfx, box ? where : string.Join(" · ", new[] { where, count }.Where(text => text.Length > 0)), false, 8, 5.5,
+            width, x, ref y, small, XBrushes.Black);
+        if (material.Length > 0)
+            Line(gfx, material, false, 8, 5.5, width, x, ref y, small, new XSolidBrush(Muted));
     }
 
     /// <summary>A box label's count: "Qty 40", or split by weight "1 of 3 · Qty 40".</summary>

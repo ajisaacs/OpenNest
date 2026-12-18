@@ -77,6 +77,29 @@ the boxes are labeled before unloading starts. Tick **Box labels per plate** to 
 plate's box labels just before that plate's part labels, with that plate's quantity (all its
 sheets together), split by weight on its own.
 
+## Label parts from the library {#library}
+
+For parts that are already cut and sitting unlabeled, such as parts on a skid, print labels
+straight from the drawing library, with no nest. Gather every part you need first, so they
+all print in one run through the printer.
+
+1. Open **File > Drawing Library**.
+2. Find a part, select it (Ctrl+click or Shift+click selects several), right-click and choose
+   **Add to Label Queue**. Search for the next part and add it the same way. The queue keeps
+   them while you search, page and even close the library, until OpenNest closes.
+3. Click **Label Queue (N)...** at the top right. The Part Labels dialog opens on the
+   **Parts** tab, one row per queued part.
+4. Type how many of each part to label in **Qty**. A part set to **0** gets no labels.
+5. Choose the label sheet, start position and the rest as for a nest, then click
+   **View Labels**.
+
+All the queued parts print together, one part after another. A part label reads
+**1 of 12** to **12 of 12** with the part's own customer and material; on 2" x 4" labels
+it shows a picture of the part. Box labels and the weight split work as for a nest, weighed
+from each part's material and thickness in the library. Printed parts leave the queue. The
+labels stay open in the viewer to print again. Cancel keeps the queue and the quantities
+you typed. Right-click and choose **Clear Label Queue** to start over.
+
 ## What a label shows {#content}
 
 Each label has the part name in large type, then:

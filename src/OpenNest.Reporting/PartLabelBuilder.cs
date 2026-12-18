@@ -137,6 +137,12 @@ public sealed record PartLabel(string PartName, string Customer, int PlateNumber
 
     /// <summary>One part weighs more than the limit, so each box label has one part.</summary>
     public bool OverLimit { get; init; }
+
+    /// <summary>
+    /// This label's thickness and material line, for labels whose drawings differ in material
+    /// (library labels); null uses the snapshot's <see cref="PartLabelSnapshot.Material"/>.
+    /// </summary>
+    public string? Material { get; init; }
 }
 
 /// <summary>
@@ -449,7 +455,7 @@ public static class PartLabelBuilder
         return new BoxLabelSplit(pounds, options.MaxBoxWeight);
     }
 
-    private static LabelSheetLayout Validate(PartLabelOptions options)
+    internal static LabelSheetLayout Validate(PartLabelOptions options)
     {
         var layout = options.Layout ?? throw new ArgumentException("A label layout is required.", nameof(options));
         if (options.StartRow < 1 || options.StartRow > layout.Rows)
@@ -468,7 +474,7 @@ public static class PartLabelBuilder
     public static bool IsOffset(double inches) =>
         double.IsFinite(inches) && System.Math.Abs(inches) <= PartLabelOptions.MaximumOffset;
 
-    private static PartLabelKind KindOf(Drawing drawing, PartLabelChoice choice, LabelSheetLayout layout, Units units,
+    internal static PartLabelKind KindOf(Drawing drawing, PartLabelChoice choice, LabelSheetLayout layout, Units units,
         PartLabelFit fit) =>
         choice switch
         {
@@ -603,23 +609,28 @@ public static class PartLabelBuilder
     }
 
     /// <summary>"16 ga (0.0598") Steel A36": the thickness, then the material.</summary>
-    internal static string MaterialText(Nest nest, string thicknessName)
+    internal static string MaterialText(Nest nest, string thicknessName) =>
+        MaterialText(nest.Thickness, nest.Units, thicknessName, nest.Material?.Name, nest.Material?.Grade);
+
+    /// <summary>"16 ga (0.0598") Steel A36", or "0.25" Steel A36" with no thickness name.</summary>
+    public static string MaterialText(double thickness, Units units, string? thicknessName, string? material,
+        string? grade)
     {
         var parts = new List<string>();
-        if (nest.Thickness > 0)
+        if (thickness > 0 && double.IsFinite(thickness))
         {
-            var units = nest.Units == Units.Millimeters ? " mm" : "\"";
-            var value = nest.Thickness.ToString("0.####", CultureInfo.InvariantCulture) + units;
+            var suffix = units == Units.Millimeters ? " mm" : "\"";
+            var value = thickness.ToString("0.####", CultureInfo.InvariantCulture) + suffix;
             parts.Add(string.IsNullOrWhiteSpace(thicknessName) ? value : $"{thicknessName.Trim()} ({value})");
         }
-        if (!string.IsNullOrWhiteSpace(nest.Material?.Name))
-            parts.Add(nest.Material.Name.Trim());
-        if (!string.IsNullOrWhiteSpace(nest.Material?.Grade))
-            parts.Add(nest.Material.Grade.Trim());
+        if (!string.IsNullOrWhiteSpace(material))
+            parts.Add(material.Trim());
+        if (!string.IsNullOrWhiteSpace(grade))
+            parts.Add(grade.Trim());
         return string.Join(" ", parts);
     }
 
-    private static ImmutableArray<int> Barcode(string name, LabelSheetLayout layout,
+    internal static ImmutableArray<int> Barcode(string name, LabelSheetLayout layout,
         Dictionary<string, ImmutableArray<int>> cache, List<string> problems)
     {
         if (cache.TryGetValue(name, out var cached))
