@@ -294,8 +294,8 @@ public class RemnantFinderTests
     [Fact]
     public void LoadNestFile_FindsGapAboveMainGrid()
     {
-        var nestFile = @"C:\Users\AJ\Desktop\no_remnant_found.nest";
-        if (!File.Exists(nestFile))
+        var nestFile = TestConfig.GetExistingPath("NoRemnantFoundNestPath");
+        if (nestFile == null)
             return; // Skip if file not available.
 
         var reader = new NestReader(nestFile);

@@ -8,7 +8,7 @@ namespace OpenNest.Tests.CutOffs;
 
 public class CutOffRoundoffTests
 {
-    // Like P260805-10: adding the local minimum and size after placement rounds
+    // Adding the local minimum and size after placement rounds
     // one representational step below translating a material endpoint directly.
     private static (Nest Nest, Plate Plate, Part Part) MakeNest(CutOffAxis axis)
     {

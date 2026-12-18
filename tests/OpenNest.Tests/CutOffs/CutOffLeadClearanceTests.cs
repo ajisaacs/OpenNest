@@ -15,7 +15,7 @@ public class CutOffLeadClearanceTests
     [InlineData(true, true)]
     public void Leads_DoNotReplaceRecessedOutlineWithConvexHull(bool horizontal, bool curved)
     {
-        // Like P260805-10 plate 13: the main top edge is recessed 0.25 below small shoulders.
+        // The main top edge is recessed 0.25 below small shoulders.
         var program = new Program();
         program.MoveTo(0, 0);
         foreach (var point in new[]

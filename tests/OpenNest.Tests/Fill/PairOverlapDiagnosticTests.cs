@@ -1,9 +1,9 @@
 using OpenNest.CNC;
+using OpenNest.Engine;
 using OpenNest.Engine.Fill;
 using OpenNest.Geometry;
 using OpenNest.Math;
 using Xunit.Abstractions;
-using OpenNest.Engine;
 
 namespace OpenNest.Tests.Fill;
 
@@ -15,7 +15,7 @@ public class PairOverlapDiagnosticTests
 
     /// <summary>
     /// Creates a 5x3.31 rectangle with rounded corners on the top-right and bottom-right
-    /// (radius 0.5), similar to "4526 A14 PT13".
+    /// (radius 0.5).
     /// </summary>
     private static Drawing MakeRoundedRect(double w = 5.0, double h = 3.31, double r = 0.5) =>
         TestHelpers.MakeRoundedRectDrawing(w, h, r);

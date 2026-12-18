@@ -11,7 +11,7 @@ public sealed class BenchmarkRunnerTests : IDisposable
     private static readonly string SourceDxf = Path.Combine(
         "Bending",
         "TestData",
-        "4526 A14 PT11.dxf"
+        "SYN-BRACKET.dxf"
     );
 
     private readonly string _dir = Path.Combine(

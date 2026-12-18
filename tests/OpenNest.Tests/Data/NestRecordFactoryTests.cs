@@ -62,7 +62,7 @@ public class NestRecordFactoryTests
         var nest = new Nest("Job 42")
         {
             Customer = "Cozy Cat",
-            JobNumber = "4156",
+            JobNumber = "1003",
             Material = new Material("Aluminum", "5052"),
             Thickness = 0.125,
             Status = NestStatus.ToBeCut,
@@ -93,7 +93,7 @@ public class NestRecordFactoryTests
         Assert.Equal(Guid.Empty, record.Id);
         Assert.Equal("Job 42", record.Name);
         Assert.Equal("Cozy Cat", record.Customer);
-        Assert.Equal("4156", record.JobNumber);
+        Assert.Equal("1003", record.JobNumber);
         Assert.Equal("Aluminum", record.Material);
         Assert.Equal("5052", record.MaterialGrade);
         Assert.Equal(0.125, record.Thickness);

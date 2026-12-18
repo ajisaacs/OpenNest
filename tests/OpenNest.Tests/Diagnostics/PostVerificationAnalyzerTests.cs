@@ -245,14 +245,14 @@ public class PostVerificationAnalyzerTests
         Assert.Empty(Find(report, PostVerificationKind.Incomplete));
     }
 
-    // P260810-02's SULLYS-009, as converted from a source CAM: each hole's arc runs about 0.03 past
+    // A made-up part as a source CAM converts it: each hole's arc runs about 0.03 past
     // its pierce, the slot's last line runs 0.03 along its first, and the perimeter keeps a 0.02 tab.
     // Arc centers carry their own endpoint rounding, so a hole's two halves disagree by about 1e-7.
     [Fact]
     public void Rapid_ConvertedSeamOvercutsAreCheckedNotLeftIncomplete()
     {
-        var part = new Part(new Drawing("SULLYS-009", ReadProgram(Sullys009Clean)));
-        Assert.True(part.RestoreLeadInProgram(ReadProgram(Sullys009Cut), true));
+        var part = new Part(new Drawing("SYN-SEAMS", ReadProgram(ConvertedSeamsClean)));
+        Assert.True(part.RestoreLeadInProgram(ReadProgram(ConvertedSeamsCut), true));
         var report = Analyze(part);
         Assert.Empty(Find(report, PostVerificationKind.Incomplete));
         // Holes 2 and 4 really are cut free and then crossed by the rapid leaving them; holes 1
@@ -269,7 +269,7 @@ public class PostVerificationAnalyzerTests
         return program;
     }
 
-    private const string Sullys009Clean = """
+    private const string ConvertedSeamsClean = """
         G91
         G00X0.07Y0
         G03X-0.14Y0I-0.07J0
@@ -288,24 +288,24 @@ public class PostVerificationAnalyzerTests
         G03X0.02909Y-0.133669I-0.0000000236J-0.0699998916
         G01X-0.02909Y-0.006331
         G00X-1.3285Y-0.394
-        G01X0.4765Y0
-        G03X0Y0.428I0J0.214
-        G01X-0.953Y0
-        G03X0Y-0.428I0J-0.214
-        G01X0.5065Y0
+        G01X0.35Y0
+        G03X0Y0.36I0J0.18
+        G01X-0.7Y0
+        G03X0Y-0.36I0J-0.18
+        G01X0.38Y0
         G01X-0.03Y0
         G00X-0.2665Y-0.411
         G01X-0.03Y0
-        G02X0Y1.25I0J0.625
-        G01X2.1875Y0
-        G02X0.0625Y-0.0625I0J-0.0625
-        G01X0Y-1.125
-        G02X-0.0625Y-0.0625I-0.0625J0
-        G01X-2.1375Y0
+        G02X0Y1.5I0J0.75
+        G01X2.4Y0
+        G02X0.1Y-0.1I0J-0.1
+        G01X0Y-1.3
+        G02X-0.1Y-0.1I-0.1J0
+        G01X-2.35Y0
         G01X-0.02Y0
         """;
 
-    private const string Sullys009Cut = """
+    private const string ConvertedSeamsCut = """
         G91
         G01X0.07Y0:LEADIN
         G03X-0.14Y0I-0.07J0
@@ -324,20 +324,20 @@ public class PostVerificationAnalyzerTests
         G03X0.02909Y-0.133669I-0.0000000236J-0.0699998916
         G00X-1.35759Y-0.275331
         G01X0Y-0.125:LEADIN
-        G01X0.4765Y0
-        G03X0Y0.428I0J0.214
-        G01X-0.953Y0
-        G03X0Y-0.428I0J-0.214
-        G01X0.5065Y0
+        G01X0.35Y0
+        G03X0Y0.36I0J0.18
+        G01X-0.7Y0
+        G03X0Y-0.36I0J-0.18
+        G01X0.38Y0
         G00X-0.3715Y-0.540904
         G01X0.075Y0.129904:LEADIN
         G01X-0.03Y0
-        G02X0Y1.25I0J0.625
-        G01X2.1875Y0
-        G02X0.0625Y-0.0625I0J-0.0625
-        G01X0Y-1.125
-        G02X-0.0625Y-0.0625I-0.0625J0
-        G01X-2.1375Y0
+        G02X0Y1.5I0J0.75
+        G01X2.4Y0
+        G02X0.1Y-0.1I0J-0.1
+        G01X0Y-1.3
+        G02X-0.1Y-0.1I-0.1J0
+        G01X-2.35Y0
         G01X0.03Y-0.051961:LEADOUT
         """;
 

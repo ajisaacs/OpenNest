@@ -349,10 +349,10 @@ public class SavedNestsFormTests
         StaTestThread.Run(
             () =>
             {
-                var first = Record("4734-01");
+                var first = Record("1004-01");
                 first.Material = "Mild Steel";
                 first.Thickness = 0.25;
-                var second = Record("4734-02");
+                var second = Record("1004-02");
                 second.Material = "Mild Steel";
                 second.Thickness = 0.25;
                 var repository = new FakeRepository(first, second);
@@ -379,7 +379,7 @@ public class SavedNestsFormTests
                 Assert.Equal("Mild Steel", grid.Rows[0].Cells["Material"].Value);
                 Assert.Equal("48 x 96", grid.Rows[0].Cells["Size"].Value);
                 Assert.Equal(5, grid.Rows[0].Cells["Quantity"].Value);
-                Assert.Equal("4734-01 (2), 4734-02 (3)", grid.Rows[0].Cells["Nests"].Value);
+                Assert.Equal("1004-01 (2), 1004-02 (3)", grid.Rows[0].Cells["Nests"].Value);
             },
             TestTimeout,
             "The materials test did not complete.");

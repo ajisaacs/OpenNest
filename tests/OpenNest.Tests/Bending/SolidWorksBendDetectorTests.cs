@@ -81,7 +81,7 @@ public class SolidWorksBendDetectorTests
             AppContext.BaseDirectory,
             "Bending",
             "TestData",
-            "4526 A14 PT11 Test.dxf"
+            "SYN-SLOT-PLATE.dxf"
         );
         Assert.True(File.Exists(path), $"Test DXF not found: {path}");
 
@@ -113,23 +113,29 @@ public class SolidWorksBendDetectorTests
             AppContext.BaseDirectory,
             "Bending",
             "TestData",
-            "4526 A14 PT11.dxf"
+            "SYN-BRACKET.dxf"
         );
         Assert.True(File.Exists(path), $"Test DXF not found: {path}");
 
         var result = OpenNest.IO.Dxf.Import(path);
 
-        // The DXF has 2 trimmed ellipses forming an oblong slot.
+        // The DXF has 2 trimmed ellipses forming an oval slot centered at
+        // (-42, 10); they meet at x = -42, above and below the center.
         // Trimmed ellipses must not generate a closing chord line.
-        // EllipseConverter now produces arcs instead of line segments,
-        // changing the entity count. Verify arcs are present and no
-        // spurious closing chord exists.
+        // EllipseConverter produces arcs, not line segments. The cut
+        // geometry is 20 lines, 7 circles, 4 corner arcs and 36 arcs from
+        // the two ellipses (bend and etch lines are not cut geometry); a
+        // chord per ellipse would add 2 lines across the slot.
         var arcCount = result.Entities.Count(e => e is OpenNest.Geometry.Arc);
         var circleCount = result.Entities.Count(e => e is OpenNest.Geometry.Circle);
 
         Assert.True(arcCount > 0, "Expected arcs from ellipse conversion");
         Assert.True(circleCount >= 7, $"Expected at least 7 circles, got {circleCount}");
-        Assert.Equal(115, result.Entities.Count);
+        Assert.DoesNotContain(
+            result.Entities.OfType<OpenNest.Geometry.Line>(),
+            l => System.Math.Abs(l.StartPoint.X + 42) < 1e-6 && System.Math.Abs(l.EndPoint.X + 42) < 1e-6
+        );
+        Assert.Equal(67, result.Entities.Count);
     }
 
     [Fact]
@@ -139,7 +145,7 @@ public class SolidWorksBendDetectorTests
             AppContext.BaseDirectory,
             "Bending",
             "TestData",
-            "4526 A14 PT23.dxf"
+            "SYN-PAN-SPLIT-BEND.dxf"
         );
         Assert.True(File.Exists(path), $"Test DXF not found: {path}");
 
@@ -174,7 +180,7 @@ public class SolidWorksBendDetectorTests
             AppContext.BaseDirectory,
             "Bending",
             "TestData",
-            "4526 A14 PT45.dxf"
+            "SYN-CHANNEL.dxf"
         );
         Assert.True(File.Exists(path), $"Test DXF not found: {path}");
 

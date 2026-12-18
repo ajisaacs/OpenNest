@@ -11,7 +11,7 @@ public class NestServerPickerTests
     {
         var settings = new NestStorageSettings { Mode = NestStorageMode.Database, ServerUrl = "http://work:8090" };
         settings.RememberServer("http://work:8090", "Work production");
-        settings.RememberServer("http://barge.lan:8090", "Home test");
+        settings.RememberServer("http://home:8090", "Home test");
         return settings;
     }
 
@@ -36,7 +36,7 @@ public class NestServerPickerTests
         using var owner = form;
 
         Assert.Equal(
-            new[] { "Work production — http://work:8090", "Home test — http://barge.lan:8090" },
+            new[] { "Work production — http://work:8090", "Home test — http://home:8090" },
             saved.Items.Cast<object>().Select(saved.GetItemText));
         Assert.Equal(0, saved.SelectedIndex);
         Assert.Equal("http://work:8090", picker.ServerUrl);
@@ -52,7 +52,7 @@ public class NestServerPickerTests
 
         saved.SelectedIndex = 1;
 
-        Assert.Equal("http://barge.lan:8090", picker.ServerUrl);
+        Assert.Equal("http://home:8090", picker.ServerUrl);
         Assert.Equal("Home test", picker.ServerName);
         Assert.True(forget.Enabled);
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
@@ -68,7 +68,7 @@ public class NestServerPickerTests
         name.Text = "Corpus";
         Assert.Equal("Corpus", picker.ServerName);
 
-        url.Text = "http://BARGE.lan:8090/";
+        url.Text = "http://HOME:8090/";
         Assert.Equal(1, saved.SelectedIndex);
         Assert.Equal("Home test", picker.ServerName);
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
@@ -84,7 +84,7 @@ public class NestServerPickerTests
         saved.SelectedIndex = 1;
         forget.PerformClick();
 
-        Assert.Equal(new[] { "http://barge.lan:8090" }, forgotten);
+        Assert.Equal(new[] { "http://home:8090" }, forgotten);
         Assert.Single(saved.Items);
         Assert.Equal("http://work:8090", picker.ServerUrl);
         Assert.Equal("Work production", picker.ServerName);

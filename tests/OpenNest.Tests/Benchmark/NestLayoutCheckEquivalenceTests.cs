@@ -18,7 +18,7 @@ public class NestLayoutCheckEquivalenceTests
         var directory = Path.Combine(AppContext.BaseDirectory, "validator-fixtures");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "bracket.manifest.json");
-        var dxf = Path.GetFullPath(Path.Combine("Bending", "TestData", "4526 A14 PT11.dxf"));
+        var dxf = Path.GetFullPath(Path.Combine("Bending", "TestData", "SYN-BRACKET.dxf"));
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new
         {
             sheetSizes = new[] { "48x96" },

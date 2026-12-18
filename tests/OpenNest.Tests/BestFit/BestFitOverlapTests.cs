@@ -9,7 +9,7 @@ namespace OpenNest.Tests.BestFit;
 
 public class BestFitOverlapTests
 {
-    private const string DxfPath = @"C:\Users\AJ\Desktop\Templates\4526 A14 PT16.dxf";
+    // Optional local drawing; set "BestFitOverlapDxfPath" in test-config.json to use it.
     private readonly ITestOutputHelper _output;
 
     public BestFitOverlapTests(ITestOutputHelper output) => _output = output;
@@ -19,12 +19,13 @@ public class BestFitOverlapTests
 
     private static Drawing ImportDxf()
     {
-        if (!File.Exists(DxfPath))
+        var path = TestConfig.GetExistingPath("BestFitOverlapDxfPath");
+        if (path == null)
             return null;
 
-        var geometry = Dxf.GetGeometry(DxfPath);
+        var geometry = Dxf.GetGeometry(path);
         var pgm = ConvertGeometry.ToProgram(geometry);
-        return new Drawing("PT16", pgm);
+        return new Drawing(Path.GetFileNameWithoutExtension(path), pgm);
     }
 
     [Fact]

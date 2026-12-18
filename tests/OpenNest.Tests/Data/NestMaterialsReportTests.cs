@@ -11,11 +11,11 @@ public class NestMaterialsReportTests
     public void Add_GroupsSheetsByMaterialThicknessAndSize_AcrossNests()
     {
         var report = new NestMaterialsReport();
-        report.Add(Record("4734-01", "Mild Steel", "A36", 0.25),
+        report.Add(Record("1004-01", "Mild Steel", "A36", 0.25),
             NestWithPlates((48, 96, 2), (60, 120, 1)));
-        report.Add(Record("4734-02", "mild steel", "a36", 0.25),
+        report.Add(Record("1004-02", "mild steel", "a36", 0.25),
             NestWithPlates((48, 96, 3)));
-        report.Add(Record("4734-03", "Aluminum", "5052", 0.125),
+        report.Add(Record("1004-03", "Aluminum", "5052", 0.125),
             NestWithPlates((48, 96, 1)));
 
         Assert.Collection(
@@ -25,20 +25,20 @@ public class NestMaterialsReportTests
                 Assert.Equal("Aluminum", row.Material);
                 Assert.Equal(0.125, row.Thickness);
                 Assert.Equal(1, row.Quantity);
-                Assert.Equal("4734-03", row.NestList);
+                Assert.Equal("1004-03", row.NestList);
             },
             row =>
             {
                 Assert.Equal("Mild Steel", row.Material);
                 Assert.Equal((48.0, 96.0), (row.Width, row.Length));
                 Assert.Equal(5, row.Quantity);
-                Assert.Equal("4734-01 (2), 4734-02 (3)", row.NestList);
+                Assert.Equal("1004-01 (2), 1004-02 (3)", row.NestList);
             },
             row =>
             {
                 Assert.Equal((60.0, 120.0), (row.Width, row.Length));
                 Assert.Equal(1, row.Quantity);
-                Assert.Equal("4734-01", row.NestList);
+                Assert.Equal("1004-01", row.NestList);
             });
         Assert.Equal(3, report.NestNames.Count);
     }

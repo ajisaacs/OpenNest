@@ -1,7 +1,7 @@
 using OpenNest.Benchmark;
 using OpenNest.CutOffs;
-using OpenNest.Geometry;
 using OpenNest.Engine.Jobs;
+using OpenNest.Geometry;
 
 namespace OpenNest.Tests.Benchmark;
 
@@ -10,7 +10,7 @@ public sealed class JobLoaderManifestTests : IDisposable
     private static readonly string SourceDxf = Path.Combine(
         "Bending",
         "TestData",
-        "4526 A14 PT11.dxf"
+        "SYN-BRACKET.dxf"
     );
 
     private readonly string _dir = Path.Combine(

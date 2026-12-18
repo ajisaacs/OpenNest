@@ -79,7 +79,7 @@ public class TabbedPartAvoidanceTests
     {
         // The same tabbed strip and squares with the order free: along the tour's order an
         // approach can only pass over a tabbed part, but another order keeps every rapid clear,
-        // and that one is planned (P260727-05 passed over its back plate this way).
+        // and that one is planned.
         var plate = new Plate(20, 20);
         var square = new Drawing("square", LeadPathValidationTests.Rectangle(0, 0, 1, 1));
         plate.Parts.Add(new Part(square, new Vector(1, 2)));

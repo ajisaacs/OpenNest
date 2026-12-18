@@ -129,11 +129,11 @@ public class ClipperBridgeTests
     }
 
     [Fact]
-    public void Offset_PepNotchedPart_HasNoSpikes()
+    public void Offset_NotchedPart_HasNoSpikes()
     {
-        // 1.nest (PEP P260417-06): rounded-square hole, perimeter with 0.0598-wide
-        // notches and 0.015 fillets, all narrower than twice the 0.25 spacing.
-        var program = ReadProgram(PepNotchedPart);
+        // Made-up part: rounded-square hole, perimeter with 0.0598-wide notches
+        // and 0.015 fillets, all narrower than twice the 0.25 spacing.
+        var program = ReadProgram(NotchedPart);
         var entities = ConvertProgram.ToGeometry(program)
             .Where(e => e.Layer != SpecialLayers.Rapid)
             .ToList();
@@ -243,64 +243,50 @@ public class ClipperBridgeTests
         return new ProgramReader(stream).Read();
     }
 
-    private const string PepNotchedPart = """
+    private const string NotchedPart = """
         G91
-        G00X-8.003411Y12.354904
-        G01X0Y5.03125
-        G03X-2.3125Y2.3125I-2.3125J0
-        G01X-10.0625Y0
-        G03X-2.3125Y-2.3125I0J-2.3125
-        G01X0Y-10.0625
-        G03X2.3125Y-2.3125I2.3125J0
-        G01X10.0625Y0
-        G03X2.3125Y2.3125I0J2.3125
-        G01X0Y5.03125
-        G00X10.200865Y-12.347161
-        G01X-2.182454Y0
+        G00X21Y12
+        G01X0Y4
+        G03X-2Y2I-2J0
+        G01X-8Y0
+        G03X-2Y-2I0J-2
+        G01X0Y-8
+        G03X2Y-2I2J0
+        G01X8Y0
+        G03X2Y2I0J2
+        G01X0Y4
+        G00X8.9375Y-10.5
+        G01X-2.9225Y0
         G03X-0.015Y-0.015I0J-0.015
-        G01X0Y-1.457646
+        G01X0Y-1.47
         G02X-0.015Y-0.015I-0.015J0
-        G01X-30.664322Y0
-        G02X-0.015Y0.015I0J0.015
-        G01X0Y1.1725
-        G01X0.072967Y0.149903
-        G02X0.013487Y0.008435I0.013487J-0.006565
-        G01X0.620707Y0
-        G03X0.015Y0.015I0J0.015
-        G01X0Y0.396469
-        G03X-0.015Y0.015I-0.015J0
-        G01X-0.4225Y0
-        G01X0Y0.095339
-        G01X-2.419615Y0
+        G01X-25.9225Y0
         G02X-0.0625Y0.0625I0J0.0625
-        G01X0Y23.809322
+        G01X0Y1.1225
+        G03X-0.015Y0.015I-0.015J0
+        G01X-0.9225Y0
+        G02X-0.0625Y0.0625I0J0.0625
+        G01X0Y21.675
         G02X0.0625Y0.0625I0.0625J0
-        G01X2.405015Y0
+        G01X2.9225Y0
         G03X0.015Y0.015I0J0.015
-        G01X0Y1.837647
+        G01X0Y0.97
         G02X0.015Y0.015I0.015J0
-        G01X4.005139Y0
-        G02X0.015Y-0.015I0J-0.015
-        G01X0Y-0.3573
-        G03X0.0598Y0I0.03J0
-        G01X0Y0.974934
-        G02X0.0625Y0.0625I0.0625J0
-        G01X25.420246Y0
+        G01X4.985Y0
+        G01X0Y-0.6
+        G03X0.0598Y0I0.0299J0
+        G01X0Y0.6
+        G01X13.9402Y0
+        G01X0Y-0.6
+        G03X0.0598Y0I0.0299J0
+        G01X0Y0.6
+        G01X4.8777Y0
         G02X0.0625Y-0.0625I0J-0.0625
-        G01X0Y-0.974934
-        G03X0.0598Y0I0.03J0
-        G01X0Y0.3573
-        G02X0.015Y0.015I0.015J0
-        G01X0.679276Y0
-        G02X0.015Y-0.015I0J-0.015
-        G01X0Y-1.457647
+        G01X0Y-0.7225
         G03X0.015Y-0.015I0.015J0
-        G01X1.145147Y0
-        G02X0.015Y-0.015I0J-0.015
-        G01X0Y-0.709988
-        G03X0.015Y-0.015I0.015J0
-        G01X0.944807Y0
+        G01X2.9225Y0
         G02X0.0625Y-0.0625I0J-0.0625
-        G01X0Y-23.891834
+        G01X0Y-21.575
+        G02X-0.0625Y-0.0625I-0.0625J0
         """;
 }

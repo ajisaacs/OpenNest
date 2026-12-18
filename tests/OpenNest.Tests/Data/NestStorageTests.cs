@@ -41,14 +41,14 @@ public class NestStorageSettingsTests : IDisposable
         var settings = new NestStorageSettings
         {
             Mode = NestStorageMode.Database,
-            ServerUrl = "http://barge.lan:8090/",
+            ServerUrl = "http://home:8090/",
         };
 
         settings.Save(FilePath);
         var loaded = NestStorageSettings.Load(FilePath);
 
         Assert.Equal(NestStorageMode.Database, loaded.Mode);
-        Assert.Equal("http://barge.lan:8090", loaded.ServerUrl);
+        Assert.Equal("http://home:8090", loaded.ServerUrl);
         Assert.True(loaded.IsDatabaseMode);
     }
 
@@ -88,18 +88,18 @@ public class NestStorageSettingsTests : IDisposable
     public void Load_FileWithoutServers_ListsTheServerInUse()
     {
         Directory.CreateDirectory(_directory);
-        File.WriteAllText(FilePath, """{ "mode": 1, "serverUrl": "http://barge.lan:8090/" }""");
+        File.WriteAllText(FilePath, """{ "mode": 1, "serverUrl": "http://home:8090/" }""");
 
         var loaded = NestStorageSettings.Load(FilePath);
 
-        Assert.Equal(new SavedNestServer("", "http://barge.lan:8090"), Assert.Single(loaded.Servers));
+        Assert.Equal(new SavedNestServer("", "http://home:8090"), Assert.Single(loaded.Servers));
     }
 
     [Fact]
     public void SaveThenLoad_KeepsNamedServersInOrder()
     {
         var settings = new NestStorageSettings { Mode = NestStorageMode.Database, ServerUrl = "http://work:8090" };
-        settings.RememberServer("http://barge.lan:8090/", " Home test ");
+        settings.RememberServer("http://home:8090/", " Home test ");
         settings.RememberServer("http://work:8090", "Work production");
 
         settings.Save(FilePath);
@@ -108,7 +108,7 @@ public class NestStorageSettingsTests : IDisposable
         Assert.Equal(
             new[]
             {
-                new SavedNestServer("Home test", "http://barge.lan:8090"),
+                new SavedNestServer("Home test", "http://home:8090"),
                 new SavedNestServer("Work production", "http://work:8090"),
             },
             loaded.Servers);

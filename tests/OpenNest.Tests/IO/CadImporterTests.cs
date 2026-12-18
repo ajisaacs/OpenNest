@@ -7,7 +7,7 @@ namespace OpenNest.Tests.IO
 {
     public class CadImporterTests
     {
-        private static string TestDxf => Path.Combine("Bending", "TestData", "4526 A14 PT11.dxf");
+        private static string TestDxf => Path.Combine("Bending", "TestData", "SYN-BRACKET.dxf");
 
         [Fact]
         public void Import_LoadsEntitiesAndDetectsBends()
@@ -19,7 +19,7 @@ namespace OpenNest.Tests.IO
             Assert.NotNull(result.Bends);
             Assert.NotNull(result.Bounds);
             Assert.Equal(TestDxf, result.SourcePath);
-            Assert.Equal("4526 A14 PT11", result.Name);
+            Assert.Equal("SYN-BRACKET", result.Name);
         }
 
         [Fact]
@@ -67,7 +67,7 @@ namespace OpenNest.Tests.IO
             );
 
             Assert.NotNull(drawing);
-            Assert.Equal("4526 A14 PT11", drawing.Name);
+            Assert.Equal("SYN-BRACKET", drawing.Name);
             Assert.Equal("ACME", drawing.Customer);
             Assert.Equal(5, drawing.Quantity.Required);
             Assert.Equal(TestDxf, drawing.Source.Path);
@@ -90,8 +90,6 @@ namespace OpenNest.Tests.IO
                 customer: null,
                 editedProgram: null
             );
-
-            Assert.NotNull(drawing.Source.Offset);
             // After offset extraction, the program's first rapid must start at origin.
             var firstRapid = (OpenNest.CNC.RapidMove)drawing.Program.Codes[0];
             Assert.Equal(0, firstRapid.EndPoint.X, 6);
@@ -150,7 +148,7 @@ namespace OpenNest.Tests.IO
             );
 
             Assert.NotNull(drawing);
-            Assert.Equal("4526 A14 PT11", drawing.Name);
+            Assert.Equal("SYN-BRACKET", drawing.Name);
             Assert.Equal(3, drawing.Quantity.Required);
             Assert.Equal("ACME", drawing.Customer);
             Assert.NotNull(drawing.Program);

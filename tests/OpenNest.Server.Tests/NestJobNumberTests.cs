@@ -32,10 +32,10 @@ public sealed class NestJobNumberTests
         using var factory = new ServerFactory();
         using var database = new NestDatabase(factory.DatabasePath, pooling: false);
         database.Insert(Guid.NewGuid(), Record("A", "1002-02"), [1]);
-        database.Insert(Guid.NewGuid(), Record("B", "1001-88R, 4156"), [1]);
+        database.Insert(Guid.NewGuid(), Record("B", "1001-88R, 1003"), [1]);
         database.Insert(Guid.NewGuid(), Record("C", ""), [1]);
 
-        var found = database.Query(new NestQuery { Search = "4156" });
+        var found = database.Query(new NestQuery { Search = "1003" });
         Assert.Equal("B", Assert.Single(found.Items).Name);
 
         var sorted = database.Query(new NestQuery { Sort = NestSortField.JobNumber, Descending = false });

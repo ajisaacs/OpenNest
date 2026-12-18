@@ -9,7 +9,7 @@ namespace OpenNest.Tests.Engine;
 
 public class EngineOverlapTests
 {
-    private const string DxfPath = @"C:\Users\AJ\Desktop\Templates\4526 A14 PT15.dxf";
+    // Optional local drawing; set "OverlapDxfPath" in test-config.json to use it.
     private readonly ITestOutputHelper _output;
 
     public EngineOverlapTests(ITestOutputHelper output)
@@ -19,12 +19,13 @@ public class EngineOverlapTests
 
     private static Drawing? ImportDxf()
     {
-        if (!System.IO.File.Exists(DxfPath))
+        var path = TestConfig.GetExistingPath("OverlapDxfPath");
+        if (path == null)
             return null;
 
-        var geometry = Dxf.GetGeometry(DxfPath);
+        var geometry = Dxf.GetGeometry(path);
         var pgm = ConvertGeometry.ToProgram(geometry);
-        return new Drawing("PT15", pgm);
+        return new Drawing(System.IO.Path.GetFileNameWithoutExtension(path), pgm);
     }
 
     [Theory]
