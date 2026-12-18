@@ -180,7 +180,7 @@ the plan is stale: replan before **Apply**.
 
 A drop cut down a few times gets too small to tell which way its grain runs. Tick **Marks >
 Etch the grain on drops** and every drop the plate's [cut-offs](#scrap-cut-offs) free from the
-sheet gets an arrow along the grain, with **GRAIN** in it, etched before anything on the
+sheet gets a line along the grain with a barb at each end, etched before anything on the
 sheet is cut. The arrow sits in the edge spacing along one of the drop's edges, so when the
 drop is nested again no part lands on it. It follows the plate's
 [grain](edit-plates.md#grain), so set it before you plan.

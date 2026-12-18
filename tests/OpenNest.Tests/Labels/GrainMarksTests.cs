@@ -68,6 +68,13 @@ public class GrainMarksTests
         // Along the sheet's origin-side edge, between its kerf and the edge spacing; the far edge
         // (Y 48) is left out.
         Assert.True(bounds.Bottom >= 0.03 - 1e-9 && bounds.Top <= 0.5 + 1e-9, $"{bounds}");
+
+        // One stroke: a line along the grain with a barb back from each end, on opposite sides.
+        var points = Assert.Single(mark.Strokes).Points().ToList();
+        Assert.Equal(4, points.Count);
+        Assert.Equal(points[1].Y, points[2].Y, 9);
+        Assert.True(points[0].X > points[1].X && points[3].X < points[2].X, "Each barb runs back along the line.");
+        Assert.True((points[0].Y - points[1].Y) * (points[3].Y - points[1].Y) < 0, "The barbs are on opposite sides.");
     }
 
     [Fact]
@@ -345,7 +352,7 @@ public class GrainMarksTests
         // The rapid out from the plate origin to the tail is longer than the default 12 in.
         var first = codes.FindIndex(code => code is RapidMove);
         Assert.True(HeadRaise.IsSafetyMarker(codes[first - 1]));
-        // The short rapids between strokes are not.
+        // Each mark is one stroke, so that is the only rapid.
         Assert.Equal(1, codes.Count(HeadRaise.IsMarker));
 
         plate.CuttingParameters.LongRapidRaiseDistance = 0;

@@ -11,7 +11,7 @@ namespace OpenNest.Labels
 {
     /// <summary>
     /// One drop's grain mark: the piece the plate's cut-offs free with no part material in it,
-    /// and the etch strokes (a double-headed arrow along the grain with "GRAIN" in its shaft) in
+    /// and the etch stroke (a line along the grain with a barb at each end, on opposite sides) in
     /// plate coordinates, in the edge spacing along one of the drop's edges. <see cref="Strokes"/> is
     /// null, with a <see cref="Reason"/>, when the drop has no clear spot for the mark.
     /// </summary>
@@ -33,7 +33,7 @@ namespace OpenNest.Labels
         /// <summary>The name posts give the marks' program.</summary>
         public const string Name = "GRAIN";
 
-        // Sizes in inches, scaled for a millimeter plate. The mark is as tall as its text: as tall
+        // Sizes in inches, scaled for a millimeter plate. The mark is as tall as its barbs spread: as tall
         // as the edge spacing holds clear of the kerf, up to the most; under the least, the least
         // centered on the spacing line.
         private const double MaxHeight = 0.25;
@@ -512,28 +512,19 @@ namespace OpenNest.Labels
         /// <summary>
         /// The mark, <paramref name="height"/> tall and <paramref name="length"/> long, centered on
         /// <paramref name="center"/> and turned by <paramref name="angle"/> (0 along X, a quarter turn
-        /// to read upward along Y): a double-headed arrow with "GRAIN" in the middle of its shaft.
+        /// to run upward along Y): a line along the grain with one barb back from each end, the
+        /// first on one side and the last on the other, etched in a single stroke. No text: at
+        /// the size the edge spacing allows it would not be legible.
         /// </summary>
         private static List<Stroke> Mark(double height, double length, Vector center, double angle)
         {
             var half = height / 2;
-            var head = height;
-            var textWidth = StrokeFont.Measure(Name) * height;
-            var gap = 0.4 * height;
-            var textLeft = (length - textWidth) / 2;
-
-            var strokes = new List<Stroke>();
-            foreach (var stroke in StrokeFont.Strokes(Name, height))
-                strokes.Add(stroke.Map(point => new Vector(point.X + textLeft, point.Y - half)));
-            // The arrow in four strokes, each short rapid moving on along it.
-            strokes.Add(Line(new Vector(head, -half * 0.8), new Vector(0, 0)));
-            strokes.Add(Line(new Vector(head, half * 0.8), new Vector(0, 0), new Vector(textLeft - gap, 0)));
-            strokes.Add(Line(new Vector(textLeft + textWidth + gap, 0), new Vector(length, 0),
-                new Vector(length - head, half * 0.8)));
-            strokes.Add(Line(new Vector(length - head, -half * 0.8), new Vector(length, 0)));
+            var head = System.Math.Min(2 * height, length / 4);
+            var stroke = Line(new Vector(head, half), new Vector(0, 0), new Vector(length, 0),
+                new Vector(length - head, -half));
 
             var middle = new Vector(length / 2, 0);
-            return strokes.ConvertAll(stroke => stroke.Map(point => center + (point - middle).Rotate(angle)));
+            return [stroke.Map(point => center + (point - middle).Rotate(angle))];
         }
 
         private static Stroke Line(Vector start, params Vector[] points)

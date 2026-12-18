@@ -19,20 +19,20 @@ line around the parts it crosses is ignored: it happens only where material is.
 
 ## The mark
 
-A double-headed arrow along `Plate.GrainAngle` with `GRAIN` in the middle of its shaft, read left
-to right or upward, etched in the **edge spacing** along one of the drop's edges that runs with the
-grain. Parts nested on the drop later keep the edge spacing clear, so the mark never ends up on
+A line along `Plate.GrainAngle` with a barb back from each end, the first on one side and the
+last on the other, etched in one stroke in the **edge spacing** along one of the drop's edges
+that runs with the grain. It has no text, which would not be legible at that size. Parts nested on the drop later keep the edge spacing clear, so the mark never ends up on
 one; the middle of the drop is never used.
 
 - The edges are the drop's boundary stretches (`GrainMarks.DropEdge`): cut-off lines with another
   piece beyond them first, then the sheet's origin-side edges. Its far edges are left out, since
   oversize stock puts the real edge beyond them, and so is a line that stops inside the drop,
-  which has the drop on both sides. An edge's depth is how far the drop reaches in from it. Longer edges come first; along an edge the middle is tried first, then spots
-  out from it.
+  which has the drop on both sides. An edge's depth is how far the drop reaches in from it.
+  Longer edges come first; along an edge the middle is tried first, then spots out from it.
 - The band is the plate's narrowest `EdgeSpacing` side (the drop may be loaded either way round),
   from 0.03 in off the edge (clear of the kerf) to the spacing line. The mark is as tall as its
-  text, as tall as the band holds up to 0.25 in, centered in the band, and 3 in long, or 2 in on a
-  shorter edge.
+  barbs spread (each running back twice that along the line), as tall as the band holds up to
+  0.25 in, centered in the band, and 3 in long, or 2 in on a shorter edge.
 - Where the band holds less than 0.08 in, a 0.08 in mark is centered on the spacing line, where a
   part nested against the spacing is cut over it: at most 0.04 in reaches past the line. Spacing
   too narrow for that to keep clear of the kerf (under 0.07 in) gets no marks

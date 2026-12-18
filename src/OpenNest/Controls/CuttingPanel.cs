@@ -355,7 +355,7 @@ namespace OpenNest.Controls
                 Margin = new Padding(0, 3, 0, 3),
             };
             toolTip.SetToolTip(chkGrainMarks,
-                "Before anything on the sheet is cut, etches an arrow along the plate's grain with GRAIN in it "
+                "Before anything on the sheet is cut, etches a line with a barb at each end along the plate's grain "
                 + "in the edge spacing of every drop the cut-offs free from the sheet, so a drop cut down again "
                 + "still shows which way its grain runs and no part nested on it later is etched.");
             column.Controls.Add(chkGrainMarks);
