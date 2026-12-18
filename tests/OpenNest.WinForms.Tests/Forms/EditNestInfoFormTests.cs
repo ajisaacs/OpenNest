@@ -75,6 +75,30 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
+    public void Labels_FitOnOneLine()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            form.LoadNestInfo(AcceptanceNest());
+            form.Show();
+            Application.DoEvents();
+
+            // A label column narrower than its text wraps the colon onto a second line.
+            foreach (var label in Descendants(form).OfType<Label>().Where(l => l.Visible && l.AutoSize))
+            {
+                var oneLine = label.GetPreferredSize(System.Drawing.Size.Empty).Height; // no width limit: the text on one line
+                Assert.True(label.Height <= oneLine, $"\"{label.Text}\" wraps: {label.Height} px high, one line is {oneLine} px");
+            }
+
+            form.Close();
+        });
+    }
+
+    private static IEnumerable<Control> Descendants(Control parent) =>
+        parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Descendants(c)));
+
+    [Fact]
     public void JobNumber_LoadsAndSavesSeveralJobs()
     {
         RunSta(() =>
