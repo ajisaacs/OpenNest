@@ -103,6 +103,12 @@ order as you unload. Cut-offs get no label.
 Printers often shift the page a little. Before printing on a new box of labels:
 
 1. Click **Alignment Page...**. A page with the outline of every label opens.
-2. Print it on plain paper at actual size (100%, not "fit to page").
-3. Hold it against a label sheet up to a light. Each outline should sit on its label. If
-   the whole page is off, adjust the printer's margins or paper tray, not the labels.
+2. Print it on plain paper at actual size (100%, not "fit to page"). Label PDFs ask the
+   print dialog for actual size, so it should already be chosen; check it anyway.
+3. Hold it against a label sheet up to a light. Each outline should sit on its label.
+4. If every outline is off by the same amount, measure how far and enter it under
+   **Printer offset** on the Sheet tab: **Move right** and **Move down**, in inches
+   (negative moves left or up). For outlines printed 1/16" too high, enter 0.0625 in
+   **Move down**. Labels and the alignment page both move, and the offset is remembered.
+5. Print the alignment page again to check. If the shift changes from sheet to sheet,
+   snug the paper tray's guides instead: an offset cannot fix a sheet that feeds crooked.

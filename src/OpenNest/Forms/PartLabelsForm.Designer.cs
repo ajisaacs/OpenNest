@@ -41,6 +41,12 @@ namespace OpenNest.Forms
             this.labelCopies = new System.Windows.Forms.Label();
             this.copiesBox = new System.Windows.Forms.NumericUpDown();
             this.startGroup = new System.Windows.Forms.GroupBox();
+            this.offsetGroup = new System.Windows.Forms.GroupBox();
+            this.labelOffsetX = new System.Windows.Forms.Label();
+            this.offsetXBox = new System.Windows.Forms.NumericUpDown();
+            this.labelOffsetY = new System.Windows.Forms.Label();
+            this.offsetYBox = new System.Windows.Forms.NumericUpDown();
+            this.offsetNote = new System.Windows.Forms.Label();
             this.startNote = new System.Windows.Forms.Label();
             this.sheetPicker = new OpenNest.Controls.LabelSheetPicker();
             this.drawingsGrid = new System.Windows.Forms.DataGridView();
@@ -64,6 +70,9 @@ namespace OpenNest.Forms
             this.platesGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.copiesBox)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.boxWeightBox)).BeginInit();
+            this.offsetGroup.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.offsetXBox)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.offsetYBox)).BeginInit();
             this.startGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).BeginInit();
             this.bottomPanel1.SuspendLayout();
@@ -107,6 +116,7 @@ namespace OpenNest.Forms
             this.sheetTab.Controls.Add(this.labelCopies);
             this.sheetTab.Controls.Add(this.copiesBox);
             this.sheetTab.Controls.Add(this.startGroup);
+            this.sheetTab.Controls.Add(this.offsetGroup);
             this.sheetTab.Location = new System.Drawing.Point(4, 24);
             this.sheetTab.Name = "sheetTab";
             this.sheetTab.Padding = new System.Windows.Forms.Padding(3);
@@ -207,6 +217,68 @@ namespace OpenNest.Forms
             this.copiesBox.TabIndex = 3;
             this.copiesBox.Value = new decimal(new int[] { 1, 0, 0, 0 });
             this.copiesBox.ValueChanged += new System.EventHandler(this.Option_Changed);
+            //
+            // offsetGroup
+            //
+            this.offsetGroup.Controls.Add(this.labelOffsetX);
+            this.offsetGroup.Controls.Add(this.offsetXBox);
+            this.offsetGroup.Controls.Add(this.labelOffsetY);
+            this.offsetGroup.Controls.Add(this.offsetYBox);
+            this.offsetGroup.Controls.Add(this.offsetNote);
+            this.offsetGroup.Location = new System.Drawing.Point(6, 278);
+            this.offsetGroup.Name = "offsetGroup";
+            this.offsetGroup.Size = new System.Drawing.Size(446, 84);
+            this.offsetGroup.TabIndex = 5;
+            this.offsetGroup.TabStop = false;
+            this.offsetGroup.Text = "Printer offset (inches)";
+            //
+            // labelOffsetX
+            //
+            this.labelOffsetX.AutoSize = true;
+            this.labelOffsetX.Location = new System.Drawing.Point(12, 27);
+            this.labelOffsetX.Name = "labelOffsetX";
+            this.labelOffsetX.Size = new System.Drawing.Size(70, 15);
+            this.labelOffsetX.TabIndex = 0;
+            this.labelOffsetX.Text = "Move right:";
+            //
+            // offsetXBox
+            //
+            this.offsetXBox.DecimalPlaces = 3;
+            this.offsetXBox.Increment = new decimal(new int[] { 5, 0, 0, 196608 });
+            this.offsetXBox.Location = new System.Drawing.Point(92, 24);
+            this.offsetXBox.Maximum = new decimal(new int[] { 5, 0, 0, 65536 });
+            this.offsetXBox.Minimum = new decimal(new int[] { 5, 0, 0, -2147418112 });
+            this.offsetXBox.Name = "offsetXBox";
+            this.offsetXBox.Size = new System.Drawing.Size(70, 23);
+            this.offsetXBox.TabIndex = 1;
+            //
+            // labelOffsetY
+            //
+            this.labelOffsetY.AutoSize = true;
+            this.labelOffsetY.Location = new System.Drawing.Point(190, 27);
+            this.labelOffsetY.Name = "labelOffsetY";
+            this.labelOffsetY.Size = new System.Drawing.Size(70, 15);
+            this.labelOffsetY.TabIndex = 2;
+            this.labelOffsetY.Text = "Move down:";
+            //
+            // offsetYBox
+            //
+            this.offsetYBox.DecimalPlaces = 3;
+            this.offsetYBox.Increment = new decimal(new int[] { 5, 0, 0, 196608 });
+            this.offsetYBox.Location = new System.Drawing.Point(270, 24);
+            this.offsetYBox.Maximum = new decimal(new int[] { 5, 0, 0, 65536 });
+            this.offsetYBox.Minimum = new decimal(new int[] { 5, 0, 0, -2147418112 });
+            this.offsetYBox.Name = "offsetYBox";
+            this.offsetYBox.Size = new System.Drawing.Size(70, 23);
+            this.offsetYBox.TabIndex = 3;
+            //
+            // offsetNote
+            //
+            this.offsetNote.Location = new System.Drawing.Point(12, 54);
+            this.offsetNote.Name = "offsetNote";
+            this.offsetNote.Size = new System.Drawing.Size(424, 22);
+            this.offsetNote.TabIndex = 4;
+            this.offsetNote.Text = "Negative moves left or up. The alignment page moves with the labels.";
             //
             // startGroup
             //
@@ -419,6 +491,10 @@ namespace OpenNest.Forms
             this.platesGroup.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.copiesBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.boxWeightBox)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.offsetXBox)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.offsetYBox)).EndInit();
+            this.offsetGroup.ResumeLayout(false);
+            this.offsetGroup.PerformLayout();
             this.startGroup.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.drawingsGrid)).EndInit();
             this.sheetTab.ResumeLayout(false);
@@ -446,6 +522,12 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Label labelCopies;
         private System.Windows.Forms.NumericUpDown copiesBox;
         private System.Windows.Forms.GroupBox startGroup;
+        private System.Windows.Forms.GroupBox offsetGroup;
+        private System.Windows.Forms.Label labelOffsetX;
+        private System.Windows.Forms.NumericUpDown offsetXBox;
+        private System.Windows.Forms.Label labelOffsetY;
+        private System.Windows.Forms.NumericUpDown offsetYBox;
+        private System.Windows.Forms.Label offsetNote;
         private System.Windows.Forms.Label startNote;
         private OpenNest.Controls.LabelSheetPicker sheetPicker;
         private System.Windows.Forms.DataGridView drawingsGrid;

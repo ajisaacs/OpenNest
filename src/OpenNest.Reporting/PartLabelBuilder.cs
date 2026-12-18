@@ -78,6 +78,18 @@ public sealed record PartLabelOptions
     /// </summary>
     public double CatalogDensity { get; init; }
 
+    /// <summary>
+    /// How far to move everything printed to the right, in inches (negative moves it left), to
+    /// correct a printer's offset; see <see cref="MaximumOffset"/>.
+    /// </summary>
+    public double OffsetX { get; init; }
+
+    /// <summary>How far to move everything printed down, in inches (negative moves it up).</summary>
+    public double OffsetY { get; init; }
+
+    /// <summary>The largest print offset either way, in inches.</summary>
+    public const double MaximumOffset = 0.5;
+
     /// <summary>The choice for <paramref name="name"/>: its own, else Auto.</summary>
     public PartLabelChoice ChoiceFor(string? name)
     {
@@ -200,6 +212,12 @@ public sealed record PartLabelSnapshot(string NestName, string JobNumber, string
 
     /// <summary>Why a label that should carry a barcode does not, one line per drawing name.</summary>
     public ImmutableArray<string> BarcodeProblems { get; init; } = [];
+
+    /// <summary>How far everything is printed right of its place, in inches (<see cref="PartLabelOptions.OffsetX"/>).</summary>
+    public double OffsetX { get; init; }
+
+    /// <summary>How far everything is printed below its place, in inches (<see cref="PartLabelOptions.OffsetY"/>).</summary>
+    public double OffsetY { get; init; }
 
     /// <summary>The nest's drawings as the report captured them, for box labels' part pictures.</summary>
     public ImmutableArray<ReportDrawing> Drawings { get; init; } = [];
@@ -350,6 +368,8 @@ public static class PartLabelBuilder
             BarcodeRequested = options.Barcode,
             BarcodeProblems = [.. problems],
             Drawings = report.Drawings,
+            OffsetX = options.OffsetX,
+            OffsetY = options.OffsetY,
         };
     }
 
@@ -438,8 +458,15 @@ public static class PartLabelBuilder
             throw new ArgumentOutOfRangeException(nameof(options), $"The start column must be 1 to {layout.Columns}.");
         if (options.CopiesPerPart < 1)
             throw new ArgumentOutOfRangeException(nameof(options), "Each part needs at least one label.");
+        if (!IsOffset(options.OffsetX) || !IsOffset(options.OffsetY))
+            throw new ArgumentOutOfRangeException(nameof(options),
+                $"The print offset must be {PartLabelOptions.MaximumOffset} in or less either way.");
         return layout;
     }
+
+    /// <summary>True for a print offset the options take: finite and at most <see cref="PartLabelOptions.MaximumOffset"/> either way.</summary>
+    public static bool IsOffset(double inches) =>
+        double.IsFinite(inches) && System.Math.Abs(inches) <= PartLabelOptions.MaximumOffset;
 
     private static PartLabelKind KindOf(Drawing drawing, PartLabelChoice choice, LabelSheetLayout layout, Units units,
         PartLabelFit fit) =>

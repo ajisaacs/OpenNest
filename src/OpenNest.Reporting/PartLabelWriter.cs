@@ -20,6 +20,8 @@ public static class PartLabelWriter
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     // The tag that marks a box label beside its name.
     private const string BoxMark = "BOX";
+    // The viewer preference that turns a print dialog's page scaling off by default.
+    internal const string PrintScalingKey = "/PrintScaling";
 
     /// <summary>Writes the labels; thread-safe, serialized with the other reports.</summary>
     public static void Write(PartLabelSnapshot snapshot, string destination)
@@ -51,7 +53,7 @@ public static class PartLabelWriter
                             position = 0;
                     }
                     var cell = layout.Cell(position++);
-                    var box = new XRect(cell.Left * PointsPerInch, cell.Top * PointsPerInch,
+                    var box = new XRect((cell.Left + snapshot.OffsetX) * PointsPerInch, (cell.Top + snapshot.OffsetY) * PointsPerInch,
                         cell.Width * PointsPerInch, cell.Height * PointsPerInch);
                     var state = gfx.Save();
                     gfx.IntersectClip(box);
@@ -69,20 +71,26 @@ public static class PartLabelWriter
     }
 
     /// <summary>
-    /// One page outlining every label of <paramref name="layout"/>. Printed at actual size on
-    /// plain paper and held against a label sheet, it shows how far the printer shifts the page.
+    /// One page outlining every label of <paramref name="layout"/>, moved by the print offset
+    /// (<paramref name="offsetX"/> right, <paramref name="offsetY"/> down, in inches) as the labels
+    /// are. Printed at actual size on plain paper and held against a label sheet, it shows how far
+    /// the printer still shifts the page.
     /// </summary>
-    public static void WriteAlignmentPage(LabelSheetLayout layout, string destination, DateTimeOffset generatedAt)
+    public static void WriteAlignmentPage(LabelSheetLayout layout, string destination, DateTimeOffset generatedAt,
+        double offsetX = 0, double offsetY = 0)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
         ReportFonts.ValidateText(layout.Name, "Label layout name");
+        if (!PartLabelBuilder.IsOffset(offsetX) || !PartLabelBuilder.IsOffset(offsetY))
+            throw new ArgumentOutOfRangeException(nameof(offsetX),
+                $"The print offset must be {PartLabelOptions.MaximumOffset} in or less either way.");
         lock (NestPdfWriter.RenderLock)
         {
             ReportFonts.Initialize();
             using var pdf = NewDocument($"Label alignment test: {layout.Name}", generatedAt);
             using (var gfx = XGraphics.FromPdfPage(AddPage(pdf, layout)))
-                DrawAlignment(gfx, layout);
+                DrawAlignment(gfx, layout, offsetX, offsetY);
             AtomicReportFile.Write(destination, stream => pdf.Save(stream, false));
         }
     }
@@ -96,6 +104,9 @@ public static class PartLabelWriter
         pdf.Info.Title = title;
         pdf.Info.Creator = "OpenNest";
         pdf.Info.CreationDate = generatedAt.UtcDateTime;
+        // Ask the print dialog for actual size: label sheets misprint when fitted to the page.
+        // Chromium (WebView2, Edge) and Acrobat open with "Fit to page" off when a PDF says so.
+        pdf.ViewerPreferences.Elements.SetName(PrintScalingKey, "/None");
         return pdf;
     }
 
@@ -306,7 +317,18 @@ public static class PartLabelWriter
         NestPdfWriter.DrawGeometry(gfx, geometry, fit, new XPen(XColors.Black, 0.5), Thumbnail);
     }
 
-    private static void DrawAlignment(XGraphics gfx, LabelSheetLayout layout)
+    /// <summary>"Offset: 0.056 in down" or "No offset", as the alignment page states it.</summary>
+    internal static string OffsetText(double offsetX, double offsetY)
+    {
+        var parts = new List<string>();
+        if (offsetX != 0)
+            parts.Add($"{System.Math.Abs(offsetX).ToString("0.###", Invariant)} in {(offsetX > 0 ? "right" : "left")}");
+        if (offsetY != 0)
+            parts.Add($"{System.Math.Abs(offsetY).ToString("0.###", Invariant)} in {(offsetY > 0 ? "down" : "up")}");
+        return parts.Count == 0 ? "No print offset" : "Print offset: " + string.Join(", ", parts);
+    }
+
+    private static void DrawAlignment(XGraphics gfx, LabelSheetLayout layout, double offsetX, double offsetY)
     {
         var heading = Font(9, true);
         var note = Font(7, false);
@@ -319,6 +341,8 @@ public static class PartLabelWriter
                 new XRect(0, top / 2 - 11, pageWidth, 11), XStringFormats.Center);
             gfx.DrawString("Print at actual size (100%, no fit to page) on plain paper, then hold it against a label sheet up to a light.",
                 note, muted, new XRect(0, top / 2, pageWidth, 10), XStringFormats.Center);
+            gfx.DrawString(OffsetText(offsetX, offsetY), note, muted,
+                new XRect(0, top / 2 + 9, pageWidth, 10), XStringFormats.Center);
         }
         var outline = new XPen(XColors.Black, 0.5);
         var cross = new XPen(XColors.Black, 0.35);
@@ -328,7 +352,7 @@ public static class PartLabelWriter
             for (var column = 0; column < layout.Columns; column++)
             {
                 var cell = layout.Cell(row, column);
-                var box = new XRect(cell.Left * PointsPerInch, cell.Top * PointsPerInch,
+                var box = new XRect((cell.Left + offsetX) * PointsPerInch, (cell.Top + offsetY) * PointsPerInch,
                     cell.Width * PointsPerInch, cell.Height * PointsPerInch);
                 gfx.DrawRoundedRectangle(outline, box, new XSize(radius, radius));
                 var center = new XPoint(box.X + box.Width / 2, box.Y + box.Height / 2);

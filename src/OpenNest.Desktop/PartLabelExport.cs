@@ -81,9 +81,9 @@ public static class PartLabelExport
     public static void Write(PartLabelSnapshot snapshot, string destination) =>
         PartLabelWriter.Write(snapshot, destination);
 
-    /// <summary>Writes the layout's alignment test page.</summary>
-    public static void WriteAlignmentPage(LabelSheetLayout layout, string destination) =>
-        PartLabelWriter.WriteAlignmentPage(layout, destination, DateTimeOffset.Now);
+    /// <summary>Writes the layout's alignment test page, moved by the print offset (inches right and down) as labels are.</summary>
+    public static void WriteAlignmentPage(LabelSheetLayout layout, string destination, double offsetX = 0, double offsetY = 0) =>
+        PartLabelWriter.WriteAlignmentPage(layout, destination, DateTimeOffset.Now, offsetX, offsetY);
 
     /// <summary>
     /// What the dialog says the options print: "47 labels on 2 sheets", or with box labels
@@ -145,6 +145,8 @@ public sealed record PartLabelSettings
     public const string BoxesPerPlateName = "PartLabelBoxesPerPlate";
     public const string ChoicesName = "PartLabelChoices";
     public const string MaxBoxWeightName = "PartLabelMaxBoxWeight";
+    public const string OffsetXName = "PartLabelOffsetX";
+    public const string OffsetYName = "PartLabelOffsetY";
 
     /// <summary>The default most a box label's parts weigh, in pounds.</summary>
     public const double DefaultMaxBoxWeight = 40;
@@ -171,6 +173,15 @@ public sealed record PartLabelSettings
     /// </summary>
     public double MaxBoxWeight { get; init; } = DefaultMaxBoxWeight;
 
+    /// <summary>
+    /// The printer's correction, in inches: everything printed moves this far right (negative:
+    /// left), alignment page included (<see cref="PartLabelOptions.OffsetX"/>).
+    /// </summary>
+    public double OffsetX { get; init; }
+
+    /// <summary>The printer's correction, in inches: everything printed moves this far down (negative: up).</summary>
+    public double OffsetY { get; init; }
+
     /// <summary>Per part or Box choices by drawing name (case ignored), oldest first; Auto is never stored.</summary>
     public IReadOnlyDictionary<string, PartLabelChoice> Choices { get; init; } =
         new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
@@ -184,11 +195,14 @@ public sealed record PartLabelSettings
         && StartColumn == other.StartColumn
         && BoxLabelsPerPlate == other.BoxLabelsPerPlate
         && MaxBoxWeight.Equals(other.MaxBoxWeight)
+        && OffsetX.Equals(other.OffsetX)
+        && OffsetY.Equals(other.OffsetY)
         && (Choices ?? new Dictionary<string, PartLabelChoice>()).SequenceEqual(
             other.Choices ?? new Dictionary<string, PartLabelChoice>(), ChoiceComparer.Instance);
 
     public override int GetHashCode() =>
-        HashCode.Combine(Layout, Barcode, StartRow, StartColumn, BoxLabelsPerPlate, MaxBoxWeight, Choices?.Count ?? 0);
+        HashCode.Combine(Layout, Barcode, StartRow, StartColumn, BoxLabelsPerPlate, MaxBoxWeight,
+            HashCode.Combine(OffsetX, OffsetY), Choices?.Count ?? 0);
 
     private sealed class ChoiceComparer : IEqualityComparer<KeyValuePair<string, PartLabelChoice>>
     {
@@ -278,8 +292,14 @@ public sealed record PartLabelSettings
                 && double.IsFinite(weight) && weight >= 0 && weight <= MaximumBoxWeight
                     ? weight
                     : DefaultMaxBoxWeight,
+            OffsetX = ReadOffset(settings, OffsetXName),
+            OffsetY = ReadOffset(settings, OffsetYName),
         };
     }
+
+    // A missing, unreadable or out-of-range offset is none.
+    private static double ReadOffset(IReadOnlyDictionary<string, string> settings, string name) =>
+        UserSettingText.ReadDouble(settings, name, 0) is var inches && PartLabelBuilder.IsOffset(inches) ? inches : 0;
 
     /// <summary>Stores the choices; other settings are kept.</summary>
     public void WriteTo(IDictionary<string, string> settings)
@@ -291,6 +311,8 @@ public sealed record PartLabelSettings
         settings[StartColumnName] = StartColumn.ToString(CultureInfo.InvariantCulture);
         settings[BoxesPerPlateName] = UserSettingText.Format(BoxLabelsPerPlate);
         settings[MaxBoxWeightName] = MaxBoxWeight.ToString("R", CultureInfo.InvariantCulture);
+        settings[OffsetXName] = OffsetX.ToString("R", CultureInfo.InvariantCulture);
+        settings[OffsetYName] = OffsetY.ToString("R", CultureInfo.InvariantCulture);
         var choices = (Choices ?? new Dictionary<string, PartLabelChoice>())
             .Where(item => item.Value != PartLabelChoice.Auto)
             .ToDictionary(item => item.Key, item => item.Value.ToString());
@@ -317,5 +339,7 @@ public sealed record PartLabelSettings
             BoxLabelsPerPlate = BoxLabelsPerPlate,
             Choices = Choices,
             Fit = fit,
+            OffsetX = OffsetX,
+            OffsetY = OffsetY,
         };
 }

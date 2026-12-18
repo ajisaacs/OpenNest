@@ -36,6 +36,8 @@ namespace OpenNest.Avalonia
             FormatString = "0.#",
             Width = 120,
         };
+        private readonly NumericUpDown offsetX = OffsetBox();
+        private readonly NumericUpDown offsetY = OffsetBox();
         private readonly TabItem partsTab = new();
         private readonly CheckBox boxesPerPlate = new() { Content = "Box labels per plate, before each plate's part labels" };
         private readonly Grid drawingRows = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 10, RowSpacing = 4 };
@@ -57,7 +59,7 @@ namespace OpenNest.Avalonia
         private bool accepted;
 
         private PartLabelsDialog(Nest nest, PartLabelSettings saved, double catalogDensity,
-            Func<LabelSheetLayout, Task> showAlignment)
+            Func<LabelSheetLayout, double, double, Task> showAlignment)
         {
             this.nest = nest;
             this.saved = saved;
@@ -77,6 +79,8 @@ namespace OpenNest.Avalonia
             barcode.IsChecked = saved.Barcode;
             boxesPerPlate.IsChecked = saved.BoxLabelsPerPlate;
             boxWeight.Value = (decimal)System.Math.Clamp(saved.MaxBoxWeight, 0, PartLabelSettings.MaximumBoxWeight);
+            offsetX.Value = (decimal)System.Math.Clamp(saved.OffsetX, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
+            offsetY.Value = (decimal)System.Math.Clamp(saved.OffsetY, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
             startRow = saved.StartRow;
             startColumn = saved.StartColumn;
             for (var number = 1; number <= nest.Plates.Count; number++)
@@ -99,7 +103,8 @@ namespace OpenNest.Avalonia
             barcode.IsCheckedChanged += (_, _) => Update();
             copies.ValueChanged += (_, _) => Update();
             boxWeight.ValueChanged += (_, _) => Update();
-            alignment.Click += async (_, _) => await showAlignment(SelectedLayout);
+            alignment.Click += async (_, _) => await showAlignment(SelectedLayout,
+                (double)(offsetX.Value ?? 0), (double)(offsetY.Value ?? 0));
             view.Click += (_, _) =>
             {
                 accepted = true;
@@ -123,6 +128,18 @@ namespace OpenNest.Avalonia
                         Spacing = 8,
                         Children = { new TextBlock { Text = "Labels per part:", VerticalAlignment = VerticalAlignment.Center }, copies },
                     },
+                    new TextBlock { Text = "Printer offset (inches)", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) },
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 8,
+                        Children =
+                        {
+                            new TextBlock { Text = "Move right:", VerticalAlignment = VerticalAlignment.Center }, offsetX,
+                            new TextBlock { Text = "Move down:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }, offsetY,
+                        },
+                    },
+                    new TextBlock { Text = "Negative moves left or up. The alignment page moves with the labels.", TextWrapping = TextWrapping.Wrap },
                 },
             };
             var right = new StackPanel
@@ -198,7 +215,7 @@ namespace OpenNest.Avalonia
         /// (<see cref="PartLabelExport.CatalogDensity"/>).
         /// </summary>
         public static async Task<PartLabelOptions> ShowAsync(Window owner, Nest nest, double catalogDensity,
-            Func<LabelSheetLayout, Task> showAlignment)
+            Func<LabelSheetLayout, double, double, Task> showAlignment)
         {
             var saved = PartLabelSettings.Read(UserSettingsFile.Read(UserSettingsFile.DefaultPath));
             var dialog = new PartLabelsDialog(nest, saved, catalogDensity, showAlignment);
@@ -208,6 +225,17 @@ namespace OpenNest.Avalonia
             UserSettingsFile.Update(UserSettingsFile.DefaultPath, dialog.Settings.WriteTo);
             return dialog.Options;
         }
+
+        // A printer offset box: inches either way, in thousandths.
+        private static NumericUpDown OffsetBox() => new()
+        {
+            Minimum = -(decimal)PartLabelOptions.MaximumOffset,
+            Maximum = (decimal)PartLabelOptions.MaximumOffset,
+            Increment = 0.005m,
+            Value = 0,
+            FormatString = "0.000",
+            Width = 120,
+        };
 
         private LabelSheetLayout SelectedLayout => LabelSheetLayout.BuiltIn[System.Math.Max(0, layout.SelectedIndex)];
 
@@ -219,6 +247,8 @@ namespace OpenNest.Avalonia
             StartColumn = startColumn,
             BoxLabelsPerPlate = boxesPerPlate.IsChecked == true,
             MaxBoxWeight = (double)(boxWeight.Value ?? 0),
+            OffsetX = (double)(offsetX.Value ?? 0),
+            OffsetY = (double)(offsetY.Value ?? 0),
         }).WithChoices(Choices());
 
         private Dictionary<string, PartLabelChoice> Choices()

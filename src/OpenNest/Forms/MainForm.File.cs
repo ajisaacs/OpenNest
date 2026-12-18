@@ -461,14 +461,14 @@ namespace OpenNest.Forms
             ShowLabelViewer(path, form.Nest.Name, fileName);
         }
 
-        private void ViewLabelAlignmentPage(LabelSheetLayout layout)
+        private void ViewLabelAlignmentPage(LabelSheetLayout layout, double offsetX, double offsetY)
         {
             var fileName = PartLabelExport.AlignmentFileName(layout);
             string path = null;
             try
             {
                 path = NestReportExport.CreateViewPath(fileName);
-                PartLabelExport.WriteAlignmentPage(layout, path);
+                PartLabelExport.WriteAlignmentPage(layout, path, offsetX, offsetY);
             }
             catch (Exception ex) when (IsLabelFailure(ex))
             {

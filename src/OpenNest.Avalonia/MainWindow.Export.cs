@@ -320,13 +320,13 @@ namespace OpenNest.Avalonia
         }
 
         // The layout's alignment test page, opened in the system's PDF viewer.
-        private async Task ViewLabelAlignmentAsync(LabelSheetLayout layout)
+        private async Task ViewLabelAlignmentAsync(LabelSheetLayout layout, double offsetX, double offsetY)
         {
             string path = null;
             try
             {
                 path = NestReportExport.CreateViewPath(PartLabelExport.AlignmentFileName(layout));
-                await Task.Run(() => PartLabelExport.WriteAlignmentPage(layout, path));
+                await Task.Run(() => PartLabelExport.WriteAlignmentPage(layout, path, offsetX, offsetY));
             }
             catch (Exception ex) when (IsReportFailure(ex))
             {

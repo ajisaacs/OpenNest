@@ -232,6 +232,43 @@ public sealed class PartLabelExportTests : IDisposable
     }
 
     [Fact]
+    public void Offset_RoundTripsAndReachesTheOptions()
+    {
+        var settings = new Dictionary<string, string>();
+        var chosen = new PartLabelSettings { OffsetX = -0.02, OffsetY = 0.056 };
+
+        chosen.WriteTo(settings);
+        var read = PartLabelSettings.Read(settings);
+
+        Assert.Equal(chosen, read);
+        Assert.NotEqual(new PartLabelSettings(), read);
+        Assert.Equal(-0.02, read.ToOptions().OffsetX);
+        Assert.Equal(0.056, read.ToOptions().OffsetY);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("down a bit")]
+    [InlineData("0.75")]
+    [InlineData("-1")]
+    [InlineData("NaN")]
+    public void Offset_ReadsNoneWhenMissingUnreadableOrPastTheLimit(string stored)
+    {
+        var settings = new Dictionary<string, string>();
+        if (stored != null)
+        {
+            settings[PartLabelSettings.OffsetXName] = stored;
+            settings[PartLabelSettings.OffsetYName] = stored;
+        }
+
+        var read = PartLabelSettings.Read(settings);
+
+        Assert.Equal(0, read.OffsetX);
+        Assert.Equal(0, read.OffsetY);
+    }
+
+    [Fact]
     public void Summary_SaysWhenBoxLabelsCouldNotBeSplit()
     {
         Assert.Equal("3 part labels + 2 box labels on 1 sheet" + PartLabelExport.NoWeightNote,

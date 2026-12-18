@@ -108,6 +108,9 @@ namespace OpenNest.Mcp.Tools
                     BoxLabelsPerPlate = boxLabelsPerPlate ?? savedLabels.BoxLabelsPerPlate,
                     Fit = new PartLabelFit(),
                     MaxBoxWeight = maxBoxWeight ?? savedLabels.MaxBoxWeight,
+                    // The printer's correction set in the Part Labels dialog.
+                    OffsetX = savedLabels.OffsetX,
+                    OffsetY = savedLabels.OffsetY,
                 };
 
                 var nests = new List<(Nest Nest, NestRecord Record)>();

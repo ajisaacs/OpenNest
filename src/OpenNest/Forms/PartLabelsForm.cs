@@ -50,6 +50,8 @@ namespace OpenNest.Forms
             barcodeBox.Checked = saved.Barcode;
             boxesPerPlateBox.Checked = saved.BoxLabelsPerPlate;
             boxWeightBox.Value = (decimal)System.Math.Clamp(saved.MaxBoxWeight, 0, PartLabelSettings.MaximumBoxWeight);
+            offsetXBox.Value = (decimal)System.Math.Clamp(saved.OffsetX, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
+            offsetYBox.Value = (decimal)System.Math.Clamp(saved.OffsetY, -PartLabelOptions.MaximumOffset, PartLabelOptions.MaximumOffset);
             FillDrawings();
             for (var number = 1; number <= nest.Plates.Count; number++)
             {
@@ -69,8 +71,8 @@ namespace OpenNest.Forms
             InitializeComponent();
         }
 
-        /// <summary>Opens the alignment test page for a layout; set by the caller.</summary>
-        internal Action<LabelSheetLayout> ShowAlignmentPage { get; set; }
+        /// <summary>Opens the alignment test page for a layout, moved by the offset (inches right, down); set by the caller.</summary>
+        internal Action<LabelSheetLayout, double, double> ShowAlignmentPage { get; set; }
 
         private LabelSheetLayout SelectedLayout =>
             LabelSheetLayout.BuiltIn[System.Math.Max(0, layoutCombo.SelectedIndex)];
@@ -84,6 +86,8 @@ namespace OpenNest.Forms
             StartColumn = sheetPicker.StartColumn,
             BoxLabelsPerPlate = boxesPerPlateBox.Checked,
             MaxBoxWeight = (double)boxWeightBox.Value,
+            OffsetX = (double)offsetXBox.Value,
+            OffsetY = (double)offsetYBox.Value,
         }).WithChoices(GridChoices());
 
         /// <summary>The builder options as chosen.</summary>
@@ -105,6 +109,9 @@ namespace OpenNest.Forms
         internal TabPage PartsTab => partsTab;
         internal CheckBox BoxesPerPlateBox => boxesPerPlateBox;
         internal NumericUpDown BoxWeightBox => boxWeightBox;
+        internal NumericUpDown OffsetXBox => offsetXBox;
+        internal NumericUpDown OffsetYBox => offsetYBox;
+        internal Button AlignmentButton => alignmentButton;
 
         /// <summary>Sets a drawing's choice as its Label dropdown would; for tests.</summary>
         internal void SetChoice(string drawingName, PartLabelChoice choice)
@@ -265,7 +272,8 @@ namespace OpenNest.Forms
             e.Handled = true;
         }
 
-        private void alignmentButton_Click(object sender, EventArgs e) => ShowAlignmentPage?.Invoke(SelectedLayout);
+        private void alignmentButton_Click(object sender, EventArgs e) => ShowAlignmentPage?.Invoke(SelectedLayout,
+            (double)offsetXBox.Value, (double)offsetYBox.Value);
 
         private sealed record PlateItem(int Number, string Text)
         {

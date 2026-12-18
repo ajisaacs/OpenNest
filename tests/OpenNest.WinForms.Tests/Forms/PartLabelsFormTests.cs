@@ -113,6 +113,26 @@ public class PartLabelsFormTests
     });
 
     [Fact]
+    public void ThePrinterOffsetIsRememberedAndMovesTheAlignmentPage() => RunSta(() =>
+    {
+        using var dialog = new PartLabelsForm(CreateJob("offset job"), new PartLabelSettings { OffsetY = 0.056 });
+        (LabelSheetLayout Layout, double X, double Y)? shown = null;
+        dialog.ShowAlignmentPage = (layout, x, y) => shown = (layout, x, y);
+
+        Assert.Equal(0m, dialog.OffsetXBox.Value);
+        Assert.Equal(0.056m, dialog.OffsetYBox.Value);
+
+        dialog.OffsetXBox.Value = -0.02m;
+        Assert.Equal(-0.02, dialog.Settings.OffsetX);
+        Assert.Equal(0.056, dialog.Options.OffsetY);
+
+        dialog.Show();
+        dialog.AlignmentButton.PerformClick();
+        Assert.Equal((LabelSheetLayout.Avery5160, -0.02, 0.056), shown);
+        dialog.Close();
+    });
+
+    [Fact]
     public void TheWeightLimitSplitsBoxLabels() => RunSta(() =>
     {
         // 1" x 3/4" x 1/8" steel tabs weigh 0.0266 lb: 37 to a 1 lb label, so 40 take two.

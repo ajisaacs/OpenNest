@@ -187,6 +187,54 @@ public sealed class PartLabelSheetTests : IDisposable
     }
 
     [Fact]
+    public void Capture_CarriesThePrintOffset()
+    {
+        var snapshot = PartLabelBuilder.Capture(CreateNest(), At, new PartLabelOptions { OffsetX = -0.03, OffsetY = 0.056 });
+
+        Assert.Equal(-0.03, snapshot.OffsetX);
+        Assert.Equal(0.056, snapshot.OffsetY);
+    }
+
+    [Theory]
+    [InlineData(0.6, 0)]
+    [InlineData(0, -0.51)]
+    [InlineData(double.NaN, 0)]
+    [InlineData(0, double.PositiveInfinity)]
+    public void Capture_RefusesAnOffsetPastTheLimit(double x, double y)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            PartLabelBuilder.Capture(CreateNest(), At, new PartLabelOptions { OffsetX = x, OffsetY = y }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            PartLabelWriter.WriteAlignmentPage(LabelSheetLayout.Avery5160, Path.Combine(directory, "refused.pdf"), At, x, y));
+    }
+
+    [Theory]
+    [InlineData(0, 0, "No print offset")]
+    [InlineData(0, 0.056, "Print offset: 0.056 in down")]
+    [InlineData(-0.03, -0.0125, "Print offset: 0.03 in left, 0.013 in up")]
+    [InlineData(0.1, 0, "Print offset: 0.1 in right")]
+    public void OffsetText_SaysWhichWayThePageMoves(double x, double y, string expected) =>
+        Assert.Equal(expected, PartLabelWriter.OffsetText(x, y));
+
+    [Fact]
+    public void LabelPdfsAskForActualSize()
+    {
+        var labels = Path.Combine(directory, "actual-size.pdf");
+        var alignment = Path.Combine(directory, "actual-size-align.pdf");
+
+        PartLabelWriter.Write(PartLabelBuilder.Capture(CreateNest(), At, new PartLabelOptions { OffsetY = 0.056 }), labels);
+        PartLabelWriter.WriteAlignmentPage(LabelSheetLayout.Avery5160, alignment, At, 0, 0.056);
+
+        foreach (var path in new[] { labels, alignment })
+        {
+            // The catalog's viewer preferences, as a print dialog reads them.
+            var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(path));
+            Assert.Matches(@"/Catalog\b[^>]*/ViewerPreferences\b", text);
+            Assert.Matches(@"/PrintScaling\s*/None\b", text);
+        }
+    }
+
+    [Fact]
     public void Capture_RefusesAPlateWithoutParts()
     {
         var error = Assert.Throws<ArgumentException>(() =>

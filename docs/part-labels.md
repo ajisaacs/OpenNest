@@ -125,20 +125,30 @@ The content may change once a scanning workflow exists (a nest-server part ID, f
 column. Printed at actual size on plain paper and held against a label sheet, it shows the
 printer's offset.
 
+The Sheet tab's **Printer offset** (`PartLabelOptions.OffsetX`/`OffsetY`, inches, +X right,
++Y down, at most `MaximumOffset` 0.5" either way; others are refused) moves every label, and
+the alignment page with them, so a reprinted alignment page shows what is left. The page
+states the offset it was drawn with.
+
+Label and alignment PDFs set the catalog's `/ViewerPreferences /PrintScaling /None`, so
+Chromium's print dialog (the WebView2 viewer, Edge) and Acrobat open at actual size instead
+of fitting the page.
+
 ## Remembered choices
 
 Both desktops remember the layout id, barcode, start position, box labels per plate, the
 weight limit and the drawings' choices in `user-settings.json` (`PartLabelLayout`,
 `PartLabelBarcode`, `PartLabelStartRow`, `PartLabelStartColumn`, `PartLabelBoxesPerPlate`,
 `PartLabelMaxBoxWeight` (pounds; missing, unreadable, negative or over 10000 reads as 40, 0 is
-no split), and
+no split), `PartLabelOffsetX`/`PartLabelOffsetY` (inches; missing, unreadable or past 0.5 reads
+as 0), and
 `PartLabelChoices`, a JSON object of drawing name to `PerPart` or `Box`). Auto is not stored;
 setting a drawing back to Auto forgets it. Choices for drawings of other nests are kept, up to
 `MaximumChoices` (2000), the longest unchanged dropped first. Unreadable values, or a start off
 the saved layout's sheet, fall back to the defaults (5160, no barcode, row 1 column 1, box
 labels for the whole nest, 40 lb per box label, every drawing Auto). MCP takes the layout,
 barcode, per-plate choice, weight limit (`maxBoxWeight`) and drawing choices from them when
-the call gives none (`boxLabels` and `partLabels`
+the call gives none, and always the printer offset (`boxLabels` and `partLabels`
 override a drawing's choice, and naming one drawing in both is refused); its start defaults
 to row 1, column 1. The dialogs put the drawings on a Parts tab of their own (sheet, plates,
 barcode, copies and start on the Sheet tab; the label sheet and count above and below both),
