@@ -233,7 +233,11 @@ internal class PlateFiller
         }
 
         if (canonicalItem.Quantity > 0 && best.Count > canonicalItem.Quantity)
+        {
             best = ShrinkFiller.TrimToCount(best, canonicalItem.Quantity, TrimAxis, keepsPairs);
+            if (policy.KeepsRemnant && !roundRemnant)
+                best = RepackRemnantEnd(best, canonicalItem, workArea, keepsPairs, token);
+        }
 
         best = RebindAndUnCanonicalize(best, originalDrawing);
 
@@ -251,6 +255,182 @@ internal class PlateFiller
         );
 
         return best;
+    }
+
+    /// <summary>How many column (or row) boundaries a remnant fill steps back past to repack its end.</summary>
+    private const int MaxRemnantEndSteps = 8;
+
+    /// <summary>The most parts one step of a remnant fill's end repack packs.</summary>
+    private const int MaxRemnantEndStepParts = 200;
+
+    /// <summary>The most parts a remnant fill's end repack packs over all its steps.</summary>
+    private const int MaxRemnantEndParts = 500;
+
+    /// <summary>
+    /// A remnant fill's layout is ranked untrimmed and then trimmed to the quantity along
+    /// <see cref="TrimAxis"/>, so its last column (or row) is often a partial one in the
+    /// orientation that filled the whole area best. This steps back past the outermost column
+    /// boundaries, keeping the columns below each (whole pairs, as the trim does) and packing the
+    /// rest of the quantity around them as boxes at 0 or 90 degrees (<see cref="LeftoverPacker"/>,
+    /// clamp keep-outs occupied, inside <paramref name="workArea"/>), down to packing the whole
+    /// quantity. A repacked layout must place every part, span less along the axis and end sooner
+    /// than <paramref name="trimmed"/>; the policy's ranking picks among them. Otherwise
+    /// <paramref name="trimmed"/> is returned as is.
+    /// </summary>
+    private List<Part> RepackRemnantEnd(
+        List<Part> trimmed,
+        NestItem item,
+        Box workArea,
+        bool keepsPairs,
+        CancellationToken token
+    )
+    {
+        var quantity = item.Quantity;
+        if (trimmed.Count != quantity)
+            return trimmed;
+
+        var columns = TrimAxis == ShrinkAxis.Width;
+        double Low(Part part) => columns ? part.BoundingBox.Left : part.BoundingBox.Bottom;
+        double High(Part part) => columns ? part.BoundingBox.Right : part.BoundingBox.Top;
+        double Extent(List<Part> parts) =>
+            parts.Count == 0 ? 0 : parts.Max(High) - parts.Min(Low);
+
+        // The ends of the kept columns, outermost first; the outermost is the trimmed layout's own.
+        var levels = new List<double>();
+        foreach (var high in trimmed.Select(High).OrderByDescending(value => value))
+        {
+            if (levels.Count == 0 || high < levels[^1] - Tolerance.Epsilon)
+                levels.Add(high);
+        }
+
+        var keepOuts = InteractiveClamps.ClearanceRectangles(Plate);
+        var trimmedExtent = Extent(trimmed);
+        var trimmedEnd = trimmed.Max(High);
+        var best = trimmed;
+        var bestExtent = trimmedExtent;
+        var repacked = 0;
+        for (var i = 1; i <= levels.Count && i <= MaxRemnantEndSteps; i++)
+        {
+            if (token.IsCancellationRequested)
+                break;
+
+            // Past the innermost level the whole quantity is packed.
+            var keep = i < levels.Count
+                ? trimmed.Count(part => High(part) <= levels[i] + Tolerance.Epsilon)
+                : 0;
+            var rest = quantity - keep;
+            if (rest > MaxRemnantEndStepParts)
+                break;
+
+            var head = keep > 0
+                ? ShrinkFiller.TrimToCount(trimmed, keep, TrimAxis, keepsPairs)
+                : new List<Part>();
+            // Packing only adds to the columns kept, so they bound the extent from below.
+            if (Extent(head) >= bestExtent - Tolerance.Epsilon)
+                continue;
+            repacked += rest;
+            if (repacked > MaxRemnantEndParts)
+                break;
+
+            var obstacles = MergedRuns(head, Plate.PartSpacing, TrimAxis);
+            obstacles.AddRange(keepOuts);
+            var packed = LeftoverPacker.Pack(
+                workArea,
+                Plate.PartSpacing,
+                Array.Empty<Part>(),
+                new[] { item.WithQuantity(quantity - head.Count) },
+                obstacles,
+                PackArea,
+                null,
+                token
+            );
+            if (head.Count + packed.Count != quantity)
+                continue;
+
+            var candidate = head.Concat(packed).ToList();
+            var extent = Extent(candidate);
+            if (
+                extent < trimmedExtent - Tolerance.Epsilon
+                // Past a clamp keep-out a pack can span less yet end farther out.
+                && candidate.Max(High) < trimmedEnd - Tolerance.Epsilon
+                && Comparer.IsBetter(candidate, best, workArea)
+            )
+            {
+                best = candidate;
+                bestExtent = extent;
+            }
+        }
+
+        if (!ReferenceEquals(best, trimmed))
+            Debug.WriteLine(
+                $"[Fill] Remnant end repack: {TrimAxis} extent {trimmedExtent:F2} -> {bestExtent:F2}"
+            );
+
+        return best;
+    }
+
+    /// <summary>
+    /// The parts' bounding boxes grown by <paramref name="spacing"/>, as the leftover packer reads
+    /// them, with the boxes of each column (rows when <paramref name="axis"/> is
+    /// <see cref="ShrinkAxis.Length"/>) that overlap or touch joined into one. The union covers the
+    /// same room, while a remnant search over a big fill sees one box per column instead of one
+    /// per part.
+    /// </summary>
+    private static List<Box> MergedRuns(List<Part> parts, double spacing, ShrinkAxis axis)
+    {
+        var columns = axis == ShrinkAxis.Width;
+        double Low(Box box) => columns ? box.Left : box.Bottom;
+        double High(Box box) => columns ? box.Right : box.Top;
+        double RunLow(Box box) => columns ? box.Bottom : box.Left;
+        double RunHigh(Box box) => columns ? box.Top : box.Right;
+
+        var boxes = parts
+            .Select(part => part.BoundingBox.Offset(spacing))
+            .OrderBy(Low)
+            .ThenBy(High)
+            .ThenBy(RunLow)
+            .ToList();
+        var merged = new List<Box>();
+        var i = 0;
+        while (i < boxes.Count)
+        {
+            // One column: the same edges across it, within tolerance.
+            var j = i + 1;
+            while (
+                j < boxes.Count
+                && Low(boxes[j]).IsEqualTo(Low(boxes[i]))
+                && High(boxes[j]).IsEqualTo(High(boxes[i]))
+            )
+                j++;
+
+            var column = boxes.GetRange(i, j - i).OrderBy(RunLow).ToList();
+            var low = column.Min(Low);
+            var high = column.Max(High);
+            var runLow = RunLow(column[0]);
+            var runHigh = RunHigh(column[0]);
+            foreach (var box in column.Skip(1))
+            {
+                if (RunLow(box) <= runHigh + Tolerance.Epsilon)
+                {
+                    runHigh = System.Math.Max(runHigh, RunHigh(box));
+                    continue;
+                }
+
+                merged.Add(Span(low, high, runLow, runHigh));
+                runLow = RunLow(box);
+                runHigh = RunHigh(box);
+            }
+
+            merged.Add(Span(low, high, runLow, runHigh));
+            i = j;
+        }
+
+        return merged;
+
+        Box Span(double low, double high, double runLow, double runHigh) =>
+            columns
+                ? new Box(low, runLow, high - low, runHigh - runLow)
+                : new Box(runLow, low, runHigh - runLow, high - low);
     }
 
     /// <summary>

@@ -61,6 +61,14 @@ namespace OpenNest.Engine.Tests.Jobs;
 /// both now hold all 35. The learned-angle Horizontal Remnant nest packed none of its four
 /// notched parts, because the one remnant the pack tried could not hold them; a later remnant
 /// holds two, so it places 26 instead of 24. The sweep only adds parts: none of the three lost one.
+/// Nine cases were re-captured when the remnant fills began repacking the partial end of a fill
+/// trimmed to quantity, which Strip's strip fills share: kept only when it spans less along the
+/// remnant axis. Every count held but the learned-angle Horizontal Remnant nest, which places 27
+/// instead of 26. The clamped fills end at x = 40 instead of 42.5 (Vertical Remnant) and
+/// y = 25.53 instead of 28 (Horizontal Remnant); the whole-job Vertical Remnant sheet ends at
+/// x = 42 instead of 45.59 and the Horizontal Remnant one at y = 23 instead of 23.5; the mixed
+/// Vertical Remnant nest ends at x = 48 instead of 48.18 and the Horizontal Remnant one at
+/// y = 27.5 instead of 29. The Strip nest and job keep their x extent. All pass the layout check.
 /// Not pinned: richer mixes that pair parallelogram, chevron or tee parts at oblique angles
 /// with other irregular items. Their Fill and Vertical Remnant nests vary between runs, most
 /// likely because best-fit pair candidates are gathered in a <c>ConcurrentBag</c> and equal
@@ -311,9 +319,9 @@ public class FillStackCharacterizationTests
 
     [Theory]
     [InlineData("Fill", 35, "624F1E0BCC201345")]
-    [InlineData("Strip", 35, "E8735AC098986DBF")]
-    [InlineData("Vertical Remnant", 35, "285AF7AF9B9573C5")]
-    [InlineData("Horizontal Remnant", 35, "8AEB39CA035B8AA0")]
+    [InlineData("Strip", 35, "A1FD7BF1A697B357")]
+    [InlineData("Vertical Remnant", 35, "EE1BA9437CE47CBF")]
+    [InlineData("Horizontal Remnant", 35, "722C3EBA7D2AAD79")]
     public void Nest_MixedIrregularItems_PinnedLayout(
         string strategy,
         int expectedCount,
@@ -329,7 +337,7 @@ public class FillStackCharacterizationTests
     [InlineData("Fill", 28, "58E544673B69F3CB")]
     [InlineData("Strip", 28, "BB448C553CFECBD8")]
     [InlineData("Vertical Remnant", 28, "E146E6F08C26C375")]
-    [InlineData("Horizontal Remnant", 26, "DB32313039AF3A3E")]
+    [InlineData("Horizontal Remnant", 27, "2A1D753C97A4DEC5")]
     public void Nest_LearnedAngleItems_PinnedLayout(
         string strategy,
         int expectedCount,
@@ -363,8 +371,8 @@ public class FillStackCharacterizationTests
     [Theory]
     [InlineData("Fill", 40, "5D07DCF3DC9B5F57")]
     [InlineData("Strip", 40, "5D07DCF3DC9B5F57")]
-    [InlineData("Vertical Remnant", 40, "7072140D787044BD")]
-    [InlineData("Horizontal Remnant", 40, "8FDDB0EA5D6D3620")]
+    [InlineData("Vertical Remnant", 40, "D81B2C39E170195B")]
+    [InlineData("Horizontal Remnant", 40, "C535C638DD4BB0BD")]
     public void FillItem_WithClampZones_PinnedLayout(
         string strategy,
         int expectedCount,
@@ -421,9 +429,9 @@ public class FillStackCharacterizationTests
 
     [Theory]
     [InlineData("Fill", 26, "0A7A67E19F821E84")]
-    [InlineData("Strip", 26, "06ABFA7EBBF15472")]
-    [InlineData("Vertical Remnant", 26, "0A7A67E19F821E84")]
-    [InlineData("Horizontal Remnant", 26, "25DC495707C2BCA4")]
+    [InlineData("Strip", 26, "6A1E9830B72872B0")]
+    [InlineData("Vertical Remnant", 26, "DCD7F8C99C1BF7AD")]
+    [InlineData("Horizontal Remnant", 26, "81A7C52FA618A1E0")]
     public void FixedStrategyEngine_IrregularJob_PinnedLayout(
         string strategy,
         int expectedCount,

@@ -24,6 +24,10 @@ namespace OpenNest.Engine.Tests.Jobs;
 /// rectangle-variety job: on dense mixed-shape jobs the iterative shrink path intermittently
 /// proposes overlapping candidates (pre-existing scheduling nondeterminism, not a regression),
 /// so its mixed-geometry layout is deliberately not pinned here.
+/// The Vertical Remnant mixed job and the Strip job were re-captured when remnant fills began
+/// repacking the partial end of a fill trimmed to quantity: the Vertical Remnant layout ends at
+/// x = 24 instead of 26, and the Strip job's four 4 x 3 rectangles lie in a row (ending at
+/// y = 18, not 24). Both pass NestLayoutCheck.
 /// </remarks>
 public class GoldenLayoutTests
 {
@@ -170,31 +174,32 @@ public class GoldenLayoutTests
             MixedJob("Vertical Remnant")
         );
         Assert.Equal(NestJobStatus.Complete, result.Status);
-        // Pairs-first leftovers beat pack-first here (26 long, not 28); pinned independently
+        // The eight 6 x 4 rectangles stand in two whole upright columns: the remnant fill
+        // repacks the partial end of its trimmed fill (24 long, was 26). Pinned independently
         // so strategy divergence after extraction is caught.
         AssertGolden(
             result,
             [
-                P("arc", 0, 21, 1, 1.5707963267948966),
-                P("arc", 1, 21, 7.5, 1.5707963267948966),
-                P("arc", 2, 21, 14, 1.5707963267948966),
-                P("lshape", 0, 20, 20.5, 1.5707963267948966),
-                P("lshape", 1, 25, 20.5, 1.5707963267948966),
-                P("lshape", 2, 26, 1, 1.5707963267948966),
-                P("rect-a", 0, 5, 21, 1.5707963267948966),
-                P("rect-a", 1, 1, 1, 0),
-                P("rect-a", 2, 1, 6, 0),
-                P("rect-a", 3, 1, 11, 0),
-                P("rect-a", 4, 1, 16, 0),
-                P("rect-a", 5, 10, 21, 1.5707963267948966),
-                P("rect-a", 6, 8, 1, 0),
-                P("rect-a", 7, 8, 6, 0),
-                P("rect-b", 0, 11, 11, 1.5707963267948966),
-                P("rect-b", 1, 11, 16, 1.5707963267948966),
-                P("rect-b", 2, 15, 11, 1.5707963267948966),
-                P("rect-b", 3, 15, 16, 1.5707963267948966),
-                P("rect-b", 4, 11, 21, 0),
-                P("rect-b", 5, 11, 25, 0),
+                P("arc", 0, 16, 1, 1.5707963267948966),
+                P("arc", 1, 16, 7.5, 1.5707963267948966),
+                P("arc", 2, 16, 14, 1.5707963267948966),
+                P("lshape", 0, 15, 20.5, 1.5707963267948966),
+                P("lshape", 1, 20, 20.5, 1.5707963267948966),
+                P("lshape", 2, 21, 1, 1.5707963267948966),
+                P("rect-a", 0, 5, 1, 1.5707963267948966),
+                P("rect-a", 1, 5, 8, 1.5707963267948966),
+                P("rect-a", 2, 5, 15, 1.5707963267948966),
+                P("rect-a", 3, 5, 22, 1.5707963267948966),
+                P("rect-a", 4, 10, 1, 1.5707963267948966),
+                P("rect-a", 5, 10, 8, 1.5707963267948966),
+                P("rect-a", 6, 10, 15, 1.5707963267948966),
+                P("rect-a", 7, 10, 22, 1.5707963267948966),
+                P("rect-b", 0, 20, 8, 1.5707963267948966),
+                P("rect-b", 1, 20, 13, 1.5707963267948966),
+                P("rect-b", 2, 24, 8, 1.5707963267948966),
+                P("rect-b", 3, 24, 13, 1.5707963267948966),
+                P("rect-b", 4, 24, 18, 1.5707963267948966),
+                P("rect-b", 5, 24, 23, 1.5707963267948966),
             ]
         );
     }
@@ -248,9 +253,9 @@ public class GoldenLayoutTests
                 P("rect-a", 3, 29, 1, 0),
                 P("rect-a", 4, 1, 6, 0),
                 P("rect-b", 0, 8, 9, 0),
-                P("rect-b", 1, 8, 13, 0),
-                P("rect-b", 2, 8, 17, 0),
-                P("rect-b", 3, 8, 21, 0),
+                P("rect-b", 1, 13, 9, 0),
+                P("rect-b", 2, 18, 9, 0),
+                P("rect-b", 3, 23, 9, 0),
                 P("rect-c", 0, 23, 6, 1.5707963267948966),
                 P("rect-c", 1, 31, 6, 1.5707963267948966),
                 P("rect-c", 2, 1, 11, 0),
