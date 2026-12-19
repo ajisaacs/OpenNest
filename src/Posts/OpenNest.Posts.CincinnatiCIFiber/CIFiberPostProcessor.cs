@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenNest.CNC;
+using OpenNest.CNC.Reading;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
 {
@@ -21,7 +22,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             IMultiFilePostProcessor,
             IPostVerificationSupport,
             ICommonLinePostProcessor,
-            IPostProcessorMachineAware
+            IPostProcessorMachineAware,
+            IPostedProgramReader
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -178,6 +180,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         private bool SplitsSheets(Nest nest) =>
             Config.OneProgramPerSheet && CIFiberProgramWriter.PostedSheets(nest).Count > 1;
+
+        public IReadOnlyList<string> ReadableExtensions => CIFiberProgramReader.Extensions;
+
+        /// <summary>Scores a file's start with <see cref="CIFiberProgramReader.Recognize"/>, under the current settings.</summary>
+        public double Recognize(string head) => new CIFiberProgramReader(Config).Recognize(head);
+
+        /// <summary>
+        /// Reads a CI Fiber program, this post's or another program's for the machine, with the
+        /// current settings' macro names, unit codes and material codes (see <see cref="CIFiberProgramReader"/>).
+        /// </summary>
+        public PostedProgram Read(TextReader text, string sourceName) => new CIFiberProgramReader(Config).Read(text, sourceName);
 
         // CRLF file, ASCII (UTF-8 without BOM), matching the machine sample.
         private static byte[] Render(Action<TextWriter> write)

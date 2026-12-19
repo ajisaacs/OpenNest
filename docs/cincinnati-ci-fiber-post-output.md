@@ -372,6 +372,28 @@ the machine. So the desktop app and the MCP server hand both to the post before 
 settings and hands over nothing: its programs take the gas from the nest alone, and write a weight
 only when the nest's material has a density.
 
+## Reading programs back
+
+The post also reads CI Fiber programs (`.cnc`, `.nc`) back into a posted program
+(`CIFiberProgramReader`, `IPostedProgramReader`): its own output and programs other software writes
+for the machine, so the two can be compared. It inverts the contract above with the current
+settings' macro names, unit codes and material codes:
+
+- The header's `V.E.*` values give the material (named through the material-code table, a gas
+  row giving the assist gas too; a code with no row is kept as written, with a warning), thickness,
+  sheet size and units. The `$IF` restart blocks are skipped, so they never change a sheet's size.
+- Each cut runs from `L0` (or `L1` for a mark) to `ZHSOFF`: moves before `L6` are its lead-in, moves
+  after the path returns to where the lead-in ended are its lead-out, and moves after `L7` are etch.
+  A cut with no `G41`/`G42` that does not close is open (a cut-off or a shared common-line cut).
+- Parts come from the part comments and `V.E.R4`; a part whose every cut is open is a cut-off and
+  reads as sheet cuts. With no part comments at all, closed cuts are grouped by which encloses
+  which. Repeats of one layout (`Layout k - i of n`) that cut the same fold into one sheet cut that
+  many times; `RUN THIS PROGRAM n TIMES` sets the quantity of a one-sheet program.
+- Other software's habits are read too: modal moves, `G91`, `G161`, lowercase, spaces between
+  words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), no `L6` (the lead-in ends
+  where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
+  understand becomes a warning with its line number; only a file with no motion at all is refused.
+
 ## Open questions
 
 Nothing below has run on the machine. The evidence is the production nest this post follows
@@ -450,6 +472,9 @@ program back as the machine would (absolute moves, arc `I`/`J` from the arc star
 and check that it cuts the shared contours' pierces, moves and arcs, keeps the kerf in the scrap,
 and is the same whether part and hole programs are stored absolute or incremental. They prove the
 post writes the planned path, not that the controller accepts its codes.
+[Reader tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberReaderTests.cs) read posted
+programs back and check every cut against that replay, and read made-up programs in other
+software's habits.
 [Common-line post tests](../tests/OpenNest.Tests/CommonLines/CommonLinePostTests.cs) hold a golden
 program for a planned two-part pair (the owner's perimeter starting on the common line, and the partner's remainder), the remainders'
 compensation side for either winding, and the refusals of posts without support.
