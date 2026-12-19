@@ -606,6 +606,125 @@ public class CIFiberReaderTests
         Assert.All(parts, part => Assert.False(part.IsSheetCuts));
     }
 
+    [Fact]
+    public void DottedPartNames_KeepTheirDots()
+    {
+        var output = Post(NestOf(PlateOf(new Drawing("SYN.PART2", Square(1)))));
+
+        Assert.Equal("SYN.PART2", Read(output).Sheets[0].Parts.Single().Name);
+    }
+
+    [Fact]
+    public void HugeNumbers_AreWarnings_NotExceptions()
+    {
+        var body = string.Join("\n", "( Part #99999999999 )", "N99999999999:", Contour().Replace("N1:\n", ""), "( PART END )");
+
+        var read = Read(Snippet(Material, body));
+
+        Assert.Contains(read.Warnings, warning => warning.Message.Contains("99999999999"));
+        Assert.Single(read.Sheets.Single().Cuts);
+    }
+
+    [Fact]
+    public void RapidBeforeThePierceMacro_KeepsItsLabelAndRaise()
+    {
+        var body = string.Join("\n", "N1:", "M104 Z2.0", "G0X1Y0.5", "/L \"L0\"", "/L \"L4\"", "G41", "G1X1Y1", "/L \"L6\"",
+            "G1X1Y2", "G1X2Y2", "G1X2Y1", "G1X1Y1", "/L \"ZHSOFF\"");
+
+        var cut = OnlyCut(Read(Snippet(Material, body)));
+
+        Assert.Equal((1, true), (cut.RestartLabel, cut.RaisedBefore));
+        Assert.True(CincinnatiReplay.Near(new Vector(1, 0.5), cut.Pierce));
+        Assert.Equal(Layers(1, 4), Layers(cut));
+    }
+
+    [Fact]
+    public void EtchStrokesSeparatedByRapids_AreAllMarks()
+    {
+        var body = string.Join("\n", "( Part #1 )", "N1:", "/L \"L1\"", "G0X1Y1", "/L \"L7\"", "G1X2Y1", "G0X3Y1", "G1X4Y1",
+            "/L \"ZHSOFF\"", "( PART END )");
+
+        var part = Read(Snippet(Material, body)).Sheets.Single().Parts.Single();
+
+        Assert.False(part.IsSheetCuts);
+        Assert.Equal(2, part.Cuts.Count);
+        Assert.All(part.Cuts, cut => Assert.Equal(PostedCutKind.Mark, cut.Kind));
+        Assert.All(part.Cuts.SelectMany(cut => cut.Moves), move => Assert.Equal(LayerType.Scribe, PostedCut.LayerOf(move)));
+    }
+
+    [Fact]
+    public void CommentsBesideCode_AndSemicolonsInComments_AreRead()
+    {
+        var body = string.Join("\n", "( Sheet number - 1 )", "( Part #1 )", "( PART:SYN;A )", "N1:", "/L \"L0\"",
+            "( pierce ) G0X1Y0.5 ( here )", "/L \"L4\"", "G41", "G1X1Y1", "/L \"L6\"",
+            "G1X1Y2", "G1X2Y2", "G1X2Y1", "G1X1Y1", "/L \"ZHSOFF\"", "( PART END )");
+
+        var read = Read(Snippet(Material, body));
+
+        Assert.Empty(read.Warnings);
+        var part = read.Sheets.Single().Parts.Single();
+        Assert.Equal("SYN;A", part.Name);
+        Assert.True(CincinnatiReplay.Near(new Vector(1, 0.5), part.Cuts.Single().Pierce));
+    }
+
+    [Fact]
+    public void MotionInsideAnIfBlock_IsAWarning()
+    {
+        var program = Snippet(Material, string.Join("\n", "$IF V.E.R3 >= 5", "V.E.X_SIZE = 100.000", "G0X5Y5", "$ENDIF", Contour()));
+
+        var read = Read(program);
+
+        Assert.Equal(120, read.Sheets.Single().Length);
+        var warning = Assert.Single(read.Warnings);
+        Assert.Equal(Array.IndexOf(program.Split('\n'), "G0X5Y5") + 1, warning.Line);
+    }
+
+    [Fact]
+    public void BlockNumbers_OnMacroAndValueLines_AreRead()
+    {
+        var body = string.Join("\n", Contour().Split('\n').Select((line, i) => line.StartsWith('N') ? line : $"N{10 * (i + 1)} {line}"));
+
+        var read = Read(Snippet(Material, body));
+
+        Assert.Empty(read.Warnings);
+        var cut = OnlyCut(read);
+        Assert.Equal(("L4", PostedCompensation.Left), (cut.Condition, cut.Compensation));
+        Assert.Equal(Layers(1, 4), Layers(cut));
+    }
+
+    [Fact]
+    public void NozzleCoolingBeforeTheLeadIn_StillFindsTheClosure()
+    {
+        var body = string.Join("\n", "N1:", "/L \"L0\"", "G0X1Y0.5", "/L \"L4\"", "/L \"L6\"", "G41", "G1X1Y1",
+            "G1X1Y2", "G1X2Y2", "G1X2Y1", "G1X1Y1", "/L \"ZHSOFF\"");
+
+        var cut = OnlyCut(Read(Snippet(Material, body)));
+
+        Assert.Equal(PostedCutKind.Through, cut.Kind);
+        Assert.Equal(Layers(1, 4), Layers(cut));
+    }
+
+    [Fact]
+    public void NoUnits_IsAWarning_AndReadsInches()
+    {
+        var program = Snippet(Material, Contour()).Replace("V.E.UNIT = 1\n", "");
+
+        var read = Read(program);
+
+        Assert.Equal(Units.Inches, read.Units);
+        Assert.Contains(read.Warnings, warning => warning.Message.Contains("V.E.UNIT"));
+    }
+
+    [Fact]
+    public void AMarkerAsTheFirstComment_IsStillAMarker()
+    {
+        var program = string.Join("\n", "( Sheet number - 1 )", "( Part #1 )", "( PART:SYN-1 )", Contour(), "( PART END )", "M30");
+
+        var part = Read(program).Sheets.Single().Parts.Single();
+
+        Assert.Equal(("SYN-1", 1), (part.Name, part.Number));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("( only a comment )\n%")]

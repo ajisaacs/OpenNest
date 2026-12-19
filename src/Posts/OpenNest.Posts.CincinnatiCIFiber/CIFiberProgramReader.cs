@@ -105,10 +105,9 @@ public sealed class CIFiberProgramReader
         private static readonly Regex MacroCall = new("^L\\s*\"([^\"]*)\"$", RegexOptions.Compiled);
         private static readonly Regex ExternalCall = new(@"^L\s+([^\s""]+)$", RegexOptions.Compiled);
         private static readonly Regex Label = new(@"^N(\d+)\s*:$", RegexOptions.Compiled);
-        private static readonly Regex LineNumber = new(@"^N\d+\s*(?=[A-Z])", RegexOptions.Compiled);
+        private static readonly Regex LineNumber = new(@"^N\d+(?!\d|\s*:)\s*(?=\S)", RegexOptions.Compiled);
         private static readonly Regex Variable = new(@"^V\.E\.([A-Z0-9_]+)\s*=\s*(.*)$", RegexOptions.Compiled);
         private static readonly Regex Parameter = new(@"^P\d+\s*=", RegexOptions.Compiled);
-        private static readonly Regex InlineComment = new(@"\([^)]*\)", RegexOptions.Compiled);
         private static readonly Regex PartNumberComment = new(@"^PART\s*#\s*(\d+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex PartNameComment = new(@"^PART\s*:\s*(.*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex PartEndComment = new(@"^PART\s+END$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -116,7 +115,10 @@ public sealed class CIFiberProgramReader
         private static readonly Regex LayoutComment = new(@"^LAYOUT\s+(\d+)\s*-\s*(\d+)\s+OF\s+(\d+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex RunTimesComment = new(@"^RUN\s+THIS\s+PROGRAM\s+(\d+)\s+TIMES", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex RemainderComment = new(@"^COMMON\s+LINE\s+REMAINDER\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex FileExtension = new(@"\.[A-Za-z][A-Za-z0-9]{0,4}$", RegexOptions.Compiled);
+        // Drawing and program file types a part comment may name; any other dot belongs to the name.
+        private static readonly Regex FileExtension = new(
+            @"\.(dxf|dwg|dwf|svg|geo|step|stp|iges|igs|sat|sldprt|ipt|par|prt|nc|cnc|nest)$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private readonly CIFiberPostConfig _config;
         private readonly List<string> _lines;
@@ -210,12 +212,19 @@ public sealed class CIFiberProgramReader
             _program.Sheets.RemoveAll(sheet => sheet.Parts.Count == 0);
             if (!_partMarkers)
                 foreach (var sheet in _program.Sheets)
-                    ContainmentGrouping.Group(sheet, _closed);
+                    if (ContainmentGrouping.Group(sheet, _closed))
+                        _program.Note(sheet.FirstLine, "With no part comments, cuts are grouped into parts by which encloses which, "
+                            + "so a part's cuts are listed together and no longer in the order the program makes them.");
 
-            // A cut-off is written as a part of its own whose every cut is open and uncompensated.
+            // A cut-off is written as a part of its own whose every cut is open and uncompensated,
+            // with no lead-in (a common-line shared cut has one).
             foreach (var part in _program.Sheets.SelectMany(sheet => sheet.Parts))
-                if (!part.IsSheetCuts && part.Cuts.Count > 0 && part.Cuts.All(cut => cut.Kind == PostedCutKind.Open))
+                if (!part.IsSheetCuts && part.Cuts.Count > 0
+                    && part.Cuts.All(cut => cut.Kind == PostedCutKind.Open && !cut.MovesOn(LayerType.Leadin).Any()))
                     part.IsSheetCuts = true;
+
+            if (!_sawUnit)
+                _program.Warn(0, "The program gives no units (V.E.UNIT); it is read in inches.");
 
             FoldLayoutCopies();
 
@@ -230,46 +239,44 @@ public sealed class CIFiberProgramReader
 
         private void ReadLine(string raw, int number)
         {
-            var text = raw.Trim();
-            var semicolon = text.IndexOf(';');
-            if (semicolon >= 0)
-                text = text[..semicolon].Trim();
+            var (text, comments) = SplitComments(raw);
             if (text.Length == 0)
-                return;
-
-            if (text.StartsWith('(') && text.EndsWith(')'))
             {
                 if (_ifDepth == 0)
-                    ReadComment(text[1..^1].Trim(), number);
+                    foreach (var comment in comments)
+                        ReadComment(comment, number);
                 return;
             }
 
-            var code = InlineComment.Replace(text, " ").Trim().ToUpperInvariant();
-            if (code.Length == 0)
-                return;
-
-            if (code.StartsWith("$IF", StringComparison.Ordinal))
+            var upper = text.ToUpperInvariant();
+            if (upper.StartsWith("$IF", StringComparison.Ordinal))
             {
                 _ifDepth++;
                 return;
             }
-            if (code.StartsWith("$ENDIF", StringComparison.Ordinal))
+            if (upper.StartsWith("$ENDIF", StringComparison.Ordinal))
             {
                 _ifDepth = System.Math.Max(0, _ifDepth - 1);
                 return;
             }
-            // The header's restart blocks hold another sheet's size; the jump past them is not cutting.
-            if (_ifDepth > 0 || code.StartsWith('$'))
+            // The header's restart blocks hold another sheet's size; anything else in one is not read.
+            if (_ifDepth > 0)
+            {
+                if (!Variable.IsMatch(upper))
+                    _program.Warn(number, $"Not read inside a $IF block: {raw.Trim()}");
                 return;
+            }
+            if (upper.StartsWith('$'))
+                return; // the restart jump
 
-            if (code == "%")
+            if (upper == "%")
             {
                 if (_sawMotion)
                     End(number);
                 return;
             }
 
-            if (Same(code, _config.PalletChangeCode))
+            if (Same(upper, _config.PalletChangeCode))
             {
                 FinishCut(number, missingEnd: true);
                 _part = null;
@@ -277,62 +284,107 @@ public sealed class CIFiberProgramReader
                 return;
             }
 
-            if (code.StartsWith('/'))
-                code = code[1..].TrimStart();
-
-            if (MacroCall.Match(code) is { Success: true } macro)
+            text = WithoutBlockDelete(text);
+            upper = text.ToUpperInvariant();
+            if (Label.Match(upper) is { Success: true } label)
             {
-                ReadMacro(macro.Groups[1].Value.Trim(), number);
-                return;
-            }
-            if (ExternalCall.Match(code) is { Success: true } external)
-            {
-                ReadExternalCall(external.Groups[1].Value, number);
-                return;
-            }
-            if (Label.Match(code) is { Success: true } label)
-            {
-                var value = int.Parse(label.Groups[1].Value, CultureInfo.InvariantCulture);
-                if (value == 0)
-                    return; // the restart jump's target at the top of the program
+                if (!TryNumber(label.Groups[1].Value, number, out var value) || value == 0)
+                    return; // N0: is the restart jump's target at the top of the program
                 FinishCut(number, missingEnd: true);
                 _pendingLabel = value;
                 _pendingLabelLine = number;
                 return;
             }
-            if (Variable.Match(code) is { Success: true } variable)
-            {
-                // Values keep their case (the material code is compared without it).
-                var original = InlineComment.Replace(text.TrimStart('/'), " ").Trim();
-                var equals = original.IndexOf('=');
-                ReadVariable(variable.Groups[1].Value, equals >= 0 ? original[(equals + 1)..].Trim() : "", number);
-                return;
-            }
-            if (Parameter.IsMatch(code))
-                return; // P3=V.E.R3: the restart jump's label
-
-            if (LineNumber.Match(code) is { Success: true } lineNumber)
+            if (LineNumber.Match(upper) is { Success: true } lineNumber)
             {
                 _program.Note(number, "Block numbers (N words) are ignored.");
-                code = code[lineNumber.Length..];
+                text = WithoutBlockDelete(text[lineNumber.Length..].TrimStart());
+                upper = text.ToUpperInvariant();
             }
 
-            ReadWords(code, raw.Trim(), number);
+            if (MacroCall.Match(upper) is { Success: true } macro)
+            {
+                ReadMacro(macro.Groups[1].Value.Trim(), number);
+                return;
+            }
+            if (ExternalCall.Match(upper) is { Success: true } external)
+            {
+                ReadExternalCall(external.Groups[1].Value, number);
+                return;
+            }
+            if (Variable.Match(upper) is { Success: true } variable)
+            {
+                // Values keep their case (the material code is compared without it).
+                var equals = text.IndexOf('=');
+                ReadVariable(variable.Groups[1].Value, equals >= 0 ? text[(equals + 1)..].Trim() : "", number);
+                return;
+            }
+            if (Parameter.IsMatch(upper))
+                return; // P3=V.E.R3: the restart jump's label
+
+            ReadWords(upper, raw.Trim(), number);
+        }
+
+        private static string WithoutBlockDelete(string text) => text.StartsWith('/') ? text[1..].TrimStart() : text;
+
+        /// <summary>
+        /// Splits a line into its code and its parenthesized comments (nested parentheses stay in
+        /// their comment). A semicolon outside a comment starts a comment to the end of the line.
+        /// </summary>
+        private static (string Code, List<string> Comments) SplitComments(string raw)
+        {
+            var code = new System.Text.StringBuilder();
+            var comments = new List<string>();
+            var comment = new System.Text.StringBuilder();
+            var depth = 0;
+            foreach (var c in raw ?? "")
+            {
+                if (depth == 0)
+                {
+                    if (c == ';')
+                        break;
+                    if (c == '(')
+                        depth = 1;
+                    else
+                        code.Append(c);
+                    continue;
+                }
+
+                if (c == '(')
+                    depth++;
+                else if (c == ')' && --depth == 0)
+                {
+                    comments.Add(comment.ToString().Trim());
+                    comment.Clear();
+                    code.Append(' ');
+                    continue;
+                }
+                comment.Append(c);
+            }
+            if (depth > 0)
+                comments.Add(comment.ToString().Trim()); // an unclosed comment runs to the end of the line
+            return (code.ToString().Trim(), comments);
+        }
+
+        private bool TryNumber(string digits, int number, out int value)
+        {
+            if (int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+                return true;
+            _program.Warn(number, $"Number too large: {digits}.");
+            return false;
         }
 
         private void ReadComment(string comment, int number)
         {
-            if (!_sawComment)
-            {
-                _sawComment = true;
-                _program.Name = comment;
-                return;
-            }
+            var first = !_sawComment;
+            _sawComment = true;
 
             if (PartNumberComment.Match(comment) is { Success: true } partNumber)
             {
                 FinishCut(number, missingEnd: true);
-                OpenPart(number).Number = int.Parse(partNumber.Groups[1].Value, CultureInfo.InvariantCulture);
+                var part = OpenPart(number);
+                if (TryNumber(partNumber.Groups[1].Value, number, out var value))
+                    part.Number = value;
                 return;
             }
             if (PartNameComment.Match(comment) is { Success: true } partName)
@@ -362,15 +414,16 @@ public sealed class CIFiberProgramReader
             if (LayoutComment.Match(comment) is { Success: true } layout)
             {
                 var sheet = EnsureSheet(number);
-                _layouts[sheet] = new LayoutCopy(
-                    int.Parse(layout.Groups[1].Value, CultureInfo.InvariantCulture),
-                    int.Parse(layout.Groups[2].Value, CultureInfo.InvariantCulture),
-                    int.Parse(layout.Groups[3].Value, CultureInfo.InvariantCulture));
+                if (TryNumber(layout.Groups[1].Value, number, out var layoutNumber)
+                    && TryNumber(layout.Groups[2].Value, number, out var copy)
+                    && TryNumber(layout.Groups[3].Value, number, out var copies))
+                    _layouts[sheet] = new LayoutCopy(layoutNumber, copy, copies);
                 return;
             }
             if (RunTimesComment.Match(comment) is { Success: true } runTimes)
             {
-                _runTimes = int.Parse(runTimes.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (TryNumber(runTimes.Groups[1].Value, number, out var times))
+                    _runTimes = times;
                 return;
             }
             if (RemainderComment.IsMatch(comment))
@@ -379,8 +432,13 @@ public sealed class CIFiberProgramReader
                     _cut.Remainder = true;
                 else
                     _remainderNext = true;
+                return;
             }
-            // Every other comment (configuration, date, material, sheet count) is information only.
+
+            // The program's first comment names it; every other comment (configuration, date,
+            // material, sheet count) is information only.
+            if (first)
+                _program.Name = comment;
         }
 
         /// <summary>The part's name as a file name: no folder, no file extension.</summary>
@@ -398,8 +456,19 @@ public sealed class CIFiberProgramReader
             var pierce = Is(name, _config.LayerCancel, number);
             if (pierce || Is(name, _config.LayerEtchStart, number))
             {
-                FinishCut(number, missingEnd: true);
-                StartCut(number);
+                // A rapid (and its raise or label) written before the macro stays with its cut.
+                if (_cut == null || _cut.Cut.Moves.Count > 0)
+                {
+                    FinishCut(number, missingEnd: true);
+                    StartCut(number);
+                }
+                else if (_pendingLabel > 0 && _cut.Cut.RestartLabel == 0)
+                {
+                    _cut.Cut.RestartLabel = _pendingLabel;
+                    _cut.Cut.FirstLine = _pendingLabelLine;
+                    _pendingLabel = 0;
+                    _pendingLabelLine = 0;
+                }
                 _cut.Etch = !pierce;
                 return;
             }
@@ -796,7 +865,16 @@ public sealed class CIFiberProgramReader
         {
             _sawMotion = true;
             if (_cut != null && _cut.Cut.Moves.Count > 0)
+            {
+                // A rapid inside a cut starts another one under the same macros: the next stroke
+                // of an etched text, or a contour another program cuts without a new pierce macro.
+                var etch = _cut.Etch;
+                var condition = _cut.Cut.Condition;
                 FinishCut(number, missingEnd: true);
+                StartCut(number);
+                _cut.Etch = etch;
+                _cut.Cut.Condition = condition;
+            }
             EnsureCut(number);
             _cut.Cut.Pierce = target;
             if (_raiseNext)
@@ -881,11 +959,16 @@ public sealed class CIFiberProgramReader
             else
             {
                 if (state.CutStarted)
+                {
                     closed = state.Closed;
+                    // Nozzle cooling called before the lead-in: find where the contour closes instead.
+                    if (!closed && !cut.Moves.Any(move => PostedCut.LayerOf(move) == LayerType.Leadin))
+                        closed = SplitWithoutCutMacro(cut, onlyIfClosed: true);
+                }
                 else
                 {
                     _program.Note(cut.FirstLine, $"A cut has no \"{_config.LayerCut}\"; its lead-in is taken to end where the path first reaches the point it closes on.");
-                    closed = SplitWithoutCutMacro(cut);
+                    closed = SplitWithoutCutMacro(cut, onlyIfClosed: false);
                 }
                 cut.Kind = cut.Compensation == PostedCompensation.None && !closed && !state.Remainder
                     ? PostedCutKind.Open
@@ -912,9 +995,10 @@ public sealed class CIFiberProgramReader
         /// Layers a cut read without the nozzle-cooling macro: the lead-in runs to the first point
         /// the path later returns to (the pierce itself when it is on the contour), the contour
         /// returns to it, and anything after is lead-out. A path that never closes keeps one lead-in
-        /// move when it is compensated. Returns whether it closes.
+        /// move when it is compensated, unless <paramref name="onlyIfClosed"/> leaves its layers as they
+        /// are. Returns whether it closes.
         /// </summary>
-        private static bool SplitWithoutCutMacro(PostedCut cut)
+        private static bool SplitWithoutCutMacro(PostedCut cut, bool onlyIfClosed)
         {
             var moves = cut.Moves;
             const int MostLeadInMoves = 10;
@@ -936,6 +1020,8 @@ public sealed class CIFiberProgramReader
                 }
             }
 
+            if (onlyIfClosed)
+                return false;
             var leadIn = cut.Compensation != PostedCompensation.None && moves.Count > 1 ? 1 : 0;
             for (var k = 0; k < moves.Count; k++)
                 SetLayer(moves[k], k < leadIn ? LayerType.Leadin : LayerType.Cut);
@@ -1109,7 +1195,8 @@ public sealed class CIFiberProgramReader
             public double MaxY { get; init; }
         }
 
-        public static void Group(PostedSheet sheet, HashSet<PostedCut> closed)
+        /// <summary>Groups the sheet's cuts; true when that changes their order (a part cut in several runs).</summary>
+        public static bool Group(PostedSheet sheet, HashSet<PostedCut> closed)
         {
             var cuts = sheet.Cuts.ToList();
             var outlines = cuts.Where(closed.Contains).Select(OutlineOf).Where(o => o != null).ToList();
@@ -1166,8 +1253,10 @@ public sealed class CIFiberProgramReader
                 part.Cuts.Add(cut);
             }
 
+            var reordered = !parts.SelectMany(part => part.Cuts).SequenceEqual(cuts);
             sheet.Parts.Clear();
             sheet.Parts.AddRange(parts);
+            return reordered;
         }
 
         /// <summary>The smallest outline other than <paramref name="self"/> around <paramref name="point"/>.</summary>
