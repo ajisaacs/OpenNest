@@ -7,7 +7,8 @@ namespace OpenNest.CNC.Reading;
 /// A post that reads programs back: the ones it writes, and programs written for the same machine
 /// by other software. Optional, beside <see cref="IPostProcessor"/>; front ends find it on the
 /// loaded posts. A reader never throws on a line it does not know: it records a warning with the
-/// line number and goes on. Only a file it cannot read at all (no motion, unknown units) fails.
+/// line number and goes on (unknown or missing units read as inches, with a warning). Only a file
+/// with no motion at all fails.
 /// </summary>
 public interface IPostedProgramReader
 {

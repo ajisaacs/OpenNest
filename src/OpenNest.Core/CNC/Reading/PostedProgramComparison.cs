@@ -370,13 +370,16 @@ public static class PostedProgramComparison
         };
     }
 
+    // Cut order is the order of the cuts' lines in the file: a reader that groups a file's cuts by
+    // part (one written with no part markers) lists them out of file order. Programs built by hand
+    // carry no lines and keep their list order.
     private static PostedOrderAgreement Rank(List<PostedContourPair> pairs)
     {
         var rank = 1;
-        foreach (var pair in pairs.OrderBy(pair => pair.A.CutIndex))
+        foreach (var pair in pairs.OrderBy(pair => pair.A.Cut.FirstLine).ThenBy(pair => pair.A.CutIndex))
             pair.RankA = rank++;
         rank = 1;
-        foreach (var pair in pairs.OrderBy(pair => pair.B.CutIndex))
+        foreach (var pair in pairs.OrderBy(pair => pair.B.Cut.FirstLine).ThenBy(pair => pair.B.CutIndex))
             pair.RankB = rank++;
 
         var order = new PostedOrderAgreement { Pairs = pairs.Count };

@@ -31,9 +31,11 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "load_nest", Title = "Load Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Load a nest into the session from a .nest file or from the nest server, to inspect, nest, plan, post "
-                + "or export it. Replaces the whole session: the nest and any plates and drawings created in it. The "
-                + "server copy is never changed; save_nest writes a .nest file. Returns the nest's material, plates "
-                + "and drawings."
+                + "or export it. Also rebuilds the nest a posted CNC program (.cnc, .nc) cuts, read back by the post "
+                + "that recognizes it: sheets, material, parts in the program's cut order and each part's own "
+                + "pierce, lead-in and cut moves. Replaces the whole session: the nest and any plates and drawings "
+                + "created in it. The server copy and the program are never changed; save_nest writes a .nest file. "
+                + "Returns the nest's material, plates and drawings."
         )]
         public async Task<string> LoadNest(
             [Description(
@@ -41,12 +43,18 @@ namespace OpenNest.Mcp.Tools
                     + "Read as a file when it ends in .nest or is a rooted path; otherwise as a server nest."
             )]
                 string nest,
+            [Description("For a posted program: the post that reads it, as list_posts shows it (default: the one that recognizes it)")]
+                string readWith = null,
+            [Description("For a posted program: folder holding post processor DLLs (default: Posts beside this server)")]
+                string postsDir = null,
             CancellationToken cancellationToken = default
         )
         {
             nest = nest?.Trim() ?? "";
             if (nest.Length == 0)
                 return NestServerText.Error("give a .nest file's absolute path, or a saved nest's id or exact name.");
+            if (Path.IsPathRooted(nest) && ProgramTools.IsProgramFile(nest, postsDir))
+                return LoadProgram(nest, readWith, postsDir);
             if (IsNestFile(nest))
                 return LoadFile(nest);
 
@@ -83,6 +91,21 @@ namespace OpenNest.Mcp.Tools
             {
                 return $"Error: '{path}' could not be read as a nest ({ex.Message}); the session is unchanged.";
             }
+        }
+
+        private string LoadProgram(string path, string readWith, string postsDir)
+        {
+            var program = ProgramTools.Read(path, readWith, postsDir, out var summary, out var error);
+            if (program == null)
+                return error + " The session is unchanged.";
+
+            var built = OpenNest.CNC.Reading.PostedNestBuilder.Build(program);
+            if (built.Nest.Plates.Count == 0)
+                return $"Error: '{path}' holds no sheet to rebuild; the session is unchanged.";
+
+            var sb = new StringBuilder(summary);
+            ProgramTools.AppendWarnings(sb, built.Warnings.ToList());
+            return sb.Append(Replace(built.Nest, $"program {Path.GetFullPath(path)} (not saved)")).ToString();
         }
 
         // The one place a whole nest enters the session, from a file or from the server: it replaces

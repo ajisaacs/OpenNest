@@ -22,7 +22,7 @@ using OpenNest.IO.Bending;
 
 return NestConsole.Run(args);
 
-static class NestConsole
+static partial class NestConsole
 {
     private const string OutlinedSheetMessage =
         "Error: Fill strategies need a rectangular sheet. Use --autonest --engine Irregular.";
@@ -82,6 +82,10 @@ static class NestConsole
             ListPostProcessors(options);
             return 0;
         }
+
+        // A posted program is read back as the nest, kept as it is: never filled.
+        if (options.InputFiles.Any(file => IsProgramFile(file, options)))
+            options.NoFill = true;
 
         if (!options.AutoNest && (options.MaxSheets != 1 || options.Stock != null))
         {
@@ -246,6 +250,8 @@ static class NestConsole
             return 2; // Like a rejected nest: nothing is saved or posted.
         if (!SaveAndPost(nest, options))
             return 1;
+        if (options.CompareProgram != null && !CompareWithProgram(options))
+            return 1;
 
         return options.CheckOverlaps && overlapCount > 0 ? 1 : 0;
     }
@@ -365,6 +371,15 @@ static class NestConsole
                 case "--all-plates":
                     o.AllPlates = true;
                     break;
+                case "--read-with" when i + 1 < args.Length:
+                    o.ReadWith = args[++i];
+                    break;
+                case "--compare-program" when i + 1 < args.Length:
+                    o.CompareProgram = args[++i];
+                    break;
+                case "--compare-csv" when i + 1 < args.Length:
+                    o.CompareCsv = args[++i];
+                    break;
                 case "--help":
                 case "-h":
                     PrintUsage();
@@ -418,6 +433,10 @@ static class NestConsole
 
     static Nest LoadOrCreateNest(Options options)
     {
+        var programFile = options.InputFiles.FirstOrDefault(file => IsProgramFile(file, options));
+        if (programFile != null)
+            return LoadProgramNest(programFile, options);
+
         var nestFile = options.InputFiles.FirstOrDefault(f =>
             f.EndsWith(NestFormat.FileExtension, StringComparison.OrdinalIgnoreCase)
             || f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
@@ -994,7 +1013,7 @@ static class NestConsole
         }
 
         var postsDir = ResolvePostsDir(options);
-        var processors = LoadPostProcessors(postsDir);
+        var processors = options.LoadedPosts ??= LoadPostProcessors(postsDir);
         var post = processors.FirstOrDefault(p =>
             p.Name.Equals(options.PostName, StringComparison.OrdinalIgnoreCase)
         );
@@ -1056,6 +1075,7 @@ static class NestConsole
 
         Save(nest, options);
         post.Post(nest, outputFile);
+        options.PostedFiles = outputFiles;
         foreach (var file in outputFiles)
             Console.WriteLine($"Post: {post.Name} -> {file}");
         return true;
@@ -1068,12 +1088,15 @@ static class NestConsole
             Usage: OpenNest.Console <input-files...> [options]
 
             Arguments:
-              input-files            One or more .nest nest files or .dxf/.dwg/.svg drawing files
+              input-files            One or more .nest nest files or .dxf/.dwg/.svg drawing files, or one
+                                     posted program (.cnc/.nc) a loaded post reads back
 
             Modes:
               <nest.nest>             Load nest and fill (existing behavior)
               <part.dxf> --size WxL     Import DXF, create plate, and fill
               <nest.nest> <part.dxf>  Load nest and add imported DXF drawings
+              <program.cnc>           Rebuild the nest a posted program cuts (never filled); plan, save,
+                                     post or compare it
 
             Options:
               --repair-bends-mm <n>   Opt-in endpoint/tick repair, limit >0.001 to 3.175 physical mm
@@ -1119,6 +1142,10 @@ static class NestConsole
               --acknowledge-post-risks  Explicitly accept displayed verification risks for this invocation
               --posts-dir <path>     Directory containing post processor DLLs (default: Posts/)
               --list-posts           List available post processors and exit
+              --read-with <name>     Post that reads program files (default: the one that recognizes them)
+              --compare-program <path>  Compare the program this run posts (or, with no --post, the program
+                                     input) with this program: cuts, lengths, conditions, order
+              --compare-csv <path>   With --compare-program: also write one CSV row per contour
               -h, --help             Show this help
             """
         );
@@ -1157,5 +1184,13 @@ static class NestConsole
         public double? RepairBendsMillimeters;
         public BendRepairUnits CadUnits;
         public double? SvgUnitsPerInch;
+        public string ReadWith;
+        public string CompareProgram;
+        public string CompareCsv;
+
+        // Set while running.
+        public List<IPostProcessor> LoadedPosts;
+        public IReadOnlyList<string> PostedFiles;
+        public OpenNest.CNC.Reading.PostedProgram InputProgram;
     }
 }

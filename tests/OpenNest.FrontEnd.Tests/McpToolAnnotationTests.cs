@@ -16,6 +16,7 @@ public class McpToolAnnotationTests
     // Tools that change nothing: not the session, not a file a user keeps, not the nest server.
     private static readonly string[] ReadOnlyTools =
     [
+        "compare_programs",
         "estimate_nest",
         "estimate_set",
         "get_library_drawing",

@@ -14,5 +14,7 @@
     <ProjectReference Include="../../src/OpenNest.Console/OpenNest.Console.csproj" />
     <ProjectReference Include="../../src/OpenNest.Mcp/OpenNest.Mcp.csproj" />
     <ProjectReference Include="../../src/OpenNest.Api/OpenNest.Api.csproj" />
+    <!-- Copied to a Posts folder by PostedProgramFrontEndTests; never loaded from here. -->
+    <ProjectReference Include="../../src/Posts/OpenNest.Posts.CincinnatiCIFiber/OpenNest.Posts.CincinnatiCIFiber.csproj" />
   </ItemGroup>
 </Project>

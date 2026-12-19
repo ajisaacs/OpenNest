@@ -1,0 +1,165 @@
+using System.Text.RegularExpressions;
+using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Geometry;
+using OpenNest.IO;
+using OpenNest.Mcp;
+using OpenNest.Mcp.Tools;
+using static OpenNest.FrontEnd.Tests.ConsoleHost;
+
+namespace OpenNest.FrontEnd.Tests;
+
+/// <summary>
+/// A program the CI Fiber post wrote, read back through the Console and MCP: rebuilt as a nest,
+/// posted again unchanged and compared. See docs/posted-program-import.md.
+/// </summary>
+public class PostedProgramFrontEndTests : IDisposable
+{
+    private const string PostName = "Cincinnati CI Fiber";
+
+    // The Console loads posts with Assembly.LoadFrom, which takes one path per assembly name in a
+    // process, so every test shares one copy of the post.
+    private static readonly Lazy<string> SharedPostsDirectory = new(() =>
+    {
+        var posts = Path.Combine(Path.GetTempPath(), $"opennest-posted-program-posts-{Environment.ProcessId}");
+        Directory.CreateDirectory(posts);
+        const string dll = "OpenNest.Posts.CincinnatiCIFiber.dll";
+        File.Copy(Path.Combine(AppContext.BaseDirectory, dll), Path.Combine(posts, dll), overwrite: true);
+        return posts;
+    });
+
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "opennest-posted-program-" + Guid.NewGuid());
+
+    public PostedProgramFrontEndTests() => Directory.CreateDirectory(directory);
+    public void Dispose() => Directory.Delete(directory, true);
+
+    private static string PostsDirectory => SharedPostsDirectory.Value;
+
+    [Fact]
+    public void Console_ReadsItsProgramBack_PostsItUnchangedAndCompares()
+    {
+        var posted = PostFixture();
+        var reposted = Path.Combine(directory, "reposted.cnc");
+        var csv = Path.Combine(directory, "compare.csv");
+
+        var (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--post-output", reposted, "--acknowledge-post-risks", "--compare-program", posted,
+            "--compare-csv", csv, "--no-save"));
+
+        Assert.True(code == 0, output);
+
+        Assert.Equal(Body(posted), Body(reposted));
+        var rows = File.ReadAllLines(csv);
+        Assert.Equal(1 + 4, rows.Length); // header, then two parts' outside and hole
+    }
+
+    [Fact]
+    public void Console_CompareWithoutAPostOrProgram_IsRefused()
+    {
+        var posted = PostFixture();
+
+        Assert.Equal(1, RunConsole(WriteNest(), "--no-fill", "--posts-dir", PostsDirectory,
+            "--compare-program", posted, "--no-save"));
+    }
+
+    [Fact]
+    public async Task Mcp_LoadNest_RebuildsTheProgramsNest()
+    {
+        var posted = PostFixture();
+        var session = new NestSession();
+
+        var text = await new InputTools(session).LoadNest(posted, postsDir: PostsDirectory);
+
+        Assert.Contains("Loaded nest", text);
+        var plate = Assert.Single(session.Nest.Plates);
+        Assert.Equal(2, plate.Parts.Count);
+        Assert.Single(session.Nest.Drawings, drawing => !drawing.IsCutOff);
+        Assert.All(plate.Parts, part => Assert.True(part.HasManualLeadIns));
+    }
+
+    [Fact]
+    public void Mcp_ComparePrograms_ComparesTwoFiles()
+    {
+        var posted = PostFixture();
+
+        var text = new ProgramTools().ComparePrograms(posted, posted, postsDir: PostsDirectory);
+
+        Assert.DoesNotContain("Error", text);
+        Assert.Contains("read by " + PostName, text);
+    }
+
+    /// <summary>Plans and posts the fixture nest with the CI Fiber post; returns the program's path.</summary>
+    private string PostFixture()
+    {
+        var posted = Path.Combine(directory, "posted.cnc");
+        var (code, output) = Captured(() => RunConsole(WriteNest(), "--no-fill", "--plan-cutting", "--cutting-params",
+            Settings(), "--post", PostName, "--posts-dir", PostsDirectory, "--post-output", posted,
+            "--acknowledge-post-risks", "--no-save"));
+        Assert.True(code == 0, output);
+        return posted;
+    }
+
+    /// <summary>Runs <paramref name="run"/> with the console's output captured, for failure messages.</summary>
+    private static (int Code, string Output) Captured(Func<int> run)
+    {
+        var (output, error) = (Console.Out, Console.Error);
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        Console.SetError(writer);
+        try
+        {
+            return (run(), writer.ToString());
+        }
+        finally
+        {
+            Console.SetOut(output);
+            Console.SetError(error);
+        }
+    }
+
+    // The program without its date line, which differs between runs.
+    private static List<string> Body(string path) => File.ReadAllLines(path)
+        .Where(line => !Regex.IsMatch(line, @"^\( \w+ \d{1,2}, \d{4} "))
+        .ToList();
+
+    private string WriteNest()
+    {
+        var program = new Program();
+        program.MoveTo(4, 4);
+        program.LineTo(6, 4);
+        program.LineTo(6, 6);
+        program.LineTo(4, 6);
+        program.LineTo(4, 4);
+        program.MoveTo(0, 0);
+        program.LineTo(0, 10);
+        program.LineTo(10, 10);
+        program.LineTo(10, 0);
+        program.LineTo(0, 0);
+
+        var nest = new Nest("SYN-FRONTEND") { Thickness = 0.06, Material = new Material("Mild Steel") };
+        var drawing = new Drawing("SYN-PLATE", program);
+        nest.Drawings.Add(drawing);
+        var plate = new Plate(48, 96);
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        plate.Parts.Add(new Part(drawing, new Vector(12, 1)));
+        nest.Plates.Add(plate);
+
+        var path = Path.Combine(directory, "input.nest");
+        Assert.True(new NestWriter(nest).Write(path));
+        return path;
+    }
+
+    private string Settings()
+    {
+        var path = Path.Combine(directory, "settings.json");
+        File.WriteAllText(path, CuttingParametersSerializer.Serialize(new CuttingParameters
+        {
+            ExternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            InternalLeadIn = new LineLeadIn { Length = 0.3, ApproachAngle = 45 },
+            ExternalLeadOut = new NoLeadOut(),
+            InternalLeadOut = new NoLeadOut(),
+            PierceClearance = 0.05,
+        }));
+        return path;
+    }
+}
