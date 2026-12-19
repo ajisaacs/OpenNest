@@ -687,15 +687,15 @@ public class DrawingLibraryFormTests
                     PumpUntilListed(grid, "the library page");
                     Assert.True(Field<Button>(form, "exportButton").Enabled);
 
-                    Run(form.View.ExportSelectedAsync());
+                    RunFromUi(form.View.ExportSelectedAsync);
                     Assert.Contains("mm", File.ReadAllText(single));
                     Assert.StartsWith("Exported 'SYN-EXPORT' revision 2", Field<Label>(form, "statusLabel").Text);
 
-                    Run(form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
+                    RunFromUi(() => form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
                     Assert.NotEmpty(Dxf.GetGeometry(Path.Combine(folder, "SYN-EXPORT.dxf")));
 
                     // A second run asks once before replacing the file it wrote.
-                    Run(form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
+                    RunFromUi(() => form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
                     Assert.Contains("1 of the 1 files already exist", Assert.Single(messages));
                     Assert.Equal(3, library.Downloads.Count);
                 },
@@ -715,21 +715,29 @@ public class DrawingLibraryFormTests
         Material = new Material("Synthetic Steel", "Grade A"),
     };
 
+    /// <summary>Adds the selected drawing and waits for it, as from the button (see <see cref="RunFromUi"/>).</summary>
+    private static void Add(DrawingLibraryForm form) => RunFromUi(form.View.AddSelectedAsync);
+
+    /// <summary>Prints the label queue and waits for it, as from the button (see <see cref="RunFromUi"/>).</summary>
+    private static void Print(DrawingLibraryForm form) => RunFromUi(form.View.PrintLabelQueueAsync);
+
     /// <summary>
-    /// Adds the selected drawing and waits for it. Each DoEvents leaves a plain synchronization
-    /// context on the thread, so the WinForms one is put back first: as in the dialog's own
-    /// message loop, the add's awaits then return to the UI thread rather than the thread pool.
+    /// Starts a view command and waits for it as its button would. Each DoEvents leaves a plain
+    /// synchronization context on the thread, so the WinForms one is put back first: as in the
+    /// dialog's own message loop, the command's awaits and progress updates then return to the UI
+    /// thread. On the thread pool, setting a label's text can fail to create a window handle and
+    /// crash the test host.
     /// </summary>
-    private static void Add(DrawingLibraryForm form)
+    private static void RunFromUi(Func<Task> command)
     {
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-        Run(form.View.AddSelectedAsync());
+        Run(command());
     }
 
     // A faulted task rethrows here, so a failed step reports its own error instead of a later timeout.
     private static void Run(Task task)
     {
-        PumpUntil(() => task.IsCompleted, "the add to finish");
+        PumpUntil(() => task.IsCompleted, "the command to finish");
         task.GetAwaiter().GetResult();
     }
 
@@ -754,6 +762,8 @@ public class DrawingLibraryFormTests
                 var offers = new List<IReadOnlyList<OpenNest.Reporting.LibraryLabelItem>>();
                 var accept = false;
                 string shown = null;
+                var uiThread = Environment.CurrentManagedThreadId;
+                var offThread = new List<string>();
 
                 using var form = new DrawingLibraryForm(library, Server, nest: null);
                 form.View.ShowMessage = (text, _, _) => { messages.Add(text); return DialogResult.OK; };
@@ -762,11 +772,18 @@ public class DrawingLibraryFormTests
                 form.View.LabelQueue = queue;
                 form.View.ChooseLabels = items =>
                 {
+                    if (Environment.CurrentManagedThreadId != uiThread)
+                        offThread.Add("ChooseLabels");
                     offers.Add(items);
                     return (accept, items.Select((item, index) => item with { Quantity = index == 0 ? 3 : 2 }).ToList(),
                         new OpenNest.Reporting.PartLabelOptions());
                 };
-                form.View.ShowLabels = (path, _) => shown = path;
+                form.View.ShowLabels = (path, _) =>
+                {
+                    if (Environment.CurrentManagedThreadId != uiThread)
+                        offThread.Add("ShowLabels");
+                    shown = path;
+                };
                 form.Show();
                 var grid = Field<DataGridView>(form, "drawingGrid");
                 var button = Field<Button>(form, "labelQueueButton");
@@ -786,14 +803,16 @@ public class DrawingLibraryFormTests
                 Assert.True(button.Enabled);
 
                 // Canceling keeps the drawings and the quantities entered.
-                Run(form.View.PrintLabelQueueAsync());
+                Print(form);
                 Assert.Null(shown);
                 Assert.Equal(new[] { 3L, 2L }, queue.Entries.Select(entry => entry.Quantity));
 
                 accept = true;
-                Run(form.View.PrintLabelQueueAsync());
+                Print(form);
 
                 Assert.Empty(messages);
+                // The dialogs are asked for on the UI thread, as from the button.
+                Assert.Empty(offThread);
                 Assert.Equal(new[] { "SYN-201", "SYN-203" }, offers[1].Select(item => item.Drawing.Name));
                 Assert.Equal(new[] { 3L, 2L }, offers[1].Select(item => item.Quantity));
                 Assert.Equal("Synthetic customer", offers[1][0].Customer);
