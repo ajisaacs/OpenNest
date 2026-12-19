@@ -50,11 +50,16 @@ first.
 ## Marks placed by hand
 
 **Plate > Grain Mark** (`ActionGrainMark`, edits through `GrainMarkEdits`) places a mark where
-the user clicks and removes one clicked on (`GrainMarks.PlacedMarkAt`), each one undo step ("Add
-Grain Mark", "Remove Grain Mark"); a mark that would reach past the sheet's material places
-nothing (`GrainMarks.PlacedMarkFits`: every stroke point on the sheet and, on an outlined
-sheet, the mark's box inside the outline and clear of its obstacles), and the tool shows it in
-red. The plate stores only
+the user clicks. On a placed mark (`GrainMarks.PlacedMarkAt`) a press and release without a drag,
+or Delete while the cursor is over it, removes it; a drag past the part-drag threshold
+(`ActionSelect.DragThreshold`) moves it, keeping the grip of the press, with a live preview, and
+the release drops it (`GrainMarkEdits.Move`). Each is one undo step ("Add Grain Mark", "Remove
+Grain Mark", "Move Grain Mark"). A mark that would reach past the sheet's material places or
+moves nothing (`GrainMarks.PlacedMarkFits`: every stroke point on the sheet and, on an outlined
+sheet, the mark's box inside the outline and clear of its obstacles; a refused move leaves the
+mark where it was), and the tool shows it in red. A move rewrites the spot in place, so every
+mark keeps its index in `Plate.GrainMarkSpots`. Marks are edited only in this tool: the Select
+tool neither selects nor moves them. The plate stores only
 the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
 [nest file format](nest-file-format.md#grain-marks-placed-by-hand)).
 
@@ -75,7 +80,7 @@ the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
 - They are not part of the plan fingerprint (`CuttingPlanStamp.FingerprintOf`): a plan never
   reads them, so placing one leaves the plan Ready. The posted stamp
   (`CuttingPlanStamp.PostedFingerprintOf`, the layout fingerprint plus the spots when there are
-  any) does count them, so a plate posted before a mark was placed or removed reads as changed
+  any) does count them, so a plate posted before a mark was placed, moved or removed reads as changed
   since posting.
 - Clear Nest clears them, and a trailing empty plate holding one is not the untouched sheet the
   nest defaults move.
@@ -89,10 +94,10 @@ the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
   taken off as a clamp, and a commit refuses a plate whose marks changed since the proposal.
 - A plate holding one is not blank (`Plate.IsBlank`): the nest keeps a fresh empty sheet after
   it (`PlateManager.EnsureSentinel`, which `GrainMarkEdits` runs in the same undo step as the
-  placement or removal), and new sheets laid out on template stock never go onto it
-  (`PlateManager.GetOrCreateEmpty`, Avalonia's `AutoNestJob`, the MCP `autonest_job`, which
-  refuses it as its template): the marks belong to that plate alone. Remove Empty Plates keeps
-  it; Delete Plate removes it.
+  placement, move or removal; a move never changes it), and new sheets laid out on template
+  stock never go onto it (`PlateManager.GetOrCreateEmpty`, Avalonia's `AutoNestJob`, the MCP
+  `autonest_job`, which refuses it as its template): the marks belong to that plate alone.
+  Remove Empty Plates keeps it; Delete Plate removes it.
 
 ## When and how it is etched
 

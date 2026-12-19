@@ -75,6 +75,26 @@ public class GrainMarkEditsTests
     }
 
     [Fact]
+    public void Move_OnTheMarkedTrailingSheet_KeepsThePlatesAsTheyAre()
+    {
+        var document = new Document { Nest = TestNests.OneSquare() };
+        var plates = new PlateManager(document.Nest);
+        plates.EnsureSentinel();
+        var recorder = new NestUndoRecorder(document);
+        recorder.Reset();
+        var marked = document.Nest.Plates[^1];
+        GrainMarkEdits.Add(marked, new Vector(5, 5), label => recorder.BeginChange(label), plates);
+        var before = document.Nest.Plates.ToList();
+
+        Assert.True(GrainMarkEdits.Move(marked, 0, new Vector(5, 7), label => recorder.BeginChange(label), plates));
+
+        // Still marked, the sheet keeps its fresh sheet after it; nothing is added or merged.
+        Assert.Equal(before, document.Nest.Plates);
+        Assert.Equal(new Vector(5, 7), Assert.Single(marked.GrainMarkSpots));
+        Assert.False(recorder.HasUnrecordedChange);
+    }
+
+    [Fact]
     public void Add_OffTheSheet_ChangesNothing()
     {
         var recorder = Open(out var plate);
@@ -84,6 +104,62 @@ public class GrainMarkEditsTests
 
         Assert.Empty(plate.GrainMarkSpots);
         Assert.False(recorder.CanUndo);
+    }
+
+    [Fact]
+    public void Move_MovesTheMarkInPlaceAsOneUndoableStep()
+    {
+        var recorder = Open(out var plate);
+        GrainMarkEdits.Add(plate, new Vector(5, 5), label => recorder.BeginChange(label));
+        GrainMarkEdits.Add(plate, new Vector(6, 6), label => recorder.BeginChange(label));
+        var undoCount = recorder.History.UndoCount;
+
+        Assert.True(GrainMarkEdits.Move(plate, 0, new Vector(5, 7), label => recorder.BeginChange(label)));
+
+        // The moved mark keeps its index: keep-outs and anything else numbered from the spots' order hold.
+        Assert.Equal([new Vector(5, 7), new Vector(6, 6)], plate.GrainMarkSpots);
+        Assert.Equal(undoCount + 1, recorder.History.UndoCount);
+        Assert.Equal("Undo " + GrainMarkEdits.MoveLabel, recorder.UndoText);
+        Assert.False(recorder.HasUnrecordedChange);
+        recorder.Undo();
+        Assert.Equal([new Vector(5, 5), new Vector(6, 6)], recorder.Document.Nest.Plates[0].GrainMarkSpots);
+    }
+
+    [Fact]
+    public void Move_OffTheMaterial_ChangesNothing()
+    {
+        var recorder = Open(out var plate);
+        GrainMarkEdits.Add(plate, new Vector(5, 5), label => recorder.BeginChange(label));
+        var undoCount = recorder.History.UndoCount;
+        var sheet = plate.BoundingBox(includeParts: false);
+
+        // Centered on the sheet's corner, half the mark would hang off it.
+        Assert.False(GrainMarkEdits.Move(plate, 0, new Vector(sheet.Right, sheet.Top), label => recorder.BeginChange(label)));
+
+        Assert.Equal(new Vector(5, 5), Assert.Single(plate.GrainMarkSpots));
+        Assert.Equal(undoCount, recorder.History.UndoCount);
+        Assert.Equal("Undo " + GrainMarkEdits.AddLabel, recorder.UndoText);
+    }
+
+    [Fact]
+    public void Move_ToWhereTheMarkAlreadyIs_RecordsNothing()
+    {
+        var recorder = Open(out var plate);
+        GrainMarkEdits.Add(plate, new Vector(5, 5), label => recorder.BeginChange(label));
+        var undoCount = recorder.History.UndoCount;
+
+        Assert.False(GrainMarkEdits.Move(plate, 0, new Vector(5, 5), label => recorder.BeginChange(label)));
+
+        Assert.Equal(undoCount, recorder.History.UndoCount);
+    }
+
+    [Fact]
+    public void Move_IndexOutOfRange_Throws()
+    {
+        var recorder = Open(out var plate);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            GrainMarkEdits.Move(plate, 0, new Vector(5, 5), label => recorder.BeginChange(label)));
     }
 
     [Fact]

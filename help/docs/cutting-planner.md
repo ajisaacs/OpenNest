@@ -208,11 +208,16 @@ big cutout inside a part that you'll use as a remnant, place the arrow yourself:
 1. Choose **Plate > Grain Mark**. An arrow follows the pointer, running along the plate's
    [grain](edit-plates.md#grain).
 2. Click where you want it. It's etched there, centered on the click, at full size (3" long).
-   Keep it clear of parts you'll nest there later: it isn't moved into the edge spacing. An
+   It isn't moved into the edge spacing; parts you nest there later keep off it. An
    arrow that would run off the sheet (or off an outlined sheet's material) shows red and
    can't be placed there, and the check before posting warns of one etched over a clamp.
-3. Click a placed arrow (it turns red under the pointer) to remove it. Press **Esc** when
-   you're done.
+3. To move a placed arrow, drag it: it follows the pointer and lands where you let go. An
+   arrow dragged where it would run off the material shows red, and letting go leaves it
+   where it was.
+4. To remove a placed arrow, click it (it turns red under the pointer) or point at it and
+   press **Delete**. Press **Esc** when you're done.
+
+Placed arrows are only moved and removed in this tool; the normal pointer doesn't pick them.
 
 Arrows you place are etched before anything is cut, with or without **Etch the grain on
 drops**, and they're saved with the nest. They turn with the grain and move with the plate
@@ -220,9 +225,9 @@ when you rotate it. Nesting keeps parts off them: **Auto Nest** with
 current plates, **Fill** and the other nesting tools place parts around each arrow, as they do
 around a clamp. With **New plates**, Auto Nest starts new sheets on a fresh plate after a plate
 that has one. If a part ends up under an arrow anyway, the check before posting warns you, as
-the part would be etched. Placing or removing one after posting means posting the plate again. The
+the part would be etched. Placing, moving or removing one after posting means posting the plate again. The
 plan's summary counts them, and **Edit > Undo** takes back each one
-placed or removed. As with the drop arrows, the CI Fiber etches them only when its post writes
+placed, moved or removed. As with the drop arrows, the CI Fiber etches them only when its post writes
 etch marks.
 
 ## When a plate already has lead-ins {#existing-lead-ins}

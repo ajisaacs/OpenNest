@@ -861,9 +861,10 @@ namespace OpenNest.Controls
             switch (e.KeyCode)
             {
                 case Keys.Delete:
-                    // Clamp edit deletes its selected clamp, never parts; Clone's selection is its
-                    // unplaced previews, so it handles Delete itself.
-                    if (actionManager.CurrentAction is ActionClampEdit or ActionClone)
+                    // Clamp edit deletes its selected clamp and Grain Mark the mark under the
+                    // cursor, never parts; Clone's selection is its unplaced previews, so it
+                    // handles Delete itself.
+                    if (actionManager.CurrentAction is ActionClampEdit or ActionClone or ActionGrainMark)
                         base.OnKeyDown(e);
                     else
                         selection.DeleteSelected();

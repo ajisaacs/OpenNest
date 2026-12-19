@@ -292,9 +292,127 @@ public class UndoRecordingTests
         // A click on the placed mark takes it off again. Undo ended the tool, so it is picked again.
         env.View.SetAction(typeof(ActionGrainMark));
         UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, at);
-        env.AssertOneUndoableEdit("Remove Grain Mark", () => UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, at));
+        env.AssertOneUndoableEdit("Remove Grain Mark", () =>
+        {
+            UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, at);
+            UndoTestEnv.Mouse(env.View, "OnMouseUp", MouseButtons.Left, at);
+        });
         Assert.Empty(env.View.Plate.GrainMarkSpots);
     });
+
+    [Fact]
+    public void DraggingAGrainMarkMovesItAsOneEntry() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        // Grabbed off its center, the mark keeps that grip: it lands 10 up, not centered on the cursor.
+        var grab = env.View.PointWorldToControl(new Vector(70.5, 50));
+        var drop = env.View.PointWorldToControl(new Vector(70.5, 60));
+
+        env.AssertOneUndoableEdit("Move Grain Mark", () => DragGrainMark(env.View, grab, drop));
+
+        Assert.Equal(2, env.View.Plate.GrainMarkSpots.Count);
+        Assert.Equal(new Vector(30, 50), env.View.Plate.GrainMarkSpots[0]);
+        var moved = env.View.Plate.GrainMarkSpots[1];
+        var pixel = 1 / env.View.ViewScale;
+        Assert.InRange(moved.X, 70 - pixel, 70 + pixel);
+        Assert.InRange(moved.Y, 60 - pixel, 60 + pixel);
+    }, () => NestWithGrainMarks(new Vector(30, 50), new Vector(70, 50)));
+
+    [Fact]
+    public void DraggingAGrainMarkOffTheSheetLeavesItWhereItWas() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        var undoCount = env.Editor.History.UndoCount;
+
+        // Centered on the sheet's right edge, half the 3" mark would hang off it.
+        DragGrainMark(env.View, env.View.PointWorldToControl(new Vector(70, 50)), env.View.PointWorldToControl(new Vector(100, 50)));
+
+        Assert.Equal(new Vector(70, 50), Assert.Single(env.View.Plate.GrainMarkSpots));
+        Assert.Equal(undoCount, env.Editor.History.UndoCount);
+    }, () => NestWithGrainMarks(new Vector(70, 50)));
+
+    [Fact]
+    public void DeleteRemovesTheGrainMarkUnderTheCursor() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, env.View.PointWorldToControl(new Vector(70, 50)));
+
+        env.AssertOneUndoableEdit("Remove Grain Mark", () => PressKey(env.View, Keys.Delete));
+
+        Assert.Equal(new Vector(30, 50), Assert.Single(env.View.Plate.GrainMarkSpots));
+    }, () => NestWithGrainMarks(new Vector(30, 50), new Vector(70, 50)));
+
+    [Fact]
+    public void DeleteAfterAPanRemovesNoGrainMark() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        var at = env.View.PointWorldToControl(new Vector(70, 50));
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, at);
+        var undoCount = env.Editor.History.UndoCount;
+
+        // A middle-button pan slides the mark out from under the cursor.
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.Middle, at);
+        PressKey(env.View, Keys.Delete);
+
+        Assert.Single(env.View.Plate.GrainMarkSpots);
+        Assert.Equal(undoCount, env.Editor.History.UndoCount);
+    }, () => NestWithGrainMarks(new Vector(70, 50)));
+
+    [Fact]
+    public void AGrainMarkPressWithNoReleaseEndsAtTheNextMove() => UndoTestEnv.Run(env =>
+    {
+        env.Editor.PlateManager.LoadAt(0);
+        env.View.ZoomToFit();
+        env.View.SetAction(typeof(ActionGrainMark));
+        var mark = env.View.PointWorldToControl(new Vector(70, 50));
+        var elsewhere = env.View.PointWorldToControl(new Vector(30, 20));
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, mark);
+        UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, mark);
+
+        // The release was lost (focus taken mid-press): the next move comes with no button held,
+        // so the click after it only places a mark, and the pressed one stays where it was.
+        UndoTestEnv.Mouse(env.View, "OnMouseMove", MouseButtons.None, elsewhere);
+        env.AssertOneUndoableEdit("Add Grain Mark", () =>
+        {
+            UndoTestEnv.Mouse(env.View, "OnMouseDown", MouseButtons.Left, elsewhere);
+            UndoTestEnv.Mouse(env.View, "OnMouseUp", MouseButtons.Left, elsewhere);
+        });
+
+        Assert.Equal(new Vector(70, 50), env.View.Plate.GrainMarkSpots[0]);
+        Assert.Equal(2, env.View.Plate.GrainMarkSpots.Count);
+    }, () => NestWithGrainMarks(new Vector(70, 50)));
+
+    // The undo nest with marks already placed by hand on its first plate.
+    private static Nest NestWithGrainMarks(params Vector[] spots)
+    {
+        var nest = UndoTestEnv.BuildNest();
+        nest.Plates[0].GrainMarkSpots.AddRange(spots);
+        return nest;
+    }
+
+    private static void DragGrainMark(PlateView view, System.Drawing.Point from, System.Drawing.Point to)
+    {
+        UndoTestEnv.Mouse(view, "OnMouseMove", MouseButtons.None, from);
+        UndoTestEnv.Mouse(view, "OnMouseDown", MouseButtons.Left, from);
+        for (var step = 1; step <= 4; step++)
+        {
+            var at = new System.Drawing.Point(from.X + (to.X - from.X) * step / 4, from.Y + (to.Y - from.Y) * step / 4);
+            UndoTestEnv.Mouse(view, "OnMouseMove", MouseButtons.Left, at);
+        }
+        UndoTestEnv.Mouse(view, "OnMouseUp", MouseButtons.Left, to);
+    }
+
+    private static void PressKey(PlateView view, Keys key) =>
+        typeof(PlateView).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(view, new object[] { new KeyEventArgs(key) });
 
     [Fact]
     public void DraggingACutOffRecordsOneEntry() => UndoTestEnv.Run(env =>
