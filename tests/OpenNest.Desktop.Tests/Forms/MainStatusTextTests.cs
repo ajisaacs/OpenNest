@@ -56,6 +56,31 @@ public sealed class MainStatusTextTests : IDisposable
     }
 
     [Fact]
+    public void IsMachineSet_OnlyWithoutAMachineIsItUnset()
+    {
+        Assert.True(MainStatusText.IsMachineSet(new NestMachine(Guid.NewGuid(), "CL-980")));
+        Assert.True(MainStatusText.IsMachineSet(new NestMachine(Guid.NewGuid(), "")));
+        Assert.False(MainStatusText.IsMachineSet(null!));
+    }
+
+    [Fact]
+    public void IsMaterialSet_NeedsAMaterialAndAThickness()
+    {
+        Assert.True(MainStatusText.IsMaterialSet("Steel", "A36", 0.25));
+        Assert.True(MainStatusText.IsMaterialSet(null, "304", 3));
+        Assert.False(MainStatusText.IsMaterialSet("Steel", "A36", 0));
+        Assert.False(MainStatusText.IsMaterialSet(" ", null, 0.25));
+        Assert.False(MainStatusText.IsMaterialSet(null, null, 0));
+
+        var nest = new Nest { Thickness = 0.135, Units = Units.Inches };
+        Assert.False(MainStatusText.IsMaterialSet(nest));
+        nest.Material = new Material("Mild Steel", "A36", 0.2836);
+        Assert.True(MainStatusText.IsMaterialSet(nest));
+        nest.Thickness = 0;
+        Assert.False(MainStatusText.IsMaterialSet(nest));
+    }
+
+    [Fact]
     public void Version_DropsBuildMetadata()
     {
         Assert.Equal("v1.2.3", MainStatusText.Version("1.2.3"));

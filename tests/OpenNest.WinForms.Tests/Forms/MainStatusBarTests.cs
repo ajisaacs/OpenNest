@@ -48,4 +48,11 @@ public class MainStatusBarTests
         Assert.Equal("Machine: (unnamed)", MainStatusBar.FormatMachine(new NestMachine(Guid.NewGuid(), "")));
         Assert.Equal("Machine: (none)", MainStatusBar.FormatMachine(null));
     }
+
+    [Fact]
+    public void SettingColor_IsRedWhileUnset()
+    {
+        Assert.Equal(System.Drawing.Color.Red, MainStatusBar.SettingColor(false));
+        Assert.Equal(System.Drawing.SystemColors.ControlText, MainStatusBar.SettingColor(true));
+    }
 }

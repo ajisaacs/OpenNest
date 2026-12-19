@@ -19,7 +19,8 @@ can't read stops **Done** or **Save** instead of being read as zero.
 **Nest > Edit**, or a click on the material in the status bar, opens **Edit Nest**.
 Right-click the material in the status bar for **Edit Nest...** and **Show in Machine
 Configuration...**, which opens the nest machine's settings for this material; see
-[Machines](machines.md).
+[Machines](machines.md). The material shows in red until the nest has both a material and a
+thickness.
 
 **Info** tab:
 

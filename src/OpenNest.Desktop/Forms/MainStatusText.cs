@@ -22,6 +22,12 @@ namespace OpenNest.Forms
 
         public const string MachineToolTip = "Click or right-click to change the machine";
         public const string MaterialToolTip = "Click to edit nest info; right-click for more";
+
+        /// <summary>The machine label's tooltip while the nest has no machine; the label is shown in red.</summary>
+        public const string MachineNotSetToolTip = "No machine is set. " + MachineToolTip;
+
+        /// <summary>The material label's tooltip while the nest lacks a material or thickness; the label is shown in red.</summary>
+        public const string MaterialNotSetToolTip = "The material or thickness is not set. " + MaterialToolTip;
         public const string VersionToolTip = "OpenNest version";
 
         /// <summary>Whether the location follows the mouse (the WinForms default) rather than only left clicks.</summary>
@@ -56,6 +62,23 @@ namespace OpenNest.Forms
                 return "Machine: (none)";
             return "Machine: " + (string.IsNullOrWhiteSpace(machine.Name) ? "(unnamed)" : machine.Name.Trim());
         }
+
+        /// <summary>Whether the nest has a machine; the status bar shows the machine in red when not.</summary>
+        public static bool IsMachineSet(NestMachine machine) => machine != null;
+
+        /// <summary>
+        /// Whether the nest names its material (a name or grade) and has a thickness; the status
+        /// bar shows the material in red when either is missing.
+        /// </summary>
+        public static bool IsMaterialSet(Nest nest)
+        {
+            ArgumentNullException.ThrowIfNull(nest);
+            return IsMaterialSet(nest.Material?.Name, nest.Material?.Grade, nest.Thickness);
+        }
+
+        /// <summary>Whether a material name or grade and a thickness are both given.</summary>
+        public static bool IsMaterialSet(string name, string grade, double thickness) =>
+            (!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(grade)) && thickness > 0;
 
         /// <summary>
         /// The material text for <paramref name="nest"/> (see

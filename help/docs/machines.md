@@ -30,7 +30,7 @@ A new nest gets the machine chosen in **Tools > Nest Defaults** (see below). To 
 3. Click the machine. The checked one is this nest's machine.
 
 The status bar at the bottom of the window shows **Machine:** and the nest's machine.
-Click or right-click it for the same list.
+Click or right-click it for the same list. It shows in red while the nest has no machine.
 
 To see the machine's settings for the nest's material, right-click the material in the
 status bar and choose **Show in Machine Configuration...**. **Tools > Machine

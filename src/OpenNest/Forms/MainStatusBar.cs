@@ -223,14 +223,30 @@ namespace OpenNest.Forms
                 machine.Text = string.Empty;
                 material.Text = string.Empty;
                 plateUtil.Text = string.Empty;
+                ShowSetting(machine, true, MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
+                ShowSetting(material, true, MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
                 return;
             }
 
             var nest = form.Nest;
             machine.Text = FormatMachine(nest.Machine);
             material.Text = MainStatusText.Material(nest);
+            ShowSetting(machine, MainStatusText.IsMachineSet(nest.Machine),
+                MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
+            ShowSetting(material, MainStatusText.IsMaterialSet(nest),
+                MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
 
             plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
+        }
+
+        /// <summary>The color a machine or material label is shown in: red while the nest lacks it.</summary>
+        internal static Color SettingColor(bool isSet) => isSet ? SystemColors.ControlText : Color.Red;
+
+        // A missing machine or material shows in red, its tooltip saying what is missing.
+        private static void ShowSetting(ToolStripStatusLabel label, bool isSet, string toolTip, string notSetToolTip)
+        {
+            label.ForeColor = SettingColor(isSet);
+            label.ToolTipText = isSet ? toolTip : notSetToolTip;
         }
 
         /// <summary>Status text for the nest's machine (see <see cref="MainStatusText.Machine"/>).</summary>

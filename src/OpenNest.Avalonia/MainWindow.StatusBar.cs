@@ -176,7 +176,21 @@ namespace OpenNest.Avalonia
             var nest = view.Tab.Document.Nest;
             Show(MachineStatusText, MainStatusText.Machine(nest.Machine));
             Show(MaterialStatusText, MainStatusText.Material(nest));
+            ShowSetting(MachineStatus, MachineStatusText, MainStatusText.IsMachineSet(nest.Machine),
+                MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
+            ShowSetting(MaterialStatus, MaterialStatusText, MainStatusText.IsMaterialSet(nest),
+                MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
             Show(UtilizationStatusText, UtilizationText(plate));
+        }
+
+        // A missing machine or material shows in red, its tooltip saying what is missing.
+        private static void ShowSetting(Border status, TextBlock label, bool isSet, string toolTip, string notSetToolTip)
+        {
+            if (isSet)
+                label.ClearValue(TextBlock.ForegroundProperty);
+            else
+                label.Foreground = Brushes.Red;
+            ToolTip.SetTip(status, isSet ? toolTip : notSetToolTip);
         }
 
         private string UtilizationText(Plate plate)
