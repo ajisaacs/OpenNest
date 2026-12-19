@@ -294,7 +294,7 @@ public class PostedNestBuilderTests
         var result = Build(MakeProgram(part, sheetCuts));
 
         var warning = Assert.Single(result.Warnings);
-        Assert.Contains("3 cut(s)", warning.Message);
+        Assert.Contains("left out 3 ", warning.Message);
         Assert.Equal(10, warning.Line);
         var placed = Assert.Single(result.Nest.Plates[0].Parts);
         Assert.Equal(2, PostContours.Extract(placed).Count);

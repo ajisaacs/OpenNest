@@ -22,8 +22,9 @@ public static class PostedProgramEstimates
 
         var timeA = Estimate(a, feeds);
         var timeB = Estimate(b, feeds);
+        var rate = feeds.Units == Units.Millimeters ? "mm/s" : "in/min";
         var label = $"at {feeds.Feedrate.ToString(CultureInfo.InvariantCulture)} cut / "
-            + $"{feeds.RapidTravelRate.ToString(CultureInfo.InvariantCulture)} rapid, "
+            + $"{feeds.RapidTravelRate.ToString(CultureInfo.InvariantCulture)} rapid {rate}, "
             + $"{feeds.PierceTime.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s pierce";
         return new[]
         {
@@ -42,15 +43,19 @@ public static class PostedProgramEstimates
         try
         {
             var nest = PostedNestBuilder.Build(program).Nest;
+            // Feeds are inches per minute in an inch nest and millimeters per second in a millimeter
+            // one, so they are converted to each program's units: both run at the same real speed.
+            var scale = RateScale(feeds.Units, nest.Units);
             var parameters = new CutParameters
             {
-                Feedrate = feeds.Feedrate,
-                RapidTravelRate = feeds.RapidTravelRate,
+                Feedrate = feeds.Feedrate * scale,
+                RapidTravelRate = feeds.RapidTravelRate * scale,
                 PierceTime = feeds.PierceTime,
                 HeadRaiseTime = feeds.HeadRaiseTime,
-                HoleFeedrate = feeds.HoleFeedrate,
-                EtchFeedrate = feeds.EtchFeedrate,
-                Motion = feeds.Motion,
+                HoleFeedrate = feeds.HoleFeedrate * scale,
+                EtchFeedrate = feeds.EtchFeedrate * scale,
+                // Acceleration limits are in the feeds' own units; across units, every move runs at full speed.
+                Motion = feeds.Units == nest.Units ? feeds.Motion : null,
                 Units = nest.Units,
             };
             var total = CutTimeAnalysis.ForNest(nest, parameters).Total;
@@ -61,6 +66,17 @@ public static class PostedProgramEstimates
         {
             return null;
         }
+    }
+
+    /// <summary>What a feed in <paramref name="from"/> units is multiplied by to give the same speed in <paramref name="to"/> units.</summary>
+    private static double RateScale(Units from, Units to)
+    {
+        const double millimetersPerInch = 25.4;
+        if (from == to)
+            return 1;
+        return to == Units.Millimeters
+            ? millimetersPerInch / 60 // in/min to mm/s
+            : 60 / millimetersPerInch; // mm/s to in/min
     }
 
     private static string Format(TimeSpan? time) => time is { } value

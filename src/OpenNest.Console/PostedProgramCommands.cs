@@ -27,6 +27,28 @@ static partial class NestConsole
         return PostedProgramFiles.IsReadable(options.LoadedPosts, path);
     }
 
+    /// <summary>
+    /// Why --compare-program or --compare-csv cannot run, checked before anything is nested, saved
+    /// or posted; null when they can (or are not given).
+    /// </summary>
+    static string ComparisonRefusal(Options options)
+    {
+        if (options.CompareCsv != null && options.CompareProgram == null)
+            return "--compare-csv needs --compare-program.";
+        if (options.CompareProgram == null)
+            return null;
+        if (!File.Exists(options.CompareProgram))
+            return $"file not found: {options.CompareProgram}";
+        if (options.PostName == null)
+            return options.ProgramInput ? null : "--compare-program needs --post, or a program as the input.";
+
+        options.LoadedPosts ??= LoadPostProcessors(ResolvePostsDir(options));
+        var post = options.LoadedPosts.FirstOrDefault(p => p.Name.Equals(options.PostName, StringComparison.OrdinalIgnoreCase));
+        return post == null || post is IPostedProgramReader
+            ? null // an unknown post is reported where it is used
+            : $"--compare-program reads back the program --post writes, and '{post.Name}' does not read programs back.";
+    }
+
     /// <summary>Reads <paramref name="path"/> with the named or recognizing post; null after printing why not.</summary>
     static PostedProgram ReadProgram(string path, Options options)
     {
@@ -128,11 +150,6 @@ static partial class NestConsole
             return false;
         }
 
-        if (!File.Exists(options.CompareProgram))
-        {
-            Console.Error.WriteLine($"Error: file not found: {options.CompareProgram}");
-            return false;
-        }
         var theirs = ReadProgram(options.CompareProgram, options);
         if (theirs == null)
             return false;
@@ -144,7 +161,15 @@ static partial class NestConsole
 
         if (options.CompareCsv != null)
         {
-            File.WriteAllText(options.CompareCsv, PostedProgramComparisonReport.ToCsv(result));
+            try
+            {
+                File.WriteAllText(options.CompareCsv, PostedProgramComparisonReport.ToCsv(result));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Error: cannot write '{options.CompareCsv}': {ex.Message}");
+                return false;
+            }
             Console.WriteLine($"Comparison CSV: {options.CompareCsv}");
         }
         return true;

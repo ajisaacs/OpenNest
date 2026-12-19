@@ -18,13 +18,14 @@ namespace OpenNest.Mcp.Tools
     {
         private const int ShownWarnings = 20;
 
-        [McpServerTool(Name = "compare_programs", Title = "Compare Posted Programs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [McpServerTool(Name = "compare_programs", Title = "Compare Posted Programs", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Compare two posted CNC programs (G-code) for the same layout, such as one another CAM system wrote "
                 + "and one post_nest wrote: parts, contours by cutting condition, pierces, cut, lead and rapid "
                 + "lengths, head raises, estimated time at placeholder feeds, and per contour (matched by "
                 + "geometry) the pierce point, direction, compensation side, condition and position in the cut "
-                + "order. Each file is read by the post that recognizes it, or readWith. Changes nothing."
+                + "order. Each file is read by the post that recognizes it, or readWith. Changes no nest or file; like "
+                + "list_posts, it loads the post processor DLLs in postsDir."
         )]
         public string ComparePrograms(
             [Description("Absolute path of the first program (shown as A)")] string programA,

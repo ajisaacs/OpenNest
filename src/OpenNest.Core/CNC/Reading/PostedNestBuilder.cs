@@ -54,12 +54,16 @@ public static class PostedNestBuilder
             // Quantity first: parts added later count it as their nested quantity.
             var plate = new Plate(Finite(sheet.Width), Finite(sheet.Length)) { Quantity = System.Math.Max(1, sheet.Quantity) };
             nest.Plates.Add(plate);
+            if (!(plate.Size.Width > 0 && plate.Size.Length > 0))
+                warnings.Add(new PostedProgramWarning(sheet.FirstLine,
+                    $"Sheet {sheetNumber}: the program gives no sheet size; the plate is {plate.Size.Length} x {plate.Size.Width}."));
 
             var groups = GroupParts(sheet, sheetNumber, warnings, out var leftOut);
             if (leftOut > 0)
                 warnings.Add(new PostedProgramWarning(sheet.FirstLine,
-                    $"Sheet {sheetNumber}: left out {leftOut} cut(s) that belong to no part, such as cut-offs "
-                    + "or shared common-line cuts; the rebuilt nest does not cut them."));
+                    $"Sheet {sheetNumber}: left out {leftOut} uncompensated open cut(s) or cut(s) that belong to "
+                    + "no part (cut-offs, shared common-line cuts, or a slit cut on the beam centerline); the "
+                    + "rebuilt nest does not cut them."));
 
             foreach (var group in groups)
             {

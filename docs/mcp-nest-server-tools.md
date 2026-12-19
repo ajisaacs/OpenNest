@@ -90,7 +90,7 @@ in-memory nest. The table lists the tools that reach the nest server; the sessio
 | `update_server_nest_drawings` | server, replaces | Updates a saved nest's drawings to their latest library revision and keeps the layout; a dry run unless `save: true`. See below. |
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
-| `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path, and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
+| `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
 | `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF, or their part labels; see below. |
 | `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
@@ -260,10 +260,10 @@ does:
   call changes, as an HTTP GET stays safe when a cache stores its answer.
 - **Adds only** (`destructiveHint: false`): `create_drawing`, `import_drawing`, `fill_plate`,
   `pack_plate`, `plan_cutting` (it changes no plate; a new proposal replaces only the pending
-  one), `create_set` and `list_posts`. `list_posts` changes no nest, file or server record but
-  is not read-only, because it loads and constructs every post processor DLL in the folder its
-  `postsDir` names, and a client that runs read-only tools without asking must not be steered
-  into running code from any folder.
+  one), `create_set`, `list_posts` and `compare_programs`. `list_posts` and `compare_programs`
+  change no nest, file or server record but are not read-only, because they load and construct
+  every post processor DLL in the folder their `postsDir` names, and a client that runs read-only
+  tools without asking must not be steered into running code from any folder.
 - **Destructive** (`destructiveHint: true`), every other tool, because it can remove or replace
   something:
   - in the session: `load_nest` (the whole session), `clear_plate`, `delete_plate`,

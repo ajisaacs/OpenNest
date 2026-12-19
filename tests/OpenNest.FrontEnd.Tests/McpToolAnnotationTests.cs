@@ -16,7 +16,6 @@ public class McpToolAnnotationTests
     // Tools that change nothing: not the session, not a file a user keeps, not the nest server.
     private static readonly string[] ReadOnlyTools =
     [
-        "compare_programs",
         "estimate_nest",
         "estimate_set",
         "get_library_drawing",
@@ -31,10 +30,12 @@ public class McpToolAnnotationTests
 
     // Tools that write but only add: nothing already in the session's nest, in a file or on the
     // nest server is removed or replaced (plan_cutting replaces only its own pending proposal).
-    // list_posts is here, not read-only, because it loads and constructs every post processor DLL
-    // in the folder its caller names: a client must not run it unasked as a harmless read.
+    // list_posts and compare_programs are here, not read-only, because they load and construct every
+    // post processor DLL in the folder their caller names: a client must not run them unasked as a
+    // harmless read.
     private static readonly string[] AdditiveTools =
     [
+        "compare_programs",
         "create_drawing",
         "create_set",
         "fill_plate",

@@ -50,8 +50,10 @@ Code: `src/OpenNest.Core/CNC/Reading/` (model, nest builder, comparison) and eac
   contiguous is placed where it first appears, with a warning. A closed cut with no compensation
   warns once that the paths may already be offset by the kerf.
 - A head raise in the program is not marked on the rebuilt part unless
-  `PostedNestBuildOptions.MarkHeadRaises` is set: a post whose head raise block is blank refuses a
-  nest with a marked rapid.
+  `PostedNestBuildOptions.MarkHeadRaises` is set (no front end sets it): a post whose head raise
+  block is blank refuses a nest with a marked rapid. So posting a rebuilt nest unchanged writes
+  the same moves but none of the program's head raises, and pre-post verification warns of the
+  rapids they covered.
 
 ## Comparing two programs
 
@@ -72,8 +74,10 @@ listed. Order agreement is the share of pairs at the same position, the mean and
 difference, and a rank correlation.
 
 `PostedProgramEstimates.Rows` adds estimated times for both programs, each from its rebuilt nest
-with one set of feeds. The front ends use `CutParameters.Default`, placeholder feeds: only the
-difference between the two programs means anything.
+with one set of feeds, converted to each program's units. The front ends use
+`CutParameters.Default`, placeholder feeds: only the difference between the two programs means
+anything. The rebuilt nests leave out cut-offs and shared common-line cuts, so the estimates do
+too; the lengths and rapids above count them.
 
 The text report lists at most 200 rows per list; `ToCsv` writes one row per pair and per
 unmatched contour.
@@ -81,10 +85,14 @@ unmatched contour.
 ## Front ends
 
 - **Console:** a `.cnc`/`.nc` input that a loaded post reads is rebuilt as the nest and never
-  filled; `--plan-cutting`, `--post`, `--output` and `--no-save` work on it as on a loaded nest.
-  `--read-with <post>` names the reader. `--compare-program <file>` compares the program the run
-  posts (with no `--post`, the program input) with that file; `--compare-csv <file>` also writes
-  the CSV. For example, to plan a nest another program cut and compare:
+  filled (fill options are refused); `--plan-cutting` plans every sheet of it, and `--post`,
+  `--output` and `--no-save` work on it as on a loaded nest. Its posted copy defaults to
+  `<input>-opennest.cnc`, and a CNC output that would replace the program input or the
+  `--compare-program` file is refused. `--read-with <post>` names the reader.
+  `--compare-program <file>` compares the program the run posts (with no `--post`, the program
+  input) with that file; `--compare-csv <file>` also writes the CSV. Both are checked before
+  anything is planned, saved or posted. For example, to plan a nest another program cut and
+  compare:
 
   ```sh
   OpenNest.Console theirs.cnc --plan-cutting --cutting-params settings.json \
@@ -92,7 +100,8 @@ unmatched contour.
   ```
 
 - **MCP:** `load_nest` rebuilds a program's nest into the session (`readWith`, `postsDir`);
-  `compare_programs` compares two program files and changes nothing.
+  `compare_programs` compares two program files. It changes no nest or file, but is not marked
+  read-only because it loads the post DLLs in `postsDir`, as `list_posts` does.
 
 ## Verification
 

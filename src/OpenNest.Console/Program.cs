@@ -83,9 +83,29 @@ static partial class NestConsole
             return 0;
         }
 
-        // A posted program is read back as the nest, kept as it is: never filled.
-        if (options.InputFiles.Any(file => IsProgramFile(file, options)))
+        // A posted program is read back as the nest, kept as it is: never filled. Every sheet in it is
+        // planned, or a comparison would set the later sheets' own cuts against themselves.
+        options.ProgramInput = options.InputFiles.Any(file => IsProgramFile(file, options));
+        if (options.ProgramInput)
+        {
+            if (options.AutoNest || options.KeepParts || options.DrawingName != null || options.Quantity != 0
+                || options.Spacing.HasValue || options.PlateSize.HasValue || options.OutlineFile != null
+                || options.TemplateFile != null)
+            {
+                Console.Error.WriteLine(
+                    "Error: a program input is rebuilt as the nest it cuts and never filled; it cannot be combined with --autonest, --keep-parts, --drawing, --quantity, --spacing, --size, --outline or --template."
+                );
+                return 1;
+            }
             options.NoFill = true;
+            options.AllPlates |= options.PlanCutting;
+        }
+
+        if (ComparisonRefusal(options) is { } refusal)
+        {
+            Console.Error.WriteLine($"Error: {refusal}");
+            return 1;
+        }
 
         if (!options.AutoNest && (options.MaxSheets != 1 || options.Stock != null))
         {
@@ -1056,9 +1076,10 @@ static partial class NestConsole
         if (outputFile == null)
         {
             var firstInput = options.InputFiles[0];
+            // A program input keeps its own name: the posted copy never takes it.
             outputFile = Path.Combine(
                 Path.GetDirectoryName(firstInput),
-                $"{Path.GetFileNameWithoutExtension(firstInput)}.cnc"
+                $"{Path.GetFileNameWithoutExtension(firstInput)}{(options.ProgramInput ? "-opennest" : "")}.cnc"
             );
         }
 
@@ -1070,6 +1091,15 @@ static partial class NestConsole
             Path.GetFullPath(file), Path.GetFullPath(NestOutputPath(options)), StringComparison.OrdinalIgnoreCase)))
         {
             Console.Error.WriteLine("Error: nest save and CNC output paths must be different. No output was written.");
+            return false;
+        }
+
+        // Never overwrite a file this run reads: the program input or the program it compares with.
+        var read = options.InputFiles.Append(options.CompareProgram).Where(file => file != null)
+            .Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (outputFiles.FirstOrDefault(file => read.Contains(Path.GetFullPath(file))) is { } clash)
+        {
+            Console.Error.WriteLine($"Error: the CNC output '{clash}' is a file this run reads; choose another --post-output. No output was written.");
             return false;
         }
 
@@ -1187,6 +1217,7 @@ static partial class NestConsole
         public string ReadWith;
         public string CompareProgram;
         public string CompareCsv;
+        public bool ProgramInput;
 
         // Set while running.
         public List<IPostProcessor> LoadedPosts;

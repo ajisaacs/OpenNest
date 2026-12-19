@@ -54,6 +54,44 @@ public class PostedProgramFrontEndTests : IDisposable
     }
 
     [Fact]
+    public void Console_ProgramInput_PostsBesideItAndNeverOverwritesIt()
+    {
+        var posted = PostFixture();
+        var original = File.ReadAllText(posted);
+
+        var (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--acknowledge-post-risks", "--no-save"));
+
+        Assert.True(code == 0, output);
+        Assert.True(File.Exists(Path.Combine(directory, "posted-opennest.cnc")), output);
+        Assert.Equal(original, File.ReadAllText(posted));
+
+        // An explicit output over the program input, or over the program compared with, is refused.
+        var other = Path.Combine(directory, "other.cnc");
+        File.Copy(posted, other);
+        Assert.Equal(1, RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--post-output", posted, "--acknowledge-post-risks", "--no-save"));
+        Assert.Equal(1, RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--post-output", other, "--compare-program", other, "--acknowledge-post-risks", "--no-save"));
+        Assert.Equal(original, File.ReadAllText(posted));
+        Assert.Equal(original, File.ReadAllText(other));
+    }
+
+    [Fact]
+    public void Console_ProgramInput_RefusesFillOptionsAndALoneCsv()
+    {
+        var posted = PostFixture();
+
+        var (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--spacing", "0.5",
+            "--no-save"));
+        Assert.Equal(1, code);
+        Assert.Contains("program input", output);
+
+        Assert.Equal(1, RunConsole(posted, "--posts-dir", PostsDirectory, "--compare-csv",
+            Path.Combine(directory, "lonely.csv"), "--no-save"));
+    }
+
+    [Fact]
     public void Console_CompareWithoutAPostOrProgram_IsRefused()
     {
         var posted = PostFixture();
