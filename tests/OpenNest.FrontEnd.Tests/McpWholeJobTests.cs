@@ -463,6 +463,46 @@ public class McpWholeJobTests : IDisposable
     }
 
     [Fact]
+    public void EmptySheetWithGrainMarksIsNotReusedAsStock()
+    {
+        var session = Session();
+        var first = session.GetPlate(0);
+        first.Size = new Size(3, 3);
+        var marked = new Plate(3, 3) { Quantity = 1, PartSpacing = 0.25 };
+        marked.GrainMarkSpots.Add(new Vector(1.5, 1.5));
+        session.Nest.Plates.Add(marked);
+
+        var text = Call(new NestingTools(session), 0, McpItems.Of(("A", 2)), "Rectangles", noNew: true);
+
+        Assert.Contains("Nothing committed", text);
+        Assert.Empty(first.Parts);
+        Assert.Empty(marked.Parts);
+        Assert.Equal(1, marked.Quantity);
+    }
+
+    [Fact]
+    public void AutoNestPlateNestsAroundGrainMarks_ButAJobTemplateWithMarksIsRefused()
+    {
+        var session = Session();
+        var marked = session.GetPlate(0);
+        marked.GrainMarkSpots.Add(new Vector(5, 5));
+        var mark = Assert.Single(OpenNest.Labels.GrainMarks.KeepOuts(marked)).Bounds;
+        var tools = new NestingTools(session);
+
+        // Every sheet of a job copies the template's stock, and the marks belong to this plate.
+        Assert.Contains("grain marks", Call(tools, 0, McpItems.Of(("A", 1)), "Rectangles"));
+        Assert.Empty(marked.Parts);
+
+        var output = tools.AutoNestPlate(0, McpItems.Of(("A", 6)), "Rectangles");
+        Assert.Contains("success", output);
+        Assert.Equal(6, marked.Parts.Count);
+        Assert.DoesNotContain(marked.Parts, part => part.BoundingBox.Right > mark.Left
+            && part.BoundingBox.Left < mark.Right && part.BoundingBox.Top > mark.Bottom
+            && part.BoundingBox.Bottom < mark.Top);
+        Assert.Single(session.AllPlates());
+    }
+
+    [Fact]
     public void DifferentCuttingSettingsAreNotReusedAsStock()
     {
         var session = Session();

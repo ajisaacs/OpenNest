@@ -311,8 +311,9 @@ namespace OpenNest.Controls
                         Obstacles.AddPolygon(ToPoints(obstacle, x, y));
                     }
                 }
-                // Clamp zones are already in the placement frame, like the parts.
-                foreach (var zone in stock.ClampZones)
+                // Clamp zones are already in the placement frame, like the parts. A grain mark's
+                // keep-out is not a clamp: the parts simply leave its spot free.
+                foreach (var zone in stock.ClampZones.Where(z => !Labels.GrainMarks.IsKeepOut(z)))
                     Clamps.Add(new RectangleF((float)zone.Bounds.X, (float)zone.Bounds.Y,
                         (float)zone.Bounds.Length, (float)zone.Bounds.Width));
                 foreach (var part in plate.Occupants)

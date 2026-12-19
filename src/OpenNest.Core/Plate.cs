@@ -223,6 +223,13 @@ namespace OpenNest
         public List<Vector> GrainMarkSpots { get; } = new();
 
         /// <summary>
+        /// True when the plate holds no parts and no grain marks placed by hand: Auto Nest may lay a
+        /// fresh layout on it, and the nest may keep it as its trailing empty sheet. A placed mark
+        /// stands for material someone means to keep, so nothing is nested over it.
+        /// </summary>
+        public bool IsBlank => Parts.Count == 0 && GrainMarkSpots.Count == 0;
+
+        /// <summary>
         /// The parts that the plate contains.
         /// </summary>
         public ObservableList<Part> Parts { get; set; }

@@ -71,7 +71,7 @@ namespace OpenNest.Desktop
         }
 
         private static Plate EmptyOrNewPlate(Nest nest) =>
-            nest.Plates.FirstOrDefault(p => p.Parts.Count == 0) ?? nest.CreatePlate();
+            nest.Plates.FirstOrDefault(p => p.IsBlank && p.CutOffs.Count == 0) ?? nest.CreatePlate();
 
         /// <summary>
         /// Why <see cref="Keep"/> would commit nothing for <paramref name="result"/>, naming the

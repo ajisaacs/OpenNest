@@ -16,7 +16,9 @@ The **Plates** tab lists every sheet in the nest with its size and utilization.
   plate is added after it.
 - To delete a plate, right-click it in the list and choose **Delete Plate**, or select
   it and click **Remove Selected** above the list. **Edit > Undo** brings it back.
-  **Nest > Remove Empty Plates** removes every plate with no parts.
+  **Nest > Remove Empty Plates** removes every plate with no parts, except one with a
+  [grain mark you placed](cutting-planner.md#grain-marks-by-hand); delete that one
+  yourself.
 - To copy a plate and its layout, right-click it and choose **Duplicate Plate**. The
   copy goes right after it.
 - **Plate > Edit** changes the plate's **Size**, its **Quantity** (how many sheets are

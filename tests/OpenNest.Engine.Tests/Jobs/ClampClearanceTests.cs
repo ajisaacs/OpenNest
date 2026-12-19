@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.Engine.Fill;
@@ -45,6 +46,22 @@ public class ClampClearanceTests
     private static List<string> Violations(Plate plate, Part part) =>
         NestLayoutCheck.Validate(new() { (plate, new List<Part> { part }) },
             new Dictionary<Drawing, (string, int)> { [part.BaseDrawing] = ("square", 1) });
+
+    [Fact]
+    public void AGrainMarkKeepOutLeavesTheSheetFollowingItsRail()
+    {
+        var plate = RailPlate(clearance: 0.05);
+        plate.GrainMarkSpots.Add(new Vector(12, 12));
+
+        var stock = DrawingJobMapper.FromPlate("s", plate, 1, grainMarkKeepOuts: true);
+        var sheet = DrawingJobMapper.CreatePlate(stock);
+
+        // The solved sheet keeps the rail and its clearance, with the mark's keep-out after the clamp.
+        Assert.Same(plate.ClampRail, sheet.ClampRail);
+        Assert.Equal(0.05, sheet.ClampClearance);
+        Assert.Equal(new[] { "clamp-1", "grain-mark-1" }, sheet.ClampZones.Select(z => z.Id));
+        Assert.Equal(0.05, stock.ClampClearance);
+    }
 
     [Fact]
     public void WithoutItsOwnClearanceTheRailKeepsTheBottomEdgeSpacing()

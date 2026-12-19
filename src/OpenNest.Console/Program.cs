@@ -721,6 +721,14 @@ static class NestConsole
         // otherwise the target is the template for every offered size, unlimited per size
         // and capped by --max-sheets physical sheets in total.
         var singleSheet = options.MaxSheets == 1 && options.Stock == null;
+        // Every sheet of a multiple-sheet run copies the target's stock, and grain marks placed by
+        // hand belong to the target alone; one sheet of it nests around them.
+        if (!singleSheet && plate.GrainMarkSpots.Count > 0)
+        {
+            Console.Error.WriteLine("Error: the target plate has grain marks placed by hand; --max-sheets above 1 and --stock "
+                + "copy its stock to every sheet. Run on one sheet to nest around the marks. Nothing saved.");
+            return rejected;
+        }
         var stock = singleSheet
             ? NestStockBuilder.SinglePlate(plate)
             : NestStockBuilder.FromTemplate(plate, options.Stock);

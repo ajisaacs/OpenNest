@@ -250,6 +250,66 @@ namespace OpenNest.Labels
             return Mark(height, length, center, angle);
         }
 
+        /// <summary>The id prefix of the keep-outs <see cref="KeepOuts"/> makes.</summary>
+        public const string KeepOutIdPrefix = "grain-mark-";
+
+        /// <summary>True when <paramref name="zone"/> is a hand-placed mark's keep-out
+        /// (<see cref="KeepOuts"/>), not a clamp.</summary>
+        public static bool IsKeepOut(ClampZone zone) =>
+            zone?.Id != null && zone.Id.StartsWith(KeepOutIdPrefix, StringComparison.Ordinal);
+
+        /// <summary>
+        /// The box each etched hand-placed mark of <paramref name="plate"/> covers
+        /// (<see cref="PlacedSpots"/>), in the parts' frame, as a keep-out zone named
+        /// <c>grain-mark-n</c> after the mark's place in <see cref="Plate.GrainMarkSpots"/>.
+        /// Placement holds parts off it by the plate's clamp clearance, as off a clamp, so no
+        /// part is etched (docs/grain-marks.md). A mark at an angle keeps out its whole upright
+        /// box. Empty when no mark is etched.
+        /// </summary>
+        public static IReadOnlyList<ClampZone> KeepOuts(Plate plate)
+        {
+            if (plate == null || plate.GrainMarkSpots.Count == 0)
+                return [];
+            var (height, length, angle) = PlacedSize(plate);
+            var along = new Vector(length / 2, 0).Rotate(angle);
+            var across = new Vector(0, height / 2).Rotate(angle);
+            var halfX = System.Math.Abs(along.X) + System.Math.Abs(across.X);
+            var halfY = System.Math.Abs(along.Y) + System.Math.Abs(across.Y);
+            var zones = new List<ClampZone>();
+            for (var i = 0; i < plate.GrainMarkSpots.Count; i++)
+            {
+                var spot = plate.GrainMarkSpots[i];
+                if (PlacedMarkFits(plate, spot))
+                    zones.Add(new ClampZone(KeepOutIdPrefix + (i + 1),
+                        new Box(spot.X - halfX, spot.Y - halfY, 2 * halfX, 2 * halfY)));
+            }
+            return zones;
+        }
+
+        /// <summary>True when <paramref name="a"/> and <paramref name="b"/> are the same keep-outs,
+        /// ids and exact bounds, in order: a layout made around one set does not fit the other.</summary>
+        public static bool SameKeepOuts(IReadOnlyList<ClampZone> a, IReadOnlyList<ClampZone> b) =>
+            a.Count == b.Count
+            && a.Zip(b).All(pair => pair.First.Id == pair.Second.Id
+                && pair.First.Bounds.X == pair.Second.Bounds.X && pair.First.Bounds.Y == pair.Second.Bounds.Y
+                && pair.First.Bounds.Length == pair.Second.Bounds.Length
+                && pair.First.Bounds.Width == pair.Second.Bounds.Width);
+
+        /// <summary>
+        /// <see cref="KeepOuts"/> in the sheet's own frame (origin at the plate corner), the frame
+        /// of <see cref="Plate.ClampZones"/>, for stock built from the plate.
+        /// </summary>
+        public static IReadOnlyList<ClampZone> SheetKeepOuts(Plate plate)
+        {
+            var zones = KeepOuts(plate);
+            if (zones.Count == 0)
+                return zones;
+            // The inverse of ClampZoneFrame.ToPlacement's shift.
+            var left = plate.Quadrant is 2 or 3 ? -plate.Size.Length : 0;
+            var bottom = plate.Quadrant is 3 or 4 ? -plate.Size.Width : 0;
+            return zones.Select(z => new ClampZone(z.Id, z.Bounds.Translate(-left, -bottom))).ToList();
+        }
+
         /// <summary>
         /// The index in <see cref="Plate.GrainMarkSpots"/> of the hand-placed mark under
         /// <paramref name="point"/>, within <paramref name="tolerance"/> of its outline; the last

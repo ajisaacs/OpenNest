@@ -63,9 +63,10 @@ the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
   `Plate.GrainAngle` at any angle: a slanted grain is marked too. It is drawn from the spot and
   the grain each time, so turning the grain turns every placed mark.
 - It sits where it was placed: it is not moved into an edge spacing or clear of clamps, cuts or
-  parts. Keeping it where no later part is nested is the user's call. Pre-post verification
-  checks its strokes, not only the rapids to them, against the clamp zones and warns of a mark
-  etched over a clamp.
+  parts. Nesting keeps parts off it instead (below). Pre-post verification checks its strokes,
+  not only the rapids to them, against the clamp zones and warns of a mark etched over a clamp,
+  and warns of each part whose material lies under a mark's box (`GrainMarks.KeepOuts`): the
+  mark is etched before anything is cut, so that part would come off the sheet etched.
 - It is etched whatever `EtchGrainMarks` says: placing one is the request. A mark no longer
   wholly on the material (`GrainMarks.PlacedSpots`, after a resize, a turn of the grain or a new
   outline) is kept but etched nowhere.
@@ -78,6 +79,20 @@ the centers, `Plate.GrainMarkSpots`, saved in `.nest` as `grainMarks` (see the
   since posting.
 - Clear Nest clears them, and a trailing empty plate holding one is not the untouched sheet the
   nest defaults move.
+- Nesting keeps parts off it as off a clamp. `GrainMarks.KeepOuts` gives the upright box of
+  each etched mark (the whole box for a slanted grain) as a keep-out zone named `grain-mark-n`,
+  held off by the plate's clamp clearance. Fill, Push, Pack and the other hand tools read it
+  with the clamps (`InteractiveClamps.PlacementZones`), and so does Auto Nest's leftover fill;
+  Auto Nest on current plates and the MCP `autonest_plate` add it to the plate's stock after
+  its clamps (`DrawingJobMapper.FromPlate(..., grainMarkKeepOuts: true)`), and `NestLayoutCheck`
+  reports a part over one. Such a keep-out is never written back to `Plate.ClampZones` and never
+  taken off as a clamp, and a commit refuses a plate whose marks changed since the proposal.
+- A plate holding one is not blank (`Plate.IsBlank`): the nest keeps a fresh empty sheet after
+  it (`PlateManager.EnsureSentinel`, which `GrainMarkEdits` runs in the same undo step as the
+  placement or removal), and new sheets laid out on template stock never go onto it
+  (`PlateManager.GetOrCreateEmpty`, Avalonia's `AutoNestJob`, the MCP `autonest_job`, which
+  refuses it as its template): the marks belong to that plate alone. Remove Empty Plates keeps
+  it; Delete Plate removes it.
 
 ## When and how it is etched
 

@@ -95,6 +95,25 @@ public class PlateCommandsTests
     }
 
     [Fact]
+    public void RemoveEmptyPlates_KeepsAPlateWithGrainMarks_WhichDeletePlateRemoves()
+    {
+        var env = new Env();
+        var marked = env.Nest.Plates[1];
+        marked.Parts.Clear();
+        marked.GrainMarkSpots.Add(new Vector(10, 10));
+        env.Undo.Reset();
+
+        Assert.False(PlateCommands.HasEmptyPlatesToRemove(env.Nest));
+        PlateCommands.RemoveEmptyPlates(env.Nest, env.BeginChange);
+        Assert.Same(marked, env.Nest.Plates[1]);
+
+        env.Plates.LoadAt(1);
+        Assert.True(env.Plates.CanRemoveCurrent);
+        PlateCommands.RemoveCurrentPlate(env.Plates, env.BeginChange);
+        Assert.DoesNotContain(marked, env.Nest.Plates);
+    }
+
+    [Fact]
     public void RemoveEmptyPlates_WithNoneToRemove_RecordsNothing()
     {
         var env = new Env();

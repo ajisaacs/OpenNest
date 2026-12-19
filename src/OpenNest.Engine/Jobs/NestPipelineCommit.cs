@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.Clamps;
 using OpenNest.Engine.Jobs.Adapters;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -55,7 +56,8 @@ public static class NestPipelineCommit
     /// Commits a result solved on stock made from the nest's own empty plates: each proposed
     /// plate goes onto the plate <paramref name="plateByStockId"/> names for its stock id. Every
     /// check runs before anything changes; a stock id with no plate, a plate that has gained parts
-    /// or cut-offs, or two layouts on one plate refuses the whole commit.
+    /// or cut-offs or whose grain marks placed by hand are not the ones the stock keeps out, or
+    /// two layouts on one plate refuses the whole commit.
     /// </summary>
     public static IReadOnlyList<Plate> ApplyToStockPlates(
         NestPipelineResult result,
@@ -84,6 +86,7 @@ public static class NestPipelineCommit
         {
             if (!plateByStockId.TryGetValue(proposed.Stock.Id, out var plate)
                 || plate.Parts.Count > 0 || plate.CutOffs.Count > 0 || proposed.Quantity != 1
+                || !SameGrainMarks(plate, proposed.Stock)
                 || !used.Add(plate))
                 throw new InvalidOperationException("A plate changed after the nesting proposal was made; run Auto Nest again.");
         }
@@ -111,6 +114,13 @@ public static class NestPipelineCommit
             throw new ArgumentException("The plates were not committed from this result.", nameof(applied));
         return applied.Zip(solved, (plate, proposed) => (plate, proposed.Stock)).ToList();
     }
+
+    /// <summary>True when the grain-mark keep-outs <paramref name="stock"/> was solved with are
+    /// exactly those <paramref name="plate"/>'s marks make now: a mark added, moved or removed
+    /// since would leave the layout over it or around nothing.</summary>
+    private static bool SameGrainMarks(Plate plate, NestPlateStock stock) =>
+        GrainMarks.SameKeepOuts(stock.SheetClampZones.Where(GrainMarks.IsKeepOut).ToList(),
+            GrainMarks.SheetKeepOuts(plate));
 
     private static void EnsureCommittable(NestPipelineResult result, bool allowInvalid, CancellationToken token)
     {
@@ -164,10 +174,13 @@ public static class NestPipelineCommit
         // The rail the solved zones were resolved from wins over whatever the target follows;
         // explicit stock keeps the target's own rail as before.
         var rail = stock.ClampRail ?? plate.ClampRail;
-        if (!SameInPlacementFrame(plate.ClampZones, stock.ClampZones, left, bottom))
+        // Grain-mark keep-outs stand for the plate's own marks, which stay where they are: only
+        // clamps are written back.
+        var clamps = stock.ClampZones.Where(zone => !GrainMarks.IsKeepOut(zone)).ToList();
+        if (!SameInPlacementFrame(plate.ClampZones, clamps, left, bottom))
         {
             plate.SetClampRail(null); // explicit zones from here on
-            foreach (var zone in stock.ClampZones)
+            foreach (var zone in clamps)
                 plate.ClampZones.Add(new ClampZone(zone.Id, zone.Bounds.Translate(-left, -bottom)));
         }
         // This runs even when the target already held exactly these zones, so a removal is

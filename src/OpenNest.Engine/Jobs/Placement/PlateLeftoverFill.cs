@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using OpenNest.Clamps;
 using OpenNest.Engine.Fill;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Jobs.Placement;
 
@@ -11,8 +13,22 @@ namespace OpenNest.Engine.Jobs.Placement;
 /// <param name="Plate">The nest's plate; never changed by the fill.</param>
 /// <param name="Occupants">The plate's parts when the fill ran, in order; the commit refuses a
 /// plate whose parts changed since.</param>
-/// <param name="Parts">The proposed parts, clear of <paramref name="Occupants"/> and the clamps.</param>
-public sealed record LeftoverPlateFill(Plate Plate, IReadOnlyList<Part> Occupants, IReadOnlyList<Part> Parts);
+/// <param name="Parts">The proposed parts, clear of <paramref name="Occupants"/>, the clamps and the
+/// grain marks placed by hand.</param>
+public sealed record LeftoverPlateFill(Plate Plate, IReadOnlyList<Part> Occupants, IReadOnlyList<Part> Parts)
+{
+    /// <summary>The keep-outs of the plate's grain marks placed by hand when the fill ran
+    /// (<see cref="GrainMarks.KeepOuts"/>); the commit refuses a plate whose marks changed since,
+    /// moved or turned with the grain, as the parts were placed around these.</summary>
+    public IReadOnlyList<ClampZone> GrainMarkKeepOuts { get; init; } = Array.Empty<ClampZone>();
+
+    /// <summary>True when <see cref="Plate"/> still holds exactly the parts and grain marks the
+    /// fill ran on.</summary>
+    public bool IsCurrent() =>
+        Plate.Parts.Count == Occupants.Count
+        && !Plate.Parts.Where((part, i) => !ReferenceEquals(part, Occupants[i])).Any()
+        && GrainMarks.SameKeepOuts(GrainMarks.KeepOuts(Plate), GrainMarkKeepOuts);
+}
 
 /// <summary>What <see cref="PlateLeftoverFill.Run"/> proposed.</summary>
 /// <param name="Plates">One entry per plate that received parts, in the order given.</param>
@@ -53,10 +69,12 @@ public static class PlateLeftoverFill
     private const int MaxRounds = 8;
 
     /// <summary>True when <paramref name="plate"/> holds parts and the fill can use its leftover
-    /// space: a rectangular sheet without cut-offs.</summary>
+    /// space: a rectangular sheet without cut-offs. Grain marks placed by hand are kept out like
+    /// the clamps.</summary>
     public static bool CanFill(Plate plate) =>
         plate != null && HasParts(plate) && PlateFillService.Refusal(plate) == null
-        && plate.CutOffs.Count == 0 && !plate.Parts.Any(p => p.BaseDrawing.IsCutOff);
+        && plate.CutOffs.Count == 0
+        && !plate.Parts.Any(p => p.BaseDrawing.IsCutOff);
 
     /// <summary>True when <paramref name="plate"/> holds at least one part that is not a cut-off.</summary>
     public static bool HasParts(Plate plate) => plate.Parts.Any(p => !p.BaseDrawing.IsCutOff);
@@ -117,7 +135,10 @@ public static class PlateLeftoverFill
                 continue;
             var check = Check(plate, occupants, accepted, caps);
             violations.AddRange(check.Select(v => $"Plate {index + 1}: {v}"));
-            fills.Add(new LeftoverPlateFill(plate, occupants.AsReadOnly(), accepted.AsReadOnly()));
+            fills.Add(new LeftoverPlateFill(plate, occupants.AsReadOnly(), accepted.AsReadOnly())
+            {
+                GrainMarkKeepOuts = GrainMarks.KeepOuts(plate),
+            });
             // Two items of one drawing share its parts: each takes what it can, in order.
             var used = accepted
                 .GroupBy(p => p.BaseDrawing, ReferenceEqualityComparer.Instance)
@@ -183,8 +204,8 @@ public static class PlateLeftoverFill
         }
     }
 
-    /// <summary>The plate's free rectangles beside its parts, the accepted parts and the clamps,
-    /// largest first.</summary>
+    /// <summary>The plate's free rectangles beside its parts, the accepted parts, the clamps and
+    /// the grain marks placed by hand, largest first.</summary>
     private static List<Box> FreeRegions(Plate plate, List<Part> accepted)
     {
         var obstacles = InteractiveClamps.ClearanceRectangles(plate).ToList();

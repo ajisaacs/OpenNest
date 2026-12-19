@@ -26,6 +26,44 @@ public class PlateManagerTests
     }
 
     [Fact]
+    public void GrainMarkedTrailingPlate_KeepsAFreshEmptySheetAfterIt()
+    {
+        var nest = CreateNest();
+        nest.CreatePlate().Parts.Add(MakePart());
+        var marked = nest.CreatePlate();
+        marked.GrainMarkSpots.Add(new Vector(10, 10));
+        using var mgr = new PlateManager(nest);
+
+        mgr.EnsureSentinel();
+
+        // The marked plate is kept as it is, and new work goes onto a plate after it.
+        Assert.Equal(3, mgr.Count);
+        Assert.Same(marked, nest.Plates[1]);
+        Assert.False(marked.IsBlank);
+        var empty = mgr.GetOrCreateEmpty();
+        Assert.Same(nest.Plates[2], empty);
+        Assert.True(empty.IsBlank);
+    }
+
+    [Fact]
+    public void GetOrCreateEmpty_PassesOverAPlateWithGrainMarks()
+    {
+        var nest = CreateNest();
+        nest.CreatePlate().Parts.Add(MakePart());
+        using var mgr = new PlateManager(nest);
+        mgr.EnsureSentinel();
+        var trailing = nest.Plates[^1];
+
+        // A mark placed on the trailing sheet fires no plate event; the sheet is still not taken.
+        trailing.GrainMarkSpots.Add(new Vector(10, 10));
+        var empty = mgr.GetOrCreateEmpty();
+
+        Assert.NotSame(trailing, empty);
+        Assert.Contains(empty, nest.Plates);
+        Assert.Same(trailing, nest.Plates[^2]);
+    }
+
+    [Fact]
     public void Constructor_EmptyNest_CurrentIndexZero()
     {
         var nest = CreateNest();

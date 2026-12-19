@@ -107,7 +107,8 @@ public static class CurrentPlatesNest
 {
     /// <summary>
     /// The nest's empty plates Auto Nest may use as current plates, in nest order: no parts, no
-    /// cut-offs, and not the untouched trailing sheet the nest keeps ready for new work.
+    /// cut-offs, and not the untouched trailing sheet the nest keeps ready for new work. Grain
+    /// marks placed by hand do not rule a plate out: its stock keeps parts off them.
     /// </summary>
     public static IReadOnlyList<Plate> EmptyPlates(Nest nest, PlateManager manager)
     {
@@ -174,7 +175,7 @@ public static class CurrentPlatesNest
             {
                 var id = $"current-{plateNumbers[plate]}";
                 plateByStockId[id] = plate;
-                stock.Add(DrawingJobMapper.FromPlate(id, plate, 1));
+                stock.Add(DrawingJobMapper.FromPlate(id, plate, 1, grainMarkKeepOuts: true));
             }
             var options = currentOptions?.Invoke(stock.Count)
                 ?? new NestJobOptions(maxPlates: stock.Count, salvageRate: 0);
@@ -225,9 +226,7 @@ public static class CurrentPlatesNest
             throw new InvalidOperationException("The nesting result cannot be committed without a keepable layout and explicit consent to its violations.");
         foreach (var fill in proposal.Leftover.Plates)
         {
-            if (fill.Plate.Parts.Count != fill.Occupants.Count
-                || fill.Plate.Parts.Where((part, i) => !ReferenceEquals(part, fill.Occupants[i])).Any()
-                || !PlateLeftoverFill.CanFill(fill.Plate))
+            if (!fill.IsCurrent() || !PlateLeftoverFill.CanFill(fill.Plate))
                 throw new InvalidOperationException("A plate changed after the nesting proposal was made; run Auto Nest again.");
         }
         if (proposal.Empty != null)

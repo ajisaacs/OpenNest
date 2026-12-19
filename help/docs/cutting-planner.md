@@ -216,7 +216,11 @@ big cutout inside a part that you'll use as a remnant, place the arrow yourself:
 
 Arrows you place are etched before anything is cut, with or without **Etch the grain on
 drops**, and they're saved with the nest. They turn with the grain and move with the plate
-when you rotate it. Placing or removing one after posting means posting the plate again. The
+when you rotate it. Nesting keeps parts off them: **Auto Nest** with
+current plates, **Fill** and the other nesting tools place parts around each arrow, as they do
+around a clamp. With **New plates**, Auto Nest starts new sheets on a fresh plate after a plate
+that has one. If a part ends up under an arrow anyway, the check before posting warns you, as
+the part would be etched. Placing or removing one after posting means posting the plate again. The
 plan's summary counts them, and **Edit > Undo** takes back each one
 placed or removed. As with the drop arrows, the CI Fiber etches them only when its post writes
 etch marks.

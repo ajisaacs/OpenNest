@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenNest.Clamps;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -249,7 +250,9 @@ internal static class ClampRemovalRecovery
             token.ThrowIfCancellationRequested();
             // Placement-frame X is signed from the origin, so |center X| is the distance
             // along the edge in every quadrant.
+            // Only clamps come off; a grain mark's keep-out stays.
             var zones = stock.ClampZones
+                .Where(z => !GrainMarks.IsKeepOut(z))
                 .OrderBy(z => System.Math.Abs(z.Bounds.X + z.Bounds.Length / 2))
                 .ToList();
             var allRemoved = Clone(stock, stock.Id, null, zones.Select(z => z.Id).ToList());
@@ -323,7 +326,7 @@ internal static class ClampRemovalRecovery
     /// <summary>Only clamps resolved from a machine rail can be removed (see
     /// <see cref="NestPlateStock.ClampRail"/>): explicit zones have no clamp to name.</summary>
     private static bool CanRemoveClamps(NestPlateStock stock) =>
-        stock.ClampRail != null && stock.ClampZones.Count > 0;
+        stock.ClampRail != null && stock.ClampZones.Any(z => !GrainMarks.IsKeepOut(z));
 
     private static bool FitsAlone(
         NestJobPart part,

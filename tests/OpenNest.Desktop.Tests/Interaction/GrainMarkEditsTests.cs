@@ -50,6 +50,31 @@ public class GrainMarkEditsTests
     }
 
     [Fact]
+    public void MarkOnTheTrailingSheet_KeepsAFreshSheetAfterIt_InTheSameStep()
+    {
+        var document = new Document { Nest = TestNests.OneSquare() };
+        var plates = new PlateManager(document.Nest);
+        plates.EnsureSentinel();
+        var recorder = new NestUndoRecorder(document);
+        recorder.Reset();
+        var trailing = document.Nest.Plates[^1];
+        Assert.Equal(2, document.Nest.Plates.Count);
+
+        Assert.True(GrainMarkEdits.Add(trailing, new Vector(5, 5), label => recorder.BeginChange(label), plates));
+
+        // The marked sheet is no longer the empty one: a fresh sheet follows it, recorded with the mark.
+        Assert.Equal(3, document.Nest.Plates.Count);
+        Assert.Same(trailing, document.Nest.Plates[1]);
+        Assert.True(document.Nest.Plates[^1].IsBlank);
+        Assert.False(recorder.HasUnrecordedChange);
+
+        // Removing the mark leaves it blank, and it merges back into the trailing sheet.
+        GrainMarkEdits.Remove(trailing, 0, label => recorder.BeginChange(label), plates);
+        Assert.Equal(2, document.Nest.Plates.Count);
+        Assert.False(recorder.HasUnrecordedChange);
+    }
+
+    [Fact]
     public void Add_OffTheSheet_ChangesNothing()
     {
         var recorder = Open(out var plate);

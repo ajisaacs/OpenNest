@@ -32,13 +32,14 @@ public static class PlateCommands
     }
 
     /// <summary>
-    /// Whether <see cref="RemoveEmptyPlates"/> would remove a plate: an empty one before the
-    /// trailing empty plate, which comes back as the new-plate sentinel.
+    /// Whether <see cref="RemoveEmptyPlates"/> would remove a plate: a blank one (no parts and no
+    /// hand-placed grain marks, <see cref="Plate.IsBlank"/>) before the trailing empty plate,
+    /// which comes back as the new-plate sentinel.
     /// </summary>
     public static bool HasEmptyPlatesToRemove(Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
-        return nest.Plates.Count >= 2 && nest.Plates.SkipLast(1).Any(plate => plate.Parts.Count == 0);
+        return nest.Plates.Count >= 2 && nest.Plates.SkipLast(1).Any(plate => plate.IsBlank);
     }
 
     /// <summary>Nest &gt; Remove Empty Plates, as one "Remove Empty Plates" step.</summary>

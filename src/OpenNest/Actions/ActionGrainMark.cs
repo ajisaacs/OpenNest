@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using OpenNest.Controls;
 using OpenNest.Desktop.Interaction;
+using OpenNest.Forms;
 using OpenNest.Labels;
 
 namespace OpenNest.Actions
@@ -49,6 +50,9 @@ namespace OpenNest.Actions
 
         public override void CancelAction() { }
 
+        // The nest window's plates, so a marked plate gets a fresh empty sheet after it.
+        private PlateManager Plates => (plateView.FindForm() as EditNestForm)?.PlateManager;
+
         public override bool IsBusy() => false;
 
         // Placing marks on one plate after another keeps the tool.
@@ -93,9 +97,9 @@ namespace OpenNest.Actions
 
             UpdateHover();
             if (hovered >= 0)
-                GrainMarkEdits.Remove(plateView.Plate, hovered, label => plateView.BeginChange(label));
+                GrainMarkEdits.Remove(plateView.Plate, hovered, label => plateView.BeginChange(label), Plates);
             else
-                GrainMarkEdits.Add(plateView.Plate, plateView.CurrentPoint, label => plateView.BeginChange(label));
+                GrainMarkEdits.Add(plateView.Plate, plateView.CurrentPoint, label => plateView.BeginChange(label), Plates);
             UpdateHover();
         }
 

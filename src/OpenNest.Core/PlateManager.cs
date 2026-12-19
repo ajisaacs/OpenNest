@@ -48,8 +48,10 @@ namespace OpenNest
 
         public bool IsLast => CurrentIndex + 1 >= Count;
 
+        // A plate with parts or hand-placed grain marks; a blank one is removed with the
+        // nest's empty plates.
         public bool CanRemoveCurrent =>
-            Count > 1 && CurrentPlate != null && CurrentPlate.Parts.Count > 0;
+            Count > 1 && CurrentPlate != null && !CurrentPlate.IsBlank;
 
         public void LoadFirst()
         {
@@ -103,13 +105,15 @@ namespace OpenNest
             suppressNavigation = true;
             try
             {
-                if (Count == 0 || nest.Plates[^1].Parts.Count > 0)
+                // A plate with grain marks placed by hand is not blank: it keeps a fresh empty sheet
+                // after it, and is never taken for one.
+                if (Count == 0 || !nest.Plates[^1].IsBlank)
                     nest.CreatePlate();
 
                 while (
                     Count > 1
-                    && nest.Plates[^1].Parts.Count == 0
-                    && nest.Plates[^2].Parts.Count == 0
+                    && nest.Plates[^1].IsBlank
+                    && nest.Plates[^2].IsBlank
                 )
                 {
                     nest.Plates.RemoveAt(Count - 1);
@@ -338,7 +342,7 @@ namespace OpenNest
         {
             for (var i = Count - 1; i >= 0; i--)
             {
-                if (nest.Plates[i].Parts.Count == 0)
+                if (nest.Plates[i].IsBlank)
                     return nest.Plates[i];
             }
 

@@ -801,7 +801,10 @@ namespace OpenNest.Avalonia
                 var result = await Task.Run(() => NestPipeline.Run(request, jobProgress, token));
                 // Engines that ignore cancellation still have their proposal discarded.
                 token.ThrowIfCancellationRequested();
-                var firstNew = nest.Plates.Count(p => p.Parts.Count > 0);
+                // The result goes onto blank plates, which need not follow every occupied one: a
+                // plate with grain marks placed by hand is passed over.
+                var occupied = new HashSet<Plate>(nest.Plates.Where(p => p.Parts.Count > 0),
+                    ReferenceEqualityComparer.Instance);
                 // One undo step for the whole result, as in the WinForms app; the history change
                 // updates the tab's unsaved mark.
                 NestRenestResult kept;
@@ -820,7 +823,7 @@ namespace OpenNest.Avalonia
                     if (kept.Nested)
                     {
                         change.MarkChanged();
-                        view.Refresh(firstNew);
+                        view.Refresh(nest.Plates.TakeWhile(p => p.Parts.Count == 0 || occupied.Contains(p)).Count());
                     }
                     change.Complete();
                 }

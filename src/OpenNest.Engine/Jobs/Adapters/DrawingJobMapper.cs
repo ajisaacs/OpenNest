@@ -4,6 +4,7 @@ using System.Linq;
 using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.Engine.BestFit;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Jobs.Adapters;
 
@@ -50,10 +51,19 @@ public static class DrawingJobMapper
         { AllowCommonLine = item.Drawing.AllowCommonLine };
     }
 
-    /// <summary>Available stock is explicit; the legacy plate repeat count is not inventory.</summary>
-    public static NestPlateStock FromPlate(string stockId, Plate plate, int? quantity)
+    /// <summary>
+    /// Available stock is explicit; the legacy plate repeat count is not inventory. With
+    /// <paramref name="grainMarkKeepOuts"/>, for stock that stands for this very plate, its grain
+    /// marks placed by hand are added after its clamps as keep-outs
+    /// (<see cref="GrainMarks.SheetKeepOuts"/>), so no part is nested over one. Settings copied to
+    /// other sheets leave them out: the marks belong to this plate.
+    /// </summary>
+    public static NestPlateStock FromPlate(string stockId, Plate plate, int? quantity, bool grainMarkKeepOuts = false)
     {
         ArgumentNullException.ThrowIfNull(plate);
+        var zones = new List<ClampZone>(plate.ClampZones);
+        if (grainMarkKeepOuts)
+            zones.AddRange(GrainMarks.SheetKeepOuts(plate));
         return new NestPlateStock(
             stockId,
             plate.Size,
@@ -62,7 +72,7 @@ public static class DrawingJobMapper
             plate.EdgeSpacing,
             plate.Quadrant,
             cost: null,
-            clampZones: new List<ClampZone>(plate.ClampZones),
+            clampZones: zones,
             outline: plate.Outline
         )
         { ClampRail = plate.ClampRail };
@@ -133,12 +143,16 @@ public static class DrawingJobMapper
         };
         // Every Plate stores zones in plate (sheet lower-left) coordinates; consumers map
         // them into the placement frame through ClampZoneFrame, exactly as the stock did.
-        foreach (var zone in stock.SheetClampZones)
+        foreach (var zone in stock.SheetClampZones.Where(z => !GrainMarks.IsKeepOut(z)))
             plate.ClampZones.Add(new ClampZone(zone.Id, zone.Bounds));
         plate.Outline = stock.Outline;
         // The rail supplies the clamp clearance, so the plate is checked as the stock was packed.
         if (stock.ClampRail != null)
             FollowClampRail(plate, stock.ClampRail);
+        // Grain-mark keep-outs go on after the rail is followed: the rail matches and resolves
+        // clamps only, and following it replaces the zones.
+        foreach (var zone in stock.SheetClampZones.Where(GrainMarks.IsKeepOut))
+            plate.ClampZones.Add(new ClampZone(zone.Id, zone.Bounds));
         return plate;
     }
 

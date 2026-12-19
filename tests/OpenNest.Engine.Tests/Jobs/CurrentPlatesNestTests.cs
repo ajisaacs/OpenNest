@@ -1,6 +1,7 @@
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Tests.Jobs;
 
@@ -162,7 +163,13 @@ public class CurrentPlatesNestTests
         Assert.Throws<InvalidOperationException>(() => NestPipelineCommit.ApplyToStockPlates(result, map));
         Assert.Empty(first.Parts);
 
+        // A grain mark placed after the proposal refuses it too.
         second.Parts.Clear();
+        second.GrainMarkSpots.Add(new Vector(10, 10));
+        Assert.Throws<InvalidOperationException>(() => NestPipelineCommit.ApplyToStockPlates(result, map));
+        Assert.Empty(first.Parts);
+
+        second.GrainMarkSpots.Clear();
         var applied = NestPipelineCommit.ApplyToStockPlates(result, map);
         Assert.Equal(new[] { first, second }, applied);
         Assert.Equal(new Size(30, 40), first.Size);
@@ -267,6 +274,114 @@ public class CurrentPlatesNestTests
         Assert.DoesNotContain(remnant, newPlates);
         Assert.Empty(remnant.Parts);
         Assert.Equal(new Size(5, 5), remnant.Size);
+    }
+
+    private static bool Covers(Part part, Box mark) =>
+        part.BoundingBox.Right > mark.Left + 1e-9 && part.BoundingBox.Left < mark.Right - 1e-9
+        && part.BoundingBox.Top > mark.Bottom + 1e-9 && part.BoundingBox.Bottom < mark.Top - 1e-9;
+
+    [Fact]
+    public async Task Current_NestsAroundTheGrainMarksOfAnEmptyPlate()
+    {
+        var (nest, _) = NewNest();
+        var drawing = new Drawing("square", TestDrawingFactory.Rectangle(4, 4));
+        nest.Drawings.Add(drawing);
+        var marked = EmptyPlate(nest, 20, 20);
+        marked.GrainMarkSpots.Add(new Vector(10, 10));
+        using var manager = new PlateManager(nest);
+        Assert.Contains(marked, CurrentPlatesNest.EmptyPlates(nest, manager));
+        var mark = Assert.Single(GrainMarks.KeepOuts(marked)).Bounds;
+
+        var proposal = await CurrentPlatesNest.RunAsync(nest, manager, NestPlateSource.Current,
+            new[] { new NestItem { Drawing = drawing, Quantity = 100 } }, "Rectangles",
+            PlateFillService.DefaultStrategy, null, null, Fill,
+            request => Task.FromResult(NestPipeline.Run(request)));
+        Assert.True(proposal.IsValid, string.Join("; ", proposal.Violations));
+        CurrentPlatesNest.Commit(proposal, nest, manager, allowInvalid: false, CancellationToken.None, out _);
+
+        Assert.NotEmpty(marked.Parts);
+        Assert.DoesNotContain(marked.Parts, part => Covers(part, mark));
+        // The mark stays the plate's own: it is not written back as a clamp.
+        Assert.Empty(marked.ClampZones);
+        Assert.Single(marked.GrainMarkSpots);
+    }
+
+    [Fact]
+    public void LeftoverFill_NestsAroundTheGrainMarks_AndAMovedMarkRefusesTheCommit()
+    {
+        var drawing = new Drawing("part", TestDrawingFactory.Rectangle());
+        var plate = new Plate(new Size(48, 96)) { PartSpacing = 0.25 };
+        plate.Parts.Add(new Part(drawing, new Vector(0, 0)));
+        plate.GrainMarkSpots.Add(new Vector(60, 30));
+        var mark = Assert.Single(GrainMarks.KeepOuts(plate)).Bounds;
+
+        var result = PlateLeftoverFill.Run(new[] { plate },
+            new[] { new NestItem { Drawing = drawing, Quantity = 100 } }, PlateFillService.DefaultStrategy, null,
+            CancellationToken.None);
+
+        Assert.True(PlateLeftoverFill.CanFill(plate));
+        Assert.Empty(result.Skipped);
+        Assert.Empty(result.Violations);
+        var fill = Assert.Single(result.Plates);
+        Assert.NotEmpty(fill.Parts);
+        Assert.DoesNotContain(fill.Parts, part => Covers(part, mark));
+        Assert.True(fill.IsCurrent());
+
+        plate.GrainMarkSpots[0] = new Vector(5, 40);
+        Assert.False(fill.IsCurrent());
+    }
+
+    [Fact]
+    public void HandFill_KeepsOffAGrainMark()
+    {
+        var drawing = new Drawing("part", TestDrawingFactory.Rectangle(4, 4));
+        var plate = new Plate(new Size(20, 20)) { PartSpacing = 0.25 };
+        plate.GrainMarkSpots.Add(new Vector(10, 10));
+        var mark = Assert.Single(GrainMarks.KeepOuts(plate)).Bounds;
+
+        var parts = PlateFillService.FillItem("Fill", plate,
+            new NestItem { Drawing = drawing, Quantity = 0 }, plate.WorkArea(), null, CancellationToken.None);
+
+        Assert.NotEmpty(parts);
+        Assert.DoesNotContain(parts, part => Covers(part, mark));
+        Assert.Empty(NestLayoutCheck.Validate(new() { (plate, parts) },
+            new Dictionary<Drawing, (string, int)> { [drawing] = ("part", parts.Count) }));
+    }
+
+    [Fact]
+    public void LayoutCheck_ReportsAPartOverAGrainMark()
+    {
+        var drawing = new Drawing("part", TestDrawingFactory.Rectangle());
+        var plate = new Plate(new Size(48, 96)) { PartSpacing = 0.25 };
+        var part = new Part(drawing, new Vector(50, 20));
+        plate.Parts.Add(part);
+        plate.GrainMarkSpots.Add(new Vector(55, 30));
+
+        var violations = NestLayoutCheck.Validate(
+            new List<(Plate, List<Part>)> { (plate, new List<Part> { part }) },
+            new Dictionary<Drawing, (string, int)>(ReferenceEqualityComparer.Instance) { [drawing] = ("part", 1) });
+
+        Assert.Contains(violations, v => v.Contains("grain mark 1 placed by hand"));
+    }
+
+    [Fact]
+    public void NewSheets_GoOntoAFreshPlateNotOneWithGrainMarks()
+    {
+        var (nest, drawing) = NewNest();
+        var marked = EmptyPlate(nest, 48, 96);
+        marked.GrainMarkSpots.Add(new Vector(10, 10));
+        using var manager = new PlateManager(nest);
+        var result = NestPipeline.Run(new OnePerSheetEngine(), "stub", new NestPipelineRequest("stub",
+            new[] { new NestItem { Drawing = drawing, Quantity = 1 } },
+            new[] { OpenNest.Engine.Jobs.Adapters.DrawingJobMapper.FromPlate("new", marked, 1) }));
+        Assert.True(result.IsValid, string.Join("; ", result.Violations));
+
+        var applied = Assert.Single(NestPipelineCommit.ApplyToEmptyPlates(result, manager));
+
+        Assert.NotSame(marked, applied);
+        Assert.Empty(marked.Parts);
+        Assert.Single(applied.Parts);
+        Assert.Contains(applied, nest.Plates);
     }
 
     [Fact]

@@ -170,6 +170,24 @@ public class PlacedGrainMarksTests
     }
 
     [Fact]
+    public void PostVerification_WarnsOfAPlacedMarkEtchedOverAPart()
+    {
+        var nest = new Nest("N26-0001");
+        var plate = PlateWithPart();
+        nest.Plates.Add(plate);
+        IEnumerable<PostVerificationFinding> OverThePart() => PostVerificationAnalyzer.Analyze(nest).Findings
+            .Where(finding => finding.Kind == PostVerificationKind.Overlap && finding.PartNumber == 1
+                && finding.Message.Contains("Grain mark 1 placed by hand is etched over this part"));
+
+        // Clear of the 10 x 10 part in the corner.
+        plate.GrainMarkSpots.Add(new Vector(40, 20));
+        Assert.Empty(OverThePart());
+        // Half over it.
+        plate.GrainMarkSpots[0] = new Vector(10, 5);
+        Assert.Single(OverThePart());
+    }
+
+    [Fact]
     public void PlacingAMark_AfterPosting_MeansPostingAgainButLeavesThePlanCurrent()
     {
         var plate = PlateWithPart();

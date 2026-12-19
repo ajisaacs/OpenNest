@@ -74,6 +74,22 @@ public class AutoNestJobTests
     }
 
     [Fact]
+    public void ValidResult_PassesOverAnEmptyPlateWithGrainMarks()
+    {
+        var square = Square("square", 10, 6);
+        var nest = NestWith(square);
+        var marked = nest.Plates[0];
+        marked.GrainMarkSpots.Add(new Vector(5, 5));
+        var request = AutoNestJob.ForRemaining(nest, marked, "Default");
+
+        var kept = AutoNestJob.Keep(nest, NestPipeline.Run(request));
+
+        Assert.True(kept.Nested, kept.Note);
+        Assert.Empty(marked.Parts);
+        Assert.Equal(6, nest.Plates[1].Parts.Count);
+    }
+
+    [Fact]
     public void ResultPlacingNothing_LeavesTheNestUnchanged()
     {
         var tooBig = Square("too big", 200, 1);

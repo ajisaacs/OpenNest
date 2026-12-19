@@ -282,6 +282,11 @@ public static class PostVerificationAnalyzer
             foreach (var issue in overlap.Issues)
                 findings.Add(new(PostVerificationKind.Incomplete, plateNumber, indices[issue.PartAId],
                     issue.PartBId is { } other ? indices[other] : null, "Overlap check: " + issue.Message));
+            // A grain mark placed by hand is etched before anything is cut, so a part laid over it
+            // comes off the sheet etched. Auto Nest and the hand tools keep parts off the marks,
+            // but a mark placed over parts, or parts moved onto one, still can be.
+            if (etchesGrain)
+                ReportEtchedParts(plate, plateNumber, materialParts, indices, findings, cancellationToken);
             // Parts that do not overlap may still be closer than the plate's part spacing.
             PartSpacingReview.Add(plate, plateNumber, materialParts, indices, overlap, findings, cancellationToken);
             // Parts must stay on the sheet and keep its edge spacing.
@@ -321,6 +326,41 @@ public static class PostVerificationAnalyzer
                         ClampId = zone.Id
                     });
         }
+    }
+
+    // Each part whose material lies under a grain mark placed by hand, judged against the mark's
+    // upright box (GrainMarks.KeepOuts) as the overlap check judges a clamp. Only parts reaching a
+    // box are captured, so the part-to-part pairs it also finds stay few; those are reported above.
+    private static void ReportEtchedParts(Plate plate, int plateNumber, List<Part> parts, List<int> indices,
+        List<PostVerificationFinding> findings, CancellationToken cancellationToken)
+    {
+        var marks = GrainMarks.KeepOuts(plate);
+        if (marks.Count == 0)
+            return;
+        var near = new List<Part>();
+        var numbers = new List<int>();
+        for (var i = 0; i < parts.Count; i++)
+            if (parts[i].BoundingBox is { } bounds && marks.Any(mark => Reaches(bounds, mark.Bounds)))
+            {
+                near.Add(parts[i]);
+                numbers.Add(indices[i]);
+            }
+        if (near.Count == 0)
+            return;
+        var report = PlateOverlapAnalyzer.Analyze(
+            PlateOverlapAnalyzer.Capture(near, marks.ToArray(), cancellationToken), cancellationToken);
+        foreach (var pair in report.ClampFindings)
+        {
+            var mark = marks[ClampFindingSlot.OrdinalOf(pair.PartBId)];
+            findings.Add(new(PostVerificationKind.Overlap, plateNumber, numbers[pair.PartAId], null,
+                $"Grain mark {mark.Id[GrainMarks.KeepOutIdPrefix.Length..]} placed by hand is etched over this part. "
+                + "Move the mark (Plate > Grain Mark) or the part before posting.")
+            { Location = pair.Marker, Overlap = pair });
+        }
+        // A part whose material cannot be read is already reported by the overlap check above.
+
+        static bool Reaches(Box a, Box b) =>
+            a.Right > b.Left && a.Left < b.Right && a.Top > b.Bottom && a.Bottom < b.Top;
     }
 
     // A grain mark etched over an active clamp: hand-placed marks sit where they were put, so their

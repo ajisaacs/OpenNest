@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.Converters;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -17,17 +19,33 @@ namespace OpenNest.Engine.Jobs;
 /// </summary>
 internal static class InteractiveClamps
 {
-    public static bool HasZones(Plate plate) => plate.ClampZones.Count > 0;
+    /// <summary>True when the plate has clamps or grain marks placed by hand: both keep parts out.</summary>
+    public static bool HasZones(Plate plate) => plate.ClampZones.Count > 0 || plate.GrainMarkSpots.Count > 0;
 
     /// <summary>
-    /// Raw zone rectangles in the parts' placement frame (plate zones are stored in sheet
-    /// coordinates, see <see cref="ClampZoneFrame"/>), detached copies, capture order.
+    /// The plate's keep-outs in the parts' placement frame: its clamp zones (stored in sheet
+    /// coordinates, see <see cref="ClampZoneFrame"/>), then the box of each grain mark placed by
+    /// hand (<see cref="GrainMarks.KeepOuts"/>), which parts keep off as they keep off a clamp,
+    /// so none is etched.
+    /// </summary>
+    public static IReadOnlyList<ClampZone> PlacementZones(Plate plate)
+    {
+        if (!HasZones(plate))
+            return Array.Empty<ClampZone>();
+        var marks = GrainMarks.KeepOuts(plate);
+        var clamps = ClampZoneFrame.ToPlacement(plate);
+        return marks.Count == 0 ? clamps : clamps.Concat(marks).ToList();
+    }
+
+    /// <summary>
+    /// Raw keep-out rectangles in the parts' placement frame (<see cref="PlacementZones"/>),
+    /// detached copies, capture order.
     /// </summary>
     public static IReadOnlyList<Box> ZoneRectangles(Plate plate)
     {
-        if (plate.ClampZones.Count == 0)
+        var zones = PlacementZones(plate);
+        if (zones.Count == 0)
             return Array.Empty<Box>();
-        var zones = ClampZoneFrame.ToPlacement(plate);
         var boxes = new Box[zones.Count];
         for (var i = 0; i < boxes.Length; i++)
             boxes[i] = Copy(zones[i].Bounds);
@@ -63,9 +81,9 @@ internal static class InteractiveClamps
 
     private static IReadOnlyList<Box> InflateZones(Plate plate, double clearance)
     {
-        if (plate.ClampZones.Count == 0)
+        var zones = PlacementZones(plate);
+        if (zones.Count == 0)
             return Array.Empty<Box>();
-        var zones = ClampZoneFrame.ToPlacement(plate);
         var boxes = new Box[zones.Count];
         for (var i = 0; i < boxes.Length; i++)
             boxes[i] = zones[i].Bounds.Offset(clearance);

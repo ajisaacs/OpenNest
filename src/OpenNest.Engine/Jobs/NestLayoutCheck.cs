@@ -7,6 +7,7 @@ using OpenNest.CommonLines;
 using OpenNest.Converters;
 using OpenNest.Engine.Jobs.Adapters;
 using OpenNest.Geometry;
+using OpenNest.Labels;
 using OpenNest.Math;
 
 namespace OpenNest.Engine.Jobs;
@@ -284,7 +285,7 @@ public static class NestLayoutCheck
                 ValidateAreaBudget(parts, plate, result);
             ValidateSpacing(parts, plate.PartSpacing, requirements, result, plate.CommonLines, fixedParts);
             ValidateCommonLines(plate, parts, requirements, result, fixedParts);
-            if (plate.ClampZones.Count > 0)
+            if (InteractiveClamps.HasZones(plate))
                 ValidateClamps(proposed, plate, requirements, result);
         }
 
@@ -297,7 +298,9 @@ public static class NestLayoutCheck
     /// <summary>
     /// C1/C5: no part material may enter a clamp zone inflated by the plate's clamp
     /// clearance (the rail's own, else the bottom-edge spacing, D6), enforced with the
-    /// shared spacing slack so exact engine placements are not reddened by rounding.
+    /// shared spacing slack so exact engine placements are not reddened by rounding. A grain
+    /// mark placed by hand keeps parts out the same way, whether the plate holds the mark
+    /// itself or, built from stock, its keep-out.
     /// </summary>
     private static void ValidateClamps(
         List<Part> parts,
@@ -309,7 +312,7 @@ public static class NestLayoutCheck
         var inflateBy = InflationFor(plate.ClampClearance);
 
         // Plate zones are stored in sheet coordinates; parts are in the placement frame.
-        foreach (var zone in ClampZoneFrame.ToPlacement(plate))
+        foreach (var zone in InteractiveClamps.PlacementZones(plate))
         {
             // Box.Offset(d) grows the rectangle on all four sides.
             var keepOut = zone.Bounds.Offset(inflateBy);
@@ -325,7 +328,9 @@ public static class NestLayoutCheck
 
                 result.Add(
                     $"'{DisplayName(part, requirements)}' at ({part.Location.X:F2},{part.Location.Y:F2}) overlaps "
-                        + $"clamp zone '{zone.Id}' including its edge clearance"
+                        + (GrainMarks.IsKeepOut(zone)
+                            ? $"grain mark {zone.Id[GrainMarks.KeepOutIdPrefix.Length..]} placed by hand, including its clearance"
+                            : $"clamp zone '{zone.Id}' including its edge clearance")
                 );
             }
         }

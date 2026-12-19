@@ -53,7 +53,12 @@ public static class NestStockBuilder
         template.ClampRail?.ResolveFor(size, template.Quadrant)
         ?? new List<ClampZone>(template.ClampZones);
 
-    /// <summary>Single-sheet callers may not silently create additional sheets.</summary>
-    public static IReadOnlyList<NestPlateStock> SinglePlate(Plate plate) =>
-        FromTemplate(plate, null, quantityPerOption: 1);
+    /// <summary>Stock for nesting onto <paramref name="plate"/> itself: exactly one sheet of it (a
+    /// single-sheet caller may not silently create more), its grain marks placed by hand kept out
+    /// with its clamps.</summary>
+    public static IReadOnlyList<NestPlateStock> SinglePlate(Plate plate)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        return new[] { DrawingJobMapper.FromPlate("plate", plate, 1, grainMarkKeepOuts: true) };
+    }
 }

@@ -248,7 +248,7 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "autonest_plate", Title = "Auto Nest Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Validated whole-job nesting onto an empty single sheet. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
+        [Description("Validated whole-job nesting onto an empty single sheet, clear of its clamps and of the grain marks placed by hand on it. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
         public string AutoNestPlate(
             [Description("Index of the empty plate")] int plateIndex,
             [Description("Drawings to nest: [{\"drawing\": exact session drawing name, \"quantity\": how many to place "
@@ -338,8 +338,8 @@ namespace OpenNest.Mcp.Tools
                 return "Error: timeLimitSeconds must be a positive number of seconds. Nothing committed.";
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var template, out var plateError))
                 return plateError;
-            if (template.Parts.Count != 0 || template.CutOffs.Count != 0)
-                return "Error: stock template must be empty and have no cutoff definitions. Nothing committed.";
+            if (!template.IsBlank || template.CutOffs.Count != 0)
+                return "Error: stock template must be empty and have no cutoff definitions or grain marks placed by hand (every sheet copies its stock; use autonest_plate to nest around a plate's marks). Nothing committed.";
             if (sheets != null && noNewPlates)
                 return "Error: sheets cannot be combined with noNewPlates. Nothing committed.";
             var offeredStock = BuildSheetStock(template, sheets);
@@ -373,7 +373,7 @@ namespace OpenNest.Mcp.Tools
             var available = new List<Plate> { template };
             available.AddRange(existing.Where(p => !ReferenceEquals(p, template)
                 && !_session.IsConsumedStockPlate(p)
-                && p.Parts.Count == 0 && p.CutOffs.Count == 0 && SameStock(p, template)));
+                && p.IsBlank && p.CutOffs.Count == 0 && SameStock(p, template)));
             var demand = remaining.Sum(item => (long)item.Quantity);
             if (demand > int.MaxValue)
                 return "Error: total remaining demand exceeds the supported sheet limit. Nothing committed.";
@@ -431,7 +431,7 @@ namespace OpenNest.Mcp.Tools
                 var target = new[] { template }.Concat(existing.Where(p => !ReferenceEquals(p, template)))
                     .FirstOrDefault(p => !usedTargets.Contains(p)
                         && !_session.IsConsumedStockPlate(p)
-                        && p.Parts.Count == 0 && p.CutOffs.Count == 0
+                        && p.IsBlank && p.CutOffs.Count == 0
                         && SameStock(p, template, proposed.Stock.Size));
                 var created = target == null;
                 if (created && noNewPlates)
@@ -452,7 +452,7 @@ namespace OpenNest.Mcp.Tools
             {
                 var copies = existing.Where(p => !usedTargets.Contains(p)
                     && !_session.IsConsumedStockPlate(p)
-                    && p.Parts.Count == 0 && p.CutOffs.Count == 0
+                    && p.IsBlank && p.CutOffs.Count == 0
                     && SameStock(p, template, proposed.Stock.Size))
                     .Take(proposed.Quantity - 1).ToList();
                 if (noNewPlates && copies.Count != proposed.Quantity - 1)

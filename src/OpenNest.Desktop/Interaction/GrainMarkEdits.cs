@@ -19,9 +19,12 @@ public static class GrainMarkEdits
     /// <summary>
     /// Places a grain mark centered on <paramref name="point"/>, as one "Add Grain Mark" step.
     /// False, changing nothing, when the mark would reach past the sheet's material
-    /// (<see cref="GrainMarks.PlacedMarkFits"/>), where it would never be etched.
+    /// (<see cref="GrainMarks.PlacedMarkFits"/>), where it would never be etched. With
+    /// <paramref name="plates"/>, the nest's trailing empty sheet is settled in the same step: a
+    /// marked plate is not blank (<see cref="Plate.IsBlank"/>), so a fresh sheet follows it.
     /// </summary>
-    public static bool Add(Plate plate, Vector point, Func<string, ChangeScope> beginChange)
+    public static bool Add(Plate plate, Vector point, Func<string, ChangeScope> beginChange,
+        PlateManager plates = null)
     {
         ArgumentNullException.ThrowIfNull(plate);
         ArgumentNullException.ThrowIfNull(beginChange);
@@ -30,15 +33,19 @@ public static class GrainMarkEdits
         using var change = beginChange(AddLabel);
         change.MarkChanged();
         plate.GrainMarkSpots.Add(point);
+        plates?.EnsureSentinel();
         change.Complete();
         return true;
     }
 
     /// <summary>
     /// Removes the hand-placed mark at <paramref name="index"/> in
-    /// <see cref="Plate.GrainMarkSpots"/>, as one "Remove Grain Mark" step.
+    /// <see cref="Plate.GrainMarkSpots"/>, as one "Remove Grain Mark" step. With
+    /// <paramref name="plates"/>, a plate left blank at the nest's tail merges back into its
+    /// trailing empty sheet in the same step.
     /// </summary>
-    public static void Remove(Plate plate, int index, Func<string, ChangeScope> beginChange)
+    public static void Remove(Plate plate, int index, Func<string, ChangeScope> beginChange,
+        PlateManager plates = null)
     {
         ArgumentNullException.ThrowIfNull(plate);
         ArgumentNullException.ThrowIfNull(beginChange);
@@ -47,6 +54,7 @@ public static class GrainMarkEdits
         using var change = beginChange(RemoveLabel);
         change.MarkChanged();
         plate.GrainMarkSpots.RemoveAt(index);
+        plates?.EnsureSentinel();
         change.Complete();
     }
 

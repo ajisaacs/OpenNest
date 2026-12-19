@@ -215,9 +215,10 @@ namespace OpenNest.Collections
             if (plates.Count < 2)
                 return;
 
+            // A plate with grain marks placed by hand stands for material kept, so it stays.
             for (int i = plates.Count - 1; i >= 0; --i)
             {
-                if (plates[i].Parts.Count == 0)
+                if (plates[i].IsBlank)
                     plates.RemoveAt(i);
             }
         }
