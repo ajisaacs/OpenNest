@@ -97,6 +97,13 @@ namespace OpenNest.Controls
         public event EventHandler StatusChanged;
 
         /// <summary>
+        /// Raised when a mouse move changes <see cref="DrawControl.CurrentPoint"/>, even while edits
+        /// are locked (Plan Cutting's inspection panel, a fill in progress), when the view raises no
+        /// <see cref="Control.MouseMove"/> so that actions stay idle.
+        /// </summary>
+        public event EventHandler CursorMoved;
+
+        /// <summary>
         /// Raised when files are dropped on the plate and something is listening (see
         /// <see cref="OnDragEnter"/>); callers decide which paths to act on.
         /// </summary>
@@ -766,6 +773,7 @@ namespace OpenNest.Controls
             {
                 LastPoint = CurrentPoint;
                 CurrentPoint = PointControlToWorld(e.Location);
+                CursorMoved?.Invoke(this, EventArgs.Empty);
             }
 
             lastPoint = e.Location;

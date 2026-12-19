@@ -97,7 +97,7 @@ namespace OpenNest.Forms
                 return;
 
             var view = form.PlateView;
-            view.MouseMove -= PlateView_MouseMove;
+            view.CursorMoved -= PlateView_CursorMoved;
             view.MouseClick -= PlateView_MouseClick;
             view.StatusChanged -= PlateView_StatusChanged;
             view.OverlapStateChanged -= PlateView_OverlapStateChanged;
@@ -299,7 +299,7 @@ namespace OpenNest.Forms
             StopLocationThrottle();
             var view = form.PlateView;
             // Detach both first so repeated calls never stack handlers.
-            view.MouseMove -= PlateView_MouseMove;
+            view.CursorMoved -= PlateView_CursorMoved;
             view.MouseClick -= PlateView_MouseClick;
             if (clickUpdatesLocation)
             {
@@ -309,7 +309,7 @@ namespace OpenNest.Forms
             else
             {
                 location.ForeColor = Color.Black;
-                view.MouseMove += PlateView_MouseMove;
+                view.CursorMoved += PlateView_CursorMoved;
             }
         }
 
@@ -330,7 +330,7 @@ namespace OpenNest.Forms
         /// mouse rests. Moves drive the throttle themselves because WM_TIMER is starved while
         /// input and repaints are queued.
         /// </summary>
-        private void PlateView_MouseMove(object sender, MouseEventArgs e)
+        private void PlateView_CursorMoved(object sender, EventArgs e)
         {
             locationSettleTimer.Stop();
             if (Environment.TickCount64 - lastLocationUpdate >= LocationRefreshIntervalMs)
