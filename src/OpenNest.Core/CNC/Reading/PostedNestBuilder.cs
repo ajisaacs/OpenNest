@@ -204,7 +204,7 @@ public static class PostedNestBuilder
     /// <summary>The clean paths of <paramref name="cuts"/> in sheet coordinates: cut moves, or etch moves for marks.</summary>
     private static PostedShape ShapeOf(List<PostedCut> cuts, double tolerance)
     {
-        var contours = new List<PostedContour>();
+        var contours = new List<PostedPath>();
         foreach (var cut in cuts)
         {
             var isMark = cut.Kind == PostedCutKind.Mark;
@@ -226,7 +226,7 @@ public static class PostedNestBuilder
             }
 
             if (segments.Count > 0)
-                contours.Add(new PostedContour(segments, isMark, tolerance) { Cut = cut });
+                contours.Add(new PostedPath(segments, isMark, tolerance) { Cut = cut });
         }
         return new PostedShape(contours);
     }
@@ -322,8 +322,8 @@ public static class PostedNestBuilder
         /// </summary>
         private static (Program Program, PostedShape Frame, Vector Origin) DrawingProgram(PostedShape placed)
         {
-            var ordered = new List<PostedContour>();
-            PostedContour perimeter = null;
+            var ordered = new List<PostedPath>();
+            PostedPath perimeter = null;
             for (var i = 0; i < placed.Contours.Count; i++)
             {
                 var contour = placed.Contours[i];

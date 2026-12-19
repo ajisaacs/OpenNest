@@ -224,9 +224,9 @@ internal readonly struct PostedSegment
 }
 
 /// <summary>One cut's clean path: its cut (or etch) moves without lead-in or lead-out.</summary>
-internal sealed class PostedContour
+internal sealed class PostedPath
 {
-    public PostedContour(List<PostedSegment> segments, bool isMark, double tolerance)
+    public PostedPath(List<PostedSegment> segments, bool isMark, double tolerance)
     {
         Segments = segments;
         IsMark = isMark;
@@ -264,16 +264,16 @@ internal sealed class PostedContour
         return sum / 2;
     }
 
-    public PostedContour Reversed()
+    public PostedPath Reversed()
     {
         var reversed = new List<PostedSegment>(Segments.Count);
         for (var i = Segments.Count - 1; i >= 0; i--)
             reversed.Add(Segments[i].Reversed());
-        return new PostedContour(reversed, IsMark, Tolerance) { Cut = Cut };
+        return new PostedPath(reversed, IsMark, Tolerance) { Cut = Cut };
     }
 
     /// <summary>A closed path whose last move ends exactly where the first starts, closing any posted rounding gap.</summary>
-    public PostedContour Snapped()
+    public PostedPath Snapped()
     {
         if (!Closed || Segments[^1].End == Segments[0].Start)
             return this;
@@ -282,26 +282,26 @@ internal sealed class PostedContour
         snapped[^1] = last.IsArc
             ? new PostedSegment(last.Start, Segments[0].Start, last.Center, last.Clockwise)
             : new PostedSegment(last.Start, Segments[0].Start);
-        return new PostedContour(snapped, IsMark, Tolerance) { Cut = Cut };
+        return new PostedPath(snapped, IsMark, Tolerance) { Cut = Cut };
     }
 
-    public PostedContour Moved(int quarterTurns, Vector offset)
+    public PostedPath Moved(int quarterTurns, Vector offset)
     {
         var moved = new List<PostedSegment>(Segments.Count);
         foreach (var segment in Segments)
             moved.Add(segment.Moved(quarterTurns, offset));
-        return new PostedContour(moved, IsMark, Tolerance) { Cut = Cut };
+        return new PostedPath(moved, IsMark, Tolerance) { Cut = Cut };
     }
 
     /// <summary>
     /// Whether the two paths lie on each other within <paramref name="tolerance"/>, whatever
     /// their direction, start point or how their moves are split.
     /// </summary>
-    public bool SameGeometry(PostedContour other, double tolerance) =>
+    public bool SameGeometry(PostedPath other, double tolerance) =>
         Covers(this, other, tolerance) && Covers(other, this, tolerance);
 
     // Every sample of a lies within tolerance of b.
-    private static bool Covers(PostedContour a, PostedContour b, double tolerance)
+    private static bool Covers(PostedPath a, PostedPath b, double tolerance)
     {
         var samples = new List<Vector>();
         foreach (var segment in a.Segments)
@@ -340,7 +340,7 @@ internal sealed class PostedContour
         private readonly List<PostedSegment> segments;
         private readonly double originX, originY, size;
 
-        public SegmentGrid(PostedContour contour, double tolerance)
+        public SegmentGrid(PostedPath contour, double tolerance)
         {
             segments = contour.Segments;
             var bounds = contour.Bounds;
@@ -388,7 +388,7 @@ internal sealed class PostedContour
 /// </summary>
 internal sealed class PostedShape
 {
-    public PostedShape(List<PostedContour> contours)
+    public PostedShape(List<PostedPath> contours)
     {
         Contours = contours;
         Bounds = PostedBounds.Empty;
@@ -410,7 +410,7 @@ internal sealed class PostedShape
         }
     }
 
-    public List<PostedContour> Contours { get; }
+    public List<PostedPath> Contours { get; }
 
     public PostedBounds Bounds;
 
