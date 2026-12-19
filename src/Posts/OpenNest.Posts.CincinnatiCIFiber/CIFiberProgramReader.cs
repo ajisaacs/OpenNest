@@ -146,6 +146,8 @@ public sealed class CIFiberProgramReader
         private int _pendingLabel;
         private int _pendingLabelLine;
         private bool _raiseNext;
+        private bool _lockNext;
+        private PostedCut _lastCut;
         private bool _remainderNext;
 
         private bool _sawComment;
@@ -186,13 +188,14 @@ public sealed class CIFiberProgramReader
                         continue;
                     }
 
-                    // The cut-off overcut's head height lock and unlock do not change the path.
-                    var heightLock = System.Math.Max(
-                        MatchBlock(_config.HeadHeightLockCode, index),
-                        MatchBlock(_config.HeadHeightUnlockCode, index));
-                    if (heightLock > 0)
+                    // The cut-off overcut's head height lock and unlock do not change the path, but
+                    // the cut they touch is marked (PostedCut.HeadHeightLocked).
+                    var heightLock = MatchBlock(_config.HeadHeightLockCode, index);
+                    var heightUnlock = MatchBlock(_config.HeadHeightUnlockCode, index);
+                    if (heightLock > 0 || heightUnlock > 0)
                     {
-                        index += heightLock - 1;
+                        HeightLock(locks: heightLock >= heightUnlock);
+                        index += System.Math.Max(heightLock, heightUnlock) - 1;
                         continue;
                     }
                 }
@@ -819,7 +822,9 @@ public sealed class CIFiberProgramReader
                     return true; // the XY plane, the only one a laser cuts in
                 case 32:
                 case 33:
-                    _program.Note(number, $"G{(int)value} is not a standard code on this controller; read as a head height lock and ignored.");
+                    _program.Note(number, $"G{(int)value} is not a standard code on this controller; read as a head height "
+                        + "lock (G32) or unlock (G33), which marks the cut it touches.");
+                    HeightLock(locks: (int)value == 32);
                     return true;
                 default:
                     _program.Warn(number, $"Unknown G code G{(int)value}.");
@@ -934,6 +939,22 @@ public sealed class CIFiberProgramReader
             _pendingLabel = 0;
             _pendingLabelLine = 0;
             _remainderNext = false;
+            _cut.Cut.HeadHeightLocked = _lockNext;
+            _lockNext = false;
+        }
+
+        /// <summary>
+        /// A head height lock or unlock: it marks the cut being read; between cuts, a lock marks the
+        /// next cut and an unlock the last one.
+        /// </summary>
+        private void HeightLock(bool locks)
+        {
+            if (_cut != null)
+                _cut.Cut.HeadHeightLocked = true;
+            else if (locks)
+                _lockNext = true;
+            else if (_lastCut != null)
+                _lastCut.HeadHeightLocked = true;
         }
 
         /// <summary>Ends the cut being read; one with no moves (a pierce macro before the end macro) is dropped.</summary>
@@ -943,6 +964,7 @@ public sealed class CIFiberProgramReader
             _cut = null;
             if (state == null || state.Cut.Moves.Count == 0)
                 return;
+            _lastCut = state.Cut;
 
             if (missingEnd)
                 _program.Note(number, $"A cut ends without \"{_config.LayerCutEnd}\".");
@@ -1128,7 +1150,7 @@ public sealed class CIFiberProgramReader
         private static bool SameCut(PostedCut a, PostedCut b)
         {
             if (a.Kind != b.Kind || a.Condition != b.Condition || a.Compensation != b.Compensation
-                || a.RaisedBefore != b.RaisedBefore || !Near(a.Pierce, b.Pierce) || a.Moves.Count != b.Moves.Count)
+                || a.RaisedBefore != b.RaisedBefore || a.HeadHeightLocked != b.HeadHeightLocked || !Near(a.Pierce, b.Pierce) || a.Moves.Count != b.Moves.Count)
                 return false;
             for (var m = 0; m < a.Moves.Count; m++)
             {

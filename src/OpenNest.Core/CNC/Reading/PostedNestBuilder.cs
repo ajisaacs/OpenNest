@@ -13,6 +13,13 @@ namespace OpenNest.CNC.Reading;
 /// cutting program, the program's own pierces, lead-ins, cuts and lead-outs, so posting the
 /// nest again makes the same cuts in the same order. Plan Cutting's stamp is never set: the
 /// plates are not planned by OpenNest.
+///
+/// A cut made on the beam centerline with no compensation (<see cref="PostedCutKind.Open"/>:
+/// a cut-off, a shared common-line cut, a slit) is kept on the <see cref="LayerType.CommonLine"/>
+/// layer, which posts it uncompensated. In a part it stays in that part's program, out of its
+/// drawing. Cuts that belong to no part (<see cref="PostedPart.IsSheetCuts"/>) become their own
+/// part, of their own drawing, with that program locked: they are the program's own sheet cuts,
+/// not OpenNest cut-offs, so nothing regenerates or moves them.
 /// </summary>
 public static class PostedNestBuilder
 {
@@ -25,11 +32,12 @@ public static class PostedNestBuilder
         options ??= new PostedNestBuildOptions();
         var warnings = new List<PostedProgramWarning>();
         var sources = new Dictionary<Part, PostedPart>(ReferenceEqualityComparer.Instance);
+        var sheetCutParts = new HashSet<Part>(ReferenceEqualityComparer.Instance);
 
         if (program == null)
         {
             warnings.Add(new PostedProgramWarning(0, "There is no program to build a nest from."));
-            return new PostedNestBuildResult(new Nest(), warnings, sources);
+            return new PostedNestBuildResult(new Nest(), warnings, sources, sheetCutParts);
         }
 
         var nest = new Nest(NestName(program))
@@ -58,15 +66,35 @@ public static class PostedNestBuilder
                 warnings.Add(new PostedProgramWarning(sheet.FirstLine,
                     $"Sheet {sheetNumber}: the program gives no sheet size; the plate is {plate.Size.Length} x {plate.Size.Width}."));
 
-            var groups = GroupParts(sheet, sheetNumber, warnings, out var leftOut);
-            if (leftOut > 0)
+            var groups = GroupParts(sheet, sheetNumber, warnings, out var locked);
+            if (locked > 0)
                 warnings.Add(new PostedProgramWarning(sheet.FirstLine,
-                    $"Sheet {sheetNumber}: left out {leftOut} uncompensated open cut(s) or cut(s) that belong to "
-                    + "no part (cut-offs, shared common-line cuts, or a slit cut on the beam centerline); the "
-                    + "rebuilt nest does not cut them."));
+                    $"Sheet {sheetNumber}: left out {locked} cut(s) made with the head height locked (a cut-off's "
+                    + "overcut past the far sheet edge): the rebuilt nest cannot lock the head height, and would "
+                    + "cut them unlocked."));
 
             foreach (var group in groups)
             {
+                if (group.Cuts.Count == 0)
+                    continue; // every cut was left out above
+
+                // A part of nothing but open cuts has no shape to draw: its cuts are sheet cuts.
+                if (group.Source.IsSheetCuts || group.OnlyOpenCuts)
+                {
+                    if (library.PlaceSheetCuts(group.Source, group.Cuts, options.MarkHeadRaises, sheetNumber) is { } sheetCut)
+                    {
+                        plate.Parts.Add(sheetCut);
+                        sources[sheetCut] = group.Source;
+                        sheetCutParts.Add(sheetCut);
+                        sheetCut.BaseDrawing.Quantity.Required += plate.Quantity;
+                    }
+                    else
+                        warnings.Add(new PostedProgramWarning(group.FirstLine,
+                            $"Sheet {sheetNumber}: cuts that belong to no part, from line {group.FirstLine}, have no "
+                            + "cut moves; left out."));
+                    continue;
+                }
+
                 var shape = ShapeOf(group.Cuts, tolerance);
                 if (shape.Contours.Count == 0)
                 {
@@ -108,7 +136,7 @@ public static class PostedNestBuilder
         foreach (var drawing in library.Drawings)
             nest.Drawings.Add(drawing);
 
-        return new PostedNestBuildResult(nest, warnings, sources);
+        return new PostedNestBuildResult(nest, warnings, sources, sheetCutParts);
     }
 
     private static double Finite(double value) => double.IsFinite(value) && value > 0 ? value : 0;
@@ -154,14 +182,14 @@ public static class PostedNestBuilder
     }
 
     /// <summary>
-    /// The sheet's parts in cut order. Cuts that belong to no part, and open centerline cuts,
-    /// are counted in <paramref name="leftOut"/> and dropped. A part numbered again later (its
-    /// cuts not together) is placed where it first appears, with all its cuts, and warned of.
+    /// The sheet's parts in cut order, sheet cuts each in their own group where they come. A part
+    /// numbered again later (its cuts not together) is placed where it first appears, with all
+    /// its cuts, and warned of.
     /// </summary>
     private static List<PartGroup> GroupParts(PostedSheet sheet, int sheetNumber, List<PostedProgramWarning> warnings,
-        out int leftOut)
+        out int locked)
     {
-        leftOut = 0;
+        locked = 0;
         var groups = new List<PartGroup>();
         var numbered = new Dictionary<(int, string), PartGroup>();
         foreach (var posted in sheet.Parts)
@@ -169,9 +197,13 @@ public static class PostedNestBuilder
             if (posted == null)
                 continue;
             var cuts = posted.Cuts.Where(cut => cut != null).ToList();
+            locked += cuts.RemoveAll(cut => cut.HeadHeightLocked);
             if (posted.IsSheetCuts)
             {
-                leftOut += cuts.Count;
+                var sheetCuts = new PartGroup(posted) { OnlyOpenCuts = false };
+                sheetCuts.Cuts.AddRange(cuts);
+                if (sheetCuts.Cuts.Count > 0)
+                    groups.Add(sheetCuts);
                 continue;
             }
 
@@ -193,12 +225,8 @@ public static class PostedNestBuilder
 
             foreach (var cut in cuts)
             {
-                if (cut.Kind == PostedCutKind.Open)
-                {
-                    leftOut++;
-                    continue;
-                }
-                group.OnlyOpenCuts = false;
+                // An open centerline cut stays in the part's program but not in its drawing.
+                group.OnlyOpenCuts &= cut.Kind == PostedCutKind.Open;
                 group.Cuts.Add(cut);
             }
         }
@@ -209,7 +237,7 @@ public static class PostedNestBuilder
     private static PostedShape ShapeOf(List<PostedCut> cuts, double tolerance)
     {
         var contours = new List<PostedPath>();
-        foreach (var cut in cuts)
+        foreach (var cut in cuts.Where(cut => cut.Kind != PostedCutKind.Open))
         {
             var isMark = cut.Kind == PostedCutKind.Mark;
             var layer = isMark ? LayerType.Scribe : LayerType.Cut;
@@ -237,7 +265,8 @@ public static class PostedNestBuilder
 
     /// <summary>
     /// The part's saved cutting program, relative to <paramref name="location"/>: per cut a rapid
-    /// to its pierce, then its moves as posted, layers and all.
+    /// to its pierce, then its moves as posted, layers and all, except that an open centerline
+    /// cut's cut moves go on the <see cref="LayerType.CommonLine"/> layer, which posts uncompensated.
     /// </summary>
     private static Program PartProgram(List<PostedCut> cuts, Vector location, bool markHeadRaises)
     {
@@ -250,14 +279,36 @@ public static class PostedNestBuilder
             if (markHeadRaises && cut.RaisedBefore)
                 program.Codes.Add(new Comment(HeadRaise.Marker));
             program.Codes.Add(new RapidMove(cut.Pierce - location));
+            // A post writes an open cut's lead-in as one straight move; any other is cut as part of the line.
+            var curvedLead = cut.Kind == PostedCutKind.Open
+                && !(cut.MovesOn(LayerType.Leadin).Count() is 0 or 1 && cut.MovesOn(LayerType.Leadin).All(move => move is LinearMove));
             foreach (var move in moves)
             {
                 var copy = (Motion)move.Clone();
                 copy.Offset(-location);
+                if (cut.Kind == PostedCutKind.Open)
+                    Centerline(copy, curvedLead);
                 program.Codes.Add(copy);
             }
         }
         return program;
+    }
+
+    /// <summary>
+    /// An open centerline cut's cut move on the common-line layer; lead moves stay as they are,
+    /// unless <paramref name="leadsToo"/> (a lead-in a post cannot write as one).
+    /// </summary>
+    private static void Centerline(Motion move, bool leadsToo = false)
+    {
+        switch (move)
+        {
+            case LinearMove line when line.Layer == LayerType.Cut || leadsToo && line.Layer == LayerType.Leadin:
+                line.Layer = LayerType.CommonLine;
+                break;
+            case ArcMove arc when arc.Layer == LayerType.Cut || leadsToo && arc.Layer == LayerType.Leadin:
+                arc.Layer = LayerType.CommonLine;
+                break;
+        }
     }
 
     /// <summary>
@@ -301,9 +352,77 @@ public static class PostedNestBuilder
             return (created, 0, origin);
         }
 
+        /// <summary>
+        /// Cuts that belong to no part as one part of their own drawing, its program locked, at
+        /// the sheet position the drawing's frame puts them; null when they have no cut moves.
+        /// The drawing holds the cuts' own paths, never shared, named for the program's part
+        /// name or "Sheet cuts n".
+        /// </summary>
+        public Part PlaceSheetCuts(PostedPart source, List<PostedCut> cuts, bool markHeadRaises, int sheetNumber)
+        {
+            var paths = new List<List<Motion>>();
+            foreach (var cut in cuts)
+            {
+                var path = new List<Motion>();
+                var previous = cut.Pierce;
+                foreach (var move in cut.Moves.Where(move => move is LinearMove or ArcMove))
+                {
+                    var layer = PostedCut.LayerOf(move);
+                    if (layer is LayerType.Cut or LayerType.Scribe)
+                    {
+                        if (path.Count == 0)
+                            path.Add(new RapidMove(previous));
+                        var copy = (Motion)move.Clone();
+                        if (cut.Kind == PostedCutKind.Open)
+                            Centerline(copy);
+                        path.Add(copy);
+                    }
+                    previous = move.EndPoint;
+                }
+                if (path.Count > 1)
+                    paths.Add(path);
+            }
+            if (paths.Count == 0)
+                return null;
+
+            var origin = paths[0][0].EndPoint;
+            var program = new Program(Mode.Absolute);
+            foreach (var move in paths.SelectMany(path => path))
+            {
+                var copy = (Motion)move.Clone();
+                copy.Offset(-origin);
+                program.Codes.Add(copy);
+            }
+            program.Mode = Mode.Incremental;
+
+            var key = (source.Name ?? "").Trim();
+            // The program's own name, unless a drawing already has it (taken holds every name the program uses).
+            var name = key.Length > 0 && !byName.ContainsKey(key)
+                && !Drawings.Any(drawing => string.Equals(drawing.Name, key, StringComparison.OrdinalIgnoreCase))
+                    ? key
+                    : SheetCutsName(key, sheetNumber);
+            taken.Add(name);
+            var drawing = new Drawing(name, program) { Color = Drawing.GetNextColor() };
+            Drawings.Add(drawing);
+
+            var part = new Part(drawing);
+            part.Offset(origin);
+            return part.RestoreLeadInProgram(PartProgram(cuts, origin, markHeadRaises), locked: true) ? part : null;
+        }
+
+        private string SheetCutsName(string key, int sheetNumber)
+        {
+            for (var n = key.Length > 0 ? 2 : 1; ; n++)
+            {
+                var candidate = key.Length > 0 ? $"{key}-{n}" : $"Sheet {sheetNumber} cuts {n}";
+                if (taken.Add(candidate))
+                    return candidate;
+            }
+        }
+
         private string NewName(string key, bool first)
         {
-            if (key.Length > 0 && first)
+            if (key.Length > 0 && first && !Drawings.Any(drawing => string.Equals(drawing.Name, key, StringComparison.OrdinalIgnoreCase)))
             {
                 taken.Add(key);
                 return key;

@@ -64,13 +64,58 @@ public static class PostedProgramFiles
         return best.Post;
     }
 
-    /// <summary>Reads <paramref name="path"/> with <paramref name="reader"/>.</summary>
+    /// <summary>
+    /// Reads <paramref name="path"/> with <paramref name="reader"/>. The file is read once, and
+    /// <see cref="PostedProgram.Sha256"/> is the hash of exactly the bytes parsed.
+    /// </summary>
     /// <exception cref="PostedProgramReadException">The file is not a program the reader can read.</exception>
     public static PostedProgram Read(IPostProcessor reader, string path)
     {
-        using var text = new StreamReader(path, detectEncodingFromByteOrderMarks: true);
-        return ((IPostedProgramReader)reader).Read(text, Path.GetFileName(path));
+        var bytes = File.ReadAllBytes(path);
+        using var text = new StreamReader(new MemoryStream(bytes, writable: false), detectEncodingFromByteOrderMarks: true);
+        var program = ((IPostedProgramReader)reader).Read(text, Path.GetFileName(path));
+        program.Sha256 = Hash(bytes);
+        return program;
     }
+
+    /// <summary>The SHA-256 of <paramref name="path"/>'s contents now, as lowercase hex; blank when it cannot be read.</summary>
+    public static string Hash(string path)
+    {
+        try
+        {
+            return Hash(File.ReadAllBytes(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// True when <paramref name="path"/> no longer holds the bytes <paramref name="program"/> was
+    /// read from: changed, gone or unreadable. False for a program not read from a file.
+    /// </summary>
+    public static bool ChangedSince(PostedProgram program, string path) =>
+        !string.IsNullOrEmpty(program?.Sha256) && !string.Equals(Hash(path), program.Sha256, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A line saying <paramref name="path"/> changed after <paramref name="program"/> was read from it, or
+    /// null when it did not.
+    /// </summary>
+    public static string ChangeWarning(PostedProgram program, string path)
+    {
+        if (!ChangedSince(program, path))
+            return null;
+        var now = Hash(path);
+        return $"WARNING: '{path}' changed after it was read (SHA-256 {Short(program.Sha256)} when read, "
+            + $"{(now.Length > 0 ? Short(now) : "unreadable")} now). The comparison uses the copy that was read.";
+    }
+
+    /// <summary>The first 12 hex digits of a hash, enough to tell versions of one file apart.</summary>
+    public static string Short(string sha256) => string.IsNullOrEmpty(sha256) ? "" : sha256[..System.Math.Min(12, sha256.Length)];
+
+    private static string Hash(byte[] bytes) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
 
     /// <summary>
     /// One program holding the sheets of <paramref name="programs"/> in turn, such as the files of

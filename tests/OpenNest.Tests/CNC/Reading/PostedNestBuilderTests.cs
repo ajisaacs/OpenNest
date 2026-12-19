@@ -277,7 +277,7 @@ public class PostedNestBuilderTests
     }
 
     [Fact]
-    public void SheetCuts_AreWarnedOnceAndLeftOut()
+    public void SheetCuts_BecomeTheirOwnLockedPart_AndOpenCutsStayInTheirPart()
     {
         var sheetCuts = new PostedPart { IsSheetCuts = true };
         for (var i = 0; i < 2; i++)
@@ -287,17 +287,152 @@ public class PostedNestBuilderTests
             sheetCuts.Cuts.Add(cutOff);
         }
         var part = Square(PartName, 1, new Vector(1, 1));
-        var shared = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(11, 0) };
+        var shared = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(11, -0.5) };
+        shared.Moves.Add(new LinearMove(new Vector(11, 0)) { Layer = LayerType.Leadin });
         shared.Moves.Add(new LinearMove(new Vector(11, 10)) { Layer = LayerType.Cut });
         part.Cuts.Add(shared);
 
         var result = Build(MakeProgram(part, sheetCuts));
 
+        Assert.Empty(result.Warnings);
+        var parts = result.Nest.Plates[0].Parts;
+        Assert.Equal(2, parts.Count);
+
+        // The part's open cut stays in its program, uncompensated, and out of its drawing.
+        var contours = PostContours.Extract(parts[0]);
+        Assert.Equal(3, contours.Count);
+        Assert.Equal(new[] { false, false, true }, contours.Select(contour => contour.IsCommonLine));
+        Assert.DoesNotContain(parts[0].BaseDrawing.Program.Codes, code => code is LinearMove { Layer: LayerType.CommonLine });
+        Assert.Same(result.Nest.Drawings.Single(drawing => drawing.Name == PartName), parts[0].BaseDrawing);
+
+        // The sheet cuts are a part of their own: locked, never a cut-off, cut where the program cuts them.
+        var cuts = parts[1];
+        Assert.True(cuts.HasManualLeadIns);
+        Assert.True(cuts.LeadInsLocked);
+        Assert.False(cuts.BaseDrawing.IsCutOff);
+        Assert.Equal("Sheet 1 cuts 1", cuts.BaseDrawing.Name);
+        Assert.Empty(result.Nest.Plates[0].CutOffs);
+        var lines = PostContours.Extract(cuts);
+        Assert.Equal(2, lines.Count);
+        Assert.All(lines, line => Assert.True(line.IsCommonLine));
+        AssertNear(new Vector(50, -0.1), lines[0].Pierce);
+        AssertNear(new Vector(50, 0.9), lines[1].Pierce);
+    }
+
+    [Fact]
+    public void SheetCuts_SetAsideForPlanning_ComeBackLastWithHeadRaises()
+    {
+        var cutOff = new PostedPart { Name = "CutOff-V-50.00", IsSheetCuts = true };
+        var line = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(50, 0) };
+        line.Moves.Add(new LinearMove(new Vector(50, 60)) { Layer = LayerType.Cut });
+        cutOff.Cuts.Add(line);
+        var built = Build(MakeProgram(Square(PartName, 1, new Vector(1, 1)), cutOff, Square(PartName, 2, new Vector(20, 1))));
+        var plate = built.Nest.Plates[0];
+        var sheetCut = plate.Parts[1];
+
+        var aside = PostedSheetCuts.SetAside(built, built.Nest.Plates);
+
+        Assert.Equal(1, aside.Count);
+        Assert.True(aside.Moved);
+        Assert.Equal(2, plate.Parts.Count);
+        Assert.DoesNotContain(sheetCut.Program.Codes, HeadRaise.IsMarker);
+
+        aside.PutBack(markHeadRaises: true);
+        aside.PutBack(markHeadRaises: true);
+
+        Assert.Equal(3, plate.Parts.Count);
+        Assert.Same(sheetCut, plate.Parts[2]);
+        Assert.True(sheetCut.LeadInsLocked);
+        Assert.True(PostContours.Extract(sheetCut).Single().Raised);
+    }
+
+    [Fact]
+    public void PartOfOnlyOpenCuts_IsSheetCuts_AndNamesNeverRepeat()
+    {
+        // Sheet 1's "A" has only open cuts; sheet 2's "A" is a square. Each gets its own name.
+        var openOnly = new PostedPart { Name = "A", Number = 1 };
+        var slit = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(50, 0) };
+        slit.Moves.Add(new ArcMove(new Vector(51, 1), new Vector(51, 0), RotationType.CCW) { Layer = LayerType.Leadin });
+        slit.Moves.Add(new LinearMove(new Vector(51, 30)) { Layer = LayerType.Cut });
+        openOnly.Cuts.Add(slit);
+        var program = MakeProgram(openOnly);
+        var second = new PostedSheet { Length = 120, Width = 60, FirstLine = 20 };
+        second.Parts.Add(Square("A", 1, new Vector(1, 1)));
+        program.Sheets.Add(second);
+
+        var result = Build(program);
+
+        Assert.Empty(result.Warnings);
+        var sheetCut = Assert.Single(result.Nest.Plates[0].Parts);
+        Assert.Contains(sheetCut, result.SheetCuts);
+        Assert.True(sheetCut.LeadInsLocked);
+        Assert.Equal(new[] { "A", "A-2" }, result.Nest.Drawings.Select(drawing => drawing.Name).OrderBy(name => name));
+        // The arc lead-in, which a post cannot write as an open cut's lead-in, is cut with the line.
+        var contour = PostContours.Extract(sheetCut).Single();
+        Assert.Null(contour.LeadIn);
+        Assert.Equal(2, contour.Cuts.Count);
+    }
+
+    [Fact]
+    public void LockedCuts_AreLeftOutWithAWarning()
+    {
+        var cutOff = new PostedPart { IsSheetCuts = true };
+        var line = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(50, 0), HeadHeightLocked = true };
+        line.Moves.Add(new LinearMove(new Vector(50, 61.5)) { Layer = LayerType.Cut });
+        cutOff.Cuts.Add(line);
+
+        var result = Build(MakeProgram(Square(PartName, 1, new Vector(1, 1)), cutOff));
+
         var warning = Assert.Single(result.Warnings);
-        Assert.Contains("left out 3 ", warning.Message);
-        Assert.Equal(10, warning.Line);
-        var placed = Assert.Single(result.Nest.Plates[0].Parts);
-        Assert.Equal(2, PostContours.Extract(placed).Count);
+        Assert.Contains("left out 1 cut(s) made with the head height locked", warning.Message);
+        Assert.Single(result.Nest.Plates[0].Parts);
+        Assert.Empty(result.SheetCuts);
+    }
+
+    [Fact]
+    public void HeadRaises_AreMarked_UnlessTurnedOff()
+    {
+        var program = MixedProgram();
+        program.Sheets[0].Parts[2].Cuts[0].RaisedBefore = true;
+
+        static int Markers(Nest nest) => nest.Plates.SelectMany(plate => plate.Parts)
+            .Sum(part => part.Program.Codes.Count(HeadRaise.IsMarker));
+
+        Assert.Equal(1, Markers(Build(program).Nest));
+        Assert.Equal(0, Markers(PostedNestBuilder.Build(program, new PostedNestBuildOptions { MarkHeadRaises = false }).Nest));
+    }
+
+    [Fact]
+    public void SheetCutsAndHeadRaises_SurvivePostingAndReadingBack()
+    {
+        var config = Etching();
+        config.HeadRaiseCode = "/L \"RAISE\"";
+        var program = MixedProgram();
+        program.Sheets[0].Parts[2].Cuts[1].RaisedBefore = true;
+        var cutOff = new PostedPart { Name = "CutOff-V-100.00", Number = 6, IsSheetCuts = true };
+        var line = new PostedCut { Kind = PostedCutKind.Open, Pierce = new Vector(100, 0) };
+        line.Moves.Add(new LinearMove(new Vector(100, 60)) { Layer = LayerType.Cut });
+        cutOff.Cuts.Add(line);
+        program.Sheets[0].Parts.Add(cutOff);
+
+        var built = Build(program);
+        Assert.Empty(built.Warnings);
+        var posted = CIFiberReplay.Post(built.Nest, config);
+        var read = new CIFiberPostProcessor(config).Read(new StringReader(posted), "ours.cnc");
+
+        Assert.Empty(read.Warnings);
+        var expected = program.Sheets[0].Cuts.ToList();
+        var actual = read.Sheets.Single().Cuts.ToList();
+        Assert.Equal(expected.Count, actual.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i].Kind, actual[i].Kind);
+            Assert.Equal(expected[i].Compensation, actual[i].Compensation);
+            Assert.Equal(expected[i].RaisedBefore, actual[i].RaisedBefore);
+            AssertNear(expected[i].Pierce, actual[i].Pierce, 1e-4);
+            AssertNear(expected[i].End, actual[i].End, 1e-4);
+        }
+        Assert.True(read.Sheets.Single().Parts.Last().IsSheetCuts);
     }
 
     [Fact]

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using OpenNest;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Reading;
 using OpenNest.IO;
 
@@ -39,6 +41,8 @@ static partial class NestConsole
             return null;
         if (!File.Exists(options.CompareProgram))
             return $"file not found: {options.CompareProgram}";
+        // Taken now, so a file changed while this run plans and posts is reported.
+        options.CompareProgramSha256 = PostedProgramFiles.Hash(options.CompareProgram);
         if (options.PostName == null)
             return options.ProgramInput ? null : "--compare-program needs --post, or a program as the input.";
 
@@ -73,7 +77,8 @@ static partial class NestConsole
 
         var cuts = program.Sheets.Sum(sheet => sheet.Cuts.Count());
         var parts = program.Sheets.Sum(sheet => sheet.Parts.Count(part => !part.IsSheetCuts));
-        Console.WriteLine($"Read: {path} ({reader.Name}): {program.Sheets.Count} sheet(s), {parts} part(s), {cuts} cut(s)");
+        Console.WriteLine($"Read: {path} ({reader.Name}): {program.Sheets.Count} sheet(s), {parts} part(s), {cuts} cut(s), "
+            + $"SHA-256 {PostedProgramFiles.Short(program.Sha256)}");
         PrintMessages("Note", program.Notes, program.Notes.Count);
         PrintMessages("Warning", program.Warnings, ShownWarnings);
         return program;
@@ -92,8 +97,10 @@ static partial class NestConsole
         if (program == null)
             return null;
         options.InputProgram = program;
+        options.InputProgramPath = path;
 
         var built = PostedNestBuilder.Build(program);
+        options.BuiltProgram = built;
         PrintMessages("Warning", built.Warnings, ShownWarnings);
         var nest = built.Nest;
         if (nest.Plates.Count == 0)
@@ -110,6 +117,33 @@ static partial class NestConsole
         Console.WriteLine($"Rebuilt nest: {nest.Name}: {nest.Plates.Count} plate(s), {nest.Drawings.Count(d => !d.IsCutOff)} drawing(s), "
             + $"{nest.Plates.Sum(plate => plate.Parts.Count)} part(s)");
         return nest;
+    }
+
+    /// <summary>
+    /// Plans cutting. A program input's own sheet cuts (cut-offs and cuts of no part) have no
+    /// material for Plan Cutting to plan, so they are set aside and put back after it, cut last
+    /// with a head raise before each (docs/posted-program-import.md).
+    /// </summary>
+    static bool PlanWithSheetCutsAside(Nest nest, IEnumerable<Plate> plates, CuttingParameters explicitParameters,
+        Options options, CancellationToken token)
+    {
+        var scope = plates.ToList();
+        var sheetCuts = options.BuiltProgram != null ? PostedSheetCuts.SetAside(options.BuiltProgram, scope) : null;
+        var aside = sheetCuts?.Count ?? 0;
+        var planned = false;
+        try
+        {
+            planned = PlanCutting(nest, scope, explicitParameters, options, token);
+        }
+        finally
+        {
+            sheetCuts?.PutBack(markHeadRaises: planned);
+        }
+        if (planned && aside > 0)
+            Console.WriteLine($"The program's own sheet cuts ({aside} part(s)) were kept out of planning and "
+                + "are cut after every part, each after a head raise"
+                + (sheetCuts.Moved ? "; the program cut some of them earlier." : "."));
+        return planned;
     }
 
     /// <summary>
@@ -154,10 +188,20 @@ static partial class NestConsole
         if (theirs == null)
             return false;
 
+        // A file read earlier in the run may have changed since: say so, loudly, before and after the report.
+        var changes = new List<string>();
+        if (options.InputProgramPath != null && PostedProgramFiles.ChangeWarning(options.InputProgram, options.InputProgramPath) is { } input)
+            changes.Add(input);
+        if (!string.IsNullOrEmpty(options.CompareProgramSha256) && theirs.Sha256 != options.CompareProgramSha256)
+            changes.Add($"WARNING: '{options.CompareProgram}' changed while this run planned and posted (SHA-256 "
+                + $"{PostedProgramFiles.Short(options.CompareProgramSha256)} at the start, {PostedProgramFiles.Short(theirs.Sha256)} when compared).");
+
         var result = PostedProgramComparison.Compare(ours, theirs);
         var rows = PostedProgramEstimates.Rows(ours, theirs, CutParameters.Default);
         Console.WriteLine("---");
+        changes.ForEach(Console.WriteLine);
         Console.WriteLine(PostedProgramComparisonReport.ToText(result, rows));
+        changes.ForEach(Console.WriteLine);
 
         if (options.CompareCsv != null)
         {

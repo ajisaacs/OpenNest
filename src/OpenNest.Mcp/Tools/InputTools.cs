@@ -105,7 +105,9 @@ namespace OpenNest.Mcp.Tools
 
             var sb = new StringBuilder(summary);
             ProgramTools.AppendWarnings(sb, built.Warnings.ToList());
-            return sb.Append(Replace(built.Nest, $"program {Path.GetFullPath(path)} (not saved)")).ToString();
+            sb.Append(Replace(built.Nest, $"program {Path.GetFullPath(path)} (not saved)"));
+            _session.ProgramSource = (Path.GetFullPath(path), program.Sha256);
+            return sb.ToString();
         }
 
         // The one place a whole nest enters the session, from a file or from the server: it replaces
@@ -118,6 +120,7 @@ namespace OpenNest.Mcp.Tools
             var replacedPlates = _session.Nest.Plates.Count;
             _session.Nest = loaded;
             _session.CuttingProposal = null;
+            _session.ProgramSource = null;
 
             var sb = new StringBuilder();
             sb.AppendLine($"Loaded nest: {(string.IsNullOrWhiteSpace(loaded.Name) ? "(unnamed)" : loaded.Name)} | {source}");

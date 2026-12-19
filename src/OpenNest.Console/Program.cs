@@ -265,7 +265,7 @@ static partial class NestConsole
         }
 
         token.ThrowIfCancellationRequested();
-        if (options.PlanCutting && !PlanCutting(nest, options.AllPlates ? nest.Plates : plates,
+        if (options.PlanCutting && !PlanWithSheetCutsAside(nest, options.AllPlates ? nest.Plates : plates,
             cuttingParameters, options, token))
             return 2; // Like a rejected nest: nothing is saved or posted.
         if (!SaveAndPost(nest, options))
@@ -1218,6 +1218,9 @@ static partial class NestConsole
         public string CompareProgram;
         public string CompareCsv;
         public bool ProgramInput;
+        public string InputProgramPath;
+        public OpenNest.CNC.Reading.PostedNestBuildResult BuiltProgram;
+        public string CompareProgramSha256;
 
         // Set while running.
         public List<IPostProcessor> LoadedPosts;

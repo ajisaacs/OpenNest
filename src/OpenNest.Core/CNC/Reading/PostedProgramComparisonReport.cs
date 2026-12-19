@@ -29,8 +29,8 @@ public static class PostedProgramComparisonReport
         var unit = UnitsHelper.GetShortString(r.Units);
 
         text.AppendLine("Posted program comparison");
-        text.AppendLine($"  A: {r.LabelA}{Describe(r.A)}");
-        text.AppendLine($"  B: {r.LabelB}{Describe(r.B)}");
+        text.AppendLine($"  A: {r.LabelA}{Describe(r.A)}{HashOf(r.A)}");
+        text.AppendLine($"  B: {r.LabelB}{Describe(r.B)}{HashOf(r.B)}");
         text.AppendLine(Format($"  Units: {unit}    Match tolerance: {r.Tolerance:0.####} {unit}"));
         text.AppendLine();
 
@@ -130,6 +130,9 @@ public static class PostedProgramComparisonReport
     private static string Number(double value) => value.ToString("0.######", Invariant);
 
     // ---- Text sections ----
+
+    private static string HashOf(PostedProgram program) =>
+        string.IsNullOrEmpty(program.Sha256) ? "" : $"  SHA-256 {PostedProgramFiles.Short(program.Sha256)}";
 
     private static string Describe(PostedProgram program)
     {

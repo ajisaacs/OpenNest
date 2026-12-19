@@ -530,6 +530,16 @@ public class CIFiberReaderTests
     }
 
     [Fact]
+    public void G32AndG33_MarkTheCutTheyTouch()
+    {
+        var body = Contour(1, 1) + "\nG32\n" + Contour(4, 2) + "\nG33\n" + Contour(7, 3);
+
+        var read = Read(Snippet(Material, body));
+
+        Assert.Equal(new[] { false, true, false }, read.Sheets.Single().Cuts.Select(cut => cut.HeadHeightLocked));
+    }
+
+    [Fact]
     public void TruncatedFile_KeepsWhatItHolds_AndWarns()
     {
         var program = Snippet(Material, Contour(1, 1) + "\n" + string.Join("\n", Contour(4, 2).Split('\n').Take(9)), tail: false);

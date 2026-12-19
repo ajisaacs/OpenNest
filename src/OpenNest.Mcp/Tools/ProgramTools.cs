@@ -18,6 +18,10 @@ namespace OpenNest.Mcp.Tools
     {
         private const int ShownWarnings = 20;
 
+        private readonly NestSession _session;
+
+        public ProgramTools(NestSession session = null) => _session = session;
+
         [McpServerTool(Name = "compare_programs", Title = "Compare Posted Programs", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Compare two posted CNC programs (G-code) for the same layout, such as one another CAM system wrote "
@@ -44,12 +48,30 @@ namespace OpenNest.Mcp.Tools
 
             var result = PostedProgramComparison.Compare(a, b);
             var rows = PostedProgramEstimates.Rows(a, b, CutParameters.Default);
-            return new StringBuilder()
-                .Append("A: ").Append(summaryA)
+            var changed = SessionSourceChanged(programA, a) ?? SessionSourceChanged(programB, b);
+            var sb = new StringBuilder();
+            if (changed != null)
+                sb.AppendLine(changed);
+            sb.Append("A: ").Append(summaryA)
                 .Append("B: ").Append(summaryB)
                 .AppendLine()
-                .Append(PostedProgramComparisonReport.ToText(result, rows))
-                .ToString();
+                .Append(PostedProgramComparisonReport.ToText(result, rows));
+            if (changed != null)
+                sb.AppendLine(changed);
+            return sb.ToString();
+        }
+
+        // A warning when path is the program load_nest rebuilt the session's nest from and it has
+        // changed since: the nest and this comparison then come from different versions of it.
+        private string SessionSourceChanged(string path, PostedProgram read)
+        {
+            if (_session?.ProgramSource is not { } source
+                || !string.Equals(source.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(source.Sha256, read.Sha256, StringComparison.Ordinal))
+                return null;
+            return $"WARNING: '{path}' changed after load_nest rebuilt the session's nest from it (SHA-256 "
+                + $"{PostedProgramFiles.Short(source.Sha256)} then, {PostedProgramFiles.Short(read.Sha256)} now): the "
+                + "session's nest and this comparison come from different versions of the file.";
         }
 
         /// <summary>
@@ -101,7 +123,8 @@ namespace OpenNest.Mcp.Tools
             var sb = new StringBuilder();
             sb.AppendLine($"{Path.GetFullPath(path)} read by {reader.Name}: {program.Sheets.Count} sheet(s), "
                 + $"{program.Sheets.Sum(s => s.Parts.Count(p => !p.IsSheetCuts))} part(s), "
-                + $"{program.Sheets.Sum(s => s.Cuts.Count())} cut(s), {program.Warnings.Count} warning(s)");
+                + $"{program.Sheets.Sum(s => s.Cuts.Count())} cut(s), {program.Warnings.Count} warning(s), "
+                + $"SHA-256 {PostedProgramFiles.Short(program.Sha256)}");
             foreach (var note in program.Notes)
                 sb.AppendLine($"  Note: {note}");
             AppendWarnings(sb, program.Warnings);

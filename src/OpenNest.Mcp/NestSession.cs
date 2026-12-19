@@ -26,6 +26,13 @@ namespace OpenNest.Mcp
             }
         }
 
+        /// <summary>
+        /// The program file load_nest rebuilt the session's nest from, and the SHA-256 of what it
+        /// read; null when the nest came from anywhere else. compare_programs warns when that file
+        /// has changed since.
+        /// </summary>
+        internal (string Path, string Sha256)? ProgramSource { get; set; }
+
         // A repeated layout owns its otherwise-empty physical sheet placeholders.
         // Clearing/removing that owner releases only its copies, never another layout's.
         // User-authored plates and pre-existing quantities imply no reservations.

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.Mcp;
@@ -25,6 +26,13 @@ public class PostedProgramFrontEndTests : IDisposable
         Directory.CreateDirectory(posts);
         const string dll = "OpenNest.Posts.CincinnatiCIFiber.dll";
         File.Copy(Path.Combine(AppContext.BaseDirectory, dll), Path.Combine(posts, dll), overwrite: true);
+        // Never the settings saved on this PC: the post's defaults, with a head-raise code so a
+        // nest whose sheet cuts are put back after planning (marked to raise) can post.
+        var settings = Path.Combine(posts, "settings");
+        Directory.CreateDirectory(settings);
+        File.WriteAllText(Path.Combine(settings, "OpenNest.Posts.CincinnatiCIFiber.json"),
+            "{ \"HeadRaiseCode\": \"M104 Z2.0\" }");
+        PostSettingsFile.DirectoryOverride = settings;
         return posts;
     });
 
@@ -51,6 +59,68 @@ public class PostedProgramFrontEndTests : IDisposable
         Assert.Equal(Body(posted), Body(reposted));
         var rows = File.ReadAllLines(csv);
         Assert.Equal(1 + 4, rows.Length); // header, then two parts' outside and hole
+    }
+
+    [Fact]
+    public void Console_ProgramWithACutOff_KeepsItAsItsOwnCuts_PlannedOrNot()
+    {
+        var posted = PostFixture(cutOff: true);
+        var original = Body(posted);
+        Assert.Contains(original, line => line.Contains("CutOff-V-30.00"));
+
+        var reposted = Path.Combine(directory, "reposted.cnc");
+        var (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--post-output", reposted, "--acknowledge-post-risks", "--compare-program", posted, "--no-save"));
+        Assert.True(code == 0, output);
+        Assert.Equal(original, Body(reposted));
+        Assert.DoesNotContain("left out", output);
+
+        // Plan Cutting re-plans the parts and leaves the program's own cut-off where it was.
+        var planned = Path.Combine(directory, "planned.cnc");
+        (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--plan-cutting",
+            "--cutting-params", Settings(), "--post", PostName, "--post-output", planned,
+            "--acknowledge-post-risks", "--compare-program", posted, "--no-save"));
+        Assert.True(code == 0, output);
+        var cutOffLines = (List<string> body) => body.SkipWhile(line => !line.Contains("CutOff-V-30.00"))
+            .TakeWhile(line => !line.Contains("PART END")).Where(line => line.StartsWith("G1")).ToList();
+        Assert.NotEmpty(cutOffLines(original));
+        Assert.Equal(cutOffLines(original), cutOffLines(Body(planned)));
+        Assert.True(output.Contains("kept out of planning"), output);
+        var cutOff = Body(planned).SkipWhile(line => !line.Contains("CutOff-V-30.00")).TakeWhile(line => !line.StartsWith("G1")).ToList();
+        Assert.Contains("M104 Z2.0", cutOff);
+        Assert.DoesNotContain("M104 Z2.0", Body(reposted));
+    }
+
+    [Fact]
+    public void Console_PrintsEachProgramsHash_AndNoWarningWhenNothingChanged()
+    {
+        var posted = PostFixture();
+        var reposted = Path.Combine(directory, "reposted.cnc");
+        var hash = OpenNest.CNC.Reading.PostedProgramFiles.Hash(posted);
+
+        var (code, output) = Captured(() => RunConsole(posted, "--posts-dir", PostsDirectory, "--post", PostName,
+            "--post-output", reposted, "--acknowledge-post-risks", "--compare-program", posted, "--no-save"));
+
+        Assert.True(code == 0, output);
+        Assert.Contains("SHA-256 " + hash[..12], output);
+        Assert.DoesNotContain("changed after it was read", output);
+        Assert.DoesNotContain("changed while this run", output);
+    }
+
+    [Fact]
+    public async Task Mcp_ComparePrograms_WarnsWhenTheLoadedProgramChanged()
+    {
+        var posted = PostFixture();
+        var session = new NestSession();
+        await new InputTools(session).LoadNest(posted, postsDir: PostsDirectory);
+        var tools = new ProgramTools(session);
+
+        Assert.DoesNotContain("WARNING", tools.ComparePrograms(posted, posted, postsDir: PostsDirectory));
+
+        File.AppendAllText(posted, "( SYN EDIT )\n");
+        var text = tools.ComparePrograms(posted, posted, postsDir: PostsDirectory);
+
+        Assert.Contains("changed after load_nest rebuilt", text);
     }
 
     [Fact]
@@ -127,10 +197,10 @@ public class PostedProgramFrontEndTests : IDisposable
     }
 
     /// <summary>Plans and posts the fixture nest with the CI Fiber post; returns the program's path.</summary>
-    private string PostFixture()
+    private string PostFixture(bool cutOff = false)
     {
         var posted = Path.Combine(directory, "posted.cnc");
-        var (code, output) = Captured(() => RunConsole(WriteNest(), "--no-fill", "--plan-cutting", "--cutting-params",
+        var (code, output) = Captured(() => RunConsole(WriteNest(cutOff), "--no-fill", "--plan-cutting", "--cutting-params",
             Settings(), "--post", PostName, "--posts-dir", PostsDirectory, "--post-output", posted,
             "--acknowledge-post-risks", "--no-save"));
         Assert.True(code == 0, output);
@@ -160,7 +230,7 @@ public class PostedProgramFrontEndTests : IDisposable
         .Where(line => !Regex.IsMatch(line, @"^\( \w+ \d{1,2}, \d{4} "))
         .ToList();
 
-    private string WriteNest()
+    private string WriteNest(bool cutOff = false)
     {
         var program = new Program();
         program.MoveTo(4, 4);
@@ -180,6 +250,11 @@ public class PostedProgramFrontEndTests : IDisposable
         var plate = new Plate(48, 96);
         plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
         plate.Parts.Add(new Part(drawing, new Vector(12, 1)));
+        if (cutOff)
+        {
+            plate.CutOffs.Add(new CutOff(new Vector(30, 0), CutOffAxis.Vertical));
+            plate.RegenerateCutOffs(new CutOffSettings());
+        }
         nest.Plates.Add(plate);
 
         var path = Path.Combine(directory, "input.nest");

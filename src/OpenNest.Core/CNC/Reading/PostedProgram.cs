@@ -15,6 +15,13 @@ public sealed class PostedProgram
     /// <summary>The file or stream the program came from, for messages.</summary>
     public string SourceName { get; set; } = "";
 
+    /// <summary>
+    /// The SHA-256 of the exact bytes parsed, as lowercase hex, when the program was read from a
+    /// file (<see cref="PostedProgramFiles.Read"/>); blank otherwise. Tells whether the file
+    /// changed after it was read (<see cref="PostedProgramFiles.ChangedSince"/>).
+    /// </summary>
+    public string Sha256 { get; set; } = "";
+
     /// <summary>The nest or job name the program's header gives; blank when it gives none.</summary>
     public string Name { get; set; } = "";
 
@@ -147,6 +154,14 @@ public sealed class PostedCut
 
     /// <summary>True when the program raises the head before the rapid to this cut.</summary>
     public bool RaisedBefore { get; set; }
+
+    /// <summary>
+    /// True when the program locks or unlocks the head height before or during this cut (a
+    /// cut-off's overcut past the far sheet edge). Where the lock starts and ends is not kept, so
+    /// <see cref="PostedNestBuilder"/> leaves such a cut out of the rebuilt nest rather than post
+    /// it unlocked.
+    /// </summary>
+    public bool HeadHeightLocked { get; set; }
 
     /// <summary>The line the cut starts on (its label or first macro).</summary>
     public int FirstLine { get; set; }

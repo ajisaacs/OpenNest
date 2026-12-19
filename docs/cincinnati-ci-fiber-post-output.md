@@ -393,6 +393,10 @@ settings' macro names, unit codes and material codes:
   words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
+- The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and
+  unlock), mark the cut they touch (`HeadHeightLocked`): a lock between cuts marks the next cut, an
+  unlock between cuts the last. The rebuilt nest leaves such cuts out rather than cut a far-edge
+  overcut unlocked.
 
 ## Open questions
 

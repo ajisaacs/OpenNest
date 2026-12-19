@@ -104,6 +104,29 @@ public class HeadLockedCutOffPostTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CiFiberReadBack_LeavesTheLockedOvercutOut_NeverPostsItUnlocked(bool farEdgeFirst)
+    {
+        var config = new CIFiberPostConfig { HeadHeightLockCode = LockCode, HeadHeightUnlockCode = UnlockCode };
+        var posted = string.Join("\n", CiFiberLines(Nest(farEdgeFirst)));
+
+        var read = new CIFiberPostProcessor(config).Read(new StringReader(posted), "locked.cnc");
+
+        var cuts = read.Sheets.Single().Cuts.ToList();
+        Assert.Contains(cuts, cut => cut.HeadHeightLocked);
+        Assert.All(cuts.Where(cut => cut.Moves.Any(move => move.EndPoint.Y > 60)), cut => Assert.True(cut.HeadHeightLocked));
+
+        var built = OpenNest.CNC.Reading.PostedNestBuilder.Build(read);
+        Assert.Contains(built.Warnings, warning => warning.Message.Contains("head height locked"));
+        using var stream = new MemoryStream();
+        new CIFiberPostProcessor(config).Post(built.Nest, stream);
+        var reposted = Lines(stream);
+        Assert.DoesNotContain(reposted, line => line.Contains("Y61.5"));
+        Assert.DoesNotContain(reposted, line => line.Contains("M210") || line.Contains("M211"));
+    }
+
+    [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 0)]
     public void Verification_WarnsOncePerCutOffWhoseOvercutIsSkipped(bool withCodes, int skipped)

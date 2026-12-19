@@ -6,11 +6,12 @@ namespace OpenNest.CNC.Reading;
 public sealed class PostedNestBuildResult
 {
     internal PostedNestBuildResult(Nest nest, IReadOnlyList<PostedProgramWarning> warnings,
-        IReadOnlyDictionary<Part, PostedPart> sources)
+        IReadOnlyDictionary<Part, PostedPart> sources, IReadOnlySet<Part> sheetCuts)
     {
         Nest = nest;
         Warnings = warnings;
         Sources = sources;
+        SheetCuts = sheetCuts;
     }
 
     /// <summary>The rebuilt nest: one plate per posted sheet, its parts in the posted cut order.</summary>
@@ -21,4 +22,10 @@ public sealed class PostedNestBuildResult
 
     /// <summary>The posted part each placed part was built from.</summary>
     public IReadOnlyDictionary<Part, PostedPart> Sources { get; }
+
+    /// <summary>
+    /// The parts made of the program's own sheet cuts (cut-offs, and parts of nothing but open
+    /// cuts): locked, with no material. See <see cref="PostedSheetCuts"/>.
+    /// </summary>
+    public IReadOnlySet<Part> SheetCuts { get; }
 }
