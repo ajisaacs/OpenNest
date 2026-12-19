@@ -1025,7 +1025,10 @@ internal static class JointCuttingPlanSearch
                                 entries = [first];
                             else
                             {
-                                entries = SelectEntries(source, contour, target, node.Position - source.Location);
+                                // The first hole is entered from the end of the part's scribes and open cuts.
+                                var local = choices.Length == 0 && prepared.OpeningDeparture(token) is { } opened
+                                    ? opened : node.Position - source.Location;
+                                entries = SelectEntries(source, contour, target, local);
                                 if (preference.Entries.TryGetValue(contour, out var preferred))
                                     entries = entries.OrderBy(e => e.Point.DistanceTo(preferred.Point)
                                         <= PostVerificationGeometry.Epsilon ? 0 : 1).ToArray();
@@ -1795,7 +1798,8 @@ internal static class JointCuttingPlanSearch
         {
             var prepared = source.Prepared;
             var holes = Enumerable.Range(0, prepared.PerimeterOrdinal).ToArray();
-            var localArrival = arrival - source.Location;
+            // The part's scribes and open cuts come first: the holes start where they end.
+            var localArrival = prepared.OpeningDeparture(token) ?? arrival - source.Location;
             var centers = CuttingHoleOrder.Centers(prepared, localArrival, token);
             var endpoint = perimeter.Point;
             var entries = new Dictionary<int, ContourChoice>();
@@ -1882,6 +1886,9 @@ internal static class JointCuttingPlanSearch
             if (prepared is not { HasCutPerimeter: true } || prepared.PerimeterOrdinal == 0
                 || placement.ContourChoices.Count != prepared.Count
                 || placement.ContourChoices[^1].ContourOrdinal != prepared.PerimeterOrdinal)
+                return null;
+            // Its holes were routed from the end of its scribes and open cuts, wherever the tool arrives.
+            if (prepared.OpeningDeparture(token) != null)
                 return null;
             var perimeter = placement.ContourChoices[^1];
             var preference = PlanHoles(source, arrival, perimeter);
@@ -2045,7 +2052,8 @@ internal static class JointCuttingPlanSearch
             }
             // Otherwise contour by contour: of the next few holes along the tour, the cut that adds
             // the fewest violations to the part's route, nearest along the tour on a tie.
-            var approach = arrival - source.Location;
+            // The part's scribes and open cuts come first: the holes start where they end.
+            var approach = prepared.OpeningDeparture(token) ?? arrival - source.Location;
             var holes = Enumerable.Range(0, prepared.PerimeterOrdinal).ToArray();
             var centers = CuttingHoleOrder.Centers(prepared, approach, token);
             var remaining = CuttingHoleOrder.Plan(holes, centers, approach, null, token).ToList();
@@ -2057,7 +2065,7 @@ internal static class JointCuttingPlanSearch
             var severity = default(RouteSeverity);
             while (choices.Count < prepared.Count)
             {
-                var local = (execution?.DeparturePoint ?? arrival) - source.Location;
+                var local = execution != null ? execution.DeparturePoint - source.Location : approach;
                 var before = severity;
                 ContourChoice chosen = null;
                 foreach (var contour in remaining.Count == 0 ? (prepared.HasCutPerimeter ? [prepared.PerimeterOrdinal] : [])

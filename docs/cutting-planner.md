@@ -354,7 +354,8 @@ wrong side and the rapid onto its first hole could cross the rapids between the 
 So once the segments are placed, each such part keeps its outside entry and its place in
 the order, and takes the hole route and preferred hole entries planned from the
 segment's end; it keeps its planned holes when that route has no preferred entry for
-every hole or fails the checks. This keeps cutting local:
+every hole or fails the checks. A part that opens with scribes or open cuts keeps its holes:
+they were routed from where those end, which the segment does not move. This keeps cutting local:
 the segment below a row of parts is cut while the route passes it, not up front, and
 never before a part it need not precede unless the geometry allows nothing later (a
 segment whose pierce is walled off by every part cut after a point goes before that
@@ -523,9 +524,14 @@ the shared expansion budget before native work.
 For a holed part, the search chooses an outside endpoint before cutting any hole.
 Each endpoint branch builds an open hole-center route from the original arrival to
 that endpoint, using bounded nearest-neighbor, 2-opt and Or-opt improvement.
-A cutout that contains the arrival point (the tool comes from a part nested in it) is
-routed from the arrival point itself, not its center, so it is cut first, before a
-later hop to it would have to cross the other parts nested there.
+A part whose emission opens with scribes (labels, bend marks), break cuts, tabbed cutouts
+or a pocket owner's common lines cuts those first, so its route starts where they end
+instead (`PreparedContours.OpeningDeparture`), as do the first hole's entry ranking, the
+safest-route walk and the best-effort plan; a part with no opening starts from the arrival.
+A cutout that contains the route's start (the tool comes from a part nested in it) is
+routed from that point itself, not its center, so it is cut first, before a
+later hop to it would have to cross the other parts nested there. A host that opens with
+scribes has left the cutout to etch them, so its cutouts take their place in the tour.
 On a part with at least 64 contours, a middle step of that route (neither the first
 contour, which also cuts the part's scribes and open cuts, nor the last) checks only the
 contour it adds, continuing the completed-contour state its prefix left rather than emitting

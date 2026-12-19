@@ -45,7 +45,8 @@ internal static class BestEffortCuttingPlan
                 if (source.Prepared is { } prepared)
                 {
                     var choices = new List<ContourChoice>();
-                    var approach = position - source.Location;
+                    // The part's scribes and open cuts come first: the holes start where they end.
+                    var approach = prepared.OpeningDeparture(token) ?? position - source.Location;
                     // Source order is not a route: tour the holes from the arrival (the same
                     // nearest-neighbor + 2-opt proposal the search uses) so the rapids between
                     // them do not double back across each other. The perimeter is still last.

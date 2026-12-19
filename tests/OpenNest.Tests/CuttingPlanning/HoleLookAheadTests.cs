@@ -181,6 +181,36 @@ public class HoleLookAheadTests
         Assert.Equal(fingerprint, ExplicitContourTests.Fingerprint(part.Program));
     }
 
+    [Fact]
+    public void HolesAreRoutedFromWhereThePartsScribesEnd()
+    {
+        // Bend ticks etched across the middle, ending at the right edge; holes down both sides.
+        // The tool arrives at the bottom right, but the ticks are etched first, so the holes
+        // must be toured from the end of the last tick, not from the arrival.
+        var clean = LeadPathValidationTests.Rectangle(0, 0, 17, 30);
+        foreach (var x in new[] { 1.0, 16.0 })
+            foreach (var y in new[] { 2.0, 8.0, 15.0, 19.0, 26.0, 29.0 })
+            {
+                clean.MoveTo(x + 0.25, y);
+                clean.ArcTo(x + 0.25, y, x, y, RotationType.CCW);
+            }
+        clean.MoveTo(0, 12);
+        clean.Codes.Add(new LinearMove(1, 12) { Layer = LayerType.Scribe });
+        clean.MoveTo(16, 12);
+        clean.Codes.Add(new LinearMove(17, 12) { Layer = LayerType.Scribe });
+        var part = new Part(new Drawing("ticked", clean));
+        var arrival = new Vector(20, 1);
+        var result = CuttingPlanService.Plan(new CuttingPlanRequest([part], arrival,
+            confirmedParameters: Parameters(), preservePartOrder: true));
+        Assert.True(result.Status == CuttingPlanStatus.Ready, Describe(result));
+        var execution = result.ProposedOrder[0].Execution;
+        var ticked = execution.Motions.Last(m => !m.Rapid && m.Layer == LayerType.Scribe).End;
+        Assert.Equal(new Vector(17, 12), ticked);
+        // The nearest holes to the tick's end are 3.2 away; the arrival's nearest is 11 away.
+        var first = CutRuns(execution)[0].Pierce;
+        Assert.True(first.DistanceTo(ticked) < 5, $"First hole pierced at {first}, far from the tick's end {ticked}.");
+    }
+
     internal static List<(Vector Pierce, Vector End)> CutRuns(OwnedExecution execution)
     {
         var runs = new List<(Vector Pierce, Vector End)>();

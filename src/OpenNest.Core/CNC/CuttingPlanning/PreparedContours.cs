@@ -1291,6 +1291,41 @@ public sealed class PreparedContours
         return centers;
     }
 
+    /// <summary>
+    /// Where the head leaves what every emission cuts before its contours (scribes, break cuts,
+    /// tabbed cutouts, a pocket owner's common lines), local; null when nothing comes first.
+    /// The holes are toured from here, not from where the tool reaches the part. A routing hint only:
+    /// an opening the emitter refuses gives null, and the emission that cuts it reports the refusal.
+    /// Read once and kept; concurrent first reads compute the same value.
+    /// </summary>
+    internal Vector? OpeningDeparture(CancellationToken token = default)
+    {
+        if (Volatile.Read(ref openingDepartureRead))
+            return openingDeparture;
+        token.ThrowIfCancellationRequested();
+        Vector? departure = null;
+        if (scribes.Count != 0 || breakCuts.Count != 0 || tabbedCutouts.Count != 0
+            || commonLine is { CutsSharedFirst: true })
+        {
+            try
+            {
+                var opening = ExecutionMotionReader.Read(EmitPrefix([]), Vector.Zero, null, token);
+                if (opening.Motions.Any(m => !m.Rapid))
+                    departure = opening.DeparturePoint;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
+                or ArithmeticException or NotSupportedException)
+            {
+            }
+        }
+        openingDeparture = departure;
+        Volatile.Write(ref openingDepartureRead, true);
+        return departure;
+    }
+
+    private Vector? openingDeparture;
+    private bool openingDepartureRead;
+
     /// <summary>The bounding box of contour <paramref name="contourOrdinal"/>, local. A routing hint only.</summary>
     internal Box ContourBounds(int contourOrdinal) => GetShape(contourOrdinal).BoundingBox;
 
