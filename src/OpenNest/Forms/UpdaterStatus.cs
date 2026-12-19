@@ -8,10 +8,10 @@ namespace OpenNest.Forms
     /// <summary>
     /// Background and on-demand (Help > Check for Updates) update checks (GitHub Releases,
     /// or the per-machine feed URL from the Options dialog), the status-bar version label
-    /// and the status-bar item that announces a downloaded update. Never
-    /// restarts on its own: it restarts only when the user clicks the item and confirms.
-    /// A download left unapplied installs at the next startup (Velopack's default
-    /// auto-apply in <see cref="MainApp"/>).
+    /// and the green arrow beside it that announces a downloaded update, its tooltip naming
+    /// the versions. Never restarts on its own: it restarts only when the user clicks the
+    /// arrow and confirms. A download left unapplied installs at the next startup
+    /// (Velopack's default auto-apply in <see cref="MainApp"/>).
     /// </summary>
     internal sealed class UpdaterStatus : IDisposable
     {
@@ -19,19 +19,31 @@ namespace OpenNest.Forms
         private readonly UpdaterService updater = new();
         private const string ReleasesUrl = "https://github.com/ajisaacs/OpenNest/releases";
 
+        // Drawn at twice the strip's 16-pixel image size and scaled down to it, which smooths its edges.
+        private const int ArrowSize = 32;
+
         private readonly ToolStripStatusLabel label;
+        private readonly Bitmap arrow;
         private bool checking;
 
-        public UpdaterStatus(Form owner, StatusStrip statusStrip, Font baseFont)
+        public UpdaterStatus(Form owner, StatusStrip statusStrip)
         {
             this.owner = owner;
+            arrow = DrawArrow(ArrowSize);
             label = new ToolStripStatusLabel
             {
+                Name = "updateStatusLabel",
                 Visible = false,
-                ForeColor = Color.DarkGreen,
-                Font = new Font(baseFont, FontStyle.Bold),
+                Image = arrow,
+                DisplayStyle = ToolStripItemDisplayStyle.Image,
+                ImageScaling = ToolStripItemImageScaling.SizeToFit,
+                Padding = new Padding(2, 0, 2, 0),
             };
             label.Click += Label_Click;
+            // A hand over the arrow says it can be clicked.
+            label.MouseEnter += (_, _) => statusStrip.Cursor = Cursors.Hand;
+            // Reset rather than set Default, so the strip follows the form's wait cursor again.
+            label.MouseLeave += (_, _) => statusStrip.ResetCursor();
             statusStrip.Items.Add(label);
 
             statusStrip.Items.Add(new ToolStripStatusLabel
@@ -105,7 +117,11 @@ namespace OpenNest.Forms
                 "About OpenNest", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        public void Dispose() => updater.Dispose();
+        public void Dispose()
+        {
+            updater.Dispose();
+            arrow.Dispose();
+        }
 
         private void Label_Click(object sender, EventArgs e)
         {
@@ -137,8 +153,50 @@ namespace OpenNest.Forms
 
         private void ShowUpdateReady(string version)
         {
-            label.Text = $"Update {version} ready - click to restart";
+            // The text is not drawn; screen readers and UI automation read it.
+            label.Text = ReadyText(version);
+            label.AccessibleName = label.Text;
+            label.ToolTipText = ReadyToolTip(version, CurrentVersion);
             label.Visible = true;
+        }
+
+        /// <summary>The arrow's name for screen readers, e.g. "Update 0.9.1 ready".</summary>
+        internal static string ReadyText(string version) => $"Update {version} ready";
+
+        /// <summary>
+        /// The arrow's tooltip: the version waiting, the one running, and that it installs at
+        /// the next start if the user does not restart for it now.
+        /// </summary>
+        internal static string ReadyToolTip(string version, string currentVersion) =>
+            $"OpenNest {version} is ready to install (you have {currentVersion})." + Environment.NewLine
+            + "Click to restart and install it now; save your work first." + Environment.NewLine
+            + "Otherwise it installs the next time OpenNest starts.";
+
+        /// <summary>A green up arrow, <paramref name="size"/> pixels square, on a clear background.</summary>
+        internal static Bitmap DrawArrow(int size)
+        {
+            var bitmap = new Bitmap(size, size);
+            using var g = Graphics.FromImage(bitmap);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            // A triangular head over a square-ended shaft, in fractions of the size.
+            PointF At(float x, float y) => new(x * size, y * size);
+            var outline = new[]
+            {
+                At(0.50f, 0.06f), // tip
+                At(0.92f, 0.50f),
+                At(0.66f, 0.50f),
+                At(0.66f, 0.94f),
+                At(0.34f, 0.94f),
+                At(0.34f, 0.50f),
+                At(0.08f, 0.50f),
+            };
+            using var fill = new SolidBrush(Color.FromArgb(0x2E, 0xA0, 0x43));
+            using var edge = new Pen(Color.FromArgb(0x1A, 0x6E, 0x2B), size / 16f) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
+            g.FillPolygon(fill, outline);
+            g.DrawPolygon(edge, outline);
+            return bitmap;
         }
     }
 }

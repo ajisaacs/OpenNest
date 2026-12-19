@@ -3,12 +3,14 @@
 The Windows desktop app (`OpenNest.exe`) can self-update via
 [Velopack](https://velopack.io): `OpenNest.UpdaterService` checks its update
 source one minute after startup and every 30 minutes after that, and downloads
-a newer release in the background. Once a download finishes, a clickable
-status-bar item offers to restart into it; nothing restarts without that
-confirmation, so an open, unsaved nest is never discarded automatically.
+a newer release in the background. Once a download finishes, a green up arrow
+appears left of the status bar's version label; its tooltip names the waiting
+and running versions, and a click offers to restart into it. Nothing restarts
+without that confirmation, so an open, unsaved nest is never discarded
+automatically.
 
 Checks continue after a download: when the source offers a version newer than
-the one waiting, it is downloaded too and replaces it, and the status-bar item
+the one waiting, it is downloaded too and replaces it, and the arrow's tooltip
 names the new version. A copy left open overnight therefore restarts straight
 into the newest build rather than into the first one published that evening
 and then again into the latest. If the source is unreachable or the newer

@@ -179,7 +179,7 @@ namespace OpenNest.Forms
             engineComboBox.ToolTipText = EngineSelection.ToolTip(EngineSelection.EngineName);
             engineComboBox.SelectedIndexChanged += EngineComboBox_SelectedIndexChanged;
 
-            updaterStatus = new UpdaterStatus(this, statusStrip1, statusLabel1.Font);
+            updaterStatus = new UpdaterStatus(this, statusStrip1);
             updaterStatus.Start();
             InitializeServerJobs();
         }

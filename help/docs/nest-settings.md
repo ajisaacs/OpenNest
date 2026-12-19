@@ -108,8 +108,10 @@ them; **Save Ledger** saves them at once. Leave **URL:** blank to turn the ledge
 
 The status bar shows which version of OpenNest is running. A copy installed with the
 OpenNest installer checks for a new version a minute after it starts and downloads it in
-the background. When it's ready, the status bar says **Update … ready - click to
-restart**; click it and save your work first, because an unsaved nest is lost.
+the background. When it's ready, a green up arrow appears beside the version in the
+status bar; point to it to see the new version. Click it to restart into the new version,
+and save your work first, because an unsaved nest is lost. If you don't, the new version
+installs the next time OpenNest starts.
 
 - **Help > Check for Updates...** checks now, even when **Install:** is set to once a day or
   once a week. If you're up to date, it says so.
