@@ -174,9 +174,12 @@ A `labelMode` number that names no choice (the reader accepts numbers) loads as 
   Imported drawings are incremental programs, so the strokes (and arc centers) are written as steps
   from where the program stops, not as absolute points.
 - **Etch order.** A part's marks (label strokes and bend etches alike) are etched before its cuts in
-  one short tour: tried from every mark, each open mark from either end, ending as near as it can
-  to where the part's first cut starts. Bend etches on one side of a part are done together before
-  the head crosses to the other side (`ContourCuttingStrategy.SequenceScribes`).
+  one short tour: tried from every mark, each open mark from either end, starting as near as it can
+  to where the head arrives from the part before and ending as near as it can to where the part's
+  first cut starts. Bend etches on one side of a part are done together before the head crosses to
+  the other side, usually beginning with the side the head arrives on (`ContourCuttingStrategy.SequenceScribes`).
+  Each proposal keeps the arrival its marks were ordered from (`FixedProgramPlacement.Approach`), so
+  verification rebuilds the same order. Past 200 marks the tour starts at the mark nearest the arrival.
 - **Reopening.** The label lives only in the applied part programs. Loading a nest never takes it
   back into the drawing as a lost etch mark (`DrawingMarkRecovery` skips drawings with a label box),
   so it is not etched twice and turning the option off removes it at the next plan.

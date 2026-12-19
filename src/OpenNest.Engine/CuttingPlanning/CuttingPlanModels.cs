@@ -306,6 +306,12 @@ public sealed class FixedProgramPlacement
     internal SelectedContourProgram SelectedProgram { get; private init; }
 
     /// <summary>
+    /// Where the head came from when this proposal was emitted, local; its scribes were ordered
+    /// from there. Null for a placement not proposed from an arrival.
+    /// </summary>
+    internal Vector? Approach { get; private init; }
+
+    /// <summary>
     /// The motions of <paramref name="execution"/> (this placement's own program read with its
     /// incoming rapid first) that are a fixed emission, accepted as given in regeneration mode:
     /// everything a locked program does after the planner's rapid into it, and the lead-in, cut,
@@ -398,8 +404,13 @@ public sealed class FixedProgramPlacement
         return group == choices.Count - 1 ? pins : null;
     }
 
+    // A proposal made again (a raised rapid marked) keeps the approach its scribes were ordered from.
     internal FixedProgramPlacement Propose(Program proposed, OwnedExecution execution, IReadOnlyList<ContourChoice> choices,
-        System.Threading.CancellationToken token = default)
+        System.Threading.CancellationToken token = default) => Propose(proposed, execution, choices, Approach, token);
+
+    /// <param name="approach">Where the head comes from, local: the scribes were ordered from it.</param>
+    internal FixedProgramPlacement Propose(Program proposed, OwnedExecution execution, IReadOnlyList<ContourChoice> choices,
+        Vector? approach, System.Threading.CancellationToken token)
     {
         SelectedContourProgram selected = null;
         try
@@ -407,7 +418,7 @@ public sealed class FixedProgramPlacement
             // The expected program is constructed from owned choices/settings, NEVER
             // from proposed or its cached execution. Counterfeit payloads remain subject
             // to independent final checks, including callers of this internal test seam.
-            selected = Prepared?.CaptureSelectedProgram(choices, Location, token);
+            selected = Prepared?.CaptureSelectedProgram(choices, Location, approach, token);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or InvalidOperationException or ArithmeticException)
         {
@@ -417,6 +428,7 @@ public sealed class FixedProgramPlacement
             OwnedProgramCopy.Copy(proposed, token), Prepared, Material, choices)
         {
             SelectedProgram = selected,
+            Approach = approach,
             IsCutOff = IsCutOff,
             SeparatesSheet = SeparatesSheet,
             ReversesCutOff = ReversesCutOff

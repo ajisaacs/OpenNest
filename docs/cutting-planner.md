@@ -354,8 +354,9 @@ wrong side and the rapid onto its first hole could cross the rapids between the 
 So once the segments are placed, each such part keeps its outside entry and its place in
 the order, and takes the hole route and preferred hole entries planned from the
 segment's end; it keeps its planned holes when that route has no preferred entry for
-every hole or fails the checks. A part that opens with scribes or open cuts keeps its holes:
-they were routed from where those end, which the segment does not move. This keeps cutting local:
+every hole or fails the checks. A part that opens with open cuts keeps its holes: they were
+routed from where those end, which the segment does not move. One that opens with scribes alone
+is re-planned like the others, since its marks are etched from the new arrival. This keeps cutting local:
 the segment below a row of parts is cut while the route passes it, not up front, and
 never before a part it need not precede unless the geometry allows nothing later (a
 segment whose pierce is walled off by every part cut after a point goes before that
@@ -528,6 +529,9 @@ A part whose emission opens with scribes (labels, bend marks), break cuts, tabbe
 or a pocket owner's common lines cuts those first, so its route starts where they end
 instead (`PreparedContours.OpeningDeparture`), as do the first hole's entry ranking, the
 safest-route walk and the best-effort plan; a part with no opening starts from the arrival.
+Scribes are etched from the arrival (their tour starts near it), so where an opening of
+scribes alone ends depends on the arrival; open cuts follow the scribes, so an opening with
+them ends in the same place from any arrival.
 A cutout that contains the route's start (the tool comes from a part nested in it) is
 routed from that point itself, not its center, so it is cut first, before a
 later hop to it would have to cross the other parts nested there. A host that opens with

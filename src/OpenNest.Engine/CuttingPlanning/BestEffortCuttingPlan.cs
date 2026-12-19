@@ -46,7 +46,8 @@ internal static class BestEffortCuttingPlan
                 {
                     var choices = new List<ContourChoice>();
                     // The part's scribes and open cuts come first: the holes start where they end.
-                    var approach = prepared.OpeningDeparture(token) ?? position - source.Location;
+                    var arriving = position - source.Location;
+                    var approach = prepared.OpeningDeparture(arriving, token) ?? arriving;
                     // Source order is not a route: tour the holes from the arrival (the same
                     // nearest-neighbor + 2-opt proposal the search uses) so the rapids between
                     // them do not double back across each other. The perimeter is still last.
@@ -62,9 +63,9 @@ internal static class BestEffortCuttingPlan
                         if (choices.Count < contours.Length)
                             approach = Departure(source, prepared, choices, position, token) - source.Location;
                     }
-                    var program = prepared.Emit(choices);
+                    var program = prepared.Emit(choices, arriving);
                     var emitted = ExecutionMotionReader.ReadSupported(program, source.Location, position, token);
-                    proposal = source.Propose(program, emitted, choices, token);
+                    proposal = source.Propose(program, emitted, choices, arriving, token);
                 }
                 // Read the owned payload again; malformed/nonfinite output never reaches Apply.
                 var execution = ExecutionMotionReader.ReadSupported(proposal.CopyProgram(), source.Location, position, token);
@@ -126,7 +127,8 @@ internal static class BestEffortCuttingPlan
             }
         }
         // Prefixes are standalone programs, not relative to the prior prefix.
-        return ExecutionMotionReader.ReadSupported(prepared.EmitPrefix(choices), source.Location, position, token)
+        return ExecutionMotionReader.ReadSupported(prepared.EmitPrefix(choices, position - source.Location),
+                source.Location, position, token)
             .DeparturePoint;
     }
 }

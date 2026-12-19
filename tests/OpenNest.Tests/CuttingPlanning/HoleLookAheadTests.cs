@@ -184,9 +184,9 @@ public class HoleLookAheadTests
     [Fact]
     public void HolesAreRoutedFromWhereThePartsScribesEnd()
     {
-        // Bend ticks etched across the middle, ending at the right edge; holes down both sides.
-        // The tool arrives at the bottom right, but the ticks are etched first, so the holes
-        // must be toured from the end of the last tick, not from the arrival.
+        // Bend ticks etched across the middle at both edges; holes down both sides. The tool
+        // arrives at the bottom right, so the right tick is etched first and the left one last;
+        // the holes must then be toured from the end of the left tick, not from the arrival.
         var clean = LeadPathValidationTests.Rectangle(0, 0, 17, 30);
         foreach (var x in new[] { 1.0, 16.0 })
             foreach (var y in new[] { 2.0, 8.0, 15.0, 19.0, 26.0, 29.0 })
@@ -203,12 +203,45 @@ public class HoleLookAheadTests
         var result = CuttingPlanService.Plan(new CuttingPlanRequest([part], arrival,
             confirmedParameters: Parameters(), preservePartOrder: true));
         Assert.True(result.Status == CuttingPlanStatus.Ready, Describe(result));
+        // The rapid between the ticks takes the safety raise, so the part is proposed again with
+        // its marks; replay rebuilds them in the order they were etched from the arrival.
+        Assert.True(result.LongRapidRaises > 0);
+        Assert.True(result.IndependentlyReplayed);
         var execution = result.ProposedOrder[0].Execution;
-        var ticked = execution.Motions.Last(m => !m.Rapid && m.Layer == LayerType.Scribe).End;
-        Assert.Equal(new Vector(17, 12), ticked);
-        // The nearest holes to the tick's end are 3.2 away; the arrival's nearest is 11 away.
+        var etched = execution.Motions.Where(m => !m.Rapid && m.Layer == LayerType.Scribe).ToList();
+        Assert.True(etched[0].Start is { X: >= 16 }, $"First tick etched from {etched[0].Start}, far from the arrival.");
+        var ticked = etched[^1].End;
+        Assert.Equal(new Vector(0, 12), ticked);
+        // Toured from the left tick's end, the holes start down the left side; toured from the
+        // arrival, they would start at the bottom right.
         var first = CutRuns(execution)[0].Pierce;
-        Assert.True(first.DistanceTo(ticked) < 5, $"First hole pierced at {first}, far from the tick's end {ticked}.");
+        Assert.True(first.X < 8.5, $"First hole pierced at {first}, across the part from the tick's end {ticked}.");
+    }
+
+    [Fact]
+    public void MarksAreEtchedFromTheArrivalAndKeptThatWayWhenRaised()
+    {
+        // Ticks at both ends of a plain bar whose outside is pinned on its right edge, the head
+        // arriving from the right. Etched from the arrival, the right tick comes first (about an
+        // inch shorter in all); ordered by the first cut alone, the left one would. Both long
+        // rapids take the safety raise, so the part is proposed again: that proposal must keep
+        // the arrival its marks were ordered from, or replay rebuilds them the other way.
+        var clean = LeadPathValidationTests.Rectangle(0, 0, 17, 6);
+        clean.MoveTo(0, 3);
+        clean.Codes.Add(new LinearMove(1, 3) { Layer = LayerType.Scribe });
+        clean.MoveTo(16, 3);
+        clean.Codes.Add(new LinearMove(17, 3) { Layer = LayerType.Scribe });
+        var drawing = new Drawing("ticked bar", clean);
+        drawing.CutPins.Add(new ContourCutPin(new Vector(17, 1.5), new LineLeadIn { Length = 0.25, ApproachAngle = 90 },
+            new NoLeadOut()));
+        var result = CuttingPlanService.Plan(new CuttingPlanRequest([new Part(drawing)], new Vector(20, 3),
+            confirmedParameters: Parameters()));
+        Assert.True(result.Status == CuttingPlanStatus.Ready, Describe(result));
+        Assert.True(result.LongRapidRaises > 0);
+        Assert.True(result.IndependentlyReplayed);
+        var etched = result.ProposedOrder[0].Execution.Motions.Where(m => !m.Rapid && m.Layer == LayerType.Scribe).ToList();
+        Assert.True(etched[0].Start is { X: >= 16 }, $"First tick etched from {etched[0].Start}, far from the arrival.");
+        Assert.True(etched[^1].End is { X: <= 1 }, $"Last tick ends at {etched[^1].End}.");
     }
 
     internal static List<(Vector Pierce, Vector End)> CutRuns(OwnedExecution execution)

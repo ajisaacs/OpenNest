@@ -1152,11 +1152,15 @@ public sealed class PreparedContours
             && corner.Kind == ContourCuttingStrategy.CornerKind.Smooth;
     }
 
-    /// <summary>Emits every contour once in caller order, holes before perimeter, with scribes once.</summary>
-    public Program Emit(IReadOnlyList<ContourChoice> choices)
+    /// <summary>
+    /// Emits every contour once in caller order, holes before perimeter, with scribes once. The
+    /// scribes' tour starts near <paramref name="approach"/> (where the head comes from, local)
+    /// when it is given and ends near the first cut.
+    /// </summary>
+    public Program Emit(IReadOnlyList<ContourChoice> choices, Vector? approach = null)
     {
         Validate(choices, true);
-        return EmitOwned(choices, complete: true);
+        return EmitOwned(choices, complete: true, approach);
     }
 
     /// <summary>
@@ -1182,19 +1186,19 @@ public sealed class PreparedContours
     }
 
     // Each prefix is a standalone owned program, including the same scribes and break cuts once.
-    internal Program EmitPrefix(IReadOnlyList<ContourChoice> choices)
+    internal Program EmitPrefix(IReadOnlyList<ContourChoice> choices, Vector? approach = null)
     {
         Validate(choices, false);
-        return EmitOwned(choices, complete: false);
+        return EmitOwned(choices, complete: false, approach);
     }
 
     // Only a complete emission carries a display perimeter's tail: prefixes are search probes.
-    private Program EmitOwned(IReadOnlyList<ContourChoice> choices, bool complete) =>
+    private Program EmitOwned(IReadOnlyList<ContourChoice> choices, bool complete, Vector? approach) =>
         new ContourCuttingStrategy { Parameters = parameters, PierceZones = pierceZones }.EmitPrepared(
             shapes.Select(s => (Shape)s.Clone()).ToArray(), scribes.Select(e => e.Clone()).ToList(), choices,
             contourParameters, breakCuts.Select(s => (Shape)s.Clone()).ToList(),
             tabbedCutouts.Select(s => (Shape)s.Clone()).ToList(), PerimeterOrdinal,
-            complete ? (Shape)displayOutline?.Clone() : null, commonLine, slugSlices);
+            complete ? (Shape)displayOutline?.Clone() : null, commonLine, slugSlices, approach);
 
     /// <summary>Open break cuts this preparation cuts before its contours.</summary>
     public int BreakCutCount => breakCuts.Count;
@@ -1216,10 +1220,10 @@ public sealed class PreparedContours
     // Build expected-emission metadata independently of the selected payload BEFORE
     // replay. Final verification only reads this immutable execution and clean geometry.
     internal SelectedContourProgram CaptureSelectedProgram(IReadOnlyList<ContourChoice> choices,
-        Vector location, CancellationToken token)
+        Vector location, Vector? approach, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var expected = ExecutionMotionReader.ReadSupported(Emit(choices), location, null, token);
+        var expected = ExecutionMotionReader.ReadSupported(Emit(choices, approach), location, null, token);
         // Only the outside is tabbed, with its own pin's tab when it is pinned. A common-line
         // member's shared spans are accounted as the material's tabs, never as a tab gap.
         if (!hasCutPerimeter || commonLine != null)
@@ -1291,40 +1295,70 @@ public sealed class PreparedContours
         return centers;
     }
 
+    /// <summary>Whether every emission cuts something before its contours: scribes, break cuts,
+    /// tabbed cutouts or a pocket owner's common lines.</summary>
+    internal bool HasOpening => scribes.Count != 0 || OpensWithCuts;
+
+    // Open cuts follow the scribes, so where they end never depends on the scribes' order.
+    private bool OpensWithCuts => breakCuts.Count != 0 || tabbedCutouts.Count != 0
+        || commonLine is { CutsSharedFirst: true };
+
+    /// <summary>
+    /// Whether where the opening ends depends on where the head comes from: an opening of scribes
+    /// alone, whose tour starts near the approach.
+    /// </summary>
+    internal bool OpeningFollowsApproach => scribes.Count != 0 && !OpensWithCuts;
+
     /// <summary>
     /// Where the head leaves what every emission cuts before its contours (scribes, break cuts,
-    /// tabbed cutouts, a pocket owner's common lines), local; null when nothing comes first.
-    /// The holes are toured from here, not from where the tool reaches the part. A routing hint only:
-    /// an opening the emitter refuses gives null, and the emission that cuts it reports the refusal.
-    /// Read once and kept; concurrent first reads compute the same value.
+    /// tabbed cutouts, a pocket owner's common lines), local, coming from <paramref name="approach"/>
+    /// (local); null when nothing comes first. The holes are toured from here, not from where the
+    /// tool reaches the part. A routing hint only: an opening the emitter refuses gives null, and
+    /// the emission that cuts it reports the refusal. An opening that ends with open cuts is read
+    /// once and kept; one of scribes alone is kept for the last approach it was read from.
+    /// Concurrent reads compute the same value.
     /// </summary>
-    internal Vector? OpeningDeparture(CancellationToken token = default)
+    internal Vector? OpeningDeparture(Vector approach, CancellationToken token = default)
     {
-        if (Volatile.Read(ref openingDepartureRead))
-            return openingDeparture;
-        token.ThrowIfCancellationRequested();
-        Vector? departure = null;
-        if (scribes.Count != 0 || breakCuts.Count != 0 || tabbedCutouts.Count != 0
-            || commonLine is { CutsSharedFirst: true })
+        if (!HasOpening)
+            return null;
+        if (!OpeningFollowsApproach)
         {
-            try
-            {
-                var opening = ExecutionMotionReader.Read(EmitPrefix([]), Vector.Zero, null, token);
-                if (opening.Motions.Any(m => !m.Rapid))
-                    departure = opening.DeparturePoint;
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
-                or ArithmeticException or NotSupportedException)
-            {
-            }
+            if (Volatile.Read(ref openingDepartureRead))
+                return openingDeparture;
+            openingDeparture = ReadOpeningDeparture(null, token);
+            Volatile.Write(ref openingDepartureRead, true);
+            return openingDeparture;
         }
-        openingDeparture = departure;
-        Volatile.Write(ref openingDepartureRead, true);
+        // Exactly the same approach: a nearby one may tie the other way.
+        if (Volatile.Read(ref scribedDeparture) is { } known
+            && known.Approach.X.Equals(approach.X) && known.Approach.Y.Equals(approach.Y))
+            return known.Departure;
+        var departure = ReadOpeningDeparture(approach, token);
+        Volatile.Write(ref scribedDeparture, new(approach, departure));
         return departure;
+    }
+
+    private Vector? ReadOpeningDeparture(Vector? approach, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            var opening = ExecutionMotionReader.Read(EmitPrefix([], approach), Vector.Zero, null, token);
+            return opening.Motions.Any(m => !m.Rapid) ? opening.DeparturePoint : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
+            or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private Vector? openingDeparture;
     private bool openingDepartureRead;
+    private ScribedDeparture scribedDeparture;
+
+    private sealed record ScribedDeparture(Vector Approach, Vector? Departure);
 
     /// <summary>The bounding box of contour <paramref name="contourOrdinal"/>, local. A routing hint only.</summary>
     internal Box ContourBounds(int contourOrdinal) => GetShape(contourOrdinal).BoundingBox;

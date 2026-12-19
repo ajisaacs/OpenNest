@@ -267,12 +267,14 @@ namespace OpenNest.CNC.CuttingStrategy
         /// own lead-in, lead-out and tab); a null list or entry uses <see cref="Parameters"/>.</param>
         /// <param name="slugSlices">Slug slices by contour ordinal, cut directly before their
         /// contour; a null list or entry has none.</param>
+        /// <param name="approach">Where the head comes from, local: the scribes' tour starts near it.
+        /// Null orders them by the first cut alone.</param>
         internal Program EmitPrepared(Shape[] shapes, List<Entity> scribes,
             IReadOnlyList<CuttingPlanning.ContourChoice> choices,
             IReadOnlyList<CuttingParameters> contourParameters = null, IReadOnlyList<Shape> breakCuts = null,
             IReadOnlyList<Shape> tabbedCutouts = null, int? perimeterOrdinal = null, Shape displayTail = null,
             CuttingPlanning.CommonLinePerimeter commonLine = null,
-            IReadOnlyList<IReadOnlyList<Support.SlugSlice>> slugSlices = null)
+            IReadOnlyList<IReadOnlyList<Support.SlugSlice>> slugSlices = null, Vector? approach = null)
         {
             var result = new Program(Mode.Absolute);
             EmitBreakCuts(result, breakCuts, shapes);
@@ -288,7 +290,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 var start = GetShapeStartPoint(displayTail);
                 DisplayPerimeterTail.Append(result, ConvertShapeToMoves(displayTail, start, LayerType.DisplayPerimeter), start);
             }
-            PrependScribeContours(result, scribes);
+            PrependScribeContours(result, scribes, approach);
             result.Mode = Mode.Incremental;
             return result;
         }
@@ -668,14 +670,15 @@ namespace OpenNest.CNC.CuttingStrategy
                 : winding;
 
         // Scribes are etched before any cut. They are put in front of an absolute program
-        // already holding the cuts, so their tour can end near where the first cut starts.
-        private void PrependScribeContours(Program program, List<Entity> scribeEntities)
+        // already holding the cuts, so their tour can end near where the first cut starts, and
+        // start near where the head comes from when that is known.
+        private void PrependScribeContours(Program program, List<Entity> scribeEntities, Vector? approach = null)
         {
             if (scribeEntities == null || scribeEntities.Count == 0)
                 return;
 
             var marks = new Program(Mode.Absolute);
-            foreach (var shape in SequenceScribes(ShapeBuilder.GetShapes(scribeEntities), FirstArrival(program)))
+            foreach (var shape in SequenceScribes(ShapeBuilder.GetShapes(scribeEntities), FirstArrival(program), approach))
             {
                 var startPt = GetShapeStartPoint(shape);
                 marks.Codes.Add(new RapidMove(startPt));
@@ -703,19 +706,20 @@ namespace OpenNest.CNC.CuttingStrategy
         }
 
         // Past this many marks the start search (quadratic per start) is skipped and the
-        // nearest-neighbor tour starts from the first mark.
+        // nearest-neighbor tour starts from the first mark, or the mark nearest the approach.
         private const int ScribeStartSearchLimit = 200;
 
         /// <summary>
-        /// Orders a part's scribe marks to shorten the rapids between them, and from the last of
-        /// them to <paramref name="next"/> (where the first cut starts) when it is known: a
-        /// nearest-neighbor tour, tried from every mark and either end of it, keeping the
+        /// Orders a part's scribe marks to shorten the rapids between them, from
+        /// <paramref name="from"/> (where the head comes from) to the first of them, and from the
+        /// last of them to <paramref name="next"/> (where the first cut starts), each when it is
+        /// known: a nearest-neighbor tour, tried from every mark and either end of it, keeping the
         /// shortest. An open mark
         /// may be etched from either end; a closed one starts where it was drawn. Ties keep the
         /// drawn order, so the result is deterministic. Reversed marks are copies, never the
         /// caller's entities.
         /// </summary>
-        internal static List<Shape> SequenceScribes(IReadOnlyList<Shape> shapes, Vector? next = null)
+        internal static List<Shape> SequenceScribes(IReadOnlyList<Shape> shapes, Vector? next = null, Vector? from = null)
         {
             var count = shapes.Count;
             if (count == 0)
@@ -737,7 +741,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 var tour = new List<(int, bool)>(count) { (first, firstReversed) };
                 used[first] = true;
                 var position = firstReversed ? starts[first] : ends[first];
-                var travel = 0.0;
+                var travel = from is { } origin ? origin.DistanceTo(firstReversed ? ends[first] : starts[first]) : 0.0;
                 for (var step = 1; step < count; step++)
                 {
                     var best = -1;
@@ -774,7 +778,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 return (tour, travel);
             }
 
-            var bestTour = Tour(0, false);
+            var bestTour = count > ScribeStartSearchLimit && from is { } approach ? NearestStart(approach) : Tour(0, false);
             if (count <= ScribeStartSearchLimit)
                 for (var first = 0; first < count; first++)
                     for (var reversed = 0; reversed < (open[first] ? 2 : 1); reversed++)
@@ -783,6 +787,20 @@ namespace OpenNest.CNC.CuttingStrategy
                         if (candidate.Travel < bestTour.Travel - Tolerance.Epsilon)
                             bestTour = candidate;
                     }
+
+            // Too many marks to try every start: the one nearest the approach, the drawn first on a tie.
+            (List<(int Index, bool Reversed)> Tour, double Travel) NearestStart(Vector approach)
+            {
+                var (first, reversed, distance) = (0, false, approach.DistanceTo(starts[0]));
+                for (var i = 0; i < count; i++)
+                {
+                    if (approach.DistanceTo(starts[i]) < distance - Tolerance.Epsilon)
+                        (first, reversed, distance) = (i, false, approach.DistanceTo(starts[i]));
+                    if (open[i] && approach.DistanceTo(ends[i]) < distance - Tolerance.Epsilon)
+                        (first, reversed, distance) = (i, true, approach.DistanceTo(ends[i]));
+                }
+                return Tour(first, reversed);
+            }
 
             var ordered = new List<Shape>(count);
             foreach (var (index, reversed) in bestTour.Tour)

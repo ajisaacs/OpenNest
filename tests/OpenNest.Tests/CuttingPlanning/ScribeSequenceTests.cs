@@ -65,6 +65,37 @@ public class ScribeSequenceTests
         Assert.All(ordered.Skip(2), m => Assert.True(((Line)m.Entities[0]).StartPoint.X > 40));
     }
 
+    // The same marks with the head arriving past the right end: etching the right end first saves
+    // a rapid across the part to the left end and back.
+    [Fact]
+    public void BendEtches_StartNearWhereTheHeadArrives()
+    {
+        var drawn = new List<Shape>
+        {
+            Mark(0, 5, 1, 5), Mark(79, 5, 80, 5),
+            Mark(0, 8, 1, 8), Mark(79, 8, 80, 8),
+        };
+
+        var ordered = ContourCuttingStrategy.SequenceScribes(drawn, from: new Vector(82, 6));
+
+        Assert.All(ordered.Take(2), m => Assert.True(((Line)m.Entities[0]).StartPoint.X > 40));
+        Assert.All(ordered.Skip(2), m => Assert.True(((Line)m.Entities[0]).StartPoint.X < 40));
+        // Without an approach the drawn first mark starts the tour, as before.
+        Assert.True(((Line)ContourCuttingStrategy.SequenceScribes(drawn)[0].Entities[0]).StartPoint.X < 40);
+    }
+
+    // Past the start-search limit the tour starts at the mark nearest the approach, from its nearer end.
+    [Fact]
+    public void ManyMarks_StartAtTheMarkNearestTheApproach()
+    {
+        var drawn = Enumerable.Range(0, 201).Select(x => Mark(x, 0, x + 0.5, 0)).ToList();
+
+        var ordered = ContourCuttingStrategy.SequenceScribes(drawn, from: new Vector(300, 0));
+
+        Assert.Equal(201, ordered.Count);
+        Assert.Equal(new Vector(200.5, 0), ((Line)ordered[0].Entities[0]).StartPoint);
+    }
+
     [Fact]
     public void SingleMark_IsKept()
     {

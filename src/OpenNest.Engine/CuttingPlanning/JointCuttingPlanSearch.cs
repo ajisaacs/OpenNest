@@ -989,6 +989,8 @@ internal static class JointCuttingPlanSearch
                     preference = PlanHoles(node.Active.Source, node.Active.Boundary.Position, outside);
                 var choices = node.Active?.Choices ?? [];
                 var arrival = node.Active?.Arrival ?? node.Position;
+                // The part's scribes are toured from where the head arrives at the part.
+                var approach = arrival - source.Location;
                 var before = node.Active?.Before ?? node.Checker;
                 var boundary = node.Active?.Boundary ?? node;
                 var chosen = choices.Select(e => e.ContourOrdinal).ToHashSet();
@@ -1026,7 +1028,7 @@ internal static class JointCuttingPlanSearch
                             else
                             {
                                 // The first hole is entered from the end of the part's scribes and open cuts.
-                                var local = choices.Length == 0 && prepared.OpeningDeparture(token) is { } opened
+                                var local = choices.Length == 0 && prepared.OpeningDeparture(approach, token) is { } opened
                                     ? opened : node.Position - source.Location;
                                 entries = SelectEntries(source, contour, target, local);
                                 if (preference.Entries.TryGetValue(contour, out var preferred))
@@ -1066,7 +1068,8 @@ internal static class JointCuttingPlanSearch
                         OwnedExecution execution;
                         try
                         {
-                            program = prefix.Length == prepared.Count ? prepared.Emit(prefix) : prepared.EmitPrefix(prefix);
+                            program = prefix.Length == prepared.Count ? prepared.Emit(prefix, approach)
+                                : prepared.EmitPrefix(prefix, approach);
                             execution = ExecutionMotionReader.Read(program, source.Location, arrival, token);
                         }
                         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArithmeticException or NotSupportedException)
@@ -1080,7 +1083,7 @@ internal static class JointCuttingPlanSearch
                         if (!Check(source, execution, arrival, checker, attempt, prefix)) continue;
                         var distance = execution.RapidDistanceFrom(arrival);
                         var next = prefix.Length == prepared.Count
-                            ? new Node([.. node.Order, source.Propose(program, execution, prefix, token)],
+                            ? new Node([.. node.Order, source.Propose(program, execution, prefix, approach, token)],
                                 execution.DeparturePoint, checker, null, boundary)
                             : new Node(node.Order, execution.DeparturePoint, checker,
                                 new(source, prefix, arrival, before, distance, boundary,
@@ -1160,7 +1163,8 @@ internal static class JointCuttingPlanSearch
             var stop = Expansions + (long)StallExpansionsPerEntry * snapshot.MaxEntries * prepared.Count;
             // The part's scribes and other open cuts come once, before every contour; check
             // them from the arrival, then each contour from where the one before it left off.
-            var openingProgram = prepared.EmitPrefix([]);
+            var approach = node.Position - source.Location;
+            var openingProgram = prepared.EmitPrefix([], approach);
             var start = node.Position;
             var released = node.Checker;
             if (openingProgram.Length != 0)
@@ -1302,7 +1306,7 @@ internal static class JointCuttingPlanSearch
                         break;
                 }
                 if (!solved) continue;
-                var program = prepared.Emit(chain);
+                var program = prepared.Emit(chain, approach);
                 var execution = ExecutionMotionReader.Read(program, source.Location, node.Position, token);
                 var checker = node.Checker.Copy();
                 CountExpansion(source);
@@ -1314,7 +1318,7 @@ internal static class JointCuttingPlanSearch
                         attemptIndex--;
                     continue;
                 }
-                var proposal = source.Propose(program, execution, chain, token);
+                var proposal = source.Propose(program, execution, chain, approach, token);
                 if (!widened)
                     firstReached = System.Math.Min(firstReached, endpoint);
                 var reached = new Edge(new([.. node.Order, proposal], execution.DeparturePoint, checker, null, node),
@@ -1799,7 +1803,7 @@ internal static class JointCuttingPlanSearch
             var prepared = source.Prepared;
             var holes = Enumerable.Range(0, prepared.PerimeterOrdinal).ToArray();
             // The part's scribes and open cuts come first: the holes start where they end.
-            var localArrival = prepared.OpeningDeparture(token) ?? arrival - source.Location;
+            var localArrival = prepared.OpeningDeparture(arrival - source.Location, token) ?? arrival - source.Location;
             var centers = CuttingHoleOrder.Centers(prepared, localArrival, token);
             var endpoint = perimeter.Point;
             var entries = new Dictionary<int, ContourChoice>();
@@ -1887,8 +1891,8 @@ internal static class JointCuttingPlanSearch
                 || placement.ContourChoices.Count != prepared.Count
                 || placement.ContourChoices[^1].ContourOrdinal != prepared.PerimeterOrdinal)
                 return null;
-            // Its holes were routed from the end of its scribes and open cuts, wherever the tool arrives.
-            if (prepared.OpeningDeparture(token) != null)
+            // Its holes were routed from the end of its open cuts, wherever the tool arrives.
+            if (prepared.HasOpening && !prepared.OpeningFollowsApproach)
                 return null;
             var perimeter = placement.ContourChoices[^1];
             var preference = PlanHoles(source, arrival, perimeter);
@@ -1900,7 +1904,7 @@ internal static class JointCuttingPlanSearch
             try
             {
                 CountExpansion(source);
-                program = prepared.Emit(choices);
+                program = prepared.Emit(choices, arrival - source.Location);
                 execution = ExecutionMotionReader.Read(program, source.Location, arrival, token);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArithmeticException or NotSupportedException)
@@ -1908,7 +1912,7 @@ internal static class JointCuttingPlanSearch
                 return null;
             }
             return Check(source, execution, arrival, checker.Copy(), new Attempt(null), choices)
-                ? source.Propose(program, execution, choices, token) : null;
+                ? source.Propose(program, execution, choices, arrival - source.Location, token) : null;
         }
 
         // The placements cut at a node, and the excluded ones, which count as cut throughout, by
@@ -2053,7 +2057,8 @@ internal static class JointCuttingPlanSearch
             // Otherwise contour by contour: of the next few holes along the tour, the cut that adds
             // the fewest violations to the part's route, nearest along the tour on a tie.
             // The part's scribes and open cuts come first: the holes start where they end.
-            var approach = prepared.OpeningDeparture(token) ?? arrival - source.Location;
+            var arriving = arrival - source.Location;
+            var approach = prepared.OpeningDeparture(arriving, token) ?? arriving;
             var holes = Enumerable.Range(0, prepared.PerimeterOrdinal).ToArray();
             var centers = CuttingHoleOrder.Centers(prepared, approach, token);
             var remaining = CuttingHoleOrder.Plan(holes, centers, approach, null, token).ToList();
@@ -2085,7 +2090,8 @@ internal static class JointCuttingPlanSearch
                         OwnedExecution read;
                         try
                         {
-                            emitted = prefix.Length == prepared.Count ? prepared.Emit(prefix) : prepared.EmitPrefix(prefix);
+                            emitted = prefix.Length == prepared.Count ? prepared.Emit(prefix, arriving)
+                                : prepared.EmitPrefix(prefix, arriving);
                             read = ExecutionMotionReader.Read(emitted, source.Location, arrival, token);
                         }
                         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArithmeticException or NotSupportedException)
@@ -2108,7 +2114,7 @@ internal static class JointCuttingPlanSearch
                 choices.Add(chosen);
                 remaining.Remove(chosen.ContourOrdinal);
             }
-            return new(new([.. node.Order, source.Propose(program, execution, choices, token)],
+            return new(new([.. node.Order, source.Propose(program, execution, choices, arriving, token)],
                 execution.DeparturePoint, checker, null, node), severity, execution.RapidDistanceFrom(arrival));
         }
 
