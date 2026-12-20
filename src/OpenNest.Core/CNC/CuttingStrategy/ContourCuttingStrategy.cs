@@ -26,27 +26,13 @@ namespace OpenNest.CNC.CuttingStrategy
 
         public CuttingResult Apply(Program partProgram, Vector approachPoint, Vector nextPartStart)
         {
-            var entities = partProgram.ToGeometry();
-            RefuseDisplayPerimeter(entities);
-            var breakCuts = TakeBreakCuts(entities);
-            entities.RemoveAll(e => e.Layer == SpecialLayers.Rapid);
+            var (entities, profile, breakCuts, scribeEntities) = PrepareGeometry(partProgram);
 
-            var scribeEntities = entities.FindAll(e => e.Layer == SpecialLayers.Scribe);
-            entities.RemoveAll(e => e.Layer == SpecialLayers.Scribe);
-
-            var profile = new ShapeProfile(entities);
-
-            // Start from the bounding box corner opposite the origin (max X, max Y)
+            // Initial pass: sequence cutouts from the bounding box corner opposite the origin (max X, max Y)
             var bbox = entities.GetBoundingBox();
-            var startCorner = new Vector(bbox.Right, bbox.Top);
-
-            // Initial pass: sequence cutouts from bbox corner
-            var seedPoint = startCorner;
-            var orderedCutouts = SequenceCutouts(profile.Cutouts, seedPoint);
-            orderedCutouts.Reverse();
-
-            var perimeterSeed = profile.Perimeter.ClosestPointTo(seedPoint, out _);
-            var cutoutEntries = ResolveLeadInPoints(orderedCutouts, perimeterSeed);
+            var seedPoint = new Vector(bbox.Right, bbox.Top);
+            var cutoutEntries = OrderCutoutEntries(profile.Cutouts, seedPoint,
+                profile.Perimeter.ClosestPointTo(seedPoint, out _));
 
             Vector perimeterPt;
             Entity perimeterEntity;
@@ -57,23 +43,18 @@ namespace OpenNest.CNC.CuttingStrategy
                 // the internal sequence which changes the last cutout position
                 for (var iter = 0; iter < 3; iter++)
                 {
-                    var lastCutoutPt = cutoutEntries[cutoutEntries.Count - 1].Point;
-                    perimeterSeed = FindPerimeterIntersection(
+                    var perimeterSeed = FindPerimeterIntersection(
                         profile.Perimeter,
-                        lastCutoutPt,
+                        cutoutEntries[^1].Point,
                         nextPartStart,
                         out _
                     );
-
-                    orderedCutouts = SequenceCutouts(profile.Cutouts, perimeterSeed);
-                    orderedCutouts.Reverse();
-                    cutoutEntries = ResolveLeadInPoints(orderedCutouts, perimeterSeed);
+                    cutoutEntries = OrderCutoutEntries(profile.Cutouts, perimeterSeed, perimeterSeed);
                 }
 
-                var finalLastCutout = cutoutEntries[cutoutEntries.Count - 1].Point;
                 perimeterPt = FindPerimeterIntersection(
                     profile.Perimeter,
-                    finalLastCutout,
+                    cutoutEntries[^1].Point,
                     nextPartStart,
                     out perimeterEntity
                 );
@@ -109,10 +90,39 @@ namespace OpenNest.CNC.CuttingStrategy
                     ContourType.External
                 );
 
-            PrependScribeContours(result, scribeEntities);
-            result.Mode = Mode.Incremental;
-
+            FinishProgram(result, scribeEntities);
             return new CuttingResult { Program = result, LastCutPoint = perimeterPt };
+        }
+
+        // The part's cut geometry without rapids, its break cuts and scribes taken out, as a profile.
+        private static (List<Entity> Entities, ShapeProfile Profile, List<Shape> BreakCuts, List<Entity> Scribes)
+            PrepareGeometry(Program partProgram)
+        {
+            var entities = partProgram.ToGeometry();
+            RefuseDisplayPerimeter(entities);
+            var breakCuts = TakeBreakCuts(entities);
+            entities.RemoveAll(e => e.Layer == SpecialLayers.Rapid);
+
+            var scribes = entities.FindAll(e => e.Layer == SpecialLayers.Scribe);
+            entities.RemoveAll(e => e.Layer == SpecialLayers.Scribe);
+
+            return (entities, new ShapeProfile(entities), breakCuts, scribes);
+        }
+
+        // Cutouts in cutting order from `sequenceSeed`, each entered at the point facing the next.
+        private static List<ContourEntry> OrderCutoutEntries(List<Shape> cutouts, Vector sequenceSeed,
+            Vector perimeterSeed)
+        {
+            var ordered = SequenceCutouts(cutouts, sequenceSeed);
+            ordered.Reverse();
+            return ResolveLeadInPoints(ordered, perimeterSeed);
+        }
+
+        // Etches the scribes ahead of the cuts and turns the absolute program incremental.
+        private static void FinishProgram(Program result, List<Entity> scribes, Vector? approach = null)
+        {
+            PrependScribeContours(result, scribes, approach);
+            result.Mode = Mode.Incremental;
         }
 
         // These tools would lead the outline or mistake the largest cutout for it (an External lead
@@ -130,15 +140,7 @@ namespace OpenNest.CNC.CuttingStrategy
             ContourType contourType
         )
         {
-            var entities = partProgram.ToGeometry();
-            RefuseDisplayPerimeter(entities);
-            var breakCuts = TakeBreakCuts(entities);
-            entities.RemoveAll(e => e.Layer == SpecialLayers.Rapid);
-
-            var scribeEntities = entities.FindAll(e => e.Layer == SpecialLayers.Scribe);
-            entities.RemoveAll(e => e.Layer == SpecialLayers.Scribe);
-
-            var profile = new ShapeProfile(entities);
+            var (_, profile, breakCuts, scribeEntities) = PrepareGeometry(partProgram);
 
             var result = new Program(Mode.Absolute);
 
@@ -147,46 +149,24 @@ namespace OpenNest.CNC.CuttingStrategy
             // Find the target shape that contains the clicked entity
             var (targetShape, matchedEntity) = FindTargetShape(profile, point, entity);
 
-            // Emit cutouts â€” only the target gets lead-in/out (skip open contours)
+            // Emit cutouts — only the closed target gets lead-in/out
             foreach (var cutout in profile.Cutouts)
             {
                 // A tabbed cutout's pieces are always entered from its slug, like break cuts.
                 if (IsTabbedCutout(cutout))
-                {
                     EmitTabbedCutout(result, cutout);
-                }
-                else if (!cutout.IsClosed())
-                {
-                    EmitRawContour(result, cutout);
-                }
-                else if (cutout == targetShape)
-                {
-                    var ct = DetectContourType(cutout);
-                    EmitContour(result, cutout, point, matchedEntity, ct);
-                }
+                else if (cutout == targetShape && cutout.IsClosed())
+                    EmitContour(result, cutout, point, matchedEntity, DetectContourType(cutout));
                 else
-                {
                     EmitRawContour(result, cutout);
-                }
             }
 
-            // Emit perimeter
-            if (!profile.Perimeter.IsClosed())
-            {
-                EmitRawContour(result, profile.Perimeter);
-            }
-            else if (profile.Perimeter == targetShape)
-            {
+            if (profile.Perimeter == targetShape && profile.Perimeter.IsClosed())
                 EmitContour(result, profile.Perimeter, point, matchedEntity, ContourType.External);
-            }
             else
-            {
                 EmitRawContour(result, profile.Perimeter);
-            }
 
-            PrependScribeContours(result, scribeEntities);
-            result.Mode = Mode.Incremental;
-
+            FinishProgram(result, scribeEntities);
             return new CuttingResult { Program = result, LastCutPoint = point };
         }
 
@@ -227,41 +207,23 @@ namespace OpenNest.CNC.CuttingStrategy
             return (best, bestEntity);
         }
 
-        private static Entity FindMatchingEntity(Shape shape, Entity clickedEntity)
+        private static Entity FindMatchingEntity(Shape shape, Entity clickedEntity) =>
+            shape.Entities.FirstOrDefault(shapeEntity =>
+                shapeEntity.GetType() == clickedEntity.GetType() && SameEntity(shapeEntity, clickedEntity));
+
+        // Same-type entities that coincide: a line's ends, an arc's or circle's center and radius.
+        private static bool SameEntity(Entity a, Entity b) => (a, b) switch
         {
-            foreach (var shapeEntity in shape.Entities)
-            {
-                if (shapeEntity.GetType() != clickedEntity.GetType())
-                    continue;
+            (Line l, Line m) => SamePoint(l.StartPoint, m.StartPoint) && SamePoint(l.EndPoint, m.EndPoint),
+            (Arc l, Arc m) => SameRound(l.Center, l.Radius, m.Center, m.Radius),
+            (Circle l, Circle m) => SameRound(l.Center, l.Radius, m.Center, m.Radius),
+            _ => false,
+        };
 
-                if (shapeEntity is Line sLine && clickedEntity is Line cLine)
-                {
-                    if (
-                        sLine.StartPoint.DistanceTo(cLine.StartPoint) < Math.Tolerance.Epsilon
-                        && sLine.EndPoint.DistanceTo(cLine.EndPoint) < Math.Tolerance.Epsilon
-                    )
-                        return shapeEntity;
-                }
-                else if (shapeEntity is Arc sArc && clickedEntity is Arc cArc)
-                {
-                    if (
-                        System.Math.Abs(sArc.Radius - cArc.Radius) < Math.Tolerance.Epsilon
-                        && sArc.Center.DistanceTo(cArc.Center) < Math.Tolerance.Epsilon
-                    )
-                        return shapeEntity;
-                }
-                else if (shapeEntity is Circle sCircle && clickedEntity is Circle cCircle)
-                {
-                    if (
-                        System.Math.Abs(sCircle.Radius - cCircle.Radius) < Math.Tolerance.Epsilon
-                        && sCircle.Center.DistanceTo(cCircle.Center) < Math.Tolerance.Epsilon
-                    )
-                        return shapeEntity;
-                }
-            }
+        private static bool SamePoint(Vector a, Vector b) => a.DistanceTo(b) < Tolerance.Epsilon;
 
-            return null;
-        }
+        private static bool SameRound(Vector centerA, double radiusA, Vector centerB, double radiusB) =>
+            System.Math.Abs(radiusA - radiusB) < Tolerance.Epsilon && SamePoint(centerA, centerB);
 
         /// <param name="contourParameters">Per-contour settings by contour ordinal (a drawing pin's
         /// own lead-in, lead-out and tab); a null list or entry uses <see cref="Parameters"/>.</param>
@@ -277,27 +239,26 @@ namespace OpenNest.CNC.CuttingStrategy
             IReadOnlyList<IReadOnlyList<Support.SlugSlice>> slugSlices = null, Vector? approach = null)
         {
             var result = new Program(Mode.Absolute);
+            var perimeter = perimeterOrdinal ?? shapes.Length - 1;
             EmitBreakCuts(result, breakCuts, shapes);
             foreach (var cutout in tabbedCutouts ?? Array.Empty<Shape>())
                 EmitTabbedCutout(result, cutout);
             if (commonLine is { CutsSharedFirst: true })
-                EmitCommonLinesFirst(result, shapes[perimeterOrdinal ?? shapes.Length - 1], commonLine);
-            EmitChosenContours(result, shapes, choices, contourParameters, perimeterOrdinal ?? shapes.Length - 1,
-                commonLine, slugSlices);
+                EmitCommonLinesFirst(result, shapes[perimeter], commonLine);
+            EmitChosenContours(result, shapes, choices, contourParameters, perimeter, commonLine, slugSlices);
             if (displayTail != null)
             {
                 // Display only, after every cut: executed reads and posts stop at its marker.
                 var start = GetShapeStartPoint(displayTail);
                 DisplayPerimeterTail.Append(result, ConvertShapeToMoves(displayTail, start, LayerType.DisplayPerimeter), start);
             }
-            PrependScribeContours(result, scribes, approach);
-            result.Mode = Mode.Incremental;
+            FinishProgram(result, scribes, approach);
             return result;
         }
 
         // Diagnostic seam for candidate lead validation (PreparedContours
         // .EmitCandidateForValidation): emit a single already-validated choice with its
-        // ORIGINAL contour type â€” the last shape is External even when emitted alone, so a
+        // ORIGINAL contour type — the last shape is External even when emitted alone, so a
         // perimeter never degrades to a hole because it was isolated. Output must not be
         // installed on a Part or accepted as a complete plan.
         internal Program EmitCandidateIsolated(Shape[] shapes, List<Entity> scribes,
@@ -307,15 +268,14 @@ namespace OpenNest.CNC.CuttingStrategy
             var result = new Program(Mode.Absolute);
             EmitChosenContours(result, shapes, new[] { choice }, contourParameters, perimeterOrdinal ?? shapes.Length - 1,
                 commonLine);
-            PrependScribeContours(result, scribes);
-            result.Mode = Mode.Incremental;
+            FinishProgram(result, scribes);
             return result;
         }
 
         // One contour per choice in order; the perimeter is always External. Without a cut perimeter
         // (a display perimeter outside) perimeterOrdinal is past the last shape: every contour is a hole.
         // Contour emission itself reads only the contour's own geometry and settings, never
-        // prior choices â€” the differential tests in ContourCandidateEmissionTests pin this.
+        // prior choices — the differential tests in ContourCandidateEmissionTests pin this.
         private void EmitChosenContours(Program result, Shape[] shapes,
             IReadOnlyList<CuttingPlanning.ContourChoice> choices, IReadOnlyList<CuttingParameters> contourParameters,
             int perimeterOrdinal, CuttingPlanning.CommonLinePerimeter commonLine = null,
@@ -327,8 +287,11 @@ namespace OpenNest.CNC.CuttingStrategy
                 var inSlug = false;
                 foreach (var choice in choices)
                 {
+                    var arrival = result.Codes.Count;
+                    var shape = shapes[choice.ContourOrdinal];
+                    bool leftInSlug;
                     if (commonLine is { StartsOnCommonLine: true } && choice.ContourOrdinal == perimeterOrdinal
-                        && !IsTabbedCutout(shapes[perimeterOrdinal]))
+                        && !IsTabbedCutout(shape))
                     {
                         // Cut whole from its common line: the straight lead-in from the choice's
                         // pierce runs along the shared edge, and the perimeter ends where it began,
@@ -337,44 +300,38 @@ namespace OpenNest.CNC.CuttingStrategy
                         whole.ExternalLeadOut = new NoLeadOut();
                         whole.TabsEnabled = false;
                         Parameters = whole;
-                        var start = result.Codes.Count;
-                        EmitContour(result, shapes[perimeterOrdinal], choice.Point,
-                            shapes[perimeterOrdinal].Entities[choice.EntityOrdinal], ContourType.External,
-                            exactCirclePrograms: true, scrapPierce: choice.Pierce, stopAtCenterLine: false,
-                            memoContour: choice.ContourOrdinal);
-                        if ((inSlug || choice.RaisesArrival) && start < result.Codes.Count && result.Codes[start] is RapidMove)
-                            result.Codes.Insert(start, new Comment(HeadRaise.Marker));
-                        inSlug = false;
-                        continue;
+                        EmitContour(result, shape, choice.Point, shape.Entities[choice.EntityOrdinal],
+                            ContourType.External, exactCirclePrograms: true, scrapPierce: choice.Pierce,
+                            stopAtCenterLine: false, memoContour: choice.ContourOrdinal);
+                        leftInSlug = false;
                     }
-                    if (commonLine != null && choice.ContourOrdinal == perimeterOrdinal)
+                    else if (commonLine != null && choice.ContourOrdinal == perimeterOrdinal)
                     {
                         // The rapid out of a cutout's slug before it is still made head up.
                         Parameters = shared;
-                        var first = result.Codes.Count;
-                        EmitCommonLinePerimeter(result, shapes[perimeterOrdinal], commonLine);
-                        if ((inSlug || choice.RaisesArrival) && first < result.Codes.Count && result.Codes[first] is RapidMove)
-                            result.Codes.Insert(first, new Comment(HeadRaise.Marker));
-                        inSlug = false;
-                        continue;
+                        EmitCommonLinePerimeter(result, shape, commonLine);
+                        leftInSlug = false;
                     }
-                    // A contour's own settings apply to its emission alone; scribes and every
-                    // other contour keep the shared settings.
-                    Parameters = contourParameters?[choice.ContourOrdinal] ?? shared;
-                    var shape = shapes[choice.ContourOrdinal];
-                    var arrival = result.Codes.Count;
-                    // A cutout's slug is sliced directly before the cutout, so the head arrives
-                    // at its first slice.
-                    EmitSlugSlices(result, slugSlices?[choice.ContourOrdinal]);
-                    var leftInSlug = EmitContour(result, shape, choice.Point, shape.Entities[choice.EntityOrdinal],
-                        choice.ContourOrdinal == perimeterOrdinal ? ContourType.External : null,
-                        exactCirclePrograms: true, scrapPierce: choice.Pierce,
-                        stopAtCenterLine: contourParameters?[choice.ContourOrdinal] == null,
-                        memoContour: choice.ContourOrdinal);
+                    else
+                    {
+                        // A contour's own settings apply to its emission alone; scribes and every
+                        // other contour keep the shared settings.
+                        Parameters = contourParameters?[choice.ContourOrdinal] ?? shared;
+                        // A cutout's slug is sliced directly before the cutout, so the head arrives
+                        // at its first slice.
+                        EmitSlugSlices(result, slugSlices?[choice.ContourOrdinal]);
+                        leftInSlug = EmitContour(result, shape, choice.Point, shape.Entities[choice.EntityOrdinal],
+                            choice.ContourOrdinal == perimeterOrdinal ? ContourType.External : null,
+                            exactCirclePrograms: true, scrapPierce: choice.Pierce,
+                            stopAtCenterLine: contourParameters?[choice.ContourOrdinal] == null,
+                            memoContour: choice.ContourOrdinal);
+                    }
                     // A cutout's lead-out ends in its slug, which may drop or tip once cut free, so
                     // the rapid out over the cut is made head up. An overcut or no lead-out leaves
                     // from the cut itself and stays head down. A heat-aware jump is made head up too.
-                    if ((inSlug || choice.RaisesArrival) && arrival < result.Codes.Count && result.Codes[arrival] is RapidMove or SubProgramCall)
+                    // (A perimeter is never a hole sub-program, so only cutouts can arrive by a call.)
+                    if ((inSlug || choice.RaisesArrival) && arrival < result.Codes.Count
+                        && result.Codes[arrival] is RapidMove or SubProgramCall)
                         result.Codes.Insert(arrival, new Comment(HeadRaise.Marker));
                     inSlug = leftInSlug;
                 }
@@ -385,7 +342,7 @@ namespace OpenNest.CNC.CuttingStrategy
             }
         }
 
-        private void EmitRawContour(Program program, Shape shape)
+        private static void EmitRawContour(Program program, Shape shape)
         {
             var startPoint = GetShapeStartPoint(shape);
             program.Codes.Add(new RapidMove(startPoint));
@@ -421,27 +378,11 @@ namespace OpenNest.CNC.CuttingStrategy
         {
             var ray = new Line(lastCutout, nextPartStart);
 
-            if (perimeter.Intersects(ray, out var pts) && pts.Count > 0)
-            {
-                // Pick the intersection closest to the last cutout
-                var best = pts[0];
-                var bestDist = best.DistanceTo(lastCutout);
-
-                for (var i = 1; i < pts.Count; i++)
-                {
-                    var dist = pts[i].DistanceTo(lastCutout);
-                    if (dist < bestDist)
-                    {
-                        best = pts[i];
-                        bestDist = dist;
-                    }
-                }
-
-                return perimeter.ClosestPointTo(best, out entity);
-            }
-
-            // Fallback: closest point on perimeter to the last cutout
-            return perimeter.ClosestPointTo(lastCutout, out entity);
+            // The intersection closest to the last cutout, else the closest point on the perimeter to it.
+            var target = perimeter.Intersects(ray, out var pts) && pts.Count > 0
+                ? pts.MinBy(p => p.DistanceTo(lastCutout))
+                : lastCutout;
+            return perimeter.ClosestPointTo(target, out entity);
         }
 
         private static int ComputeSubProgramKey(double radius, double normalAngle)
@@ -672,7 +613,7 @@ namespace OpenNest.CNC.CuttingStrategy
         // Scribes are etched before any cut. They are put in front of an absolute program
         // already holding the cuts, so their tour can end near where the first cut starts, and
         // start near where the head comes from when that is known.
-        private void PrependScribeContours(Program program, List<Entity> scribeEntities, Vector? approach = null)
+        private static void PrependScribeContours(Program program, List<Entity> scribeEntities, Vector? approach = null)
         {
             if (scribeEntities == null || scribeEntities.Count == 0)
                 return;
@@ -817,7 +758,7 @@ namespace OpenNest.CNC.CuttingStrategy
             return ordered;
         }
 
-        private List<Shape> SequenceCutouts(List<Shape> cutouts, Vector startPoint)
+        private static List<Shape> SequenceCutouts(List<Shape> cutouts, Vector startPoint)
         {
             var remaining = new List<Shape>(cutouts);
             var ordered = new List<Shape>();
@@ -907,20 +848,14 @@ namespace OpenNest.CNC.CuttingStrategy
             if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
                 return leadIn;
 
-            // The arc meets the edge cut first tangentially; its center sits off that edge,
+            // A curved lead meets the edge cut first tangentially; its center sits off that edge,
             // which at a convex corner keeps the whole arc clear of the part.
-            if (leadIn is ArcLeadIn or LineArcLeadIn or CleanHoleLeadIn)
-            {
-                ResolvePerimeterCorner(shape, point, corner, corner.Outgoing, -corner.TangentOut,
-                    contourType, winding, null, pierceClearance, ref normal);
-                return leadIn;
-            }
-
-            if (leadIn is not LineLeadIn line)
+            var line = leadIn as LineLeadIn;
+            if (line == null && leadIn is not (ArcLeadIn or LineArcLeadIn or CleanHoleLeadIn))
                 return leadIn;
 
             return ResolvePerimeterCorner(shape, point, corner, corner.Outgoing, -corner.TangentOut,
-                contourType, winding, line.Length, pierceClearance, ref normal)
+                contourType, winding, line?.Length, pierceClearance, ref normal)
                 ? new LineLeadIn { Length = line.Length, ApproachAngle = 90 }
                 : leadIn;
         }
@@ -948,19 +883,13 @@ namespace OpenNest.CNC.CuttingStrategy
             if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
                 return leadOut;
 
-            // The arc leaves the edge cut last tangentially.
-            if (leadOut is ArcLeadOut)
-            {
-                ResolvePerimeterCorner(shape, point, corner, corner.Incoming, corner.TangentIn,
-                    contourType, winding, null, clearance, ref normal);
-                return leadOut;
-            }
-
-            if (leadOut is not LineLeadOut line)
+            // An arc leaves the edge cut last tangentially.
+            var line = leadOut as LineLeadOut;
+            if (line == null && leadOut is not ArcLeadOut)
                 return leadOut;
 
             return ResolvePerimeterCorner(shape, point, corner, corner.Incoming, corner.TangentIn,
-                contourType, winding, line.Length, clearance, ref normal)
+                contourType, winding, line?.Length, clearance, ref normal)
                 ? new LineLeadOut { Length = line.Length, ApproachAngle = 90 }
                 : leadOut;
         }
@@ -1148,15 +1077,22 @@ namespace OpenNest.CNC.CuttingStrategy
             RotationType winding
         )
         {
-            var normal = ComputeNormal(point, corner.Outgoing, contourType, winding);
-            var adjacentNormal = ComputeNormal(point, corner.Incoming, contourType, winding);
-            // Sum unit normals rather than averaging angles (which fails at 0/2Ï€).
             // Winding makes this point into the scrap even at reflex corners.
-            var x = PortableMath.Cos(normal) + PortableMath.Cos(adjacentNormal);
-            var y = PortableMath.Sin(normal) + PortableMath.Sin(adjacentNormal);
+            return BisectNormals(
+                ComputeNormal(point, corner.Outgoing, contourType, winding),
+                ComputeNormal(point, corner.Incoming, contourType, winding));
+        }
+
+        // The angle halfway between two normals, summing unit vectors rather than averaging angles
+        // (which fails at 0/2π). Null for opposing normals (a cusp has no unique bisector) or
+        // non-finite ones.
+        private static double? BisectNormals(double a, double b)
+        {
+            var x = PortableMath.Cos(a) + PortableMath.Cos(b);
+            var y = PortableMath.Sin(a) + PortableMath.Sin(b);
             if (!double.IsFinite(x) || !double.IsFinite(y)
                 || x * x + y * y <= Tolerance.Epsilon * Tolerance.Epsilon)
-                return null; // Opposing normals at a cusp have no unique bisector.
+                return null;
 
             return Angle.NormalizeRad(PortableMath.Atan2(y, x));
         }
@@ -1184,15 +1120,10 @@ namespace OpenNest.CNC.CuttingStrategy
         )
         {
             if (!IsFinite(tangentStart) || !IsFinite(tangentEnd)
-                || ClassifyTurn(tangentEnd, tangentStart, winding) != CornerKind.Convex)
+                || ClassifyTurn(tangentEnd, tangentStart, winding) != CornerKind.Convex
+                || BisectNormals(startNormal, endNormal) is not { } normal)
                 return null;
 
-            var x = PortableMath.Cos(startNormal) + PortableMath.Cos(endNormal);
-            var y = PortableMath.Sin(startNormal) + PortableMath.Sin(endNormal);
-            if (x * x + y * y <= Tolerance.Epsilon * Tolerance.Epsilon)
-                return null;
-
-            var normal = Angle.NormalizeRad(PortableMath.Atan2(y, x));
             var pierce = leadIn.GetPiercePoint(start, normal, turn);
             var leadOutEnd = ((LinearMove)leadOut.Generate(end, normal, turn)[0]).EndPoint;
             return IsClearStraightLead(shape, start, pierce, clearance)
@@ -1247,18 +1178,18 @@ namespace OpenNest.CNC.CuttingStrategy
 
             if (entity is Line line)
             {
-                // Perpendicular to line direction: tangent + Ï€/2 = left side.
+                // Perpendicular to line direction: tangent + π/2 = left side.
                 // Left side = outward for CW winding; for CCW winding, outward
                 // is on the right side, so flip.
                 var tangent = line.EndPoint.AngleFrom(line.StartPoint);
-                normal = tangent + Math.Angle.HalfPI;
+                normal = tangent + Angle.HalfPI;
                 if (winding == RotationType.CCW)
                     normal += System.Math.PI;
             }
             else if (entity is Arc arc)
             {
                 // Radial direction from center to point.
-                // Flip when the arc direction differs from the contour winding â€”
+                // Flip when the arc direction differs from the contour winding —
                 // that indicates a concave feature where radial points inward.
                 normal = point.AngleFrom(arc.Center);
                 if (arc.Rotation != winding)
@@ -1266,7 +1197,7 @@ namespace OpenNest.CNC.CuttingStrategy
             }
             else if (entity is Circle circle)
             {
-                // Radial outward â€” always correct regardless of winding
+                // Radial outward — always correct regardless of winding
                 normal = point.AngleFrom(circle.Center);
             }
             else
@@ -1278,7 +1209,7 @@ namespace OpenNest.CNC.CuttingStrategy
             if (contourType == ContourType.Internal || contourType == ContourType.ArcCircle)
                 normal += System.Math.PI;
 
-            return Math.Angle.NormalizeRad(normal);
+            return Angle.NormalizeRad(normal);
         }
 
         public static RotationType DetermineWinding(Shape shape)
@@ -1323,7 +1254,7 @@ namespace OpenNest.CNC.CuttingStrategy
             // inside a circle of radius maxRadius centered at circle.Center.
             // Solve: |contourPoint + t*d - center|^2 = maxRadius^2
             var currentDist = contourPoint.DistanceTo(piercePoint);
-            if (currentDist < Math.Tolerance.Epsilon)
+            if (currentDist < Tolerance.Epsilon)
                 return leadIn;
 
             var dx = (piercePoint.X - contourPoint.X) / currentDist;
@@ -1349,22 +1280,6 @@ namespace OpenNest.CNC.CuttingStrategy
             return leadIn.Scale(scale);
         }
 
-        /// <summary>
-        /// Keeps a hole's lead-in pierce <paramref name="pierceRadius"/> clear of the hole wall.
-        /// A lead-in whose pierce already keeps it, or that pierces on the contour itself, is
-        /// returned as given. Otherwise the pierce moves straight in from the wall to the hole's
-        /// center line, or the lead's own length in when that comes first (see
-        /// <see cref="StopAtCenterLine"/>). A lead that cannot keep the zone there moves onto the
-        /// line from <paramref name="point"/> toward the nearest point that keeps it (see
-        /// <see cref="ErodedPierce"/>) or else the hole's pole of inaccessibility (the center of a
-        /// round hole), as close to the contour as the zone allows. Either way the lead becomes
-        /// a straight line from there, generated with <paramref name="normal"/>. A hole too small
-        /// for the zone is pierced at the pole itself, its best clearance; the lead validator and
-        /// pre-post review still report the shortfall. Reads only the hole's own geometry, so it
-        /// knows nothing of parts nested inside the hole. Shared by program generation and the
-        /// manual placement preview. <paramref name="turn"/> is the hole's
-        /// <see cref="LeadTurn"/>, which places a curved lead's pierce.
-        /// </summary>
         // The memoized resolution for a contour the preparation emits by ordinal.
         private LeadIn PierceZone(int? contour, Shape hole, Vector point, LeadIn leadIn, double normal, RotationType turn)
         {
@@ -1381,6 +1296,22 @@ namespace OpenNest.CNC.CuttingStrategy
                 ? PierceZones.StopAtCenterLine(ordinal, hole, point, leadIn, normal, turn)
                 : StopAtCenterLine(hole, point, leadIn, normal, turn);
 
+        /// <summary>
+        /// Keeps a hole's lead-in pierce <paramref name="pierceRadius"/> clear of the hole wall.
+        /// A lead-in whose pierce already keeps it, or that pierces on the contour itself, is
+        /// returned as given. Otherwise the pierce moves straight in from the wall to the hole's
+        /// center line, or the lead's own length in when that comes first (see
+        /// <see cref="StopAtCenterLine"/>). A lead that cannot keep the zone there moves onto the
+        /// line from <paramref name="point"/> toward the nearest point that keeps it (see
+        /// <see cref="ErodedPierce"/>) or else the hole's pole of inaccessibility (the center of a
+        /// round hole), as close to the contour as the zone allows. Either way the lead becomes
+        /// a straight line from there, generated with <paramref name="normal"/>. A hole too small
+        /// for the zone is pierced at the pole itself, its best clearance; the lead validator and
+        /// pre-post review still report the shortfall. Reads only the hole's own geometry, so it
+        /// knows nothing of parts nested inside the hole. Shared by program generation and the
+        /// manual placement preview. <paramref name="turn"/> is the hole's
+        /// <see cref="LeadTurn"/>, which places a curved lead's pierce.
+        /// </summary>
         public static LeadIn ResolvePierceZone(Shape hole, Vector point, LeadIn leadIn, double normal,
             double pierceRadius, RotationType turn)
         {
@@ -1390,18 +1321,18 @@ namespace OpenNest.CNC.CuttingStrategy
 
             var circle = hole.Entities.Count == 1 ? hole.Entities[0] as Circle : null;
             var polygon = circle == null
-                ? hole.ToPolygonWithTolerance(System.Math.Max(pierceRadius / 100, Math.Tolerance.ChainTolerance))
+                ? hole.ToPolygonWithTolerance(System.Math.Max(pierceRadius / 100, Tolerance.ChainTolerance))
                 : null;
             var configured = leadIn.GetPiercePoint(point, normal, turn);
             if (Clear(configured))
                 return leadIn;
 
             var depth = CenterLineDepth(hole, point, normal, configured.DistanceTo(point));
-            if (depth > Math.Tolerance.Epsilon && Clear(point + Inward(normal) * depth))
+            if (depth > Tolerance.Epsilon && Clear(point + Inward(normal) * depth))
                 return new LineLeadIn { Length = depth, ApproachAngle = 90 };
 
             var pole = circle?.Center ?? PolyLabel.Find(polygon, null,
-                System.Math.Max(pierceRadius / 100, Math.Tolerance.ChainTolerance), PoleSearchCells);
+                System.Math.Max(pierceRadius / 100, Tolerance.ChainTolerance), PoleSearchCells);
             if (!Inside(pole))
                 return leadIn;
 
@@ -1431,7 +1362,7 @@ namespace OpenNest.CNC.CuttingStrategy
             }
 
             var length = pierce.DistanceTo(point);
-            if (length <= Math.Tolerance.Epsilon)
+            if (length <= Tolerance.Epsilon)
                 return leadIn;
             var direction = PortableMath.Atan2(pierce.Y - point.Y, pierce.X - point.X);
             return new LineLeadIn
@@ -1463,7 +1394,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 return leadIn;
             var pierce = leadIn.GetPiercePoint(point, normal, turn);
             var length = pierce.DistanceTo(point);
-            if (!double.IsFinite(length) || length <= Math.Tolerance.Epsilon)
+            if (!double.IsFinite(length) || length <= Tolerance.Epsilon)
                 return leadIn;
 
             var circle = hole.Entities.Count == 1 ? hole.Entities[0] as Circle : null;
@@ -1471,16 +1402,16 @@ namespace OpenNest.CNC.CuttingStrategy
             var inward = Inward(normal);
             // A pierce as far from every wall as it is deep has not come near another wall.
             var inside = circle == null || pierce.DistanceTo(circle.Center) < circle.Radius;
-            if (inside && Clearance(hole, pierce) >= along.X * inward.X + along.Y * inward.Y - Math.Tolerance.Epsilon)
+            if (inside && Clearance(hole, pierce) >= along.X * inward.X + along.Y * inward.Y - Tolerance.Epsilon)
                 return leadIn;
 
             var depth = CenterLineDepth(hole, point, normal, length);
-            if (depth <= Math.Tolerance.Epsilon
-                || inside && depth >= length - Math.Tolerance.Epsilon && !PeaksBeforeItsEnd(hole, point, along))
+            if (depth <= Tolerance.Epsilon
+                || inside && depth >= length - Tolerance.Epsilon && !PeaksBeforeItsEnd(hole, point, along))
                 return leadIn;
             if (circle == null)
             {
-                var polygon = hole.ToPolygonWithTolerance(Math.Tolerance.ChainTolerance);
+                var polygon = hole.ToPolygonWithTolerance(Tolerance.ChainTolerance);
                 for (var i = 1; i <= CenterLineSteps; i++)
                     if (!polygon.ContainsPoint(point + along * ((double)i / CenterLineSteps)))
                         return leadIn;
@@ -1528,7 +1459,7 @@ namespace OpenNest.CNC.CuttingStrategy
             for (var i = 1; i <= CenterLineSteps; i++)
             {
                 var clearance = Clearance(hole, point + along * ((double)i / CenterLineSteps));
-                if (clearance < peak - Math.Tolerance.Epsilon)
+                if (clearance < peak - Tolerance.Epsilon)
                     return true;
                 peak = System.Math.Max(peak, clearance);
             }
@@ -1584,38 +1515,22 @@ namespace OpenNest.CNC.CuttingStrategy
                 var entity = entities[entities.Count - 1];
                 if (entity.Intersects(tabCircle, out var pts) && pts.Count > 0)
                 {
-                    // Find intersection furthest from center (furthest along path from end)
-                    var best = pts[0];
-                    var bestDist = best.DistanceTo(center);
-                    for (var j = 1; j < pts.Count; j++)
+                    // Keep the part before the intersection furthest from center (furthest along
+                    // the path from the end).
+                    var best = pts.MaxBy(p => p.DistanceTo(center));
+                    Entity kept = entity switch
                     {
-                        var dist = pts[j].DistanceTo(center);
-                        if (dist > bestDist)
-                        {
-                            best = pts[j];
-                            bestDist = dist;
-                        }
-                    }
-
-                    if (entity is Line line)
-                    {
-                        var (first, _) = line.SplitAt(best);
+                        Line line => line.SplitAt(best).first,
+                        Arc arc => arc.SplitAt(best).first,
+                        _ => entity,
+                    };
+                    entities[^1] = kept;
+                    if (kept == null)
                         entities.RemoveAt(entities.Count - 1);
-                        if (first != null)
-                            entities.Add(first);
-                    }
-                    else if (entity is Arc arc)
-                    {
-                        var (first, _) = arc.SplitAt(best);
-                        entities.RemoveAt(entities.Count - 1);
-                        if (first != null)
-                            entities.Add(first);
-                    }
-
                     break;
                 }
 
-                // No intersection â€” entity is entirely inside circle, remove it
+                // No intersection — entity is entirely inside circle, remove it
                 if (EntityStartPoint(entity).DistanceTo(center) <= tabSize + Tolerance.Epsilon)
                 {
                     entities.RemoveAt(entities.Count - 1);
@@ -1639,7 +1554,7 @@ namespace OpenNest.CNC.CuttingStrategy
             return Vector.Zero;
         }
 
-        private List<ICode> ConvertShapeToMoves(
+        private static List<ICode> ConvertShapeToMoves(
             Shape shape,
             Vector startPoint,
             LayerType layer = LayerType.Display
@@ -1687,7 +1602,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 }
                 else
                 {
-                    throw new System.InvalidOperationException(
+                    throw new InvalidOperationException(
                         $"Unsupported entity type: {entity.Type}"
                     );
                 }
@@ -1797,7 +1712,7 @@ namespace OpenNest.CNC.CuttingStrategy
         private void EmitCommonLinePerimeter(Program program, Shape perimeter, CuttingPlanning.CommonLinePerimeter commonLine)
         {
             var winding = DetermineWinding(perimeter);
-            var leadIn = Parameters?.ExternalLeadIn ?? new NoLeadIn();
+            var reach = CommonLineLeadInReach(Parameters?.ExternalLeadIn ?? new NoLeadIn());
             var entities = perimeter.Entities;
             var pieces = TabbedCutoutPieces(perimeter);
             if (commonLine.Entry is { } start && commonLine.Pierce is { } pierce)
@@ -1809,9 +1724,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 var split = piece.Entities.FindIndex(e => EntityStartPoint(e).DistanceTo(start) <= Tolerance.Epsilon);
                 var head = new Shape();
                 head.Entities.AddRange(piece.Entities.Skip(split));
-                program.Codes.Add(new RapidMove(pierce));
-                program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
-                program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+                EmitRemainderEntry(program, pierce, start, winding);
                 program.Codes.AddRange(ConvertShapeToMoves(head, start));
                 var rest = pieces.Skip(at + 1).Concat(pieces.Take(at)).ToList();
                 if (split > 0)
@@ -1828,11 +1741,8 @@ namespace OpenNest.CNC.CuttingStrategy
                 var index = entities.IndexOf(first);
                 var span = (Line)entities[(index + entities.Count - 1) % entities.Count];
                 var entry = EntityStartPoint(first);
-                program.Codes.Add(new RapidMove(CommonLineRemainderPierce(span, winding, commonLine.Kerf,
-                    CommonLineLeadInReach(leadIn))));
-                // Posts compensate a remainder on its perimeter's side: it encloses nothing itself.
-                program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
-                program.Codes.Add(new LinearMove(entry) { Layer = LayerType.Leadin });
+                EmitRemainderEntry(program, CommonLineRemainderPierce(span, winding, commonLine.Kerf, reach), entry,
+                    winding);
                 program.Codes.AddRange(ConvertShapeToMoves(piece, entry));
             }
         }
@@ -1852,13 +1762,21 @@ namespace OpenNest.CNC.CuttingStrategy
             {
                 var start = points[0];
                 var along = (points[1] - start).Normalize();
-                program.Codes.Add(new RapidMove(CommonLineRemainderPierce(new Line(start - along, start), winding,
-                    commonLine.Kerf, reach)));
-                program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
-                program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+                EmitRemainderEntry(program,
+                    CommonLineRemainderPierce(new Line(start - along, start), winding, commonLine.Kerf, reach), start,
+                    winding);
                 foreach (var point in points.Skip(1))
                     program.Codes.Add(new LinearMove(point) { Layer = LayerType.Display });
             }
+        }
+
+        // A common-line cut's entry: pierced at `pierce`, marked as a remainder, then led straight in
+        // to `start`. Posts compensate a remainder on its perimeter's side: it encloses nothing itself.
+        private static void EmitRemainderEntry(Program program, Vector pierce, Vector start, RotationType winding)
+        {
+            program.Codes.Add(new RapidMove(pierce));
+            program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
+            program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
         }
 
         /// <summary>
@@ -1953,8 +1871,14 @@ namespace OpenNest.CNC.CuttingStrategy
                     return mirrored;
             }
             // Reaching both ways, or tangent to an arc: pierce straight in from the same distance.
-            var pierce = leadIn.GetPiercePoint(entry, normal, winding);
-            return new LineLeadIn { Length = pierce.DistanceTo(entry), ApproachAngle = 90 }.Generate(entry, normal, winding);
+            return StraightInFromPierce(leadIn, entry, normal, winding);
+        }
+
+        // A straight lead-in along `normal`, as long as `leadIn` reaches from its pierce to `entry`.
+        private static List<ICode> StraightInFromPierce(LeadIn leadIn, Vector entry, double normal, RotationType turn)
+        {
+            var pierce = leadIn.GetPiercePoint(entry, normal, turn);
+            return new LineLeadIn { Length = pierce.DistanceTo(entry), ApproachAngle = 90 }.Generate(entry, normal, turn);
         }
 
         // A support-tabbed perimeter's lead-in, kept when it stays out of the tab gap between
@@ -1976,8 +1900,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 if (ReachBehind(mirrored, entry, forward) <= Tolerance.Epsilon)
                     return mirrored;
             }
-            var pierce = leadIn.GetPiercePoint(entry, normal, turn);
-            return new LineLeadIn { Length = pierce.DistanceTo(entry), ApproachAngle = 90 }.Generate(entry, normal, turn);
+            return StraightInFromPierce(leadIn, entry, normal, turn);
         }
 
         // How far the lead motions of `codes` (absolute, after their first rapid) reach behind
@@ -2078,26 +2001,12 @@ namespace OpenNest.CNC.CuttingStrategy
             return line.EndPoint - line.StartPoint;
         }
 
-        private static Vector GetShapeStartPoint(Shape shape)
-        {
-            var first = shape.Entities[0];
-            if (first is Line line)
-                return line.StartPoint;
-            if (first is Arc arc)
-                return arc.StartPoint();
-            if (first is Circle circle)
-                return new Vector(circle.Center.X + circle.Radius, circle.Center.Y);
-            return Vector.Zero;
-        }
+        private static Vector GetShapeStartPoint(Shape shape) =>
+            shape.Entities[0] is Circle circle
+                ? new Vector(circle.Center.X + circle.Radius, circle.Center.Y)
+                : EntityStartPoint(shape.Entities[0]);
 
-        private static Vector GetShapeEndPoint(Shape shape)
-        {
-            var last = shape.Entities[shape.Entities.Count - 1];
-            if (last is Line line)
-                return line.EndPoint;
-            if (last is Arc arc)
-                return arc.EndPoint();
-            return GetShapeStartPoint(shape);
-        }
+        private static Vector GetShapeEndPoint(Shape shape) =>
+            shape.Entities[^1] is Line or Arc ? EntityEndPoint(shape.Entities[^1]) : GetShapeStartPoint(shape);
     }
 }
