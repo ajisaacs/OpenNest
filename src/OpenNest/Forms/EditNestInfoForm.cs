@@ -15,8 +15,7 @@ namespace OpenNest.Forms
         private DateTime dateLastModified;
         private List<MaterialConfig> materialCatalog = new();
         private MachineConfig machine;
-        // The material and grade last set and the text they showed: while the box still shows
-        // that text, they are read back exactly as set.
+        // The material and grade last set and the text they showed (see ReadMaterial).
         private (string Name, string Grade) setMaterial = ("", "");
         private string setMaterialText = "";
         private bool offerNewNestDefaults;
@@ -266,10 +265,23 @@ namespace OpenNest.Forms
             set { ShowMaterial(ReadMaterial().Name, value); }
         }
 
-        private (string Name, string Grade) ReadMaterial() =>
-            materialBox.Text == setMaterialText
-                ? setMaterial
-                : NestMaterialChoices.Parse(materialBox.Text, materialCatalog, PostProcessorMaterials.Names);
+        // The material and grade the box shows. The pair last set reads back exactly (the box may
+        // recase it to a listed entry) unless it splits a listed entry differently, such as an old
+        // ("Mild Steel HR", "") beside the machine's ("Mild Steel", "HR"): that reads as the entry.
+        private (string Name, string Grade) ReadMaterial()
+        {
+            var text = materialBox.Text;
+            // The nest's machine splits its own entries first.
+            var known = (machine?.Materials ?? Enumerable.Empty<MaterialConfig>()).Concat(materialCatalog);
+            var parsed = NestMaterialChoices.Parse(text, known, PostProcessorMaterials.Names);
+            if (SharedListNames.Key(text) != SharedListNames.Key(setMaterialText))
+                return parsed;
+            if (SharedListNames.Key(parsed.Name) == SharedListNames.Key(setMaterial.Name)
+                && SharedListNames.Key(parsed.Grade) == SharedListNames.Key(setMaterial.Grade))
+                return setMaterial;
+            var listed = materialBox.Items.Cast<string>().Any(item => SharedListNames.Key(item) == SharedListNames.Key(text));
+            return listed ? parsed : setMaterial;
+        }
 
         private void ShowMaterial(string name, string grade)
         {

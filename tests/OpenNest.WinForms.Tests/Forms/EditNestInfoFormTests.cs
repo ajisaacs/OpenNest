@@ -469,6 +469,59 @@ public class EditNestInfoFormTests
         });
     }
 
+    private static Data.MachineConfig HrLaser() => new()
+    {
+        Name = "Laser 1",
+        Materials =
+        {
+            new Data.MaterialConfig
+            {
+                Name = "Mild Steel", Grade = "HR", Thicknesses = { new Data.ThicknessConfig { Value = 0.135 } },
+            },
+        },
+    };
+
+    [Fact]
+    public void StoredPair_ThatSplitsAListedEntryDifferently_ReadsAsTheEntry()
+    {
+        RunSta(() =>
+        {
+            var machine = HrLaser();
+            // Another machine holds the whole text as a material with no grade.
+            var other = new Data.MaterialConfig { Name = "Mild Steel HR" };
+            var nest = new Nest { Material = new Material("Mild Steel HR", "", 0.28), Thickness = 0.135 };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(new[] { other }.Concat(machine.Materials));
+            form.SetMachine(machine);
+            form.LoadNestInfo(nest);
+
+            Assert.Equal("Mild Steel", form.MaterialName);
+            Assert.Equal("HR", form.MaterialGrade);
+            Assert.Equal("", form.MachineWarning);
+        });
+    }
+
+    [Fact]
+    public void StoredPair_InAnotherCase_RoundTripsUnchanged()
+    {
+        RunSta(() =>
+        {
+            var machine = HrLaser();
+            var nest = new Nest { Material = new Material("mild steel", "hr", 0.28), Thickness = 0.135 };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(machine.Materials);
+            form.SetMachine(machine);
+            form.LoadNestInfo(nest);
+
+            Assert.Equal("", form.MachineWarning);
+            form.SaveNestInfo(nest);
+
+            Assert.Equal("mild steel", nest.Material.Name);
+            Assert.Equal("hr", nest.Material.Grade);
+            Assert.Equal(0.28, nest.Material.Density);
+        });
+    }
+
     [Fact]
     public void NoMachine_ListsEveryMachinesMaterials_AndNeverWarns()
     {

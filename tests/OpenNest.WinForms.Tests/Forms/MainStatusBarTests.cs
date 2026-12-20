@@ -50,6 +50,46 @@ public class MainStatusBarTests
     }
 
     [Fact]
+    public void MaterialLook_IsRedWhileUnset_AmberWithoutMachineSettings()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        try
+        {
+            var machine = new Data.MachineConfig
+            {
+                Name = "Laser 1",
+                Materials =
+                {
+                    new Data.MaterialConfig
+                    {
+                        Name = "Mild Steel", Grade = "HR", Thicknesses = { new Data.ThicknessConfig { Value = 0.135 } },
+                    },
+                },
+            };
+            var nest = new Nest { Material = new Material("Mild Steel", "HR"), Units = Units.Inches };
+
+            Assert.Equal(System.Drawing.Color.Red, MainStatusBar.MaterialLook(nest, machine).Color);
+
+            nest.Thickness = 0.135;
+            Assert.Equal((System.Drawing.SystemColors.ControlText, MainStatusText.MaterialToolTip),
+                MainStatusBar.MaterialLook(nest, machine));
+            // Without the nest's machine nothing says the settings are missing.
+            Assert.Equal(System.Drawing.SystemColors.ControlText, MainStatusBar.MaterialLook(nest, null).Color);
+
+            nest.Thickness = 0.1793;
+            nest.ThicknessName = "7 ga";
+            var (color, toolTip) = MainStatusBar.MaterialLook(nest, machine);
+            Assert.Equal(MainStatusBar.WarningColor, color);
+            Assert.StartsWith("Laser 1 has no Mild Steel HR in 7 ga (0.1793 in)", toolTip);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
     public void SettingColor_IsRedWhileUnset()
     {
         Assert.Equal(System.Drawing.Color.Red, MainStatusBar.SettingColor(false));

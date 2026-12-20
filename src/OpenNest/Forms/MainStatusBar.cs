@@ -234,16 +234,11 @@ namespace OpenNest.Forms
             material.Text = MainStatusText.Material(nest);
             ShowSetting(machine, MainStatusText.IsMachineSet(nest.Machine),
                 MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
-            ShowSetting(material, MainStatusText.IsMaterialSet(nest),
-                MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
-            // A material the machine has no cutting settings for shows in amber, saying so.
-            if (MainStatusText.IsMaterialSet(nest)
-                && NestMaterialChoices.MachineMismatch(MachineSettings.FindMachine(nest.Machine), nest.Material?.Name,
-                    nest.Material?.Grade, nest.Thickness, nest.Units, nest.ThicknessName) is { } mismatch)
-            {
-                material.ForeColor = WarningColor;
-                material.ToolTipText = MainStatusText.MaterialNotOnMachineToolTip(mismatch);
-            }
+            // Runs on every plate change: read the machine as last read, never waiting on the
+            // server or writing the built-in machine.
+            var (color, toolTip) = MaterialLook(nest, MachineSettings.Source.FindSavedMachine(nest.Machine, cachedOnly: true));
+            material.ForeColor = color;
+            material.ToolTipText = toolTip;
 
             plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
         }
@@ -254,6 +249,21 @@ namespace OpenNest.Forms
         /// so it reads on the status bar and dialog backgrounds.
         /// </summary>
         internal static readonly Color WarningColor = Color.FromArgb(176, 96, 0);
+
+        /// <summary>
+        /// The material label's color and tooltip: red while the nest lacks a material or
+        /// thickness, amber while <paramref name="machine"/> (the nest's) has no cutting settings
+        /// for them, saying so.
+        /// </summary>
+        internal static (Color Color, string ToolTip) MaterialLook(Nest nest, Data.MachineConfig machine)
+        {
+            if (!MainStatusText.IsMaterialSet(nest))
+                return (SettingColor(false), MainStatusText.MaterialNotSetToolTip);
+            return NestMaterialChoices.MachineMismatch(machine, nest.Material?.Name, nest.Material?.Grade,
+                    nest.Thickness, nest.Units, nest.ThicknessName) is { } mismatch
+                ? (WarningColor, MainStatusText.MaterialNotOnMachineToolTip(mismatch))
+                : (SettingColor(true), MainStatusText.MaterialToolTip);
+        }
 
         /// <summary>The color a machine or material label is shown in: red while the nest lacks it.</summary>
         internal static Color SettingColor(bool isSet) => isSet ? SystemColors.ControlText : Color.Red;
