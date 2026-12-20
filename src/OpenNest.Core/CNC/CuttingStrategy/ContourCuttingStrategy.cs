@@ -899,8 +899,9 @@ namespace OpenNest.CNC.CuttingStrategy
         /// reflex corner it bisects the notch. The result does not depend on which of
         /// the two edges meeting at the corner was picked. A curved lead-in at a convex
         /// perimeter corner uses the normal of the edge cut first, so its arc meets that
-        /// edge tangentially. Other styles and contour types keep
-        /// <see cref="ComputeLeadInNormal"/>.
+        /// edge tangentially. At a cutout corner under 90 degrees a straight lead-in follows
+        /// the inward bisector, ignoring the approach angle. Other styles and contour types
+        /// keep <see cref="ComputeLeadInNormal"/>.
         /// </summary>
         public static LeadIn ResolveLeadIn(
             Shape shape,
@@ -914,7 +915,11 @@ namespace OpenNest.CNC.CuttingStrategy
         )
         {
             normal = ComputeLeadInNormal(shape, point, entity, contourType, leadIn, winding);
-            if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
+            if (!TryGetCorner(shape, point, entity, out var corner))
+                return leadIn;
+            if (contourType == ContourType.Internal)
+                return AcuteCutoutCornerLeadIn(point, corner, leadIn, winding, ref normal);
+            if (contourType != ContourType.External)
                 return leadIn;
 
             // A curved lead meets the edge cut first tangentially; its center sits off that edge,
@@ -935,7 +940,9 @@ namespace OpenNest.CNC.CuttingStrategy
         /// along the edge cut last, when its end keeps <paramref name="clearance"/> from
         /// the contour; otherwise it is perpendicular to that edge. At a reflex corner it
         /// bisects the notch. An <see cref="ArcLeadOut"/> at a convex corner uses the normal of
-        /// the edge cut last. Other styles and contour types keep the entity normal.
+        /// the edge cut last. At a cutout corner under 90 degrees a <see cref="LineLeadOut"/>
+        /// follows the inward bisector, ignoring the approach angle. Other styles and contour
+        /// types keep the entity normal.
         /// </summary>
         public static LeadOut ResolveLeadOut(
             Shape shape,
@@ -949,7 +956,11 @@ namespace OpenNest.CNC.CuttingStrategy
         )
         {
             normal = ComputeNormal(point, entity, contourType, winding);
-            if (contourType != ContourType.External || !TryGetCorner(shape, point, entity, out var corner))
+            if (!TryGetCorner(shape, point, entity, out var corner))
+                return leadOut;
+            if (contourType == ContourType.Internal)
+                return AcuteCutoutCornerLeadOut(point, corner, leadOut, winding, ref normal);
+            if (contourType != ContourType.External)
                 return leadOut;
 
             // An arc leaves the edge cut last tangentially.
@@ -962,6 +973,72 @@ namespace OpenNest.CNC.CuttingStrategy
                 ? new LineLeadOut { Length = line.Length, ApproachAngle = 90 }
                 : leadOut;
         }
+
+        /// <summary>
+        /// At a cutout corner under 90 degrees on the slug side, a straight lead-in runs along the
+        /// inward bisector whatever its approach angle: the wedge of slug there is too narrow for a
+        /// lead turned off it (a lead of length L turned α off the bisector, 90 degrees minus its
+        /// approach angle, clears each wall by L·sin(half-angle − α)). <see cref="LineLineLeadIn"/>
+        /// keeps its dog-leg: only the leg into the corner follows the bisector, and the leg from
+        /// the pierce keeps its turn. Other corners and styles are unchanged.
+        /// </summary>
+        private static LeadIn AcuteCutoutCornerLeadIn(
+            Vector point,
+            ContourCorner corner,
+            LeadIn leadIn,
+            RotationType winding,
+            ref double normal
+        )
+        {
+            if (leadIn is not (LineLeadIn or LineLineLeadIn)
+                || AcuteCutoutBisector(point, corner, winding) is not { } bisector)
+                return leadIn;
+
+            normal = bisector;
+            return leadIn switch
+            {
+                LineLeadIn { ApproachAngle: not 90 } line => new LineLeadIn { Length = line.Length, ApproachAngle = 90 },
+                LineLineLeadIn { ApproachAngle1: not 90 } lineLine => new LineLineLeadIn
+                {
+                    Length1 = lineLine.Length1,
+                    Length2 = lineLine.Length2,
+                    ApproachAngle1 = 90,
+                    ApproachAngle2 = lineLine.ApproachAngle2,
+                },
+                _ => leadIn,
+            };
+        }
+
+        /// <summary>
+        /// Lead-out counterpart of <see cref="AcuteCutoutCornerLeadIn"/>: a
+        /// <see cref="LineLeadOut"/> at a cutout corner under 90 degrees leaves along the inward
+        /// bisector whatever its approach angle.
+        /// </summary>
+        private static LeadOut AcuteCutoutCornerLeadOut(
+            Vector point,
+            ContourCorner corner,
+            LeadOut leadOut,
+            RotationType winding,
+            ref double normal
+        )
+        {
+            if (leadOut is not LineLeadOut line || AcuteCutoutBisector(point, corner, winding) is not { } bisector)
+                return leadOut;
+
+            normal = bisector;
+            return line.ApproachAngle == 90 ? line : new LineLeadOut { Length = line.Length, ApproachAngle = 90 };
+        }
+
+        /// <summary>
+        /// The inward bisector of a cutout corner whose angle on the slug side is under 90 degrees:
+        /// a convex turn of the cutout's own winding whose travel tangents point more than 90
+        /// degrees apart. Null at any other corner, so 90 degrees exactly keeps the approach angle.
+        /// </summary>
+        private static double? AcuteCutoutBisector(Vector point, ContourCorner corner, RotationType winding) =>
+            ClassifyCorner(corner, winding) == CornerKind.Convex
+            && corner.TangentIn.DotProduct(corner.TangentOut) < -Tolerance.Epsilon
+                ? BisectCorner(point, corner, ContourType.Internal, winding)
+                : null;
 
         /// <summary>
         /// Corner handling shared by <see cref="ResolveLeadIn"/> and

@@ -258,6 +258,169 @@ public class CutoutCornerLeadInTests
         Assert.Equal(expected, actual);
     }
 
+    public static IEnumerable<object[]> AcuteCorners()
+    {
+        foreach (var degrees in new[] { 30.0, 60.0, 89.0, 90.0 })
+            foreach (var reverse in new[] { false, true })
+                foreach (var approach in new[] { 90.0, 45.0 })
+                    foreach (var incoming in new[] { false, true })
+                        yield return new object[] { degrees, reverse, approach, incoming };
+    }
+
+    [Theory]
+    [MemberData(nameof(AcuteCorners))]
+    public void ApplySingleLeadIn_CutoutCornerUnder90_LeadInFollowsBisector(
+        double degrees, bool reverse, double approach, bool incoming)
+    {
+        var (part, shape, point, entity, wall) = TriangleCorner(degrees, reverse, incoming);
+        var parameters = new CuttingParameters
+        {
+            InternalLeadIn = new LineLeadIn { Length = LeadLength, ApproachAngle = approach },
+        };
+        var winding = ContourCuttingStrategy.DetermineWinding(shape);
+        var preview = ContourCuttingStrategy.ResolveLeadIn(shape, point, entity, ContourType.Internal,
+            parameters.InternalLeadIn, winding, parameters.GetEffectivePierceClearance(), out var previewNormal);
+
+        part.ApplySingleLeadIn(parameters, point, entity, ContourType.Internal);
+
+        var lead = SingleLeadIn(part);
+        // Manual placement previews the lead program generation emits.
+        AssertPoint(preview.GetPiercePoint(point, previewNormal), lead.StartPoint);
+        var bisector = Bisector(degrees);
+        if (degrees < 90)
+        {
+            AssertBisector(lead, point, bisector);
+            AssertInsideWedge(lead.StartPoint, point, wall, degrees);
+        }
+        else
+        {
+            // 90 degrees keeps today's rule: the approach angle turns the lead off the bisector.
+            var configured = parameters.InternalLeadIn.GetPiercePoint(point,
+                OpenNest.Math.Angle.NormalizeRad(bisector.Angle()));
+            AssertPoint(configured, lead.StartPoint);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AcuteCorners))]
+    public void ApplySingleLeadIn_CutoutCornerUnder90_LeadOutFollowsBisector(
+        double degrees, bool reverse, double approach, bool incoming)
+    {
+        const double leadOutLength = 0.05;
+        var (part, shape, point, entity, wall) = TriangleCorner(degrees, reverse, incoming);
+        var parameters = Parameters();
+        parameters.InternalLeadOut = new LineLeadOut { Length = leadOutLength, ApproachAngle = approach };
+        var winding = ContourCuttingStrategy.DetermineWinding(shape);
+
+        part.ApplySingleLeadIn(parameters, point, entity, ContourType.Internal);
+
+        var leadOut = Assert.IsType<Line>(Assert.Single(
+            part.Program.ToGeometry().Where(e => e.Layer == SpecialLayers.Leadout)));
+        AssertPoint(point, leadOut.StartPoint);
+        if (degrees < 90)
+        {
+            AssertPoint(point + Bisector(degrees) * leadOutLength, leadOut.EndPoint);
+            AssertInsideWedge(leadOut.EndPoint, point, wall, degrees);
+        }
+        else
+        {
+            // 90 degrees keeps today's rule: the picked edge's normal, turned by the approach angle.
+            var normal = ContourCuttingStrategy.ComputeNormal(point, entity, ContourType.Internal, winding);
+            var expected = Assert.IsType<LinearMove>(Assert.Single(parameters.InternalLeadOut.Generate(point, normal)));
+            AssertPoint(expected.EndPoint, leadOut.EndPoint);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplySingleLeadIn_CutoutCornerUnder90_LineLineLegIntoCornerFollowsBisector(bool reverse)
+    {
+        var (part, _, point, entity, _) = TriangleCorner(60, reverse, incoming: false);
+        var parameters = new CuttingParameters
+        {
+            InternalLeadIn = new LineLineLeadIn
+            {
+                Length1 = 0.03,
+                ApproachAngle1 = 45,
+                Length2 = LeadLength,
+                ApproachAngle2 = 90,
+            },
+        };
+
+        part.ApplySingleLeadIn(parameters, point, entity, ContourType.Internal);
+
+        var legs = part.Program.ToGeometry().Where(e => e.Layer == SpecialLayers.Leadin).Cast<Line>().ToList();
+        Assert.Equal(2, legs.Count);
+        AssertBisector(legs[1], point, Bisector(60));
+        // The leg from the pierce keeps its 90-degree turn off the leg into the corner.
+        var bisector = Bisector(60);
+        AssertPoint(legs[1].StartPoint + new Vector(-bisector.Y, bisector.X) * 0.03, legs[0].StartPoint);
+    }
+
+    [Fact]
+    public void ApplySingleLeadIn_RightCutoutCorner_LineLineKeepsPickedEdgeNormal()
+    {
+        var (part, shape, point, entity, _) = TriangleCorner(90, reverse: false, incoming: false);
+        var leadIn = new LineLineLeadIn { Length1 = 0.03, ApproachAngle1 = 45, Length2 = LeadLength, ApproachAngle2 = 90 };
+        var normal = ContourCuttingStrategy.ComputeNormal(point, entity, ContourType.Internal,
+            ContourCuttingStrategy.DetermineWinding(shape));
+
+        part.ApplySingleLeadIn(new CuttingParameters { InternalLeadIn = leadIn }, point, entity, ContourType.Internal);
+
+        var first = part.Program.ToGeometry().Where(e => e.Layer == SpecialLayers.Leadin).Cast<Line>().First();
+        AssertPoint(leadIn.GetPiercePoint(point, normal), first.StartPoint);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResolveLeadIn_CurvedStyleAtCutoutCornerUnder90_KeepsPickedEdgeNormal(bool reverse)
+    {
+        var (_, shape, point, entity, _) = TriangleCorner(30, reverse, incoming: false);
+        var winding = ContourCuttingStrategy.DetermineWinding(shape);
+        var arc = new ArcLeadIn { Radius = 0.05 };
+
+        var resolved = ContourCuttingStrategy.ResolveLeadIn(shape, point, entity, ContourType.Internal,
+            arc, winding, 0, out var normal);
+
+        Assert.Same(arc, resolved);
+        Assert.Equal(ContourCuttingStrategy.ComputeNormal(point, entity, ContourType.Internal, winding), normal);
+    }
+
+    // A triangular cutout whose corner at (3, 3) opens `degrees` from the +X edge; the other two
+    // corners stay acute or right but are never picked. Returns the line along the other wall.
+    private static (Part Part, Shape Shape, Vector Point, Entity Entity, Vector Wall) TriangleCorner(
+        double degrees, bool reverse, bool incoming)
+    {
+        var angle = degrees * System.Math.PI / 180;
+        var point = new Vector(3, 3);
+        var wall = new Vector(System.Math.Cos(angle), System.Math.Sin(angle));
+        var part = MakePart(new[] { point, point + new Vector(4, 0), point + wall * 2 }, reverse);
+        var shape = Cutout(part);
+        var entity = shape.Entities.OfType<Line>().First(e => (incoming ? e.EndPoint : e.StartPoint) == point);
+        return (part, shape, point, entity, wall);
+    }
+
+    private static Vector Bisector(double degrees)
+    {
+        var half = degrees * System.Math.PI / 360;
+        return new Vector(System.Math.Cos(half), System.Math.Sin(half));
+    }
+
+    // The lead's free end lies in the slug between the corner's walls (along +X and `wall`), as far
+    // from each as the bisector puts it: its length times the sine of half the corner angle.
+    private static void AssertInsideWedge(Vector end, Vector corner, Vector wall, double degrees)
+    {
+        var offset = end - corner;
+        var fromBase = offset.Y;
+        var fromWall = wall.X * offset.Y - wall.Y * offset.X;
+        var clearance = offset.DistanceTo(Vector.Zero) * System.Math.Sin(degrees * System.Math.PI / 360);
+        Assert.True(fromBase > 0 && -fromWall > 0, $"Lead end {end} leaves the slug.");
+        Assert.Equal(clearance, fromBase, 8);
+        Assert.Equal(clearance, -fromWall, 8);
+    }
+
     private static Vector[] Rectangle() => new[]
     {
         new Vector(2, 2), new Vector(2.282, 2),

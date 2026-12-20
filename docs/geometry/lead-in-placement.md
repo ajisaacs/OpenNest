@@ -14,15 +14,36 @@ and line/arc junctions using their local normals. Summing vectors avoids angle
 wraparound and edge-length weighting. Open contours, disconnected endpoints,
 zero-length edges, and cusps without a unique bisector retain the entity normal.
 
-The configured approach-angle offset is still applied relative to the computed
-normal; 90 degrees follows the bisector. Lead-in length is unchanged. Mid-edge
-points, external contours, circles, curved/composite lead-in styles, and
-lead-outs keep their existing placement rules.
+At a corner of 90 degrees or more, the configured approach-angle offset is still
+applied relative to the computed normal; 90 degrees follows the bisector, and a
+lead-out keeps the picked edge's normal. Lead-in length is unchanged. Mid-edge
+points, external contours, circles and curved lead-in styles keep their existing
+placement rules.
+
+### Corners under 90 degrees
+
+At a cutout corner whose angle on the slug side is under 90 degrees, the lead sits in a
+narrow wedge of slug. A straight lead of length L along the bisector clears each wall by
+L·sin(half the corner angle); turned off the bisector by α (90 degrees minus the approach
+angle setting) it clears only L·sin(half the corner angle − α), which goes negative once α
+passes half the corner angle (a 60-degree corner has 30 degrees of slack). So there the approach angle is ignored:
+
+- a `LineLeadIn` runs along the inward bisector;
+- a `LineLineLeadIn`'s leg into the corner (`Length2`, set by `ApproachAngle1`) runs along the
+  bisector, and the leg from the pierce keeps its turn (`ApproachAngle2`), so the lead checks
+  still decide whether it fits;
+- a `LineLeadOut` leaves along the inward bisector instead of the picked edge's normal.
+
+Curved styles (Arc, Line + Arc, Clean Hole, the arc lead-out) keep the picked edge's normal.
+At such a corner that normal points past the other wall into the part, so the lead checks
+refuse them and Plan Cutting picks another entry. Outside perimeter corners have their own
+rules (below). `ContourCuttingStrategy.ResolveLeadIn`/`ResolveLeadOut` apply the rule, so
+automatic assignment, Plan Cutting and Plate > Place Lead-in (with its preview) agree.
 
 This is a local direction correction, not a whole-path clearance guarantee.
 An excessively long lead-in or an approach angle rotated away from the bisector
 can still leave a small cutout. General non-circular containment/length clamping
-and sharp-corner handling for curved/composite lead-ins remain separate work.
+and sharp-corner handling for curved lead-ins remain separate work.
 
 ## Outside perimeter corners
 

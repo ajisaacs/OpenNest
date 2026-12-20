@@ -126,6 +126,11 @@ lead-out) meet the contour smoothly, curving the same way the cut goes, so the h
 doesn't change direction where the lead joins the cut. When a lead-in starts at an outside
 corner, the curve lines up with the edge that is cut first and stays clear of the part.
 
+At a sharp hole corner (under 90°), a **Line** lead-in or lead-out runs straight down the
+middle of the corner whatever its **Approach angle**, since a lead turned off that line
+would cut into the part. Curved leads don't fit there, so the plan starts those holes
+somewhere else.
+
 With lead-in type **None**, the cut pierces right on the contour. The plan allows it,
 but the check before posting still reports **Missing lead-ins**.
 
