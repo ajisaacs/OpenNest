@@ -418,7 +418,9 @@ same per-pair clearance cannot skip, in ring order, and ray parity reads only th
 whose extents reach the point's row. Material capture certifies its boundaries the same
 way, sweeping extents along X instead of pairing every boundary with every other, so a
 part with thousands of holes stays within the limit. A pierce zone skips material farther than its
-radius by the same gap. Every prefix of a part repeats its earlier contours' leads, so one search
+radius by the same gap, and within a material it measures the pierce only against the boundaries
+whose extents lie within that radius (the same grid), in the search and in the pre-post review, so
+a perforated part's pierces are not each measured against every hole. Every prefix of a part repeats its earlier contours' leads, so one search
 remembers each other-material verdict by the lead curve's exact bits and the material's
 reference, and charges the native query budget the scan ran; replay never uses it. An arc's
 extent is its whole supporting circle widened to the distance at which the native

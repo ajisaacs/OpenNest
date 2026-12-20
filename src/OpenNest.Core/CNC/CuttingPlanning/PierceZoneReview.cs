@@ -99,7 +99,7 @@ internal static class PierceZoneReview
                 {
                     if (materials[other] is not { IsComplete: true } material || other == index && breakLead)
                         continue;
-                    var distance = LeadPathValidator.MaterialDistance(pierce, material, ref budget, token);
+                    var distance = LeadPathValidator.MaterialDistance(pierce, material, radius, ref budget, token);
                     if (!LeadPathValidator.IsInsideZone(distance, radius))
                         continue;
                     var what = other == index ? "its own part's material" : $"the material of part {other + 1}";

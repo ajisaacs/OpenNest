@@ -264,7 +264,7 @@ public static class LeadPathValidator
                 // The pierce's distance to the material when it is inside the zone, else null.
                 double? Clearance(LeadMaterialSnapshot material)
                 {
-                    var distance = MaterialDistance(start, material, ref budget, token);
+                    var distance = MaterialDistance(start, material, pierceRadius, ref budget, token);
                     return IsInsideZone(distance, pierceRadius) ? distance : null;
                 }
 
@@ -385,6 +385,29 @@ public static class LeadPathValidator
     {
         var nearest = double.PositiveInfinity;
         foreach (var boundary in material.Rings.SelectMany(r => r))
+        {
+            token.ThrowIfCancellationRequested();
+            if (--budget < 0)
+                throw new NotSupportedException("Lead validation exceeds the native query limit.");
+            nearest = System.Math.Min(nearest, boundary.DistanceTo(point));
+        }
+        return nearest;
+    }
+
+    /// <summary>
+    /// As <see cref="MaterialDistance(Vector, LeadMaterialSnapshot, ref int, CancellationToken)"/>
+    /// when some boundary lies within <paramref name="within"/> of <paramref name="point"/>; otherwise
+    /// a distance of at least <paramref name="within"/> (infinity when no boundary is near). Only the
+    /// boundaries whose extents a query reaching <paramref name="within"/> cannot skip are measured
+    /// (<see cref="LeadMaterialSnapshot.BoundariesNear"/>): a skipped boundary is farther than that, so
+    /// a pierce zone of that radius gets the full scan's answer, and a part with thousands of holes
+    /// does not measure every pierce against every hole.
+    /// </summary>
+    internal static double MaterialDistance(Vector point, LeadMaterialSnapshot material, double within,
+        ref int budget, CancellationToken token)
+    {
+        var nearest = double.PositiveInfinity;
+        foreach (var boundary in material.BoundariesNear(new(point.X, point.Y, point.X, point.Y), within))
         {
             token.ThrowIfCancellationRequested();
             if (--budget < 0)
