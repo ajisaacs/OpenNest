@@ -280,7 +280,7 @@ namespace OpenNest.Forms.Commands
             };
             // Using a layout stops the search only; the caller's source still discards everything.
             using var search = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-            progressForm.ShowPlanStrip(target.PlateView.ColorScheme, chooseLayout ? search.Cancel : null);
+            progressForm.ShowPlanStrip(target.PlateView.ColorScheme, chooseLayout ? search.Cancel : null, target.Nest.Units);
             var receivingProgress = true;
             bool Receiving() => receivingProgress && !target.IsDisposed && !search.IsCancellationRequested;
             var progress = new Progress<NestProgress>(p =>

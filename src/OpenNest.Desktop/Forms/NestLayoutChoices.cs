@@ -97,15 +97,64 @@ namespace OpenNest.Forms
         public SheetRemnant? Remnant { get; }
 
         /// <summary>"2 sheets · 130 parts · 29.9% used · 112.4 to right edge on sheet 2".</summary>
-        public string Summary
+        public string Summary => SummaryWith(null);
+
+        /// <summary>
+        /// <see cref="Summary"/> with the total sheet area after the utilization, in square feet
+        /// for an inch nest and square meters for a metric one, and, given a
+        /// <paramref name="baseline"/> other than this layout, how much more or less sheet this
+        /// layout takes than it:
+        /// "7 sheets · 292 parts · 83.6% used · 392 sq ft (+1.6% vs best) · 18.38 to top on sheet 7".
+        /// Areas that print alike are "same as best". A layout placing a different number of
+        /// parts says so, since its sheet area does not compare like for like:
+        /// "(−20.0% vs best, 12 fewer parts)".
+        /// </summary>
+        public string SummaryAgainst(Units units, NestLayoutChoice baseline = null, string baselineName = "best")
         {
-            get
-            {
-                var text = $"{SheetCount} {(SheetCount == 1 ? "sheet" : "sheets")} · {PartCount} parts · {Utilization:P1} used";
-                if (Remnant is not { } remnant)
-                    return text;
-                return SheetCount == 1 ? $"{text} · {remnant}" : $"{text} · {remnant} on sheet {SheetCount}";
-            }
+            var usage = SheetAreaText(units);
+            if (baseline == null || ReferenceEquals(baseline, this) || baseline.SheetArea <= 0)
+                return SummaryWith(usage);
+            var versus = usage == baseline.SheetAreaText(units)
+                ? $"same as {baselineName}"
+                : $"{AreaVersus(baseline)} vs {baselineName}";
+            var parts = PartCount - baseline.PartCount;
+            if (parts != 0)
+                versus = $"{versus}, {System.Math.Abs(parts)} {(parts > 0 ? "more" : "fewer")} {(System.Math.Abs(parts) == 1 ? "part" : "parts")}";
+            return SummaryWith($"{usage} ({versus})");
+        }
+
+        private string SummaryWith(string usage)
+        {
+            var text = $"{SheetCount} {(SheetCount == 1 ? "sheet" : "sheets")} · {PartCount} parts · {Utilization:P1} used";
+            if (usage != null)
+                text = $"{text} · {usage}";
+            if (Remnant is not { } remnant)
+                return text;
+            return SheetCount == 1 ? $"{text} · {remnant}" : $"{text} · {remnant} on sheet {SheetCount}";
+        }
+
+        /// <summary>The sheets' total area: "386 sq ft" for inches, "35.86 m²" for millimeters.</summary>
+        public string SheetAreaText(Units units) => units == Units.Millimeters
+            ? $"{SheetArea / 1e6:#,0.##} m²"
+            : $"{SheetArea / 144:#,0.#} sq ft";
+
+        /// <summary>
+        /// This layout's sheet area against <paramref name="baseline"/>'s, to a tenth of a percent:
+        /// "+1.6%" when it takes more sheet, "−2.0%" when less, "+&lt;0.1%" or "−&lt;0.1%" when
+        /// the difference rounds away, "0.0%" when there is none. Null when the baseline has no
+        /// sheet area to compare with.
+        /// </summary>
+        public string AreaVersus(NestLayoutChoice baseline)
+        {
+            ArgumentNullException.ThrowIfNull(baseline);
+            if (baseline.SheetArea <= 0)
+                return null;
+            var difference = SheetArea - baseline.SheetArea;
+            if (System.Math.Abs(difference) <= Tolerance.Epsilon)
+                return "0.0%";
+            var sign = difference > 0 ? "+" : "−";
+            var change = System.Math.Round(System.Math.Abs(difference) / baseline.SheetArea * 100, 1, MidpointRounding.AwayFromZero);
+            return change < 0.1 ? $"{sign}<0.1%" : $"{sign}{change:0.0}%";
         }
 
         /// <summary>

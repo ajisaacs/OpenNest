@@ -127,8 +127,10 @@ namespace OpenNest.Forms
         /// With <paramref name="stopSearch"/> the user may pick a card and use that layout: during
         /// the run it stops the search (<paramref name="stopSearch"/>), and afterwards
         /// <see cref="ChooseLayoutAsync"/> waits for the pick. Without it the cards only show.
+        /// Each card gives its total sheet area in the nest's <paramref name="units"/>, and every
+        /// card after the first how much more or less sheet it takes than the first.
         /// </summary>
-        public void ShowPlanStrip(ColorScheme colorScheme, Action stopSearch = null)
+        public void ShowPlanStrip(ColorScheme colorScheme, Action stopSearch = null, Units units = Units.Inches)
         {
             if (layoutList != null)
                 return;
@@ -151,6 +153,7 @@ namespace OpenNest.Forms
             {
                 Dock = DockStyle.Fill,
                 ColorScheme = colorScheme,
+                Units = units,
                 AllowSelection = choosing,
                 EmptyText = "Waiting for the first complete plan…",
             };

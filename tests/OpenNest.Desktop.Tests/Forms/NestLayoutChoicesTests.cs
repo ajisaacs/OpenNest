@@ -86,6 +86,63 @@ public class NestLayoutChoicesTests
     }
 
     [Fact]
+    public void TheSummaryGivesTheTotalSheetArea_AndHowItComparesWithTheBest()
+    {
+        // 48 x 96 is 4608 sq in, 32 sq ft; a 60 x 120 sheet is 50 sq ft.
+        var stock = Stock();
+        var large = new NestPlateStock("large", new Size(60, 120), quantity: null, partSpacing: 0.25);
+        var best = Layout(Sheet(stock, (0, 0)), Sheet(stock, (0, 0), (0, 28)));
+        var larger = Layout(Sheet(stock, (0, 0)), Sheet(large, (0, 0), (0, 28)));
+        var smaller = Layout(Sheet(stock, (0, 0), (0, 28), (10, 0)));
+        var alike = Layout(Sheet(stock, (10, 0)), Sheet(stock, (0, 0), (0, 28)));
+
+        Assert.Equal("64 sq ft", best.SheetAreaText(Units.Inches));
+        Assert.Equal("82 sq ft", larger.SheetAreaText(Units.Inches));
+        Assert.Contains("% used · 64 sq ft · ", best.SummaryAgainst(Units.Inches, best));
+        Assert.Contains("· 82 sq ft (+28.1% vs best) ·", larger.SummaryAgainst(Units.Inches, best));
+        Assert.Contains("· 32 sq ft (−50.0% vs best) ·", smaller.SummaryAgainst(Units.Inches, best));
+        Assert.Contains("· 64 sq ft (same as best) ·", alike.SummaryAgainst(Units.Inches, best));
+        Assert.EndsWith("on sheet 2", larger.SummaryAgainst(Units.Inches, best));
+    }
+
+    [Fact]
+    public void ALayoutPlacingFewerParts_SaysSoBesideItsSheetArea()
+    {
+        var stock = Stock();
+        var best = Layout(Sheet(stock, (0, 0)), Sheet(stock, (0, 0), (0, 28)));
+        var fewer = Layout(Sheet(stock, (0, 0), (0, 28)));
+
+        Assert.Contains("· 32 sq ft (−50.0% vs best, 1 fewer part) ·", fewer.SummaryAgainst(Units.Inches, best));
+    }
+
+    [Fact]
+    public void ADifferenceTooSmallToRound_IsStillShownWhenTheAreasPrintApart()
+    {
+        // 3,200 against 3,200.67 sq ft: 0.02% apart.
+        static NestLayoutChoice Of(double width) =>
+            Layout(Sheet(new NestPlateStock("big", new Size(width, 960), quantity: null, partSpacing: 0.25), (0, 0)));
+        var best = Of(480);
+        var wider = Of(480.1);
+        var tiny = Of(480.001);
+
+        Assert.Equal("+<0.1%", wider.AreaVersus(best));
+        Assert.Contains("· 3,200.7 sq ft (+<0.1% vs best) ·", wider.SummaryAgainst(Units.Inches, best));
+        // 3,200.0067 sq ft prints as 3,200, as the best's does.
+        Assert.Contains("· 3,200 sq ft (same as best) ·", tiny.SummaryAgainst(Units.Inches, best));
+    }
+
+    [Fact]
+    public void AMetricNestGivesItsSheetAreaInSquareMeters()
+    {
+        // 1500 x 3000 mm is 4.5 m².
+        var stock = new NestPlateStock("metric", new Size(1500, 3000), quantity: null, partSpacing: 5);
+        var layout = Layout(Sheet(stock, (0, 0)), Sheet(stock, (0, 0)));
+
+        Assert.Equal("9 m²", layout.SheetAreaText(Units.Millimeters));
+        Assert.Contains("· 9 m² ·", layout.SummaryAgainst(Units.Millimeters));
+    }
+
+    [Fact]
     public void ANewBestReplacesItsFamilyAndKeepsTheOtherDirection()
     {
         var stock = Stock();

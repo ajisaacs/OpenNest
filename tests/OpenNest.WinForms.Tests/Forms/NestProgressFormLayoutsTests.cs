@@ -89,6 +89,10 @@ public class NestProgressFormLayoutsTests
         Assert.True(use.Enabled);
         Assert.Contains("76 to right edge", columns.Summary);
         Assert.Contains("28 to top", row.Summary);
+        // Each card gives its sheet area; the alternatives compare theirs with the best's.
+        var headers = Descendants(List(form)).OfType<Label>().Select(l => l.Text).ToList();
+        Assert.Contains(headers, t => t.Contains("Best so far") && t.Contains("· 32 sq ft ·"));
+        Assert.Contains(headers, t => t.Contains("Alternative 1") && t.Contains("· 32 sq ft (same as best) ·"));
     });
 
     [Fact]

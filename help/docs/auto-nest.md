@@ -181,7 +181,11 @@ nest. In Database mode the status bar shows the nest's [ledger holds](nest-serve
 The **Nesting Progress** window opens tall, most of the screen's height, so the layouts
 are easy to read. Under **TOP LAYOUTS** it shows the best layouts found so far, best
 first, each with its sheets and the free strip its last sheet leaves. Each one places the
-parts differently: the same layout on a larger sheet isn't listed again. **Stop** throws
+parts differently: the same layout on a larger sheet isn't listed again. Each layout's
+line gives the total area of its sheets (square feet, or square meters in a metric nest);
+the layouts after the first also say how much more or less sheet they take than the
+first, such as **392 sq ft (+1.6% vs best)**, and how many more or fewer parts they place
+when that differs. **Stop** throws
 the run away and leaves your nest as it was. See
 [Your first nest](first-nest.md#run-auto-nest) for a picture.
 

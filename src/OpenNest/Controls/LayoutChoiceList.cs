@@ -44,6 +44,19 @@ namespace OpenNest.Controls
             }
         }
 
+        /// <summary>The nest's units, for each layout's total sheet area.</summary>
+        public Units Units
+        {
+            get => units;
+            set
+            {
+                units = value;
+                Refill();
+            }
+        }
+
+        private Units units = Units.Inches;
+
         /// <summary>The text shown when there are no layouts.</summary>
         public string EmptyText { get; set; } = "No layouts yet";
 
@@ -119,10 +132,14 @@ namespace OpenNest.Controls
             }
 
             var now = pinned ?? choices.FirstOrDefault();
+            // Every layout's sheet area is compared with the first card's.
+            var baseline = choices.FirstOrDefault();
+            var baselineName = firstIsBest ? "best" : "alternative 1";
             for (var i = 0; i < cards.Count; i++)
             {
                 var title = i == 0 && firstIsBest ? bestLabel : $"Alternative {(firstIsBest ? i : i + 1)}";
-                cards[i].Fill(choices[i], title, allowSelection, ReferenceEquals(choices[i], now));
+                var summary = choices[i].SummaryAgainst(units, baseline, baselineName);
+                cards[i].Fill(choices[i], title, summary, allowSelection, ReferenceEquals(choices[i], now));
             }
             Arrange();
             ResumeLayout();
@@ -209,7 +226,7 @@ namespace OpenNest.Controls
 
             public NestLayoutChoice Choice { get; private set; }
 
-            public void Fill(NestLayoutChoice choice, string title, bool selectable, bool isSelected)
+            public void Fill(NestLayoutChoice choice, string title, string summary, bool selectable, bool isSelected)
             {
                 if (!ReferenceEquals(choice, Choice))
                 {
@@ -218,7 +235,7 @@ namespace OpenNest.Controls
                 }
                 var marked = selectable && isSelected;
                 var mark = !selectable ? "" : isSelected ? "●  " : "○  ";
-                header.Text = $"{mark}{title}   ·   {choice.Summary}";
+                header.Text = $"{mark}{title}   ·   {summary}";
                 header.Font = marked ? bold ??= new Font(Font, FontStyle.Bold) : Font;
                 header.ForeColor = marked ? Accent : Color.FromArgb(51, 51, 51);
                 BackColor = marked ? Accent : Border;

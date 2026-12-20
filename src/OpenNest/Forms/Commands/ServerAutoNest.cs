@@ -67,7 +67,7 @@ namespace OpenNest.Forms.Commands
                 AllowAccept = false,
                 HoldOpenUntilCompleted = true,
             };
-            progressForm.ShowPlanStrip(target.PlateView.ColorScheme);
+            progressForm.ShowPlanStrip(target.PlateView.ColorScheme, units: target.Nest.Units);
             var wait = WaitAsync(owner, jobs, job, submission, progressForm, cts);
             if (!wait.IsCompleted)
                 progressForm.ShowDialog(owner);
