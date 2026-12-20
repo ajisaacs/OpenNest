@@ -24,6 +24,7 @@ namespace OpenNest.Forms
         // The nest's stored thickness name and the thickness and material text it was shown
         // with: while both are untouched, the stored name stands.
         private string loadedThicknessName = "";
+        private double loadedThickness;
         private string loadedThicknessText;
         private string loadedMaterialText;
         // The default cost the box was filled with and its text: an untouched box keeps the exact value.
@@ -66,6 +67,7 @@ namespace OpenNest.Forms
             {
                 RefreshMachineThicknesses();
                 RefreshMachineWarning();
+                EnableCheck();
             };
             defaultCostBox.TextChanged += (sender, e) => EnableCheck();
             EnableCheck();
@@ -192,9 +194,13 @@ namespace OpenNest.Forms
             set { plateSettings.PartSpacing = value; }
         }
 
+        /// <summary>
+        /// The thickness in the box. While it shows the nest's thickness as loaded, that exact
+        /// value: a listed label reads as its entry's value, which may differ in the last digits.
+        /// </summary>
         public double Thickness
         {
-            get { return thicknessBox.Value; }
+            get { return loadedThicknessText != null && thicknessBox.Text == loadedThicknessText ? loadedThickness : thicknessBox.Value; }
             set { thicknessBox.Value = value; }
         }
 
@@ -209,11 +215,11 @@ namespace OpenNest.Forms
         {
             get
             {
-                if (!thicknessBox.TryGetValue(out var value) || value <= 0)
-                    return "";
                 if (loadedThicknessName.Length > 0 && thicknessBox.Text == loadedThicknessText
                     && materialBox.Text == loadedMaterialText)
                     return loadedThicknessName;
+                if (!thicknessBox.TryGetValue(out var value) || value <= 0)
+                    return "";
                 if (thicknessBox.UsedName is { Length: > 0 } configured)
                     return configured;
                 // A picked standard entry ("16 ga - 0.0598") names itself.
@@ -397,6 +403,7 @@ namespace OpenNest.Forms
             thicknessBox.Units = GetUnits();
             RefreshMachineThicknesses();
             RefreshMachineWarning();
+            EnableCheck();
         }
 
         public int Quadrant
@@ -484,6 +491,7 @@ namespace OpenNest.Forms
             SetUnits(values.Units);
             // Set once the units and the machine's thicknesses are, so it shows under its listed label.
             Thickness = values.Thickness;
+            loadedThickness = values.Thickness;
             loadedThicknessName = (values.ThicknessName ?? "").Trim();
             loadedThicknessText = thicknessBox.Text;
             loadedMaterialText = materialBox.Text;

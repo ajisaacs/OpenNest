@@ -126,13 +126,17 @@ namespace OpenNest.Controls
             FillItems();
         }
 
+        // The named used value the text picks by its label or name. Unnamed values read as
+        // StandardThicknesses reads their label, and a typed number is always that number, even
+        // where a name is one.
         private (string Label, double Value, string Name)? UsedEntryOf(string text)
         {
             var trimmed = (text ?? "").Trim();
-            if (trimmed.Length == 0)
+            if (trimmed.Length == 0
+                || double.TryParse(trimmed, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out _))
                 return null;
             foreach (var entry in usedEntries)
-                if (string.Equals(entry.Label, trimmed, StringComparison.OrdinalIgnoreCase))
+                if (entry.Name.Length > 0 && string.Equals(entry.Label, trimmed, StringComparison.OrdinalIgnoreCase))
                     return entry;
             var key = SharedListNames.Key(trimmed);
             foreach (var entry in usedEntries)
@@ -141,12 +145,12 @@ namespace OpenNest.Controls
             return null;
         }
 
-        // The used value shown for value, to the displayed precision.
+        // The named used value shown for value, to the displayed precision.
         private (string Label, double Value, string Name)? UsedEntryAt(double value)
         {
             var tolerance = units == Units.Millimeters ? 0.0005 : 0.00005;
             foreach (var entry in usedEntries)
-                if (System.Math.Abs(entry.Value - value) < tolerance)
+                if (entry.Name.Length > 0 && System.Math.Abs(entry.Value - value) < tolerance)
                     return entry;
             return null;
         }
@@ -199,6 +203,10 @@ namespace OpenNest.Controls
         private void FillItems()
         {
             var text = Text;
+            // A label of the old list may not read once the list changes: the thickness then
+            // shows under the new one, and the text changes, so listeners re-check it.
+            var shown = 0.0;
+            var readable = text.Trim().Length > 0 && TryGetValue(out shown);
             BeginUpdate();
             Items.Clear();
             usedEntries = usedValues
@@ -221,6 +229,8 @@ namespace OpenNest.Controls
             EndUpdate();
             if (Text != text)
                 Text = text;
+            if (readable && (!TryGetValue(out var now) || now != shown))
+                Value = shown;
         }
     }
 }

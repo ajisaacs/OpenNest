@@ -178,6 +178,69 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
+    public void OpenAndDone_LeavesTheThicknessAndItsNameExactlyAsStored()
+    {
+        RunSta(() =>
+        {
+            // A millimeter gauge saved as its rounded number, and a stored name on no thickness.
+            // (A blank stored name takes the suggested one, as it always has.)
+            var metric = new Nest { Material = new Material("Stainless", "304"), Thickness = 1.519, ThicknessName = "16 ga", Units = Units.Millimeters };
+            var blank = new Nest { Material = new Material("Stainless", "304"), Thickness = 0, ThicknessName = "TBD" };
+            foreach (var nest in new[] { metric, blank })
+            {
+                using var form = new EditNestInfoForm();
+                form.LoadNestInfo(nest);
+                var before = OpenNest.Desktop.NestInfoValues.UndoableKey(nest);
+                form.SaveNestInfo(nest);
+                Assert.Equal(before, OpenNest.Desktop.NestInfoValues.UndoableKey(nest));
+            }
+            Assert.Equal(1.519, metric.Thickness);
+            Assert.Equal("TBD", blank.ThicknessName);
+        });
+    }
+
+    [Fact]
+    public void ANamedThickness_StaysReadable_WhenTheMaterialOrUnitsChange()
+    {
+        RunSta(() =>
+        {
+            var machine = new Data.MachineConfig
+            {
+                Name = "Laser 1",
+                Materials =
+                {
+                    new Data.MaterialConfig
+                    {
+                        Name = "Stainless", Grade = "304",
+                        Thicknesses = { new Data.ThicknessConfig { Value = 0.06, Name = "16 ga SS" } },
+                    },
+                    new Data.MaterialConfig { Name = "Aluminum", Grade = "5052" },
+                },
+            };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(machine.Materials);
+            form.SetMachine(machine);
+            form.LoadNestInfo(AcceptanceNest());
+            var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
+            var materialBox = Assert.IsType<ComboBox>(form.Controls.Find("materialBox", true).Single());
+            var apply = form.Controls.Find("applyButton", true).Single();
+
+            thickness.SelectedItem = "16 ga SS - 0.06";
+            materialBox.Text = "Aluminum 5052";
+            Assert.True(thickness.IsValid);
+            Assert.Equal(0.06, form.Thickness);
+            Assert.True(apply.Enabled);
+
+            materialBox.Text = "Stainless 304";
+            thickness.SelectedItem = "16 ga SS - 0.06";
+            form.SetUnits(Units.Millimeters);
+            Assert.True(thickness.IsValid);
+            Assert.Equal(0.06, form.Thickness); // The number stays as the units change, as before.
+            Assert.True(apply.Enabled);
+        });
+    }
+
+    [Fact]
     public void ThicknessName_StoredOnTheNest_StandsUntilTheThicknessOrMaterialChanges()
     {
         RunSta(() =>
