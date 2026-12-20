@@ -660,6 +660,26 @@ regenerated part (see [drawing pins](#drawing-pins)). Their violations are not r
 - The [pre-post review](post-verification.md) checks locked leads again before posting;
   accepting the plan is not posting consent.
 
+### Place Lead-in on a planned part
+
+Plate > Place Lead-in (`Part.ApplySingleLeadIn`) on a part that already has leads (planned,
+or placed by hand before) moves only the chosen contour's entry:
+`ContourCuttingStrategy.ReplaceSingle` replaces that contour's run in the part's program, from
+the markers ahead of its arrival to the next contour's, with the contour led at the clicked
+point (lead-out per settings), in the same place in the order. Every other code stays as it
+was: the other contours' leads, the contour order, scribes, break cuts, slug slices and
+head-raise markers. The rapids into and out of the moved contour are marked as a planned
+emission marks them: head up when they leave a cutout's slug once, and with the safety raise when
+longer than `LongRapidRaiseDistance`; a mark already there is kept. Hole sub-programs are
+renumbered 1..n in call order and the replaced hole's dropped. The part is then locked, so a
+later Plan Cutting keeps it exactly (above). A part with no leads, or one whose contour is not
+cut by exactly one run (a tabbed cutout, a perimeter cut in several common-line pieces), is led
+as before: from its clean program, with only the chosen contour led. A common-line perimeter cut
+as one run (a partner's remainder, or an owner cut whole from its common line) is replaced by a
+whole led perimeter, as that fallback would also give: place lead-ins on common-line parts only
+when they are meant to be cut apart. Remove Lead-ins clears every lead on
+the part, placed or planned.
+
 ### Drawing pins
 
 A drawing's cut pins (`Drawing.CutPins`, from the drawing library) fix how named contours are

@@ -250,8 +250,10 @@ you want it, use **Plate > Place Lead-in**:
 2. Click the contour (the outside edge or a hole) to lock onto it.
 3. Click where the cut should start. The point snaps to corners and midpoints.
 
-Right-click to step back: first unlock the contour, then let go of the part. Lead-ins
-placed this way are locked, so Plan Cutting keeps them. **Plate > Remove Lead-ins**
+Right-click to step back: first unlock the contour, then let go of the part. On a part
+that already has lead-ins, only that contour's lead-in moves: the other contours keep
+their lead-ins and their place in the cut order. Lead-ins placed this way are locked,
+so Plan Cutting keeps them. **Plate > Remove Lead-ins**
 removes the current plate's lead-ins; **Nest > Remove Lead-ins (All Plates)** removes
 them all.
 

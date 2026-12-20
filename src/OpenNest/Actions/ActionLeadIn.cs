@@ -507,9 +507,6 @@ namespace OpenNest.Actions
         {
             using var change = plateView.BeginChange("Place Lead-In");
             change.MarkChanged();
-            if (selectedPart.HasManualLeadIns)
-                selectedPart.RemoveLeadIns();
-
             plateView.Plate.CuttingParameters ??= GetCurrentParameters();
             // A part the support grid cannot hold level is tabbed at the clicked entry.
             var parameters = Support.SupportTabSettings.ForManualLeadIn(GetCurrentParameters(),

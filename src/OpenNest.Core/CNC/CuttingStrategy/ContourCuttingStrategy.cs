@@ -6,7 +6,7 @@ using OpenNest.Math;
 
 namespace OpenNest.CNC.CuttingStrategy
 {
-    public class ContourCuttingStrategy
+    public partial class ContourCuttingStrategy
     {
         public CuttingParameters Parameters { get; set; }
 

@@ -103,6 +103,12 @@ namespace OpenNest
             CommitLeadIns(result.Program, parameters);
         }
 
+        /// <summary>
+        /// Places a lead-in on one contour at <paramref name="point"/> (Plate > Place Lead-in).
+        /// A part that is already cut (planned, or placed by hand) keeps its other contours'
+        /// leads and its contour order: only that contour's entry moves. A part with no leads,
+        /// or one whose contour is not cut as one run, is led afresh with only that contour led.
+        /// </summary>
         public void ApplySingleLeadIn(
             CNC.CuttingStrategy.CuttingParameters parameters,
             Geometry.Vector point,
@@ -110,9 +116,30 @@ namespace OpenNest
             CNC.CuttingStrategy.ContourType contourType
         )
         {
+            var kept = HasManualLeadIns
+                ? new CNC.CuttingStrategy.ContourCuttingStrategy { Parameters = parameters }
+                    .ReplaceSingle(Program, CleanProgram(preLeadInRotation), point, entity, contourType)
+                : null;
+            if (kept != null)
+            {
+                CommitLeadIns(kept, parameters);
+                return;
+            }
+
+            if (HasManualLeadIns)
+                RemoveLeadIns();
             var strategy = BeginLeadIns(parameters);
             var result = strategy.ApplySingle(Program, point, entity, contourType);
             CommitLeadIns(result.Program, parameters);
+        }
+
+        /// <summary>The drawing's program turned to <paramref name="rotation"/>, with no leads.</summary>
+        private Program CleanProgram(double rotation)
+        {
+            var program = BaseDrawing.Program.Clone() as Program;
+            if (!Math.Tolerance.IsEqualTo(rotation, 0))
+                program.Rotate(rotation);
+            return program;
         }
 
         /// <summary>Records the clean-drawing pose and returns the strategy for <paramref name="parameters"/>.</summary>
@@ -204,14 +231,9 @@ namespace OpenNest
 
         public void RemoveLeadIns()
         {
-            var rotation = preLeadInRotation;
             var location = Location;
-            Program = BaseDrawing.Program.Clone() as Program;
+            Program = CleanProgram(preLeadInRotation);
             ownsProgram = true;
-
-            if (!Math.Tolerance.IsEqualTo(rotation, 0))
-                Program.Rotate(rotation);
-
             Location = location;
             HasManualLeadIns = false;
             LeadInsLocked = false;
