@@ -80,7 +80,7 @@ public sealed partial class NestDatabase
         command.CommandText = StockCodeSchema;
         command.ExecuteNonQuery();
         var codes = new List<(Guid Id, IReadOnlyList<string> Codes)>();
-        command.CommandText = "SELECT id, file FROM nests";
+        command.CommandText = NestsHoldArchives(command) ? "SELECT id, file FROM nests" : "SELECT id, file FROM nest_files";
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())

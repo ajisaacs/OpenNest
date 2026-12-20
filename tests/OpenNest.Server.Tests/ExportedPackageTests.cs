@@ -68,7 +68,7 @@ public sealed class ExportedPackageTests : IDisposable
 
         using var upgraded = new NestDatabase(fresh.DatabasePath, pooling: false);
 
-        Assert.Equal(22L, Scalar(fresh.DatabasePath, "PRAGMA user_version"));
+        Assert.Equal(23L, Scalar(fresh.DatabasePath, "PRAGMA user_version"));
         Assert.Empty(upgraded.SearchExportedPackages("", 10).Items);
     }
 

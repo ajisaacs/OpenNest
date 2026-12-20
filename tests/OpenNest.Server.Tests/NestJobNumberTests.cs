@@ -61,7 +61,7 @@ public sealed class NestJobNumberTests
         Assert.Equal("Acme", record.Customer);
         Assert.Equal("", record.JobNumber);
         Assert.Equal("", Assert.Single(upgraded.History(id, 0, 10)!.Items).JobNumber);
-        Assert.Equal(22L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
+        Assert.Equal(23L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
     }
 
     private static NestRecord Record(string name, string jobNumber) => new()

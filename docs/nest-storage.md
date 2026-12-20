@@ -1306,8 +1306,20 @@ download host for the mirror; without it `/api/updates` shows the error and clie
 ## Storage
 
 `OpenNest.Server.NestDatabase` uses SQLite (`Microsoft.Data.Sqlite`) with
-`journal_mode=WAL`. Each row holds the metadata columns plus the `.nest`
-archive as a `BLOB`. The database file path comes from `--database=<path>` or
+`journal_mode=WAL`. Each `nests` row holds a nest's metadata; its current `.nest`
+archive is a `BLOB` in `nest_files`, keyed by the same id, and every revision's
+archive is in `nest_revisions`. Archives stay out of `nests` so that browsing, which
+counts, sorts and searches every row, reads only the metadata: stored in the row
+(before schema v23), each record took a page of its own among the archives and a
+first query on a cold cache read pages from across the whole database, seconds on a
+large one. Upgrading to v23 rebuilds `nests` without the column and copies every
+current archive into `nest_files` in one transaction, which on a large database
+takes as long as copying its current archives; the space the old rows held is reused
+by later writes, and the file only shrinks with a `VACUUM`. The copy is made before the
+old rows are dropped and the write-ahead log holds it until the commit, so leave free
+space of about twice the current archives (`SUM(fileSize)` over `nests`); a full disk
+rolls the upgrade back and the server keeps failing startup until space is freed. A server older than v23
+refuses to open a v23 database, so rolling back needs the pre-upgrade backup. The database file path comes from `--database=<path>` or
 `--database <path>`, then `OPENNEST_DB`, defaulting to `./data/nests.db`; a
 `--database` without a path, or given twice, fails startup. The server opens the
 database at startup, so an unusable path fails startup rather than the first request.

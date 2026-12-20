@@ -35,6 +35,7 @@ public sealed partial class NestDatabase : IDisposable
         {
             Execute("""
             PRAGMA journal_mode=WAL;
+            -- The original layout; migrations bring it to the current one (v23 moves file to nest_files).
             CREATE TABLE IF NOT EXISTS nests (
                 id           TEXT PRIMARY KEY,
                 name         TEXT NOT NULL,
@@ -134,7 +135,10 @@ public sealed partial class NestDatabase : IDisposable
         lock (_sync)
         {
             using var command = _connection.CreateCommand();
-            command.CommandText = "SELECT file FROM nests WHERE id = $id AND deleted=$deleted";
+            command.CommandText = """
+                SELECT f.file FROM nest_files f JOIN nests n ON n.id = f.id
+                WHERE n.id = $id AND n.deleted=$deleted
+                """;
             command.Parameters.AddWithValue("$deleted", deleted ? 1 : 0);
             command.Parameters.AddWithValue("$id", id.ToString());
             var value = command.ExecuteScalar();
@@ -155,13 +159,14 @@ public sealed partial class NestDatabase : IDisposable
             command.CommandText = """
                 INSERT INTO nests (id, name, customer, dateCreated, dateModified, material,
                     materialGrade, thickness, thicknessName, jobNumber, units, status, plateCount, partCount, comments, madeBy,
-                    fileSize, savedAt, file)
+                    fileSize, savedAt)
                 VALUES ($id, $name, $customer, $dateCreated, $dateModified, $material,
                     $materialGrade, $thickness, $thicknessName, $jobNumber, $units, $status, $plateCount, $partCount, $comments,
-                    $madeBy, $fileSize, $savedAt, $file)
+                    $madeBy, $fileSize, $savedAt)
                 """;
-            AddRecordParameters(command, id, record, file, updateFile: true);
+            AddRecordParameters(command, id, record, file);
             command.ExecuteNonQuery();
+            WriteFile(id, file, transaction);
             WriteStockCodes(id, file, transaction);
             Snapshot(id, transaction);
             transaction.Commit();
@@ -207,22 +212,36 @@ public sealed partial class NestDatabase : IDisposable
     {
         using var command = _connection.CreateCommand();
         command.Transaction = transaction;
-        const string fileClause = ", file = $file, fileSize = $fileSize";
-        command.CommandText = $"""
+        command.CommandText = """
                 UPDATE nests SET
                     name = $name, customer = $customer, dateCreated = $dateCreated,
                     dateModified = $dateModified, material = $material,
                     materialGrade = $materialGrade, thickness = $thickness, thicknessName = $thicknessName, jobNumber = $jobNumber, units = $units, status = $status, plateCount = $plateCount,
                     partCount = $partCount, comments = $comments, madeBy = $madeBy,
-                    savedAt = $savedAt, revision = $revision, restoredFromRevision=$source{fileClause}
+                    savedAt = $savedAt, revision = $revision, restoredFromRevision=$source, fileSize = $fileSize
                 WHERE id = $id
                 """;
-        AddRecordParameters(command, id, record, file, updateFile: file is not null);
+        AddRecordParameters(command, id, record, file);
         command.Parameters.AddWithValue("$revision", checked(currentRevision + 1));
         command.Parameters.AddWithValue("$source", (object?)sourceRevision ?? DBNull.Value);
         command.ExecuteNonQuery();
+        WriteFile(id, file, transaction);
         WriteStockCodes(id, file, transaction);
         Snapshot(id, transaction);
+    }
+
+    // Called only under _sync with the caller's transaction: the nest's current archive.
+    private void WriteFile(Guid id, byte[] file, SqliteTransaction transaction)
+    {
+        using var command = _connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO nest_files (id, file) VALUES ($id, $file)
+            ON CONFLICT(id) DO UPDATE SET file = excluded.file
+            """;
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$file", file);
+        command.ExecuteNonQuery();
     }
 
     public NestRecord? Restore(Guid id, int sourceRevision, int expectedRevision)
@@ -326,7 +345,10 @@ public sealed partial class NestDatabase : IDisposable
     {
         using var command = _connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"INSERT INTO nest_revisions ({RecordColumns}, file) SELECT {RecordColumns}, file FROM nests WHERE id=$id";
+        command.CommandText = $"""
+            INSERT INTO nest_revisions ({RecordColumns}, file)
+            SELECT {RecordColumns}, (SELECT file FROM nest_files WHERE nest_files.id = nests.id) FROM nests WHERE id=$id
+            """;
         command.Parameters.AddWithValue("$id", id.ToString());
         command.ExecuteNonQuery();
     }
@@ -345,6 +367,33 @@ public sealed partial class NestDatabase : IDisposable
 
     private void Migrate()
     {
+        // Runs from the constructor, before anything else can use the connection.
+        // v23 rebuilds nests, which the release tables reference. SQLite rebuilds a table
+        // with foreign keys off, which only takes effect outside a transaction, and checks
+        // them before committing (MoveNestFiles).
+        var rebuildsNests = ReadPragma("user_version") < 23 && ReadPragma("foreign_keys") == 1;
+        if (rebuildsNests)
+            Execute("PRAGMA foreign_keys=OFF");
+        try
+        {
+            MigrateSchema();
+        }
+        finally
+        {
+            if (rebuildsNests)
+                Execute("PRAGMA foreign_keys=ON");
+        }
+    }
+
+    private long ReadPragma(string name)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = $"PRAGMA {name}";
+        return (long)command.ExecuteScalar()!;
+    }
+
+    private void MigrateSchema()
+    {
         lock (_sync)
         {
             using var transaction = _connection.BeginTransaction();
@@ -352,7 +401,7 @@ public sealed partial class NestDatabase : IDisposable
             command.Transaction = transaction;
             command.CommandText = "PRAGMA user_version";
             var version = (long)command.ExecuteScalar()!;
-            if (version > 22) throw new InvalidOperationException("Database schema is newer than this server.");
+            if (version > 23) throw new InvalidOperationException("Database schema is newer than this server.");
             if (version == 0)
             {
                 command.CommandText = """
@@ -507,8 +556,81 @@ public sealed partial class NestDatabase : IDisposable
                 command.CommandText = ExportedPackageSchema;
                 command.ExecuteNonQuery();
             }
+            if (version < 23)
+                MoveNestFiles(command);
             transaction.Commit();
         }
+    }
+
+    // v23: each nest's current archive moves out of its nests row into nest_files. Stored in
+    // the row, every record took a page of its own among the archives, so every list query
+    // (count, sort, search) read pages scattered across the whole database: seconds on a cold
+    // cache. The rebuilt nests table holds only the metadata, packed into a few pages.
+    private static void MoveNestFiles(SqliteCommand command)
+    {
+        if (!NestsHoldArchives(command))
+        {
+            // Already in the v23 layout (a re-run from an earlier version number).
+            command.CommandText = $"CREATE TABLE IF NOT EXISTS nest_files ({NestFileColumns}); PRAGMA user_version=23;";
+            command.ExecuteNonQuery();
+            return;
+        }
+
+        command.CommandText = $"""
+            CREATE TABLE nests_v23 (
+                id                   TEXT PRIMARY KEY,
+                name                 TEXT NOT NULL,
+                customer             TEXT NOT NULL DEFAULT '',
+                dateCreated          TEXT NOT NULL,
+                dateModified         TEXT NOT NULL,
+                material             TEXT NOT NULL DEFAULT '',
+                thickness            REAL NOT NULL DEFAULT 0,
+                status               TEXT NOT NULL DEFAULT 'Quote',
+                plateCount           INTEGER NOT NULL DEFAULT 0,
+                partCount            INTEGER NOT NULL DEFAULT 0,
+                comments             TEXT NOT NULL DEFAULT '',
+                madeBy               TEXT NOT NULL DEFAULT '',
+                fileSize             INTEGER NOT NULL DEFAULT 0,
+                savedAt              TEXT NOT NULL,
+                revision             INTEGER NOT NULL DEFAULT 1,
+                deleted              INTEGER NOT NULL DEFAULT 0,
+                restoredFromRevision INTEGER,
+                materialGrade        TEXT NOT NULL DEFAULT '',
+                units                TEXT NOT NULL DEFAULT 'Inches',
+                thicknessName        TEXT NOT NULL DEFAULT '',
+                jobNumber            TEXT NOT NULL DEFAULT ''
+            );
+            INSERT INTO nests_v23 ({RecordColumns}) SELECT {RecordColumns} FROM nests;
+            CREATE TABLE nest_files ({NestFileColumns});
+            INSERT INTO nest_files (id, file) SELECT id, file FROM nests;
+            DROP TABLE nests;
+            ALTER TABLE nests_v23 RENAME TO nests;
+            CREATE INDEX ix_nests_savedAt ON nests(savedAt DESC);
+            """;
+        command.ExecuteNonQuery();
+        // Only the references the rebuild could break: release_nests is the one table that
+        // still points at nests (set_release_nests went in v9).
+        command.CommandText = "PRAGMA foreign_key_check(release_nests)";
+        using (var reader = command.ExecuteReader())
+        {
+            if (reader.Read())
+                throw new InvalidOperationException(
+                    $"Moving nest archives left a broken reference from {reader.GetString(0)} to {reader.GetString(2)}.");
+        }
+        command.CommandText = "PRAGMA user_version=23";
+        command.ExecuteNonQuery();
+    }
+
+    private const string NestFileColumns = "id TEXT PRIMARY KEY, file BLOB NOT NULL";
+
+    /// <summary>
+    /// True while nests rows still hold their archives (before v23). A database already in the
+    /// v23 layout keeps them in nest_files, so earlier backfills re-run on it read them there.
+    /// </summary>
+    private static bool NestsHoldArchives(SqliteCommand command)
+    {
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('nests') WHERE name='file'";
+        return (long)command.ExecuteScalar()! > 0;
     }
 
     // v12: records keep the archive's units, which their thickness is in. Every stored archive,
@@ -524,7 +646,9 @@ public sealed partial class NestDatabase : IDisposable
                 command.ExecuteNonQuery();
             }
             var millimeters = new List<long>();
-            command.CommandText = $"SELECT rowid, file FROM {table}";
+            command.CommandText = table == "nests" && !NestsHoldArchives(command)
+                ? "SELECT n.rowid, f.file FROM nests n JOIN nest_files f ON f.id = n.id"
+                : $"SELECT rowid, file FROM {table}";
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -681,8 +805,7 @@ public sealed partial class NestDatabase : IDisposable
         command.Parameters.AddWithValue("$pattern", "%" + escaped + "%");
     }
 
-    private static void AddRecordParameters(
-        SqliteCommand command, Guid id, NestRecord record, byte[]? file, bool updateFile)
+    private static void AddRecordParameters(SqliteCommand command, Guid id, NestRecord record, byte[] file)
     {
         command.Parameters.AddWithValue("$id", id.ToString());
         command.Parameters.AddWithValue("$name", record.Name);
@@ -701,11 +824,7 @@ public sealed partial class NestDatabase : IDisposable
         command.Parameters.AddWithValue("$comments", record.Comments);
         command.Parameters.AddWithValue("$madeBy", record.MadeBy);
         command.Parameters.AddWithValue("$savedAt", DateTime.Now.ToString("o"));
-        if (updateFile)
-        {
-            command.Parameters.AddWithValue("$file", file!);
-            command.Parameters.AddWithValue("$fileSize", file!.LongLength);
-        }
+        command.Parameters.AddWithValue("$fileSize", file.LongLength);
     }
 
     // Reads RecordColumns in order from column `first` on; a join may put other columns before them.
