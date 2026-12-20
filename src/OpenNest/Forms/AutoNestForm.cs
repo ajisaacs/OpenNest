@@ -50,6 +50,7 @@ namespace OpenNest.Forms
             SetPlateOptimizerVisible(false);
             UpdateLedgerButton();
             CommonLineUsage = nest?.CommonLineUsage ?? CommonLineUsage.Off;
+            PartOrientation = nest?.PartOrientation ?? PartOrientation.Any;
             // Always opens on New plates, so Current is never reused by accident.
             PlateSource = NestPlateSource.New;
             ledgerToolTip.SetToolTip(plateSourceComboBox,
@@ -63,7 +64,19 @@ namespace OpenNest.Forms
                 + "when it places more parts or uses fewer sheets; \"Whenever available\" also takes one that "
                 + "shortens the cut or uses less material, never at the cost of a part.");
 
+            ledgerToolTip.SetToolTip(oneWayBox,
+                "After nesting, turn copies lying differently from the rest of their part on a sheet back "
+                + "the same way, so they stack without turning, wherever they fit where they lay. Turns the "
+                + "layout needs, like paired triangles, stay; the nest never gets worse.");
+
             partsGrid.DataError += PartsGrid_DataError;
+        }
+
+        /// <summary>Whether the run turns copies back one way after nesting; saved to the nest when accepted.</summary>
+        public PartOrientation PartOrientation
+        {
+            get => oneWayBox.Checked ? PartOrientation.OneWay : PartOrientation.Any;
+            set => oneWayBox.Checked = value == PartOrientation.OneWay;
         }
 
         /// <summary>When the run may place parts on common lines; saved to the nest when accepted.</summary>

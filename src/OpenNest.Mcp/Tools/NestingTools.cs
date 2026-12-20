@@ -392,7 +392,11 @@ namespace OpenNest.Mcp.Tools
                     solver = new DeadlineNestingEngine(solver, bound);
                 result = NestPipeline.Run(solver, engineName, new NestPipelineRequest(engineName, remaining,
                     sheets == null ? NestStockBuilder.FromTemplate(template, null, noNewPlates ? available.Count : null) : offeredStock.stock,
-                    new NestJobOptions(maxPlates: limit)), notifier, cancellationToken);
+                    new NestJobOptions(maxPlates: limit)
+                    {
+                        // The loaded nest's choice, as Auto Nest in the desktops uses it.
+                        PartOrientation = _session.Nest?.PartOrientation ?? PartOrientation.Any,
+                    }), notifier, cancellationToken);
             }
             catch (NotSupportedException ex)
             {

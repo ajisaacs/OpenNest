@@ -165,6 +165,7 @@ namespace OpenNest.IO
                     ?? new(),
                 SalvageRate = nest.SalvageRate,
                 CommonLineUsage = CommonLineUsageNames.Format(nest.CommonLineUsage),
+                PartOrientation = PartOrientationNames.Format(nest.PartOrientation),
                 MinimumRemnantDimension = nest.MinimumRemnantDimension,
             };
         }

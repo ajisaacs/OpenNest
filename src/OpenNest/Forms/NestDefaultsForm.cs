@@ -41,6 +41,7 @@ namespace OpenNest.Forms
             (defaults.Units == Units.Millimeters ? millimetersRadio : inchesRadio).Checked = true;
             ShowValues(defaults);
             CommonLineUsage = defaults.CommonLineUsage;
+            oneWayBox.Checked = defaults.PartOrientation == PartOrientation.OneWay;
 
             sourceLabel.Text = source.Text;
             saveButton.Enabled = !source.ReadOnly;
@@ -79,6 +80,7 @@ namespace OpenNest.Forms
                 // With no machines on file there is nothing to choose, so keep the saved choice.
                 MachineId = NestDefaultsChoices.MachineIdToSave((machineCombo.SelectedItem as MachineChoice)?.Machine, savedMachineId),
                 CommonLineUsage = CommonLineUsage,
+                PartOrientation = oneWayBox.Checked ? PartOrientation.OneWay : PartOrientation.Any,
             };
         }
 

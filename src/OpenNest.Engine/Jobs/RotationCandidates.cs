@@ -119,7 +119,7 @@ public static class RotationCandidates
 
     private static bool IsFinite(Vector point) => double.IsFinite(point.X) && double.IsFinite(point.Y);
 
-    private static bool Matches(List<Vector> first, List<Vector> second, double tolerance)
+    internal static bool Matches(List<Vector> first, List<Vector> second, double tolerance)
     {
         if (System.Math.Abs(first.Max(p => p.X) - second.Max(p => p.X)) > tolerance
             || System.Math.Abs(first.Max(p => p.Y) - second.Max(p => p.Y)) > tolerance)

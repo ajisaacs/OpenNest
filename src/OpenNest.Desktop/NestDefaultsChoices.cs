@@ -30,6 +30,9 @@ public static class NestDefaultsChoices
     public const string CommonLineToolTip =
         "The common-line usage new nests start with. Only drawings with \"Allow common line\" set in Drawing Properties take part.";
 
+    public const string OneWayToolTip =
+        "Whether new nests turn copies back the same way on each sheet after nesting, wherever they fit where they lay.";
+
     /// <summary>The common-line list, in the order the WinForms box shows it.</summary>
     public static IReadOnlyList<(string Text, CommonLineUsage Usage)> CommonLineUsages { get; } =
     [

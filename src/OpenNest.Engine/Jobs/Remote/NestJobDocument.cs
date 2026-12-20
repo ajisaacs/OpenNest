@@ -81,6 +81,7 @@ public sealed class NestJobDocument
                 OffcutCut = o.OffcutCut,
                 CommonLineUsage = o.CommonLineUsage,
                 CommonLineKerf = o.CommonLineKerf,
+                PartOrientation = o.PartOrientation,
             } : null,
         };
         if (request.Options?.UsesCommonLines == true)
@@ -142,6 +143,8 @@ public sealed class NestJobDocument
                     : throw new FormatException("The nest job's common-line usage is not one this build knows."),
                 CommonLineKerf = double.IsFinite(o.CommonLineKerf) && o.CommonLineKerf >= 0 ? o.CommonLineKerf
                     : throw new FormatException("The nest job's common-line kerf is not a finite, nonnegative number."),
+                PartOrientation = Enum.IsDefined(o.PartOrientation) ? o.PartOrientation
+                    : throw new FormatException("The nest job's part orientation is not one this build knows."),
             }
             : null;
         return new NestPipelineRequest(EngineName, items,
@@ -194,5 +197,13 @@ public sealed class NestJobDocument
 
         /// <summary><see cref="NestJobOptions.CommonLineKerf"/>; absent (zero) before version 3.</summary>
         public double CommonLineKerf { get; set; }
+
+        /// <summary>
+        /// <see cref="NestJobOptions.PartOrientation"/>, omitted when any. It needs no version of its
+        /// own: it changes nothing the worker solves, only what the desktop's replay does with the
+        /// answers, and a reader that does not know it ignores it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public PartOrientation PartOrientation { get; set; }
     }
 }

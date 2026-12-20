@@ -62,6 +62,13 @@ namespace OpenNest.IO
             public string CommonLineUsage { get; init; }
 
             /// <summary>
+            /// <c>Nest.PartOrientation</c>: <c>"oneWay"</c>. Omitted for any orientation; an unknown
+            /// value reads as any.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string PartOrientation { get; init; }
+
+            /// <summary>
             /// Smallest remnant side in model units. Missing in older files, which load the Auto
             /// Nest default.
             /// </summary>

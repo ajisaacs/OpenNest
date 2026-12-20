@@ -491,6 +491,9 @@ public static class NestPipeline
                 canKeep = false;
             }
         }
+        // Keeping parts one way turns copies back after the engine, only where the layout holds.
+        if (canKeep && violations.Count == 0 && job.Options.KeepsPartsOneWay)
+            raw = OrientationTidy.Apply(job, raw, token);
         var freshness = NestPipelineDrawingFreshness.Changes(job, drawingsByPartId);
         violations.AddRange(freshness);
         if (freshness.Count > 0)

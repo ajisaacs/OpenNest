@@ -61,7 +61,8 @@ To change one plate instead, use **Plate > Edit**; see
 [**Machine**](machines.md#default-machine) and **Units**, the **Plate Size** (**Width**
 and **Length**), the **Quadrant** (click one to select it), the **Spacing**
 **Between parts** and from each of the **Plate edges**, and under **Auto Nest** the
-[**Common lines**](auto-nest.md#common-lines) choice new nests start with. Click
+[**Common lines**](auto-nest.md#common-lines) and
+[**Minimize rotations**](auto-nest.md#one-way) choices new nests start with. Click
 **Save**.
 
 **Plate > Set as Default** and **Tools > Save Current Plate as Defaults** copy the current

@@ -318,6 +318,24 @@ public class CommonLineAutoPlacementTests
     }
 
     [Fact]
+    public void JobDocument_CarriesOneWayPartsWithoutANewVersion()
+    {
+        var drawing = Chamfered();
+        var oneWay = NestJobDocument.From(Row(drawing, CommonLineUsage.Off) with
+        {
+            Options = new NestJobOptions { PartOrientation = PartOrientation.OneWay },
+        }, [drawing]);
+        Assert.Equal(NestJobDocument.CurrentVersion, oneWay.Version);
+        Assert.Contains("partOrientation", oneWay.ToJson());
+        var options = NestJobDocument.FromJson(oneWay.ToJson()).ToRequest([drawing]).Options!;
+        Assert.Equal(PartOrientation.OneWay, options.PartOrientation);
+
+        // Any is left out, so such a job is written exactly as before the setting existed.
+        var any = NestJobDocument.From(Row(drawing, CommonLineUsage.Off), [drawing]);
+        Assert.DoesNotContain("partOrientation", any.ToJson());
+    }
+
+    [Fact]
     public void Fill_OffIsThePlainFill()
     {
         var plate = new Plate(new Size(12.94, 55.6)) { PartSpacing = 0.25, EdgeSpacing = new Spacing(0.25, 0.25, 0.25, 0.25) };

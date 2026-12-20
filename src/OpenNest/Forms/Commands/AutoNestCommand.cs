@@ -36,6 +36,7 @@ namespace OpenNest.Forms.Commands
         private IReadOnlyList<LedgerStockRow> ledgerRows = Array.Empty<LedgerStockRow>();
         private bool nestOnServer;
         private CommonLineUsage commonLineUsage;
+        private PartOrientation partOrientation;
         private NestPlateSource plateSource;
 
         private AutoNestCommand(IWin32Window owner, EditNestForm target, List<NestItem> items,
@@ -101,6 +102,7 @@ namespace OpenNest.Forms.Commands
                 ledgerRows = form.OptimizePlateSize ? form.LedgerRows : Array.Empty<LedgerStockRow>(),
                 nestOnServer = form.NestOnServer,
                 commonLineUsage = form.CommonLineUsage,
+                partOrientation = form.PartOrientation,
                 plateSource = form.PlateSource,
             };
         }
@@ -126,6 +128,7 @@ namespace OpenNest.Forms.Commands
                     {
                         CommonLineUsage = commonLineUsage,
                         CommonLineKerf = CommonLineKerf(target),
+                        PartOrientation = partOrientation,
                     });
                 NestPipelineResult result;
                 ServerNestDecision server = null;
@@ -146,6 +149,7 @@ namespace OpenNest.Forms.Commands
                 {
                     AssignLedgerStock(result, applied);
                     target.Nest.CommonLineUsage = commonLineUsage;
+                    target.Nest.PartOrientation = partOrientation;
                     if (plateOptions?.Count > 0)
                     {
                         // Ledger rows and quantities are request-local inventory; the nest keeps
@@ -354,6 +358,7 @@ namespace OpenNest.Forms.Commands
                     {
                         CommonLineUsage = commonLineUsage,
                         CommonLineKerf = kerf,
+                        PartOrientation = partOrientation,
                     },
                     remaining => new NestPipelineRequest(EngineName, remaining.ToList(),
                         NestStockBuilder.FromTemplate(target.PlateView.Plate, plateOptions),
@@ -363,6 +368,7 @@ namespace OpenNest.Forms.Commands
                         {
                             CommonLineUsage = commonLineUsage,
                             CommonLineKerf = kerf,
+                            PartOrientation = partOrientation,
                         }),
                     plan => FillLeftoverAsync(plan, cts),
                     async request => (await SolveAndPickAsync(owner, target, request, cts)).Result,
@@ -468,6 +474,7 @@ namespace OpenNest.Forms.Commands
                 if (proposal.New != null)
                     AssignLedgerStock(proposal.New, newPlates);
                 target.Nest.CommonLineUsage = commonLineUsage;
+                target.Nest.PartOrientation = partOrientation;
                 if (proposal.New != null && plateOptions?.Count > 0)
                 {
                     if (savedOptions?.Count > 0)

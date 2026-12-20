@@ -23,6 +23,11 @@ Each engine's plain description (`NestingEngineInfo.Description`) is shown besid
 desktop engine lists. The main-window selection also picks Fill Area's strategy; a selection that
 is not one of these four strategies leaves Fill Area on Lattice, and its tooltip says so.
 
+When the job keeps parts one way (`NestJobOptions.PartOrientation`), the pipeline turns copies back
+to their type's most common orientation on each sheet after the engine, wherever they fit in place;
+the engines search as before. See [keeping parts one way](part-orientation.md).
+Without it every engine runs as described here.
+
 ### Leftovers after a fill
 
 The four strategies fill the high-demand parts first, then place the leftovers in two orders and

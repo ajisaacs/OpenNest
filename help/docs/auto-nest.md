@@ -96,6 +96,25 @@ nests start from **Common lines** in
 [**Tools > Nest Defaults**](nest-settings.md#nest-defaults). To join parts by hand, and
 for how they're cut and posted, see [Common lines](edit-plates.md#common-lines).
 
+## Minimize rotations {#one-way}
+
+To nest tightly, Auto Nest turns copies of a part freely: one column half a turn from
+the next, or triangles at several angles on one sheet. Whoever stacks the cut parts
+then has to turn every copy that lies differently from the rest.
+
+Tick **Minimize rotations** on the **Plates** tab to tidy that up. After
+nesting, Auto Nest turns each copy lying differently from most copies of its part on
+that sheet back the same way, if it fits in the spot it already had. The layout itself
+doesn't change: same sheets, same parts, each copy where it was. Copies that only fit
+turned, like triangles nested in pairs, stay turned, so the nest never gets worse.
+
+A copy that looks the same after a turn, like a plain rectangle turned end for end,
+doesn't count as turned. Holes and notches count: a plate with an off-center hole turned
+end for end is turned.
+
+The choice is saved with the nest. New nests start from **Minimize rotations** in
+[**Tools > Nest Defaults**](nest-settings.md#nest-defaults). **Fill Area** doesn't use it.
+
 ## Use the current plates {#plate-source}
 
 **Plates** on the **Plates** tab says where the parts go. It opens on **New plates**

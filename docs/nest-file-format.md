@@ -133,6 +133,10 @@ nonfinite or nonpositive kerf. Spans are not saved; they are derived from the pl
 Versions before it ignore the array, so they load the parts one kerf apart and report the
 pairs as part-spacing findings: never a silently different cut.
 
+The nest's optional `partOrientation` (`Nest.PartOrientation`) is `"oneWay"` when Auto Nest keeps
+each part type one way (see [keeping parts one way](part-orientation.md)). It is omitted for any
+orientation, the default; an unknown value reads as any, and older readers ignore it.
+
 The nest's optional `commonLineUsage` (`Nest.CommonLineUsage`) is `"whenItAddsParts"` or
 `"whenever"`: when Auto Nest and Fill Area may place parts on common lines themselves (see
 [automatic placement](common-line-cutting.md#automatic-placement)). It is omitted when off, the

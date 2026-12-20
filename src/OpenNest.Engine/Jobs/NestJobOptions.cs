@@ -59,7 +59,24 @@ public sealed class NestJobOptions
         {
             CommonLineUsage = CommonLineUsage,
             CommonLineKerf = CommonLineKerf,
+            PartOrientation = PartOrientation,
         };
+
+    /// <summary>
+    /// Whether the pipeline turns copies back one way on each sheet after the engine
+    /// (<see cref="OrientationTidy"/>, docs/part-orientation.md). <see cref="OpenNest.PartOrientation.Any"/>
+    /// by default, which leaves every layout as the engine gives it.
+    /// </summary>
+    public PartOrientation PartOrientation
+    {
+        get => partOrientation;
+        init => partOrientation = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(PartOrientation));
+    }
+
+    private readonly PartOrientation partOrientation;
+
+    /// <summary>True when turned copies are turned back (<see cref="OpenNest.PartOrientation.OneWay"/>).</summary>
+    public bool KeepsPartsOneWay => PartOrientation == PartOrientation.OneWay;
 
     /// <summary>
     /// When the pipeline may place parts that allow it on common lines, one

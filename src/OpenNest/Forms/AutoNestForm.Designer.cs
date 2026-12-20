@@ -29,6 +29,7 @@ namespace OpenNest.Forms
             this.nestOnServerBox = new System.Windows.Forms.CheckBox();
             this.commonLineLabel = new System.Windows.Forms.Label();
             this.commonLineComboBox = new System.Windows.Forms.ComboBox();
+            this.oneWayBox = new System.Windows.Forms.CheckBox();
             this.plateSourceLabel = new System.Windows.Forms.Label();
             this.plateSourceComboBox = new System.Windows.Forms.ComboBox();
             this.minRemnantLabel = new System.Windows.Forms.Label();
@@ -88,6 +89,7 @@ namespace OpenNest.Forms
             this.platesTab.Controls.Add(this.nestOnServerBox);
             this.platesTab.Controls.Add(this.commonLineLabel);
             this.platesTab.Controls.Add(this.commonLineComboBox);
+            this.platesTab.Controls.Add(this.oneWayBox);
             this.platesTab.Controls.Add(this.plateSourceLabel);
             this.platesTab.Controls.Add(this.plateSourceComboBox);
             this.platesTab.Location = new System.Drawing.Point(4, 25);
@@ -214,6 +216,16 @@ namespace OpenNest.Forms
             this.commonLineComboBox.Name = "commonLineComboBox";
             this.commonLineComboBox.Size = new System.Drawing.Size(188, 24);
             this.commonLineComboBox.TabIndex = 6;
+            //
+            // oneWayBox
+            //
+            this.oneWayBox.AutoSize = true;
+            this.oneWayBox.Location = new System.Drawing.Point(316, 426);
+            this.oneWayBox.Name = "oneWayBox";
+            this.oneWayBox.Size = new System.Drawing.Size(139, 20);
+            this.oneWayBox.TabIndex = 7;
+            this.oneWayBox.Text = "Minimize rotations";
+            this.oneWayBox.UseVisualStyleBackColor = true;
             //
             // minRemnantLabel
             //
@@ -401,6 +413,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolTip ledgerToolTip;
         private System.Windows.Forms.Label commonLineLabel;
         private System.Windows.Forms.ComboBox commonLineComboBox;
+        private System.Windows.Forms.CheckBox oneWayBox;
         private System.Windows.Forms.Label plateSourceLabel;
         private System.Windows.Forms.ComboBox plateSourceComboBox;
         private System.Windows.Forms.Label salvageRateLabel;

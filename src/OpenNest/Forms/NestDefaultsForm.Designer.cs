@@ -55,6 +55,7 @@ namespace OpenNest.Forms
             this.nestingGroup = new System.Windows.Forms.GroupBox();
             this.commonLineLabel = new System.Windows.Forms.Label();
             this.commonLineCombo = new System.Windows.Forms.ComboBox();
+            this.oneWayBox = new System.Windows.Forms.CheckBox();
             this.sourceLabel = new System.Windows.Forms.Label();
             this.saveButton = new System.Windows.Forms.Button();
             this.cancelButton = new System.Windows.Forms.Button();
@@ -240,6 +241,7 @@ namespace OpenNest.Forms
             //
             this.nestingGroup.Controls.Add(this.commonLineLabel);
             this.nestingGroup.Controls.Add(this.commonLineCombo);
+            this.nestingGroup.Controls.Add(this.oneWayBox);
             this.nestingGroup.Location = new System.Drawing.Point(12, 352);
             this.nestingGroup.Name = "nestingGroup";
             this.nestingGroup.Size = new System.Drawing.Size(576, 58);
@@ -268,6 +270,17 @@ namespace OpenNest.Forms
             this.commonLineCombo.Size = new System.Drawing.Size(180, 23);
             this.commonLineCombo.TabIndex = 1;
             this.toolTip.SetToolTip(this.commonLineCombo, "The common-line usage new nests start with. Only drawings with \"Allow common line\" set in Drawing Properties take part.");
+            //
+            // oneWayBox
+            //
+            this.oneWayBox.AutoSize = true;
+            this.oneWayBox.Location = new System.Drawing.Point(310, 25);
+            this.oneWayBox.Name = "oneWayBox";
+            this.oneWayBox.Size = new System.Drawing.Size(129, 19);
+            this.oneWayBox.TabIndex = 2;
+            this.oneWayBox.Text = "Minimize rotations";
+            this.oneWayBox.UseVisualStyleBackColor = true;
+            this.toolTip.SetToolTip(this.oneWayBox, "Whether new nests turn copies back the same way on each sheet after nesting, wherever they fit where they lay.");
             //
             // partSpacingLabel
             //
@@ -428,6 +441,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.GroupBox nestingGroup;
         private System.Windows.Forms.Label commonLineLabel;
         private System.Windows.Forms.ComboBox commonLineCombo;
+        private System.Windows.Forms.CheckBox oneWayBox;
         private System.Windows.Forms.GroupBox generalGroup;
         private System.Windows.Forms.Label machineLabel;
         private System.Windows.Forms.ComboBox machineCombo;

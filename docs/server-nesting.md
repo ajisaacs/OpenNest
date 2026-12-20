@@ -110,8 +110,10 @@ package and result on the server.
   entry as `NestStockJson` (size, quantity, spacing, quadrant, cost, clamp zones in plate
   coordinates, clamp rail, irregular outline), and the job options, including the common-line
   level and kerf. A job that uses common lines is written as version 3, so a worker without them
-  refuses it instead of solving it differently from the desktop's replay. A server job never sets
-  `SearchUntilCancelled` and never runs under a `DeadlineNestingEngine`: it has no time
+  refuses it instead of solving it differently from the desktop's replay. A job that keeps parts
+  one way ([`PartOrientation.OneWay`](part-orientation.md)) carries `partOrientation` with no new
+  version: the worker solves it the same either way, and the desktop's replay turns copies back.
+  A server job never sets `SearchUntilCancelled` and never runs under a `DeadlineNestingEngine`: it has no time
   limit, so a throttled worker finds the same nest a fast one does, later.
 - `drawings.nest`: a throwaway nest of exactly the items' drawings, written by `NestWriter`.
   The caller's nest is never written. Drawings are uploaded rather than referenced from the

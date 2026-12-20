@@ -45,6 +45,7 @@ namespace OpenNest.Desktop
                 {
                     CommonLineUsage = nest.CommonLineUsage,
                     CommonLineKerf = CommonLineKerf(template),
+                    PartOrientation = nest.PartOrientation,
                 });
         }
 

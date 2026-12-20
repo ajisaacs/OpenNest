@@ -415,4 +415,23 @@ public class NestDefaultsTests : IDisposable
         Assert.Equal(0.25, defaults.PartSpacing);
         Assert.Equal(CommonLineUsage.Off, NestDefaults.FromPlate(Units.Inches, plate).CommonLineUsage);
     }
+
+    [Fact]
+    public void PartOrientation_SavesLoadsAndCarriesThroughNests()
+    {
+        new NestDefaults { PartOrientation = PartOrientation.OneWay }.Save(_path);
+
+        Assert.Contains("\"partOrientation\": \"oneWay\"", File.ReadAllText(_path));
+        Assert.Equal(PartOrientation.OneWay, NestDefaults.Load(_path, out _).PartOrientation);
+        Assert.DoesNotContain("partOrientation", new NestDefaults().ToJson());
+
+        var target = new Nest();
+        NestDefaults.FromNest(new Nest { PartOrientation = PartOrientation.OneWay })
+            .ConvertedTo(Units.Millimeters).ApplyTo(target);
+        Assert.Equal(PartOrientation.OneWay, target.PartOrientation);
+
+        var saved = new NestDefaults { PartOrientation = PartOrientation.OneWay };
+        Assert.Equal(PartOrientation.OneWay,
+            NestDefaults.FromPlate(Units.Inches, new Plate(new Size(48, 120)), saved).PartOrientation);
+    }
 }

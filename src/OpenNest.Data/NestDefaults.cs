@@ -60,6 +60,12 @@ public sealed class NestDefaults
     public CommonLineUsage CommonLineUsage { get; set; }
 
     /// <summary>
+    /// Whether new nests keep each part type one way (<see cref="Nest.PartOrientation"/>). Any by
+    /// default; saved as <c>partOrientation</c> and omitted when any.
+    /// </summary>
+    public PartOrientation PartOrientation { get; set; }
+
+    /// <summary>
     /// The built-in defaults used when no file exists and for every field
     /// that is missing or invalid. Matches the historical
     /// File > New values (units default to Inches; callers
@@ -170,6 +176,9 @@ public sealed class NestDefaults
         if (dto.CommonLineUsage is { ValueKind: JsonValueKind.String } usage)
             defaults.CommonLineUsage = CommonLineUsageNames.Parse(usage.GetString());
 
+        if (dto.PartOrientation is { ValueKind: JsonValueKind.String } orientation)
+            defaults.PartOrientation = PartOrientationNames.Parse(orientation.GetString());
+
         return defaults;
     }
 
@@ -196,6 +205,7 @@ public sealed class NestDefaults
             EdgeSpacing = plate.EdgeSpacing,
             MachineId = nest.Machine?.Id,
             CommonLineUsage = nest.CommonLineUsage,
+            PartOrientation = nest.PartOrientation,
         };
     }
 
@@ -226,6 +236,7 @@ public sealed class NestDefaults
         ArgumentNullException.ThrowIfNull(saved);
         var defaults = FromPlate(units, plate);
         defaults.CommonLineUsage = saved.CommonLineUsage;
+        defaults.PartOrientation = saved.PartOrientation;
         return defaults;
     }
 
@@ -248,6 +259,7 @@ public sealed class NestDefaults
                 Convert(EdgeSpacing.Right), Convert(EdgeSpacing.Top)),
             MachineId = MachineId,
             CommonLineUsage = CommonLineUsage,
+            PartOrientation = PartOrientation,
         };
     }
 
@@ -263,6 +275,7 @@ public sealed class NestDefaults
         plate.PartSpacing = PartSpacing;
         plate.EdgeSpacing = EdgeSpacing;
         nest.CommonLineUsage = CommonLineUsage;
+        nest.PartOrientation = PartOrientation;
     }
 
     /// <summary>
@@ -294,6 +307,8 @@ public sealed class NestDefaults
             MachineId = MachineId is { } machineId ? JsonSerializer.SerializeToElement(machineId.ToString()) : null,
             CommonLineUsage = CommonLineUsageNames.Format(CommonLineUsage) is { } usage
                 ? JsonSerializer.SerializeToElement(usage) : null,
+            PartOrientation = PartOrientationNames.Format(PartOrientation) is { } orientation
+                ? JsonSerializer.SerializeToElement(orientation) : null,
         };
 
         return JsonSerializer.Serialize(dto, JsonOptions);
@@ -330,6 +345,8 @@ public sealed class NestDefaults
         public JsonElement? MachineId { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public JsonElement? CommonLineUsage { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? PartOrientation { get; init; }
     }
 
     private sealed record SizeDto

@@ -194,6 +194,7 @@ public static class NestRenest
             {
                 // The engine has no machine defaults: a plate's saved cutting kerf, if any.
                 CommonLineUsage = nest.CommonLineUsage,
+                PartOrientation = nest.PartOrientation,
                 CommonLineKerf = nest.Plates.Select(p => p.CuttingParameters?.Kerf ?? 0)
                     .FirstOrDefault(k => double.IsFinite(k) && k > 0),
             });

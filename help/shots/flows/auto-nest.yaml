@@ -24,14 +24,14 @@ steps:
 
   - select_tab: {window: auto, tab: Plates}
   - wait: 1
-  - keys: {window: auto, id: engineComboBox, text: '%{DOWN}'}
+  - keys: {window: auto, id: engineComboBox, text: '{F4}'}
   - wait: 1
   - capture: {name: auto-nest-engines, window: auto}
-  - keys: {window: auto, id: engineComboBox, text: '%{UP}'}
-  - keys: {window: auto, id: commonLineComboBox, text: '%{DOWN}'}
+  - keys: {window: auto, id: engineComboBox, text: '{F4}'}
+  - keys: {window: auto, id: commonLineComboBox, text: '{F4}'}
   - wait: 1
   - capture: {name: auto-nest-common-lines, window: auto}
-  - keys: {window: auto, id: commonLineComboBox, text: '%{UP}'}
+  - keys: {window: auto, id: commonLineComboBox, text: '{F4}'}
   - click: {window: auto, id: optimizePlateSizeBox, wait: 1}
   - capture: {name: auto-nest-stock, window: auto}
 

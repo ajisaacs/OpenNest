@@ -764,6 +764,7 @@ namespace OpenNest.IO
             // Stock options: sheet sizes and salvage rate
             nest.SalvageRate = dto.SalvageRate;
             nest.CommonLineUsage = CommonLineUsageNames.Parse(dto.CommonLineUsage);
+            nest.PartOrientation = PartOrientationNames.Parse(dto.PartOrientation);
             nest.MinimumRemnantDimension = double.IsFinite(dto.MinimumRemnantDimension)
                 && dto.MinimumRemnantDimension > 0
                     ? dto.MinimumRemnantDimension

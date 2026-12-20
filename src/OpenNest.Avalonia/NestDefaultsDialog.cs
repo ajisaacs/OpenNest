@@ -37,6 +37,7 @@ namespace OpenNest.Avalonia
         private readonly NumericUpDown edgeTop = Box("EdgeTop", NestDefaultsChoices.SpacingMinimum);
         private readonly QuadrantPicker quadrant = new() { Name = "Quadrant", Width = 200, Height = 126 };
         private readonly ComboBox commonLines = new() { Name = "CommonLines", MinWidth = 180 };
+        private readonly CheckBox oneWay = new() { Name = "OneWay", Content = "Minimize rotations" };
         private readonly List<TextBlock> unitLabels = new();
         private Units shownUnits;
 
@@ -61,6 +62,8 @@ namespace OpenNest.Avalonia
             commonLines.ItemsSource = NestDefaultsChoices.CommonLineUsages.Select(c => c.Text).ToList();
             commonLines.SelectedIndex = NestDefaultsChoices.CommonLineIndex(defaults.CommonLineUsage);
             ToolTip.SetTip(commonLines, NestDefaultsChoices.CommonLineToolTip);
+            oneWay.IsChecked = defaults.PartOrientation == PartOrientation.OneWay;
+            ToolTip.SetTip(oneWay, NestDefaultsChoices.OneWayToolTip);
             inches.IsCheckedChanged += (_, _) => UnitsChanged();
 
             var save = new Button { Name = "Save", Content = "Save", IsDefault = true, MinWidth = 90, IsEnabled = !source.ReadOnly };
@@ -91,7 +94,7 @@ namespace OpenNest.Avalonia
             Place(spacing, new TextBlock { Text = "Plate", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, 1, 5);
             Place(spacing, WithUnit(edgeRight), 1, 6);
             Place(spacing, WithUnit(edgeBottom), 2, 5);
-            var nesting = Grid2(("Common lines:", commonLines));
+            var nesting = Grid2(("Common lines:", commonLines), ("Orientation:", oneWay));
 
             var groups = new[]
             {
@@ -159,6 +162,7 @@ namespace OpenNest.Avalonia
             // With no machines on file there is nothing to choose, so keep the saved choice.
             MachineId = NestDefaultsChoices.MachineIdToSave(machine.SelectedItem as MachineConfig, savedMachineId),
             CommonLineUsage = NestDefaultsChoices.CommonLineAt(commonLines.SelectedIndex),
+            PartOrientation = oneWay.IsChecked == true ? PartOrientation.OneWay : PartOrientation.Any,
         };
 
         private void ShowValues(NestDefaults defaults)
