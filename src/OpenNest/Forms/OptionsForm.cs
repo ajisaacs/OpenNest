@@ -134,7 +134,7 @@ namespace OpenNest.Forms
                 Name = "Name",
                 HeaderText = "Post processor",
                 ReadOnly = true,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                Width = 220,
                 MinimumWidth = 120,
             });
 
