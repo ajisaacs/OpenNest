@@ -14,7 +14,11 @@ namespace OpenNest.Forms
         private DateTime dateCreated;
         private DateTime dateLastModified;
         private List<MaterialConfig> materialCatalog = new();
-        private string gradeMaterialKey = "";
+        private MachineConfig machine;
+        // The material and grade last set and the text they showed: while the box still shows
+        // that text, they are read back exactly as set.
+        private (string Name, string Grade) setMaterial = ("", "");
+        private string setMaterialText = "";
         private bool offerNewNestDefaults;
         private string shownMadeBy = "";
         private List<MachineConfig> thicknessMachines = new();
@@ -28,8 +32,8 @@ namespace OpenNest.Forms
         {
             InitializeComponent();
 
-            foreach (var name in PostProcessorMaterials.Names)
-                materialBox.Items.Add(name);
+            RefreshMaterials();
+            machineWarningLabel.ForeColor = MainStatusBar.WarningColor;
 
             statusBox.Format += (sender, e) =>
             {
@@ -55,13 +59,15 @@ namespace OpenNest.Forms
             {
                 EnableCheck();
                 RefreshThicknessName(thicknessEdited: true);
+                RefreshMachineWarning();
             };
             materialBox.TextChanged += (sender, e) =>
             {
-                RefreshGrades();
+                RefreshMachineThicknesses();
                 RefreshThicknessName(thicknessEdited: false);
+                RefreshMachineWarning();
             };
-            gradeBox.TextChanged += (sender, e) => RefreshThicknessName(thicknessEdited: false);
+            thicknessNameBox.TextChanged += (sender, e) => RefreshMachineWarning();
             defaultCostBox.TextChanged += (sender, e) => EnableCheck();
             EnableCheck();
         }
@@ -236,46 +242,93 @@ namespace OpenNest.Forms
             namedThickness = value;
         }
 
+        /// <summary>The material named in the box (<see cref="NestMaterialChoices.Parse"/>).</summary>
         public string MaterialName
         {
-            get { return materialBox.Text; }
-            set { materialBox.Text = value; }
+            get { return ReadMaterial().Name; }
+            set
+            {
+                // A grade belongs to its material: a new material keeps it only when it has it too.
+                var (name, grade) = ReadMaterial();
+                if (SharedListNames.Key(value) != SharedListNames.Key(name))
+                {
+                    var grades = NestInfoValues.Grades(materialCatalog, value);
+                    grade = NestInfoValues.GradeAfterMaterialChange(SharedListNames.Key(name), value, grade, grades);
+                }
+                ShowMaterial(value, grade);
+            }
         }
 
+        /// <summary>The grade named in the box after its material.</summary>
         public string MaterialGrade
         {
-            get { return gradeBox.Text; }
-            set { gradeBox.Text = value; }
+            get { return ReadMaterial().Grade; }
+            set { ShowMaterial(ReadMaterial().Name, value); }
+        }
+
+        private (string Name, string Grade) ReadMaterial() =>
+            materialBox.Text == setMaterialText
+                ? setMaterial
+                : NestMaterialChoices.Parse(materialBox.Text, materialCatalog, PostProcessorMaterials.Names);
+
+        private void ShowMaterial(string name, string grade)
+        {
+            setMaterial = (name ?? "", grade ?? "");
+            setMaterialText = NestMaterialChoices.Text(name, grade);
+            materialBox.Text = setMaterialText;
         }
 
         /// <summary>
-        /// Offers the machine configurations' materials: their names join the material
-        /// list, and the grade list shows the grades on file for the chosen material.
+        /// The machine configurations' materials, for the material list when the nest's machine
+        /// has none and for reading a typed material and grade apart.
         /// </summary>
         public void SetMaterialCatalog(IEnumerable<MaterialConfig> materials)
         {
-            materialCatalog = materials.ToList();
-
-            var text = materialBox.Text;
-            var names = NestInfoValues.MaterialNames(materialBox.Items.Cast<string>(), materialCatalog).ToArray();
-            materialBox.Items.Clear();
-            materialBox.Items.AddRange(names);
-            materialBox.Text = text;
-            RefreshGrades();
+            materialCatalog = (materials ?? Enumerable.Empty<MaterialConfig>()).Where(m => m != null).ToList();
+            RefreshMaterials();
         }
 
         /// <summary>
-        /// Lists the grades on file for the typed material. A grade belongs to its
-        /// material, so changing the material clears a grade the new one does not have.
+        /// The nest's machine: the material list shows its materials and grades, the thickness
+        /// list its thicknesses of the chosen one first, and the dialog warns when it has no
+        /// cutting settings for the material and thickness. Null lists every machine's materials.
         /// </summary>
-        private void RefreshGrades()
+        public void SetMachine(MachineConfig nestMachine)
         {
-            var grades = NestInfoValues.Grades(materialCatalog, materialBox.Text);
-            var text = NestInfoValues.GradeAfterMaterialChange(gradeMaterialKey, materialBox.Text, gradeBox.Text, grades);
-            gradeMaterialKey = SharedListNames.Key(materialBox.Text);
-            gradeBox.Items.Clear();
-            gradeBox.Items.AddRange(grades.ToArray());
-            gradeBox.Text = text;
+            machine = nestMachine;
+            RefreshMaterials();
+        }
+
+        private void RefreshMaterials()
+        {
+            var text = materialBox.Text;
+            materialBox.BeginUpdate();
+            materialBox.Items.Clear();
+            materialBox.Items.AddRange(NestMaterialChoices.Texts(machine, materialCatalog, PostProcessorMaterials.Names).ToArray());
+            materialBox.EndUpdate();
+            if (materialBox.Text != text)
+                materialBox.Text = text;
+            RefreshMachineThicknesses();
+            RefreshMachineWarning();
+        }
+
+        // The machine's thicknesses of the chosen material lead the thickness list.
+        private void RefreshMachineThicknesses()
+        {
+            var (name, grade) = ReadMaterial();
+            thicknessBox.SetUsedValues(NestMaterialChoices.MachineThicknesses(machine, name, grade, GetUnits()));
+        }
+
+        /// <summary>The warning shown under the material; blank when the machine has the settings.</summary>
+        internal string MachineWarning => machineWarningLabel.Text;
+
+        private void RefreshMachineWarning()
+        {
+            var (name, grade) = ReadMaterial();
+            var warning = thicknessBox.TryGetValue(out var thickness)
+                ? NestMaterialChoices.MachineMismatch(machine, name, grade, thickness, GetUnits(), ThicknessName)
+                : null;
+            machineWarningLabel.Text = warning ?? "";
         }
 
         public NestStatus Status
@@ -335,6 +388,8 @@ namespace OpenNest.Forms
         {
             plateSettings.Units = GetUnits();
             thicknessBox.Units = GetUnits();
+            RefreshMachineThicknesses();
+            RefreshMachineWarning();
         }
 
         public int Quadrant
@@ -406,8 +461,7 @@ namespace OpenNest.Forms
             DateCreated = values.DateCreated;
             DateLastModified = values.DateLastModified;
             Thickness = values.Thickness;
-            MaterialName = values.MaterialName;
-            MaterialGrade = values.MaterialGrade;
+            ShowMaterial(values.MaterialName, values.MaterialGrade);
             // A stored name stands; a nest without one shows the suggested name.
             if (!string.IsNullOrWhiteSpace(values.ThicknessName))
                 ThicknessName = values.ThicknessName;

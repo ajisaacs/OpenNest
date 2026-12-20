@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Data;
@@ -16,13 +17,20 @@ namespace OpenNest.Controls
     {
         private Units units = Units.Inches;
         private double[] usedValues = Array.Empty<double>();
+        private int usedCount;
 
         public ThicknessComboBox()
         {
             DropDownStyle = ComboBoxStyle.DropDown;
+            // Drawn so a line divides the used values from the standard entries.
+            DrawMode = DrawMode.OwnerDrawFixed;
             MaxDropDownItems = 16;
             FillItems();
         }
+
+        /// <summary>How many entries at the top of the list are the used values (<see cref="SetUsedValues"/>).</summary>
+        [Browsable(false)]
+        public int UsedCount => usedCount;
 
         /// <summary>The units the listed values and typed numbers are in.</summary>
         [DefaultValue(Units.Inches)]
@@ -104,6 +112,25 @@ namespace OpenNest.Controls
                 });
         }
 
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            e.DrawBackground();
+            if (e.Index >= 0 && e.Index < Items.Count)
+            {
+                var color = (e.State & DrawItemState.Selected) != 0 ? SystemColors.HighlightText : ForeColor;
+                TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), e.Font, e.Bounds, color,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                // The list, not the edit box, divides the used values from the standard ones.
+                if ((e.State & DrawItemState.ComboBoxEdit) == 0 && e.Index == usedCount - 1 && usedCount < Items.Count)
+                {
+                    using var pen = new Pen(SystemColors.GrayText);
+                    e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                }
+            }
+            e.DrawFocusRectangle();
+            base.OnDrawItem(e);
+        }
+
         private void FillItems()
         {
             var text = Text;
@@ -112,6 +139,7 @@ namespace OpenNest.Controls
             var used = usedValues.Select(v => StandardThicknesses.Format(v, units)).Distinct().ToList();
             foreach (var label in used)
                 Items.Add(label);
+            usedCount = used.Count;
             foreach (var entry in StandardThicknesses.Entries)
             {
                 var label = StandardThicknesses.Label(entry, units);

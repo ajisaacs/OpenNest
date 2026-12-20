@@ -1027,6 +1027,7 @@ namespace OpenNest.Forms
                 OfferNewNestDefaults = true,
             };
             form.SetMaterialCatalog(MachineSettings.LoadMaterials());
+            form.SetMachine(MachineSettings.FindMachine(Nest.Machine));
             form.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(Nest));
             form.LoadNestInfo(Nest);
             _ = ShowReleaseOriginAsync(form);

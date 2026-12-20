@@ -289,6 +289,8 @@ namespace OpenNest.Forms
                     form.SelectNestMaterial(nest);
                 form.ShowDialog(this);
             }
+            // The machine may now have, or have lost, the nest's material and thickness.
+            statusBar.UpdatePlate();
         }
 
         private void InitializeAlignMenu()

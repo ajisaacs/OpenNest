@@ -1005,6 +1005,7 @@ public sealed class SavedNestsForm : Form
             if (IsDisposed) return;
             using var dialog = new EditNestInfoForm { AllowRename = true };
             dialog.SetMaterialCatalog(MachineSettings.LoadMaterials());
+            dialog.SetMachine(MachineSettings.FindMachine(nest.Machine));
             dialog.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(nest));
             dialog.LoadNestInfo(nest);
             while (true)

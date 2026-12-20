@@ -13,7 +13,10 @@ has one (otherwise the first grade on file). The thickness matches within 0.001 
 converting the nest's thickness to the machine's units, so a thickness rounded to three
 decimals (PEP stores 3/16 as 0.188) finds the machine's 0.1875; the nearest one wins. With no match, or no machine on
 file, nothing changes and the previous behavior applies. Lengths are converted from the
-machine's units to the nest's.
+machine's units to the nest's. Edit Nest and the status bar's material label warn of a nest
+whose machine has no match (`NestMaterialChoices.MachineMismatch`, amber); the dialog's one
+material box lists the machine's material and grade pairs and its thickness list starts with
+the machine's thicknesses for the chosen pair, while still accepting any typed value.
 
 A thickness's **Name / Gauge** ("16 ga") is display only: the tree shows it, Nest Information
 suggests it as the nest's thickness name, and the Open list and nest reports show a nest

@@ -28,6 +28,12 @@ namespace OpenNest.Forms
 
         /// <summary>The material label's tooltip while the nest lacks a material or thickness; the label is shown in red.</summary>
         public const string MaterialNotSetToolTip = "The material or thickness is not set. " + MaterialToolTip;
+
+        /// <summary>
+        /// The material label's tooltip while the nest's machine has no cutting settings for its
+        /// material and thickness (<see cref="NestMaterialChoices.MachineMismatch"/>); the label is shown in amber.
+        /// </summary>
+        public static string MaterialNotOnMachineToolTip(string mismatch) => mismatch + " " + MaterialToolTip;
         public const string VersionToolTip = "OpenNest version";
 
         /// <summary>Whether the location follows the mouse (the WinForms default) rather than only left clicks.</summary>

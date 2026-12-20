@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Collections;
 using OpenNest.Data.MaterialLedger;
+using OpenNest.Desktop;
 using OpenNest.Geometry;
 using OpenNest.Properties;
 
@@ -235,9 +236,24 @@ namespace OpenNest.Forms
                 MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
             ShowSetting(material, MainStatusText.IsMaterialSet(nest),
                 MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
+            // A material the machine has no cutting settings for shows in amber, saying so.
+            if (MainStatusText.IsMaterialSet(nest)
+                && NestMaterialChoices.MachineMismatch(MachineSettings.FindMachine(nest.Machine), nest.Material?.Name,
+                    nest.Material?.Grade, nest.Thickness, nest.Units, nest.ThicknessName) is { } mismatch)
+            {
+                material.ForeColor = WarningColor;
+                material.ToolTipText = MainStatusText.MaterialNotOnMachineToolTip(mismatch);
+            }
 
             plateUtil.Text = MainStatusText.Utilization(form.PlateView.Plate.Utilization());
         }
+
+        /// <summary>
+        /// The amber of a setting that is set but not backed by the machine, such as a material
+        /// and thickness the nest's machine has no cutting settings for; darker than DarkOrange
+        /// so it reads on the status bar and dialog backgrounds.
+        /// </summary>
+        internal static readonly Color WarningColor = Color.FromArgb(176, 96, 0);
 
         /// <summary>The color a machine or material label is shown in: red while the nest lacks it.</summary>
         internal static Color SettingColor(bool isSet) => isSet ? SystemColors.ControlText : Color.Red;

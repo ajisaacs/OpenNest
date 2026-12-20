@@ -20,7 +20,8 @@ can't read stops **Done** or **Save** instead of being read as zero.
 Right-click the material in the status bar for **Edit Nest...** and **Show in Machine
 Configuration...**, which opens the nest machine's settings for this material; see
 [Machines](machines.md). The material shows in red until the nest has both a material and a
-thickness.
+thickness, and in amber when the nest's machine has no cutting settings for that material
+and thickness; hover over it to see which is missing.
 
 **Info** tab:
 
@@ -30,10 +31,15 @@ thickness.
   By** starts with your name: the one you last typed there, or your Windows user name.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
-- **Material:** **Type**, **Grade**, **Thickness** and its **Name**. The type list
-  includes every material in **Tools > Machine Configuration**, and the grade list shows
-  the grades on file for the chosen type. Together with the [machine](machines.md), they decide the
-  starting lead-ins, kerf and cut-off settings.
+- **Material:** **Material**, **Thickness** and its **Name**. **Material** is the material
+  and grade together, such as **Mild Steel HR**, and lists those the nest's machine has in
+  **Tools > Machine Configuration** (every machine's, for a nest with no machine). You can
+  type one that isn't listed: a known material name followed by a grade reads as that
+  material and grade. The **Thickness** list starts with the thicknesses the machine has for
+  the chosen material, above a line, then the standard gauges and fractions. Together with
+  the [machine](machines.md), they decide the starting lead-ins, kerf and cut-off settings.
+  When the machine has no settings for the material and thickness, an amber line under them
+  says so, and this PC's cutting settings are used.
 - **Units:** **Inches** or **Millimeters**.
 
 **Defaults** tab: the **Size**, **Part Spacing**, **Edge Spacing** and **Quadrant** that

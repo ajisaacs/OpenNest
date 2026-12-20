@@ -374,7 +374,7 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
-    public void GradeList_FollowsMaterial_AndSavesChosenGrade()
+    public void MaterialBox_JoinsMaterialAndGrade_AndSavesThemApart()
     {
         RunSta(() =>
         {
@@ -387,21 +387,108 @@ public class EditNestInfoFormTests
                 new Data.MaterialConfig { Name = "Aluminum", Grade = "5052" },
             });
             form.LoadNestInfo(nest);
-            var gradeBox = Assert.IsType<ComboBox>(form.Controls.Find("gradeBox", true).Single());
+            var materialBox = Assert.IsType<ComboBox>(form.Controls.Find("materialBox", true).Single());
 
-            Assert.Equal(new[] { "304", "316" }, gradeBox.Items.Cast<string>());
+            Assert.Contains("Stainless 304", materialBox.Items.Cast<string>());
+            Assert.Contains("Stainless 316", materialBox.Items.Cast<string>());
+            Assert.Equal("Stainless 304", materialBox.Text);
+            Assert.Equal("Stainless", form.MaterialName);
             Assert.Equal("304", form.MaterialGrade);
 
+            // A grade belongs to its material: a new material drops one it does not have.
             form.MaterialName = "aluminum";
-            Assert.Equal(new[] { "5052" }, gradeBox.Items.Cast<string>());
             Assert.Equal("", form.MaterialGrade);
 
-            form.MaterialGrade = "5052";
+            materialBox.Text = "aluminum 5052";
+            Assert.Equal("Aluminum", form.MaterialName);
+            Assert.Equal("5052", form.MaterialGrade);
             form.SaveNestInfo(nest);
 
             Assert.Equal("Aluminum", nest.Material.Name);
             Assert.Equal("5052", nest.Material.Grade);
             Assert.Equal(0, nest.Material.Density);
+
+            // A grade the catalog lacks still reads after its material.
+            materialBox.Text = "Stainless 430";
+            Assert.Equal("Stainless", form.MaterialName);
+            Assert.Equal("430", form.MaterialGrade);
+        });
+    }
+
+    [Fact]
+    public void Machine_ListsItsMaterials_LeadsWithItsThicknesses_AndWarnsWithoutSettings()
+    {
+        RunSta(() =>
+        {
+            var machine = new Data.MachineConfig
+            {
+                Name = "Laser 1",
+                Materials =
+                {
+                    new Data.MaterialConfig
+                    {
+                        Name = "Mild Steel", Grade = "HR",
+                        Thicknesses = { new Data.ThicknessConfig { Value = 0.135 }, new Data.ThicknessConfig { Value = 0.075 } },
+                    },
+                    new Data.MaterialConfig
+                    {
+                        Name = "Mild Steel", Grade = "A36",
+                        Thicknesses = { new Data.ThicknessConfig { Value = 0.1793 } },
+                    },
+                },
+            };
+            var nest = new Nest
+            {
+                Material = new Material("Mild Steel", "HR"),
+                Thickness = 0.1793,
+                ThicknessName = "7 ga",
+                Units = Units.Inches,
+            };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(machine.Materials.Append(new Data.MaterialConfig { Name = "Brass", Grade = "260" }));
+            form.SetMachine(machine);
+            form.LoadNestInfo(nest);
+            var materialBox = Assert.IsType<ComboBox>(form.Controls.Find("materialBox", true).Single());
+            var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
+
+            // Only the machine's materials are listed.
+            Assert.Equal(new[] { "Mild Steel A36", "Mild Steel HR" }, materialBox.Items.Cast<string>());
+            // The machine's thicknesses of Mild Steel HR lead the list, thinnest first.
+            Assert.Equal(2, thickness.UsedCount);
+            Assert.Equal(new[] { "0.075", "0.135" }, thickness.Items.Cast<string>().Take(2));
+            Assert.Equal("Laser 1 has no Mild Steel HR in 7 ga (0.1793 in); this PC's cutting settings are used.",
+                form.MachineWarning);
+
+            materialBox.Text = "Mild Steel A36";
+            Assert.Equal(1, thickness.UsedCount);
+            Assert.Equal("", form.MachineWarning);
+
+            materialBox.Text = "Brass 260";
+            Assert.Equal(0, thickness.UsedCount);
+            Assert.Equal("Laser 1 has no Brass 260; this PC's cutting settings are used.", form.MachineWarning);
+        });
+    }
+
+    [Fact]
+    public void NoMachine_ListsEveryMachinesMaterials_AndNeverWarns()
+    {
+        RunSta(() =>
+        {
+            var nest = new Nest { Material = new Material("Copper", ""), Thickness = 0.25 };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(new[]
+            {
+                new Data.MaterialConfig { Name = "Mild Steel", Grade = "HR" },
+                new Data.MaterialConfig { Name = "Brass", Grade = "260" },
+            });
+            form.SetMachine(null);
+            form.LoadNestInfo(nest);
+            var materialBox = Assert.IsType<ComboBox>(form.Controls.Find("materialBox", true).Single());
+
+            Assert.Contains("Mild Steel HR", materialBox.Items.Cast<string>());
+            Assert.Contains("Brass 260", materialBox.Items.Cast<string>());
+            Assert.Equal("Copper", materialBox.Text);
+            Assert.Equal("", form.MachineWarning);
         });
     }
 
