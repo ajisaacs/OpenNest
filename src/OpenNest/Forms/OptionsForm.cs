@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using OpenNest.Controls;
@@ -13,13 +14,16 @@ namespace OpenNest.Forms
 {
     public partial class OptionsForm : Form
     {
-        public OptionsForm()
+        /// <param name="postNames">The loaded post processors' names, in load order.</param>
+        public OptionsForm(IReadOnlyList<string> postNames)
         {
             InitializeComponent();
             planningEffortBox.Minimum = (decimal)CuttingPlanBatch.MinimumBudgetMultiplier;
             planningEffortBox.Maximum = (decimal)CuttingPlanBatch.MaximumBudgetMultiplier;
             GridStyle.Apply(strategyGrid);
             BuildStrategyGrid();
+            GridStyle.Apply(postGrid);
+            BuildPostGrid(postNames);
             GridStyle.Apply(serverGrid);
             BuildServerGrid();
             navList.SelectedIndex = System.Math.Clamp(lastPageIndex, 0, pages.Length - 1);
@@ -121,6 +125,23 @@ namespace OpenNest.Forms
             }
         }
 
+        private void BuildPostGrid(IReadOnlyList<string> postNames)
+        {
+            postGrid.AutoGenerateColumns = false;
+            postGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Shown", HeaderText = "", Width = 32 });
+            postGrid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Name",
+                HeaderText = "Post processor",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                MinimumWidth = 120,
+            });
+
+            foreach (var name in postNames)
+                postGrid.Rows.Add(true, name);
+        }
+
         private void LoadSettings()
         {
             var options = ReadOptions();
@@ -162,6 +183,10 @@ namespace OpenNest.Forms
                 row.Cells["Enabled"].Value = !disabledNames.Contains(
                     (string)row.Cells["Name"].Value
                 );
+
+            var hiddenPosts = PostProcessorVisibility.ParseHidden(Settings.Default.HiddenPostProcessors);
+            foreach (DataGridViewRow row in postGrid.Rows)
+                row.Cells["Shown"].Value = !hiddenPosts.Contains((string)row.Cells["Name"].Value);
         }
 
         private void SaveSettings()
@@ -186,12 +211,18 @@ namespace OpenNest.Forms
                 DisabledStrategies = disabledNames,
             };
             WriteOptions(options);
+            Settings.Default.HiddenPostProcessors = PostProcessorVisibility.SaveEdits(
+                PostRows(), Settings.Default.HiddenPostProcessors);
             Settings.Default.Save();
             options.Apply();
 
             foreach (Form f in Application.OpenForms)
                 f.Invalidate(invalidateChildren: true);
         }
+
+        private IEnumerable<(string Name, bool Shown)> PostRows() =>
+            postGrid.Rows.Cast<DataGridViewRow>()
+                .Select(row => ((string)row.Cells["Name"].Value, row.Cells["Shown"].Value is not false));
 
         // The app settings in the shared Options model; they persist to user-settings.json under
         // the same names through AppDataSettingsProvider.

@@ -175,7 +175,8 @@ cut.
 ![Post button and its list of machines](images/first-nest-post-menu.png)
 
 1. Click the arrow beside **Post** on the toolbar (or use **Nest > Post**).
-2. Pick the machine's post processor.
+2. Pick the machine's post processor. If one you need isn't listed, it may be hidden in
+   [**Tools > Options > Post Processors**](nest-settings.md#options).
 
 ![Post processor settings](images/first-nest-post-settings.png)
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using OpenNest.Desktop;
 using OpenNest.Engine.BestFit;
 using OpenNest.Engine.Jobs;
 using OpenNest.Forms.Commands;
@@ -29,6 +30,9 @@ namespace OpenNest.Forms
         private readonly ToolStripButton btnCutPlanner;
         private readonly ToolStripButton btnSimulateCutting;
         private readonly ToolStripButton btnSequenceByPath;
+        // Every post that loaded, hidden ones included: hiding changes only the menus.
+        private IReadOnlyList<IPostProcessor> loadedPosts = Array.Empty<IPostProcessor>();
+
         private readonly ToolStripDropDownButton postButton = new()
         {
             Name = "btnPost",
@@ -224,20 +228,8 @@ namespace OpenNest.Forms
 
         private void LoadPosts(PostProcessorLoader.Result posts)
         {
-            foreach (var postProcessor in posts.PostProcessors)
-            {
-                var postProcessorMenuItem = new ToolStripMenuItem(postProcessor.Name);
-                postProcessorMenuItem.Tag = postProcessor;
-                postProcessorMenuItem.Click += PostProcessor_Click;
-                mnuNestPost.DropDownItems.Add(postProcessorMenuItem);
-
-                var toolbarPost = new ToolStripMenuItem(postProcessor.Name) { Tag = postProcessor };
-                toolbarPost.Click += PostProcessor_Click;
-                postButton.DropDownItems.Add(toolbarPost);
-            }
-
-            mnuNestPost.Visible = mnuNestPost.DropDownItems.Count > 0;
-            postButton.Visible = postButton.DropDownItems.Count > 0;
+            loadedPosts = posts.PostProcessors;
+            BuildPostMenus();
 
             // Database mode: offer this PC's settings to a server that has none yet; then move
             // the clamps saved before machines held them onto a machine, once.
@@ -251,6 +243,29 @@ namespace OpenNest.Forms
                 Shown += (_, _) => MessageBox.Show(this,
                     "These post processors could not be loaded:\n\n" + string.Join("\n", posts.Failures),
                     "Post Processors", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>Fills Nest &gt; Post and the toolbar's Post button with the posts not hidden in Options.</summary>
+        private void BuildPostMenus()
+        {
+            mnuNestPost.DropDownItems.Clear();
+            postButton.DropDownItems.Clear();
+            var hidden = PostProcessorVisibility.ParseHidden(Settings.Default.HiddenPostProcessors);
+            foreach (var postProcessor in PostProcessorVisibility.Shown(loadedPosts, hidden))
+            {
+                mnuNestPost.DropDownItems.Add(NewPostMenuItem(postProcessor));
+                postButton.DropDownItems.Add(NewPostMenuItem(postProcessor));
+            }
+
+            mnuNestPost.Visible = mnuNestPost.DropDownItems.Count > 0;
+            postButton.Visible = postButton.DropDownItems.Count > 0;
+        }
+
+        private ToolStripMenuItem NewPostMenuItem(IPostProcessor postProcessor)
+        {
+            var item = new ToolStripMenuItem(postProcessor.Name) { Tag = postProcessor };
+            item.Click += PostProcessor_Click;
+            return item;
         }
 
         #region Overrides

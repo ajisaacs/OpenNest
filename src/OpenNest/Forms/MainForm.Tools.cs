@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Actions;
 using OpenNest.Data;
@@ -244,8 +245,9 @@ namespace OpenNest.Forms
 
         private void Options_Click(object sender, EventArgs e)
         {
-            using var form = new OptionsForm();
-            form.ShowDialog(this);
+            using var form = new OptionsForm(loadedPosts.Select(post => post.Name).ToList());
+            if (form.ShowDialog(this) == DialogResult.OK)
+                BuildPostMenus();
             RefreshLedgerHolds(); // The ledger address or key may have changed.
         }
 

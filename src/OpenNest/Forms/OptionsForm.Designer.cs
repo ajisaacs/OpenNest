@@ -83,6 +83,17 @@ namespace OpenNest.Forms
                 MultiSelect = false,
             };
 
+            postGrid = new DataGridView
+            {
+                Name = "postGrid",
+                Dock = DockStyle.Fill,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+            };
+
             activeServerCombo = NewCombo("activeServerCombo", 360);
             activeServerCombo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             serverGrid = new DataGridView
@@ -128,6 +139,7 @@ namespace OpenNest.Forms
                 BuildGeneralPage(),
                 BuildNestingPage(),
                 BuildStrategyPage(),
+                BuildPostPage(),
                 serverPage = BuildServerPage(),
                 BuildLedgerPage(),
                 BuildUpdatesPage(),
@@ -248,6 +260,19 @@ namespace OpenNest.Forms
             frame.Controls.Add(strategyGrid);
             return NewPage("Fill Strategies",
                 "The strategies Fill tries, in order. Clear a strategy's box to skip it.", frame);
+        }
+
+        private Panel BuildPostPage()
+        {
+            var frame = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(1),
+                BackColor = Color.FromArgb(218, 218, 218),
+            };
+            frame.Controls.Add(postGrid);
+            return NewPage("Post Processors",
+                "The posts on the Post menus. Clear a post's box to hide it on this PC; it still loads.", frame);
         }
 
         private Panel BuildServerPage()
@@ -509,6 +534,7 @@ namespace OpenNest.Forms
         private Controls.NumericUpDown autoSizeFactorBox;
         private Controls.NumericUpDown planningEffortBox;
         private DataGridView strategyGrid;
+        private DataGridView postGrid;
         private ComboBox activeServerCombo;
         private DataGridView serverGrid;
         private Button removeServerButton;

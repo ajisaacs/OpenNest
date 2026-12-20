@@ -96,6 +96,11 @@ saves at once; **Cancel** drops the rest.
 **Fill Strategies**: the fill methods the engines try, in order. Clear a strategy's box
 to skip it. Leave them as they are unless you're asked to change them.
 
+**Post Processors**: the posts on **Nest > Post** and the toolbar's **Post** button.
+Clear a post's box to take it off both on this PC, for a machine your shop doesn't run
+or a post that isn't ready yet. It still loads, so its materials stay available;
+tick it again to bring it back. New posts show until you hide them.
+
 **Nest Server**: the [nest servers](nest-server.md#change-server-address) this PC uses.
 
 - **Saved servers** lists each server's **Name** and **URL**. Type in the blank last

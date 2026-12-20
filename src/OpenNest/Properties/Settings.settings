@@ -62,6 +62,9 @@
     <Setting Name="DisabledStrategies" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="HiddenPostProcessors" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="CuttingParametersJson" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

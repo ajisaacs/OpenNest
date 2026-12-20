@@ -260,6 +260,18 @@ namespace OpenNest.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string HiddenPostProcessors {
+            get {
+                return ((string)(this["HiddenPostProcessors"]));
+            }
+            set {
+                this["HiddenPostProcessors"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string CuttingParametersJson {
             get {
                 return ((string)(this["CuttingParametersJson"]));
