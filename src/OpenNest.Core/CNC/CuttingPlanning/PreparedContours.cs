@@ -735,7 +735,7 @@ public sealed class PreparedContours
             return Array.Empty<ContourChoice>();
         targets = targets.Where(t => t.Owner == this && t.ContourOrdinal == contourOrdinal).Take(max).ToArray();
         var depth = System.Math.Max(ParametersFor(contourOrdinal).GetEffectivePierceClearance(),
-            ApplicableLeadInLength(contourOrdinal));
+            ErosionDepth(contourOrdinal));
         var found = ErodedPierce.Find(shape, depth,
             targets.Select(t => t.Point).ToArray(), max);
         var entries = new List<ContourChoice>();
@@ -1056,6 +1056,22 @@ public sealed class PreparedContours
             LineLineLeadIn lineLine => lineLine.Length1,
             _ => 0,
         };
+
+    /// <summary>
+    /// How deep a cutout is eroded for its pierce: the configured straight lead's length, or for any other style how far its pierce
+    /// lies from the contour along the normal (an arc's radius at a quarter sweep, its diameter at
+    /// a half). A style with no reach, such as no lead-in, pierces on the cutout's wall.
+    /// </summary>
+    private double ErosionDepth(int contourOrdinal)
+    {
+        var lead = ParametersFor(contourOrdinal).InternalLeadIn;
+        if (lead is LineLeadIn line)
+            return line.Length;
+        if (lead is LineLineLeadIn lineLine)
+            return lineLine.Length1;
+        var reach = lead?.GetPiercePoint(Vector.Zero, 0).X ?? 0;
+        return double.IsFinite(reach) ? System.Math.Max(0, reach) : 0;
+    }
 
     /// <summary>
     /// The preferred catalog points for one contour: for each entity, its convex corner

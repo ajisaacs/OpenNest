@@ -101,7 +101,9 @@ Plan Cutting has tried every entry of a cutout and none fits, it erodes the cuto
 
 1. The cutout's pole of inaccessibility gives its inscribed radius, the deepest any erosion can go.
 2. The cutout is offset inward (`Clipper.InflatePaths`, negative) by the configured lead's length
-   or the pierce clearance (`GetEffectivePierceClearance`), whichever is greater, when it has room
+   (for a style with no length, such as an arc, how far its pierce lies from the wall along the
+   normal: the radius at a quarter sweep, the diameter at a half) or the pierce clearance
+   (`GetEffectivePierceClearance`), whichever is greater, when it has room
    for it, else by nine tenths
    (`ErodedPierce.DepthFraction`) of its inscribed radius, plus a margin for flattening, round
    joins and Clipper rounding. Shallower levels, down to half that depth, back it up.

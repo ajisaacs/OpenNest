@@ -284,10 +284,11 @@ namespace OpenNest.CNC.CuttingStrategy
             var shared = Parameters;
             try
             {
-                var inSlug = false;
+                SlugExit slug = null;
                 foreach (var choice in choices)
                 {
                     var arrival = result.Codes.Count;
+                    var cut = arrival;
                     var shape = shapes[choice.ContourOrdinal];
                     bool leftInSlug;
                     if (commonLine is { StartsOnCommonLine: true } && choice.ContourOrdinal == perimeterOrdinal
@@ -307,7 +308,7 @@ namespace OpenNest.CNC.CuttingStrategy
                     }
                     else if (commonLine != null && choice.ContourOrdinal == perimeterOrdinal)
                     {
-                        // The rapid out of a cutout's slug before it is still made head up.
+                        // The rapid out of a cutout's slug before it is still made head up when it leaves that cutout once.
                         Parameters = shared;
                         EmitCommonLinePerimeter(result, shape, commonLine);
                         leftInSlug = false;
@@ -320,6 +321,7 @@ namespace OpenNest.CNC.CuttingStrategy
                         // A cutout's slug is sliced directly before the cutout, so the head arrives
                         // at its first slice.
                         EmitSlugSlices(result, slugSlices?[choice.ContourOrdinal]);
+                        cut = result.Codes.Count;
                         leftInSlug = EmitContour(result, shape, choice.Point, shape.Entities[choice.EntityOrdinal],
                             choice.ContourOrdinal == perimeterOrdinal ? ContourType.External : null,
                             exactCirclePrograms: true, scrapPierce: choice.Pierce,
@@ -327,18 +329,87 @@ namespace OpenNest.CNC.CuttingStrategy
                             memoContour: choice.ContourOrdinal);
                     }
                     // A cutout's lead-out ends in its slug, which may drop or tip once cut free, so
-                    // the rapid out over the cut is made head up. An overcut or no lead-out leaves
-                    // from the cut itself and stays head down. A heat-aware jump is made head up too.
-                    // (A perimeter is never a hole sub-program, so only cutouts can arrive by a call.)
-                    if ((inSlug || choice.RaisesArrival) && arrival < result.Codes.Count
+                    // the rapid out over the cut is made head up when it leaves the cutout once; one that
+                    // would pass back over it stays head down for the checks to refuse. An overcut or no
+                    // lead-out leaves from the cut itself and stays head down. A heat-aware jump is made
+                    // head up too. (A perimeter is never a hole sub-program, so only cutouts can arrive
+                    // by a call.) The slug is read before a marker goes in ahead of the cut's codes.
+                    var left = leftInSlug ? SlugExit.After(result, cut) : null;
+                    if (RaisesArrival(result, arrival, slug, choice.RaisesArrival)
                         && result.Codes[arrival] is RapidMove or SubProgramCall)
                         result.Codes.Insert(arrival, new Comment(HeadRaise.Marker));
-                    inSlug = leftInSlug;
+                    slug = left;
                 }
             }
             finally
             {
                 Parameters = shared;
+            }
+        }
+
+        // Whether the rapid at the code index of an absolute program is made head up: a heat-aware
+        // jump always is, and the rapid out of a slug when it leaves that cutout once.
+        private static bool RaisesArrival(Program program, int arrival, SlugExit slug, bool heatJump) =>
+            arrival < program.Codes.Count
+            && (heatJump || slug != null && FirstArrival(program, arrival) is { } to && slug.LeavesOnce(to));
+
+        /// <summary>
+        /// Where a cutout's lead-out left the head, in its slug, and the cutout's cut. The rapid out
+        /// is made head up only when it meets that cut once on the way out, as the rapid checks
+        /// accept (<see cref="CuttingPlanning.ReleasedContourState"/>). One that passes back over a
+        /// re-entrant cutout stays head down, so the checks refuse it and planning looks for another
+        /// entry or order; a raise over it is left to the safest-route fallback.
+        /// </summary>
+        private sealed class SlugExit
+        {
+            private readonly Vector from;
+            private readonly List<Diagnostics.PostVerificationGeometry.Curve> cut;
+
+            private SlugExit(Vector from, List<Diagnostics.PostVerificationGeometry.Curve> cut)
+            {
+                this.from = from;
+                this.cut = cut;
+            }
+
+            // The cutout's cut and lead-out emitted from the code index on, in an absolute program.
+            // A round hole cut as a sub-program is convex: its exit always leaves it once. Anything
+            // that is not one closed cut gives null, so its exit stays head down for the checks.
+            internal static SlugExit After(Program program, int start)
+            {
+                var cut = new List<Diagnostics.PostVerificationGeometry.Curve>();
+                Vector? position = null;
+                for (var index = start; index < program.Codes.Count; index++)
+                {
+                    if (program.Codes[index] is SubProgramCall)
+                        return position == null ? new(Vector.Invalid, null) : null;
+                    if (program.Codes[index] is RapidMove && position != null)
+                        return null;
+                    if (program.Codes[index] is not Motion motion)
+                        continue;
+                    var end = motion.EndPoint;
+                    if (position is { } from && motion is not RapidMove
+                        && (motion as LinearMove)?.Layer is not (LayerType.Leadin or LayerType.Leadout)
+                        && (motion as ArcMove)?.Layer is not (LayerType.Leadin or LayerType.Leadout)
+                        && from.DistanceTo(end) > Diagnostics.PostVerificationGeometry.Epsilon)
+                        cut.Add(Diagnostics.PostVerificationGeometry.Curve.Create(from, end,
+                            (motion as ArcMove)?.CenterPoint, motion is ArcMove { Rotation: RotationType.CW }));
+                    position = end;
+                }
+                if (position is not { } exit || cut.Count == 0)
+                    return null;
+                if (cut[^1].End.DistanceTo(cut[0].Start) > Diagnostics.PostVerificationGeometry.Epsilon)
+                    cut.Add(Diagnostics.PostVerificationGeometry.Curve.Create(cut[^1].End, cut[0].Start, null, false));
+                return new(exit, cut);
+            }
+
+            internal bool LeavesOnce(Vector to)
+            {
+                if (cut == null)
+                    return true;
+                var token = System.Threading.CancellationToken.None;
+                return Diagnostics.PostVerificationGeometry.Inside(from, cut, token)
+                    && !Diagnostics.PostVerificationGeometry.Inside(to, cut, token)
+                    && Diagnostics.PostVerificationGeometry.ContactPoints(from, to, cut, token).Count == 1;
             }
         }
 
@@ -630,10 +701,11 @@ namespace OpenNest.CNC.CuttingStrategy
 
         // Where the head first goes in an absolute program: its first rapid's end, or the first
         // move of a hole cut as a sub-program at its offset. Null when the program starts otherwise.
-        private static Vector? FirstArrival(Program program)
+        private static Vector? FirstArrival(Program program, int start = 0)
         {
-            foreach (var code in program.Codes)
+            for (var index = start; index < program.Codes.Count; index++)
             {
+                var code = program.Codes[index];
                 if (code is RapidMove rapid)
                     return rapid.EndPoint;
                 if (code is SubProgramCall call)

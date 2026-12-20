@@ -6,8 +6,9 @@ namespace OpenNest.CNC
 {
     /// <summary>
     /// A rapid the head must make raised because it passes over parts already cut, which may have
-    /// tipped. Plan Cutting marks such a rapid only when no route avoids the crossing, and always
-    /// marks the rapid out of a cutout's slug after its lead-out (see docs/cutting-planner.md): a
+    /// tipped. Plan Cutting marks such a rapid only when no route avoids the crossing, and it
+    /// marks the rapid out of a cutout's slug after its lead-out when it leaves that cutout once
+    /// (see docs/cutting-planner.md): a
     /// <see cref="Marker"/> comment immediately before the <see cref="RapidMove"/>, or before the
     /// <see cref="SubProgramCall"/> whose arrival rapid it is, since a sub-program may be shared and
     /// is never marked itself. Plan Cutting also marks every rapid it chooses that is longer than
