@@ -25,7 +25,7 @@ public sealed class NestMaterialChoicesTests : IDisposable
             new MaterialConfig
             {
                 Name = "Mild Steel", Grade = "HR",
-                Thicknesses = { new ThicknessConfig { Value = 0.135 }, new ThicknessConfig { Value = 0.075 } },
+                Thicknesses = { new ThicknessConfig { Value = 0.135, Name = " 10 ga " }, new ThicknessConfig { Value = 0.075 } },
             },
             new MaterialConfig { Name = "Aluminum", Grade = "", Thicknesses = { new ThicknessConfig { Value = 0.125 } } },
         },
@@ -88,10 +88,13 @@ public sealed class NestMaterialChoicesTests : IDisposable
     [Fact]
     public void MachineThicknesses_AreThoseOfTheMaterialAndGrade_InTheNestsUnits()
     {
-        Assert.Equal(new[] { 0.075, 0.135 }, NestMaterialChoices.MachineThicknesses(Laser(), "mild steel", "hr", Units.Inches));
+        Assert.Equal(new[] { (0.075, ""), (0.135, "10 ga") },
+            NestMaterialChoices.MachineThicknesses(Laser(), "mild steel", "hr", Units.Inches));
         // A blank grade takes the first on file, as cutting settings are found.
-        Assert.Equal(new[] { 0.1793, 0.25 }, NestMaterialChoices.MachineThicknesses(Laser(), "Mild Steel", "", Units.Inches));
-        Assert.Equal(new[] { 0.125 * 25.4 }, NestMaterialChoices.MachineThicknesses(Laser(), "Aluminum", null, Units.Millimeters));
+        Assert.Equal(new[] { 0.1793, 0.25 },
+            NestMaterialChoices.MachineThicknesses(Laser(), "Mild Steel", "", Units.Inches).Select(t => t.Value));
+        Assert.Equal(new[] { 0.125 * 25.4 },
+            NestMaterialChoices.MachineThicknesses(Laser(), "Aluminum", null, Units.Millimeters).Select(t => t.Value));
         Assert.Empty(NestMaterialChoices.MachineThicknesses(Laser(), "Mild Steel", "A572", Units.Inches));
         Assert.Empty(NestMaterialChoices.MachineThicknesses(null, "Mild Steel", "HR", Units.Inches));
     }

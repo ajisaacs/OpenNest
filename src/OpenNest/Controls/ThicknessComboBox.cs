@@ -11,12 +11,17 @@ namespace OpenNest.Controls
     /// <summary>
     /// A thickness box that lists the standard gauges and plate fractions ("16 ga - 0.0598")
     /// for the current units while still accepting any typed decimal. See
-    /// <see cref="StandardThicknesses"/> for the accepted text.
+    /// <see cref="StandardThicknesses"/> for the accepted text. Used values
+    /// (<see cref="SetUsedValues(IEnumerable{ValueTuple{double, string}})"/>) lead the list,
+    /// with their own names where they have one ("16 ga SS - 0.06"); the box reads their
+    /// labels and names ahead of the standard ones.
     /// </summary>
     public class ThicknessComboBox : ComboBox
     {
         private Units units = Units.Inches;
-        private double[] usedValues = Array.Empty<double>();
+        private (double Value, string Name)[] usedValues = Array.Empty<(double, string)>();
+        // The used values as listed, each label with its value and name.
+        private List<(string Label, double Value, string Name)> usedEntries = new();
         private int usedCount;
 
         public ThicknessComboBox()
@@ -68,22 +73,82 @@ namespace OpenNest.Controls
         public double Value
         {
             get { return TryGetValue(out var value) ? value : 0; }
-            set { Text = ShowNames ? StandardThicknesses.Format(value, units) : StandardThicknesses.FormatNumber(value, units); }
+            set
+            {
+                if (!ShowNames)
+                    Text = StandardThicknesses.FormatNumber(value, units);
+                else
+                    Text = UsedEntryAt(value)?.Label ?? StandardThicknesses.Format(value, units);
+            }
         }
 
-        public bool TryGetValue(out double value) => StandardThicknesses.TryParse(Text, units, out value);
+        /// <summary>
+        /// Reads the text: a used value's label or name ("16 ga SS"), then anything
+        /// <see cref="StandardThicknesses.TryParse"/> reads.
+        /// </summary>
+        public bool TryGetValue(out double value)
+        {
+            if (UsedEntryOf(Text) is { } used)
+            {
+                value = used.Value;
+                return true;
+            }
+            return StandardThicknesses.TryParse(Text, units, out value);
+        }
+
+        /// <summary>
+        /// The name of the used value the text picks by its label or name; blank when the text
+        /// picks none or that value has no name.
+        /// </summary>
+        [Browsable(false)]
+        public string UsedName => UsedEntryOf(Text)?.Name ?? "";
 
         /// <summary>
         /// Lists <paramref name="values"/> (in <see cref="Units"/>, for example the thicknesses
         /// already used for a material) ahead of the standard entries; the text is kept.
         /// </summary>
-        public void SetUsedValues(IEnumerable<double> values)
+        public void SetUsedValues(IEnumerable<double> values) =>
+            SetUsedValues((values ?? Array.Empty<double>()).Select(v => (v, "")));
+
+        /// <summary>
+        /// Lists <paramref name="values"/> (in <see cref="Units"/>) ahead of the standard entries,
+        /// each under its name when it has one, such as a machine's thicknesses; the text is kept.
+        /// </summary>
+        public void SetUsedValues(IEnumerable<(double Value, string Name)> values)
         {
-            var used = (values ?? Array.Empty<double>()).Where(v => double.IsFinite(v) && v > 0).ToArray();
+            var used = (values ?? Array.Empty<(double, string)>())
+                .Where(v => double.IsFinite(v.Value) && v.Value > 0)
+                .Select(v => (v.Value, (v.Name ?? "").Trim()))
+                .ToArray();
             if (used.SequenceEqual(usedValues))
                 return;
             usedValues = used;
             FillItems();
+        }
+
+        private (string Label, double Value, string Name)? UsedEntryOf(string text)
+        {
+            var trimmed = (text ?? "").Trim();
+            if (trimmed.Length == 0)
+                return null;
+            foreach (var entry in usedEntries)
+                if (string.Equals(entry.Label, trimmed, StringComparison.OrdinalIgnoreCase))
+                    return entry;
+            var key = SharedListNames.Key(trimmed);
+            foreach (var entry in usedEntries)
+                if (entry.Name.Length > 0 && SharedListNames.Key(entry.Name) == key)
+                    return entry;
+            return null;
+        }
+
+        // The used value shown for value, to the displayed precision.
+        private (string Label, double Value, string Name)? UsedEntryAt(double value)
+        {
+            var tolerance = units == Units.Millimeters ? 0.0005 : 0.00005;
+            foreach (var entry in usedEntries)
+                if (System.Math.Abs(entry.Value - value) < tolerance)
+                    return entry;
+            return null;
         }
 
         protected override void OnEnter(EventArgs e)
@@ -136,7 +201,14 @@ namespace OpenNest.Controls
             var text = Text;
             BeginUpdate();
             Items.Clear();
-            var used = usedValues.Select(v => StandardThicknesses.Format(v, units)).Distinct().ToList();
+            usedEntries = usedValues
+                .Select(v => (Label: v.Name.Length > 0
+                    ? $"{v.Name} - {StandardThicknesses.FormatNumber(v.Value, units)}"
+                    : StandardThicknesses.Format(v.Value, units), v.Value, v.Name))
+                .GroupBy(e => e.Label, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToList();
+            var used = usedEntries.Select(e => e.Label).ToList();
             foreach (var label in used)
                 Items.Add(label);
             usedCount = used.Count;

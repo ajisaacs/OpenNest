@@ -72,21 +72,23 @@ public static class NestMaterialChoices
     /// <summary>
     /// The thicknesses <paramref name="machine"/> has on file for <paramref name="name"/>
     /// (<paramref name="grade"/> when set, otherwise its first grade, as cutting settings are
-    /// found), in <paramref name="units"/>, thinnest first; none without a machine or match.
+    /// found), in <paramref name="units"/>, thinnest first, each with its configured name
+    /// ("16 ga"; blank when it has none); none without a machine or match.
     /// </summary>
-    public static IReadOnlyList<double> MachineThicknesses(MachineConfig? machine, string? name, string? grade, Units units)
+    public static IReadOnlyList<(double Value, string Name)> MachineThicknesses(MachineConfig? machine, string? name,
+        string? grade, Units units)
     {
         if (machine == null || string.IsNullOrWhiteSpace(name))
-            return Array.Empty<double>();
+            return Array.Empty<(double, string)>();
         var material = string.IsNullOrWhiteSpace(grade) ? machine.GetMaterial(name) : machine.GetMaterial(name, grade);
         if (material == null)
-            return Array.Empty<double>();
+            return Array.Empty<(double, string)>();
 
         var scale = Scale(machine.Units, units);
         return material.Thicknesses
-            .Select(t => t.Value * scale)
-            .Where(v => double.IsFinite(v) && v > 0)
-            .OrderBy(v => v)
+            .Select(t => (Value: t.Value * scale, Name: (t.Name ?? "").Trim()))
+            .Where(t => double.IsFinite(t.Value) && t.Value > 0)
+            .OrderBy(t => t.Value)
             .ToList();
     }
 

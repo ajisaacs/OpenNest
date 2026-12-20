@@ -18,8 +18,9 @@ whose machine has no match (`NestMaterialChoices.MachineMismatch`, amber); the d
 material box lists the machine's material and grade pairs and its thickness list starts with
 the machine's thicknesses for the chosen pair, while still accepting any typed value.
 
-A thickness's **Name / Gauge** ("16 ga") is display only: the tree shows it, Nest Information
-suggests it as the nest's thickness name, and the Open list and nest reports show a nest
+A thickness's **Name / Gauge** ("16 ga") is display only: the tree shows it, Edit Nest lists
+the thickness under it and gives it to the nest as its thickness name (the dialog has no
+name box of its own), and the Open list and nest reports show a nest
 without its own name by it, before the decimal. In Machine Configuration a blank name, or one still the standard
 name of the old value, follows the thickness value to its standard steel gauge or plate
 fraction (`StandardThicknesses`, matched to the displayed precision); a typed name is kept.

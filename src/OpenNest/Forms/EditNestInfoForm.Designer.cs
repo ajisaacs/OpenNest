@@ -53,8 +53,6 @@
             this.materialBox = new System.Windows.Forms.ComboBox();
             this.labelThickness = new System.Windows.Forms.Label();
             this.thicknessBox = new OpenNest.Controls.ThicknessComboBox();
-            this.labelThicknessName = new System.Windows.Forms.Label();
-            this.thicknessNameBox = new System.Windows.Forms.TextBox();
             this.machineWarningLabel = new System.Windows.Forms.Label();
             this.datesLabel = new System.Windows.Forms.Label();
             this.defaultsPage = new System.Windows.Forms.TabPage();
@@ -278,7 +276,7 @@
             this.materialGroup.Location = new System.Drawing.Point(9, 179);
             this.materialGroup.Name = "materialGroup";
             this.materialGroup.Padding = new System.Windows.Forms.Padding(8, 4, 8, 6);
-            this.materialGroup.Size = new System.Drawing.Size(550, 134);
+            this.materialGroup.Size = new System.Drawing.Size(550, 102);
             this.materialGroup.TabIndex = 1;
             this.materialGroup.TabStop = false;
             this.materialGroup.Text = "Material";
@@ -292,17 +290,13 @@
             this.materialTable.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.materialTable.Controls.Add(this.labelMaterial, 0, 0);
             this.materialTable.Controls.Add(this.materialBox, 1, 0);
-            this.materialTable.SetColumnSpan(this.materialBox, 3);
-            this.materialTable.Controls.Add(this.labelThickness, 0, 1);
-            this.materialTable.Controls.Add(this.thicknessBox, 1, 1);
-            this.materialTable.Controls.Add(this.labelThicknessName, 2, 1);
-            this.materialTable.Controls.Add(this.thicknessNameBox, 3, 1);
-            this.materialTable.Controls.Add(this.machineWarningLabel, 0, 2);
+            this.materialTable.Controls.Add(this.labelThickness, 2, 0);
+            this.materialTable.Controls.Add(this.thicknessBox, 3, 0);
+            this.materialTable.Controls.Add(this.machineWarningLabel, 0, 1);
             this.materialTable.SetColumnSpan(this.machineWarningLabel, 4);
             this.materialTable.Dock = System.Windows.Forms.DockStyle.Fill;
             this.materialTable.Name = "materialTable";
-            this.materialTable.RowCount = 3;
-            this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.materialTable.RowCount = 2;
             this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 38F));
             this.materialTable.TabIndex = 0;
@@ -321,6 +315,7 @@
             this.materialBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.materialBox.FormattingEnabled = true;
             this.materialBox.Name = "materialBox";
+            this.materialBox.DropDownWidth = 260;
             this.materialBox.Size = new System.Drawing.Size(170, 24);
             this.materialBox.TabIndex = 1;
             this.toolTip.SetToolTip(this.materialBox, "The material and grade, as the machine's configuration lists them. You can type one it does not have.");
@@ -329,36 +324,20 @@
             //
             this.labelThickness.Anchor = System.Windows.Forms.AnchorStyles.Left;
             this.labelThickness.AutoSize = true;
+            this.labelThickness.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
             this.labelThickness.Name = "labelThickness";
             this.labelThickness.TabIndex = 4;
             this.labelThickness.Text = "Thickness :";
+            this.toolTip.SetToolTip(this.labelThickness, "The machine's thicknesses for this material come first, under the names its configuration gives them. You can also type a gauge, fraction or decimal.");
             //
             // thicknessBox
             //
             this.thicknessBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.thicknessBox.FormattingEnabled = true;
             this.thicknessBox.Name = "thicknessBox";
-            this.thicknessBox.ShowNames = false;
+            this.thicknessBox.DropDownWidth = 220;
             this.thicknessBox.Size = new System.Drawing.Size(170, 24);
             this.thicknessBox.TabIndex = 5;
-            //
-            // labelThicknessName
-            //
-            this.labelThicknessName.Anchor = System.Windows.Forms.AnchorStyles.Left;
-            this.labelThicknessName.AutoSize = true;
-            this.labelThicknessName.Margin = new System.Windows.Forms.Padding(12, 0, 3, 0);
-            this.labelThicknessName.Name = "labelThicknessName";
-            this.labelThicknessName.TabIndex = 6;
-            this.labelThicknessName.Text = "Name :";
-            this.toolTip.SetToolTip(this.labelThicknessName, "The shop's name for this thickness, such as 10 ga or 1/4\". It follows the thickness unless you type your own.");
-            //
-            // thicknessNameBox
-            //
-            this.thicknessNameBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.thicknessNameBox.Name = "thicknessNameBox";
-            this.thicknessNameBox.Size = new System.Drawing.Size(170, 22);
-            this.thicknessNameBox.TabIndex = 7;
-            this.toolTip.SetToolTip(this.thicknessNameBox, "The shop's name for this thickness, such as 10 ga or 1/4\". It follows the thickness unless you type your own.");
             //
             // machineWarningLabel
             //
@@ -371,7 +350,7 @@
             //
             this.datesLabel.AutoSize = true;
             this.datesLabel.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.datesLabel.Location = new System.Drawing.Point(12, 324);
+            this.datesLabel.Location = new System.Drawing.Point(12, 292);
             this.datesLabel.Name = "datesLabel";
             this.datesLabel.TabIndex = 2;
             //
@@ -567,8 +546,6 @@
         private System.Windows.Forms.ComboBox materialBox;
         private System.Windows.Forms.Label labelThickness;
         private OpenNest.Controls.ThicknessComboBox thicknessBox;
-        private System.Windows.Forms.Label labelThicknessName;
-        private System.Windows.Forms.TextBox thicknessNameBox;
         private System.Windows.Forms.Label machineWarningLabel;
         private System.Windows.Forms.Label datesLabel;
         private System.Windows.Forms.TabPage defaultsPage;

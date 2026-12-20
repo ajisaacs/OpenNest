@@ -31,12 +31,16 @@ and thickness; hover over it to see which is missing.
   By** starts with your name: the one you last typed there, or your Windows user name.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
-- **Material:** **Material**, **Thickness** and its **Name**. **Material** is the material
+- **Material:** **Material** and **Thickness**. **Material** is the material
   and grade together, such as **Mild Steel HR**, and lists those the nest's machine has in
   **Tools > Machine Configuration** (every machine's, for a nest with no machine). You can
   type one that isn't listed: a known material name followed by a grade reads as that
   material and grade. The **Thickness** list starts with the thicknesses the machine has for
-  the chosen material, above a line, then the standard gauges and fractions. Together with
+  the chosen material, under the names its configuration gives them (such as **16 ga SS -
+  0.06**), above a line, then the standard gauges and fractions. Typing a configured name
+  picks the machine's thickness. The thickness's name comes with it: the configured name,
+  or the nearest standard gauge or fraction; a name a nest already has stays until you
+  change its thickness or material. Together with
   the [machine](machines.md), they decide the starting lead-ins, kerf and cut-off settings.
   When the machine has no settings for the material and thickness, an amber line under them
   says so, and this PC's cutting settings are used.

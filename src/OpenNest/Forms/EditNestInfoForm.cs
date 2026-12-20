@@ -21,8 +21,11 @@ namespace OpenNest.Forms
         private bool offerNewNestDefaults;
         private string shownMadeBy = "";
         private List<MachineConfig> thicknessMachines = new();
-        private string suggestedThicknessName = "";
-        private double? namedThickness;
+        // The nest's stored thickness name and the thickness and material text it was shown
+        // with: while both are untouched, the stored name stands.
+        private string loadedThicknessName = "";
+        private string loadedThicknessText;
+        private string loadedMaterialText;
         // The default cost the box was filled with and its text: an untouched box keeps the exact value.
         private double? shownDefaultCost;
         private string shownDefaultCostText = "";
@@ -57,16 +60,13 @@ namespace OpenNest.Forms
             thicknessBox.TextChanged += (sender, e) =>
             {
                 EnableCheck();
-                RefreshThicknessName(thicknessEdited: true);
                 RefreshMachineWarning();
             };
             materialBox.TextChanged += (sender, e) =>
             {
                 RefreshMachineThicknesses();
-                RefreshThicknessName(thicknessEdited: false);
                 RefreshMachineWarning();
             };
-            thicknessNameBox.TextChanged += (sender, e) => RefreshMachineWarning();
             defaultCostBox.TextChanged += (sender, e) => EnableCheck();
             EnableCheck();
         }
@@ -199,14 +199,31 @@ namespace OpenNest.Forms
         }
 
         /// <summary>
-        /// The shop's name for the thickness, such as "10 ga". It follows the thickness: a new
-        /// thickness, or a new material while the name is blank or the one suggested, takes the
-        /// machines' name for it (<see cref="SetThicknessMachines"/>) or the nearest standard gauge.
+        /// The shop's name for the thickness, such as "10 ga", saved with the nest. It comes with
+        /// the thickness: a machine thickness picked or typed by name carries its configured name,
+        /// a picked standard entry its own; any other takes the machines' name for the value (<see cref="SetThicknessMachines"/>) or
+        /// the nearest standard gauge or fraction. A nest's stored name stands while its thickness
+        /// and material are untouched.
         /// </summary>
         public string ThicknessName
         {
-            get { return thicknessNameBox.Text.Trim(); }
-            set { thicknessNameBox.Text = value ?? ""; }
+            get
+            {
+                if (!thicknessBox.TryGetValue(out var value) || value <= 0)
+                    return "";
+                if (loadedThicknessName.Length > 0 && thicknessBox.Text == loadedThicknessText
+                    && materialBox.Text == loadedMaterialText)
+                    return loadedThicknessName;
+                if (thicknessBox.UsedName is { Length: > 0 } configured)
+                    return configured;
+                // A picked standard entry ("16 ga - 0.0598") names itself.
+                var text = thicknessBox.Text.Trim();
+                if (StandardThicknesses.Entries.FirstOrDefault(entry => string.Equals(
+                        StandardThicknesses.Label(entry, GetUnits()), text, StringComparison.OrdinalIgnoreCase)) is { } picked)
+                    return picked.Name;
+                var (name, grade) = ReadMaterial();
+                return ThicknessNames.For(thicknessMachines.Prepend(machine), name, grade, value, GetUnits());
+            }
         }
 
         /// <summary>
@@ -216,29 +233,7 @@ namespace OpenNest.Forms
         public void SetThicknessMachines(IEnumerable<MachineConfig> machines)
         {
             thicknessMachines = (machines ?? Enumerable.Empty<MachineConfig>()).Where(m => m != null).ToList();
-            RefreshThicknessName(thicknessEdited: false);
-        }
-
-        private void RefreshThicknessName(bool thicknessEdited)
-        {
-            if (!thicknessBox.TryGetValue(out var value))
-                return;
-
-            // A picked list entry ("16 ga - 0.0598") names itself.
-            var text = thicknessBox.Text.Trim();
-            var picked = StandardThicknesses.Entries.FirstOrDefault(entry =>
-                string.Equals(StandardThicknesses.Label(entry, GetUnits()), text, StringComparison.OrdinalIgnoreCase));
-            // The box then shows a picked entry as its bare number: the same thickness keeps its name.
-            if (thicknessEdited && picked == null && namedThickness == value)
-                return;
-            var suggested = picked?.Name
-                ?? ThicknessNames.For(thicknessMachines, MaterialName, MaterialGrade, value, GetUnits());
-            var current = ThicknessName;
-            // A new thickness replaces any name; a new material only a blank or suggested one.
-            if (namedThickness != value || current.Length == 0 || current == suggestedThicknessName)
-                ThicknessName = suggested;
-            suggestedThicknessName = suggested;
-            namedThickness = value;
+            RefreshMachineWarning();
         }
 
         /// <summary>The material named in the box (<see cref="NestMaterialChoices.Parse"/>).</summary>
@@ -472,11 +467,7 @@ namespace OpenNest.Forms
             JobNumber = values.JobNumber;
             DateCreated = values.DateCreated;
             DateLastModified = values.DateLastModified;
-            Thickness = values.Thickness;
             ShowMaterial(values.MaterialName, values.MaterialGrade);
-            // A stored name stands; a nest without one shows the suggested name.
-            if (!string.IsNullOrWhiteSpace(values.ThicknessName))
-                ThicknessName = values.ThicknessName;
             Status = values.Status;
             MadeBy = values.MadeBy;
             shownMadeBy = MadeBy;
@@ -491,6 +482,12 @@ namespace OpenNest.Forms
             defaultCostBox.Text = shownDefaultCostText = Desktop.Estimating.MoneyText.FormatCost(values.DefaultSheetCost);
 
             SetUnits(values.Units);
+            // Set once the units and the machine's thicknesses are, so it shows under its listed label.
+            Thickness = values.Thickness;
+            loadedThicknessName = (values.ThicknessName ?? "").Trim();
+            loadedThicknessText = thicknessBox.Text;
+            loadedMaterialText = materialBox.Text;
+            RefreshMachineWarning();
         }
 
         public void SaveNestInfo(Nest nest)

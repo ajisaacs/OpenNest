@@ -16,7 +16,8 @@ To start a machine from one you already have, right-click it and choose **Copy
 Machine**: the copy, named like `Generic Laser (copy)`, has every setting of the original,
 ready to rename and change. **Save** keeps it.
 Each thickness can have a **Name / Gauge**, such as `16 ga`, shown beside its value in
-the list. In Database mode every PC shares one set of machines
+the list and in the **Thickness** list of [Edit Nest](nest-settings.md#nest-info), which
+gives a nest that name. In Database mode every PC shares one set of machines
 from the nest server; see [Shared settings](nest-server.md#shared-settings).
 
 ## Choose the nest's machine {#nest-machine}

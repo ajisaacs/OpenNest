@@ -60,7 +60,7 @@ public class EditNestInfoFormTests
             var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
             var apply = form.Controls.Find("applyButton", true).Single();
 
-            Assert.Equal("0.25", thickness.Text);
+            Assert.Equal("1/4\" - 0.25", thickness.Text);
             thickness.SelectedItem = "16 ga - 0.0598";
             Assert.Equal(0.0598, form.Thickness);
             Assert.True(apply.Enabled);
@@ -120,55 +120,83 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
-    public void ThicknessName_FollowsTheThickness_AndKeepsATypedName()
+    public void ThicknessName_ComesWithTheThickness_FromTheMachineConfiguration()
     {
         RunSta(() =>
         {
-            using var form = new EditNestInfoForm();
-            form.SetThicknessMachines(new[]
+            var machine = new Data.MachineConfig
             {
-                new Data.MachineConfig
+                Name = "Laser 1",
+                Materials =
                 {
-                    Materials =
+                    new Data.MaterialConfig
                     {
-                        new Data.MaterialConfig
+                        Name = "Stainless",
+                        Grade = "304",
+                        Thicknesses =
                         {
-                            Name = "Stainless",
-                            Grade = "304",
-                            Thicknesses = { new Data.ThicknessConfig { Value = 0.06, Name = "16 ga SS" } },
+                            new Data.ThicknessConfig { Value = 0.06, Name = "16 ga SS" },
+                            new Data.ThicknessConfig { Value = 0.135, Name = "10 ga" },
                         },
                     },
                 },
-            });
+            };
+            using var form = new EditNestInfoForm();
+            form.SetMaterialCatalog(machine.Materials);
+            form.SetMachine(machine);
+            form.SetThicknessMachines(new[] { machine });
             var nest = AcceptanceNest();
             form.LoadNestInfo(nest);
             var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
 
-            // A nest without a stored name shows the suggestion.
+            // The machine's thicknesses lead the list under their configured names.
+            Assert.Equal(new[] { "16 ga SS - 0.06", "10 ga - 0.135" }, thickness.Items.Cast<string>().Take(2));
+            // A nest without a stored name takes the standard one.
             Assert.Equal("1/4\"", form.ThicknessName);
 
-            thickness.Text = "0.06";
+            thickness.SelectedItem = "16 ga SS - 0.06";
+            Assert.Equal(0.06, form.Thickness);
             Assert.Equal("16 ga SS", form.ThicknessName);
 
+            // A configured name typed alone picks the machine's value over the standard gauge.
+            thickness.Text = "10 GA";
+            Assert.Equal(0.135, form.Thickness);
+            Assert.Equal("10 ga", form.ThicknessName);
+
+            // A typed decimal takes the machine's name for it, or the nearest standard one.
+            thickness.Text = "0.06";
+            Assert.Equal("16 ga SS", form.ThicknessName);
             thickness.SelectedItem = "16 ga - 0.0598";
             Assert.Equal("16 ga", form.ThicknessName);
-
-            // The box then shows the pick as its bare number, beside the name, which stays.
-            thickness.Text = "0.0598";
-            Assert.Equal("16 ga", form.ThicknessName);
-
-            // A typed name stays through a material change, not through a new thickness.
-            thickness.Text = "0.135";
-            form.ThicknessName = "Ten";
-            form.MaterialName = "Aluminum";
-            Assert.Equal("Ten", form.ThicknessName);
             thickness.Text = "0.5";
             Assert.Equal("1/2\"", form.ThicknessName);
 
-            form.ThicknessName = "Half";
             form.SaveNestInfo(nest);
             Assert.Equal(0.5, nest.Thickness);
-            Assert.Equal("Half", nest.ThicknessName);
+            Assert.Equal("1/2\"", nest.ThicknessName);
+        });
+    }
+
+    [Fact]
+    public void ThicknessName_StoredOnTheNest_StandsUntilTheThicknessOrMaterialChanges()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            var nest = AcceptanceNest();
+            nest.ThicknessName = "Quarter";
+            form.LoadNestInfo(nest);
+            var thickness = (OpenNest.Controls.ThicknessComboBox)form.Controls.Find("thicknessBox", true).Single();
+
+            form.SaveNestInfo(nest);
+            Assert.Equal("Quarter", nest.ThicknessName);
+
+            thickness.Text = "0.1875";
+            Assert.Equal("3/16\"", form.ThicknessName);
+
+            form.LoadNestInfo(nest);
+            form.MaterialName = "Aluminum";
+            Assert.Equal("1/4\"", form.ThicknessName);
         });
     }
 
