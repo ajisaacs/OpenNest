@@ -268,7 +268,7 @@ public sealed class ReleasedContourState
                 // A raised rapid out of a slug its cutout's lead-out ended in is the designed way
                 // out: it may cross that cutout once, and passes over the rest with the head up.
                 if (move.HeadRaised && leaving != null && start.DistanceTo(exitPoint) <= PostVerificationGeometry.Epsilon
-                    && LeavesOnce(leaving, start, move.End, token))
+                    && PostVerificationGeometry.LeavesOnce(start, move.End, leaving.Curves, token))
                     continue;
                 CheckRapid(move, start, owned, findings, plate, part, token);
             }
@@ -532,16 +532,6 @@ public sealed class ReleasedContourState
             });
         }
     }
-
-    /// <summary>
-    /// Whether the rapid from <paramref name="start"/> inside <paramref name="cutout"/> to
-    /// <paramref name="end"/> outside it meets its cut just once, on the way out: a rapid that
-    /// leaves a re-entrant cutout and passes back over it crosses the cut where the slug may lie.
-    /// </summary>
-    private static bool LeavesOnce(Obstacle cutout, Vector start, Vector end, CancellationToken token) =>
-        PostVerificationGeometry.Inside(start, cutout.Curves, token)
-        && !PostVerificationGeometry.Inside(end, cutout.Curves, token)
-        && PostVerificationGeometry.ContactPoints(start, end, cutout.Curves, token).Count == 1;
 
     /// <summary>
     /// The closing piece of a contour cut on past its own start along its first cut, as a source

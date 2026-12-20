@@ -56,6 +56,13 @@ internal enum AutomaticEntryKind
     /// <see cref="PreparedContours.ShortestPathEntry"/>): the shortest way through the part.
     /// </summary>
     ShortestPath = 10,
+
+    /// <summary>
+    /// The cutout entry where the straight line from the cutout toward the next cut leaves it
+    /// (see <see cref="PreparedContours.ExitFacingEntry"/>): from there a lead-out ends in the
+    /// slug just inside that edge, and the rapid out meets the cutout once.
+    /// </summary>
+    ExitFacing = 11,
 }
 
 /// <summary>

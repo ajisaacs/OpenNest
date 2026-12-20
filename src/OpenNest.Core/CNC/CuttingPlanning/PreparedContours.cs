@@ -874,6 +874,22 @@ public sealed class PreparedContours
         return new ContourEntryCandidate(choice, AutomaticEntryKind.ShortestPath);
     }
 
+    /// <summary>
+    /// The cutout entry at <paramref name="exit"/> (local), where the straight line from the
+    /// cutout toward the next cut leaves it. Null for the perimeter, a pinned contour or a reflex
+    /// or cusp vertex (the same rule as the automatic catalog).
+    /// </summary>
+    internal ContourEntryCandidate ExitFacingEntry(int contourOrdinal, Vector exit)
+    {
+        PostVerificationGeometry.Validate(exit);
+        if (contourOrdinal == PerimeterOrdinal || IsPinned(contourOrdinal)
+            || FixedCommonLineEntry(contourOrdinal) != null)
+            return null;
+        var choice = ClosestEntry(contourOrdinal, exit);
+        return IsForbiddenVertex(GetShape(contourOrdinal), choice.Point)
+            ? null : new ContourEntryCandidate(choice, AutomaticEntryKind.ExitFacing);
+    }
+
     // A perimeter tabbed for support keeps every candidate clear of inside corners and gains the
     // outline's best tab point; the route, not how well the tab steadies the part, ranks them.
     // A tab holds most parts wherever it is, and one that does not is still tabbed and avoided

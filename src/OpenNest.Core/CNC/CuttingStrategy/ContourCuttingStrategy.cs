@@ -406,10 +406,7 @@ namespace OpenNest.CNC.CuttingStrategy
             {
                 if (cut == null)
                     return true;
-                var token = System.Threading.CancellationToken.None;
-                return Diagnostics.PostVerificationGeometry.Inside(from, cut, token)
-                    && !Diagnostics.PostVerificationGeometry.Inside(to, cut, token)
-                    && Diagnostics.PostVerificationGeometry.ContactPoints(from, to, cut, token).Count == 1;
+                return Diagnostics.PostVerificationGeometry.LeavesOnce(from, to, cut, System.Threading.CancellationToken.None);
             }
         }
 

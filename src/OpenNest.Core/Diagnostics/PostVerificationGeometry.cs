@@ -165,6 +165,15 @@ internal static class PostVerificationGeometry
         return point.Y + RaySeamTolerance;
     }
 
+    /// <summary>
+    /// Whether the rapid from <paramref name="start"/> inside the closed <paramref name="curves"/>
+    /// to <paramref name="end"/> outside them meets them just once, on the way out: a rapid that
+    /// leaves a re-entrant cutout and passes back over it crosses the cut where the slug may lie.
+    /// </summary>
+    internal static bool LeavesOnce(Vector start, Vector end, IReadOnlyList<Curve> curves, CancellationToken token) =>
+        Inside(start, curves, token) && !Inside(end, curves, token)
+        && ContactPoints(start, end, curves, token).Count == 1;
+
     internal static IReadOnlyList<Vector> ContactPoints(Vector start, Vector end,
         IReadOnlyList<Curve> curves, CancellationToken token)
     {

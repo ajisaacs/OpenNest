@@ -1107,7 +1107,16 @@ crossings, in the search, in replay and in pre-post verification. These designed
 counted in `HeadRaises` or listed as notes. A rapid out that would cross its cutout again (a
 re-entrant cutout, such as one with a notch it passes back over) is left head down, so it crosses
 its cutout and the search refuses it and tries another entry, exit or order; only the safest-route
-fallback may then raise it, as a counted, listed raise. A raised rapid that crosses its cutout again
+fallback may then raise it, as a counted, listed raise. To keep such exits from arising and to keep the way out
+short, a cutout with a lead-out ranks one entry ahead of its tiers, corners included
+(`AutomaticEntryKind.ExitFacing`, `PreferredContourEntries.LeadingWithCleanExit`): where the straight
+line from the cutout's center to the next contour's start leaves the cutout (added when the catalog
+lacks that point), or else the ranked entry nearest it, the first of a few tried whose emitted
+lead-out end leaves the cutout once toward that start. The lead-out then ends just inside the edge
+facing the next cut, so the raised rapid out is about as short as it can be. This applies in both
+the preferred hole chain and the search's hole ranking; when no tried entry exits cleanly, the
+target lies inside the cutout or the cutout has no lead-out, the ranking is unchanged. Every ranked
+entry stays and the lead checks still decide. A raised rapid that crosses its cutout again
 for any other reason is treated as any raised rapid. A cutout cut without a lead-out, or with its cut run on
 along itself as an overcut, leaves from the cut and keeps the head down. A cutout cut last in a
 part with no cut perimeter leaves into the next part's arrival rapid, which emission cannot mark,
