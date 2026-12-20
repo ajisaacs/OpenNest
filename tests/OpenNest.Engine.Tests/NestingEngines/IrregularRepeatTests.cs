@@ -15,7 +15,7 @@ public class IrregularRepeatTests : RepeatEngineSafetyTests
     {
         var job = Job([Rectangle("a", 9, 9, 40)], [Stock("s", 20, 20, spacing: 0.2)]);
         var calls = 0;
-        var result = new IrregularNestingEngine { SheetPacked = () => calls++ }.Solve(job);
+        var result = new IrregularNestingEngine { SheetPacked = () => calls++, RationedBlocks = false }.Solve(job);
         LayoutAssert.Valid(job, result);
         Assert.Equal(NestJobStatus.Complete, result.Status);
         Assert.Equal(10, result.Plates.Count);
@@ -71,7 +71,7 @@ public class IrregularRepeatTests : RepeatEngineSafetyTests
         var job = Job([Rectangle("a", 9, 9, 16)],
             [Stock("one", 20, 20, spacing: 0.2, quantity: 10), Stock("two", 20, 20, spacing: 0.2, quantity: 10)]);
         var batches = new List<RepeatBatch>();
-        var result = new IrregularNestingEngine { BatchSelected = batches.Add }.Solve(job);
+        var result = new IrregularNestingEngine { BatchSelected = batches.Add, RationedBlocks = false }.Solve(job);
         LayoutAssert.Valid(job, result);
         Assert.Equal(NestJobStatus.Complete, result.Status);
         var forced = batches.Where(b => b.ForcedFirst).ToArray();

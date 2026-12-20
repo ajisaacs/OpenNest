@@ -64,6 +64,37 @@ public class IrregularBlockTests
         Assert.True(charged < 60L * 60 * types[0].Orientations[0].Outline.Count);
     }
 
+    [Fact]
+    public void RationedCatalogKeepsEachDemandBeyondCapacityApart()
+    {
+        // Rationed, as before the capacity cap: wanting 60 and then 40 copies in a box that holds
+        // at most 10 asks for two Fills, each charged for every copy wanted.
+        var job = Job(new[] { Part("ell", LShape(9, 7, 3), 60, RotationPolicy.Automatic) },
+            new[] { Stock("sheet", 40, 60, spacing: 0.25) });
+        var types = PartCatalog.Build(job);
+        var counter = new WorkCounter();
+        using var catalog = new BlockCatalog(0.25, types, NoPairs, counter, long.MaxValue) { Rationed = true };
+        var box = new Box(0, 0, 20, 20);
+        Assert.NotEmpty(catalog.Get(types[0], 60, box, CancellationToken.None));
+        Assert.Equal(60L * 60 * types[0].Orientations[0].Outline.Count, counter.Value);
+        Assert.NotEmpty(catalog.Get(types[0], 40, box, CancellationToken.None));
+        Assert.Equal(2, catalog.PreparationCount);
+        Assert.True(catalog.Capped);
+    }
+
+    [Fact]
+    public void DemandWithinTheRectanglesCapacityIsNotCapped()
+    {
+        var job = Job(new[] { Part("ell", LShape(9, 7, 3), 60, RotationPolicy.Automatic) },
+            new[] { Stock("sheet", 40, 60, spacing: 0.25) });
+        var types = PartCatalog.Build(job);
+        using var catalog = new BlockCatalog(0.25, types, NoPairs, new WorkCounter(), long.MaxValue);
+        catalog.Get(types[0], 5, new Box(0, 0, 20, 20), CancellationToken.None);
+        Assert.False(catalog.Capped);
+        catalog.Get(types[0], 60, new Box(0, 0, 20, 20), CancellationToken.None);
+        Assert.True(catalog.Capped);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(2.1)]

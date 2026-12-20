@@ -100,6 +100,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>Whether the last sheet is packed again as bands; off only in tests of the search before it.</summary>
     internal bool BandLastSheet { get; init; } = true;
 
+    /// <summary>Whether the strategy variants are decoded again with Lattice blocks rationed;
+    /// off only in tests of the search without it.</summary>
+    internal bool RationedBlocks { get; init; } = true;
+
     /// <summary>Whether the sheet-reduction pass runs; off only in tests of the search before it.</summary>
     internal bool ReduceSheets { get; init; } = true;
 
@@ -213,6 +217,15 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             search.Traced("QuickPlan", search.QuickPlan);
 
         search.Traced("StrategyVariants", search.StrategyVariants);
+
+        // The same variants with Lattice blocks rationed as before they were capped at a
+        // rectangle's capacity: capped, a block serves sheet after sheet, which gives later sheets
+        // the blocks they lacked but can also lead the decode to a plan a sheet longer. Metered apart
+        // on catalogs of its own, so the passes after it run as without it; it only changes them by
+        // beating the best plan, which they must then beat. Skipped when no capped request was
+        // served a block, as the decodes would then repeat the variants'.
+        if (RationedBlocks)
+            search.Traced("RationedVariants", search.RationedVariants);
 
         // Then the large parts first: each sheet packs the large types before any small one, so the
         // small parts fill the large parts' gaps instead of spending the first, densest sheets on
@@ -384,6 +397,48 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             BandLastSheet();
             Replace(solver.ImproveTail(leader!, WorkBudget * 2));
             BandLastSheet();
+        }
+
+        /// <summary>
+        /// Decodes <see cref="Variants"/> again with Lattice blocks rationed
+        /// (<see cref="Solver.Rationed"/>), none starting once its own work budget is spent, and
+        /// offers the best: a plan that beats the best has its tail re-planned as usual. Until an
+        /// ordinary catalog serves a capped request, a rationed one is asked the same requests and
+        /// answers them alike, so the decodes would repeat the strategy variants'.
+        /// </summary>
+        public void RationedVariants()
+        {
+            if (!solver.BlocksCapped)
+            {
+                Skip("RationedVariants", "no Lattice block was served for a request capped at its rectangle's capacity");
+                return;
+            }
+            var rationed = solver.Rationed(() =>
+            {
+                Plan? leader = null;
+                foreach (var (axis, beta) in Variants)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (leader != null && solver.Work.Value >= WorkBudget)
+                    {
+                        Skip("RationedVariants", $"work budget spent before {axis} beta {beta} and later variants");
+                        break;
+                    }
+                    var plan = solver.Plan(demand, new Strategy(axis, beta));
+                    if (leader == null || plan.IsBetterThan(leader))
+                    {
+                        leader = plan;
+                        // Shown as soon as it beats the best, so a search stopped before the
+                        // pass ends keeps it; it becomes the best only when offered below.
+                        if (plan.IsBetterThan(Best))
+                            ReportIfBest(plan);
+                    }
+                    if (leader.Unplaced == 0 && leader.Sheets.Count == 0)
+                        break;
+                }
+                return leader!;
+            });
+            Offer(rationed);
         }
 
         /// <summary>Decodes the grouped variants, none starting once the work budget is spent.</summary>

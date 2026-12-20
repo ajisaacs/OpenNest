@@ -96,6 +96,21 @@ internal sealed class BlockCatalog : IDisposable
     public bool Frozen { get; set; }
 
     /// <summary>
+    /// Whether requests keep every copy still wanted instead of being capped at the rectangle's
+    /// capacity (see <see cref="RequestFor"/>). Each remaining demand is then its own pattern and
+    /// its own charge, so the per-type preparations and the work budget run out sooner and later
+    /// sheets go without blocks, which on some jobs packs the whole job onto fewer sheets.
+    /// </summary>
+    public bool Rationed { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Get"/> has served a block, kept or prepared, for a request that asked for
+    /// more copies than its rectangle's capacity. Until then a <see cref="Rationed"/> catalog asked
+    /// the same requests would have kept, charged and refused the same blocks.
+    /// </summary>
+    public bool Capped { get; private set; }
+
+    /// <summary>
     /// Overlap verdicts every Fill proposal of this catalog shares: the same part is filled in
     /// the same box for one quantity after another, testing the same outlines each time.
     /// </summary>
@@ -229,13 +244,23 @@ internal sealed class BlockCatalog : IDisposable
     /// pattern; capped, one pattern serves every sheet that wants at least that many, rather than
     /// a new Fill, charged by the square of the copies, for each remaining demand.
     /// </summary>
-    private Request RequestFor(PartType type, int quantity, Box rectangle)
+    private Request RequestFor(PartType type, int quantity, Box rectangle) =>
+        RequestFor(type, quantity, rectangle, out _);
+
+    /// <summary>The request, and in <paramref name="capped"/> whether it asked for more copies
+    /// than the rectangle's capacity (kept whole when <see cref="Rationed"/>).</summary>
+    private Request RequestFor(PartType type, int quantity, Box rectangle, out bool capped)
     {
+        capped = false;
         if (materialAreas.TryGetValue(type.Index, out var area) && rectangle.Length > 0 && rectangle.Width > 0)
         {
             var capacity = rectangle.Area() * (1 + CapacitySlack) / area + 1;
             if (capacity < quantity)
-                quantity = (int)capacity;
+            {
+                capped = true;
+                if (!Rationed)
+                    quantity = (int)capacity;
+            }
         }
         return new Request(type, quantity, rectangle);
     }
@@ -284,14 +309,26 @@ internal sealed class BlockCatalog : IDisposable
     public IReadOnlyList<Placed> Get(PartType type, int quantity, Box rectangle, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var request = RequestFor(type, quantity, rectangle);
+        var request = RequestFor(type, quantity, rectangle, out var capped);
         if (request.IsEmpty)
+        {
+            // Capped below three copies: rationed, the whole request might have been prepared.
+            if (capped && !Frozen)
+            {
+                var whole = new Request(type, quantity, rectangle);
+                Capped |= !whole.IsEmpty && !CannotPrepare(whole);
+            }
             return Array.Empty<Placed>();
+        }
         var key = request.Key;
         if (blocks.TryGetValue(key, out var kept))
+        {
+            Capped |= capped;
             return kept;
+        }
         if (Frozen || CannotPrepare(request))
             return Array.Empty<Placed>();
+        Capped |= capped;
         preparations[type.Index] = PreparationsOf(type) + 1;
         var block = Prepare(request, token);
         blocks[key] = block;

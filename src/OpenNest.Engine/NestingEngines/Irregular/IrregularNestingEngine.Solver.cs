@@ -31,6 +31,13 @@ public sealed partial class IrregularNestingEngine
         private readonly Dictionary<NestPlateStock, PackBoundary?> boundaries = new();
         private readonly Dictionary<double, IReadOnlyDictionary<int, IReadOnlyList<PairPose>>> pairs = new();
         private readonly Dictionary<double, BlockCatalog> blocks = new();
+
+        /// <summary>The <see cref="BlockCatalog.Rationed"/> catalogs of <see cref="Rationed"/>, per spacing.</summary>
+        private readonly Dictionary<double, BlockCatalog> rationedBlocks = new();
+
+        /// <summary>First orientation index of <see cref="rationedBlocks"/>: above the ordinary
+        /// catalogs' and below the last-sheet bandings' and the solved ones.</summary>
+        private const int RationedOrientations = 250_000;
         private readonly IReadOnlyDictionary<string, NestJobPart> parts = job.Parts.ToDictionary(p => p.Id, StringComparer.Ordinal);
 
         /// <summary>Sheets packed on trial so far, for <see cref="NestTrace"/>.</summary>
@@ -51,6 +58,13 @@ public sealed partial class IrregularNestingEngine
         /// <summary>Whether a pass runs <see cref="Apart"/>: blocks come only from catalogs already built.</summary>
         private bool apart;
 
+        /// <summary>Whether a pass runs <see cref="Rationed"/>: blocks come from <see cref="rationedBlocks"/>.</summary>
+        private bool rationed;
+
+        /// <summary>Whether an ordinary catalog has capped a request at its rectangle's capacity,
+        /// so a <see cref="Rationed"/> pass could decode otherwise.</summary>
+        public bool BlocksCapped => blocks.Values.Any(catalog => catalog.Capped);
+
         public WorkCounter Work { get; private set; } = new();
 
         /// <summary>
@@ -63,7 +77,7 @@ public sealed partial class IrregularNestingEngine
         public void Dispose()
         {
             WaitForTail();
-            foreach (var catalog in blocks.Values.Concat(tailBlocks.Values))
+            foreach (var catalog in blocks.Values.Concat(rationedBlocks.Values).Concat(tailBlocks.Values))
                 catalog.Dispose();
         }
 
@@ -146,6 +160,30 @@ public sealed partial class IrregularNestingEngine
         }
 
         /// <summary>
+        /// Runs <paramref name="pass"/> on a work meter of its own with Lattice catalogs of its own
+        /// that ration blocks as before they were capped at a rectangle's capacity
+        /// (<see cref="BlockCatalog.Rationed"/>), so the passes after it run as without it: what it
+        /// adds to the shared caches (no-fit polygons, pairs, clamps, boundaries) depends only on
+        /// the job, and its block orientations have indices of their own.
+        /// </summary>
+        public T Rationed<T>(Func<T> pass)
+        {
+            var meter = Work;
+            Work = new WorkCounter();
+            rationed = true;
+            try
+            {
+                return pass();
+            }
+            finally
+            {
+                Work = meter;
+                rationed = false;
+                Alternatives = Array.Empty<Plan>();
+            }
+        }
+
+        /// <summary>
         /// Decodes the whole demand under <paramref name="strategy"/> and returns the best plan
         /// found, leaving the others in <see cref="Alternatives"/>.
         /// </summary>
@@ -184,6 +222,7 @@ public sealed partial class IrregularNestingEngine
                 largeFirst = strategy.Ranks != null,
                 quick,
                 apart,
+                rationed,
                 ms = timer.ElapsedMilliseconds,
                 work = Work.Value - workBefore,
                 stockTrials = stockTrials - trialsBefore,
@@ -539,6 +578,13 @@ public sealed partial class IrregularNestingEngine
         private BlockCatalog BlocksFor(NestPlateStock stock)
         {
             var spacing = Clearance(stock);
+            if (rationed)
+            {
+                if (!rationedBlocks.TryGetValue(spacing, out var own))
+                    rationedBlocks[spacing] = own = new BlockCatalog(spacing, types, PairsFor(stock), Work, workBudget,
+                        engine.DrawingFor, RationedOrientations) { Rationed = true };
+                return own;
+            }
             if (!blocks.TryGetValue(spacing, out var found))
                 blocks[spacing] = found = new BlockCatalog(spacing, types, PairsFor(stock), Work, workBudget, engine.DrawingFor);
             return found;
