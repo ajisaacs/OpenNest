@@ -558,19 +558,20 @@ public static partial class PlateFillService
     /// The parts of <paramref name="proposed"/> that lie in <paramref name="area"/>, keep the plate's
     /// part spacing from its parts, <paramref name="accepted"/> and each other, stay out of its
     /// clamp keep-outs and fit <paramref name="demand"/>: the same certification the clamp path
-    /// gives every fill. Neither list is changed.
+    /// gives every fill. <paramref name="keepOuts"/> adds rectangles the parts' material must keep
+    /// out of as it keeps out of the clamps. Neither list is changed.
     /// </summary>
     internal static List<Part> CertifyClear(Plate plate, Box area, List<Part> proposed,
-        List<Part> accepted, List<NestItem> demand)
+        List<Part> accepted, List<NestItem> demand, IReadOnlyList<Box> keepOuts = null)
     {
         var clear = new List<Part>();
-        AddClear(clear, proposed, plate, area, demand, accepted);
+        AddClear(clear, proposed, plate, area, demand, accepted, keepOuts: keepOuts);
         return clear;
     }
 
     private static void AddClear(List<Part> accepted, List<Part> proposed, Plate plate,
         Box area, List<NestItem> demand = null, List<Part> previouslyPlaced = null,
-        int groupSize = 1)
+        int groupSize = 1, IReadOnlyList<Box> keepOuts = null)
     {
         if (proposed == null || groupSize < 1)
             return;
@@ -585,7 +586,7 @@ public static partial class PlateFillService
             for (var index = start; index < start + groupSize; index++)
             {
                 if (!TryAddClear(batch, proposed[index], accepted, plate, area,
-                    demand, previouslyPlaced, materials))
+                    demand, previouslyPlaced, materials, keepOuts))
                     break;
             }
             if (batch.Count == groupSize)
@@ -595,7 +596,7 @@ public static partial class PlateFillService
 
     private static bool TryAddClear(List<Part> batch, Part part, List<Part> accepted,
         Plate plate, Box area, List<NestItem> demand, List<Part> previouslyPlaced,
-        MaterialCache materials)
+        MaterialCache materials, IReadOnlyList<Box> keepOuts)
     {
         var bounds = part.BoundingBox;
         var full = plate.WorkArea();
@@ -620,7 +621,7 @@ public static partial class PlateFillService
                 ReferenceEquals(p.BaseDrawing, item.Drawing)) < item.Quantity)))
             return false;
         var material = materials.Of(part);
-        if (InteractiveClamps.ValidationKeepOuts(plate).Any(zone =>
+        if (InteractiveClamps.ValidationKeepOuts(plate).Concat(keepOuts ?? Array.Empty<Box>()).Any(zone =>
             Overlaps(bounds, zone) && material.InKeepOut(zone)))
             return false;
         var reach = bounds.Offset(plate.PartSpacing);

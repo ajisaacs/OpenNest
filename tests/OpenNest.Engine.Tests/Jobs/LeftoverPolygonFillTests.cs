@@ -1,5 +1,6 @@
 using OpenNest.Clamps;
 using OpenNest.CNC;
+using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Geometry;
@@ -60,6 +61,35 @@ public class LeftoverPolygonFillTests
         Assert.Empty(NestLayoutCheck.Validate(
             new List<(Plate, List<Part>)> { (plate, fill.Parts.Append(occupant).ToList()) }, requirements,
             new HashSet<Part>(new[] { occupant }, ReferenceEqualityComparer.Instance)));
+    }
+
+    [Fact]
+    public void LeftoverFill_PolygonPassKeepsACutOffDropSeparated()
+    {
+        // The L at the origin of a 26-long sheet, and a vertical cut-off at X 21 freeing the
+        // empty drop beyond it: the strip beside the L is too narrow for the rectangle pass, so
+        // only the polygon pass reaches the notch, and it must keep off the separator.
+        var plate = new Plate(new Size(20, 26)) { PartSpacing = Spacing };
+        plate.Parts.Add(new Part(new Drawing("SYN-L", BigL()), new Vector(0, 0)));
+        var separator = new CutOff(new Vector(21, 0), CutOffAxis.Vertical);
+        plate.CutOffs.Add(separator);
+        plate.RegenerateCutOffs(new CutOffSettings());
+        Assert.Contains(CutOff.Separators(plate).Keys, part => ReferenceEquals(part.BaseDrawing, separator.Drawing));
+        var small = new Drawing("SYN-SMALL", TestDrawingFactory.Rectangle(4, 4));
+
+        var result = PlateLeftoverFill.Run(new[] { plate },
+            new[] { new NestItem { Drawing = small, Quantity = 3 } }, PlateFillService.DefaultStrategy, null,
+            CancellationToken.None);
+
+        Assert.Empty(result.Violations);
+        var fill = Assert.Single(result.Plates);
+        Assert.Equal(3, fill.Parts.Count);
+        Assert.All(fill.Parts, part => Assert.True(part.BoundingBox.Right <= 21 - Spacing + 1e-6,
+            $"right {part.BoundingBox.Right}"));
+        // Trimmed around the new parts, the line still frees the drop.
+        plate.Parts.AddRange(fill.Parts);
+        plate.RegenerateCutOffs(new CutOffSettings());
+        Assert.Contains(CutOff.Separators(plate).Keys, part => ReferenceEquals(part.BaseDrawing, separator.Drawing));
     }
 
     [Fact]

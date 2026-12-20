@@ -19,7 +19,8 @@ namespace OpenNest.Engine.Jobs.Placement;
 /// already on it (grown by the part spacing) is the Irregular engine's
 /// <see cref="PackBoundary"/>, packed by its <see cref="FrontierPacker"/> as an outlined sheet
 /// is. Each packing is certified clear (<see cref="PlateFillService.CertifyClear"/>) exactly as
-/// the rectangle pass's fills are; the variant certifying the most part area wins.
+/// the rectangle pass's fills are, the keep-outs included; the variant certifying the most part
+/// area wins, priority by priority (<see cref="Better"/>).
 /// </summary>
 internal static class LeftoverPolygonFill
 {
@@ -85,8 +86,9 @@ internal static class LeftoverPolygonFill
         var previouslyPlaced = accepted.ToList();
         var certified = PerDrawing(demand);
 
+        var priorities = PriorityOf(demand);
         var best = new List<Part>();
-        var bestArea = 0.0;
+        var bestScore = Score(best, priorities);
         foreach (var (axis, beta) in IrregularNestingEngine.Variants)
         {
             token.ThrowIfCancellationRequested();
@@ -95,12 +97,12 @@ internal static class LeftoverPolygonFill
             if (fill.Parts.Count == 0)
                 continue;
             var proposed = Bind(fill, types, stock, drawings);
-            var clear = PlateFillService.CertifyClear(plate, work, proposed, previouslyPlaced, certified);
-            var area = clear.Sum(p => p.BaseDrawing.Area);
-            if (area > bestArea + AreaTie)
+            var clear = PlateFillService.CertifyClear(plate, work, proposed, previouslyPlaced, certified, keepOuts);
+            var score = Score(clear, priorities);
+            if (Better(score, bestScore))
             {
                 best = clear;
-                bestArea = area;
+                bestScore = score;
             }
         }
         return best;
@@ -117,6 +119,38 @@ internal static class LeftoverPolygonFill
     {
         var zones = keepOuts.Select((box, i) => new ClampZone($"keep-out-{i}", box)).ToList();
         return new NestPlateStock("leftover", new Size(work.Width, work.Length), 1, spacing, clampZones: zones);
+    }
+
+    /// <summary>Each drawing's highest item priority.</summary>
+    private static Dictionary<Drawing, int> PriorityOf(IReadOnlyList<NestItem> demand)
+    {
+        var priorities = new Dictionary<Drawing, int>(ReferenceEqualityComparer.Instance);
+        foreach (var item in demand)
+            priorities[item.Drawing] = priorities.TryGetValue(item.Drawing, out var priority)
+                ? System.Math.Max(priority, item.Priority) : item.Priority;
+        return priorities;
+    }
+
+    /// <summary>The part area <paramref name="parts"/> place at each priority, highest first.</summary>
+    private static double[] Score(IReadOnlyList<Part> parts, IReadOnlyDictionary<Drawing, int> priorities) =>
+        priorities.Values.Distinct().OrderDescending()
+            .Select(priority => parts.Where(part => priorities[part.BaseDrawing] == priority)
+                .Sum(part => part.BaseDrawing.Area))
+            .ToArray();
+
+    /// <summary>True when <paramref name="score"/> places more area at the highest priority where
+    /// the two differ, as the rectangle pass fills items by priority; a tie keeps the earlier
+    /// variant.</summary>
+    private static bool Better(double[] score, double[] best)
+    {
+        for (var i = 0; i < score.Length; i++)
+        {
+            if (score[i] > best[i] + AreaTie)
+                return true;
+            if (score[i] < best[i] - AreaTie)
+                return false;
+        }
+        return false;
     }
 
     /// <summary>One demand per drawing, its items' quantities summed: certification lets a
