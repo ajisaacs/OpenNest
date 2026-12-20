@@ -562,7 +562,9 @@ rapid to a nearby next hole re-enters the corner and crosses the hole just cut; 
 outside endpoint's preferred chain then fails the same way. The full search orders its
 hole entries the same way toward its route's next pierce. This is a stable reordering
 measured from the nominal entry, which is the departure when there is no lead-out; no
-entry is dropped and every emitted rapid is still checked.
+entry is dropped and every emitted rapid is still checked. Ahead of the tiers and that ordering, the entry where the way
+to the following contour leaves the hole leads when its exit is clean, for a hole with a lead-out or
+one with a reflex corner (see the slug exits under head raises).
 
 This preference orders the search; it never certifies a rapid or prunes alternate
 retained entries or hole orders. A different outside endpoint recomputes its hole
@@ -1108,15 +1110,20 @@ counted in `HeadRaises` or listed as notes. A rapid out that would cross its cut
 re-entrant cutout, such as one with a notch it passes back over) is left head down, so it crosses
 its cutout and the search refuses it and tries another entry, exit or order; only the safest-route
 fallback may then raise it, as a counted, listed raise. To keep such exits from arising and to keep the way out
-short, a cutout with a lead-out ranks one entry ahead of its tiers, corners included
+short, a cutout ranks one entry ahead of its tiers, corners included
 (`AutomaticEntryKind.ExitFacing`, `PreferredContourEntries.LeadingWithCleanExit`): where the straight
 line from the cutout's center to the next contour's start leaves the cutout (added when the catalog
-lacks that point), or else the ranked entry nearest it, the first of a few tried whose emitted
-lead-out end leaves the cutout once toward that start. The lead-out then ends just inside the edge
-facing the next cut, so the raised rapid out is about as short as it can be. This applies in both
-the preferred hole chain and the search's hole ranking; when no tried entry exits cleanly, the
-target lies inside the cutout or the cutout has no lead-out, the ranking is unchanged. Every ranked
-entry stays and the lead checks still decide. A raised rapid that crosses its cutout again
+lacks that point), or else the ranked entry nearest it, the first of a few tried whose exit is
+clean. With a lead-out the exit is clean when the emitted lead-out end leaves the cutout once toward
+that start, so the lead-out ends just inside the edge facing the next cut and the raised rapid out
+is about as short as it can be. Without one the tool leaves from the cut where it entered, and the
+exit is clean when its rapid does not cross the cutout (the rule hole entries are already ordered
+by, under the hole preference above); this applies only to a cutout with a reflex or cusp corner
+(`PreparedContours.IsReentrant`), such as a sharp notch, whose facing corners can lie off the way
+out; any other cutout without a lead-out keeps its tiers (a concave arc or a filleted notch has no
+such corner, so it is not covered). This applies in both the preferred hole chain and the search's hole ranking; when no
+tried entry exits cleanly or the target lies inside the cutout, the ranking is unchanged. Every
+ranked entry stays and the lead checks still decide. A raised rapid that crosses its cutout again
 for any other reason is treated as any raised rapid. A cutout cut without a lead-out, or with its cut run on
 along itself as an overcut, leaves from the cut and keeps the head down. A cutout cut last in a
 part with no cut perimeter leaves into the next part's arrival rapid, which emission cannot mark,

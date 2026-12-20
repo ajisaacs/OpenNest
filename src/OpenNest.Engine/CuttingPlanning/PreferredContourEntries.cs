@@ -122,25 +122,29 @@ internal static class PreferredContourEntries
 
     /// <summary>
     /// One cutout's ranked entries led by the one whose exit toward <paramref name="target"/> (the
-    /// next cut's start, local) is short and clean. A lead-out leaves the head in the slug, and the
-    /// rapid out is made head up only when it meets the cutout once
-    /// (<see cref="PostVerificationGeometry.LeavesOnce"/>); one that passes back over a notch stays
-    /// head down and is refused. The entry where the straight line from the cutout's center toward
-    /// the target leaves it puts the lead-out's end just inside that edge, so the rapid out is the
-    /// shortest there is: it leads, ahead of the tiers (a corner included), when its exit leaves
-    /// once, and is added when the catalog lacks it; otherwise the ranked entry nearest it whose
-    /// exit does. Nothing changes for the perimeter, a cutout with no lead-out
-    /// (<see cref="DepartingClear"/> orders those), a target inside the cutout or when no tried
-    /// exit leaves once. Every ranked entry stays, and the lead checks still decide.
+    /// next cut's start, local) is short and clean. The entry where the straight line from the
+    /// cutout's center toward the target leaves it is where the way out is shortest: it leads,
+    /// ahead of the tiers (a corner included), when its exit is clean, and is added when the
+    /// catalog lacks it; otherwise the ranked entry nearest it whose exit is clean leads. With a
+    /// lead-out the head is left in the slug, just inside that edge, and the rapid out is made head
+    /// up only when it meets the cutout once (<see cref="PostVerificationGeometry.LeavesOnce"/>); one
+    /// that passes back over a notch stays head down and is refused. With none the tool leaves from
+    /// the cut itself, so the exit is clean when its rapid does not cross the cutout, the rule
+    /// <see cref="DepartingClear"/> orders by; this applies only to a cutout with a reflex or cusp
+    /// corner (<see cref="PreparedContours.IsReentrant"/>), such as a sharp notch, where the tiers'
+    /// facing corners can lie off the way out; any other cutout without a lead-out keeps its tiers. Nothing changes for the perimeter, a target inside the
+    /// cutout or when no tried exit is clean. Every ranked entry stays, and the lead checks still
+    /// decide.
     /// </summary>
     internal static IReadOnlyList<ContourEntryCandidate> LeadingWithCleanExit(
         this IReadOnlyList<ContourEntryCandidate> ranked, PreparedContours prepared, int contour, Vector target,
         CancellationToken token)
     {
         if (ranked.Count == 0 || contour == prepared.PerimeterOrdinal
-            || Ring(CutOf(prepared, ranked[0].Choice, token)) is not { } cut
+            || Emitted(prepared, ranked[0].Choice, token) is not { } probe
+            || Ring(CutOf(probe)) is not { } cut
             || PostVerificationGeometry.Inside(target, cut, token)
-            || !HasLeadOut(prepared, ranked, token)
+            || !EndsWithLeadOut(probe) && !prepared.IsReentrant(contour)
             || ExitPoint(prepared.ContourBounds(contour).Center, target, cut, token) is not { } exit)
             return ranked;
         var tries = new[] { prepared.ExitFacingEntry(contour, exit) }.Where(c => c != null)
@@ -150,20 +154,26 @@ internal static class PreferredContourEntries
         {
             token.ThrowIfCancellationRequested();
             // An entry that cannot be emitted is the lead checks' finding; try the next.
-            if (LeadOutEnd(prepared, candidate.Choice, token) is { } slug
-                && PostVerificationGeometry.LeavesOnce(slug, target, cut, token))
+            if (ExitsCleanly(prepared, candidate.Choice, target, cut, token))
                 return [candidate, .. ranked.Where(c =>
                     c.Choice.Point.DistanceTo(candidate.Choice.Point) > PostVerificationGeometry.Epsilon)];
         }
         return ranked;
     }
 
-    // Whether the cutout's emission ends with a lead-out: the lead-out type is the contour's, so the
-    // first ranked entry that emits tells.
-    private static bool HasLeadOut(PreparedContours prepared, IReadOnlyList<ContourEntryCandidate> ranked,
-        CancellationToken token) =>
-        ranked.Take(CleanExitTries).Select(c => Emitted(prepared, c.Choice, token)).FirstOrDefault(m => m != null)
-            ?.LastOrDefault(m => !m.Rapid) is { Layer: LayerType.Leadout };
+    // Whether an emission of the contour ends with a lead-out; its type is the contour's, so any entry tells.
+    private static bool EndsWithLeadOut(IReadOnlyList<ExecutionMotion> motions) =>
+        motions.LastOrDefault(m => !m.Rapid) is { Layer: LayerType.Leadout };
+
+    // Whether the rapid from where the emitted cutout leaves the head to the target is one the
+    // checks keep: out of the slug meeting the cutout once after a lead-out, or clear of the cutout
+    // from the cut itself without one.
+    private static bool ExitsCleanly(PreparedContours prepared, ContourChoice choice, Vector target,
+        IReadOnlyList<PostVerificationGeometry.Curve> cut, CancellationToken token) =>
+        Emitted(prepared, choice, token)?.LastOrDefault(m => !m.Rapid) is { } last
+        && (last.Layer == LayerType.Leadout
+            ? PostVerificationGeometry.LeavesOnce(last.End, target, cut, token)
+            : !PostVerificationGeometry.Crosses(last.End, target, cut, token));
 
     // Entries tried for a clean exit: the exit-facing point and the ranked entries nearest it. Each
     // try emits the cutout once; past the nearest few, the ranked order is as good a guess.
@@ -179,8 +189,10 @@ internal static class PreferredContourEntries
     // unemittable probe is the lead checks' finding, not the ranker's.
     private static List<PostVerificationGeometry.Curve>? CutOf(PreparedContours prepared,
         ContourChoice choice, CancellationToken token) =>
-        Emitted(prepared, choice, token)?
-            .Where(m => !m.Rapid && m.Layer is LayerType.Cut or LayerType.Display && m.Curve != null)
+        Emitted(prepared, choice, token) is { } motions ? CutOf(motions) : null;
+
+    private static List<PostVerificationGeometry.Curve> CutOf(IReadOnlyList<ExecutionMotion> motions) =>
+        motions.Where(m => !m.Rapid && m.Layer is LayerType.Cut or LayerType.Display && m.Curve != null)
             .Select(m => m.Curve).ToList();
 
     // The cut as one closed ring, as the slug-exit mark reads it: a gap closed by a straight piece.
@@ -192,10 +204,6 @@ internal static class PreferredContourEntries
             cut.Add(PostVerificationGeometry.Curve.Create(cut[^1].End, cut[0].Start, null, false));
         return cut;
     }
-
-    // Where the contour's lead-out leaves the head, or null when it has none.
-    private static Vector? LeadOutEnd(PreparedContours prepared, ContourChoice choice, CancellationToken token) =>
-        Emitted(prepared, choice, token)?.LastOrDefault(m => !m.Rapid) is { Layer: LayerType.Leadout } last ? last.End : null;
 
     private static IReadOnlyList<ExecutionMotion>? Emitted(PreparedContours prepared, ContourChoice choice,
         CancellationToken token)

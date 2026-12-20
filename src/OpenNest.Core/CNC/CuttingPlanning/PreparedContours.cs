@@ -1039,6 +1039,26 @@ public sealed class PreparedContours
     }
 
     /// <summary>
+    /// Whether the contour has a reflex or cusp corner, such as the inside corners of a sharp notch.
+    /// Tangent joints are not corners, so a concave arc or a filleted notch does not count, and a
+    /// whole circle has none. Worked out once per contour: the shape never changes.
+    /// </summary>
+    internal bool IsReentrant(int contourOrdinal)
+    {
+        var known = reentrant ??= new sbyte[Count];
+        if (known[contourOrdinal] == 0)
+        {
+            var shape = GetShape(contourOrdinal);
+            known[contourOrdinal] = shape.Entities.Any(e => e is not Circle && IsForbiddenVertex(shape, End(e)))
+                ? (sbyte)1 : (sbyte)-1;
+        }
+        return known[contourOrdinal] > 0;
+    }
+
+    // IsReentrant's answers by contour: 0 not yet known, 1 yes, -1 no. A race only repeats the work.
+    private sbyte[] reentrant;
+
+    /// <summary>
     /// True when <paramref name="point"/> sits on a vertex of the contour that is reflex or
     /// cusp from either travel direction — a point automatic selection must never emit.
     /// </summary>

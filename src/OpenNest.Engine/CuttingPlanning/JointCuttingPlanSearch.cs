@@ -1788,8 +1788,8 @@ internal static class JointCuttingPlanSearch
                     c.Choice.Point + source.Location, sight, perimeter, token))).ToList();
             }
             // A hole is left where it was entered too: entries whose rapid to the next
-            // pierce clears the hole itself lead, and with a lead-out the one whose way out of
-            // the slug toward it is shortest and meets the hole once.
+            // pierce clears the hole itself lead, and ahead of them the one whose way out toward
+            // it is shortest and clean (for a hole with a lead-out, or a re-entrant one).
             if (target is { } next && contour != source.Prepared.PerimeterOrdinal)
                 ordered = ordered.DepartingClear(source.Prepared, next, token)
                     .LeadingWithCleanExit(source.Prepared, contour, next, token);

@@ -55,9 +55,12 @@ public class NotchedCutoutExitEntryTests
         return program;
     }
 
-    private static LeadOut LeadOut(string kind) => kind == "arc"
-        ? new ArcLeadOut { Radius = 0.125 }
-        : new LineLeadOut { Length = 0.125, ApproachAngle = 90 };
+    private static LeadOut LeadOut(string kind) => kind switch
+    {
+        "arc" => new ArcLeadOut { Radius = 0.125 },
+        "line" => new LineLeadOut { Length = 0.125, ApproachAngle = 90 },
+        _ => new NoLeadOut(),
+    };
 
     private static CuttingParameters Parameters(string leadOut)
     {
@@ -81,6 +84,7 @@ public class NotchedCutoutExitEntryTests
     [Theory]
     [InlineData("line")]
     [InlineData("arc")]
+    [InlineData("none")]
     public void TheEntryFacingTheNextCutLeadsTheCutoutsRanking(string leadOut)
     {
         var prepared = PreparedContours.Capture(NotchedCutoutBetweenHoles(), Parameters(leadOut));
@@ -95,23 +99,8 @@ public class NotchedCutoutExitEntryTests
         Assert.True(ranked[0].Choice.Point.DistanceTo(NotchTop) < 1e-6, $"First entry {ranked[0].Choice.Point}.");
     }
 
-    [Fact]
-    public void ACutoutWithoutALeadOutKeepsItsRanking()
-    {
-        var parameters = Parameters("line");
-        parameters.InternalLeadOut = new NoLeadOut();
-        var prepared = PreparedContours.Capture(NotchedCutoutBetweenHoles(), parameters);
-        var cutout = CutoutOrdinal(prepared);
-        var target = HoleAbove;
-        var ranked = prepared.AutomaticEntryCandidatesWithFallbacks(cutout, target)
-            .RankTowardNextCut(target, HoleBelow)
-            .DepartingClear(prepared, target, default);
-
-        Assert.Same(ranked, ranked.LeadingWithCleanExit(prepared, cutout, target, default));
-    }
-
-    // A convex cutout is entered facing the next cut too, ahead of its corners: the line from its
-    // center (4, 4) toward (8, 6) leaves it at (5, 4.5).
+    // A convex cutout with a lead-out is entered facing the next cut too, ahead of its corners: the
+    // line from its center (4, 4) toward (8, 6) leaves it at (5, 4.5).
     [Theory]
     [InlineData("line")]
     [InlineData("arc")]
@@ -175,6 +164,59 @@ public class NotchedCutoutExitEntryTests
         Assert.True(result.RapidDistance < RapidDistanceBound,
             $"Rapid travel {result.RapidDistance} is not below {RapidDistanceBound}.");
     }
+
+    // Without a lead-out a convex cutout keeps the tiers' facing corner.
+    [Fact]
+    public void AConvexCutoutWithoutALeadOutKeepsItsRanking()
+    {
+        var program = new Program(Mode.Absolute);
+        program.MoveTo(0, 0);
+        program.LineTo(10, 0);
+        program.LineTo(10, 10);
+        program.LineTo(0, 10);
+        program.LineTo(0, 0);
+        program.MoveTo(3, 3);
+        program.LineTo(5, 3);
+        program.LineTo(5, 5);
+        program.LineTo(3, 5);
+        program.LineTo(3, 3);
+        var prepared = PreparedContours.Capture(program, Parameters("none"));
+        var (cutout, _, _) = Assert.Single(prepared.ContoursNear(new Vector(3, 4), 1e-6));
+        var target = new Vector(8, 6);
+        var ranked = prepared.AutomaticEntryCandidatesWithFallbacks(cutout, target)
+            .RankTowardNextCut(target, new Vector(-2, -2))
+            .DepartingClear(prepared, target, default);
+
+        Assert.Same(ranked, ranked.LeadingWithCleanExit(prepared, cutout, target, default));
+    }
+
+    // Without a lead-out the tool leaves from the cut, where it entered: from the notch's top edge it
+    // runs straight up to the hole, clear of the cutout, rather than from a corner across the top.
+    [Fact]
+    public void WithoutALeadOutPlanningEntersAtTheNotchAndLeavesFromIt()
+    {
+        var part = new Part(new Drawing("notched", NotchedCutoutBetweenHoles()));
+        var result = CuttingPlanService.Plan(new CuttingPlanRequest([part], Start,
+            confirmedParameters: Parameters("none")));
+
+        Assert.True(result.Status == CuttingPlanStatus.Ready,
+            $"{result.Status}: " + string.Join("; ", result.Findings.Select(f => f.Message)));
+        Assert.Equal(0, result.HeadRaises);
+        var motions = ExecutionMotionReader.Read(result.ProposedOrder[0].CopyProgram(), Vector.Zero, Start, default)
+            .Motions.ToList();
+        var cutoutLeadIn = Assert.Single(motions, m => m.Layer == LayerType.Leadin
+            && m.End.X > 2 && m.End.X < 4.5 && m.End.Y > 3 && m.End.Y < 10.01);
+        Assert.True(cutoutLeadIn.End.DistanceTo(NotchTop) < 1e-6, $"Cutout entered at {cutoutLeadIn.End}.");
+        var exit = motions.Skip(motions.IndexOf(cutoutLeadIn)).First(m => m.Rapid);
+        Assert.True(exit.Start!.Value.DistanceTo(NotchTop) < 1e-6, $"Cutout left from {exit.Start}.");
+        Assert.True(exit.End.DistanceTo(HoleAbove) < HoleRadius, $"Exit rapid {exit.Start} -> {exit.End}.");
+        Assert.True(result.RapidDistance < NoLeadOutRapidDistanceBound,
+            $"Rapid travel {result.RapidDistance} is not below {NoLeadOutRapidDistanceBound}.");
+    }
+
+    // Entered at the notch's top-right corner, as the tiers alone rank it, the part plans with 18.54 of
+    // rapid travel; from the notch's top edge, 18.43.
+    private const double NoLeadOutRapidDistanceBound = 18.5;
 
     // Entered at its top-right corner, as the tiers alone rank it, the part plans with 19.14 of rapid
     // travel with the arc lead-out and 19.21 with the line one; from the notch, 18.83 and 18.80.

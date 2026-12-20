@@ -59,8 +59,9 @@ internal enum AutomaticEntryKind
 
     /// <summary>
     /// The cutout entry where the straight line from the cutout toward the next cut leaves it
-    /// (see <see cref="PreparedContours.ExitFacingEntry"/>): from there a lead-out ends in the
-    /// slug just inside that edge, and the rapid out meets the cutout once.
+    /// (see <see cref="PreparedContours.ExitFacingEntry"/>): from there the way out is shortest,
+    /// a lead-out ending in the slug just inside that edge, or without one the tool leaving from
+    /// the cut itself.
     /// </summary>
     ExitFacing = 11,
 }
