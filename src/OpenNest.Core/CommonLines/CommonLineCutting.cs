@@ -4,6 +4,7 @@ using System.Linq;
 using OpenNest.CNC;
 using OpenNest.Geometry;
 using OpenNest.Math;
+using static OpenNest.CommonLines.CommonLineSupport;
 
 namespace OpenNest.CommonLines
 {
@@ -33,11 +34,6 @@ namespace OpenNest.CommonLines
         public IEnumerable<CommonLinePath> PathsCutBefore(Part member) => Cuts
             .Where(cut => ReferenceEquals(cut.Partner, member))
             .Select(cut => cut.Path);
-
-        /// <summary>Every shared path <paramref name="member"/> shares, whoever cuts it.</summary>
-        public IEnumerable<CommonLinePath> PathsOf(Part member) => Cuts
-            .Where(cut => ReferenceEquals(cut.Owner, member) || ReferenceEquals(cut.Partner, member))
-            .Select(cut => cut.Path);
     }
 
     /// <summary>
@@ -58,8 +54,25 @@ namespace OpenNest.CommonLines
             ArgumentNullException.ThrowIfNull(check);
             if (!check.IsIntact)
                 throw new ArgumentException(check.Problems[0].Message, nameof(check));
-            var members = group.Members;
-            int IndexOf(Part part) => members.ToList().FindIndex(member => ReferenceEquals(member, part));
+            var order = BreadthFirst(group.Members, check.Spans);
+            if (order.Count != group.Members.Count)
+                throw new ArgumentException("The common-line group has split into separate pieces.", nameof(check));
+            int Rank(Part part) => order.FindIndex(member => ReferenceEquals(member, part));
+            var cuts = CommonLineGeometry.Paths(check.Spans, group.Kerf, group.Tolerances)
+                .Select(path => Rank(path.First) < Rank(path.Second)
+                    ? new CommonLineSharedCut(path, path.First, path.Second)
+                    : new CommonLineSharedCut(path, path.Second, path.First))
+                .OrderBy(cut => Rank(cut.Owner))
+                .ToList();
+            return new CommonLineCutOrder(group, order, cuts);
+        }
+
+        // The members reached from the first along shared spans, breadth-first, neighbors in
+        // member order; fewer than all when the spans do not connect them.
+        private static List<Part> BreadthFirst(IReadOnlyList<Part> members, IReadOnlyList<CommonLineSpan> spans)
+        {
+            var memberList = members.ToList();
+            int IndexOf(Part part) => memberList.FindIndex(member => ReferenceEquals(member, part));
             var order = new List<Part>();
             var seen = new bool[members.Count];
             var queue = new Queue<int>();
@@ -69,7 +82,7 @@ namespace OpenNest.CommonLines
             {
                 var current = members[queue.Dequeue()];
                 order.Add(current);
-                var neighbors = check.Spans
+                var neighbors = spans
                     .Select(span => ReferenceEquals(span.First, current) ? span.Second
                         : ReferenceEquals(span.Second, current) ? span.First : null)
                     .Where(part => part != null)
@@ -83,29 +96,7 @@ namespace OpenNest.CommonLines
                         queue.Enqueue(next);
                     }
             }
-            if (order.Count != members.Count)
-                throw new ArgumentException("The common-line group has split into separate pieces.", nameof(check));
-            int Rank(Part part) => order.FindIndex(member => ReferenceEquals(member, part));
-            var cuts = CommonLineGeometry.Paths(check.Spans, group.Kerf, group.Tolerances)
-                .Select(path => Rank(path.First) < Rank(path.Second)
-                    ? new CommonLineSharedCut(path, path.First, path.Second)
-                    : new CommonLineSharedCut(path, path.Second, path.First))
-                .OrderBy(cut => Rank(cut.Owner))
-                .ToList();
-            return new CommonLineCutOrder(group, order, cuts);
-        }
-
-        /// <summary>
-        /// <see cref="MarkSharedSpans(Program, Vector, IReadOnlyList{CommonLinePath}, double,
-        /// CommonLineTolerances?)"/> with every span a straight path of its own.
-        /// </summary>
-        public static Program MarkSharedSpans(Program clean, Vector location, IReadOnlyList<CommonLineSpan> spans,
-            double kerf, CommonLineTolerances? tolerances = null)
-        {
-            ArgumentNullException.ThrowIfNull(spans);
-            return MarkSharedSpans(clean, location, spans
-                .Select(span => new CommonLinePath(span.First, span.Second, [span], [span.Start, span.End]))
-                .ToArray(), kerf, tolerances);
+            return order;
         }
 
         /// <summary>
@@ -125,10 +116,8 @@ namespace OpenNest.CommonLines
             var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(clean);
             ArgumentNullException.ThrowIfNull(paths);
-            if (!double.IsFinite(kerf) || kerf <= 0)
-                throw new ArgumentOutOfRangeException(nameof(kerf));
-            var program = (Program)clean.Clone();
-            program.Mode = Mode.Absolute;
+            ThrowIfInvalidKerf(kerf);
+            var program = AbsoluteCopy(clean);
             var legs = paths.SelectMany(path => Legs(path, location, kerf, gap)).ToArray();
             var covered = new double[legs.Length];
             var codes = new List<ICode>();
@@ -137,18 +126,10 @@ namespace OpenNest.CommonLines
             {
                 if (code is LinearMove line && position is { } start
                     && line.Layer is LayerType.Cut or LayerType.Display)
-                {
                     codes.AddRange(Split(line, start, legs, covered, kerf, gap));
-                    position = line.EndPoint;
-                    continue;
-                }
-                codes.Add(code);
-                position = code switch
-                {
-                    Motion motion => motion.EndPoint,
-                    SubProgramCall => null,
-                    _ => position,
-                };
+                else
+                    codes.Add(code);
+                position = Advance(position, code);
             }
             for (var i = 0; i < legs.Length; i++)
             {
@@ -184,22 +165,15 @@ namespace OpenNest.CommonLines
             var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(clean);
             ArgumentNullException.ThrowIfNull(paths);
-            if (!double.IsFinite(kerf) || kerf <= 0)
-                throw new ArgumentOutOfRangeException(nameof(kerf));
-            var program = (Program)clean.Clone();
-            program.Mode = Mode.Absolute;
+            ThrowIfInvalidKerf(kerf);
+            var program = AbsoluteCopy(clean);
             var edges = new List<(Vector Start, Vector End)>();
             Vector? position = null;
             foreach (var code in program.Codes)
             {
                 if (code is LinearMove line && position is { } from && line.Layer is LayerType.Cut or LayerType.Display)
                     edges.Add((from, line.EndPoint));
-                position = code switch
-                {
-                    Motion motion => motion.EndPoint,
-                    SubProgramCall => null,
-                    _ => position,
-                };
+                position = Advance(position, code);
             }
             var entries = new List<(Vector Entry, Vector Pierce, Vector Next)>();
             foreach (var path in paths)
@@ -216,8 +190,8 @@ namespace OpenNest.CommonLines
                         var length = start.DistanceTo(stop);
                         if (length <= Math.Tolerance.Epsilon)
                             continue;
-                        var along = new Vector((stop.X - start.X) / length, (stop.Y - start.Y) / length);
-                        if (System.Math.Abs(Cross(along, inward)) > 1e-6 || Dot(along, inward) <= 0)
+                        var along = (stop - start) / length;
+                        if (System.Math.Abs(Cross(along, inward)) > CommonLineGeometry.ParallelTolerance || Dot(along, inward) <= 0)
                             continue;
                         var off = System.Math.Abs(Cross(along, end - start));
                         if (System.Math.Abs(off - kerf / 2) > gap)
@@ -246,8 +220,7 @@ namespace OpenNest.CommonLines
             {
                 var din = (points[k] - points[k - 1]).Normalize();
                 var dout = (points[k + 1] - points[k]).Normalize();
-                var turn = PortableMath.Atan2(System.Math.Abs(Cross(din, dout)), Dot(din, dout));
-                snaps[k] = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * gap;
+                snaps[k] = CornerReach(kerf, CornerTurn(din, dout), gap);
             }
             for (var k = 0; k + 1 < points.Length; k++)
                 yield return new Leg(points[k], points[k + 1], snaps[k], snaps[k + 1]);
@@ -261,7 +234,7 @@ namespace OpenNest.CommonLines
             var length = start.DistanceTo(end);
             if (length <= Math.Tolerance.Epsilon)
                 return [line];
-            var direction = new Vector((end.X - start.X) / length, (end.Y - start.Y) / length);
+            var direction = (end - start) / length;
             var intervals = new List<(double From, double To)>();
             for (var i = 0; i < legs.Length; i++)
             {
@@ -269,8 +242,8 @@ namespace OpenNest.CommonLines
                 var legLength = a.DistanceTo(b);
                 if (legLength <= Math.Tolerance.Epsilon)
                     continue;
-                var along = new Vector((b.X - a.X) / legLength, (b.Y - a.Y) / legLength);
-                if (System.Math.Abs(Cross(direction, along)) > 1e-6)
+                var along = (b - a) / legLength;
+                if (System.Math.Abs(Cross(direction, along)) > CommonLineGeometry.ParallelTolerance)
                     continue;
                 var offset = System.Math.Abs(Cross(direction, a - start));
                 if (System.Math.Abs(offset - kerf / 2) > gap)
@@ -308,7 +281,7 @@ namespace OpenNest.CommonLines
                 last.EndPoint = end;
             return pieces;
 
-            Vector Point(double t) => new(start.X + direction.X * t, start.Y + direction.Y * t);
+            Vector Point(double t) => start + direction * t;
         }
 
         // A corner end within snap of either end of the edge is that end.
@@ -322,9 +295,5 @@ namespace OpenNest.CommonLines
                 return length;
             return t;
         }
-
-        private static double Dot(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
-
-        private static double Cross(Vector a, Vector b) => a.X * b.Y - a.Y * b.X;
     }
 }

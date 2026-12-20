@@ -5,6 +5,7 @@ using OpenNest.CNC;
 using OpenNest.Diagnostics;
 using OpenNest.Geometry;
 using OpenNest.Math;
+using static OpenNest.CommonLines.CommonLineSupport;
 
 namespace OpenNest.CommonLines
 {
@@ -57,7 +58,10 @@ namespace OpenNest.CommonLines
     /// </summary>
     public static class CommonLineGeometry
     {
-        private const double ParallelTolerance = 1e-6;
+        internal const double ParallelTolerance = 1e-6;
+
+        // Overlaps equal to this many decimals rank as ties, so the gap or slide decides.
+        private const int OverlapRankDigits = 6;
 
         /// <summary>A placed perimeter edge with its outward unit normal.</summary>
         internal readonly record struct Edge(Vector Start, Vector End, Vector Direction, Vector Outward, double Length);
@@ -147,21 +151,20 @@ namespace OpenNest.CommonLines
         {
             ArgumentNullException.ThrowIfNull(anchor);
             ArgumentNullException.ThrowIfNull(moving);
-            if (!double.IsFinite(kerf) || kerf <= 0)
-                throw new ArgumentOutOfRangeException(nameof(kerf));
+            ThrowIfInvalidKerf(kerf);
             var fit = tolerances ?? CommonLineTolerances.Inches;
             var cache = new ProfileCache();
             var anchorEdges = Edges(anchor, cache, fit);
             var movingEdges = Edges(moving, cache, fit);
             var best = FacingEdges(anchorEdges, movingEdges, -maxGap, maxGap, fit.MinSharedLength)
-                .OrderByDescending(facing => System.Math.Round(facing.Overlap, 6))
+                .OrderByDescending(facing => OverlapRank(facing))
                 .ThenBy(facing => System.Math.Abs(facing.Gap - kerf))
                 .Cast<Facing?>()
                 .FirstOrDefault();
             if (best is not { } chosen)
                 return null;
             var shift = kerf - chosen.Gap;
-            var offset = new Vector(chosen.First.Outward.X * shift, chosen.First.Outward.Y * shift);
+            var offset = chosen.First.Outward * shift;
             return Slide(anchorEdges, movingEdges, chosen, offset, kerf, maxGap, fit)
                 ?? Align(chosen, offset, fit.MinSharedLength)
                 ?? offset;
@@ -188,7 +191,7 @@ namespace OpenNest.CommonLines
                 .Cast<double?>()
                 .FirstOrDefault();
             return nearest is { } slide
-                ? new Vector(offset.X + along.X * slide, offset.Y + along.Y * slide)
+                ? offset + along * slide
                 : null;
         }
 
@@ -206,11 +209,11 @@ namespace OpenNest.CommonLines
                 .Where(choice => System.Math.Abs(choice.Across) >= minimum)
                 .Select(choice => (choice.Facing, Slide: (kerf - choice.Facing.Gap) / choice.Across))
                 .Where(choice => System.Math.Abs(choice.Slide) <= maxGap)
-                .OrderByDescending(choice => System.Math.Round(choice.Facing.Overlap, 6))
+                .OrderByDescending(choice => OverlapRank(choice.Facing))
                 .ThenBy(choice => System.Math.Abs(choice.Slide));
             foreach (var (_, slide) in slides)
             {
-                var candidate = new Vector(offset.X + along.X * slide, offset.Y + along.Y * slide);
+                var candidate = offset + along * slide;
                 var placed = Shift(moving, candidate);
                 var spans = FacingEdges(anchor, placed, kerf - fit.Gap, kerf + fit.Gap,
                     fit.MinSharedLength).ToList();
@@ -221,6 +224,8 @@ namespace OpenNest.CommonLines
             }
             return null;
         }
+
+        private static double OverlapRank(Facing facing) => System.Math.Round(facing.Overlap, OverlapRankDigits);
 
         private static IReadOnlyList<Edge> Shift(IReadOnlyList<Edge> edges, Vector offset) =>
             edges.Select(edge => edge with { Start = edge.Start + offset, End = edge.End + offset }).ToArray();
@@ -245,8 +250,7 @@ namespace OpenNest.CommonLines
         {
             var gap = (tolerances ?? CommonLineTolerances.Inches).Gap;
             ArgumentNullException.ThrowIfNull(spans);
-            if (!double.IsFinite(kerf) || kerf <= 0)
-                throw new ArgumentOutOfRangeException(nameof(kerf));
+            ThrowIfInvalidKerf(kerf);
             // links[i, end]: the span and end met at span i's end (0 = Start, 1 = End), and the corner.
             var links = new (int Span, int End, Vector Corner)?[spans.Count, 2];
             for (var i = 0; i < spans.Count; i++)
@@ -306,20 +310,20 @@ namespace OpenNest.CommonLines
             if (aLength <= Math.Tolerance.Epsilon || bLength <= Math.Tolerance.Epsilon)
                 return null;
             // Travel along a into its end, then out along b from its end.
-            var din = new Vector((aEnd.X - aOther.X) / aLength, (aEnd.Y - aOther.Y) / aLength);
-            var dout = new Vector((bOther.X - bEnd.X) / bLength, (bOther.Y - bEnd.Y) / bLength);
-            var cross = Cross(din, dout);
-            var turn = PortableMath.Atan2(System.Math.Abs(cross), Dot(din, dout));
+            var din = (aEnd - aOther) / aLength;
+            var dout = (bOther - bEnd) / bLength;
+            var turn = CornerTurn(din, dout);
             if (turn < MinCornerTurn || turn > MaxCornerTurn)
                 return null;
             // aEnd + din·s = bEnd − dout·t: the corner lies s past a's end and t before b's end.
             var gap = bEnd - aEnd;
+            var cross = Cross(din, dout);
             var s = Cross(gap, dout) / cross;
             var t = Cross(din, gap) / cross;
-            var reach = kerf / 2 * PortableMath.Tan(turn / 2) + 2 * tolerance;
+            var reach = CornerReach(kerf, turn, tolerance);
             if (s < -tolerance || t < -tolerance || s > reach || t > reach)
                 return null;
-            return new Vector(aEnd.X + din.X * s, aEnd.Y + din.Y * s);
+            return aEnd + din * s;
         }
 
         private static Vector EndOf(CommonLineSpan span, int end) => end == 0 ? span.Start : span.End;
@@ -331,16 +335,14 @@ namespace OpenNest.CommonLines
         private static IReadOnlyList<CommonLineSpan> Spans(Part first, IReadOnlyList<Edge> a, Part second,
             IReadOnlyList<Edge> b, double kerf, CommonLineTolerances fit)
         {
-            if (!double.IsFinite(kerf) || kerf <= 0)
-                throw new ArgumentOutOfRangeException(nameof(kerf));
+            ThrowIfInvalidKerf(kerf);
             var spans = new List<CommonLineSpan>();
             var facings = FacingEdges(a, b, kerf - fit.Gap, kerf + fit.Gap, fit.MinSharedLength);
             foreach (var facing in facings)
             {
                 var edge = facing.First;
                 var half = facing.Gap / 2;
-                Vector At(double t) => new(edge.Start.X + edge.Direction.X * t + edge.Outward.X * half,
-                    edge.Start.Y + edge.Direction.Y * t + edge.Outward.Y * half);
+                Vector At(double t) => edge.Start + edge.Direction * t + edge.Outward * half;
                 spans.Add(new CommonLineSpan(first, second, At(facing.From), At(facing.To)));
             }
             return spans;
@@ -389,13 +391,13 @@ namespace OpenNest.CommonLines
                 var length = start.DistanceTo(end);
                 if (length < minSharedLength)
                     continue;
-                var direction = new Vector((end.X - start.X) / length, (end.Y - start.Y) / length);
+                var direction = (end - start) / length;
                 var outward = new Vector(direction.Y, -direction.X);
                 // The probe is in part-local coordinates: the ring is not moved to the location.
-                var mid = new Vector((line.StartPoint.X + line.EndPoint.X) / 2, (line.StartPoint.Y + line.EndPoint.Y) / 2);
+                var mid = (line.StartPoint + line.EndPoint) / 2;
                 var step = System.Math.Min(0.001, length / 100);
-                if (Inside(ring.Vertices, new Vector(mid.X + outward.X * step, mid.Y + outward.Y * step)))
-                    outward = new Vector(-outward.X, -outward.Y);
+                if (RingContainment.Contains(ring.Vertices, mid + outward * step))
+                    outward = -outward;
                 edges.Add(new Edge(start, end, direction, outward, length));
             }
             return edges;
@@ -421,13 +423,6 @@ namespace OpenNest.CommonLines
                     }
             return seen.All(s => s);
         }
-
-        private static bool Inside(IReadOnlyList<Vector> ring, Vector point) =>
-            RingContainment.Contains(ring, point);
-
-        private static double Dot(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
-
-        private static double Cross(Vector a, Vector b) => a.X * b.Y - a.Y * b.X;
 
         private static bool IsInvalid(Exception exception) => exception is
             ArgumentException or InvalidOperationException or NotSupportedException or ArithmeticException;

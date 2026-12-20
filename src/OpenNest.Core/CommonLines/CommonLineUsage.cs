@@ -1,3 +1,5 @@
+using System;
+
 namespace OpenNest.CommonLines
 {
     /// <summary>
@@ -21,27 +23,29 @@ namespace OpenNest.CommonLines
         /// </summary>
         Whenever,
     }
-}
 
-namespace OpenNest.CommonLines
-{
     /// <summary>The names <see cref="CommonLineUsage"/> is saved under (nest files and defaults.json).</summary>
     public static class CommonLineUsageNames
     {
+        private const string WhenItAddsParts = "whenItAddsParts";
+        private const string Whenever = "whenever";
+
         /// <summary>The saved name, or null for <see cref="CommonLineUsage.Off"/> (omitted).</summary>
         public static string Format(CommonLineUsage usage) => usage switch
         {
-            CommonLineUsage.WhenItAddsParts => "whenItAddsParts",
-            CommonLineUsage.Whenever => "whenever",
+            CommonLineUsage.WhenItAddsParts => WhenItAddsParts,
+            CommonLineUsage.Whenever => Whenever,
             _ => null,
         };
 
         /// <summary>Reads a saved name case-insensitively; anything else is off.</summary>
-        public static CommonLineUsage Parse(string name) =>
-            string.Equals(name, "whenItAddsParts", System.StringComparison.OrdinalIgnoreCase)
-                ? CommonLineUsage.WhenItAddsParts
-                : string.Equals(name, "whenever", System.StringComparison.OrdinalIgnoreCase)
-                    ? CommonLineUsage.Whenever
-                    : CommonLineUsage.Off;
+        public static CommonLineUsage Parse(string name)
+        {
+            if (string.Equals(name, WhenItAddsParts, StringComparison.OrdinalIgnoreCase))
+                return CommonLineUsage.WhenItAddsParts;
+            if (string.Equals(name, Whenever, StringComparison.OrdinalIgnoreCase))
+                return CommonLineUsage.Whenever;
+            return CommonLineUsage.Off;
+        }
     }
 }

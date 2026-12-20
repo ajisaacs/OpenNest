@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
 using OpenNest.Math;
+using static OpenNest.CommonLines.CommonLineSupport;
 
 namespace OpenNest.CommonLines
 {
@@ -50,7 +52,7 @@ namespace OpenNest.CommonLines
     {
         // Pocket ends and perimeter points are measured on the same perimeters, so the inch gap
         // tolerance holds in either units; a pocket that does not match is cut without pockets.
-        private static readonly double Tolerance = CommonLineTolerances.Inches.Gap;
+        private static readonly double GapTolerance = CommonLineTolerances.Inches.Gap;
 
         /// <summary>
         /// The pockets of <paramref name="order"/>'s group. <paramref name="clean"/> gives each
@@ -104,53 +106,58 @@ namespace OpenNest.CommonLines
         {
             ArgumentNullException.ThrowIfNull(program);
             ArgumentNullException.ThrowIfNull(edges);
-            var copy = (Program)program.Clone();
-            copy.Mode = Mode.Absolute;
+            var copy = AbsoluteCopy(program);
             var stretches = edges.Select(edge => (From: edge.From - location, To: edge.To - location)).ToArray();
             if (stretches.Length == 0)
                 return copy;
-            // Split straight moves where a stretch starts or ends inside them.
-            var points = stretches.SelectMany(s => new[] { s.From, s.To }).ToArray();
+            SplitAt(copy, stretches.SelectMany(s => new[] { s.From, s.To }).ToArray());
+            var chains = PerimeterChains(copy);
+            foreach (var (from, to) in stretches)
+                MarkStretch(copy, chains, from, to, location);
+            return copy;
+        }
+
+        // Splits the straight perimeter moves of absolute program at each of the points lying
+        // inside them.
+        private static void SplitAt(Program program, IReadOnlyList<Vector> points)
+        {
             var codes = new List<ICode>();
             Vector? position = null;
-            foreach (var code in copy.Codes)
+            foreach (var code in program.Codes)
             {
                 if (code is LinearMove line && position is { } from && line.Layer is LayerType.Cut or LayerType.Display or LayerType.Tab)
                 {
                     var length = from.DistanceTo(line.EndPoint);
-                    var direction = length > Math.Tolerance.Epsilon ? (line.EndPoint - from) * (1 / length) : Vector.Zero;
+                    var direction = length > Tolerance.Epsilon ? (line.EndPoint - from) * (1 / length) : Vector.Zero;
                     var cuts = points
-                        .Where(p => length > Math.Tolerance.Epsilon && System.Math.Abs(Cross(direction, p - from)) <= Tolerance)
+                        .Where(p => length > Tolerance.Epsilon && System.Math.Abs(Cross(direction, p - from)) <= GapTolerance)
                         .Select(p => Dot(p - from, direction))
-                        .Where(t => t > Math.Tolerance.Epsilon && t < length - Math.Tolerance.Epsilon)
+                        .Where(t => t > Tolerance.Epsilon && t < length - Tolerance.Epsilon)
                         .Distinct()
                         .Order()
                         .ToArray();
                     foreach (var t in cuts)
                         codes.Add(new LinearMove(from + direction * t) { Layer = line.Layer });
-                    codes.Add(line);
-                    position = line.EndPoint;
-                    continue;
                 }
                 codes.Add(code);
-                position = code switch
-                {
-                    Motion motion => motion.EndPoint,
-                    SubProgramCall => null,
-                    _ => position,
-                };
+                position = Advance(position, code);
             }
-            copy.Codes.Clear();
-            copy.Codes.AddRange(codes);
-            // The perimeter's moves, each with its start, then each stretch marked along it.
-            var moves = new List<(int Index, Vector Start)>();
+            program.Codes.Clear();
+            program.Codes.AddRange(codes);
+        }
+
+        // The perimeter's runs of consecutive moves in absolute program: each move's code index
+        // and start point.
+        private static List<List<(int Index, Vector Start)>> PerimeterChains(Program program)
+        {
             var chains = new List<List<(int Index, Vector Start)>>();
-            position = null;
-            for (var i = 0; i < copy.Codes.Count; i++)
+            var moves = new List<(int Index, Vector Start)>();
+            Vector? position = null;
+            for (var i = 0; i < program.Codes.Count; i++)
             {
-                var code = copy.Codes[i];
-                if (code is Motion motion and (LinearMove or ArcMove) && position is { } start && Layer(motion) is LayerType.Cut
-                    or LayerType.Display or LayerType.Tab)
+                var code = program.Codes[i];
+                if (code is Motion motion and (LinearMove or ArcMove) && position is { } start
+                    && PostContours.LayerOf(motion) is LayerType.Cut or LayerType.Display or LayerType.Tab)
                 {
                     if (moves.Count == 0)
                         chains.Add(moves);
@@ -158,42 +165,33 @@ namespace OpenNest.CommonLines
                 }
                 else if (moves.Count > 0)
                     moves = new List<(int, Vector)>();
-                position = code switch
-                {
-                    Motion m => m.EndPoint,
-                    SubProgramCall => null,
-                    _ => position,
-                };
+                position = Advance(position, code);
             }
-            foreach (var (from, to) in stretches)
-            {
-                var chain = chains.FirstOrDefault(c => c.Exists(move => move.Start.DistanceTo(from) <= Tolerance));
-                if (chain == null || !chain.Exists(move => move.Start.DistanceTo(to) <= Tolerance))
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"The pocket edge from ({from.X + location.X:0.####}, {from.Y + location.Y:0.####}) does not run along the part's perimeter."));
-                var k = chain.FindIndex(move => move.Start.DistanceTo(from) <= Tolerance);
-                for (var guard = 0; guard < chain.Count && chain[k].Start.DistanceTo(to) > Tolerance; guard++)
-                {
-                    switch (copy.Codes[chain[k].Index])
-                    {
-                        case LinearMove line:
-                            line.Layer = LayerType.Tab;
-                            break;
-                        case ArcMove arc:
-                            arc.Layer = LayerType.Tab;
-                            break;
-                    }
-                    k = (k + 1) % chain.Count;
-                }
-            }
-            return copy;
+            return chains;
+        }
 
-            static LayerType Layer(Motion motion) => motion switch
+        // Puts the moves of the chain that runs from one stretch end to the other on the Tab layer.
+        private static void MarkStretch(Program program, List<List<(int Index, Vector Start)>> chains,
+            Vector from, Vector to, Vector location)
+        {
+            var chain = chains.FirstOrDefault(c => c.Exists(move => move.Start.DistanceTo(from) <= GapTolerance));
+            if (chain == null || !chain.Exists(move => move.Start.DistanceTo(to) <= GapTolerance))
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"The pocket edge from ({from.X + location.X:0.####}, {from.Y + location.Y:0.####}) does not run along the part's perimeter."));
+            var k = chain.FindIndex(move => move.Start.DistanceTo(from) <= GapTolerance);
+            for (var guard = 0; guard < chain.Count && chain[k].Start.DistanceTo(to) > GapTolerance; guard++)
             {
-                LinearMove line => line.Layer,
-                ArcMove arc => arc.Layer,
-                _ => LayerType.Display,
-            };
+                switch (program.Codes[chain[k].Index])
+                {
+                    case LinearMove line:
+                        line.Layer = LayerType.Tab;
+                        break;
+                    case ArcMove arc:
+                        arc.Layer = LayerType.Tab;
+                        break;
+                }
+                k = (k + 1) % chain.Count;
+            }
         }
 
         // The pockets between one pair: the clockwise two-stretch faces of their shared paths.
@@ -263,7 +261,7 @@ namespace OpenNest.CommonLines
             foreach (var (member, from, to) in stretches)
             {
                 var perimeter = perimeters[member];
-                if (perimeter.Forward(from, to) <= Tolerance)
+                if (perimeter.Forward(from, to) <= GapTolerance)
                     return null;
                 var segments = perimeter.Between(from, to);
                 if (segments == null)
@@ -271,7 +269,7 @@ namespace OpenNest.CommonLines
                 var first = perimeter.PointAt(from);
                 if (start == null)
                     start = first;
-                else if (polygon[^1].DistanceTo(first) > Math.Tolerance.Epsilon)
+                else if (polygon[^1].DistanceTo(first) > Tolerance.Epsilon)
                 {
                     contour.Add(new LinearMove(first));
                     polygon.Add(first);
@@ -287,7 +285,7 @@ namespace OpenNest.CommonLines
                     ? new CommonLinePocketEdge(parts[member], last, first)
                     : new CommonLinePocketEdge(parts[member], first, last));
             }
-            if (polygon[^1].DistanceTo(start.Value) > Math.Tolerance.Epsilon)
+            if (polygon[^1].DistanceTo(start.Value) > Tolerance.Epsilon)
                 contour.Add(new LinearMove(start.Value));
             // Walked with each member's material on the left, scrap between them turns clockwise.
             if (SignedArea(polygon) >= 0)
@@ -321,10 +319,6 @@ namespace OpenNest.CommonLines
             }
             return area / 2;
         }
-
-        private static double Dot(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
-
-        private static double Cross(Vector a, Vector b) => a.X * b.Y - a.Y * b.X;
 
         // One move of a perimeter walked counterclockwise, in plate coordinates.
         private readonly record struct Segment(Vector Start, Vector End, Vector? Center, RotationType Rotation)
@@ -396,13 +390,12 @@ namespace OpenNest.CommonLines
 
             private double Length => offsets[^1];
 
-            // The program's largest closed chain of cut moves, or null.
+            // The program's closed chain of cut moves with the largest box around its move starts, or null.
             public static Perimeter Read(Program program, Vector location)
             {
                 if (program == null)
                     return null;
-                var copy = (Program)program.Clone();
-                copy.Mode = Mode.Absolute;
+                var copy = AbsoluteCopy(program);
                 var chains = new List<List<Segment>>();
                 List<Segment> chain = null;
                 Vector? position = null;
@@ -414,16 +407,11 @@ namespace OpenNest.CommonLines
                         (chain ??= Open()).Add(new Segment(at + location, arc.EndPoint + location, arc.CenterPoint + location, arc.Rotation));
                     else if (code is Motion)
                         chain = null;
-                    position = code switch
-                    {
-                        Motion motion => motion.EndPoint,
-                        SubProgramCall => null,
-                        _ => position,
-                    };
+                    position = Advance(position, code);
                     if (code is SubProgramCall)
                         chain = null;
                 }
-                var closed = chains.Where(c => c.Count > 1 && c[0].Start.DistanceTo(c[^1].End) <= Tolerance).ToList();
+                var closed = chains.Where(c => c.Count > 1 && c[0].Start.DistanceTo(c[^1].End) <= GapTolerance).ToList();
                 if (closed.Count == 0)
                     return null;
                 var best = closed.MaxBy(c =>
@@ -445,24 +433,30 @@ namespace OpenNest.CommonLines
                 }
             }
 
-            // The arc length from a to b going forward, in [0, length).
+            // The arc length from from forward to to, in [0, length).
             public double Forward(double from, double to)
             {
-                var distance = (to - from) % Length;
-                if (distance < 0)
-                    distance += Length;
-                return distance >= Length - Tolerance ? 0 : distance;
+                var distance = Wrap(to - from);
+                return distance >= Length - GapTolerance ? 0 : distance;
             }
 
             public Vector PointAt(double s)
             {
-                s %= Length;
-                if (s < 0)
-                    s += Length;
-                var i = Array.FindLastIndex(offsets, o => o <= s);
-                i = System.Math.Min(i, segments.Length - 1);
+                s = Wrap(s);
+                var i = SegmentAt(s, 0);
                 return segments[i].At(s - offsets[i]);
             }
+
+            // Arc length s wrapped into [0, length).
+            private double Wrap(double s)
+            {
+                s %= Length;
+                return s < 0 ? s + Length : s;
+            }
+
+            // The last segment starting at or before arc length s (plus slack).
+            private int SegmentAt(double s, double slack) =>
+                System.Math.Min(Array.FindLastIndex(offsets, o => o <= s + slack), segments.Length - 1);
 
             // Where on a straight edge the member's side of the shared centerline point lies: the
             // edge half a kerf from it, the point on that edge's outside.
@@ -476,17 +470,17 @@ namespace OpenNest.CommonLines
                     if (segment.Center != null)
                         continue;
                     var length = segment.Length;
-                    if (length <= Math.Tolerance.Epsilon)
+                    if (length <= Tolerance.Epsilon)
                         continue;
                     var along = (segment.End - segment.Start) * (1 / length);
                     var t = Dot(point - segment.Start, along);
-                    if (t < -Tolerance || t > length + Tolerance)
+                    if (t < -GapTolerance || t > length + GapTolerance)
                         continue;
                     // Outside lies right of a counterclockwise walk.
                     var outward = new Vector(along.Y, -along.X);
                     var offset = Dot(point - segment.Start, outward);
                     var miss = System.Math.Abs(offset - kerf / 2);
-                    if (offset <= 0 || miss > 2 * Tolerance || miss >= error)
+                    if (offset <= 0 || miss > 2 * GapTolerance || miss >= error)
                         continue;
                     error = miss;
                     best = offsets[i] + System.Math.Clamp(t, 0, length);
@@ -494,29 +488,27 @@ namespace OpenNest.CommonLines
                 return best;
             }
 
-            // The moves from arc length a forward to b, straight ends split there; null when an
-            // end falls inside an arc.
+            // The moves from arc length from forward to to, straight ends split there; null when
+            // an end falls inside an arc.
             public List<Segment> Between(double from, double to)
             {
                 var result = new List<Segment>();
                 var remaining = Forward(from, to);
-                var s = from % Length;
-                if (s < 0)
-                    s += Length;
-                var i = System.Math.Min(Array.FindLastIndex(offsets, o => o <= s + Math.Tolerance.Epsilon), segments.Length - 1);
+                var s = Wrap(from);
+                var i = SegmentAt(s, Tolerance.Epsilon);
                 var t = s - offsets[i];
-                for (var guard = 0; guard <= segments.Length && remaining > Math.Tolerance.Epsilon; guard++)
+                for (var guard = 0; guard <= segments.Length && remaining > Tolerance.Epsilon; guard++)
                 {
                     var segment = segments[i];
                     var left = segment.Length - t;
-                    if (left <= Math.Tolerance.Epsilon)
+                    if (left <= Tolerance.Epsilon)
                     {
                         i = (i + 1) % segments.Length;
                         t = 0;
                         continue;
                     }
                     var take = System.Math.Min(left, remaining);
-                    var partial = t > Math.Tolerance.Epsilon || take < left - Math.Tolerance.Epsilon;
+                    var partial = t > Tolerance.Epsilon || take < left - Tolerance.Epsilon;
                     if (partial && segment.Center != null)
                         return null;
                     result.Add(partial ? new Segment(segment.At(t), segment.At(t + take), null, RotationType.CCW) : segment);
