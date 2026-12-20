@@ -90,7 +90,8 @@ public static class PlateLeftoverFill
     /// Fills each occupied plate of <paramref name="plates"/> (the nest's plates, in order: messages
     /// name a plate by its position here) in turn with what remains of
     /// <paramref name="items"/>: items by priority, then larger parts first, each into the largest
-    /// free rectangles left beside the parts already there. A plate repeated
+    /// free rectangles left beside the parts already there; then what is still unplaced into the
+    /// true free space around their outlines (<see cref="LeftoverPolygonFill"/>). A plate repeated
     /// <see cref="Plate.Quantity"/> times uses that many copies of each part it receives.
     /// </summary>
     public static LeftoverFillResult Run(
@@ -127,6 +128,7 @@ public static class PlateLeftoverFill
             var occupants = plate.Parts.ToList();
             var accepted = new List<Part>();
             var caps = new Dictionary<Drawing, int>(ReferenceEqualityComparer.Instance);
+            var unplaced = new List<NestItem>();
             foreach (var (item, left) in remaining
                 .OrderByDescending(r => r.Item.Priority)
                 .ThenByDescending(r => r.Item.Drawing.Area))
@@ -135,8 +137,13 @@ public static class PlateLeftoverFill
                 if (cap <= 0)
                     continue;
                 caps[item.Drawing] = caps.GetValueOrDefault(item.Drawing) + cap;
+                var before = accepted.Count;
                 FillItem(plate, item, cap, strategy, accepted, token);
+                var shortfall = cap - (accepted.Count - before);
+                if (shortfall > 0)
+                    unplaced.Add(item.WithQuantity(shortfall));
             }
+            accepted.AddRange(LeftoverPolygonFill.Fill(plate, unplaced, KeepOuts(plate), accepted, token));
 
             if (accepted.Count == 0)
                 continue;
@@ -216,14 +223,23 @@ public static class PlateLeftoverFill
     /// first. Other cut-off lines are no obstacle: the commit trims them around the new parts.</summary>
     private static List<Box> FreeRegions(Plate plate, List<Part> accepted)
     {
-        var obstacles = InteractiveClamps.ClearanceRectangles(plate).ToList();
-        obstacles.AddRange(SeparatorKeepOuts(plate));
+        var obstacles = KeepOuts(plate).ToList();
         obstacles.AddRange(plate.Parts.Where(part => !part.BaseDrawing.IsCutOff)
             .Concat(accepted)
             .Select(part => part.BoundingBox.Offset(plate.PartSpacing)));
         return new RemnantFinder(plate.WorkArea(), obstacles).FindRemnants()
             .OrderByDescending(box => box.Length * box.Width)
             .ToList();
+    }
+
+    /// <summary>What every new part keeps off besides the parts: the clamps and grain marks placed
+    /// by hand (with their clearance) and the cut-offs that split off a piece of the sheet
+    /// (<see cref="SeparatorKeepOuts"/>). Shared by the rectangle and polygon passes.</summary>
+    private static List<Box> KeepOuts(Plate plate)
+    {
+        var keepOuts = InteractiveClamps.ClearanceRectangles(plate).ToList();
+        keepOuts.AddRange(SeparatorKeepOuts(plate));
+        return keepOuts;
     }
 
     /// <summary>
