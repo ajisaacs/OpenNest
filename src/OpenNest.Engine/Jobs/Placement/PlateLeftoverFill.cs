@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenNest.Clamps;
+using OpenNest.CutOffs;
 using OpenNest.Engine.Fill;
 using OpenNest.Geometry;
 using OpenNest.Labels;
+using OpenNest.Math;
 
 namespace OpenNest.Engine.Jobs.Placement;
 
@@ -33,8 +35,8 @@ public sealed record LeftoverPlateFill(Plate Plate, IReadOnlyList<Part> Occupant
 /// <summary>What <see cref="PlateLeftoverFill.Run"/> proposed.</summary>
 /// <param name="Plates">One entry per plate that received parts, in the order given.</param>
 /// <param name="Violations">Layout problems the independent check found in the proposals.</param>
-/// <param name="Skipped">Occupied plates the fill cannot use: an outlined sheet, or one with
-/// cut-offs.</param>
+/// <param name="Skipped">Occupied plates the fill cannot use: outlined sheets, and plates
+/// holding cut-off parts without a definition.</param>
 public sealed record LeftoverFillResult(
     IReadOnlyList<LeftoverPlateFill> Plates,
     IReadOnlyList<string> Violations,
@@ -69,12 +71,17 @@ public static class PlateLeftoverFill
     private const int MaxRounds = 8;
 
     /// <summary>True when <paramref name="plate"/> holds parts and the fill can use its leftover
-    /// space: a rectangular sheet without cut-offs. Grain marks placed by hand are kept out like
-    /// the clamps.</summary>
+    /// space: a rectangular sheet. Grain marks placed by hand are kept out like the clamps, and
+    /// cut-offs that split off a piece of it keep doing so (<see cref="SeparatorKeepOuts"/>).</summary>
     public static bool CanFill(Plate plate) =>
         plate != null && HasParts(plate) && PlateFillService.Refusal(plate) == null
-        && plate.CutOffs.Count == 0
-        && !plate.Parts.Any(p => p.BaseDrawing.IsCutOff);
+        && !HasOrphanCutOffParts(plate);
+
+    /// <summary>True when <paramref name="plate"/> holds cut-off parts no definition regenerates:
+    /// the commit could not trim them around new parts.</summary>
+    private static bool HasOrphanCutOffParts(Plate plate) =>
+        plate.Parts.Any(part => part.BaseDrawing.IsCutOff
+            && !plate.CutOffs.Any(cutOff => ReferenceEquals(cutOff.Drawing, part.BaseDrawing)));
 
     /// <summary>True when <paramref name="plate"/> holds at least one part that is not a cut-off.</summary>
     public static bool HasParts(Plate plate) => plate.Parts.Any(p => !p.BaseDrawing.IsCutOff);
@@ -204,11 +211,13 @@ public static class PlateLeftoverFill
         }
     }
 
-    /// <summary>The plate's free rectangles beside its parts, the accepted parts, the clamps and
-    /// the grain marks placed by hand, largest first.</summary>
+    /// <summary>The plate's free rectangles beside its parts, the accepted parts, the clamps, the
+    /// grain marks placed by hand and the cut-offs that split off a piece of the sheet, largest
+    /// first. Other cut-off lines are no obstacle: the commit trims them around the new parts.</summary>
     private static List<Box> FreeRegions(Plate plate, List<Part> accepted)
     {
         var obstacles = InteractiveClamps.ClearanceRectangles(plate).ToList();
+        obstacles.AddRange(SeparatorKeepOuts(plate));
         obstacles.AddRange(plate.Parts.Where(part => !part.BaseDrawing.IsCutOff)
             .Concat(accepted)
             .Select(part => part.BoundingBox.Offset(plate.PartSpacing)));
@@ -216,6 +225,93 @@ public static class PlateLeftoverFill
             .OrderByDescending(box => box.Length * box.Width)
             .ToList();
     }
+
+    /// <summary>
+    /// What a new part keeps off on <paramref name="plate"/> so that every cut-off that splits off
+    /// a piece of it (<see cref="CutOff.Separators(Plate)"/>) still does after the commit trims
+    /// the cut-offs around the new parts: a band along each such line, and each drop it frees
+    /// with no part on it (the side holding no part along the line's span, a remnant to keep).
+    /// Both reach the larger of the part spacing and the cut-off part clearance from the line.
+    /// </summary>
+    public static IReadOnlyList<Box> SeparatorKeepOuts(Plate plate)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        if (plate.CutOffs.Count == 0)
+            return Array.Empty<Box>();
+        var sheet = plate.BoundingBox(includeParts: false);
+        var parts = plate.Parts.Where(part => !part.BaseDrawing.IsCutOff).Select(part => part.BoundingBox).ToList();
+        var clearance = System.Math.Max(plate.PartSpacing, (plate.CutOffSettings ?? new CutOffSettings()).PartClearance)
+            + Tolerance.Epsilon;
+        var lines = SeparatorLines(plate);
+        var drops = lines
+            .Select(line => (Line: line, Drop: DropBeside(line, parts, sheet, clearance)))
+            .Where(item => item.Drop != null)
+            .ToList();
+        // Of parallel lines over one span with nothing beyond them, the outermost frees the drop;
+        // the strips between them are skeleton scrap.
+        var outermost = drops.Where(item => !drops.Any(other => other.Line.Parallel(item.Line)
+            && Encloses(item.Drop, other.Drop)));
+        return lines.Select(line => line.Band(clearance))
+            .Concat(outermost.Select(item => item.Drop))
+            .ToList();
+    }
+
+    /// <summary>A cut-off line that splits off a piece of the sheet, over the span it cuts.</summary>
+    private readonly record struct SeparatorLine(bool Vertical, double Position, double SpanLow, double SpanHigh)
+    {
+        public bool Parallel(SeparatorLine other) =>
+            Vertical == other.Vertical
+            && System.Math.Abs(SpanLow - other.SpanLow) <= Tolerance.Epsilon
+            && System.Math.Abs(SpanHigh - other.SpanHigh) <= Tolerance.Epsilon;
+
+        /// <summary>The box from <paramref name="low"/> to <paramref name="high"/> across the line,
+        /// over its span.</summary>
+        public Box Across(double low, double high) => Vertical
+            ? new Box(low, SpanLow, high - low, SpanHigh - SpanLow)
+            : new Box(SpanLow, low, SpanHigh - SpanLow, high - low);
+
+        public Box Band(double clearance) => Across(Position - clearance, Position + clearance);
+    }
+
+    private static List<SeparatorLine> SeparatorLines(Plate plate)
+    {
+        var lines = new List<SeparatorLine>();
+        foreach (var separator in CutOff.Separators(plate).Keys)
+        {
+            var definition = plate.CutOffs.First(cutOff => ReferenceEquals(cutOff.Drawing, separator.BaseDrawing));
+            var cut = separator.BoundingBox;
+            lines.Add(definition.Axis == CutOffAxis.Vertical
+                ? new SeparatorLine(true, definition.Position.X, cut.Bottom, cut.Top)
+                : new SeparatorLine(false, definition.Position.Y, cut.Left, cut.Right));
+        }
+        return lines;
+    }
+
+    /// <summary>The side of <paramref name="line"/> that holds no part along its span, from the
+    /// line less <paramref name="clearance"/> to the sheet edge; null when parts lie on both
+    /// sides, or on neither.</summary>
+    private static Box DropBeside(SeparatorLine line, List<Box> parts, Box sheet, double clearance)
+    {
+        var across = parts
+            .Where(part => line.Vertical
+                ? part.Top > line.SpanLow && part.Bottom < line.SpanHigh
+                : part.Right > line.SpanLow && part.Left < line.SpanHigh)
+            .Select(part => line.Vertical ? part.Center.X : part.Center.Y)
+            .ToList();
+        var below = across.Any(center => center < line.Position);
+        var above = across.Any(center => center > line.Position);
+        if (below == above)
+            return null;
+        return below
+            ? line.Across(line.Position - clearance, line.Vertical ? sheet.Right : sheet.Top)
+            : line.Across(line.Vertical ? sheet.Left : sheet.Bottom, line.Position + clearance);
+    }
+
+    /// <summary>True when <paramref name="outer"/> holds <paramref name="inner"/> and is larger.</summary>
+    private static bool Encloses(Box outer, Box inner) =>
+        outer.Left <= inner.Left + Tolerance.Epsilon && outer.Right >= inner.Right - Tolerance.Epsilon
+        && outer.Bottom <= inner.Bottom + Tolerance.Epsilon && outer.Top >= inner.Top - Tolerance.Epsilon
+        && outer.Area() > inner.Area() + Tolerance.Epsilon;
 
     private static bool Fits(Box region, Box size)
     {

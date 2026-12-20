@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs.Adapters;
 using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Engine.Sequencing;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -242,7 +244,7 @@ public static class CurrentPlatesNest
         {
             foreach (var fill in proposal.Leftover.Plates)
             {
-                fill.Plate.Parts.AddRange(fill.Parts);
+                AddLeftoverParts(fill);
                 applied.Add(fill.Plate);
             }
             // Checked above; no token here, so a late cancel cannot leave half a commit.
@@ -267,6 +269,23 @@ public static class CurrentPlatesNest
             manager.EndBatch();
         }
         return applied.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Adds the fill's parts to its plate after the parts already there. Cut-off lines are then
+    /// trimmed around the new parts in their sequence places, as when parts are placed by hand,
+    /// and the lines that split off a piece of the sheet go back after the new parts, as the
+    /// cut-off rules need; every other part and segment keeps its place.
+    /// </summary>
+    private static void AddLeftoverParts(LeftoverPlateFill fill)
+    {
+        var plate = fill.Plate;
+        plate.Parts.AddRange(fill.Parts);
+        if (plate.CutOffs.Count == 0)
+            return;
+        plate.RegenerateCutOffs(plate.CutOffSettings ?? new CutOffSettings());
+        var separating = CutOff.Separators(plate).Keys.Select(part => part.BaseDrawing).ToHashSet();
+        PlateSequencing.PlaceCutOffs(plate, plate.CutOffs.Where(cutOff => separating.Contains(cutOff.Drawing)));
     }
 
     private static List<NestItem> Copy(IEnumerable<NestItem> items) => items

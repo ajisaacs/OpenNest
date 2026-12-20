@@ -381,7 +381,7 @@ namespace OpenNest.Forms.Commands
                         && CurrentPlatesNest.EmptyPlates(target.Nest, target.PlateManager).Count == 0
                         && !target.Nest.Plates.Any(PlateLeftoverFill.CanFill)
                             ? "The nest has no current plate Auto Nest can use: no empty plate you have set up, "
-                                + "and no rectangular plate with parts and without cut-offs."
+                                + "and no rectangular plate with parts."
                             : plateSource == NestPlateSource.Current
                                 ? "Auto Nest placed nothing on the current plates."
                                 : "Auto Nest placed nothing on the current plates or new sheets.";

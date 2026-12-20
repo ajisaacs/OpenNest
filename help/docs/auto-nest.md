@@ -124,7 +124,8 @@ each time.
   like the current plate.
 - **Current plates only** fills the free space beside parts already placed, then the
   nest's empty plates, and makes no new plate. It fills beside parts only on rectangular
-  plates without cut-offs. It nests around any
+  plates. On a plate with cut-offs it leaves a drop the cut-offs already free alone, and
+  the cut-offs are trimmed around the new parts. It nests around any
   [grain mark you placed](cutting-planner.md#grain-marks-by-hand), as around a clamp.
   **Stock Options** is grayed out.
 - **Current, then new** fills the current plates first, then lays out new sheets for
