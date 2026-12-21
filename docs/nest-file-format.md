@@ -73,7 +73,8 @@ saved cutting geometry is not validated against the drawing.
 
 Nests converted from PEP before their drawings carried etch marks keep those
 marks only in the saved placed programs. When a drawing has no etch (scribe)
-moves and every placement with a saved program carries the same marks, the
+moves, no label box (its saved programs may hold the part number Plan Cutting
+etched) and no sub-program calls, and every placement with a saved program carries the same marks, the
 reader adds those marks to the drawing in its own frame (after its existing
 moves) and refreshes that drawing's clean placements, so Remove Lead-ins and
 Clear Lead-ins & Cut-offs keep the marks. Saved programs are never changed. If
@@ -128,10 +129,12 @@ A plate's optional `commonLines` array holds its [common-line groups](common-lin
 each is `{ "kerf", "parts" }`, the gap the parts were placed at (model units) and the
 zero-based positions of its members in that plate's `parts` array (cut-offs are never in it).
 The array is omitted when the plate has none. The reader drops a position that names no loaded
-part, a part already in an earlier group, and a group left with fewer than two parts or with a
-nonfinite or nonpositive kerf. Spans are not saved; they are derived from the placed parts.
+part, and a repeated one, then drops the whole group when it is left with fewer than two parts,
+has a nonfinite or nonpositive kerf, or shares a part with an earlier group. Spans are not saved; they are derived from the placed parts.
 Versions before it ignore the array, so they load the parts one kerf apart and report the
 pairs as part-spacing findings: never a silently different cut.
+
+## Nest nesting settings
 
 The nest's optional `partOrientation` (`Nest.PartOrientation`) is `"oneWay"` when Auto Nest keeps
 each part type one way (see [keeping parts one way](part-orientation.md)). It is omitted for any
@@ -358,12 +361,13 @@ support read a `slats` bed as none. Every plate follows the nest's bed.
 
 `DrawingProgramSnapshot` captures serialized main and hole-program text before
 the converter is loaded. After an accepted edit, only parts referencing drawings
-whose program text changed are rebuilt (lead-ins, tabs, and locks cleared); their
-location and rotation remain unchanged. Reference identity, not editable names,
+whose program text changed are rebuilt (lead-ins, tabs, and locks cleared); each
+keeps its rotation, and when the edit re-origins the program (`source.offset`
+moved) its location shifts by the same amount turned by its rotation, so the
+geometry stays where it was on the plate. Reference identity, not editable names,
 keys this comparison. The desktop invalidates the affected layout graphics.
-Name, quantity, and color edits leave placed programs alone. The properties
-editor previously called `LayoutPart.Update`, a color refresh, not `Part.Update`;
-it now explicitly refreshes only the edited drawing's layout colors.
+Name, quantity, and color edits leave placed programs alone; the properties
+editor refreshes only the edited drawing's layout colors.
 
 ## Saved best-fit pairs (cache only)
 
@@ -469,6 +473,13 @@ one of the fields a library record owns, so drawing packages carry it, but
 `DrawingPackage.GeometryKey` leaves it out: pasting parts or reusing a library drawing never
 treats two drawings that differ only in it as different. Split pieces start without one.
 
+## Drawing formed flag
+
+A drawing may write `formed` (`Drawing.FormedOverride`): `true` or `false` when someone set
+**Formed after cutting** by hand, against what its bend lines say. It is omitted when the bend
+lines decide (formed when it has any). Reports and printouts mark formed parts from it. Split
+pieces keep it; older readers ignore it.
+
 ## Drawing cut pins
 
 A drawing may carry a `cutPins` array, omitted when empty. Each pin has `x`/`y`
@@ -569,14 +580,14 @@ dialog values, and clicks require Windows acceptance.
 
 Known separate issue: the cutting strategy currently labels contour cuts
 `Display`. CI Fiber includes them, but GravographIS skips Display. Saving restores
-the existing layers; this change does not alter the strategy or either post.
+the existing layers.
 Future hardening: make numeric G-code serialization/parsing culture-invariant
 as a coordinated compatibility change; do not change just one side. Program
 content deduplication is optional and must not change per-part ownership.
 
 ## Stock-option prices
 
-The existing `plateOptions` entries retain width, length and `cost`; no new `.nest`
+The `plateOptions` entries hold width, length and `cost`; no new `.nest`
 format version is required. Legacy zero cost means unspecified, not a free sheet.
 Positive costs are generic per-sheet values in caller-consistent units. Solving
 requires all available options to be priced or all to be unspecified.

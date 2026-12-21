@@ -29,22 +29,24 @@ seen, each view removes viewed-report folders older than a day instead. Like
 WinForms it has no separate direct-save command. It refuses while Auto Nest runs
 on the nest, checked again once the machines are read.
 
-The same two calls back the command and any future integration:
+The desktops capture through `OpenNest.Desktop.NestReportExport.Capture`, which adds the cut
+parameters, catalog density and thickness name the sections below describe; the underlying
+calls are:
 
 ```csharp
-var snapshot = NestReportBuilder.Capture(nest, DateTimeOffset.Now);
+var snapshot = NestReportBuilder.Capture(nest, DateTimeOffset.Now, cutParameters, catalogDensity);
 NestPdfWriter.Write(snapshot, destinationPath);
 ```
 
-The MCP server's `print_nest` writes both kinds for nests saved on the nest server, captured the
-same way ([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
+The MCP server's `print_nest` writes the nest report, the part printouts below, or both, for
+nests saved on the nest server, captured the same way ([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
 
 Reporting does not select a post, generate CNC, refresh drawing quantities, change
 the selected plate, or certify that a layout passed geometry/pre-post checks.
 
 ## Part printouts
 
-**File -> Part Printouts...** prints every non-cutoff drawing of the active
+In the WinForms desktop, **File -> Part Printouts...** prints every non-cutoff drawing of the active
 nest; **View Part Printout...** on the drawing list's right-click menu prints the
 selected one. Both render to `%TEMP%\OpenNest\Reports\` and open the report viewer,
 suggesting `<nest-name>.printout.pdf` or `<drawing-name>.printout.pdf`. Each part
@@ -135,7 +137,7 @@ PartPrintoutWriter.Write(snapshot, destinationPath);
   every gap: do not close it or substitute the drawing's nominal outline. It is
   still filled in its drawing's color, the fill bridging each tab gap with a
   straight line, and its ID is marked `*` on the diagram and in the plate's parts
-  table, with a "* Tabbed" legend line under the diagram. Cutoffs are separate
+  table, with a "* Tabbed: held in the sheet by tabs." legend line under the diagram. Cutoffs are separate
   strokes with no product ID or quantity.
 - A formed part (bent or rolled after cutting, `Drawing.IsFormed`) has its ID
   marked `F` on the diagram and in the plate's parts table (`7F`, or `7F*` when
@@ -278,7 +280,7 @@ gets the white box other labels over linework have instead. A thumbnail is fitte
 the outline and its marks together, so a mark drawn off the part (a label beside it)
 stays in view; the size printed on the card is still the outline's. A plate with any
 etched part adds "Green lines are etched, not cut." to the legend line under its
-diagram; a plate with none is laid out and drawn exactly as before.
+diagram; a plate with none gets no etch legend.
 
 Machine clamps appear on the plate diagram as white, diagonally hatched
 rectangles drawn under the parts, and IDs keep clear of them like any other
@@ -336,8 +338,8 @@ line). Each plate page shows the time per plate and for all its copies. The repo
 does not state the settings behind the estimate. These are estimates, not
 machine-reported times. Without `CutParameters` the report has no timing rows or column.
 
-Cutting distances, pierce counts, costs, gas use, and machine/NC identity
-are intentionally omitted until their semantics are verified.
+The nest report omits cutting distances, pierce counts, costs, gas use, and machine/NC identity
+until their semantics are verified (part printouts give each drawing's cut length and pierce count).
 The PDF can be opened or printed through a normal PDF viewer.
 
 ## Backend, fonts and redistribution
@@ -355,7 +357,7 @@ The PDF can be opened or printed through a normal PDF viewer.
   composition before adding report support. MigraDoc's predefined error font is
   pointed at the bundled family; its default (`Courier New`) is a platform font
   the bundled resolver deliberately cannot supply.
-- The initial text contract is printable ASCII/Latin-1 and line/tab separators.
+- The text contract is printable ASCII/Latin-1 and line/tab separators.
   Other codepoints, controls and soft hyphens fail with the field and codepoint;
   there is no silent missing-glyph substitution. Broader Unicode/shaping support
   is deferred rather than implied by the font's larger character inventory.
@@ -394,8 +396,8 @@ Pixel inspection supplements geometry assertions; it is not a CNC-validation
 result.
 
 Windows compilation is not runtime acceptance. `tests/OpenNest.WinForms.Tests/Forms/NestReportExportTests.cs`
-covers enablement, busy/failure/viewer adapter behavior, but it only
-compiles on Linux. Windows runtime acceptance still owes: reporting a real nest
+covers enablement and busy, failure and viewer adapter behavior; on Linux it is only
+compiled, not run. Windows runtime acceptance covers: reporting a real nest
 (and the packaged application, so bundled fonts/notices are verified), checking
 page sizes/labels/copies and embedded fonts with `pdffonts`, a tabbed part with a
 hole, saving and printing the PDF from the viewer, and exercising fill/nesting
