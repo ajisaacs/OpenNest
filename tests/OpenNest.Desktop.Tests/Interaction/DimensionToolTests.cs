@@ -145,7 +145,7 @@ public class DimensionToolTests
     }
 
     [Fact]
-    public void Collinear_and_crossing_lines_are_refused_in_the_hint()
+    public void Collinear_and_meeting_lines_are_refused_in_the_hint()
     {
         host.Click(25, 20);
         host.Click(42, 20);
@@ -154,9 +154,10 @@ public class DimensionToolTests
         Assert.Empty(tool.Placed);
         Assert.NotNull(tool.First);
 
+        // The block's left edge meets its bottom edge at the corner.
         host.Click(20, 24.5);
 
-        Assert.Equal(LinearMeasure.Crossing, tool.Hint);
+        Assert.Equal(LinearMeasure.Touching, tool.Hint);
         Assert.Empty(tool.Placed);
     }
 

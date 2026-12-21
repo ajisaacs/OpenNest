@@ -6,33 +6,36 @@ namespace OpenNest.Dimensions
     /// <summary>
     /// A straight distance measured between two witness points: <see cref="Value"/> is the
     /// distance from <see cref="From"/> to <see cref="To"/>, along <see cref="Direction"/>.
+    /// Only <see cref="LinearMeasure"/> builds one.
     /// </summary>
     public sealed class LinearMeasurement
     {
+        internal LinearMeasurement() { }
+
         /// <summary>Why nothing could be measured; null when it was.</summary>
-        public string Error { get; init; }
+        public string Error { get; internal init; }
 
         public bool IsValid => Error == null;
 
-        public double Value { get; init; }
+        public double Value { get; internal init; }
 
         /// <summary>The witness point the measurement starts at.</summary>
-        public Vector From { get; init; }
+        public Vector From { get; internal init; }
 
         /// <summary>The witness point the measurement ends at.</summary>
-        public Vector To { get; init; }
+        public Vector To { get; internal init; }
 
         /// <summary>The unit direction from <see cref="From"/> toward <see cref="To"/>.</summary>
-        public Vector Direction { get; init; }
+        public Vector Direction { get; internal init; }
 
         /// <summary>
         /// The edge <see cref="From"/> may slide along, extended, without changing the value
         /// (the line a perpendicular distance is measured from); null when it is a fixed point.
         /// </summary>
-        public Line FromEdge { get; init; }
+        public Line FromEdge { get; internal init; }
 
         /// <summary>As <see cref="FromEdge"/>, for <see cref="To"/>.</summary>
-        public Line ToEdge { get; init; }
+        public Line ToEdge { get; internal init; }
     }
 
     /// <summary>
@@ -45,6 +48,8 @@ namespace OpenNest.Dimensions
         public const string OnTheLine = "the point is on the line";
         public const string Collinear = "the lines are collinear";
         public const string Crossing = "the lines cross";
+        public const string Touching =
+            "the lines meet: click a line that does not touch it, or empty space for its length";
 
         /// <summary>The true length of <paramref name="line"/>, at any angle.</summary>
         public static LinearMeasurement Length(Line line)
@@ -70,8 +75,8 @@ namespace OpenNest.Dimensions
 
         /// <summary>
         /// The distance between two lines: for parallel lines their perpendicular separation
-        /// (extended), otherwise the shortest gap between the two segments. Collinear and crossing
-        /// (or touching) lines are refused.
+        /// (extended), otherwise the shortest gap between the two segments. Collinear, crossing
+        /// and touching lines are refused, each with its own reason.
         /// </summary>
         public static LinearMeasurement Between(Line first, Line second)
         {
@@ -100,7 +105,7 @@ namespace OpenNest.Dimensions
             best = Nearer(best, Pair(second.StartPoint, first, true));
             best = Nearer(best, Pair(second.EndPoint, first, true));
             if (best.From.DistanceTo(best.To) <= Tolerance.Epsilon)
-                return Refused(Crossing);
+                return Refused(Touching);
             return Measured(best.From, best.To, null, null);
         }
 

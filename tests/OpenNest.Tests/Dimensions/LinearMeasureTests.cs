@@ -71,15 +71,28 @@ public class LinearMeasureTests
     }
 
     [Fact]
-    public void Collinear_and_crossing_lines_are_refused()
+    public void Collinear_crossing_and_meeting_lines_are_refused()
     {
         Assert.Equal(LinearMeasure.Collinear,
             LinearMeasure.Between(new Line(0, 0, 10, 0), new Line(12, 0, 20, 0)).Error);
         Assert.Equal(LinearMeasure.Crossing,
             LinearMeasure.Between(new Line(0, 0, 10, 10), new Line(0, 10, 10, 0)).Error);
-        // Edges meeting at a corner touch: no gap either.
-        Assert.Equal(LinearMeasure.Crossing,
+        // Edges meeting at a corner, or one ending on the other, touch: no gap either.
+        Assert.Equal(LinearMeasure.Touching,
             LinearMeasure.Between(new Line(0, 0, 10, 0), new Line(0, 0, 0, 6)).Error);
+        Assert.Equal(LinearMeasure.Touching,
+            LinearMeasure.Between(new Line(0, 0, 10, 0), new Line(5, 0, 5, 6)).Error);
+        Assert.Equal(
+            "the lines meet: click a line that does not touch it, or empty space for its length",
+            LinearMeasure.Touching);
+    }
+
+    [Fact]
+    public void Only_linear_measure_builds_a_measurement()
+    {
+        var type = typeof(LinearMeasurement);
+        Assert.Empty(type.GetConstructors());
+        Assert.All(type.GetProperties(), p => Assert.False(p.SetMethod?.IsPublic ?? false));
     }
 
     [Fact]
