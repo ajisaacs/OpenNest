@@ -69,7 +69,7 @@ sketches are the result that decides whether the approach works.
 ## How it works
 
 1. Each drawing's cut geometry is rasterized: G-code from the server, or DXF
-   entities. Scribe, etch and break motions are skipped.
+   entities. Scribe, etch, break, lead-in and lead-out motions are skipped.
 2. Drawings and sketches share one `normalize()` step. It reduces the ink to
    1px center lines (a filled silhouette becomes its boundary), crops and scales
    the result into a 224×224 canvas, and redraws it at a fixed stroke width.

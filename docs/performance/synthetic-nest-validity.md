@@ -39,8 +39,8 @@ Sheet dimensions below are X length by Y width (the `Size` API takes width first
 
 All drawings permit automatic rotation. The edge-fit fixture deliberately leaves
 0.02 extra work-area room: it is a tight rotated fit, not an exact-contact test.
-The qty-two fixture checks one-sheet interlocking fulfillment; the qty-greater-than-two
-fixture exercises a job eligible for Lattice-block candidates. This smoke gate does not
+`paired-wedges` checks one-sheet interlocking fulfillment; `repeated-ell-fill` and
+`pinwheel-rectangles` exercise jobs eligible for Lattice-block candidates. This smoke gate does not
 assert which internal candidate won; the existing pair/block unit tests retain those
 contracts. These are ordinary solid contours, not acceptance of future hole nesting,
 containment sequencing or shop-use safety.
@@ -74,21 +74,19 @@ The unit checks use labeled synthetic CSV rows and a real watchdog process-tree
 probe. The end-to-end command uses actual benchmark results and the production
 independent layout validator. This gate supplements, never replaces, the existing
 geometry, contract, cancellation, sequencing, posting and cross-platform unit suites.
-GitHub's cross-platform workflow runs both the checker tests and the seven-fixture gate
-in a separate job, concurrently with four independent unit-suite jobs (main, Engine,
-IO and Server). Unit jobs retain the default Debug configuration and do not cancel
-siblings on failure. The final `tests` check requires the entire unit matrix and
-synthetic job to succeed; failed, canceled or skipped dependencies cannot produce
-a green final check. This preserves the existing check name without changing branch
-protection or removing tests. `python3 scripts/test_ci_results.py -v` exercises the
-same fail-closed aggregate command used by CI. The six-minute step limit and
-`--parallel 2` synthetic-runner limit are unchanged.
+GitHub's cross-platform workflow (`.github/workflows/ci.yml`) runs two Linux jobs side by
+side. The `suites` job runs `scripts/test_ci_results.py`, the OpenNest, Desktop, IO, Server and
+FrontEnd test suites in Release, then the checker tests and the seven-fixture gate with
+`--parallel 2` under a six-minute step limit; each step runs even when an earlier one failed.
+The `engine-tests` job runs OpenNest.Engine.Tests in Release. The final `tests` check
+(`scripts/check-ci-results.sh`) passes only when both jobs succeeded; a failed, canceled or
+skipped job fails it, and the check name is unchanged. `python3 scripts/test_ci_results.py -v`
+exercises that check.
 
-This fan-out removes inter-suite serialization, not individual geometry-test work.
-It uses additional independent runners and repeats restore/build setup; actual wall
-time depends on the slowest job and runner queueing. It is not a CPU speed claim or
-a reason to skip correctness fixtures. Windows runtime acceptance is separate; a
-Linux pass does not certify Windows tree termination or desktop/shop interactions.
+Running Engine.Tests in its own job shortens wall time; it does not reduce any test's work.
+Wall time depends on the slower job and runner queueing. It is not a CPU speed claim or a
+reason to skip correctness fixtures. Windows runtime acceptance is separate; a Linux pass
+does not certify Windows tree termination or desktop/shop interactions.
 
 ## Validity is not speed
 
