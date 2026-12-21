@@ -1,0 +1,442 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using OpenNest.CNC.CuttingPlanning;
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CNC.Thermal;
+using OpenNest.Engine.CuttingPlanning;
+using OpenNest.Undo;
+
+namespace OpenNest.Forms;
+
+/// <summary>
+/// What a Plan Cutting session needs from the window that shows it: the plate on screen,
+/// putting a plate on screen, the nest's undo history and the UI thread.
+/// </summary>
+public interface IPlanCuttingHost
+{
+    /// <summary>The plate the view shows now.</summary>
+    Plate ShownPlate { get; }
+
+    /// <summary>Shows <paramref name="plate"/>; false when it is no longer in the nest.</summary>
+    bool ShowPlate(Plate plate);
+
+    /// <summary>Opens one undoable edit of the nest.</summary>
+    ChangeScope BeginChange(string label);
+
+    /// <summary>Runs <paramref name="action"/> later on the UI thread.</summary>
+    void Post(Action action);
+}
+
+/// <summary>
+/// Plan Cutting for the plate on screen, toolkit-neutral (the WinForms cutting inspection
+/// panel's planning): plans on a worker through <see cref="CuttingProposalInspection"/>, shows
+/// the headline, the plate line and the issues, previews the proposal while it still matches
+/// the plate, and applies it as one "Plan Cutting" undo step. Planning inputs stay live while a
+/// plan runs: changing one cancels the run and starts a fresh one once the cancellation lands.
+/// Closing never leaves the plates changed by an unapplied plan, and waits for a running worker.
+/// Every member runs on the UI thread.
+/// </summary>
+public sealed class PlanCuttingSession
+{
+    public const string Title = "Cutting Inspection — Plan / Validate";
+    public const string ChangeLabel = "Plan Cutting";
+    public const string NoPreview = "No current preview.";
+    public const string PlateChangedMessage =
+        "The plate changed. Replan to continue; nothing was applied.";
+
+    private readonly IPlanCuttingHost host;
+    private readonly Plate plate;
+    private readonly int plateNumber;
+    private readonly CuttingParameters parameters;
+    private readonly Units units;
+    private readonly double effort;
+    private readonly CutParameters cutTimes;
+    private readonly ThermalMaterial thermalMaterial;
+    private readonly Stopwatch planningClock = new();
+    private CuttingProposalInspection inspection = new();
+    private TaskCompletionSource planning;
+    private int generation;
+    private bool pendingReplan;
+    private bool closeRequested;
+    private bool invalidated = true;
+    private bool keepOrder;
+    private bool acceptWarnings;
+
+    /// <param name="plate">The plate on screen: the one planned.</param>
+    /// <param name="plateNumber">Its one-based number in the nest.</param>
+    /// <param name="parameters">The nest's cutting settings for the plate; never edited.</param>
+    /// <param name="effort">Tools &gt; Options &gt; Cut planning effort, clamped.</param>
+    /// <param name="cutTimes">The feeds a heat-aware order times with; null for defaults.</param>
+    /// <param name="thermalMaterial">The sheet's thermal properties; null for the preset.</param>
+    public PlanCuttingSession(IPlanCuttingHost host, Plate plate, int plateNumber,
+        CuttingParameters parameters, Units units,
+        double effort = CuttingPlanBatch.DefaultBudgetMultiplier, CutParameters cutTimes = null,
+        ThermalMaterial thermalMaterial = null)
+    {
+        this.host = host ?? throw new ArgumentNullException(nameof(host));
+        this.plate = plate ?? throw new ArgumentNullException(nameof(plate));
+        this.plateNumber = plateNumber;
+        // Read by every run and never edited; each capture plans with its own copy.
+        this.parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
+        this.units = units;
+        this.effort = CuttingPlanBatch.ClampBudgetMultiplier(effort);
+        this.cutTimes = cutTimes;
+        this.thermalMaterial = thermalMaterial;
+    }
+
+    /// <summary>Raised after anything the panel shows changed.</summary>
+    public event EventHandler Changed;
+
+    /// <summary>Raised once the session closed: the panel goes and the view is restored.</summary>
+    public event EventHandler Closed;
+
+    /// <summary>The planned plate.</summary>
+    public Plate Plate => plate;
+
+    public CuttingPlanTone Tone { get; private set; }
+
+    /// <summary>
+    /// The headline; while planning, without the elapsed time (see <see cref="StatusText"/>).
+    /// </summary>
+    public string Headline { get; private set; } = string.Empty;
+
+    /// <summary>A remedy or hint under the headline; empty for none.</summary>
+    public string Detail { get; private set; } = string.Empty;
+
+    /// <summary>The planned plate's line, or <see cref="NoPreview"/>.</summary>
+    public string PlateLine { get; private set; } = NoPreview;
+
+    /// <summary>The plan's issues, one per row.</summary>
+    public IReadOnlyList<CuttingPlanDiagnosticRow> Issues { get; private set; } = [];
+
+    /// <summary>True from Start or Replan until the worker's result is shown.</summary>
+    public bool IsPlanning => inspection.IsRunning;
+
+    /// <summary>True once the session ended; nothing more happens.</summary>
+    public bool IsClosed { get; private set; }
+
+    /// <summary>True once Close was asked for; the worker may still be stopping.</summary>
+    public bool IsClosing => closeRequested;
+
+    /// <summary>The headline as shown: while planning, with the run's elapsed time.</summary>
+    public string StatusText => IsPlanning && !closeRequested && !pendingReplan
+        ? $"{Headline} [{CuttingPlanText.FormatElapsed(planningClock.Elapsed)}]"
+        : Headline;
+
+    /// <summary>
+    /// Completes when the run under way finishes: its result shown, or canceled by a Replan
+    /// (which starts a new run with its own task) or a Close.
+    /// </summary>
+    public Task PlanningTask => planning?.Task ?? Task.CompletedTask;
+
+    public CuttingPlanProposal Proposal => inspection.Proposal;
+
+    /// <summary>The commit of the last Apply, or null.</summary>
+    public CuttingCommitResult CommitResult { get; private set; }
+
+    /// <summary>
+    /// "Keep current part order": plans lead-ins and direction without reordering; replans.
+    /// </summary>
+    public bool KeepOrder
+    {
+        get => keepOrder;
+        set
+        {
+            if (keepOrder == value)
+                return;
+            keepOrder = value;
+            Replan();
+        }
+    }
+
+    /// <summary>Shown only for a plan that needs its warnings accepted before Apply.</summary>
+    public bool ShowAcceptWarnings => !invalidated && Proposal?.RequiresWarningAcceptance == true;
+
+    /// <summary>"Accept the unverified plan".</summary>
+    public bool AcceptWarnings
+    {
+        get => acceptWarnings;
+        set
+        {
+            if (acceptWarnings == value)
+                return;
+            acceptWarnings = value;
+            RaiseChanged();
+        }
+    }
+
+    public bool CanApply => !invalidated && !IsPlanning && !closeRequested && plate.Parts.Count > 0
+        && (Proposal?.CanApply == true || Proposal?.CanApplyWithWarnings == true && acceptWarnings);
+
+    /// <summary>
+    /// The proposal to draw in place of the plate, or null. Each call rechecks the live plate
+    /// (a fingerprint) and builds the preview on first use, so a changed plate never shows a
+    /// stale plan.
+    /// </summary>
+    public Plate CurrentPreview() =>
+        !invalidated && !closeRequested && ReferenceEquals(host.ShownPlate, plate)
+            ? inspection.RefreshPreview()
+            : null;
+
+    /// <summary>
+    /// True while the preview still matches the plate on screen; otherwise invalidates the plan
+    /// (the view checks it before drawing the preview).
+    /// </summary>
+    public bool IsPreviewCurrent()
+    {
+        if (!IsClosed && !invalidated && ReferenceEquals(host.ShownPlate, plate)
+            && inspection.RefreshPreview() != null)
+            return true;
+        if (invalidated)
+            return false;
+        Invalidate();
+        SetStatus(CuttingPlanTone.Bad, PlateChangedMessage);
+        RaiseChanged();
+        return false;
+    }
+
+    /// <summary>Starts planning when the panel opens.</summary>
+    public void Start() => Replan();
+
+    /// <summary>Replan: plans again with the current settings, canceling a running plan.</summary>
+    public void Replan()
+    {
+        if (IsClosed || closeRequested)
+            return;
+        if (!IsPlanning)
+        {
+            StartPlanning();
+            return;
+        }
+        if (inspection.CloseRequested)
+            return; // Already restarting; the latest settings are read when that lands.
+        pendingReplan = true;
+        ClearResult();
+        SetStatus(CuttingPlanTone.Neutral, "Restarting…");
+        inspection.RequestClose();
+        RaiseChanged();
+    }
+
+    private void StartPlanning()
+    {
+        ClearResult();
+        try
+        {
+            // Captured on the UI thread; the worker never reads the live plate or settings.
+            var batch = CuttingPlanBatch.Capture([plate], parameters, keepOrder, [plateNumber],
+                budgetMultiplier: effort, units: units, cutTimes: cutTimes,
+                thermalMaterial: thermalMaterial);
+            var run = ++generation;
+            var completion =
+                new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            planning = completion;
+            planningClock.Restart();
+            SetStatus(CuttingPlanTone.Neutral, "Planning…");
+            var progress = new PlanningProgress(this, run);
+            var work = inspection.BeginPlanning(batch, null, progress);
+            work.ContinueWith(task => host.Post(() => FinishPlanning(task, run, completion)),
+                TaskScheduler.Default);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(CuttingPlanTone.Bad, "Couldn't start planning.", ex.Message);
+        }
+        RaiseChanged();
+    }
+
+    private void FinishPlanning(Task<CuttingPlanProposal> work, int run,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            inspection.CompletePlanning(work);
+            if (closeRequested)
+            {
+                FinishClose();
+                return;
+            }
+            if (pendingReplan)
+            {
+                pendingReplan = false;
+                inspection = new CuttingProposalInspection();
+                StartPlanning();
+                return;
+            }
+            if (work.IsFaulted)
+                SetStatus(CuttingPlanTone.Bad, "Planning failed. Replan to try again.",
+                    work.Exception.GetBaseException().Message);
+            else if (work.IsCanceled)
+                SetStatus(CuttingPlanTone.Neutral, "Planning canceled. Nothing changed.");
+            else
+                ShowProposal();
+        }
+        catch (Exception ex)
+        {
+            Invalidate();
+            SetStatus(CuttingPlanTone.Bad,
+                "Couldn't show the plan. Nothing can be applied until you replan.", ex.Message);
+        }
+        finally
+        {
+            completion.TrySetResult();
+            // A closed session says nothing more.
+            if (!IsClosed)
+                RaiseChanged();
+        }
+    }
+
+    private void ShowProposal()
+    {
+        invalidated = false;
+        Issues = Proposal.DiagnosticRows();
+        var (tone, text, detail) = CuttingPlanText.Headline(Proposal, 1, Issues.Count);
+        SetStatus(tone, text, detail);
+        // As WinForms: the planned plate is put back on screen to show its plan.
+        if (!ReferenceEquals(host.ShownPlate, plate) && !host.ShowPlate(plate))
+        {
+            ClearResult();
+            SetStatus(CuttingPlanTone.Bad,
+                "The selected plate changed after planning. Replan to continue.");
+            return;
+        }
+        if (!ReferenceEquals(host.ShownPlate, plate))
+        {
+            ClearResult();
+            SetStatus(CuttingPlanTone.Bad,
+                "The selected plate is no longer current. Replan to continue.");
+            return;
+        }
+        if (plate.Parts.Count == 0)
+        {
+            PlateLine = "New plate (empty)";
+            return;
+        }
+        var planned = Proposal.Plates[0];
+        PlateLine = CuttingPlanText.DescribePlate(planned, $"Plate {plateNumber}", units);
+        Detail = CuttingPlanText.Remedy(planned)
+            ?? (Issues.Count > 0 ? CuttingPlanText.SelectIssueHint : string.Empty);
+        // Blocked or stale: the live plate stays on screen, numbered in its current order.
+        if (CurrentPreview() == null && planned.CanApplyWithWarnings)
+            PlateLine += " No current preview: the plate changed since planning.";
+    }
+
+    /// <summary>
+    /// Apply: installs the plan as one "Plan Cutting" step (stamping the plate) and closes. A
+    /// refused commit changes nothing and says why; one that throws is rolled back by the
+    /// history, which swaps in a restored nest, so the panel asks to be closed and opened again.
+    /// </summary>
+    public CuttingCommitResult Apply()
+    {
+        if (!CanApply)
+            return null;
+        try
+        {
+            CommitResult = Commit();
+        }
+        catch (Exception ex)
+        {
+            ClearResult();
+            SetStatus(CuttingPlanTone.Bad,
+                "Couldn't apply the plan. Close Plan Cutting and open it again.", ex.Message);
+            RaiseChanged();
+            return null;
+        }
+        if (CommitResult.Status == CuttingCommitStatus.Applied)
+        {
+            RequestClose();
+            return CommitResult;
+        }
+        ClearResult();
+        SetStatus(CuttingPlanTone.Bad, "Nothing applied. Replan to continue.",
+            CommitResult.Message ?? CommitResult.Status.ToString());
+        RaiseChanged();
+        return CommitResult;
+    }
+
+    // Apply rechecks every captured plate against the live one itself. A refused commit changed
+    // nothing, so its scope records nothing; a throw leaves the scope marked changed but not
+    // completed, so the history puts the nest back as it was.
+    private CuttingCommitResult Commit()
+    {
+        using var change = host.BeginChange(ChangeLabel);
+        CuttingCommitResult result;
+        try
+        {
+            result = Proposal.Apply(acceptWarnings);
+        }
+        catch
+        {
+            change.MarkChanged();
+            throw;
+        }
+        if (result.Status == CuttingCommitStatus.Applied)
+            change.MarkChanged();
+        change.Complete();
+        return result;
+    }
+
+    /// <summary>
+    /// Close (×, Esc or Close): drops the preview and ends the session, at once or as soon as a
+    /// running worker stops. Nothing is applied.
+    /// </summary>
+    public void RequestClose()
+    {
+        if (IsClosed || closeRequested)
+            return;
+        closeRequested = true;
+        pendingReplan = false;
+        ClearResult();
+        SetStatus(CuttingPlanTone.Neutral, "Closing… the preview was not applied.");
+        var idle = inspection.RequestClose();
+        RaiseChanged();
+        if (idle)
+            FinishClose();
+    }
+
+    private void FinishClose()
+    {
+        if (IsClosed)
+            return;
+        IsClosed = true;
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Invalidate()
+    {
+        invalidated = true;
+        acceptWarnings = false;
+        PlateLine = NoPreview;
+    }
+
+    private void ClearResult()
+    {
+        Invalidate();
+        Issues = [];
+        SetStatus(CuttingPlanTone.Neutral, string.Empty);
+    }
+
+    private void SetStatus(CuttingPlanTone tone, string text, string detail = null)
+    {
+        Tone = tone;
+        Headline = text ?? string.Empty;
+        Detail = detail ?? string.Empty;
+    }
+
+    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    // Reports reach the UI thread through the host; a report from an old run is dropped.
+    private sealed class PlanningProgress(PlanCuttingSession session, int run)
+        : IProgress<CuttingPlanProgress>
+    {
+        public void Report(CuttingPlanProgress value) => session.host.Post(() =>
+        {
+            if (session.IsClosed || session.closeRequested || session.inspection.CloseRequested
+                || !session.inspection.IsRunning || session.generation != run)
+                return;
+            session.SetStatus(CuttingPlanTone.Neutral, CuttingPlanText.Planning(value, 1));
+            session.RaiseChanged();
+        });
+    }
+}
