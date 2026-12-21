@@ -55,28 +55,43 @@ printouts draw the saved radius and diameter dimensions (see
 
 ## Plate Dimension tool
 
-**Tools > Dimension** on the plate view measures the plate shown, without storing anything.
-The shared logic is `DimensionTool` (`OpenNest.Desktop/Interaction`), drawn by the converter's
-`DimensionPainter` in WinForms (`ActionDimension`).
+**Tools > Dimension** (or the toolbar's **Dimension** button) on the plate view measures the
+plate shown, without storing anything. The shared logic is `DimensionTool`
+(`OpenNest.Desktop/Interaction`). WinForms draws it with the converter's `DimensionPainter`
+(`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia, on the
+converter's dark label box. Both take the toolkit-neutral drawing rules (value turn, extension
+line gap and overshoot, radial label reach) from `DimensionGeometry`
+(`OpenNest.Desktop/Rendering`).
 
 - Temporary: dimensions live only in the tool. They are never written to `Drawing.Dimensions`,
-  the `.nest`, reports, posts or DXF, and the tool never edits the plate, the selection or the
-  undo history. Ending the tool (Escape when no pick is in progress, or another tool), showing
-  another plate, or adding or removing a part clears them.
-- Pickable geometry (`DimensionTargets`, read when the tool starts or the plate changes): part
-  cut and etch entities, the plate's edges and cut-off strokes. Leads, rapids, tabs and clamp
+  the `.nest`, reports, posts or DXF (a `.nest` holding an aligned dimension has it skipped
+  with a warning on reading), and the tool never edits the plate or the undo history. Ending
+  the tool (Escape when no pick is in progress, or another tool), showing another plate, or
+  adding or removing a part clears them.
+- Selection: in WinForms the selection is kept while the tool runs and is back when it ends
+  (`KeepsSelection`, like Zoom Window). In Avalonia, starting the tool clears the selection.
+- WinForms: like Measure Area, the tool gets no pointer input while Auto Nest runs.
+- Pickable geometry (`DimensionTargets`): part cut and etch entities, the plate's edges and
+  cut-off strokes. An outlined sheet offers its real outline edges, not its bounding box. The
+  tool rereads its targets when it next needs them, so plate edits made while it was paused
+  (another tool used, then Escape back to it) are picked up. Leads, rapids, tabs and clamp
   zones are never picked. Lines, arcs and circles are picked within 6 pixels; snap points
   (line ends and middles, circle and arc centers) within 8 pixels and win over a line.
 - Pick rules: the first pick is a line, arc or circle. After a line, empty space places its
   length (`DimensionKind.Aligned`), a second line measures between them and a snap point
   measures its perpendicular distance from the line extended. Parallel lines give their
-  separation; non-parallel lines the shortest gap between the segments; crossing or collinear
-  lines are refused with the reason in the status bar. A circle or full-circle arc gives a
+  separation; non-parallel lines the shortest gap between the segments. Lines that cross, touch
+  or lie on one line are refused with the reason in the status bar; for lines that touch it
+  reads "the lines meet: click a line that does not touch it, or empty space for its length".
+  A circle or full-circle arc gives a
   diameter, a partial arc a radius kept on its sweep, laid out by `DimensionBuilder` as in the
   converter.
 - Aligned values are drawn turned to the dimension line and never upside down; a vertical one
-  reads bottom to top like a vertical overall dimension. Ctrl+Z removes the last placed
-  dimension before the nest's Undo; Escape cancels a pick in progress first.
+  reads bottom to top like a vertical overall dimension, in both desktops. An extension line
+  starts a 6-pixel gap short of the measured point and runs 5 pixels past the dimension line;
+  when the dimension line is within the gap of the point, none is drawn. Ctrl+Z removes the
+  last placed dimension before the nest's Undo (Avalonia routes the key to the tool first);
+  Escape cancels a pick in progress first.
 
 ## Hole table
 

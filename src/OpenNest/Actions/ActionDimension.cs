@@ -39,6 +39,9 @@ namespace OpenNest.Actions
 
         public override string Hint => tool.Hint;
 
+        // Dimensioning only measures, so the selection waits for the Select it returns to.
+        public override bool KeepsSelection => true;
+
         public override void ConnectEvents()
         {
             plateView.MouseMove += OnMouseMove;

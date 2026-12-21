@@ -308,12 +308,15 @@ are left as drawn.
   area's two possible shapes (wider or taller).
 - **Tools > Dimension** (or the toolbar's **Dimension** button) measures the plate's geometry:
   part cut and etch lines, arcs and
-  circles, the plate's edges and cut-off lines. Hover to highlight what a click picks; the
-  status bar says what it is.
+  circles, the plate's edges and cut-off lines. On a sheet with an outline, its real edges
+  are picked, not its box. Hover to highlight what a click picks; the status bar says what
+  it is.
     - Click a line, then empty space: the line's length.
     - Click a line, then a second line: the distance between them. Parallel lines give
-      their separation; other lines give the shortest gap between them. Lines that cross
-      or lie on one line are refused.
+      their separation; other lines give the shortest gap between them. Lines that cross,
+      touch or lie on one line are refused, and the status bar says why (for lines that
+      touch: "the lines meet: click a line that does not touch it, or empty space for its
+      length").
     - Click a line, then a point (an end or middle of a line, or the center of a circle or
       arc, picked within a few pixels of the pointer): the point's distance square to the
       line, extended past its end when needed.
@@ -323,7 +326,12 @@ are left as drawn.
     the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick and
     ++esc++ again ends the tool. Dimensions are only measurements: they are never saved, they
     disappear when the tool ends or you show another plate, and they are rebuilt from scratch
-    when parts are added or removed.
+    when parts are added or removed. If you use another tool and come back to Dimension
+    with ++esc++, it picks up any changes you made to the plate meanwhile. In the Windows
+    desktop the selected parts stay selected while you dimension, and the tool, like
+    Measure Area, does not respond to the mouse while Auto Nest runs. In the cross-platform
+    desktop (Avalonia) the same dimensions are drawn on a dark label box, ++ctrl+z++ goes
+    to the tool before the nest's Undo, and starting the tool clears the selection.
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),
   **Draw Cut Direction** and **Draw Support** (the [support bed](machines.md#support-grid)).

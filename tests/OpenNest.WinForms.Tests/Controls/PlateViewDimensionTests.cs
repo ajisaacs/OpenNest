@@ -70,6 +70,16 @@ public class PlateViewDimensionTests
         Assert.Empty(action.Tool.Placed);
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
+    // Dimensioning only measures, so the selection stays for the Select it returns to.
+    [Fact]
+    public void TheActionKeepsTheSelection() => StaTestThread.Run(() =>
+    {
+        var (view, action) = DimensionView(SquarePlate());
+        using var _ = view;
+
+        Assert.True(action.KeepsSelection);
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
     [Fact]
     public void AnEdgeThenEmptySpacePlacesItsLength() => StaTestThread.Run(() =>
     {
