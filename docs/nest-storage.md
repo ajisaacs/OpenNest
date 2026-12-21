@@ -59,11 +59,12 @@ The mode and server address are stored per-PC at `%APPDATA%\OpenNest\storage.jso
 (`OpenNest.Data.NestStorageSettings`), defaulting to File mode so existing
 installs are unaffected until an operator opts in via **File > Storage Mode...**.
 The same file keeps a `servers` list (`name`, `url`) of every server the PC has been
-set to. Storage Mode and **Tools > Options** both show it as a **Saved** dropdown
+set to. **File > Storage Mode...** shows it as a **Saved** dropdown
 above the URL box, with a **Name** box for a note on what the server is for; picking
 an entry fills both boxes, and setting a server adds or renames its entry. **Forget**
 removes the selected entry at once (it is not undone by Cancel) and is unavailable
-for the server in use.
+for the server in use. **Tools > Options > Nest Server** edits the same list as a grid
+([below](#deploying-with-compose)).
 
 ## Wire contract
 
@@ -111,7 +112,7 @@ entry, never programs or geometry, and takes the archive-derived fields below fr
 | GET | `/api/nests/query?search=&status=&hideSuperseded=&material=&materialGrade=&thickness=&sort=&order=&offset=&limit=` | — | `{ "items": NestRecord[], "total", "offset", "limit" }`: one bounded page filtered in SQL (see below), or 400 for an invalid parameter |
 | GET | `/api/nests/{id}` | — | `NestRecord` or 404 |
 | GET | `/api/nests/{id}/file` | — | `.nest` archive bytes (`application/zip`) or 404 |
-| GET | `/api/nests/{id}/sheets` | — | `{ "nestId", "revision", "sheets": [{ "width", "length", "quantity" }], "parts": [{ "name", "required", "nested" }], "plates": [{ "index", "width", "length", "quantity", "stockItemCodes", "expectedRemnant" }] }` read from the current archive (see below), 404, or 500 problem when the stored archive is unreadable |
+| GET | `/api/nests/{id}/sheets` | — | `{ "nestId", "revision", "units", "sheets": [{ "width", "length", "quantity" }], "parts": [{ "name", "required", "nested" }], "plates": [{ "index", "width", "length", "quantity", "stockItemCodes", "expectedRemnant" }] }` read from the current archive (see below), 404, or 500 problem when the stored archive is unreadable |
 | POST | `/api/nests` | multipart: `metadata` (JSON `NestRecord`) + `file` (`.nest` bytes) | `NestRecord` with server-assigned `id` when the client sends an empty guid; 409 with the current record (active or deleted) when the `id` already exists, storing nothing |
 | PUT | `/api/nests/{id}/file` | multipart: `metadata` + `file` | Updated `NestRecord`, or 404 if `id` is unknown |
 | PUT | `/api/nests/{id}/metadata` | JSON `NestRecord` | Updated `NestRecord` (archive untouched), or 404 |
@@ -1036,7 +1037,8 @@ may be one the release **created** or an existing draft it **merged** into
 quantities each set added to each nest are kept in `release_nest_items`, so a
 set can still be traced once sets share a nest. The v8 → v9 migration turns each
 v7 release into one set line (its multiplier is the quantity) and created nests
-at their first revision, with no items. Since schema v11 a release may also
+at their first revision, with no items. It moves each release into the new `releases`
+table and drops `set_releases` and `set_release_nests`. Since schema v11 a release may also
 name library drawings **on their own** (`release_drawings`), with or without
 sets; their items in `release_nest_items` have no set.
 
@@ -1350,7 +1352,7 @@ servers remain read-only for existing nests until upgraded.
 dotnet test tests/OpenNest.Server.Tests/OpenNest.Server.Tests.csproj
 ```
 
-Cross-platform; runs in both CI workflows. Each test hosts the production routes in
+Cross-platform; runs in CI, the Server image workflow and the Windows release workflow. Each test hosts the production routes in
 memory (`WebApplicationFactory`) against its own temporary SQLite file and drives
 them through the real `RemoteNestRepository` and `NestSaveSession`: create, list,
 download, same-record update, copy, metadata-only update (archive and `fileSize`
@@ -1376,8 +1378,9 @@ Listens on `ASPNETCORE_URLS` (default Kestrel ports) unless overridden.
 ### Docker image
 
 Docker must be built from the repository root: the server references
-`OpenNest.Data`, which references `OpenNest.Core`. The Dockerfile copies all three
-project files before restore and their source/resources before publish, including
+`OpenNest.Data`, which references `OpenNest.Core`. The Dockerfile copies the project
+files of `OpenNest.Server`, `OpenNest.Server.Worker`, `OpenNest.Api`, `OpenNest.Engine`,
+`OpenNest.IO`, `OpenNest.Data` and `OpenNest.Core` before restore and their source/resources before publish, including
 Data's embedded `Defaults/Generic-Laser.json`. The allowlist `.dockerignore` excludes
 other projects, host `bin`/`obj`, local databases, environment files, and launch
 settings. The server image uses the .NET 8 SDK to build and the .NET 8 ASP.NET
@@ -1394,7 +1397,7 @@ docker build --pull -f src/OpenNest.Server/Dockerfile --build-arg VERSION=X.Y.Z 
 ```
 
 Without build arguments the image is labeled version `0.0.0-dev`, revision
-`unknown`: a development build, never a release. The OCI labels are
+`unknown`: a development build, never a release. The OCI labels include
 `org.opencontainers.image.source`, `version`, `revision` and `base.name`.
 `SDK_IMAGE`/`RUNTIME_IMAGE` build arguments accept digest-pinned base images;
 for a release, record the base digests the build log resolved.
@@ -1431,8 +1434,9 @@ parents). The image has no root entrypoint that changes ownership.
 
 ### Deploying with Compose
 
-`compose.server.yaml` runs a published image (no local build) with
-`no-new-privileges`, all capabilities dropped, and a named data volume. Copy it and
+`compose.server.yaml` runs a published image (no local build) as two services, the HTTP
+server and the server nesting worker ([server nesting](server-nesting.md)), both with
+`no-new-privileges` and all capabilities dropped, and a named data volume for the server. Copy it and
 `src/OpenNest.Server/server.env.example` to a deployment directory, save the env file
 under a local name such as `server.env`, and set:
 
@@ -1445,6 +1449,9 @@ under a local name such as `server.env`, and set:
   trusted LAN address for shop PCs. Do not use `0.0.0.0`. The bind address is only
   one layer: verify that the network/firewall admits only trusted clients.
 - `OPENNEST_HOST_PORT` (default 8090) and `OPENNEST_DATA_VOLUME` (default `opennest-data`).
+- Optional: `OPENNEST_UPDATES` ([update feed mirror](#update-feed-mirror)), and
+  `OPENNEST_WORKER_CPUS`, `OPENNEST_WORKER_MEMORY` and `OPENNEST_JOB_RETENTION_DAYS` for the
+  worker (see [server nesting](server-nesting.md)).
 
 The published image is public, so the deployment host pulls it without a GitHub
 login or token. A public image does not make the server safe to expose: it has no
@@ -1457,7 +1464,7 @@ a template, not an available verified image.
 compose="docker compose --env-file server.env -f compose.server.yaml"
 $compose pull || { printf 'STOP: image pull failed\n' >&2; exit 1; }
 $compose up -d
-$compose ps                                       # STATUS shows (healthy)
+$compose ps                                       # both services show (healthy)
 curl --fail http://<bind-address>:<port>/healthz  # {"status":"ok"}
 ```
 
@@ -1627,7 +1634,7 @@ Never run
 
 Every revision currently stores a full archive BLOB, including metadata-only
 and visibility revisions. Budget approximately the sum of ALL revision archive
-sizes plus current-table archives, SQLite indexes/pages, WAL and backups; do not
+sizes plus the current archives in `nest_files`, SQLite indexes/pages, WAL and backups; do not
 estimate capacity from active current records alone. Measure volume/database and
 WAL growth during the disposable rehearsal, reserve space for migration and a
 separate verified restore copy, and monitor free space before rollout. There is
