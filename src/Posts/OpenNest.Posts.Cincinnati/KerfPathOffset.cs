@@ -385,21 +385,39 @@ public static class KerfPathOffset
     }
 
     /// <summary>
-    /// Closes the contour on its own offset start when it ends at its start vertex with no
-    /// overcut: an outside corner there gets its arc and an inside corner trims both the closing
-    /// and the first segment, so the lead-in (joined afterwards) and the closing segment meet at
-    /// one point and no edge is left uncut.
+    /// Closes the contour on its own offset start when it comes back to its start vertex: an
+    /// outside corner there gets its arc and an inside corner trims both the closing and the
+    /// first segment, so the lead-in (joined afterwards) and the closing segment meet at one
+    /// point and no edge is left uncut or gouged. With an overcut after the closure the main
+    /// joins have already trimmed the closing segment against the overcut, which retraces the
+    /// first segment, so at an inside corner the first segment starts at that same meet.
     /// </summary>
     private static void CloseContour(List<Segment> segments, Segment[] corners, int contour,
         int leadOut, double sign, double distance, string partName)
     {
         var start = segments[contour];
-        var last = leadOut - 1;
-        if (last <= contour
-            || segments[last].OriginalEnd.DistanceTo(start.OriginalStart) >= MinLength)
+        var last = -1;
+        for (var k = leadOut - 1; k > contour; k--)
+        {
+            if (segments[k].OriginalEnd.DistanceTo(start.OriginalStart) < MinLength)
+            {
+                last = k;
+                break;
+            }
+        }
+        if (last < 0)
             return;
 
         var closing = segments[last];
+        if (last < leadOut - 1)
+        {
+            // An overcut follows: an inside corner leaves no corner arc at the closure.
+            var (turn, _) = Turn(closing.EndTangent, start.StartTangent);
+            if (corners[last] == null && sign * turn >= 0)
+                start.Start = closing.End;
+            return;
+        }
+
         if (closing.End.DistanceTo(start.Start) < MinLength)
         {
             closing.End = start.Start;

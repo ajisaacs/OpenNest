@@ -227,6 +227,58 @@ public class KerfPathOffsetTests
         Assert.Equal(expected, Offset(codes, KerfType.Left, 0.1));
     }
 
+    private static List<ICode> ConcaveSquareWithOvercut(bool leads)
+    {
+        var codes = new List<ICode> { new RapidMove(leads ? new Vector(0.5, 0.5) : Vector.Zero) };
+        if (leads)
+            codes.Add(new LinearMove(Vector.Zero) { Layer = LayerType.Leadin });
+        codes.AddRange(new[]
+            {
+                new Vector(2, 0), new Vector(2, 2), new Vector(0, 2), Vector.Zero, new Vector(0.3, 0),
+            }
+            .Select(p => new LinearMove(p) { Layer = LayerType.Cut }));
+        if (leads)
+            codes.Add(new LinearMove(new Vector(0.5, 0.5)) { Layer = LayerType.Leadout });
+        return codes;
+    }
+
+    private static readonly string[] OffsetConcaveSquareWithOvercut =
+    {
+        "L 0.1 0.1 Leadin",
+        "L 1.9 0.1 Cut",
+        "L 1.9 1.9 Cut",
+        "L 0.1 1.9 Cut",
+        "L 0.1 0.1 Cut",
+        "L 0.3 0.1 Cut",
+    };
+
+    [Fact]
+    public void OvercutAtAnInsideStartCorner_EntersAtTheTrimmedMeet_NotTheWall()
+    {
+        var expected = new[] { "R 0.5 0.5" }.Concat(OffsetConcaveSquareWithOvercut)
+            .Append("L 0.4072 0.5371 Leadout");
+
+        Assert.Equal(expected,
+            Offset(ConcaveSquareWithOvercut(leads: true), KerfType.Left, 0.1)
+                .Select(s => s.StartsWith("L 0.4") ? Round4(s) : s));
+    }
+
+    [Fact]
+    public void OvercutAtAnInsideStartCorner_WithNoLeadIn_StepsOutToTheTrimmedMeet()
+    {
+        var expected = new[] { "R 0 0" }.Concat(OffsetConcaveSquareWithOvercut);
+
+        Assert.Equal(expected, Offset(ConcaveSquareWithOvercut(leads: false), KerfType.Left, 0.1));
+    }
+
+    private static string Round4(string described)
+    {
+        var parts = described.Split(' ');
+        string R(string v) => System.Math.Round(double.Parse(v, CultureInfo.InvariantCulture), 4)
+            .ToString("0.####", CultureInfo.InvariantCulture);
+        return $"{parts[0]} {R(parts[1])} {R(parts[2])} {parts[3]}";
+    }
+
     private static void AssertRefused(List<ICode> codes, double distance, string cause)
     {
         var error = Assert.Throws<InvalidOperationException>(() =>

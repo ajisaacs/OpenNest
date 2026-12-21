@@ -374,9 +374,10 @@ the side `G41`/`G42` would have used, so the kerf stays in the scrap:
   small-radius arc feed); inside corners trim both neighbors to where they meet.
 - Leads never trim the contour. A line lead-in ends where the contour's offset starts and a line
   lead-out starts where it ends; an arc lead that does not meet the offset contour is joined by
-  an outside-corner arc. A contour that closes on its start vertex without an overcut comes back
-  to that same offset point (arc at an outside corner, trimmed meet at an inside one), so no
-  edge is left uncut and a hole with a radial line lead-in still posts as a full circle.
+  an outside-corner arc. A contour that closes on its start vertex comes back to that same
+  offset point (arc at an outside corner, trimmed meet at an inside one); with an overcut, an
+  inside start corner is entered at the trimmed meet instead of the wall. So no edge is left
+  uncut or gouged, and a hole with a radial line lead-in still posts as a full circle.
 - The pierce stays where it was planned. A line lead-in starts at it; any other first move keeps
   its offset start and a short move from the pierce reaches it, so a contour or cut-off with no
   lead-in keeps its first edge parallel.
