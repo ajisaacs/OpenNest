@@ -332,8 +332,8 @@ require Windows; Linux cross-compilation is not runtime verification.
 1. Run `scripts/Test-Hidden.ps1 tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj`
    (see [hidden-desktop tests](hidden-desktop-tests.md)).
 2. Post a nest containing two overlapping parts and a part without lead-ins.
-   Verify the report lists the plates/parts, shows the Overlap, Missing lead-ins and
-   Rapid crossings summary lines (other categories appear only with a finding), and disables
+   Verify the report lists the plates/parts, shows the Overlaps, Rapid crossings and
+   Missing lead-ins tiles even at zero (other categories get a tile only with a finding), and disables
    **Post Anyway** until consent is checked. Uncheck it to verify disabling again.
 3. Cancel with the button, Escape, and X on separate attempts; none should open the
    output save dialog. Reopen the review and confirm consent is reset.
