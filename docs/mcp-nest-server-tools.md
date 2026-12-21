@@ -71,9 +71,10 @@ line of a success with it.
 The Writes column agrees with the [annotations](#annotations) each tool publishes: `no` is a
 read-only tool, `file, replaces` writes only a file on this PC and may replace one, `server, adds` writes the nest server but only adds to it, `server, replaces`
 can replace or delete something there, and `session, replaces` changes only this MCP server's
-in-memory nest. The table lists the tools that reach the nest server; the local tools (the
-session tools, and `list_posts` and `compare_programs`, which are not read-only) are classified
-under [annotations](#annotations).
+in-memory nest. The table lists the tools that write to or load from the nest server. The rest are
+classified under [annotations](#annotations): `estimate_set`, which may read library sets and
+drawings from the server but writes nothing, and the local tools (the session tools, the
+Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not read-only).
 
 | Tool | Writes | What it does |
 |---|---|---|
