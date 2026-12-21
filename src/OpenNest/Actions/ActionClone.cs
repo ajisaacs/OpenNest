@@ -300,31 +300,10 @@ namespace OpenNest.Actions
                 return;
             }
 
-            var boxes = new List<Box>();
-            foreach (var part in plate.Parts)
-            {
-                if (part.BaseDrawing.IsCutOff)
-                    continue;
-
-                boxes.Add(part.BoundingBox.Offset(plate.PartSpacing));
-            }
-
-            var plateBounds = plate.BoundingBox(includeParts: false);
-            foreach (var cutoff in plate.CutOffs)
-            {
-                Box cutoffBox;
-
-                if (cutoff.Axis == CutOffAxis.Vertical)
-                    cutoffBox = new Box(cutoff.Position.X, plateBounds.Y, 0, plateBounds.Width);
-                else
-                    cutoffBox = new Box(plateBounds.X, cutoff.Position.Y, plateBounds.Length, 0);
-
-                boxes.Add(cutoffBox.Offset(plate.PartSpacing));
-            }
-
+            var finder = new FreeAreaFinder(plate);
             var pt = plateView.CurrentPoint;
-            var vertical = SpatialQuery.GetLargestBoxVertically(pt, bounds, boxes);
-            var horizontal = SpatialQuery.GetLargestBoxHorizontally(pt, bounds, boxes);
+            var vertical = finder.LargestBox(pt, sidewaysFirst: false);
+            var horizontal = finder.LargestBox(pt, sidewaysFirst: true);
 
             var bestArea = vertical;
             if (horizontal.Area() > vertical.Area())

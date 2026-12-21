@@ -82,7 +82,8 @@ so it never tucks into a shape. **Clone push placement** in
 [**Tools > Options**](nest-settings.md#options) picks which way both go.
 
 While a part follows the pointer, press ++ctrl+f++ to fill the largest empty area
-around the pointer with that part. On an empty plate it fills the whole sheet.
+around the pointer with that part: the larger of the two areas Measure Area can show
+(below). On an empty plate it fills the whole sheet.
 
 You can also drag a drawing from the list onto the plate.
 
@@ -280,8 +281,10 @@ are left as drawn.
 ## Other tools {#other-tools}
 
 - **Tools > Measure Area**: point at an empty spot on the plate to see the size of the
-  open area around it. ++space++ switches between the area's two possible shapes
-  (wider or taller).
+  open area around it. The area keeps the part spacing from the parts' real outlines, not
+  their boxes, so it reaches into the notch of an L-shaped part, the pocket between two
+  parts or a large hole. **Fill Area** fills the same area. ++space++ switches between the
+  area's two possible shapes (wider or taller).
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),
   **Draw Cut Direction** and **Draw Support** (the [support bed](machines.md#support-grid)).
