@@ -1,0 +1,163 @@
+using OpenNest.Geometry;
+using OpenNest.Math;
+
+namespace OpenNest.Dimensions
+{
+    /// <summary>
+    /// A straight distance measured between two witness points: <see cref="Value"/> is the
+    /// distance from <see cref="From"/> to <see cref="To"/>, along <see cref="Direction"/>.
+    /// </summary>
+    public sealed class LinearMeasurement
+    {
+        /// <summary>Why nothing could be measured; null when it was.</summary>
+        public string Error { get; init; }
+
+        public bool IsValid => Error == null;
+
+        public double Value { get; init; }
+
+        /// <summary>The witness point the measurement starts at.</summary>
+        public Vector From { get; init; }
+
+        /// <summary>The witness point the measurement ends at.</summary>
+        public Vector To { get; init; }
+
+        /// <summary>The unit direction from <see cref="From"/> toward <see cref="To"/>.</summary>
+        public Vector Direction { get; init; }
+
+        /// <summary>
+        /// The edge <see cref="From"/> may slide along, extended, without changing the value
+        /// (the line a perpendicular distance is measured from); null when it is a fixed point.
+        /// </summary>
+        public Line FromEdge { get; init; }
+
+        /// <summary>As <see cref="FromEdge"/>, for <see cref="To"/>.</summary>
+        public Line ToEdge { get; init; }
+    }
+
+    /// <summary>
+    /// The distances the plate Dimension tool measures: a line's length, the distance between two
+    /// lines and the distance from a line to a point.
+    /// </summary>
+    public static class LinearMeasure
+    {
+        public const string NoLength = "the line has no length";
+        public const string OnTheLine = "the point is on the line";
+        public const string Collinear = "the lines are collinear";
+        public const string Crossing = "the lines cross";
+
+        /// <summary>The true length of <paramref name="line"/>, at any angle.</summary>
+        public static LinearMeasurement Length(Line line)
+        {
+            if (!HasLength(line))
+                return Refused(NoLength);
+            return Measured(line.StartPoint, line.EndPoint, null, null);
+        }
+
+        /// <summary>
+        /// The perpendicular distance from <paramref name="point"/> to <paramref name="line"/>
+        /// extended: the foot may lie past either end of the line.
+        /// </summary>
+        public static LinearMeasurement ToPoint(Line line, Vector point)
+        {
+            if (!HasLength(line))
+                return Refused(NoLength);
+            var foot = FootOnExtended(line, point);
+            if (foot.DistanceTo(point) <= Tolerance.Epsilon)
+                return Refused(OnTheLine);
+            return Measured(foot, point, line, null);
+        }
+
+        /// <summary>
+        /// The distance between two lines: for parallel lines their perpendicular separation
+        /// (extended), otherwise the shortest gap between the two segments. Collinear and crossing
+        /// (or touching) lines are refused.
+        /// </summary>
+        public static LinearMeasurement Between(Line first, Line second)
+        {
+            if (!HasLength(first) || !HasLength(second))
+                return Refused(NoLength);
+            return first.IsParallelTo(second) ? Parallel(first, second) : Gap(first, second);
+        }
+
+        private static LinearMeasurement Parallel(Line first, Line second)
+        {
+            var from = first.MidPoint;
+            var to = FootOnExtended(second, from);
+            if (from.DistanceTo(to) <= Tolerance.Epsilon)
+                return Refused(Collinear);
+            return Measured(from, to, first, second);
+        }
+
+        private static LinearMeasurement Gap(Line first, Line second)
+        {
+            if (Cross(first, second))
+                return Refused(Crossing);
+
+            // Segments that do not cross are closest at an end of one of them.
+            var best = Nearer(Pair(first.StartPoint, second, false),
+                Pair(first.EndPoint, second, false));
+            best = Nearer(best, Pair(second.StartPoint, first, true));
+            best = Nearer(best, Pair(second.EndPoint, first, true));
+            if (best.From.DistanceTo(best.To) <= Tolerance.Epsilon)
+                return Refused(Crossing);
+            return Measured(best.From, best.To, null, null);
+        }
+
+        private static (Vector From, Vector To) Pair(Vector end, Line other, bool endOnSecond) =>
+            endOnSecond ? (ClosestOnSegment(other, end), end) : (end, ClosestOnSegment(other, end));
+
+        private static (Vector From, Vector To) Nearer((Vector From, Vector To) a,
+            (Vector From, Vector To) b) =>
+            b.From.DistanceTo(b.To) < a.From.DistanceTo(a.To) ? b : a;
+
+        private static bool Cross(Line first, Line second)
+        {
+            var a = first.StartPoint;
+            var b = first.EndPoint;
+            var c = second.StartPoint;
+            var d = second.EndPoint;
+            var d1 = CrossProduct(b - a, c - a);
+            var d2 = CrossProduct(b - a, d - a);
+            var d3 = CrossProduct(d - c, a - c);
+            var d4 = CrossProduct(d - c, b - c);
+            return d1 * d2 < 0 && d3 * d4 < 0;
+        }
+
+        private static double CrossProduct(Vector u, Vector v) => u.X * v.Y - u.Y * v.X;
+
+        private static bool HasLength(Line line) =>
+            line != null && line.StartPoint.DistanceTo(line.EndPoint) > Tolerance.Epsilon;
+
+        private static Vector FootOnExtended(Line line, Vector point)
+        {
+            var along = line.EndPoint - line.StartPoint;
+            var t = (point - line.StartPoint).DotProduct(along) / along.DotProduct(along);
+            return line.StartPoint + along * t;
+        }
+
+        private static Vector ClosestOnSegment(Line line, Vector point)
+        {
+            var along = line.EndPoint - line.StartPoint;
+            var t = (point - line.StartPoint).DotProduct(along) / along.DotProduct(along);
+            return line.StartPoint + along * System.Math.Clamp(t, 0, 1);
+        }
+
+        private static LinearMeasurement Measured(Vector from, Vector to, Line fromEdge,
+            Line toEdge)
+        {
+            var value = from.DistanceTo(to);
+            return new LinearMeasurement
+            {
+                Value = value,
+                From = from,
+                To = to,
+                Direction = (to - from) / value,
+                FromEdge = fromEdge,
+                ToEdge = toEdge,
+            };
+        }
+
+        private static LinearMeasurement Refused(string error) => new() { Error = error };
+    }
+}
