@@ -55,8 +55,16 @@ namespace OpenNest.Controls
         private int selectedIndex = -1;
         private int hoveredIndex = -1;
         private int scrollOffset;
+        private int horizontalOffset;
+
+        // The rows' full width with their widest name, which can exceed the view's.
+        private int rowsWidth;
         private const int ItemHeight = 48;
         private const int AccentBarWidth = 3;
+        private const int TextLeft = AccentBarWidth + 8;
+
+        // Room right of a row's text, for the quantity badge.
+        private const int QuantityRoom = 59;
 
         private readonly SolidBrush selectedBrush = new SolidBrush(Color.FromArgb(230, 238, 255));
         private readonly SolidBrush hoveredBrush = new SolidBrush(Color.FromArgb(242, 245, 250));
@@ -65,6 +73,7 @@ namespace OpenNest.Controls
         private readonly SolidBrush emptyStateBrush = new SolidBrush(Color.FromArgb(160, 160, 160));
 
         private readonly VScrollBar scrollBar = new VScrollBar();
+        private readonly HScrollBar horizontalScrollBar = new HScrollBar();
 
         public event EventHandler<int> SelectedIndexChanged;
         public event EventHandler<FileListItem> ItemRightClicked;
@@ -91,6 +100,15 @@ namespace OpenNest.Controls
                 Invalidate();
             };
             Controls.Add(scrollBar);
+
+            horizontalScrollBar.Dock = DockStyle.Bottom;
+            horizontalScrollBar.Visible = false;
+            horizontalScrollBar.Scroll += (s, e) =>
+            {
+                horizontalOffset = e.NewValue;
+                Invalidate();
+            };
+            Controls.Add(horizontalScrollBar);
         }
 
         public IReadOnlyList<FileListItem> Items => items;
@@ -163,24 +181,87 @@ namespace OpenNest.Controls
         public void InsertItems(int index, IEnumerable<FileListItem> newItems)
         {
             items.InsertRange(index, newItems);
+            UpdateScrollBar();
             Invalidate();
         }
 
+        private int ViewWidth => Width - (scrollBar.Visible ? scrollBar.Width : 0);
+
+        private int ViewHeight =>
+            Height - (horizontalScrollBar.Visible ? horizontalScrollBar.Height : 0);
+
+        /// <summary>
+        /// Shows the vertical bar when the rows are taller than the view and the horizontal bar
+        /// when a name is too wide for it, so every name can be scrolled into view.
+        /// </summary>
         private void UpdateScrollBar()
         {
+            rowsWidth = MeasureRowsWidth();
             var totalHeight = items.Count * ItemHeight;
-            if (totalHeight > Height)
+
+            // Each bar takes room from the other direction, so settle them together.
+            var showVertical = false;
+            var showHorizontal = false;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var barHeight = showHorizontal ? horizontalScrollBar.Height : 0;
+                showVertical = totalHeight > Height - barHeight;
+                showHorizontal = rowsWidth > Width - (showVertical ? scrollBar.Width : 0);
+            }
+
+            scrollBar.Visible = showVertical;
+            horizontalScrollBar.Visible = showHorizontal;
+
+            if (showVertical)
             {
                 scrollBar.Maximum = totalHeight;
-                scrollBar.LargeChange = Height;
+                scrollBar.LargeChange = ViewHeight;
                 scrollBar.SmallChange = ItemHeight;
-                scrollBar.Visible = true;
             }
             else
             {
-                scrollBar.Visible = false;
                 scrollOffset = 0;
             }
+
+            if (showHorizontal)
+            {
+                horizontalScrollBar.Maximum = rowsWidth;
+                horizontalScrollBar.LargeChange = ViewWidth;
+                horizontalScrollBar.SmallChange = ItemHeight / 3;
+                horizontalOffset = System.Math.Min(horizontalOffset, rowsWidth - ViewWidth);
+                horizontalScrollBar.Value = horizontalOffset;
+            }
+            else
+            {
+                horizontalOffset = 0;
+            }
+        }
+
+        /// <summary>The width a row needs to show its name and details whole.</summary>
+        private int MeasureRowsWidth()
+        {
+            if (items.Count == 0)
+                return 0;
+
+            using var nameFont = new Font(Font, FontStyle.Bold);
+            using var detailFont = new Font("Segoe UI", 8f);
+            var widest = items.Max(item =>
+                System.Math.Max(
+                    TextRenderer.MeasureText(item.Name, nameFont).Width,
+                    TextRenderer.MeasureText(DetailText(item), detailFont).Width
+                )
+            );
+
+            return TextLeft + widest + QuantityRoom;
+        }
+
+        /// <summary>A row's second line: the part's size and its entity count.</summary>
+        private static string DetailText(FileListItem item)
+        {
+            var bounds = item.Bounds;
+            return bounds != null
+                ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
+                : $"{item.EntityCount} entities";
         }
 
         private void EnsureVisible(int index)
@@ -192,8 +273,8 @@ namespace OpenNest.Controls
 
             if (itemTop < scrollOffset)
                 scrollOffset = itemTop;
-            else if (itemBottom > scrollOffset + Height)
-                scrollOffset = itemBottom - Height;
+            else if (itemBottom > scrollOffset + ViewHeight)
+                scrollOffset = itemBottom - ViewHeight;
 
             if (scrollBar.Visible)
                 scrollBar.Value = System.Math.Min(
@@ -264,7 +345,8 @@ namespace OpenNest.Controls
             var smallFont = new Font("Segoe UI", 8f);
             var mutedBrush = new SolidBrush(Color.FromArgb(130, 130, 130));
             var textBrush = new SolidBrush(ForeColor);
-            var contentWidth = scrollBar.Visible ? Width - scrollBar.Width : Width;
+            var contentWidth = System.Math.Max(ViewWidth, rowsWidth);
+            var left = -horizontalOffset;
 
             for (var i = 0; i < items.Count; i++)
             {
@@ -273,7 +355,7 @@ namespace OpenNest.Controls
                     continue;
 
                 var item = items[i];
-                var rect = new Rectangle(0, y, contentWidth, ItemHeight);
+                var rect = new Rectangle(left, y, contentWidth, ItemHeight);
 
                 // Background
                 if (i == selectedIndex)
@@ -283,10 +365,11 @@ namespace OpenNest.Controls
 
                 // Accent bar
                 if (i == selectedIndex)
-                    g.FillRectangle(accentBrush, 0, y, AccentBarWidth, ItemHeight);
+                    g.FillRectangle(accentBrush, left, y, AccentBarWidth, ItemHeight);
 
                 // Name
-                var nameRect = new Rectangle(AccentBarWidth + 8, y + 6, contentWidth - 70, 20);
+                var textWidth = contentWidth - TextLeft - QuantityRoom;
+                var nameRect = new Rectangle(left + TextLeft, y + 6, textWidth, 20);
                 TextRenderer.DrawText(
                     g,
                     item.Name,
@@ -297,15 +380,10 @@ namespace OpenNest.Controls
                 );
 
                 // Dimensions + entity count
-                var bounds = item.Bounds;
-                var dimText =
-                    bounds != null
-                        ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
-                        : $"{item.EntityCount} entities";
-                var dimRect = new Rectangle(AccentBarWidth + 8, y + 26, contentWidth - 70, 16);
+                var dimRect = new Rectangle(left + TextLeft, y + 26, textWidth, 16);
                 TextRenderer.DrawText(
                     g,
-                    dimText,
+                    DetailText(item),
                     smallFont,
                     dimRect,
                     Color.FromArgb(130, 130, 130),
@@ -314,7 +392,7 @@ namespace OpenNest.Controls
 
                 // Quantity badge
                 var qtyText = $"x{item.Quantity}";
-                var qtyRect = new Rectangle(contentWidth - 50, y + 12, 40, 24);
+                var qtyRect = new Rectangle(left + contentWidth - 50, y + 12, 40, 24);
                 TextRenderer.DrawText(
                     g,
                     qtyText,
@@ -328,9 +406,9 @@ namespace OpenNest.Controls
                 if (i < items.Count - 1)
                     g.DrawLine(
                         separatorPen,
-                        AccentBarWidth + 8,
+                        left + TextLeft,
                         y + ItemHeight - 1,
-                        contentWidth - 8,
+                        left + contentWidth - 8,
                         y + ItemHeight - 1
                     );
             }
@@ -402,7 +480,7 @@ namespace OpenNest.Controls
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            var maxScroll = System.Math.Max(0, items.Count * ItemHeight - Height);
+            var maxScroll = System.Math.Max(0, items.Count * ItemHeight - ViewHeight);
             scrollOffset = System.Math.Max(0, System.Math.Min(maxScroll, scrollOffset - e.Delta));
             if (scrollBar.Visible)
                 scrollBar.Value = System.Math.Min(
@@ -424,6 +502,7 @@ namespace OpenNest.Controls
                 separatorPen.Dispose();
                 emptyStateBrush.Dispose();
                 scrollBar.Dispose();
+                horizontalScrollBar.Dispose();
             }
             base.Dispose(disposing);
         }
