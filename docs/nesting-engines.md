@@ -250,10 +250,11 @@ pool, so a later job of the same parts skips it; until then it still uses CPU. T
 sees the job with `NestJobOptions.SearchUntilCancelled` set. Irregular then keeps going after its
 normal search: it re-runs its six variants with seeded per-type weights on its placement rule (seeds
 1, 2, 3, ...; each weight within e^±0.4), re-plans the tail of any plan that beats its best, and
-reports it, until the limit cancels it. On the converted Nestbolt b-jakobs1 job this took 5 sheets
-down to 4 within 10 s. Default passes the option to its candidates, and other engines ignore it;
-Irregular also ignores it when the token cannot be cancelled, nobody listens for progress, or the
-job has a single part type. Default runs Irregular last for this reason.
+reports it, until the limit cancels it. On the Nestbolt conversion of the published jakobs1
+benchmark (`b-jakobs1`) this took 5 sheets down to 4 within 10 s. Default passes the option to its
+candidates, and other engines ignore it; Irregular also ignores it when the token cannot be
+cancelled, nobody listens for progress, or the job has a single part type. Default runs Irregular
+last for this reason.
 
 Under those same conditions, where the solve can end only at the limit, Irregular first decodes
 its first variant once without Lattice blocks and reports that quick plan, then runs its normal
@@ -1214,11 +1215,11 @@ Without salvage credit, which desktop Auto Nest applies only when offering sever
 every complete layout on one stock costs the same. Default, Rectangles, Circles, Raster and
 Irregular then break exact cost ties by `NestJobCost.CompactnessOffcut` (Irregular only after
 preferring fewer sheets): the largest full-width or full-length edge offcut, measured as salvage
-measures it but whatever the salvage rate (it honors a positive minimum salvage dimension; with
-none, any offcut counts). Larger wins, summed over a job's sheets. It is never part of the cost, so
-it cannot outrank a cheaper layout or change a reported cost. Where offcuts tie, as when every drop
-is narrower than the minimum, Default and Circles (and time-limited solves, which rank as Default
-does) then take the larger free strip: the same offcut measured with no minimum.
+credit measures it (it honors a positive minimum salvage dimension; with none, any offcut counts)
+but regardless of the salvage rate. Larger wins, summed over a job's sheets. It is never part of
+the cost, so it cannot outrank a cheaper layout or change a reported cost. Where offcuts tie, as
+when every drop is narrower than the minimum, Default and Circles (and time-limited solves, which
+rank as Default does) then take the larger free strip: the same offcut measured with no minimum.
 
 `NestJobOptions.OffcutCut` narrows which strips count, for salvage credit and this tie-break alike:
 `CutOffAxis.Horizontal` counts only the full-width strips at the bottom and top (the drop cut off
