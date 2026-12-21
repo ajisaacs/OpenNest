@@ -10,9 +10,12 @@ wherever they fit.
 - `OneWay`: after the engine, `OrientationTidy` turns copies back to their type's most common
   orientation on each sheet where they fit in place. The engines themselves search as before.
 
-The desktops set it in the Auto Nest dialog (Plates tab, "Minimize rotations") and
-for new nests in Nest Defaults; the nest keeps the last choice Auto Nest ran with.
-`NestJobOptions.PartOrientation` carries it to the pipeline. A server job carries it too, with no
+The WinForms Auto Nest dialog sets it (Plates tab, "Minimize rotations") and the nest keeps
+the last choice Auto Nest ran with; both desktops' Nest Defaults ("Minimize rotations") set it
+for new nests, and Avalonia's Auto Nest uses the nest's choice.
+`NestJobOptions.PartOrientation` carries it to the pipeline: Make Nests, re-nests and MCP
+`autonest_job` use the nest's choice, while Console `--autonest`, MCP `autonest_plate` and
+`OpenNest.Api` do not pass it and nest as `Any`. A server job carries it too, with no
 new job version: the worker's search does not depend on it, and the desktop turns copies back when
 it replays the worker's answers (see [server nesting](server-nesting.md)).
 
@@ -61,5 +64,7 @@ invalid. The `orientationTidy` trace event records the turned counts before and 
   it is accepted.
 - Engines do not avoid turning copies; a turned copy that needs room its old box does not have
   (a bar turned a quarter, say) stays turned.
-- Fill Area and the plate-fill strategies do not run the pass.
+- Ctrl+F fill, the plate-fill strategies and the leftover fill of Auto Nest's **Current
+  plates** (the parts added beside parts already on a plate) do not run the pass; the
+  whole-job stage on empty and new plates does.
 - Mirror images are different parts, never turned copies: engines do not mirror parts.

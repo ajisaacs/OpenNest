@@ -15,9 +15,13 @@ keeps working on the box; the outline narrows what may hold parts.
   takes material away (inside the outline, outside an obstacle), so the stored polygons never
   reach past the true edges; straight edges are kept exactly, so a sheet drawn 60 x 27 is
   60 x 27. The file's units are taken as the nest's, exactly as drawing import does.
-  - Desktop: Plate > Edit Plate > **Outline...** reads a DXF/DWG; **Clear** makes the sheet a
-    rectangle of its current size again. The size box is read-only while there is an outline.
-  - Console: `--outline <dxf>` with `--autonest` makes the target plate that sheet.
+  - Desktop: **Plate > Edit** opens Edit Plate, whose **Outline...** reads a DXF, DWG or SVG
+    file (an SVG that does not state its real-world size asks what its units are first);
+    **Clear** makes the sheet a rectangle of its current size again. The size box is
+    read-only while there is an outline.
+  - Console: `--outline <file>` (DXF, DWG or SVG; `--svg-units-per-inch` for an SVG without a
+    stated size) with `--autonest` makes the target plate that sheet. `--stock` replaces the
+    sheet with its rectangles, so the outline is dropped; use one or the other.
 - The constructor normalizes any polygon: counterclockwise, starting at its lowest-left vertex,
   translated so the bounds start at the origin. It refuses fewer than three distinct vertices,
   nonfinite coordinates, zero area and self-crossing polygons, and drops an obstacle wholly
@@ -30,9 +34,9 @@ Drawing an outline in the plate view and taking the leftover of a cut plate are 
 | Area | Behavior |
 |---|---|
 | Irregular engine (and Default through it) | Fills the outline: the stock's usable material (outline less obstacles, eroded by the outline inset below) is the `FrontierPacker`'s `PackBoundary`, the same boundary the cutout packer uses, so every orientation's free region starts inside it |
-| Rectangles, Circles, Raster, FlatBar, the fill strategies (Lattice, Strip, remnants) | Place nothing on an outlined sheet; Default then keeps Irregular's layout. `PlateFillService` throws `PlateFillService.Refusal(plate)` for an outlined plate; every caller checks it first: the desktop's Fill (Ctrl+F on a picked-up part) and Fill Area put the message in the status bar and add nothing, Pattern Tile offers a new plate only, the MCP fill/pack tools return it as an `Error:` result, and the console exits 2 with it unless `--autonest` is given |
+| Rectangles, Circles, Raster, FlatBar, the fill strategies (Lattice, Strip, remnants) | Place nothing on an outlined sheet; Default then keeps Irregular's layout. `PlateFillService` throws `PlateFillService.Refusal(plate)` for an outlined plate; every caller checks it first: the desktop's Fill (Ctrl+F on a picked-up part) puts the message in the status bar and adds nothing, Pattern Tile offers a new plate only, the MCP fill/pack tools return it as an `Error:` result, and the console exits 2 with it unless `--autonest` is given |
 | Layout check and the runner's candidate validation | A part's material must lie inside the usable area; a part in a missing corner or over an obstacle is a violation ("falls outside the outline ... or over one of its obstacles"). The spacing outline, which circumscribes arcs by up to 0.001, finds the candidates and the part's native contour confirms them (`SheetOutline.Holds` with `NativeContours.Region`: arcs circumscribed at 0.000025, clipped to the part's true bounds), as for part spacing, so a round part resting on an edge passes as a square one does. The runner calls the layout check's own test (`NestLayoutCheck.InsideOutline`), so the two accept the same poses. The area budget is the usable area |
-| Edge spacing | The outline is eroded by the **largest** of the four edge spacings (`NestPlateStock.OutlineInset`), so no outline edge is closer to a part than the rectangle's own sides would be. The rectangular work area still applies and is never larger than that erosion |
+| Edge spacing | The outline is eroded by the **largest** of the four edge spacings (`NestPlateStock.OutlineInset`), so no outline edge is closer to a part than the rectangle's own sides would be. The rectangular work area still applies, but the erosion never reaches past it, so on an outlined sheet the outline is the limit that counts |
 | Push, clone push placement, settling | A pushed part stops at the edge of the usable area as it stops at the work-area edge: the unusable part of the work area (a missing corner, an obstacle, each grown by the outline inset) is a wall for `Compactor`'s plate pushes (`InteractiveOutline`). The part is measured by the perimeter of its clean material (no leads) with its arcs slid as arcs, so a round part rests on a wall exactly as it rests on the plate edge, where the edge review passes. A bounding-box push (Ctrl-click clone placement, the coarse pass of a settle) rests the box on the wall. A part already lying in a wall, deeper than the review's slack, is not held by it and can be pushed back out; with uneven edge spacing the walls join into one, so such a part is held by none of them |
 | Minimize rotations (`OrientationTidy`) | Turns copies back on an outlined sheet too, only where the turned material stays in the usable area (`NestLayoutCheck.InsideOutline`); the whole result is then rechecked |
 | Nudge, drag, Expand Spacing, Fix Spacing | Do not stop at the outline: the layout check reports a part they leave outside it |
@@ -42,7 +46,7 @@ Drawing an outline in the plate view and taking the leftover of a cut plate are 
 | Salvage and remnants | No salvage credit and no `expectedRemnant`: no rectangular edge strip is guaranteed inside an outline |
 | Manual cut-offs | A line is cut only where it crosses material: each crossing is a segment of its own, started at the material's edge and overtraveled past the far one, within the user's limits and the usual part clearance. The head-locked overcut applies only to a span that reaches the bounding box's far edge |
 | Automatic cut-offs | Refused: `AutomaticCutOffPlanner` rejects an outlined plate ("Automatic cut-offs need a rectangular sheet") |
-| AutoSize (Resize Plate to Fit Parts) | Leaves an outlined plate unchanged: the outline is a particular piece of material |
+| AutoSize (**Plate > Resize to Fit**) | Leaves an outlined plate unchanged: the outline is a particular piece of material |
 | Rotate 90/180 | Turn the outline with the sheet |
 | Repeated layouts, clamp-removal recovery, stock matching | An outlined stock is never the same stock as its rectangle |
 
