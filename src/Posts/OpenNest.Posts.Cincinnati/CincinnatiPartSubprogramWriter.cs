@@ -44,6 +44,12 @@ public sealed class CincinnatiPartSubprogramWriter
     /// The program must be in absolute mode with coordinates normalized to origin (0,0).
     /// With <paramref name="holes"/> every contour is a hole, as in a hole sub-program.
     /// </summary>
+    /// <summary>
+    /// The nest's plate kerf for <see cref="KerfMode.PreApplied"/> (half of it offsets each
+    /// compensated path); 0 posts paths as programmed.
+    /// </summary>
+    public double PreAppliedKerf { get; init; }
+
     public void Write(
         TextWriter w,
         Program normalizedProgram,
@@ -95,6 +101,7 @@ public sealed class CincinnatiPartSubprogramWriter
                 IsLastFeatureOnSheet = isLastFeature,
                 IsExteriorFeature = exterior[i],
                 Kerf = kerf[i],
+                PreAppliedKerf = PreAppliedKerf,
                 IsEtch = isEtch,
                 LibraryFile = isEtch ? etchLibrary : cutLibrary,
                 CutDistance = cutDistance,

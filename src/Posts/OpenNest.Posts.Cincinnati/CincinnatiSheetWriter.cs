@@ -42,6 +42,12 @@ public sealed class CincinnatiSheetWriter
     /// Optional mapping of parts (by reference) to their posted part sub-programs.
     /// When provided, mapped non-cutoff parts are emitted as M98 calls instead of inline features.
     /// </param>
+    /// <summary>
+    /// The nest's plate kerf for <see cref="KerfMode.PreApplied"/> (half of it offsets each
+    /// compensated path); 0 posts paths as programmed.
+    /// </summary>
+    public double PreAppliedKerf { get; init; }
+
     public void Write(
         TextWriter w,
         Plate plate,
@@ -301,6 +307,7 @@ public sealed class CincinnatiSheetWriter
                 IsLastFeatureOnSheet = isLastFeature,
                 IsExteriorFeature = item.IsExterior,
                 Kerf = item.Kerf,
+                PreAppliedKerf = PreAppliedKerf,
                 IsEtch = item.IsEtch,
                 LibraryFile = item.IsEtch ? etchLibrary : cutLibrary,
                 CutDistance = FeatureUtils.ComputeCutDistance(codes),

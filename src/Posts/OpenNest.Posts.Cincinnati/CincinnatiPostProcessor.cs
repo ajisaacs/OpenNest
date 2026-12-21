@@ -123,6 +123,7 @@ namespace OpenNest.Posts.Cincinnati
             // Shared cuts and remainders need per-contour compensation this post does not write.
             CommonLineCuts.EnsurePostable(nest, this);
             EnsureProcessResolvable(nest);
+            var preAppliedKerf = PreAppliedKerf(nest);
 
             // 1. Create variable manager and register standard variables
             var vars = CreateVariableManager();
@@ -170,7 +171,10 @@ namespace OpenNest.Posts.Cincinnati
                 Config,
                 vars,
                 holeMapping.Count > 0 ? holeMapping : null
-            );
+            )
+            {
+                PreAppliedKerf = preAppliedKerf,
+            };
 
             // 7. Build material description from nest
             var material = nest.Material;
@@ -230,7 +234,10 @@ namespace OpenNest.Posts.Cincinnati
                 var partSubWriter = new CincinnatiPartSubprogramWriter(
                     Config,
                     holeMapping.Count > 0 ? holeMapping : null
-                );
+                )
+                {
+                    PreAppliedKerf = preAppliedKerf,
+                };
                 var sheetDiagonal =
                     firstPlate != null
                         ? System.Math.Sqrt(
@@ -256,7 +263,10 @@ namespace OpenNest.Posts.Cincinnati
             // Hole sub-programs (SubProgramCall definitions)
             if (holeEntries.Count > 0)
             {
-                var holeSubWriter = new CincinnatiPartSubprogramWriter(Config);
+                var holeSubWriter = new CincinnatiPartSubprogramWriter(Config)
+                {
+                    PreAppliedKerf = preAppliedKerf,
+                };
                 var sheetDiagonal =
                     firstPlate != null
                         ? System.Math.Sqrt(
@@ -293,6 +303,7 @@ namespace OpenNest.Posts.Cincinnati
             // Shared cuts and remainders need per-contour compensation this post does not write.
             CommonLineCuts.EnsurePostable(nest, this);
             EnsureProcessResolvable(nest);
+            PreAppliedKerf(nest);
             // Render the whole program first: a refusal found while writing must not empty or
             // half-write an existing program.
             var program = Render(nest);
@@ -332,6 +343,43 @@ namespace OpenNest.Posts.Cincinnati
                 throw new InvalidOperationException(
                     $"The nest has etch features but the {Name} post has no etch library for "
                         + $"{Config.DefaultEtchGas} gas. Add one to the post's etch libraries before posting.");
+        }
+
+        /// <summary>
+        /// The kerf <see cref="KerfMode.PreApplied"/> offsets paths by (half of it), or 0 when the
+        /// control compensates. Every plate with parts must carry the same positive kerf: part
+        /// and hole sub-programs are shared between plates, so they hold one offset.
+        /// </summary>
+        private double PreAppliedKerf(Nest nest)
+        {
+            if (Config.KerfCompensation != KerfMode.PreApplied)
+                return 0;
+
+            double? nestKerf = null;
+            for (var i = 0; i < nest.Plates.Count; i++)
+            {
+                var plate = nest.Plates[i];
+                if (plate.Parts.Count == 0)
+                    continue;
+
+                var kerf = plate.CuttingParameters?.Kerf ?? 0;
+                if (!double.IsFinite(kerf) || kerf <= 0)
+                    throw new InvalidOperationException(
+                        $"The {Name} post's Kerf compensation is PreApplied, but plate {i + 1} has "
+                            + "no kerf to offset the paths by. Set the kerf in the plate's cutting "
+                            + "parameters, or set Kerf compensation to ControllerSide.");
+
+                nestKerf ??= kerf;
+                if (System.Math.Abs(nestKerf.Value - kerf) > 1e-9)
+                    throw new InvalidOperationException(
+                        $"The {Name} post's Kerf compensation is PreApplied, but plate {i + 1} has "
+                            + $"a kerf of {kerf:0.####} and an earlier plate {nestKerf:0.####}. "
+                            + "The plates share part programs, so they need one kerf: give them "
+                            + "the same kerf, post them separately, or set Kerf compensation to "
+                            + "ControllerSide.");
+            }
+
+            return nestKerf ?? 0;
         }
 
         private static bool HasMoves(Program program, bool etch) =>

@@ -27,6 +27,12 @@ public sealed class FeatureContext
     /// (<see cref="FeatureUtils.KerfSides"/>): Left posts G41, Right G42, None neither.
     /// </summary>
     public KerfType Kerf { get; set; } = KerfType.Left;
+
+    /// <summary>
+    /// The plate kerf <see cref="KerfMode.PreApplied"/> offsets a compensated path by half of
+    /// (<see cref="KerfPathOffset"/>); 0 posts the path as programmed.
+    /// </summary>
+    public double PreAppliedKerf { get; set; }
     public string LibraryFile { get; set; } = "";
     public double CutDistance { get; set; }
     public double SheetDiagonal { get; set; }
@@ -103,9 +109,10 @@ public sealed class CincinnatiFeatureWriter
         var lastFeedVar = "";
         var kerfEmitted = false;
         var offset = ctx.PartLocation;
+        var codes = PathToPost(ctx);
 
         // Find the pierce point from the first rapid move
-        var piercePoint = FindPiercePoint(ctx.Codes);
+        var piercePoint = FindPiercePoint(codes);
 
         // 1. Rapid to pierce point (with line number if configured)
         WriteRapidToPierce(writer, ctx, piercePoint, offset);
@@ -144,7 +151,7 @@ public sealed class CincinnatiFeatureWriter
         // already refused a segment that cannot be shortened that way).
         var hasLockCodes = _config.HasHeadHeightLockCodes();
         var skippingLockedLeg = false;
-        foreach (var code in ctx.Codes)
+        foreach (var code in codes)
         {
             if (code is RapidMove)
                 continue; // skip rapids in contour (already handled above)
@@ -332,6 +339,19 @@ public sealed class CincinnatiFeatureWriter
             return $"#{_config.SheetLengthVariable}";
 
         return null;
+    }
+
+    /// <summary>
+    /// The feature's codes, offset by half the kerf when the post pre-applies compensation
+    /// (<see cref="KerfMode.PreApplied"/>) to a compensated feature.
+    /// </summary>
+    private List<ICode> PathToPost(FeatureContext ctx)
+    {
+        var preApplies = _config.KerfCompensation == KerfMode.PreApplied
+            && !ctx.IsEtch && ctx.Kerf != KerfType.None && ctx.PreAppliedKerf > 0;
+        return preApplies
+            ? KerfPathOffset.Offset(ctx.Codes, ctx.Kerf, ctx.PreAppliedKerf / 2, ctx.PartName)
+            : ctx.Codes;
     }
 
     private bool Compensates(FeatureContext ctx) =>
