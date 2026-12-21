@@ -97,7 +97,24 @@ namespace OpenNest.Posts.Cincinnati
                 JsonSerializer.Deserialize<CincinnatiPostConfig>(json, JsonOptions)
                 ?? throw new JsonException("The post settings are empty.");
 
+        /// <summary>
+        /// Writes the program to <paramref name="outputStream"/> only once it is complete, so a
+        /// refusal found while writing leaves the stream untouched.
+        /// </summary>
         public void Post(Nest nest, Stream outputStream)
+        {
+            var program = Render(nest);
+            outputStream.Write(program, 0, program.Length);
+        }
+
+        private byte[] Render(Nest nest)
+        {
+            using var buffer = new MemoryStream();
+            Write(nest, buffer);
+            return buffer.ToArray();
+        }
+
+        private void Write(Nest nest, Stream outputStream)
         {
             // Refuse before writing anything: a head-locked overcut needs the lock codes.
             HeadHeightLock.EnsurePostable(nest, Config.HasHeadHeightLockCodes(), Name);
@@ -276,8 +293,10 @@ namespace OpenNest.Posts.Cincinnati
             // Shared cuts and remainders need per-contour compensation this post does not write.
             CommonLineCuts.EnsurePostable(nest, this);
             EnsureProcessResolvable(nest);
-            using var fs = new FileStream(outputFile, FileMode.Create, FileAccess.Write);
-            Post(nest, fs);
+            // Render the whole program first: a refusal found while writing must not empty or
+            // half-write an existing program.
+            var program = Render(nest);
+            File.WriteAllBytes(outputFile, program);
         }
 
         /// <summary>
