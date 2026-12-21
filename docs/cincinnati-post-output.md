@@ -43,7 +43,8 @@ A generated file contains, in order:
    layout. A sheet sub-program contains the cutting sequence for a whole
    plate, either with features inlined or with `M98` calls into part
    sub-programs. Parts, cut-offs included, post in plate order, which is the
-   cut sequence set by Plan Cutting or by hand (**Manual Sequence**); the post
+   cut sequence set by Plan Cutting or by hand (**Manual Sequence** or
+   **Sequence by Path**); the post
    never reorders them.
 
 4. **Part sub-programs** (`CincinnatiPartSubprogramWriter.Write`), one per
