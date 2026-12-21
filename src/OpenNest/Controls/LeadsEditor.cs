@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop;
 
 namespace OpenNest.Controls
 {
@@ -15,16 +16,6 @@ namespace OpenNest.Controls
     /// </summary>
     public class LeadsEditor : UserControl
     {
-        private const string None = "None";
-        private const string Line = "Line";
-        private const string Arc = "Arc";
-        private const string LineArc = "Line + Arc";
-        private const string CleanHole = "Clean Hole";
-        private const string LineLine = "Line + Line";
-
-        private static readonly string[] AllLeadInTypes = { None, Line, Arc, LineArc, CleanHole, LineLine };
-        private static readonly string[] LeadOutTypes = { None, Line, Arc };
-
         // Every field label shares this column so inputs line up across hosts.
         private const int FieldIndent = 16;
         private const int InputWidth = 100;
@@ -87,8 +78,8 @@ namespace OpenNest.Controls
             Controls.Add(content);
             preview.BringToFront();
 
-            FillCombo(leadInCombo, LeadInTypes(), None);
-            FillCombo(leadOutCombo, LeadOutTypes, None);
+            FillCombo(leadInCombo, LeadInTypes(), LeadChoices.None);
+            FillCombo(leadOutCombo, LeadChoices.LeadOutTypes, LeadChoices.None);
             leadInCombo.SelectedIndexChanged += (s, e) =>
             {
                 BuildLeadInFields();
@@ -196,70 +187,13 @@ namespace OpenNest.Controls
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public LeadIn LeadIn
         {
-            get => (string)leadInCombo.SelectedItem switch
-            {
-                Line => new LineLeadIn
-                {
-                    Length = GetParam(leadInFields, "Length", 0.25),
-                    ApproachAngle = GetParam(leadInFields, "ApproachAngle", 90),
-                },
-                Arc => new ArcLeadIn
-                {
-                    Radius = GetParam(leadInFields, "Radius", 0.25),
-                    SweepAngle = GetParam(leadInFields, "SweepAngle", ArcLeadIn.DefaultSweepAngle),
-                },
-                LineArc => new LineArcLeadIn
-                {
-                    LineLength = GetParam(leadInFields, "LineLength", 0.25),
-                    ArcRadius = GetParam(leadInFields, "ArcRadius", 0.125),
-                    ApproachAngle = GetParam(leadInFields, "ApproachAngle", 135),
-                },
-                CleanHole => new CleanHoleLeadIn
-                {
-                    LineLength = GetParam(leadInFields, "LineLength", 0.25),
-                    ArcRadius = GetParam(leadInFields, "ArcRadius", 0.125),
-                    Kerf = GetParam(leadInFields, "Kerf", 0.06),
-                },
-                LineLine => new LineLineLeadIn
-                {
-                    Length1 = GetParam(leadInFields, "Length1", 0.25),
-                    ApproachAngle1 = GetParam(leadInFields, "Angle1", 90),
-                    Length2 = GetParam(leadInFields, "Length2", 0.25),
-                    ApproachAngle2 = GetParam(leadInFields, "Angle2", 90),
-                },
-                _ => new NoLeadIn(),
-            };
+            get => LeadChoices.BuildLeadIn((string)leadInCombo.SelectedItem, key =>
+                GetParam(leadInFields, key));
             set
             {
                 loading = true;
-                FillCombo(leadInCombo, LeadInTypes(), TypeOf(value));
-                switch (value)
-                {
-                    case LineLeadIn line:
-                        SetParam(leadInFields, "Length", line.Length);
-                        SetParam(leadInFields, "ApproachAngle", line.ApproachAngle);
-                        break;
-                    case ArcLeadIn arc:
-                        SetParam(leadInFields, "Radius", arc.Radius);
-                        SetParam(leadInFields, "SweepAngle", arc.SweepAngle);
-                        break;
-                    case LineArcLeadIn lineArc:
-                        SetParam(leadInFields, "LineLength", lineArc.LineLength);
-                        SetParam(leadInFields, "ArcRadius", lineArc.ArcRadius);
-                        SetParam(leadInFields, "ApproachAngle", lineArc.ApproachAngle);
-                        break;
-                    case CleanHoleLeadIn cleanHole:
-                        SetParam(leadInFields, "LineLength", cleanHole.LineLength);
-                        SetParam(leadInFields, "ArcRadius", cleanHole.ArcRadius);
-                        SetParam(leadInFields, "Kerf", cleanHole.Kerf);
-                        break;
-                    case LineLineLeadIn lineLine:
-                        SetParam(leadInFields, "Length1", lineLine.Length1);
-                        SetParam(leadInFields, "Angle1", lineLine.ApproachAngle1);
-                        SetParam(leadInFields, "Length2", lineLine.Length2);
-                        SetParam(leadInFields, "Angle2", lineLine.ApproachAngle2);
-                        break;
-                }
+                FillCombo(leadInCombo, LeadInTypes(), LeadChoices.TypeOf(value));
+                SetParams(leadInFields, LeadChoices.Values(value));
                 loading = false;
             }
         }
@@ -268,35 +202,13 @@ namespace OpenNest.Controls
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public LeadOut LeadOut
         {
-            get => (string)leadOutCombo.SelectedItem switch
-            {
-                Line => new LineLeadOut
-                {
-                    Length = GetParam(leadOutFields, "Length", 0.25),
-                    ApproachAngle = GetParam(leadOutFields, "ApproachAngle", 90),
-                },
-                Arc => new ArcLeadOut { Radius = GetParam(leadOutFields, "Radius", 0.25) },
-                _ => new NoLeadOut(),
-            };
+            get => LeadChoices.BuildLeadOut((string)leadOutCombo.SelectedItem, key =>
+                GetParam(leadOutFields, key));
             set
             {
                 loading = true;
-                FillCombo(leadOutCombo, LeadOutTypes, value switch
-                {
-                    LineLeadOut => Line,
-                    ArcLeadOut => Arc,
-                    _ => None,
-                });
-                switch (value)
-                {
-                    case LineLeadOut line:
-                        SetParam(leadOutFields, "Length", line.Length);
-                        SetParam(leadOutFields, "ApproachAngle", line.ApproachAngle);
-                        break;
-                    case ArcLeadOut arc:
-                        SetParam(leadOutFields, "Radius", arc.Radius);
-                        break;
-                }
+                FillCombo(leadOutCombo, LeadChoices.LeadOutTypes, LeadChoices.TypeOf(value));
+                SetParams(leadOutFields, LeadChoices.Values(value));
                 loading = false;
             }
         }
@@ -323,8 +235,8 @@ namespace OpenNest.Controls
                 tallestLeadOut = System.Math.Max(tallestLeadOut, leadOutFields.GetPreferredSize(Size.Empty).Height);
             }
 
-            leadInCombo.SelectedItem = None;
-            leadOutCombo.SelectedItem = None;
+            leadInCombo.SelectedItem = LeadChoices.None;
+            leadOutCombo.SelectedItem = LeadChoices.None;
             var rows = content.GetPreferredSize(Size.Empty).Height;
             loading = false;
             LeadIn = savedIn;
@@ -332,8 +244,10 @@ namespace OpenNest.Controls
             return rows + tallestLeadIn + tallestLeadOut + PreviewHeight + Padding.Vertical;
         }
 
-        private IEnumerable<string> LeadInTypes() =>
-            AllLeadInTypes.Where(t => (allowCleanHole || t != CleanHole) && (allowLineLine || t != LineLine));
+        private LeadOptions Options => new(allowCleanHole, allowLineLine, showArcSweep,
+            showCleanHoleKerf);
+
+        private IEnumerable<string> LeadInTypes() => LeadChoices.LeadInTypes(Options);
 
         // Keeps the values while the fields are laid out again.
         private void RebuildFields()
@@ -353,22 +267,10 @@ namespace OpenNest.Controls
             LeadIn = lead;
         }
 
-        private static string TypeOf(LeadIn leadIn) => leadIn switch
-        {
-            LineLeadIn => Line,
-            ArcLeadIn => Arc,
-            LineArcLeadIn => LineArc,
-            CleanHoleLeadIn => CleanHole,
-            LineLineLeadIn => LineLine,
-            _ => None,
-        };
-
         // A type the list does not offer still shows when it is the lead's.
         private static void FillCombo(ComboBox combo, IEnumerable<string> types, string selected)
         {
-            var items = types.ToList();
-            if (!items.Contains(selected))
-                items.Add(selected);
+            var items = LeadChoices.Offered(types, selected);
             if (combo.Items.Cast<string>().SequenceEqual(items))
             {
                 combo.SelectedItem = selected;
@@ -379,93 +281,34 @@ namespace OpenNest.Controls
             combo.SelectedItem = selected;
         }
 
-        private void BuildLeadInFields()
+        private void BuildLeadInFields() =>
+            BuildFields(leadInFields, LeadChoices.LeadInFields((string)leadInCombo.SelectedItem,
+                Options));
+
+        private void BuildLeadOutFields() =>
+            BuildFields(leadOutFields,
+                LeadChoices.LeadOutFields((string)leadOutCombo.SelectedItem));
+
+        private void BuildFields(TableLayoutPanel grid, IReadOnlyList<LeadField> fields)
         {
-            ClearRows(leadInFields);
-            switch ((string)leadInCombo.SelectedItem)
-            {
-                case Line:
-                    AddLength(leadInFields, "Length:", 0.25, "Length");
-                    AddAngle(leadInFields, "Approach angle:", 90, "ApproachAngle");
-                    break;
-                case Arc:
-                    AddLength(leadInFields, "Radius:", 0.25, "Radius");
-                    // Degrees of arc: 90 is a quarter circle, 180 a half circle.
-                    if (showArcSweep)
-                        AddAngle(leadInFields, "Sweep angle:", ArcLeadIn.DefaultSweepAngle, "SweepAngle",
-                            increment: 15, minimum: 1, maximum: 180);
-                    break;
-                case LineArc:
-                    AddLength(leadInFields, "Line length:", 0.25, "LineLength");
-                    AddLength(leadInFields, "Arc radius:", 0.125, "ArcRadius");
-                    AddAngle(leadInFields, "Approach angle:", 135, "ApproachAngle");
-                    break;
-                case CleanHole:
-                    AddLength(leadInFields, "Line length:", 0.25, "LineLength");
-                    AddLength(leadInFields, "Arc radius:", 0.125, "ArcRadius");
-                    if (showCleanHoleKerf)
-                        AddLength(leadInFields, "Kerf:", 0.06, "Kerf");
-                    break;
-                case LineLine:
-                    AddLength(leadInFields, "First length:", 0.25, "Length1");
-                    AddAngle(leadInFields, "First angle:", 90, "Angle1");
-                    AddLength(leadInFields, "Second length:", 0.25, "Length2");
-                    AddAngle(leadInFields, "Second angle:", 90, "Angle2");
-                    break;
-            }
+            ClearRows(grid);
+            foreach (var field in fields)
+                AddNumeric(grid, field);
         }
 
-        private void BuildLeadOutFields()
-        {
-            ClearRows(leadOutFields);
-            switch ((string)leadOutCombo.SelectedItem)
-            {
-                case Line:
-                    AddLength(leadOutFields, "Length:", 0.25, "Length");
-                    AddAngle(leadOutFields, "Approach angle:", 90, "ApproachAngle");
-                    break;
-                case Arc:
-                    AddLength(leadOutFields, "Radius:", 0.25, "Radius");
-                    break;
-            }
-        }
-
-        private void AddLength(TableLayoutPanel grid, string label, double defaultValue, string tag) =>
-            AddNumeric(grid, label, defaultValue, tag, 0.0625, 0, 9999, lengthUnit, 4);
-
-        private void AddAngle(
-            TableLayoutPanel grid,
-            string label,
-            double defaultValue,
-            string tag,
-            double increment = 5,
-            double minimum = 0,
-            double maximum = 360
-        ) => AddNumeric(grid, label, defaultValue, tag, increment, minimum, maximum, "°", 2);
-
-        private void AddNumeric(
-            TableLayoutPanel grid,
-            string label,
-            double defaultValue,
-            string tag,
-            double increment,
-            double minimum,
-            double maximum,
-            string suffix,
-            int decimalPlaces
-        )
+        private void AddNumeric(TableLayoutPanel grid, LeadField field)
         {
             var nud = new NumericUpDown
             {
                 Width = InputWidth,
-                DecimalPlaces = decimalPlaces,
-                Increment = (decimal)increment,
-                Minimum = (decimal)minimum,
-                Maximum = (decimal)maximum,
+                DecimalPlaces = field.Spec.Decimals,
+                Increment = field.Spec.Increment,
+                Minimum = field.Spec.Minimum,
+                Maximum = field.Spec.Maximum,
                 TextAlign = HorizontalAlignment.Right,
-                Tag = tag,
+                Tag = field.Key,
             };
-            nud.Value = System.Math.Clamp((decimal)defaultValue, nud.Minimum, nud.Maximum);
+            nud.Value = field.Spec.Clamp(field.Default);
             var leadInField = grid == leadInFields;
             nud.ValueChanged += (s, e) =>
             {
@@ -473,31 +316,28 @@ namespace OpenNest.Controls
                     return;
                 (leadInField ? LeadInChanged : LeadOutChanged)?.Invoke(this, EventArgs.Empty);
             };
-            AddRow(grid, label, nud, FieldIndent, suffix);
+            AddRow(grid, field.Label, nud, FieldIndent, field.IsAngle ? "°" : lengthUnit);
         }
 
-        private static void SetParam(Panel panel, string tag, double value)
+        private static void SetParams(Panel panel, IReadOnlyDictionary<string, double> values)
         {
             foreach (Control c in panel.Controls)
             {
-                if (c is NumericUpDown nud && (string)nud.Tag == tag)
-                {
+                if (c is NumericUpDown nud && values.TryGetValue((string)nud.Tag, out var value))
                     nud.Value = double.IsFinite(value)
                         ? System.Math.Clamp((decimal)value, nud.Minimum, nud.Maximum)
                         : nud.Minimum;
-                    return;
-                }
             }
         }
 
-        private static double GetParam(Panel panel, string tag, double defaultValue)
+        private static double? GetParam(Panel panel, string key)
         {
             foreach (Control c in panel.Controls)
             {
-                if (c is NumericUpDown nud && (string)nud.Tag == tag)
+                if (c is NumericUpDown nud && (string)nud.Tag == key)
                     return (double)nud.Value;
             }
-            return defaultValue;
+            return null;
         }
 
         private static void AddRow(

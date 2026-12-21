@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using OpenNest.CNC.CuttingPlanning;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Diagnostics;
 using OpenNest.Engine.CuttingPlanning;
 
@@ -145,6 +146,29 @@ public static class CuttingPlanText
 
     private static bool HasMissingLeadIn(CuttingPlanPlateResult plate) =>
         plate.Result.Findings.Any(f => f.Kind == PostVerificationKind.MissingLeadIn);
+
+    /// <summary>
+    /// The cutting settings in one line, beside Plan Cutting's Leads &amp; Tabs button: each
+    /// contour type's lead-in and how parts are tabbed.
+    /// </summary>
+    public static string Settings(CuttingParameters parameters) =>
+        $"Outside: {DescribeLeadIn(parameters.ExternalLeadIn)} · "
+        + $"Holes: {DescribeLeadIn(parameters.InternalLeadIn)} · "
+        + $"Tabs: {DescribeTabs(parameters)}";
+
+    private static string DescribeTabs(CuttingParameters parameters) =>
+        !parameters.SupportTabs ? "off" : parameters.TabBySize ? "by size" : "support grid";
+
+    /// <summary>A lead-in's type in lower case words ("line arc"); "none" for no lead-in.</summary>
+    public static string DescribeLeadIn(LeadIn leadIn) => leadIn switch
+    {
+        LineLeadIn => "line",
+        ArcLeadIn => "arc",
+        LineArcLeadIn => "line arc",
+        CleanHoleLeadIn => "clean hole",
+        LineLineLeadIn => "line line",
+        _ => "none",
+    };
 }
 
 /// <summary>How a Plan Cutting headline is colored.</summary>

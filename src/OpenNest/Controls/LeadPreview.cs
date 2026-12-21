@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Geometry;
 
 namespace OpenNest.Controls
@@ -17,11 +18,8 @@ namespace OpenNest.Controls
     {
         private const float Inset = 10;
 
-        // Perimeters run CW and holes CCW, as most parts are drawn.
-        private static readonly RotationType OutsideTurn =
-            ContourCuttingStrategy.LeadTurn(ContourType.External, RotationType.CW);
-        private static readonly RotationType HoleTurn =
-            ContourCuttingStrategy.LeadTurn(ContourType.Internal, RotationType.CCW);
+        private static readonly RotationType OutsideTurn = LeadPreviewSample.OutsideTurn;
+        private static readonly RotationType HoleTurn = LeadPreviewSample.HoleTurn;
 
         private static readonly Color MaterialColor = Color.FromArgb(232, 236, 240);
         private static readonly Color ContourColor = Color.FromArgb(70, 70, 70);
@@ -64,19 +62,14 @@ namespace OpenNest.Controls
             var leadOuts = new[] { parameters.ExternalLeadOut, parameters.InternalLeadOut };
             var outsideReach = Reach(leadIns[0], leadOuts[0], OutsideTurn);
             var holeReach = Reach(leadIns[1], leadOuts[1], HoleTurn);
-            var unit = System.Math.Max(System.Math.Max(outsideReach, holeReach), 0.1);
-
-            // The hole holds its own leads with room to spare; the part holds the hole.
-            var holeRadius = System.Math.Max(holeReach * 1.4, unit * 0.6);
-            var height = 2 * holeRadius + 2 * unit;
-            var width = height * 1.6;
-            var holeCenter = new Vector(width * 0.4, height / 2);
-
-            var outsidePoint = new Vector(width, height / 2);
-            var holePoint = new Vector(holeCenter.X + holeRadius, holeCenter.Y);
+            var sample = LeadPreviewSample.For(outsideReach, holeReach);
+            var holeCenter = sample.HoleCenter;
+            var holeRadius = sample.HoleRadius;
+            var outsidePoint = sample.OutsidePoint;
+            var holePoint = sample.HolePoint;
 
             using var material = new GraphicsPath(FillMode.Alternate);
-            material.AddRectangle(new RectangleF(0, 0, (float)width, (float)height));
+            material.AddRectangle(new RectangleF(0, 0, (float)sample.Width, (float)sample.Height));
             material.AddEllipse(
                 (float)(holeCenter.X - holeRadius),
                 (float)(holeCenter.Y - holeRadius),
@@ -84,10 +77,13 @@ namespace OpenNest.Controls
                 (float)(2 * holeRadius)
             );
 
-            using var outsideLeads = LeadPath(leadIns[0], leadOuts[0], outsidePoint, 0, OutsideTurn);
-            using var holeLeads = LeadPath(leadIns[1], leadOuts[1], holePoint, System.Math.PI, HoleTurn);
-            var outsidePierce = Pierce(leadIns[0], outsidePoint, 0, OutsideTurn);
-            var holePierce = Pierce(leadIns[1], holePoint, System.Math.PI, HoleTurn);
+            using var outsideLeads = LeadPath(leadIns[0], leadOuts[0], outsidePoint,
+                LeadPreviewSample.OutsideNormal, OutsideTurn);
+            using var holeLeads = LeadPath(leadIns[1], leadOuts[1], holePoint,
+                LeadPreviewSample.HoleNormal, HoleTurn);
+            var outsidePierce = Pierce(leadIns[0], outsidePoint, LeadPreviewSample.OutsideNormal,
+                OutsideTurn);
+            var holePierce = Pierce(leadIns[1], holePoint, LeadPreviewSample.HoleNormal, HoleTurn);
 
             var bounds = material.GetBounds();
             bounds = Union(bounds, outsideLeads.GetBounds(), holeLeads.GetBounds());
@@ -142,24 +138,13 @@ namespace OpenNest.Controls
         {
             using var path = LeadPath(leadIn, leadOut, Vector.Zero, 0, turn);
             var bounds = Union(path.GetBounds(), new RectangleF(Pierce(leadIn, Vector.Zero, 0, turn), SizeF.Empty));
-            return System.Math.Max(
-                System.Math.Max(System.Math.Abs(bounds.Left), System.Math.Abs(bounds.Right)),
-                System.Math.Max(System.Math.Abs(bounds.Top), System.Math.Abs(bounds.Bottom))
-            );
+            return LeadPreviewSample.Reach(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
         }
 
         private static GraphicsPath LeadPath(LeadIn leadIn, LeadOut leadOut, Vector point, double normal,
             RotationType turn)
         {
-            var program = new Program(Mode.Absolute);
-            program.Codes.Add(new RapidMove(point));
-            if (leadIn != null)
-                program.Codes.AddRange(leadIn.Generate(point, normal, turn));
-            // The lead-out leaves from where the cut ends: back at the lead-in's contour point.
-            program.Codes.Add(new RapidMove(point));
-            if (leadOut != null)
-                program.Codes.AddRange(leadOut.Generate(point, normal, turn));
-
+            var program = LeadPreviewSample.LeadProgram(leadIn, leadOut, point, normal, turn);
             program.GetGraphicsPaths(Vector.Zero, out var cutPath, out var leadPath);
             cutPath.Dispose();
             return leadPath;
@@ -167,7 +152,7 @@ namespace OpenNest.Controls
 
         private static PointF Pierce(LeadIn leadIn, Vector point, double normal, RotationType turn)
         {
-            var pierce = leadIn?.GetPiercePoint(point, normal, turn) ?? point;
+            var pierce = LeadPreviewSample.Pierce(leadIn, point, normal, turn);
             return new PointF((float)pierce.X, (float)pierce.Y);
         }
 

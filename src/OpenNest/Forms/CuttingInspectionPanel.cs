@@ -1349,19 +1349,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         RestartPlanning();
     }
 
-    private void ShowSettings()
-    {
-        settingsLabel.Text = $"Outside: {Describe(parameters.ExternalLeadIn)} · Holes: {Describe(parameters.InternalLeadIn)} · "
-            + $"Tabs: {(parameters.SupportTabs ? parameters.TabBySize ? "by size" : "support grid" : "off")}";
-    }
-
-    private static string Describe(LeadIn leadIn)
-    {
-        if (leadIn == null || leadIn is NoLeadIn) return "none";
-        var name = leadIn.GetType().Name;
-        if (name.EndsWith("LeadIn", StringComparison.Ordinal)) name = name[..^"LeadIn".Length];
-        return Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
-    }
+    private void ShowSettings() => settingsLabel.Text = CuttingPlanText.Settings(parameters);
 
     /// <summary>
     /// Adds or removes this panel's automatic cut-offs to match the check box, on the owner
