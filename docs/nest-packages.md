@@ -64,8 +64,9 @@ They hold the names a package hides, so they never go in a zip or a `.nest`.
   [nest storage](nest-storage.md#exported-package-endpoints)) and in
   `%APPDATA%\OpenNest\ExportedPackages\<id>.json` (`ExportedPackageFiles`) in File mode.
 - In Database mode the record is written to that folder first, marked with its server, and removed
-  once the server has it. One the server did not take (down, or too old) waits there and is sent
-  to that same server the next time a package is exported or looked up. File-mode records are never sent. Past Packages says how many are waiting.
+  once the server has it. A record the server did not take (because it was down or too old) waits
+  there and is sent to that same server the next time a package is exported or looked up.
+  File-mode records are never sent. Past Packages says how many are waiting.
 - A record that cannot be saved never fails the export: the desktop and the tool say where it is,
   or to keep the Original Names file when it is nowhere.
 - **File > Past Packages...** (`PastPackagesForm`) lists the server's and this PC's records, finds
