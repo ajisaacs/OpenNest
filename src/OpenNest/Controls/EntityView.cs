@@ -529,7 +529,7 @@ namespace OpenNest.Controls
                 DisposeRulers();
                 gridPen.Dispose();
                 labelFont.Dispose();
-                dimensionFont.Dispose();
+                dimensionPainter?.Dispose();
                 DisposeDimensionMeasuring();
                 labelBrush.Dispose();
                 labelBackBrush.Dispose();
