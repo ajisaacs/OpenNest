@@ -405,7 +405,11 @@ public sealed class LibraryDrawingUpdate
     {
         // The turn from the drawing as drawn, as a saved nest stores it.
         var turn = part.Rotation - item.Previous.Program.Rotation;
-        var replacement = new Part(item.Drawing) { DrawingPinsOff = part.DrawingPinsOff };
+        var replacement = new Part(item.Drawing)
+        {
+            DrawingPinsOff = part.DrawingPinsOff,
+            DisplayOnly = part.DisplayOnly,
+        };
         if (!OpenNest.Math.Tolerance.IsEqualTo(turn, 0))
             replacement.Rotate(turn);
         replacement.Location = item.CornerShift == Vector.Zero

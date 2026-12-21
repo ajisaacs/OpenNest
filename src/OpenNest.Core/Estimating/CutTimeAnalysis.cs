@@ -264,7 +264,7 @@ public sealed class CutTimeAnalysis
         var sheet = new CutTimeTotals();
         for (var i = 0; i < byPart.Length; i++)
         {
-            if (plate.Parts[i].Program == null)
+            if (plate.Parts[i].Program == null || plate.Parts[i].DisplayOnly)
                 continue;
             var time = byPart[i] ?? new CutTimeTotals();
             parts.Add(new PartCutTime(i, plate.Parts[i], time));

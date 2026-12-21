@@ -105,8 +105,10 @@ namespace OpenNest.Actions
             }
             else
             {
-                // A read-only view selects parts but never drags them.
-                if (plateView.SelectedParts.Count == 0 || plateView.IsReadOnly)
+                // A read-only view selects parts but never drags them, and display-only parts
+                // never move (docs/display-only-parts.md).
+                var moving = plateView.Selection.MovableParts;
+                if (moving.Count == 0 || plateView.IsReadOnly)
                     return;
 
                 Vector offset;
@@ -127,7 +129,7 @@ namespace OpenNest.Actions
                 }
 
                 drag?.MarkChanged();
-                foreach (var part in plateView.SelectedParts)
+                foreach (var part in moving)
                     part.Offset(offset.X, offset.Y);
             }
 

@@ -94,6 +94,9 @@ namespace OpenNest.Forms
             PlateView.PartAdded += PlateView_PartAdded;
             PlateView.PartRemoved += PlateView_PartRemoved;
             PlateView.PartsReordered += PlateView_PartsReordered;
+            // Display Only moves counts in or out of the drawings' nested quantities, as adding
+            // or removing a part does.
+            PlateView.DisplayOnlyChanged += PlateView_DisplayOnlyChanged;
             PlateView.SelectionChanged += PlateView_SelectionChanged;
             PlateView.Dock = DockStyle.Fill;
             PlateView.ShowRulers = true;
@@ -1985,6 +1988,12 @@ namespace OpenNest.Forms
         }
 
         private void PlateView_PartAdded(object sender, ItemAddedEventArgs<Part> e)
+        {
+            updateDrawingListTimer.Stop();
+            updateDrawingListTimer.Start();
+        }
+
+        private void PlateView_DisplayOnlyChanged(object sender, EventArgs e)
         {
             updateDrawingListTimer.Stop();
             updateDrawingListTimer.Start();

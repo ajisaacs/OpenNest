@@ -28,7 +28,7 @@ internal static class PartSupportReview
             token.ThrowIfCancellationRequested();
             var part = plate.Parts[index];
             var parameters = part?.CuttingParameters ?? plate.CuttingParameters;
-            if (part?.BaseDrawing == null || part.BaseDrawing.IsCutOff || !SupportTabSettings.CanTab(parameters, bed))
+            if (part?.BaseDrawing == null || !part.IsProduced || !SupportTabSettings.CanTab(parameters, bed))
                 continue;
             var partNumber = index + 1;
             try

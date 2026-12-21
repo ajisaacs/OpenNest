@@ -200,7 +200,8 @@ public sealed class PlateEdits
         Rotate(angle, coalesce: true);
     }
 
-    // The parts an edit moves: a place tool's previews (previews is true), else the selection.
+    // The parts an edit moves: a place tool's previews (previews is true), else the selection
+    // without its display-only parts, which never move.
     private bool TryGetEditParts(out Plate plate, out List<Part> parts, out bool previews)
     {
         plate = Host.Plate;
@@ -215,7 +216,7 @@ public sealed class PlateEdits
             return parts.Count > 0;
         }
         Host.Selection.Prune();
-        parts = Host.Selection.Parts.ToList();
+        parts = PlateArrange.Movable(Host.Selection.Parts).ToList();
         return parts.Count > 0;
     }
 

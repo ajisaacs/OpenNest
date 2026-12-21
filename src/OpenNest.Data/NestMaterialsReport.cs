@@ -29,7 +29,7 @@ public sealed class NestMaterialsReport
         nestNames.Add(name);
         foreach (var plate in nest.Plates)
         {
-            if (plate.Quantity < 1 || !plate.Parts.Any(part => !part.BaseDrawing.IsCutOff))
+            if (plate.Quantity < 1 || !plate.Parts.Any(part => part.IsProduced))
                 continue;
             var key = new Key(
                 (record.Material ?? "").Trim(),

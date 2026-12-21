@@ -205,6 +205,9 @@ public static class PostVerificationAnalyzer
                         Incomplete("Overlap check: " + exception.Message);
                     }
                 }
+                // A display-only part is material the others must clear, but posts never cut it.
+                if (part?.DisplayOnly == true)
+                    continue;
                 try
                 {
                     if (part == null || !double.IsFinite(part.Rotation))

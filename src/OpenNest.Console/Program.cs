@@ -742,7 +742,7 @@ static partial class NestConsole
 
             var elsewhere = nest.Plates
                 .Where(p => p != target)
-                .Sum(p => p.Parts.Count(part => part.BaseDrawing == d) * p.Quantity);
+                .Sum(p => p.Parts.Count(part => part.IsProduced && part.BaseDrawing == d) * p.Quantity);
             return d.Quantity.Required - elsewhere;
         }
 

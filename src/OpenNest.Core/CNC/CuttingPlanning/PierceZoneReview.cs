@@ -21,7 +21,7 @@ internal static class PierceZoneReview
         CancellationToken token)
     {
         var parts = plate.Parts;
-        var radii = parts.Select(part => part is { BaseDrawing.IsCutOff: false }
+        var radii = parts.Select(part => part is { IsProduced: true }
             ? (part.CuttingParameters ?? plate.CuttingParameters)?.GetPierceZoneRadius() ?? 0 : 0).ToArray();
         if (radii.All(radius => radius <= 0))
             return;
@@ -31,6 +31,7 @@ internal static class PierceZoneReview
         {
             token.ThrowIfCancellationRequested();
             var part = parts[index];
+            // Display-only parts never pierce (radius 0) but are material the pierces must clear.
             if (part?.BaseDrawing?.Program == null || part.BaseDrawing.IsCutOff)
                 continue;
             try

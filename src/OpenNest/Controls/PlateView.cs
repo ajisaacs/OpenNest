@@ -90,6 +90,12 @@ namespace OpenNest.Controls
         public event EventHandler<ItemRemovedEventArgs<Part>> PartRemoved;
 
         /// <summary>
+        /// Raised after Display Only changed the selected parts, which moves their counts in or
+        /// out of their drawings' nested quantities.
+        /// </summary>
+        public event EventHandler DisplayOnlyChanged;
+
+        /// <summary>
         /// Raised after the plate's parts were reordered in place, for example by an applied cutting
         /// plan that also installed new programs. The view has already redrawn its parts in the new order.
         /// </summary>
@@ -1158,6 +1164,22 @@ namespace OpenNest.Controls
                 layout.IsDirty = true;
             Invalidate();
             return result;
+        }
+
+        /// <summary>
+        /// Makes the selected parts display only, or cut again, as one undoable "Display Only"
+        /// step (see docs/display-only-parts.md). False when nothing changed: a cut-off or a
+        /// common-line member is selected, or every part already has that setting.
+        /// </summary>
+        public bool SetSelectedDisplayOnly(bool displayOnly)
+        {
+            if (IsReadOnly || !Desktop.Interaction.PlateArrange.SetDisplayOnly(Plate,
+                    SelectedParts.Select(p => p.BasePart).ToList(), displayOnly, label => BeginChange(label)))
+                return false;
+            SelectedParts.ForEach(p => p.IsDirty = true);
+            Invalidate();
+            DisplayOnlyChanged?.Invoke(this, EventArgs.Empty);
+            return true;
         }
 
         /// <summary>Removes the common-line groups of the selected parts; the parts stay where they are.</summary>

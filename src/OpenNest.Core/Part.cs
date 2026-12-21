@@ -82,6 +82,19 @@ namespace OpenNest
         /// <summary>True when the drawing has cut pins and this placement has not switched them off.</summary>
         public bool HasActiveDrawingPins => !DrawingPinsOff && BaseDrawing?.CutPins is { Count: > 0 };
 
+        /// <summary>
+        /// True when this placement is shown and kept clear of, but never cut, counted or moved
+        /// (see docs/display-only-parts.md). Saved with the nest. Set it before the part is on a
+        /// plate; on a plate use <see cref="Plate.SetDisplayOnly"/>, which keeps quantities right.
+        /// </summary>
+        public bool DisplayOnly { get; set; }
+
+        /// <summary>
+        /// True when the plate makes this part: not a cut-off and not display only. Quantities,
+        /// counts, utilization, estimates and labels count only these.
+        /// </summary>
+        public bool IsProduced => BaseDrawing is { IsCutOff: false } && !DisplayOnly;
+
         public CNC.CuttingStrategy.CuttingParameters CuttingParameters { get; set; }
 
         public void ApplyLeadIns(
@@ -510,13 +523,15 @@ namespace OpenNest
         /// Copies the lead-in state that goes with a copied program. Without it a copy of a
         /// lead-in part reads its rotation from the rebuilt program (zero), and lead-in
         /// assignment does not know to strip the copied lead-ins before adding new ones.
-        /// A copy of a placement with drawing pins off keeps them off.
+        /// A copy of a placement with drawing pins off keeps them off, and a copy of a
+        /// display-only placement stays display only.
         /// </summary>
         private void CopyLeadInStateFrom(Part source)
         {
             HasManualLeadIns = source.HasManualLeadIns;
             LeadInsLocked = source.LeadInsLocked;
             DrawingPinsOff = source.DrawingPinsOff;
+            DisplayOnly = source.DisplayOnly;
             CuttingParameters = source.CuttingParameters;
             preLeadInRotation = source.preLeadInRotation;
         }

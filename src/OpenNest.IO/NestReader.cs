@@ -542,6 +542,16 @@ namespace OpenNest.IO
             return false;
         }
 
+        private bool ReadDisplayOnly(PartDto dto, int plateId, int partIndex, Part part)
+        {
+            if (dto.DisplayOnly is bool displayOnly)
+                return displayOnly;
+
+            warnings.Add($"Plate {plateId}, part {partIndex} ('{part.BaseDrawing.Name}'): its display only "
+                + "setting could not be read; the part is cut.");
+            return false;
+        }
+
         // Single enum names only: Enum.TryParse also accepts numbers and comma lists.
         private static bool TryParseName<T>(string text, out T value)
             where T : struct, Enum
@@ -859,6 +869,7 @@ namespace OpenNest.IO
                     part.Offset(new Vector(partDto.X, partDto.Y));
                     RestorePartProgram(part, partDto, p.Id, partIndex);
                     part.DrawingPinsOff = ReadPinsOff(partDto, p.Id, partIndex, part);
+                    part.DisplayOnly = ReadDisplayOnly(partDto, p.Id, partIndex, part);
                     plate.Parts.Add(part);
                     readParts[partIndex] = part;
                 }

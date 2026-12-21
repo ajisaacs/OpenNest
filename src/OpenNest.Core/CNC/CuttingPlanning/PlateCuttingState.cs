@@ -14,7 +14,7 @@ namespace OpenNest.CNC.CuttingPlanning;
 /// Exact caller-thread record of everything a cutting proposal for one plate depends on:
 /// part list instance and order, plate quantity/size/quadrant/settings, cutoff definitions, and
 /// each part's complete cutting state with owned copies of its placed and drawing programs,
-/// drawing cutoff classification, drawing pins and pins-off, and exact settings content.
+/// drawing cutoff classification, drawing pins and pins-off, display only, and exact settings content.
 /// When labels are etched it also records what the label text and placement are made from:
 /// each drawing's name, label box, bends and source offset, and the plate's grain.
 /// A commit compares it with the live plate and refuses when anything differs.
@@ -58,12 +58,23 @@ public sealed class PlateCuttingState
         this.cutOffs = cutOffs;
         this.drawings = drawings;
         Order = Array.AsReadOnly(parts.Select(p => p.Part).ToArray());
+        CutOrder = Array.AsReadOnly(parts.Where(p => !p.DisplayOnly).Select(p => p.Part).ToArray());
+        Held = Array.AsReadOnly(parts.Where(p => p.DisplayOnly).Select(p => p.Part).ToArray());
     }
 
     public Plate Plate { get; }
 
     /// <summary>Captured part order (reference identity).</summary>
     public IReadOnlyList<Part> Order { get; }
+
+    /// <summary>Captured order of the parts the machine cuts (<see cref="Plate.CutParts"/>).</summary>
+    public IReadOnlyList<Part> CutOrder { get; }
+
+    /// <summary>
+    /// The display-only parts in captured order: never planned, and kept after every cut part
+    /// when a plan is applied.
+    /// </summary>
+    public IReadOnlyList<Part> Held { get; }
 
     /// <summary>
     /// Captures on the caller thread. Unsupported or malformed programs throw
@@ -96,7 +107,7 @@ public sealed class PlateCuttingState
             var state = part.CaptureCuttingState();
             Fingerprint(state.CuttingParameters);
             records.Add(new(part, state, OwnedProgramCopy.Copy(part.Program, token), BoxValues(state.BoundingBox),
-                part.DrawingPinsOff));
+                part.DrawingPinsOff, part.DisplayOnly));
         }
         var cutOffs = plate.CutOffs.Select(c => c == null
             ? throw new ArgumentException("Plate contains a missing cutoff definition.")
@@ -164,6 +175,8 @@ public sealed class PlateCuttingState
             // they apply to this placement: either change makes the proposal stale.
             if (part.DrawingPinsOff != record.DrawingPinsOff)
                 return $"Part {i + 1} drawing pins were switched on or off.";
+            if (part.DisplayOnly != record.DisplayOnly)
+                return $"Part {i + 1} was made display only or cut again.";
             if (!ReferenceEquals(part.BaseDrawing.CutPins, drawing.Pins)
                 || StateFingerprint.Of(drawing.Pins) != drawing.PinsFingerprint)
                 return $"Part {i + 1} drawing pins changed.";
@@ -273,7 +286,7 @@ public sealed class PlateCuttingState
         && (!a.HasValue || Bits(a.Value, b.Value));
 
     private sealed record PartRecord(Part Part, PartCuttingState State, Program Program, long[] Bounds,
-        bool DrawingPinsOff);
+        bool DrawingPinsOff, bool DisplayOnly);
 
     private sealed record DrawingRecord(Program Program, Program Copy, bool IsCutOff,
         List<ContourCutPin> Pins, string PinsFingerprint, string LabelInputs);

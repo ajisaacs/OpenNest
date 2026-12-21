@@ -595,9 +595,9 @@ public static class PartLabelBuilder
         return [.. boxes.SelectMany(box => SplitBox(box, nestBoxes[box.Drawing], Split(box.Drawing))), .. labels];
     }
 
-    /// <summary>A plate's parts that get labels: every part but cut-offs, in the plate's order.</summary>
+    /// <summary>A plate's parts that get labels: every part but cut-offs and display-only parts, in the plate's order.</summary>
     private static List<Part> Parts(Plate plate) =>
-        plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }).ToList();
+        plate.Parts.Where(part => part?.IsProduced == true).ToList();
 
     /// <summary>Plates the report numbers: every plate but trailing empty stock.</summary>
     private static int ReportedPlateCount(Nest nest)

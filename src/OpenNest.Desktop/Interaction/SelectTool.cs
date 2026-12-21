@@ -1,3 +1,4 @@
+using System.Linq;
 using OpenNest.Geometry;
 using OpenNest.Undo;
 
@@ -141,8 +142,11 @@ public sealed class SelectTool : PlateTool
         {
             var offset = pointer.World - lastMoveWorld;
             lastMoveWorld = pointer.World;
-            move.MarkChanged();
-            foreach (var part in Host.Selection.Parts)
+            // Display-only parts never move.
+            var moving = PlateArrange.Movable(Host.Selection.Parts).ToList();
+            if (moving.Count > 0)
+                move.MarkChanged();
+            foreach (var part in moving)
                 part.Offset(offset.X, offset.Y);
             Host.Invalidate();
             return true;

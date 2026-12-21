@@ -119,7 +119,7 @@ internal static class NestServerText
                 var plate = nest.Plates[i];
                 sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0}  Plate {1}: {2} x{3}, {4} part(s) each, {5:P1} used{6}", indent, i + 1,
-                    SheetSizes.Format(plate.Size), plate.Quantity, plate.Parts.Count(p => !p.BaseDrawing.IsCutOff),
+                    SheetSizes.Format(plate.Size), plate.Quantity, plate.Parts.Count(p => p.IsProduced),
                     plate.Utilization(),
                     plate.StockItemCodes.Count > 0 ? $", ledger {string.Join(",", plate.StockItemCodes)}" : ""));
             }

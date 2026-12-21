@@ -13,7 +13,8 @@ other automatic sequencer or lead-in assignment: otherwise the cut order comes f
 ## Capture before worker planning
 
 Create a `CuttingPlanRequest`, then call `Capture` while source placements,
-programs and settings are stable. Pass that snapshot to `Plan` on a worker;
+programs and settings are stable. `ForPlate` plans `Plate.CutParts`: display-only parts are
+never planned, and Apply keeps them after every cut part with their programs unchanged. Pass that snapshot to `Plan` on a worker;
 `Plan(request)` combines these steps synchronously. The modeled starting point
 defaults to `Vector.Zero`, not a discovered controller position.
 
@@ -784,7 +785,9 @@ fingerprint of the layout the plan was made for and whether the plan was verifie
 replayed route whose overlap check completed clean; an accepted best-effort plan is not).
 The fingerprint covers the sheet size, quadrant and outline, the part sequence (cut-off
 segments by their definition and place), each part's pose (rounded to nine places) and
-lead-in flag, the cut-off definitions and the common-line groups as a file saves them.
+lead-in flag (plus `D;` for a display-only part, and only for one; see
+[display-only parts](display-only-parts.md)), the cut-off definitions and the common-line
+groups as a file saves them.
 Drawings are not named: a rename changes no cut, and a drawing edit replaces its parts'
 programs, which clears their lead-ins. Settings, the support grid, clamps and pins are not
 covered. It reads only what a

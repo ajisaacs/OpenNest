@@ -311,7 +311,8 @@ namespace OpenNest.Engine.Fill
                     var part = parts[i];
                     if (part.BaseDrawing == null || part.BaseDrawing.IsCutOff)
                         continue;
-                    locked[i] = plate.CommonLineGroupOf(part) != null;
+                    // Common-line members move only as a group; display-only parts never move.
+                    locked[i] = plate.CommonLineGroupOf(part) != null || part.DisplayOnly;
                     try
                     {
                         var profile = PartSpacingReview.Profile(part, profiles);

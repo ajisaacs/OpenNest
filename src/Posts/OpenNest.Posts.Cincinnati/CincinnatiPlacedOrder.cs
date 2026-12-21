@@ -34,7 +34,7 @@ internal static class CincinnatiPlacedOrder
             for (var partIndex = 0; partIndex < parts.Count; partIndex++)
             {
                 var part = parts[partIndex];
-                if (part?.Program == null)
+                if (part?.Program == null || part.DisplayOnly)
                     continue;
                 var where = $"part {partIndex + 1} on plate {plateIndex + 1}";
                 List<ICode> placed;

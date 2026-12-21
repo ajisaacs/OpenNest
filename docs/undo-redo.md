@@ -20,7 +20,7 @@ once its entry point records it.
 
 Everything stored in the nest:
 
-- parts: add, delete, cut, move, drag, nudge, rotate, align, push, center, expand spacing, fix spacing, clone, paste and paste in place
+- parts: add, delete, cut, move, drag, nudge, rotate, align, push, center, expand spacing, fix spacing, display only, clone, paste and paste in place
   (from this nest or another, with the drawings a paste adds; see
   [copying parts between nests](copy-paste-parts.md));
 - placement: fill, pattern tile, best-fit placement, Auto Nest, Clear Nest;

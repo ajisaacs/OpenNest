@@ -66,7 +66,7 @@ namespace OpenNest.Posts.GravographIS
 
             foreach (var plate in nest.Plates)
             {
-                foreach (var part in plate.Parts)
+                foreach (var part in plate.CutParts)
                 {
                     if (part.BaseDrawing != null && part.BaseDrawing.IsCutOff)
                         continue;

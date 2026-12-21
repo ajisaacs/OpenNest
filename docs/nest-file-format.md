@@ -500,6 +500,13 @@ A placement may write `drawingPinsOff: true` to ignore its drawing's pins on tha
 part only; it is omitted when false. Any value other than a boolean loads as
 false (the drawing's pins apply) with a warning naming the plate and part.
 
+A placement may write `displayOnly: true` to keep the part on the plate without cutting,
+counting or moving it (see [display-only parts](display-only-parts.md)); it is omitted when
+false. Any value other than a boolean loads as false (the part is cut) with a warning naming
+the plate and part. Display-only parts stay in the `parts` array, so common-line indices are
+unchanged. An older version ignores the flag and would cut and count the part, so a nest with
+display-only parts must not be posted from one.
+
 ## Drawing breakoffs
 
 A drawing may carry a `breakoffs` array, omitted when empty. Each entry has

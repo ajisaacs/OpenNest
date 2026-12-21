@@ -151,7 +151,7 @@ namespace OpenNest.CNC
             ArgumentNullException.ThrowIfNull(nest);
             foreach (var plate in nest.Plates)
                 foreach (var part in plate.Parts)
-                    if (part?.Program != null && part.BaseDrawing?.IsCutOff != true)
+                    if (part?.Program != null && part.BaseDrawing?.IsCutOff != true && !part.DisplayOnly)
                         ForPosting(part.Program, PartName(part));
         }
     }

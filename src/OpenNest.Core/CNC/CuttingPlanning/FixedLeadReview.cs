@@ -26,7 +26,7 @@ internal static class FixedLeadReview
     {
         var parts = plate.Parts;
         var reviewed = Enumerable.Range(0, parts.Count)
-            .Where(i => parts[i] is { BaseDrawing.IsCutOff: false } part
+            .Where(i => parts[i] is { IsProduced: true } part
                 && (part.LeadInsLocked || part.HasActiveDrawingPins)).ToArray();
         if (reviewed.Length == 0)
             return;
@@ -36,6 +36,7 @@ internal static class FixedLeadReview
         {
             token.ThrowIfCancellationRequested();
             var part = parts[index];
+            // Display-only parts are never reviewed but are material the leads must clear.
             if (part?.BaseDrawing?.Program == null || part.BaseDrawing.IsCutOff)
                 continue;
             try

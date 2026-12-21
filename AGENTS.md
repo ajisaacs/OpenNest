@@ -73,6 +73,7 @@ Read the relevant contract before changing its behavior:
 
 - [Nest file format](docs/nest-file-format.md)
 - [SVG import and export](docs/svg-import-export.md): SVG numbers are not drawing units; import never guesses a scale. It also covers the CAD Converter's DXF/DWG/SVG export, whose bends import reads back, and `CadExporter.ExportDrawing`, which writes a drawing's program with its bends in the same frame (never pair program geometry with `Drawing.Bends`)
+- [Display-only parts](docs/display-only-parts.md): the part menu's Display Only keeps a part on the plate as material the others clear, but Plan Cutting, posts, quantities and estimates skip it (`Plate.CutParts`, `Part.IsProduced`) and no command moves it; toggle only through `Plate.SetDisplayOnly`
 - [Copying parts between nests](docs/copy-paste-parts.md): Copy/Cut remember parts; Paste and Paste in Place put them in any open nest, adding exact drawing copies, reusing same-geometry drawings by name and refusing a different drawing with the same name
 - [Separating parts](docs/separate-parts.md): the CAD Converter splits a file drawing several parts into one drawing per part (`PartBodies`), keeping IDs and refusing a breakoff or tabbed cutout that spans parts
 - [Irregular stock](docs/irregular-stock.md): outlined sheets, what honors the outline and what refuses it

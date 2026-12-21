@@ -288,7 +288,8 @@ namespace OpenNest.CNC
             for (var i = 0; i < plate.Parts.Count; i++)
             {
                 var part = plate.Parts[i];
-                if (part.Program == null)
+                // Display-only parts are never cut.
+                if (part.Program == null || part.DisplayOnly)
                     continue;
 
                 builder.PartIndex = i;

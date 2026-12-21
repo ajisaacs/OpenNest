@@ -137,7 +137,7 @@ public sealed class CincinnatiPartSubprogramWriter
 
         foreach (var plate in plates)
         {
-            foreach (var part in plate.Parts)
+            foreach (var part in plate.CutParts)
             {
                 if (part.BaseDrawing.IsCutOff)
                     continue;
@@ -236,7 +236,7 @@ public sealed class CincinnatiPartSubprogramWriter
 
         foreach (var plate in plates)
         {
-            foreach (var part in plate.Parts)
+            foreach (var part in plate.CutParts)
             {
                 if (!part.BaseDrawing.IsCutOff)
                     Register(FeatureUtils.PostedProgram(part));

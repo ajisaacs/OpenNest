@@ -87,6 +87,9 @@ public sealed record CuttingPlanStamp(string Fingerprint, bool Verified)
             Values(text, part.Location.X, part.Location.Y);
             text.Append(Rotation(part.Rotation)).Append(';');
             text.Append(part.HasManualLeadIns ? "L;" : "-;");
+            // Only when set, so plates without display-only parts keep their stamps.
+            if (part.DisplayOnly)
+                text.Append("D;");
         }
 
         foreach (var cutOff in cutOffs)

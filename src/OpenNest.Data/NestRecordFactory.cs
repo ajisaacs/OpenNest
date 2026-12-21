@@ -64,5 +64,5 @@ public static class NestRecordFactory
     }
 
     private static int CountNonCutoffParts(Plate plate) =>
-        plate.Parts.Count(part => !part.BaseDrawing.IsCutOff);
+        plate.Parts.Count(part => part.IsProduced);
 }

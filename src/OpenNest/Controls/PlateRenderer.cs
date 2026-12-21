@@ -144,6 +144,9 @@ namespace OpenNest.Controls
             using var heatFill = !view.HasProposalDisplay && view.CutSimulation.ShowsHeat
                 ? new SolidBrush(CutSimulationOverlay.HeatPartFill(view.ColorScheme.LayoutFillColor))
                 : null;
+            // Display-only parts are hatched and carry no cut number: they are never cut.
+            using var displayOnlyFill = new HatchBrush(HatchStyle.BackwardDiagonal, DisplayOnlyHatchColor,
+                DisplayOnlyBackColor);
 
             for (var i = 0; i < layoutParts.Count; ++i)
             {
@@ -166,6 +169,8 @@ namespace OpenNest.Controls
                     part.Draw(g, muted, heatFill);
                     cutOffLabels.Add((part, number.ToString(), muted));
                 }
+                else if (part.BasePart.DisplayOnly)
+                    part.Draw(g, muted, displayOnlyFill);
                 else
                     part.Draw(g, number.ToString(), muted, heatFill);
                 DrawBendLines(g, part.BasePart, muted);
@@ -241,6 +246,9 @@ namespace OpenNest.Controls
         // Machine clamps are fixtures, not material: a hatched amber keep-out drawn over the
         // sheet and parts (translucent, so a part placed on a clamp stays visible). They take
         // part in no hit test, selection or sequencing.
+        private static readonly Color DisplayOnlyHatchColor = Color.FromArgb(160, 120, 120, 120);
+        private static readonly Color DisplayOnlyBackColor = Color.FromArgb(235, 235, 235);
+
         private static readonly Color ClampHatchColor = Color.FromArgb(150, 70, 80, 90);
         private static readonly Color ClampBackColor = Color.FromArgb(70, 230, 170, 40);
         private static readonly Color ClampOutlineColor = Color.FromArgb(220, 150, 100, 0);
@@ -715,7 +723,8 @@ namespace OpenNest.Controls
         private void DrawRapids(Graphics g)
         {
             var pen = view.ColorScheme.Gdi().RapidPen;
-            var segments = RapidEnumerator.Enumerate(view.DisplayPlate.Parts);
+            // Display-only parts are never cut, so nothing travels to them.
+            var segments = RapidEnumerator.Enumerate(view.DisplayPlate.CutParts);
             foreach (var segment in segments)
             {
                 if (!segment.HeadRaised)
@@ -739,6 +748,8 @@ namespace OpenNest.Controls
             for (var i = 0; i < view.DisplayPlate.Parts.Count; ++i)
             {
                 var part = view.DisplayPlate.Parts[i];
+                if (part.DisplayOnly)
+                    continue;
                 var pgm = part.Program;
                 var pos = part.Location;
                 DrawProgramPiercePoints(g, pgm, part.Location, ref pos, brush, pen);
@@ -802,6 +813,8 @@ namespace OpenNest.Controls
             for (var i = 0; i < view.DisplayPlate.Parts.Count; ++i)
             {
                 var part = view.DisplayPlate.Parts[i];
+                if (part.DisplayOnly)
+                    continue;
                 var pgm = part.Program;
                 var pos = part.Location;
                 CutDirectionArrows.DrawProgram(

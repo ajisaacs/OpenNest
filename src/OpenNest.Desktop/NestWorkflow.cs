@@ -74,7 +74,7 @@ public static class NestWorkflow
     }
 
     private static List<Plate> PlatesWithParts(Nest nest) =>
-        nest.Plates.Where(plate => plate.Parts.Any(part => part?.BaseDrawing is { IsCutOff: false })).ToList();
+        nest.Plates.Where(plate => plate.Parts.Any(part => part?.IsProduced == true)).ToList();
 
     private static NestWorkflowStep NestStep(Nest nest)
     {

@@ -33,7 +33,7 @@ public sealed class CuttingPlanRequest
     }
 
     /// <summary>
-    /// Plate scope: plans the plate's current parts and captures its exact state, so a Ready
+    /// Plate scope: plans the plate's current cut parts (display-only parts are left out) and captures its exact state, so a Ready
     /// result can later be applied through CuttingPlanService.Apply. A factory rather than a
     /// constructor overload, so <c>new CuttingPlanRequest(null)</c> stays unambiguous.
     /// </summary>
@@ -41,7 +41,7 @@ public sealed class CuttingPlanRequest
         CuttingParameters confirmedParameters = null, IEnumerable<Part> eligibleParts = null,
         bool preservePartOrder = false, int maxEntries = 16, Units units = Units.Inches, CutParameters cutTimes = null,
         ThermalMaterial thermalMaterial = null) =>
-        new(plate?.Parts, startPoint, expansionBudget, confirmedParameters, eligibleParts,
+        new(plate?.CutParts, startPoint, expansionBudget, confirmedParameters, eligibleParts,
             preservePartOrder, maxEntries)
         {
             Plate = plate,

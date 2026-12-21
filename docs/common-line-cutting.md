@@ -156,7 +156,8 @@ head on the second. Changing the setting after planning makes the plan stale.
 - **Plate > Arrange > Remove Common Line** removes the selected parts' groups. The parts stay put
   and are then held to the part spacing again.
 - **Right-click a part** for the same Join Common Line and Remove Common Line commands on the
-  selection. Right-clicking a part keeps the selection it is in, or selects it with its group;
+  selection, below Display Only (a common-line member cannot be made display only, and the
+  commands ignore display-only parts; see [display-only parts](display-only-parts.md)). Right-clicking a part keeps the selection it is in, or selects it with its group;
   right-clicking empty plate still clears the selection. Join is offered when the selection holds
   at least two units (loose parts or groups), Remove when any selected part is in a group.
 - The plate draws each shared path as a teal dashed centerline, through the corners of a Z or L. A member that no longer shares a

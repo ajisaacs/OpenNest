@@ -38,8 +38,16 @@ public static class DrawingCommands
     public static bool HasUnusedDrawings(Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
-        return nest.Drawings.Any(d => d.Quantity.Nested == 0);
+        return nest.Drawings.Any(d => IsUnused(nest, d));
     }
+
+    /// <summary>
+    /// True when no plate holds a part of <paramref name="drawing"/>, display-only parts included
+    /// (they are not counted in its nested quantity).
+    /// </summary>
+    private static bool IsUnused(Nest nest, Drawing drawing) =>
+        drawing.Quantity.Nested == 0
+        && !nest.Plates.Any(plate => plate.Parts.Any(part => part.BaseDrawing == drawing));
 
     /// <summary>
     /// Removes the drawings with no part on any plate, as one "Clean Unused Drawings" step.
@@ -54,7 +62,7 @@ public static class DrawingCommands
 
         using var change = beginChange(CleanUnusedLabel);
         change.MarkChanged();
-        nest.Drawings.RemoveWhere(d => d.Quantity.Nested == 0);
+        nest.Drawings.RemoveWhere(d => IsUnused(nest, d));
         change.Complete();
         return true;
     }

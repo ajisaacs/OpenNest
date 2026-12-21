@@ -446,6 +446,7 @@ namespace OpenNest.IO
                                 ? null
                                 : CuttingParametersSerializer.ToDto(part.CuttingParameters),
                             DrawingPinsOff = part.DrawingPinsOff ? true : null,
+                            DisplayOnly = part.DisplayOnly ? true : null,
                         }
                     );
                 }

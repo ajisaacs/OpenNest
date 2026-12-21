@@ -320,6 +320,11 @@ namespace OpenNest.Forms
             var view = activeForm?.PlateView;
             if (view?.Plate == null || view.Parts.Count == 0)
                 return;
+            if (view.Plate.Parts.Any(part => part.DisplayOnly))
+            {
+                ShowExpandSpacingNotice(PlateArrange.CenterDisplayOnlyNotice, "Center Parts");
+                return;
+            }
 
             var offset = view.Plate.OffsetToCenterPartsInWorkArea();
 

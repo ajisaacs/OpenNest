@@ -31,7 +31,7 @@ namespace OpenNest.CommonLines
                 return Failed("The plate has no kerf for its material and thickness, so parts cannot share a common line.");
             if (!double.IsFinite(maxGap) || maxGap < kerf)
                 maxGap = kerf;
-            var selected = parts.Where(part => part != null && !part.BaseDrawing.IsCutOff).Distinct().ToList();
+            var selected = parts.Where(part => part != null && part.IsProduced).Distinct().ToList();
             if (selected.Any(part => !plate.Parts.Contains(part)))
                 return Failed("Every part in a common line must be on the plate.");
 

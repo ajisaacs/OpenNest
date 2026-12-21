@@ -17,7 +17,7 @@ public sealed record PlateListRow(string Name, string Size, string Parts, string
         ArgumentNullException.ThrowIfNull(plates);
         var plate = plates[index];
         var isNewPlate = IsNewPlate(plates, index);
-        var partCount = plate.Parts.Count(part => !part.BaseDrawing.IsCutOff);
+        var partCount = plate.Parts.Count(part => part.IsProduced);
         return new PlateListRow(
             isNewPlate ? "New plate" : $"Plate {index + 1}",
             plate.Size.ToString(4),

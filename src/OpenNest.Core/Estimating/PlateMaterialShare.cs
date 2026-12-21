@@ -55,7 +55,7 @@ public sealed class PlateMaterialShare
     {
         ArgumentNullException.ThrowIfNull(plate);
         var parts = plate.Parts;
-        var real = Enumerable.Range(0, parts.Count).Where(i => parts[i].BaseDrawing?.IsCutOff != true).ToArray();
+        var real = Enumerable.Range(0, parts.Count).Where(i => parts[i].IsProduced).ToArray();
         var areas = real.Select(i => PlateTimeBreakdown.UsableArea(parts[i].BaseDrawing)).ToArray();
         var total = areas.Sum();
         var equal = !(total > 0) || !double.IsFinite(total);

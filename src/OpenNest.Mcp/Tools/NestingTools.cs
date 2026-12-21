@@ -360,7 +360,7 @@ namespace OpenNest.Mcp.Tools
             var counts = new Dictionary<Drawing, long>(ReferenceEqualityComparer.Instance);
             foreach (var item in parsed.items)
             {
-                var nested = existing.Sum(p => (long)p.Parts.Count(part => ReferenceEquals(part.BaseDrawing, item.Drawing)) * p.Quantity);
+                var nested = existing.Sum(p => (long)p.Parts.Count(part => part.IsProduced && ReferenceEquals(part.BaseDrawing, item.Drawing)) * p.Quantity);
                 if (nested > item.Quantity)
                     return $"Error: drawing '{item.Drawing.Name}' already exceeds requested quantity ({nested} > {item.Quantity}). Nothing committed.";
                 counts[item.Drawing] = nested;

@@ -179,7 +179,7 @@ namespace OpenNest
         /// <returns>Returns a number between 0.0 and 1.0</returns>
         public double Utilization()
         {
-            return Parts.Where(p => !p.BaseDrawing.IsCutOff).Sum(part => part.BaseDrawing.Area)
+            return Parts.Where(p => p.IsProduced).Sum(part => part.BaseDrawing.Area)
                 / Area();
         }
     }

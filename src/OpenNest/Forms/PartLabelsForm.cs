@@ -60,7 +60,7 @@ namespace OpenNest.Forms
             for (var number = 1; number <= nest.Plates.Count; number++)
             {
                 var plate = nest.Plates[number - 1];
-                var parts = plate?.Parts.Count(part => part?.BaseDrawing is { IsCutOff: false }) ?? 0;
+                var parts = plate?.Parts.Count(part => part?.IsProduced == true) ?? 0;
                 if (parts == 0)
                     continue;
                 var copies = plate.Quantity > 1 ? $", {plate.Quantity} sheets" : "";
@@ -222,7 +222,7 @@ namespace OpenNest.Forms
             var quantities = new Dictionary<Drawing, long>(ReferenceEqualityComparer.Instance);
             foreach (var plate in nest.Plates.Where(plate => plate != null))
             {
-                foreach (var part in plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }))
+                foreach (var part in plate.Parts.Where(part => part?.IsProduced == true))
                     quantities[part.BaseDrawing] = quantities.GetValueOrDefault(part.BaseDrawing) + plate.Quantity;
             }
             drawingsGrid.Rows.Clear();

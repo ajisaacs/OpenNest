@@ -164,9 +164,25 @@ selected first stays put and the others move to it.
 | **Left**, **Right**, **Top**, **Bottom** | Line up those edges. |
 | **Horizontally**, **Vertically** | Line up the centers across or up and down. |
 | **Evenly Space Horizontally**, **Evenly Space Vertically** | Spread the parts out evenly between the outermost two. |
-| **Center Parts** | Moves every part on the plate together to the middle of the sheet. |
+| **Center Parts** | Moves every part on the plate together to the middle of the sheet. Not available while the plate holds a display-only part. |
 | **Expand Spacing** | Spreads the selected parts apart as far as the plate and the other parts allow. A repeating pattern, such as a fill, is stretched evenly so it stays a pattern. It can take a while; **Cancel** leaves the parts where they were. |
 | **Fix Spacing** | Pushes apart the parts the [layout check](validate.md#overlap-check) flags as overlapping or closer than the part spacing; with parts selected, only flagged pairs that include one. When moving alone can't clear a pair, a part that may rotate can also tilt up to 3°; the status bar says how many turned. **Cancel** leaves the parts where they were. |
+
+## Display-only parts {#display-only}
+
+Right-click a selected part and choose **Display Only** to keep it on the plate without
+cutting it. Choose it again to cut the part again. Use it for a part that is already gone
+from the sheet, or for one you want to see but not cut yet.
+
+- The part is drawn hatched, with no cut number.
+- Other parts are kept off it: Auto Nest, Fill and Push nest around it, and the overlap and
+  spacing checks still hold parts to it.
+- It is never cut. Plan Cutting and the post skip it, and it doesn't count toward the
+  drawing's nested quantity, cut time, estimates, reports or labels.
+- It can't be moved or turned, by dragging, the arrow keys, Push or the Arrange commands.
+  You can still select it, delete it or turn Display Only off.
+
+Cut-offs and parts joined on a common line can't be made display only.
 
 ## Common lines {#common-lines}
 
@@ -181,8 +197,8 @@ by hand.
 2. Clicking a joined part selects the whole group, so dragging, nudging, pushing,
    turning and lining up move the joined parts together.
 3. Right-click a part for **Join Common Line** and **Remove Common Line** on the
-   selection. The one that doesn't apply is grayed out: here the parts are already
-   joined.
+   selection, below [Display Only](#display-only). A command that doesn't apply is
+   grayed out: here the parts are already joined, and joined parts can't be display only.
 
 - **Plate > Arrange > Join Common Line** slides the selected parts together, one kerf
   apart, so their facing edges share a cut. The kerf is the machine's for the nest's

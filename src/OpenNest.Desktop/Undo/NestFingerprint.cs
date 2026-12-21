@@ -37,6 +37,7 @@ namespace OpenNest.Undo
                     hash.Add(part.Rotation);
                     hash.Add(part.HasManualLeadIns);
                     hash.Add(part.LeadInsLocked);
+                    hash.Add(part.DisplayOnly);
                 }
                 hash.Add(plate.CutOffs.Count);
                 foreach (var cutOff in plate.CutOffs)

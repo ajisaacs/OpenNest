@@ -151,7 +151,8 @@ internal static class CuttingPlanCommit
             Part[] order;
             try
             {
-                order = plate.Parts.ValidateReorder(plan.Order);
+                // Display-only parts are never planned; they go after every cut part.
+                order = plate.Parts.ValidateReorder(plan.Order.Concat(plan.Expected.Held));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {

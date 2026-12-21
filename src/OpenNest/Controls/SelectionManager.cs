@@ -26,6 +26,12 @@ namespace OpenNest.Controls
         public List<LayoutPart> SelectedParts => selectedParts;
         public List<CutOff> SelectedCutOffs => selectedCutOffs;
 
+        /// <summary>
+        /// The selected parts a move, nudge, rotate or push may change: all but the display-only
+        /// ones, which never move (see docs/display-only-parts.md).
+        /// </summary>
+        public List<LayoutPart> MovableParts => selectedParts.Where(p => !p.BasePart.DisplayOnly).ToList();
+
         public event EventHandler SelectionChanged;
 
         public void DeselectAll()
@@ -128,12 +134,13 @@ namespace OpenNest.Controls
         /// </summary>
         public void NudgeSelected(double dx, double dy)
         {
-            if (selectedParts.Count == 0)
+            var moving = MovableParts;
+            if (moving.Count == 0)
                 return;
 
-            using var change = view.BeginChange("Nudge", new SelectionKey("Nudge", view.Plate, selectedParts));
+            using var change = view.BeginChange("Nudge", new SelectionKey("Nudge", view.Plate, moving));
             change.MarkChanged();
-            selectedParts.ForEach(part => part.Offset(dx, dy));
+            moving.ForEach(part => part.Offset(dx, dy));
             view.Invalidate();
             change.Complete();
         }
@@ -146,14 +153,15 @@ namespace OpenNest.Controls
         /// </summary>
         public void StepSelected(PushDirection direction)
         {
-            if (selectedParts.Count == 0)
+            var moving = MovableParts;
+            if (moving.Count == 0)
                 return;
 
-            using var change = view.BeginChange("Nudge", new SelectionKey("Nudge", view.Plate, selectedParts));
-            var movingParts = selectedParts.Select(p => p.BasePart).ToList();
+            using var change = view.BeginChange("Nudge", new SelectionKey("Nudge", view.Plate, moving));
+            var movingParts = moving.Select(p => p.BasePart).ToList();
             if (Compactor.Step(movingParts, view.Plate, direction) > 0)
                 change.MarkChanged();
-            selectedParts.ForEach(p => p.IsDirty = true);
+            moving.ForEach(p => p.IsDirty = true);
             view.Invalidate();
             change.Complete();
         }
@@ -185,24 +193,25 @@ namespace OpenNest.Controls
         /// </summary>
         public void RotateSelectedParts(double angle, bool coalesce = false)
         {
-            if (selectedParts.Count == 0)
+            var moving = MovableParts;
+            if (moving.Count == 0)
                 return;
 
             using var change = view.BeginChange("Rotate",
-                coalesce ? new SelectionKey("Rotate", view.Plate, selectedParts) : null);
+                coalesce ? new SelectionKey("Rotate", view.Plate, moving) : null);
             change.MarkChanged();
-            var parts = selectedParts.Select(p => p.BasePart).ToList();
+            var parts = moving.Select(p => p.BasePart).ToList();
             var bounds = parts.GetBoundingBox();
             var center = bounds.Center;
             var anchor = bounds.Location;
 
-            for (var i = 0; i < selectedParts.Count; ++i)
-                selectedParts[i].BasePart.Rotate(angle, center);
+            foreach (var part in moving)
+                part.BasePart.Rotate(angle, center);
 
             var diff = anchor - parts.GetBoundingBox().Location;
 
-            for (var i = 0; i < selectedParts.Count; ++i)
-                selectedParts[i].Offset(diff);
+            foreach (var part in moving)
+                part.Offset(diff);
 
             if (view.Plate.CutOffs.Count > 0)
                 view.Plate.RegenerateCutOffs(view.CutOffSettings);
@@ -211,14 +220,15 @@ namespace OpenNest.Controls
 
         public void PushSelected(PushDirection direction)
         {
-            if (selectedParts.Count == 0)
+            var moving = MovableParts;
+            if (moving.Count == 0)
                 return;
 
             using var change = view.BeginChange("Push");
             change.MarkChanged();
-            var movingParts = selectedParts.Select(p => p.BasePart).ToList();
+            var movingParts = moving.Select(p => p.BasePart).ToList();
             Compactor.Push(movingParts, view.Plate, direction);
-            selectedParts.ForEach(p => p.IsDirty = true);
+            moving.ForEach(p => p.IsDirty = true);
             view.Invalidate();
             change.Complete();
         }

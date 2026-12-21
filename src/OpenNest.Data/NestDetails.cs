@@ -33,7 +33,7 @@ public sealed class NestDetails
         for (var i = 0; i < nest.Plates.Count; i++)
         {
             var plate = nest.Plates[i];
-            var parts = plate.Parts.Where(part => !part.BaseDrawing.IsCutOff).ToList();
+            var parts = plate.Parts.Where(part => part.IsProduced).ToList();
             foreach (var part in parts)
                 nested[part.BaseDrawing] = nested.GetValueOrDefault(part.BaseDrawing) + plate.Quantity;
 

@@ -33,7 +33,7 @@ public sealed record PlatePlanStatus(PlatePlanState State, string Text, string B
     /// <summary>The status of <paramref name="plate"/>; null reads as not planned.</summary>
     public static PlatePlanStatus Of(Plate plate)
     {
-        var parts = plate?.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }).ToList() ?? [];
+        var parts = plate?.Parts.Where(part => part?.IsProduced == true).ToList() ?? [];
         var withLeadIns = parts.Count(part => part.HasManualLeadIns);
         // Clearing every lead-in removes the plan, whatever the stamp says.
         if (plate?.CuttingPlan is not { } stamp || withLeadIns == 0)

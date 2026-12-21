@@ -122,7 +122,7 @@ public sealed class PlateTimeBreakdown
         }
 
         var clamps = analysis.PerSheet.Clamps;
-        var real = Enumerable.Range(0, count).Where(i => !isCutOff[i]).ToArray();
+        var real = Enumerable.Range(0, count).Where(i => parts[i].IsProduced).ToArray();
         var areas = real.Select(i => UsableArea(parts[i].BaseDrawing)).ToArray();
         var cutOffShares = Spread(cutOffTicks, areas);
         var clampShares = Spread(clamps.Ticks, areas);

@@ -68,18 +68,42 @@ namespace OpenNest
 
         private void Parts_PartAdded(object sender, ItemAddedEventArgs<Part> e)
         {
-            if (!e.Item.BaseDrawing.IsCutOff)
+            if (e.Item.IsProduced)
                 e.Item.BaseDrawing.Quantity.Nested += Quantity;
         }
 
         private void Parts_PartRemoved(object sender, ItemRemovedEventArgs<Part> e)
         {
-            if (!e.Item.BaseDrawing.IsCutOff)
+            if (e.Item.IsProduced)
                 e.Item.BaseDrawing.Quantity.Nested -= Quantity;
             // A removed part leaves its common-line group; a group left with one part is gone.
             for (var i = CommonLines.Count - 1; i >= 0; i--)
                 if (CommonLines[i].Remove(e.Item) && CommonLines[i].Members.Count < 2)
                     CommonLines.RemoveAt(i);
+        }
+
+        /// <summary>
+        /// The parts the machine cuts, in cut order: every part but the display-only ones
+        /// (cut-offs included). Plan Cutting, posts and cut time read only these.
+        /// </summary>
+        public IEnumerable<Part> CutParts => Parts.Where(part => !part.DisplayOnly);
+
+        /// <summary>
+        /// Makes <paramref name="part"/>, a part on this plate, display only or cut again, and
+        /// moves its count in or out of its drawing's nested quantity. The only way to toggle the
+        /// flag of a part on a plate, so nothing is counted twice.
+        /// </summary>
+        public void SetDisplayOnly(Part part, bool displayOnly)
+        {
+            ArgumentNullException.ThrowIfNull(part);
+            if (!Parts.Contains(part))
+                throw new ArgumentException("The part is not on this plate.", nameof(part));
+            if (part.DisplayOnly == displayOnly)
+                return;
+            var wasProduced = part.IsProduced;
+            part.DisplayOnly = displayOnly;
+            if (wasProduced != part.IsProduced)
+                part.BaseDrawing.Quantity.Nested += part.IsProduced ? Quantity : -Quantity;
         }
 
         /// <summary>

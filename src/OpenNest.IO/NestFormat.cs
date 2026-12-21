@@ -1121,6 +1121,15 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             [JsonConverter(typeof(LenientFlagConverter))]
             public bool? DrawingPinsOff { get; init; } = false;
+
+            /// <summary>
+            /// True when this placement is display only: shown and kept clear of, never cut or
+            /// counted. Written only when true; missing means false. Any value other than a
+            /// boolean reads as null, which the reader reports and treats as false.
+            /// </summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            [JsonConverter(typeof(LenientFlagConverter))]
+            public bool? DisplayOnly { get; init; } = false;
         }
 
         public record CutOffDto

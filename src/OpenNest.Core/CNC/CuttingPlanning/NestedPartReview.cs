@@ -65,7 +65,8 @@ internal static class NestedPartReview
                 }
                 if (inside == false)
                     continue;
-                if (inner > host)
+                // A display-only part is never cut, so its place in the order means nothing.
+                if (inner > host && !parts[inner].DisplayOnly && !parts[host].DisplayOnly)
                 {
                     var bounds = cleanBounds[inner];
                     findings.Add(new(PostVerificationKind.NestedCutOrder, plateNumber, inner + 1, host + 1,
@@ -74,8 +75,11 @@ internal static class NestedPartReview
                         + "reorder before posting.")
                     { Location = new Vector((bounds.Left + bounds.Right) / 2, (bounds.Bottom + bounds.Top) / 2) });
                 }
-                Leads(host, inner, $"part {inner + 1}, which is nested in this part's cutout");
-                Leads(inner, host, $"part {host + 1}, whose cutout this part is nested in");
+                // Only cut parts' leads are checked; a display-only part is material they must clear.
+                if (!parts[host].DisplayOnly)
+                    Leads(host, inner, $"part {inner + 1}, which is nested in this part's cutout");
+                if (!parts[inner].DisplayOnly)
+                    Leads(inner, host, $"part {host + 1}, whose cutout this part is nested in");
             }
 
         LeadMaterialSnapshot Material(int index) =>

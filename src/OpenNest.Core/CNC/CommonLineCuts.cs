@@ -53,7 +53,7 @@ namespace OpenNest.CNC
             {
                 var plate = nest.Plates[p];
                 for (var i = 0; i < plate.Parts.Count; i++)
-                    if (IsSinglePass(plate.Parts[i]?.Program))
+                    if (plate.Parts[i]?.DisplayOnly != true && IsSinglePass(plate.Parts[i]?.Program))
                         throw new InvalidOperationException(
                             $"Plate {p + 1}, part {i + 1} cuts a common line once, but the "
                             + $"{postProcessor?.Name ?? "selected"} post cannot write single-pass common lines. "

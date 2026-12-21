@@ -426,8 +426,8 @@ namespace OpenNest.Actions
 
             var part = layoutPart.BasePart;
 
-            // Don't allow lead-in placement on cut-off parts
-            if (part.BaseDrawing.IsCutOff)
+            // Don't allow lead-in placement on cut-off or display-only parts: neither is planned.
+            if (!part.IsProduced)
                 return;
 
             // A supplied blank's cutouts get their leads from Plan Cutting only.

@@ -514,11 +514,11 @@ public static partial class NestEstimator
     }
 
     private static List<Part> Uncut(Plate plate) =>
-        plate.Parts.Where(part => part?.BaseDrawing is { IsCutOff: false }).ToList();
+        plate.Parts.Where(part => part?.IsProduced == true).ToList();
 
     private static double SetupWeight(Plate plate)
     {
-        if (!plate.Parts.Any(part => part.BaseDrawing is { IsCutOff: false }))
+        if (!plate.Parts.Any(part => part.IsProduced))
             return 0;
         var weight = plate.Area() * plate.Quantity;
         return double.IsFinite(weight) && weight > 0 ? weight : 0;
@@ -640,7 +640,7 @@ public static partial class NestEstimator
         {
             foreach (var part in plate.Parts)
             {
-                if (part.BaseDrawing is { IsCutOff: false } drawing)
+                if (part.IsProduced && part.BaseDrawing is { } drawing)
                     placed[drawing] = placed.GetValueOrDefault(drawing) + plate.Quantity;
             }
         }

@@ -97,9 +97,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>A part's contours in posting order.</summary>
         private sealed record PartCut(Part Part, List<PostContour> Contours);
 
-        /// <summary>The layouts that are posted: every plate with parts, in nest order.</summary>
+        /// <summary>The layouts that are posted: every plate with parts to cut, in nest order.</summary>
         public static IReadOnlyList<Plate> PostedSheets(Nest nest) =>
-            nest?.Plates.Where(p => p.Parts.Count > 0).ToList()
+            nest?.Plates.Where(p => p.CutParts.Any()).ToList()
             ?? throw new ArgumentNullException(nameof(nest));
 
         /// <summary>
@@ -449,7 +449,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         {
             var parts = new List<PartCut>();
             var raise = false;
-            foreach (var part in plate.Parts)
+            foreach (var part in plate.CutParts)
             {
                 var marks = new List<PostContour>();
                 var cuts = new List<PostContour>();
@@ -511,6 +511,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 var parts = nest.Plates[p].Parts;
                 for (var i = 0; i < parts.Count; i++)
                 {
+                    if (parts[i]?.DisplayOnly == true)
+                        continue;
                     var cutSeen = false;
                     foreach (var contour in PostContours.Flatten(parts[i]?.Program, Vector.Zero))
                     {

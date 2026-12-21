@@ -54,14 +54,14 @@ public sealed class CincinnatiSheetWriter
         Dictionary<(int drawingId, string varName), int> userVarMapping = null
     )
     {
-        if (plate.Parts.Count == 0)
+        if (!plate.CutParts.Any())
             return;
 
         var width = plate.Size.Width;
         var length = plate.Size.Length;
         var sheetDiagonal = System.Math.Sqrt(width * width + length * length);
         var varDeclSub = _config.VariableDeclarationSubprogram;
-        var partCount = plate.Parts.Count(p => !p.BaseDrawing.IsCutOff);
+        var partCount = plate.CutParts.Count(p => !p.BaseDrawing.IsCutOff);
 
         // 1. Sheet header
         w.WriteLine("(*****************************************************)");
@@ -97,8 +97,9 @@ public sealed class CincinnatiSheetWriter
         // 3. Plate order is the cut sequence, cut-offs included: manual, cut-first
         //    and automatic sequencing all set it, so the post must not reorder. The
         //    drops' grain marks come first, before anything is cut (docs/grain-marks.md).
+        //    Display-only parts are never cut.
         var grain = GrainMarks.PostPart(plate);
-        var items = BuildItems(grain == null ? plate.Parts : plate.Parts.Prepend(grain), partSubprograms);
+        var items = BuildItems(grain == null ? plate.CutParts : plate.CutParts.Prepend(grain), partSubprograms);
         if (grain != null)
             RaiseArrivalAfterGrainMarks(plate, grain, items);
 

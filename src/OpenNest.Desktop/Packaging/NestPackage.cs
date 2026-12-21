@@ -165,7 +165,7 @@ public static class NestPackage
     {
         foreach (var plate in nest.Plates.ToList())
         {
-            var left = plate.Parts.Where(p => !p.BaseDrawing.IsCutOff && plan.PartOf(p.BaseDrawing) == null).ToList();
+            var left = plate.Parts.Where(p => p.DisplayOnly || !p.BaseDrawing.IsCutOff && plan.PartOf(p.BaseDrawing) == null).ToList();
             foreach (var part in left)
                 plate.Parts.Remove(part);
             if (left.Count > 0 && plate.Parts.All(p => p.BaseDrawing.IsCutOff))

@@ -33,4 +33,15 @@ public class NestFingerprintTests
 
         Assert.NotEqual(before, NestFingerprint.Compute(nest));
     }
+
+    [Fact]
+    public void MakingAPartDisplayOnly_ChangesTheFingerprint()
+    {
+        var nest = TestNests.OneSquare();
+        var before = NestFingerprint.Compute(nest);
+
+        nest.Plates[0].SetDisplayOnly(nest.Plates[0].Parts[0], true);
+
+        Assert.NotEqual(before, NestFingerprint.Compute(nest));
+    }
 }

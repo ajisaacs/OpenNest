@@ -246,7 +246,7 @@ namespace OpenNest
 
             foreach (var plate in Plates)
             {
-                foreach (var part in plate.Parts)
+                foreach (var part in plate.Parts.Where(part => part.IsProduced))
                 {
                     part.BaseDrawing.Quantity.Nested += plate.Quantity;
                 }

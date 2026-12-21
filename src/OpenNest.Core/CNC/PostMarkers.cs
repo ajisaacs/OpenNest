@@ -15,7 +15,7 @@ namespace OpenNest.CNC
             ArgumentNullException.ThrowIfNull(nest);
             foreach (var plate in nest.Plates)
             {
-                foreach (var part in plate.Parts)
+                foreach (var part in plate.CutParts)
                 {
                     if (part?.Program == null || !isMarked(part.Program))
                         continue;

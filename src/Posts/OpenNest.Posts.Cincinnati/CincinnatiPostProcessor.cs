@@ -110,8 +110,8 @@ namespace OpenNest.Posts.Cincinnati
             // 1. Create variable manager and register standard variables
             var vars = CreateVariableManager();
 
-            // 2. Filter to non-empty plates
-            var plates = nest.Plates.Where(p => p.Parts.Count > 0).ToList();
+            // 2. Filter to plates with something to cut (display-only parts are never cut)
+            var plates = nest.Plates.Where(p => p.CutParts.Any()).ToList();
 
             // 3. Register user variables from drawing programs
             var userVarMapping = RegisterUserVariables(vars, plates);
@@ -294,7 +294,7 @@ namespace OpenNest.Posts.Cincinnati
 
             // Each sheet's drop grain marks are etched too (docs/grain-marks.md).
             var parts = nest.Plates
-                .SelectMany(p => GrainMarks.PostPart(p) is { } grain ? p.Parts.Prepend(grain) : p.Parts)
+                .SelectMany(p => GrainMarks.PostPart(p) is { } grain ? p.CutParts.Prepend(grain) : p.CutParts)
                 .Where(p => p?.Program != null).ToList();
             if (!Config.RequireLibraries || parts.Count == 0)
                 return;
@@ -341,7 +341,7 @@ namespace OpenNest.Posts.Cincinnati
             var seenDrawings = new HashSet<int>();
             foreach (var plate in plates)
             {
-                foreach (var part in plate.Parts)
+                foreach (var part in plate.CutParts)
                 {
                     var drawing = part.BaseDrawing;
                     if (drawing.IsCutOff || !seenDrawings.Add(drawing.Id))

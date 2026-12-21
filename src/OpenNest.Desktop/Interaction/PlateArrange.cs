@@ -13,25 +13,27 @@ namespace OpenNest.Desktop.Interaction;
 /// <summary>
 /// The Plate &gt; Arrange commands, toolkit-neutral: align, evenly space and center parts, join
 /// and remove common lines (see docs/common-line-cutting.md), cut them twice, Expand Spacing and
-/// Fix Spacing. Each is one undo step under the WinForms label, opened through
+/// Fix Spacing, plus the part menu's Display Only (see docs/display-only-parts.md). None moves a
+/// display-only part. Each is one undo step under the WinForms label, opened through
 /// <c>beginChange</c>; the caller redraws the parts it reports moved.
 /// </summary>
 public static class PlateArrange
 {
     /// <summary>
     /// Aligns or evenly spaces <paramref name="selected"/>: an alignment lines them up with
-    /// <paramref name="fixedPart"/>. False, opening no step, without a selection; an unknown
-    /// <paramref name="type"/> records nothing.
+    /// <paramref name="fixedPart"/>, which may be display only. Display-only parts never move.
+    /// False, opening no step, without a part that can move; an unknown <paramref name="type"/>
+    /// records nothing.
     /// </summary>
     public static bool Align(IReadOnlyList<Part> selected, Part fixedPart, AlignType type,
         Func<string, ChangeScope> beginChange)
     {
         ArgumentNullException.ThrowIfNull(beginChange);
-        if (selected == null || selected.Count == 0)
+        var parts = Movable(selected ?? Array.Empty<Part>()).ToList();
+        if (parts.Count == 0)
             return false;
 
         using var change = beginChange("Align");
-        var parts = selected.ToList();
         switch (type)
         {
             case AlignType.Bottom:
@@ -76,14 +78,23 @@ public static class PlateArrange
         return true;
     }
 
+    /// <summary>The parts of <paramref name="parts"/> a command may move: all but the display-only ones.</summary>
+    public static IEnumerable<Part> Movable(IEnumerable<Part> parts) =>
+        parts.Where(part => part != null && !part.DisplayOnly);
+
+    /// <summary>The notice shown when Center Parts is refused because a display-only part cannot move.</summary>
+    public const string CenterDisplayOnlyNotice =
+        "The plate holds a display-only part, which cannot move, so its parts cannot be centered.";
+
     /// <summary>
     /// Center Parts: moves every part on the plate so their bounds center in its work area. False,
-    /// opening no step, without a plate or parts; a layout already centered records nothing.
+    /// opening no step, without a plate or parts, or when a part is display only (it cannot move,
+    /// and shifting the rest could land them on it); a layout already centered records nothing.
     /// </summary>
     public static bool CenterParts(Plate plate, Func<string, ChangeScope> beginChange)
     {
         ArgumentNullException.ThrowIfNull(beginChange);
-        if (plate == null || plate.Parts.Count == 0)
+        if (plate == null || plate.Parts.Count == 0 || plate.Parts.Any(part => part.DisplayOnly))
             return false;
 
         var offset = plate.OffsetToCenterPartsInWorkArea();
@@ -171,9 +182,43 @@ public static class PlateArrange
     {
         if (plate == null || selected == null)
             return (false, false);
-        var groups = selected.Select(plate.CommonLineGroupOf).ToList();
+        // A display-only part is never cut, so it cannot share a cut.
+        var groups = selected.Where(part => !part.DisplayOnly).Select(plate.CommonLineGroupOf).ToList();
         var units = groups.Where(g => g != null).Distinct().Count() + groups.Count(g => g == null);
         return (units >= 2, groups.Any(g => g != null));
+    }
+
+    /// <summary>
+    /// The part menu's Display Only item for <paramref name="selected"/>: checked when every part
+    /// is display only; disabled for a cut-off or a common-line member, which must stay cut.
+    /// </summary>
+    public static (bool Enabled, bool Checked) DisplayOnlyCommand(Plate plate, IReadOnlyList<Part> selected)
+    {
+        if (plate == null || selected == null || selected.Count == 0)
+            return (false, false);
+        var enabled = selected.All(part => part?.BaseDrawing is { IsCutOff: false } && plate.Parts.Contains(part)
+            && plate.CommonLineGroupOf(part) == null);
+        return (enabled, selected.All(part => part?.DisplayOnly == true));
+    }
+
+    /// <summary>
+    /// Display Only: makes <paramref name="selected"/> display only, or cut again, as one
+    /// "Display Only" step (<see cref="Plate.SetDisplayOnly"/>). False, recording nothing, when
+    /// <see cref="DisplayOnlyCommand"/> disables it or no part changes.
+    /// </summary>
+    public static bool SetDisplayOnly(Plate plate, IReadOnlyList<Part> selected, bool displayOnly,
+        Func<string, ChangeScope> beginChange)
+    {
+        ArgumentNullException.ThrowIfNull(beginChange);
+        if (!DisplayOnlyCommand(plate, selected).Enabled
+            || selected.All(part => part.DisplayOnly == displayOnly))
+            return false;
+        using var change = beginChange("Display Only");
+        change.MarkChanged();
+        foreach (var part in selected)
+            plate.SetDisplayOnly(part, displayOnly);
+        change.Complete();
+        return true;
     }
 
     /// <summary>The notice shown when Expand Spacing has fewer than two parts to move.</summary>
@@ -201,7 +246,7 @@ public static class PlateArrange
     {
         ArgumentNullException.ThrowIfNull(beginChange);
         ArgumentNullException.ThrowIfNull(run);
-        var movingParts = selected?.ToList() ?? new List<Part>();
+        var movingParts = Movable(selected ?? Array.Empty<Part>()).ToList();
         if (plate == null || movingParts.Count < 2)
             return null;
 

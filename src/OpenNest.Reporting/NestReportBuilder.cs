@@ -78,6 +78,9 @@ public static class NestReportBuilder
         for (var partIndex = 0; partIndex < plate.Parts.Count; partIndex++)
         {
             var part = plate.Parts[partIndex];
+            // A display-only part is never cut, so the report leaves it out.
+            if (part?.DisplayOnly == true)
+                continue;
             var context = $"Plate {number}, part {partIndex + 1} ('{part?.BaseDrawing?.Name}')";
             if (part?.BaseDrawing == null)
                 throw new InvalidOperationException($"{context}: missing part or drawing reference.");
