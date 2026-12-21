@@ -6,6 +6,7 @@ using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Thermal;
 using OpenNest.Engine.CuttingPlanning;
+using OpenNest.IO;
 using OpenNest.Undo;
 
 namespace OpenNest.Forms;
@@ -27,6 +28,12 @@ public interface IPlanCuttingHost
 
     /// <summary>Runs <paramref name="action"/> later on the UI thread.</summary>
     void Post(Action action);
+
+    /// <summary>
+    /// Saves cutting settings edited for the nest: on its machine's thickness when it has one,
+    /// otherwise as this PC's (see <c>MachineSettingsSource.SaveCuttingParameters</c>).
+    /// </summary>
+    void SaveCuttingParameters(CuttingParameters parameters);
 }
 
 /// <summary>
@@ -49,7 +56,7 @@ public sealed class PlanCuttingSession
     private readonly IPlanCuttingHost host;
     private readonly Plate plate;
     private readonly int plateNumber;
-    private readonly CuttingParameters parameters;
+    private CuttingParameters parameters;
     private readonly Units units;
     private readonly double effort;
     private readonly CutParameters cutTimes;
@@ -66,7 +73,9 @@ public sealed class PlanCuttingSession
 
     /// <param name="plate">The plate on screen: the one planned.</param>
     /// <param name="plateNumber">Its one-based number in the nest.</param>
-    /// <param name="parameters">The nest's cutting settings for the plate; never edited.</param>
+    /// <param name="parameters">
+    /// The nest's cutting settings for the plate; never edited (Leads &amp; Tabs replaces them).
+    /// </param>
     /// <param name="effort">Tools &gt; Options &gt; Cut planning effort, clamped.</param>
     /// <param name="cutTimes">The feeds a heat-aware order times with; null for defaults.</param>
     /// <param name="thermalMaterial">The sheet's thermal properties; null for the preset.</param>
@@ -135,6 +144,51 @@ public sealed class PlanCuttingSession
 
     /// <summary>The commit of the last Apply, or null.</summary>
     public CuttingCommitResult CommitResult { get; private set; }
+
+    /// <summary>
+    /// What went wrong saving the settings after an applied plan, or null. The plan stays
+    /// applied; the window says the settings did not refresh, as WinForms.
+    /// </summary>
+    public Exception PostApplyError { get; private set; }
+
+    /// <summary>The cutting settings the session plans with.</summary>
+    public CuttingParameters Parameters => parameters;
+
+    /// <summary>The settings summary beside Leads &amp; Tabs.</summary>
+    public string SettingsText => CuttingPlanText.Settings(parameters);
+
+    /// <summary>Whether Leads &amp; Tabs is offered: until the session is closing.</summary>
+    public bool CanEditSettings => !IsClosed && !closeRequested;
+
+    /// <summary>
+    /// Leads &amp; Tabs' OK with <paramref name="edited"/>: the same settings keep the current
+    /// plan. Otherwise they are saved at once through the host (a plate that will not plan must
+    /// not lose the edit) and planning restarts with them, canceling a running plan. False when
+    /// nothing changed or the session is closing.
+    /// </summary>
+    public bool EditSettings(CuttingParameters edited)
+    {
+        ArgumentNullException.ThrowIfNull(edited);
+        if (!CanEditSettings)
+            return false;
+        if (SameSettings(edited, parameters))
+            return false;
+        parameters = edited;
+        try
+        {
+            host.SaveCuttingParameters(parameters);
+        }
+        finally
+        {
+            // A failed save is the window's to report; the plan still follows the settings held.
+            RaiseChanged();
+            Replan();
+        }
+        return true;
+    }
+
+    private static bool SameSettings(CuttingParameters a, CuttingParameters b) =>
+        CuttingParametersSerializer.Serialize(a) == CuttingParametersSerializer.Serialize(b);
 
     /// <summary>
     /// "Keep current part order": plans lead-ins and direction without reordering; replans.
@@ -345,7 +399,19 @@ public sealed class PlanCuttingSession
         }
         if (CommitResult.Status == CuttingCommitStatus.Applied)
         {
-            RequestClose();
+            // As WinForms: an applied plan saves the settings it was planned with.
+            try
+            {
+                host.SaveCuttingParameters(parameters);
+            }
+            catch (Exception ex)
+            {
+                PostApplyError = ex;
+            }
+            finally
+            {
+                RequestClose(); // The commit already succeeded; never strand the inspection lock.
+            }
             return CommitResult;
         }
         ClearResult();

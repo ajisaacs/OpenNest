@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
@@ -248,6 +249,167 @@ public class PlanCuttingSessionTests
         Assert.False(session.CanApply);
     }
 
+    [Fact]
+    public void Editing_settings_saves_them_first_then_replans_with_them()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+        var first = session.Proposal;
+        Assert.Equal("Outside: line · Holes: line · Tabs: off", session.SettingsText);
+        var edited = Parameters();
+        edited.ExternalLeadIn = new ArcLeadIn { Radius = 0.25 };
+        string headlineAtSave = null;
+        host.Saved += _ => headlineAtSave = session.Headline;
+
+        Assert.True(session.EditSettings(edited));
+
+        // Saved before planning restarts, so a plate that will not plan keeps the edit.
+        Assert.Same(edited, Assert.Single(host.SavedParameters));
+        Assert.Equal("Ready to apply.", headlineAtSave);
+        Assert.Same(edited, session.Parameters);
+        Assert.Equal("Outside: arc · Holes: line · Tabs: off", session.SettingsText);
+        Assert.True(session.IsPlanning);
+        Assert.False(session.CanApply);
+        host.Pump(session);
+        Assert.NotSame(first, session.Proposal);
+        Assert.True(session.CanApply);
+        // The new plan leads in with the edited arc.
+        Assert.Contains(session.CurrentPreview().Parts[0].Program.Codes,
+            code => code is OpenNest.CNC.ArcMove { Layer: OpenNest.CNC.LayerType.Leadin });
+    }
+
+    [Fact]
+    public void Editing_settings_during_a_run_restarts_it()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        var edited = Parameters();
+        edited.SupportTabs = true;
+
+        Assert.True(session.EditSettings(edited));
+
+        Assert.Equal("Restarting…", session.StatusText);
+        host.Pump(session);
+        Assert.Equal("Ready to apply.", session.Headline);
+        Assert.Single(host.SavedParameters);
+    }
+
+    [Fact]
+    public void A_failed_settings_save_still_replans_with_the_edit()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder)
+        {
+            SaveError = new InvalidOperationException("offline"),
+        };
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+        var first = session.Proposal;
+        var changed = 0;
+        session.Changed += (_, _) => changed++;
+        var edited = Parameters();
+        edited.SupportTabs = true;
+
+        var error = Assert.Throws<InvalidOperationException>(() => session.EditSettings(edited));
+
+        // The window reports the save; the plan must still follow the settings now held.
+        Assert.Equal("offline", error.Message);
+        Assert.Same(edited, session.Parameters);
+        Assert.True(changed > 0);
+        Assert.True(session.IsPlanning);
+        host.Pump(session);
+        Assert.NotSame(first, session.Proposal);
+        Assert.Equal("Ready to apply.", session.Headline);
+    }
+
+    [Fact]
+    public void Ok_with_the_same_settings_keeps_the_plan_and_saves_nothing()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+        var proposal = session.Proposal;
+        var changed = 0;
+        session.Changed += (_, _) => changed++;
+
+        Assert.False(session.EditSettings(Parameters()));
+
+        Assert.Same(proposal, session.Proposal);
+        Assert.False(session.IsPlanning);
+        Assert.True(session.CanApply);
+        Assert.Empty(host.SavedParameters);
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public void A_closing_session_takes_no_settings()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        session.RequestClose();
+        var edited = Parameters();
+        edited.SupportTabs = true;
+
+        Assert.False(session.CanEditSettings);
+        Assert.False(session.EditSettings(edited));
+        Assert.Empty(host.SavedParameters);
+        host.Pump(session);
+        Assert.True(session.IsClosed);
+    }
+
+    [Fact]
+    public void An_applied_plan_saves_its_settings_and_a_failed_save_still_closes()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+
+        session.Apply();
+
+        Assert.Same(session.Parameters, Assert.Single(host.SavedParameters));
+        Assert.Null(session.PostApplyError);
+
+        (_, plate, recorder) = PlannableNest();
+        host = new Host(plate, recorder) { SaveError = new InvalidOperationException("offline") };
+        session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+
+        var commit = session.Apply();
+
+        Assert.Equal(CuttingCommitStatus.Applied, commit.Status);
+        Assert.Equal("offline", session.PostApplyError.Message);
+        Assert.True(session.IsClosed);
+        Assert.NotNull(plate.CuttingPlan);
+    }
+
+    [Fact]
+    public void A_refused_apply_saves_nothing()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+        plate.Parts[0].Offset(1, 0);
+
+        session.Apply();
+
+        Assert.Empty(host.SavedParameters);
+    }
+
     private static PlanCuttingSession Session(Host host, Plate plate) =>
         new(host, plate, plateNumber: 1, Parameters(), Units.Inches);
 
@@ -302,6 +464,20 @@ public class PlanCuttingSessionTests
         public ChangeScope BeginChange(string label) => recorder.BeginChange(label);
 
         public void Post(Action action) => posted.Enqueue(action);
+
+        public List<CuttingParameters> SavedParameters { get; } = [];
+
+        public event Action<CuttingParameters> Saved;
+
+        public Exception SaveError { get; set; }
+
+        public void SaveCuttingParameters(CuttingParameters parameters)
+        {
+            SavedParameters.Add(parameters);
+            Saved?.Invoke(parameters);
+            if (SaveError != null)
+                throw SaveError;
+        }
 
         /// <summary>Runs posted work until the session stops planning.</summary>
         public void Pump(PlanCuttingSession session)

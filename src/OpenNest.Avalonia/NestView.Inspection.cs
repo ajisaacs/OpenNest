@@ -116,5 +116,17 @@ namespace OpenNest.Avalonia
         ChangeScope IPlanCuttingHost.BeginChange(string label) => Tab.Undo.BeginChange(label);
 
         void IPlanCuttingHost.Post(Action action) => Dispatcher.UIThread.Post(action);
+
+        /// <summary>
+        /// Raised with the reason when edited cutting settings could not reach the nest's
+        /// machine and were kept on this PC instead; the window shows it.
+        /// </summary>
+        internal event EventHandler<string> CuttingSettingsWarning;
+
+        // On the UI thread, as WinForms: this PC's copy lives in user-settings.json.
+        void IPlanCuttingHost.SaveCuttingParameters(
+            OpenNest.CNC.CuttingStrategy.CuttingParameters parameters) =>
+            DesktopSettings.Machines.SaveCuttingParameters(Tab.Document.Nest, parameters,
+                message => CuttingSettingsWarning?.Invoke(this, message));
     }
 }
