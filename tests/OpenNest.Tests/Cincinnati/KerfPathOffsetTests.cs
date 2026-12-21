@@ -298,6 +298,32 @@ public class KerfPathOffsetTests
         described.StartsWith("L ") ? Round4(described) : described;
 
     [Fact]
+    public void RoundedArcOvercutOnAnArcFirstEdge_AtAnInsideStartCorner_StillPosts()
+    {
+        // Quarter-disc hole cut from the start of its arc: the corner with the closing edge is
+        // inside, and an imported arc overcut ending on rounded coordinates retraces the arc.
+        var center = Vector.Zero;
+        var codes = new List<ICode>
+        {
+            new RapidMove(new Vector(2, 1)),
+            new LinearMove(new Vector(5, 0)) { Layer = LayerType.Leadin },
+            new ArcMove(new Vector(0, 5), center, RotationType.CCW) { Layer = LayerType.Cut },
+            new LinearMove(Vector.Zero) { Layer = LayerType.Cut },
+            new LinearMove(new Vector(5, 0)) { Layer = LayerType.Cut },
+            new ArcMove(new Vector(4.975, 0.4992), center, RotationType.CCW)
+            {
+                Layer = LayerType.Cut,
+            },
+            new LinearMove(new Vector(2, 1)) { Layer = LayerType.Leadout },
+        };
+
+        var path = Offset(codes, KerfType.Left, 0.1).Select(Round4Any).ToArray();
+
+        Assert.Equal("L 4.899 0.1 Leadin", path[1]);
+        Assert.Contains("L 4.899 0.1 Cut", path);
+    }
+
+    [Fact]
     public void ExitThatDoesNotRetraceTheFirstEdge_AtAnInsideStartCorner_IsRefused()
     {
         // An untagged exit move reads as an overcut but leaves along a diagonal: neither the

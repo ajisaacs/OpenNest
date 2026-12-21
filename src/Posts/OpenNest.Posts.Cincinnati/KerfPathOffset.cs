@@ -460,13 +460,40 @@ public static class KerfPathOffset
         if (next.IsArc)
             return next.Rotation == first.Rotation
                 && System.Math.Abs(closing.End.DistanceTo(first.Center) - first.Radius) < MinLength
-                && System.Math.Abs(next.End.DistanceTo(first.Center) - first.Radius) < MinLength;
+                && System.Math.Abs(next.End.DistanceTo(first.Center) - first.Radius) < MinLength
+                && System.Math.Abs(ArcMidpoint(closing.End, next).DistanceTo(first.Center)
+                    - first.Radius) < MinLength;
 
         var (_, dot) = Turn(next.Direction, first.Direction);
         var (meetOff, _) = Turn(closing.End - first.Start, first.Direction);
         var (endOff, _) = Turn(next.End - first.Start, first.Direction);
         return dot > 0 && System.Math.Abs(meetOff) < MinLength
             && System.Math.Abs(endOff) < MinLength;
+    }
+
+    /// <summary>
+    /// The point halfway along <paramref name="arc"/>'s offset circle from
+    /// <paramref name="from"/> to its end, in its rotation: a bulge check between two points
+    /// that already lie on another circle.
+    /// </summary>
+    private static Vector ArcMidpoint(Vector from, Segment arc)
+    {
+        var start = PortableMath.Atan2(from.Y - arc.Center.Y, from.X - arc.Center.X);
+        var end = PortableMath.Atan2(arc.End.Y - arc.Center.Y, arc.End.X - arc.Center.X);
+        var sweep = end - start;
+        if (arc.Rotation == RotationType.CCW)
+        {
+            while (sweep <= 0)
+                sweep += 2 * System.Math.PI;
+        }
+        else
+        {
+            while (sweep >= 0)
+                sweep -= 2 * System.Math.PI;
+        }
+        var mid = start + sweep / 2;
+        return new Vector(arc.Center.X + arc.Radius * PortableMath.Cos(mid),
+            arc.Center.Y + arc.Radius * PortableMath.Sin(mid));
     }
 
     private static (double cross, double dot) Turn(Vector from, Vector to) =>
