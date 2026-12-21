@@ -21,10 +21,12 @@ the environment flag it skips. Timing is diagnostic, not a deadline assertion.
 
 Each curve lazily keeps one private native `Entity` for its repeated contact and containment
 queries; `ToEntity()` still returns a fresh object to every other caller. Lead scans skip a
-material only when `Extent.IsClearOfQueriesFrom` holds: the extents are finite, within
+material's contact queries (and a pierce zone skips the material) only when
+`Extent.IsClearOfQueriesFrom` holds: the extents are finite, within
 `Extent.WellConditionedLimit`, and apart by more than `ClearMargin` plus the query's reach plus
 `SpanRounding` times their combined span. A fixed margin would be unsafe, because a long lead
-beside a tiny circle can produce a numerical contact far from both extents. After changing
+beside a tiny circle can produce a numerical contact far from both extents. Rapid scans skip a
+completed contour on `IsClearOf` (`ClearMargin` alone). After changing
 either rule, retest the cutting-planner and native-contact regressions, especially near
 tangencies, repeated or concurrent queries and incomplete material. Do not infer posted NC or
 machine acceptance from this probe.
