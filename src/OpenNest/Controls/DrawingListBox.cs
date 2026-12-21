@@ -22,6 +22,7 @@ namespace OpenNest.Controls
         {
             DrawMode = DrawMode.OwnerDrawFixed;
             ItemHeight = 85;
+            HorizontalScrollbar = true;
 
             imageSize = new Size(ItemHeight, ItemHeight - 10);
             nameFont = new Font(Font.FontFamily, 10, FontStyle.Bold);
@@ -220,15 +221,23 @@ namespace OpenNest.Controls
             var row = DrawingListRow.For(dwg, Plate, Units, HideQuantity);
             var bgBrush = row.IsHighlighted ? SystemBrushes.Info : Brushes.White;
 
-            e.Graphics.FillRectangle(bgBrush, e.Bounds);
+            // Scrolled sideways, the row starts left of the client area; it still fills it.
+            var bounds = Rectangle.FromLTRB(
+                e.Bounds.Left,
+                e.Bounds.Top,
+                System.Math.Max(e.Bounds.Right, ClientSize.Width),
+                e.Bounds.Bottom
+            );
+
+            e.Graphics.FillRectangle(bgBrush, bounds);
 
             if (isSelected)
             {
                 var borderRect = new Rectangle(
-                    e.Bounds.X,
-                    e.Bounds.Y,
-                    e.Bounds.Width - 1,
-                    e.Bounds.Height - 1
+                    bounds.X,
+                    bounds.Y,
+                    bounds.Width - 1,
+                    bounds.Height - 1
                 );
                 using var borderPen = new Pen(SystemColors.Highlight, 2);
                 e.Graphics.DrawRectangle(borderPen, borderRect);
@@ -244,14 +253,14 @@ namespace OpenNest.Controls
                 using var barBrush = new SolidBrush(barColor);
                 e.Graphics.FillRectangle(
                     barBrush,
-                    e.Bounds.X,
-                    e.Bounds.Y,
+                    bounds.X,
+                    bounds.Y,
                     barWidth,
-                    e.Bounds.Height
+                    bounds.Height
                 );
             }
 
-            var pt = new PointF(5, e.Bounds.Y + 5);
+            var pt = new PointF(bounds.X + ImageLeft, bounds.Y + 5);
 
             var brush = new SolidBrush(dwg.Color);
             var pen = new Pen(ColorScheme.Default.GetPartOutlineColor(dwg.Color));
@@ -263,7 +272,7 @@ namespace OpenNest.Controls
 
             e.Graphics.DrawImage(img, pt);
 
-            pt.X += imageSize.Width + 10;
+            pt.X = bounds.X + TextLeft;
 
             var textBrush = Brushes.Black;
             var detailBrush = Brushes.Gray;
@@ -286,8 +295,37 @@ namespace OpenNest.Controls
             e.Graphics.DrawString(row.Area, Font, detailBrush, pt);
 
             using var separatorPen = new Pen(Color.LightGray);
-            var separatorY = e.Bounds.Bottom - 1;
-            e.Graphics.DrawLine(separatorPen, e.Bounds.X, separatorY, e.Bounds.Right, separatorY);
+            var separatorY = bounds.Bottom - 1;
+            e.Graphics.DrawLine(separatorPen, bounds.X, separatorY, bounds.Right, separatorY);
+        }
+
+        private const int ImageLeft = 5;
+
+        /// <summary>Where a row's text starts, right of its thumbnail.</summary>
+        private int TextLeft => ImageLeft + imageSize.Width + 10;
+
+        /// <summary>
+        /// Sizes the horizontal scrollbar to the widest drawing name, so a name too long for the
+        /// panel can be scrolled into view; the bar hides while every name fits.
+        /// </summary>
+        private void UpdateHorizontalExtent()
+        {
+            const int rightMargin = 10;
+            var widest = 0;
+
+            foreach (var item in Items)
+            {
+                if (item is Drawing drawing)
+                {
+                    var width = TextRenderer.MeasureText(drawing.Name, nameFont).Width;
+                    widest = System.Math.Max(widest, width);
+                }
+            }
+
+            var extent = widest == 0 ? 0 : TextLeft + widest + rightMargin;
+
+            if (HorizontalExtent != extent)
+                HorizontalExtent = extent;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -414,6 +452,11 @@ namespace OpenNest.Controls
                 m.Result = (IntPtr)1;
                 return;
             }
+            // Rows change (added, renamed, filtered) without telling the list, so size the
+            // scrollbar to them each time it paints; it only repaints when the width changes.
+            if (m.Msg == WM_PAINT)
+                UpdateHorizontalExtent();
+
             base.WndProc(ref m);
 
             // An owner-drawn list paints nothing when empty, so the note goes on top afterward.
