@@ -11,7 +11,8 @@ namespace OpenNest.Desktop.Interaction;
 /// center) for its perpendicular distance from the line extended. Click a circle for its
 /// diameter or an arc for its radius. Once measured, the dimension follows the pointer and a
 /// click places it. Placed dimensions are never saved: they are cleared when the tool ends or
-/// the plate's parts change, and the tool never edits the plate.
+/// the plate's parts change (added, removed, replaced, reordered, moved in place or given new
+/// programs), and the tool never edits the plate.
 /// </summary>
 public sealed class DimensionTool : PlateTool
 {
@@ -33,25 +34,30 @@ public sealed class DimensionTool : PlateTool
 
     private readonly List<DimensionLayout> placed = new();
     private DimensionTargets targets;
+    private bool stale = true;
     private Plate watched;
     private LinearMeasurement measurement;
     private Entity curve;
     private string refusal;
 
     public DimensionTool(IPlateToolHost host)
-        : base(host)
-    {
-        targets = new DimensionTargets(host.Plate);
-    }
+        : base(host) { }
 
     public override string Name => "Dimension";
 
     public override bool IsBusy => First != null || measurement != null || curve != null;
 
     /// <summary>
-    /// The geometry the tool picks from, read when the tool starts or the plate changes.
+    /// The geometry the tool picks from, reread once after the tool resumes or the plate changes.
     /// </summary>
-    public DimensionTargets Targets => targets;
+    public DimensionTargets Targets
+    {
+        get
+        {
+            RefreshTargets();
+            return targets;
+        }
+    }
 
     /// <summary>The line picked first, while the second pick is awaited.</summary>
     public Line First { get; private set; }
@@ -70,7 +76,15 @@ public sealed class DimensionTool : PlateTool
 
     public override string Hint => refusal ?? StepHint();
 
-    public override void Activate() => Watch(Host.Plate);
+    /// <summary>
+    /// Starts or resumes the tool. The plate may have changed while it was paused, so its
+    /// geometry is reread at the next pointer event.
+    /// </summary>
+    public override void Activate()
+    {
+        Watch(Host.Plate);
+        stale = true;
+    }
 
     public override void Deactivate()
     {
@@ -85,7 +99,7 @@ public sealed class DimensionTool : PlateTool
         Changed();
     }
 
-    public override void OnPlateChanged() => Reload();
+    public override void OnPlateChanged() => MarkStale();
 
     /// <summary>Removes the last placed dimension (Ctrl+Z inside the tool).</summary>
     /// <returns>Whether there was one to remove.</returns>
@@ -100,7 +114,7 @@ public sealed class DimensionTool : PlateTool
 
     public override bool PointerMoved(ToolPointer pointer)
     {
-        EnsureCurrentPlate();
+        RefreshTargets();
         Track(pointer.World);
         Changed();
         return true;
@@ -110,7 +124,7 @@ public sealed class DimensionTool : PlateTool
     {
         if (pointer.Button != ToolButton.Left)
             return false;
-        EnsureCurrentPlate();
+        RefreshTargets();
         Track(pointer.World);
         if (measurement != null || curve != null)
             Place();
@@ -272,24 +286,33 @@ public sealed class DimensionTool : PlateTool
         Preview = null;
     }
 
-    private void EnsureCurrentPlate()
-    {
-        if (!ReferenceEquals(targets.Plate, Host.Plate))
-            Reload();
-    }
-
     /// <summary>
-    /// Rereads the plate and drops every dimension and pick, so no shown value is measured
-    /// from geometry that has since moved.
+    /// Drops every dimension and pick, so no shown value is measured from geometry that has
+    /// since changed, and rereads the plate at the next pointer event: once, however many parts
+    /// a bulk edit changes.
     /// </summary>
-    private void Reload()
+    private void MarkStale()
     {
-        targets = new DimensionTargets(Host.Plate);
-        if (watched != null)
-            Watch(Host.Plate);
+        stale = true;
         placed.Clear();
         ResetPick();
         Changed();
+    }
+
+    /// <summary>
+    /// Rereads the plate when it is marked stale, is another plate or no longer holds the
+    /// geometry the targets were read from (a part moved in place raises no plate event).
+    /// </summary>
+    private void RefreshTargets()
+    {
+        if (!stale && ReferenceEquals(targets.Plate, Host.Plate) && targets.IsCurrent())
+            return;
+        if (watched != null)
+            Watch(Host.Plate);
+        targets = new DimensionTargets(Host.Plate);
+        stale = false;
+        placed.Clear();
+        ResetPick();
     }
 
     private void Watch(Plate plate)
@@ -298,16 +321,20 @@ public sealed class DimensionTool : PlateTool
         {
             watched.PartAdded -= OnPartsChanged;
             watched.PartRemoved -= OnPartsChanged;
+            watched.PartChanged -= OnPartsChanged;
+            watched.PartsReordered -= OnPartsChanged;
         }
         watched = plate;
         if (watched != null)
         {
             watched.PartAdded += OnPartsChanged;
             watched.PartRemoved += OnPartsChanged;
+            watched.PartChanged += OnPartsChanged;
+            watched.PartsReordered += OnPartsChanged;
         }
     }
 
-    private void OnPartsChanged(object sender, System.EventArgs e) => Reload();
+    private void OnPartsChanged(object sender, System.EventArgs e) => MarkStale();
 
     private void Changed()
     {

@@ -213,6 +213,47 @@ public class DimensionToolTests
     }
 
     [Fact]
+    public void A_resumed_tool_picks_a_part_added_while_it_was_paused()
+    {
+        tool.Deactivate();
+        plate.Parts.Add(Rect(5, 5, 80, 80));
+        tool.Activate();
+
+        Hover(82, 80);
+
+        Assert.IsType<Line>(tool.HoverEntity);
+        Assert.Equal(80, ((Line)tool.HoverEntity).StartPoint.Y, 9);
+    }
+
+    [Fact]
+    public void Moving_a_part_in_place_rereads_its_edges_and_clears_the_dimensions()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        Hover(25, 20);
+        Assert.NotNull(tool.HoverEntity);
+
+        plate.Parts[0].Offset(50, 50);
+        Hover(25, 20);
+
+        Assert.Null(tool.HoverEntity);
+        Assert.Empty(tool.Placed);
+        Hover(75, 70);
+        Assert.Equal(70, Assert.IsType<Line>(tool.HoverEntity).StartPoint.Y, 9);
+    }
+
+    [Fact]
+    public void Reordering_the_parts_clears_the_dimensions()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        plate.Parts.Reorder(Enumerable.Reverse(plate.Parts).ToList());
+
+        Assert.Empty(tool.Placed);
+    }
+
+    [Fact]
     public void Undo_step_removes_the_last_dimension()
     {
         host.Click(25, 20);

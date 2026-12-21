@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Converters;
 using OpenNest.CutOffs;
 using OpenNest.Desktop.Rendering;
@@ -28,16 +29,19 @@ public readonly record struct DimensionSnap(Vector Point, DimensionSnapKind Kind
 /// <see cref="FreeAreaFinder"/> reads it) and kept in plate coordinates: each produced part's
 /// cut and etch entities (no leads, rapids, tabs or display-only geometry), the cut-off lines and
 /// the sheet's edges. Snap points are the ends of lines and arcs, the middles of lines and the
-/// centers of circles and arcs. Entities are copies, so nothing here touches the plate.
+/// centers of circles and arcs. Entities are copies, so nothing here touches the plate;
+/// <see cref="IsCurrent"/> tells when the plate has changed since.
 /// </summary>
 public sealed class DimensionTargets
 {
     private readonly List<Entity> entities = new();
     private readonly List<DimensionSnap> snaps = new();
+    private readonly List<object> readFrom;
 
     public DimensionTargets(Plate plate)
     {
         Plate = plate;
+        readFrom = Fingerprint(plate);
         if (plate == null)
             return;
         foreach (var part in plate.Parts)
@@ -58,6 +62,38 @@ public sealed class DimensionTargets
 
     /// <summary>Every snap point of <see cref="Entities"/>.</summary>
     public IReadOnlyList<DimensionSnap> Snaps => snaps;
+
+    /// <summary>
+    /// Whether the plate still holds the geometry the targets were read from: the same sheet,
+    /// and the same parts and cut-offs in the same order, places, rotations and programs.
+    /// </summary>
+    public bool IsCurrent() => readFrom.SequenceEqual(Fingerprint(Plate));
+
+    /// <summary>
+    /// What the targets are read from, cheap to compare: every part's place, rotation and
+    /// program, every cut-off's program, and the sheet's size, outline and quadrant.
+    /// </summary>
+    private static List<object> Fingerprint(Plate plate)
+    {
+        var values = new List<object>();
+        if (plate == null)
+            return values;
+        values.AddRange(new object[] { plate.Size, plate.Outline, plate.Quadrant });
+        foreach (var part in plate.Parts)
+        {
+            values.AddRange(new object[]
+            {
+                part, part.Location, part.Rotation, part.IsProduced, part.Program,
+                part.Program?.Codes.Count,
+            });
+        }
+        foreach (var cutOff in plate.CutOffs)
+        {
+            var program = cutOff.Drawing?.Program;
+            values.AddRange(new object[] { cutOff, program, program?.Codes.Count });
+        }
+        return values;
+    }
 
     /// <summary>
     /// The entity nearest <paramref name="world"/>, within <paramref name="tolerance"/>, or null.
