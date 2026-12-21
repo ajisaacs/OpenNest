@@ -418,7 +418,7 @@ public static class KerfPathOffset
             var (turn, _) = Turn(closing.EndTangent, start.StartTangent);
             if (corners[last] != null || sign * turn < 0)
                 return;
-            if (!Retraces(segments[last + 1], start))
+            if (!Retraces(segments[last + 1], start, closing))
                 throw Refuse(partName,
                     "the cut runs on past its start without retracing its first edge");
             start.Start = closing.End;
@@ -447,21 +447,26 @@ public static class KerfPathOffset
     }
 
     /// <summary>
-    /// True when <paramref name="next"/> runs along <paramref name="first"/>'s offset.
+    /// True when <paramref name="next"/> runs along <paramref name="first"/>'s offset, judged by
+    /// position: the closing segment's trimmed end (the start the first segment will take) and
+    /// <paramref name="next"/>'s end both lie on the first segment's offset within
+    /// <see cref="MinLength"/>, so the skew the shared start can add stays below it even when an
+    /// imported overcut's endpoint was rounded.
     /// </summary>
-    private static bool Retraces(Segment next, Segment first)
+    private static bool Retraces(Segment next, Segment first, Segment closing)
     {
         if (next.IsArc != first.IsArc)
             return false;
         if (next.IsArc)
             return next.Rotation == first.Rotation
-                && next.Center.DistanceTo(first.Center) < MinLength
-                && System.Math.Abs(next.Radius - first.Radius) < MinLength;
+                && System.Math.Abs(closing.End.DistanceTo(first.Center) - first.Radius) < MinLength
+                && System.Math.Abs(next.End.DistanceTo(first.Center) - first.Radius) < MinLength;
 
-        var (cross, dot) = Turn(next.Direction, first.Direction);
-        var (offLine, _) = Turn(first.Start - next.Anchor, next.Direction);
-        return System.Math.Abs(cross) < TangentSine && dot > 0
-            && System.Math.Abs(offLine) < MinLength;
+        var (_, dot) = Turn(next.Direction, first.Direction);
+        var (meetOff, _) = Turn(closing.End - first.Start, first.Direction);
+        var (endOff, _) = Turn(next.End - first.Start, first.Direction);
+        return dot > 0 && System.Math.Abs(meetOff) < MinLength
+            && System.Math.Abs(endOff) < MinLength;
     }
 
     private static (double cross, double dot) Turn(Vector from, Vector to) =>

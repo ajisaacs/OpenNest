@@ -280,6 +280,24 @@ public class KerfPathOffsetTests
     }
 
     [Fact]
+    public void RoundedOvercutOnADiagonalFirstEdge_AtAnInsideStartCorner_StillPosts()
+    {
+        // An imported overcut whose end was rounded to four decimals is a few 1e-5 off the
+        // first edge: it still retraces it and must post, entering at the trimmed meet.
+        var codes = Path(new Vector(1, 3), Vector.Zero, new Vector(5, 2), new Vector(3, 7),
+            new Vector(-2, 5), Vector.Zero, new Vector(0.2321, 0.0928));
+        codes.Add(new LinearMove(new Vector(1, 3)) { Layer = LayerType.Leadout });
+
+        var path = Offset(codes, KerfType.Left, 0.1).Select(Round4Any).ToArray();
+
+        Assert.Equal("L 0.0557 0.13 Leadin", path[1]);
+        Assert.Equal("L 0.0557 0.13 Cut", path[5]);
+    }
+
+    private static string Round4Any(string described) =>
+        described.StartsWith("L ") ? Round4(described) : described;
+
+    [Fact]
     public void ExitThatDoesNotRetraceTheFirstEdge_AtAnInsideStartCorner_IsRefused()
     {
         // An untagged exit move reads as an overcut but leaves along a diagonal: neither the
