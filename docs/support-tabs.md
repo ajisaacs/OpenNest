@@ -183,7 +183,9 @@ which tabs the same parts. This happens only where the user's settings are read 
 settings and the cutting panel): a plate's recorded parameters and drawing pins keep
 `TabsEnabled` and replay as planned.
 
-If none of those entries has a lead-in that fits, the part is still tabbed. The search falls
+## Fallbacks, drawing pins and corner notes
+
+If none of the automatic tab entries has a lead-in that fits, the part is still tabbed. The search falls
 back to every entry (`SupportEntries.Any`), inside corners included; since every tab holds a
 tabbed part, the route decides among those whose lead-in fits. The open-scrap pierce fallback
 then tries that catalog.
@@ -278,5 +280,6 @@ naming the best tab point; posting needs consent as for every warning. Any gap c
 that steadies the part, wherever it is. A part whose material cannot be read is reported as not
 checked.
 
-Not covered yet: only one perimeter tab per part. A part that needs more (one tab cannot reach
-the stability margin) gets the best single tab, and no warning.
+Not covered yet: a part gets one perimeter tab. A tabbed part counts as held by that tab
+wherever it lands (see [tabbed parts are held by their tab](#tabbed-parts-are-held-by-their-tab)),
+so a part one tab cannot hold level, such as a long strip, gets no second tab and no warning.
