@@ -8,7 +8,7 @@ namespace OpenNest.Avalonia
     /// <summary>
     /// View &gt; Zoom To (Area, Fit, Plate, Selected), Zoom In (Ctrl+Plus) and Zoom Out
     /// (Ctrl+Minus); Nest &gt; First, Last, Next (Ctrl+Right) and Previous (Ctrl+Left) Plate; and
-    /// Tools &gt; Measure Area, as the WinForms main form's menus.
+    /// Tools &gt; Measure Area and Dimension, as the WinForms main form's menus.
     /// </summary>
     public partial class MainWindow
     {
@@ -41,6 +41,9 @@ namespace OpenNest.Avalonia
         private void OnZoomToArea(object sender, RoutedEventArgs e) => StartTool(canvas => canvas.StartZoomWindow());
 
         private void OnMeasureArea(object sender, RoutedEventArgs e) => StartTool(canvas => canvas.StartMeasureArea());
+
+        private void OnDimension(object sender, RoutedEventArgs e) =>
+            StartTool(canvas => canvas.StartDimension());
 
         // The view takes the keyboard, so Escape (and Space for Measure Area) reach the tool after
         // a menu click.

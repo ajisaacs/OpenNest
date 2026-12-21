@@ -58,8 +58,12 @@ namespace OpenNest.Avalonia
             if (tabs.Active == null || KeepsOwnUndo(FocusManager?.GetFocusedElement() as Visual))
                 return false;
 
+            // Inside Tools > Dimension, Ctrl+Z first takes back the last placed dimension.
             if (e.Key == Key.Z && !shift)
-                TryUndo(tabs.Active);
+            {
+                if (ActiveView?.PlateView.TryUndoToolStep() != true)
+                    TryUndo(tabs.Active);
+            }
             else
                 TryRedo(tabs.Active);
             return true;

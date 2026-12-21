@@ -146,6 +146,9 @@ namespace OpenNest.Avalonia.Controls
                     scene.MeasureArea = area;
                     scene.MeasureLabel = measure.Label;
                     break;
+                case DimensionTool dimension:
+                    BuildDimensionOverlays(scene, dimension);
+                    break;
             }
             if (hoverTip.Text is { } tip)
             {
@@ -177,6 +180,7 @@ namespace OpenNest.Avalonia.Controls
             {
                 DrawZoomWindow();
                 DrawMeasureArea();
+                DrawDimensions();
                 DrawTip();
             }
 

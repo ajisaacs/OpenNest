@@ -141,6 +141,7 @@
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Measure Area" Click="OnMeasureArea" />
+        <MenuItem Header="_Dimension" Click="OnDimension" />
         <MenuItem x:Name="NestDefaultsMenuItem" Header="Nest _Defaults..." Click="OnNestDefaults" />
         <MenuItem x:Name="SaveCurrentPlateAsDefaultsMenuItem" Header="Save Current _Plate as Defaults"
                   Click="OnSaveCurrentPlateAsDefaults" />
