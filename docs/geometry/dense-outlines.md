@@ -8,7 +8,7 @@ slow.
 
 ## Reproduced case
 
-A braze-casing angle (5.30 x 28.28, 3/16 steel) has a 0.98-inch curve of radius
+A 5.30 x 28.28 angle in 3/16 steel has a 0.98-inch curve of radius
 22.9 written as 199 lines of about 0.005 inch. Its spacing outline held 414 entities, and Fill of
 33 copies on a 72 x 144 sheet took 8.6 minutes; Auto Nest's Irregular engine, which proposes such
 fills as Lattice blocks, never finished its first plate in 15 minutes.
@@ -32,7 +32,7 @@ Two causes, both fixed:
 
 The angle's spacing outline is now 21 entities, and the same Fill takes 69 seconds with every
 part passing the overlap check. What remains is mostly the exact overlap check, which still
-triangulates the true perimeter and is deliberately not thinned. On the whole braze-casing job
+triangulates the true perimeter and is deliberately not thinned. On the whole job it comes from
 (219 parts, five stock sizes) Irregular now completes its normal search in under 5 minutes
 (24 sheets, 88.6%), and searching until a 15-minute limit reaches 22 sheets (89.9%), against
 28 sheets (78.3%) before.

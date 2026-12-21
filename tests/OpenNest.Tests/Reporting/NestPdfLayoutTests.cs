@@ -375,7 +375,7 @@ public sealed class NestPdfLayoutTests : IDisposable
     [Fact]
     public void Plan_PackedStripsAHairThinnerThanTheirIdsAreEachLabeled()
     {
-        // From N26-2CN: 13 x 1 in bars packed 0.25 in apart on a 24 x 72 sheet are 9.6 pt tall,
+        // From a real nest: 13 x 1 in bars packed 0.25 in apart on a 24 x 72 sheet are 9.6 pt tall,
         // just under the 10 pt ID, and two drawings share rows, so neither a same-ID group nor a
         // leader could reach most of them and the middle of the sheet went unlabeled.
         var nest = new Nest("Packed strips") { Units = Units.Inches };
@@ -433,7 +433,7 @@ public sealed class NestPdfLayoutTests : IDisposable
     [Fact]
     public void Plan_PartsTooThinForTheirIdsGetLeaderLabelsBesideThem()
     {
-        // From N26-2CJ: a 0.5 x 20 in strip and a 1 in wide half ring on a 48 x 96 sheet are a
+        // From a real nest: a 0.5 x 20 in strip and a 1 in wide half ring on a 48 x 96 sheet are a
         // few points wide at overview scale. The strip was left unlabeled; the ring's ID went in
         // its open side, off the part, with nothing tying it to the ring.
         var nest = new Nest("Thin parts") { Units = Units.Inches };

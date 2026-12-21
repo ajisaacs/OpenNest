@@ -5,7 +5,7 @@ using OpenNest.Geometry;
 
 namespace OpenNest.Tests.CuttingPlanning;
 
-// N26-2JJ: a crescent imported from a DWG, an r 5 outer arc and an r 4.2819 inner arc whose
+// A real part: a crescent imported from a DWG, an r 5 outer arc and an r 4.2819 inner arc whose
 // circle is internally tangent to the outer one (their centers are the radii's difference apart),
 // joined by two r 0.125 corner fillets. Rotated 180 degrees, roundoff let the circle-circle query
 // pass its containment test with r^2 - a^2 slightly negative, so the tangent point came back NaN,

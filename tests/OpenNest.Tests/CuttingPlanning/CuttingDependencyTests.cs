@@ -67,7 +67,7 @@ public class CuttingDependencyTests
         Assert.Contains(right, plate.Parts);
     }
 
-    // N26-264: the last strip line stops at the remnant's full-length horizontal separator. It
+    // A real nest: the last strip line stops at the remnant's full-length horizontal separator. It
     // frees the corner remnant with the separator, so both are cut after every part, keeping the
     // remnant's mass on the sheet to absorb heat; the line goes first, as it stops on the separator.
     [Fact]

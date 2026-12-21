@@ -22,7 +22,7 @@ public class CopiedPartsTests
 
     private static (Nest Nest, Plate Plate, Drawing Drawing) Source()
     {
-        var nest = new Nest("N26-2CH") { Units = Units.Inches, Thickness = 0.1196 };
+        var nest = new Nest("N26-0001") { Units = Units.Inches, Thickness = 0.1196 };
         var drawing = Rectangle("bracket");
         drawing.Quantity.Required = 7;
         drawing.Customer = "acme";
@@ -39,7 +39,7 @@ public class CopiedPartsTests
 
     private static Nest Target(Units units = Units.Inches)
     {
-        var nest = new Nest("N26-2CN") { Units = units, Thickness = 0.12 };
+        var nest = new Nest("N26-0002") { Units = units, Thickness = 0.12 };
         nest.Drawings.Add(Rectangle("other", 9));
         var plate = nest.CreatePlate();
         plate.Size = new Geometry.Size(48, 96);

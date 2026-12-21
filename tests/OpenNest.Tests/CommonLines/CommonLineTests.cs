@@ -8,7 +8,7 @@ namespace OpenNest.Tests.CommonLines;
 
 /// <summary>
 /// Common-line groups: span derivation, joining, the spacing exemption and the pre-post review.
-/// The part is shaped like N26-295's PT42: 6 x 12.44 with 0.38 x 45° chamfered corners.
+/// The part is shaped like a real job's part: 6 x 12.44 with 0.38 x 45° chamfered corners.
 /// </summary>
 public class CommonLineTests
 {

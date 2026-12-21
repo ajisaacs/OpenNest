@@ -13,7 +13,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 /// </summary>
 public class RectanglesLargeFirstTests
 {
-    private static NestJob BrazeCasing() => Job(
+    private static NestJob LargePlatesWithSmallParts() => Job(
         new[]
         {
             Part("side-a", Rectangle(56.93, 88.99), 3),
@@ -32,7 +32,7 @@ public class RectanglesLargeFirstTests
     [Fact]
     public void CostAloneSpendsTheFirstSheetOnSmallParts()
     {
-        var job = BrazeCasing();
+        var job = LargePlatesWithSmallParts();
 
         var result = new RectanglesNestingEngine { LargeFirstRuns = false }.Solve(job);
 
@@ -43,7 +43,7 @@ public class RectanglesLargeFirstTests
     [Fact]
     public void SmallPartsFillTheLargePlatesSheets()
     {
-        var job = BrazeCasing();
+        var job = LargePlatesWithSmallParts();
 
         var result = new RectanglesNestingEngine().Solve(job);
         var costFirst = new RectanglesNestingEngine { LargeFirstRuns = false }.Solve(job);

@@ -7,7 +7,7 @@ using OpenNest.IO;
 namespace OpenNest.Tests.CommonLines;
 
 /// <summary>
-/// N26-295's last plate (3/16 stainless, 48 x 120): 1 PT03, 3 PT14 and 34 PT42 at the nest's
+/// A real nest's last plate (3/16 stainless, 48 x 120): 1 PT03, 3 PT14 and 34 PT42 at the nest's
 /// 0.25 spacing. Without common lines Auto Nest fits 37 and leaves a PT42 for another sheet;
 /// pairing PT42s one kerf apart fits all 38. The customer nest stays out of the repository:
 /// set <c>CommonLineLastPlateNestPath</c> in test-config.json to run it.
@@ -37,7 +37,7 @@ public class CommonLineAutoPlacementTests
     public void LastPlate_FitsTheLastPt42OnlyWithCommonLines()
     {
         var path = TestConfig.GetExistingPath("CommonLineLastPlateNestPath");
-        Skip.If(path == null, "N26-295 nest not configured in test-config.json");
+        Skip.If(path == null, "CommonLineLastPlateNestPath not configured in test-config.json or file not found");
 
         var off = NestPipeline.Run(LastPlate(path!, CommonLineUsage.Off));
         var on = NestPipeline.Run(LastPlate(path!, CommonLineUsage.WhenItAddsParts));

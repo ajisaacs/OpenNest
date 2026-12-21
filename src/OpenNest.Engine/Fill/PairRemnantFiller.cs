@@ -134,7 +134,7 @@ namespace OpenNest.Engine.Fill
 
             // With both strips open, the L can hold both: one strip at full span and the other
             // cut short at the grid's edge. A grid of whole pairs that leaves a strip above it and
-            // a column beside it holds parts in each, which neither strip alone places (N26-2H6).
+            // a column beside it holds parts in each, which neither strip alone places.
             // Each combination replaces the best only by placing more, and is filled only when it
             // could also place more than combinedToBeat: the short strip holds no more than the
             // full one it is cut from, nor more than its area allows.

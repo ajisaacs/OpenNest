@@ -10,10 +10,10 @@ namespace OpenNest.Engine.NestingEngines.Rectangles;
 /// <summary>
 /// Squeezes the sheet that finishes the job. The fit rules pack into the whole sheet, so when the
 /// remaining demand leaves room they spread it out and rarely find the shortest strip that holds
-/// it: on N26-2A5 (14 door stops and 14 lock plates on a 26 x 26 clamped sheet) every rule
-/// stopped at 8.0 high while a 7.5 strip holds all 28. When some packing places all the remaining
-/// demand, this re-packs it into a bin cut shorter (then, separately, narrower), running every rule
-/// and mode at each probe, and returns the tightest complete layout per axis when it beats the
+/// it: on a real job (14 4.168 x 1.5 stops and 14 2 x 2 plates on a 26 x 26 clamped sheet)
+/// every rule stopped at 8.0 high while a 7.5 strip holds all 28. When some packing places all the
+/// remaining demand, this re-packs it into a bin cut shorter (then, separately, narrower), running
+/// every rule and mode at each probe, and returns the tightest complete layout per axis when it beats the
 /// unsqueezed ones; the stock loop then picks by cost and edge drop as usual.
 ///
 /// Whether a greedy packing fits is far from monotonic in the bin size (that job packs at 7.5 but

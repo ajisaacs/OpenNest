@@ -248,7 +248,7 @@ public class CommonLinePlanningTests
     [Fact]
     public void Apply_KeepsUtilizationQuantityAndOverlapResults()
     {
-        var nest = new Nest("N26-295");
+        var nest = new Nest("N26-0001");
         var plate = Row(3, hole: true);
         nest.Plates.Add(plate);
         var drawing = plate.Parts[0].BaseDrawing;
@@ -277,7 +277,7 @@ public class CommonLinePlanningTests
     [Fact]
     public void Applied_PassesPrePostReview()
     {
-        var nest = new Nest("N26-295");
+        var nest = new Nest("N26-0001");
         var plate = Row(3, hole: true);
         plate.CuttingParameters = Parameters();
         nest.Plates.Add(plate);
@@ -294,7 +294,7 @@ public class CommonLinePlanningTests
     [Fact]
     public void PrePost_ReportsACommonLineCutTwice()
     {
-        var nest = new Nest("N26-295");
+        var nest = new Nest("N26-0001");
         var plate = Row(2);
         nest.Plates.Add(plate);
         // Planned to cut twice, then switched back to once without replanning.
@@ -408,7 +408,7 @@ public class CommonLinePlanningTests
     [Fact]
     public void Applied_RoundTripsThroughTheNestFile()
     {
-        var nest = new Nest("N26-295");
+        var nest = new Nest("N26-0001");
         var plate = Row(2);
         nest.Plates.Add(plate);
         nest.Drawings.Add(plate.Parts[0].BaseDrawing);

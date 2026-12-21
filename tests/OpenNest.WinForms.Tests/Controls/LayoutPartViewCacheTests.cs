@@ -62,7 +62,7 @@ public class LayoutPartViewCacheTests
     {
         // Editing a drawing replaces its program, possibly in another frame; the part's sequence
         // label must be found again in the new frame, not kept from the old program.
-        var drawing = new Drawing("Door stop", LShape(Vector.Zero));
+        var drawing = new Drawing("L bracket", LShape(Vector.Zero));
         var part = new Part(drawing, new Vector(5, 7));
         using var view = new PlateView(ColorSchemeRegistry.Get("Workshop"));
         view.Matrix = new Matrix(2, 0, 0, -2, 0, 0);

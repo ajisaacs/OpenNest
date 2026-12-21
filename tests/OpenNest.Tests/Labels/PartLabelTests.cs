@@ -198,7 +198,7 @@ public class PartLabelTests
     [Fact]
     public void Text_UppercasesTheNameAndDropsWhatTheFontLacks()
     {
-        Assert.Equal("N26-2GT", PartLabels.Text(Panel("n26-2gt")));
+        Assert.Equal("N26-0001A", PartLabels.Text(Panel("n26-0001a")));
         Assert.Equal("BRACKETA", PartLabels.Text(Panel("bracket (a)")));
         Assert.Equal(string.Empty, PartLabels.Text(Panel("()")));
         Assert.Equal(string.Empty, PartLabels.Text(Panel("()", BendAt(Quarter))));

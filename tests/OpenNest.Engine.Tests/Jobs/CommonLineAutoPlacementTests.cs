@@ -17,7 +17,7 @@ public class CommonLineAutoPlacementTests
 {
     private const double Kerf = 0.012;
 
-    /// <summary>A 6 x 12.44 plate with 0.38 chamfers on all four corners, like N26-295's PT42.</summary>
+    /// <summary>A 6 x 12.44 plate with 0.38 chamfers on all four corners, as on a real job.</summary>
     private static Drawing Chamfered(string name = "pt", bool allow = true)
     {
         var program = new Program(Mode.Absolute);

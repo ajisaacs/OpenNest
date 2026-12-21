@@ -17,7 +17,7 @@ public class CutOffTrimTests
     private const double LastVerticalX = 70.221406;
     private static readonly CutOffSettings Settings = new();
 
-    // N26-264 plate 1: three vertical lines stop at a full-length horizontal separator.
+    // A real nest's plate: three vertical lines stop at a full-length horizontal separator.
     private static (Plate Plate, CutOff Vertical, CutOff Horizontal) N26264()
     {
         var plate = new Plate(48, 96);

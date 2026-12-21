@@ -152,7 +152,7 @@ public class SlideContactTests
     [InlineData(true)]
     public void FilletWithImpreciseCenter_DoesNotBlockSlidingAlongItsTangentLine(bool cpu)
     {
-        // N26-243: the G-code fixes the fillet center 1.04e-7 off the tangent normal, so
+        // On a real part the G-code fixes the fillet center 1.04e-7 off the tangent normal, so
         // the arc's top lies just past the flat edge's end rather than on the joint.
         var offset = 1.043e-7;
         var fillet = new Arc(new Vector(2 - offset, 0.5), System.Math.Sqrt(1 + offset * offset),

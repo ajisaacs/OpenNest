@@ -16,7 +16,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 public class RectanglesSqueezeTests
 {
     /// <summary>
-    /// N26-2A5: 14 door stops (4.168 x 1.5) and 14 lock plates (2 x 2) on a 26 x 26 sheet with a
+    /// A real job: 14 stops (4.168 x 1.5) and 14 plates (2 x 2) on a 26 x 26 sheet with a
     /// front clamp. Every fit rule on the whole sheet stopped at 8.0 high; the shop's hand layout
     /// holds all 28 under 7.5 (three rows of four stops, two stops on end over the clamp, a 2 x 2
     /// block of plates, then a row of plates across the top), leaving an 18" drop.
@@ -27,8 +27,8 @@ public class RectanglesSqueezeTests
         var clamp = new ClampZone("clamp-1", new Box(19.25, 0, 1.5, 0.625));
         var job = Job(
             [
-                Part("door stop", Rectangle(4.168108, 1.5), 14),
-                Part("lock plate", Rectangle(2, 2), 14),
+                Part("stop", Rectangle(4.168108, 1.5), 14),
+                Part("plate", Rectangle(2, 2), 14),
             ],
             [Stock("sheet", 26, 26, spacing: 0.25, edge: new Spacing(0.25, 0.25, 0.25, 0.25), clampZones: [clamp])]);
 

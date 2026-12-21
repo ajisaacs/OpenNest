@@ -59,7 +59,7 @@ public class FixedStrategyNestingEngineTests
     [MemberData(nameof(Strategies))]
     public void ClampedSheet_KeepsTheClampClearance(string strategy)
     {
-        // N26-2A5 rev 5: a 26 x 26 sheet with one rail clamp on its front edge. Strip used to
+        // A real job's 26 x 26 sheet with one rail clamp on its front edge. Strip used to
         // lay its strips and pack its leftovers across the clamp, so the runner's validation
         // threw every layout away.
         var clamp = new ClampZone("clamp-1", new Box(19.25, 0, 1.5, 0.625));

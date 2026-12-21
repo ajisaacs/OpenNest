@@ -18,7 +18,7 @@ public class CommonLinePostTests
 {
     private static Nest PlannedPair()
     {
-        var nest = new Nest("N26-295") { Thickness = 0.1875, Material = new Material("Mild Steel") };
+        var nest = new Nest("N26-0001") { Thickness = 0.1875, Material = new Material("Mild Steel") };
         var plate = CommonLinePlanningTests.Row(2);
         nest.Plates.Add(plate);
         var result = CommonLinePlanningTests.Plan(plate);
@@ -105,7 +105,7 @@ public class CommonLinePostTests
         reversed.Codes.Add(new RapidMove(points[0]));
         foreach (var point in points.Skip(1))
             reversed.Codes.Add(new LinearMove(point));
-        var nest = new Nest("N26-295") { Thickness = 0.1875, Material = new Material("Mild Steel") };
+        var nest = new Nest("N26-0001") { Thickness = 0.1875, Material = new Material("Mild Steel") };
         var plate = CommonLinePlanningTests.Row(2, drawing: new Drawing("PT42", reversed));
         nest.Plates.Add(plate);
         var result = CommonLinePlanningTests.Plan(plate);

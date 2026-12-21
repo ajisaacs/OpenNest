@@ -15,7 +15,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 /// </summary>
 public class IrregularLargeFirstTests
 {
-    private static NestJob BrazeCasing() => Job(
+    private static NestJob LargePlatesWithSmallParts() => Job(
         new[]
         {
             Part("side-a", Rectangle(56.93, 88.99), 3),
@@ -77,7 +77,7 @@ public class IrregularLargeFirstTests
     [Fact]
     public void LargeFirstNeverCostsMore()
     {
-        var job = BrazeCasing();
+        var job = LargePlatesWithSmallParts();
 
         var result = new IrregularNestingEngine().Solve(job);
         var without = new IrregularNestingEngine { LargeFirst = false }.Solve(job);
@@ -95,7 +95,7 @@ public class IrregularLargeFirstTests
     {
         // The large-first plans tie the strategy variants' best here, so they never replace it,
         // and the passes after them, metered apart from them, make the same layout.
-        var job = BrazeCasing();
+        var job = LargePlatesWithSmallParts();
 
         var result = new IrregularNestingEngine().Solve(job);
         var without = new IrregularNestingEngine { LargeFirst = false }.Solve(job);
