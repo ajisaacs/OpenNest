@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
@@ -34,6 +35,15 @@ public interface IPlanCuttingHost
     /// otherwise as this PC's (see <c>MachineSettingsSource.SaveCuttingParameters</c>).
     /// </summary>
     void SaveCuttingParameters(CuttingParameters parameters);
+
+    /// <summary>The nest's plates, in order.</summary>
+    IReadOnlyList<Plate> NestPlates { get; }
+
+    /// <summary>
+    /// Remembers the scope chosen in the panel (WinForms' <c>CuttingPlanAllPlates</c>). Only the
+    /// WinForms toolbar's Plan Cutting reads it back; the menus keep their own scope.
+    /// </summary>
+    void RememberScope(bool allPlates);
 }
 
 /// <summary>
@@ -53,9 +63,33 @@ public sealed class PlanCuttingSession
     public const string PlateChangedMessage =
         "The plate changed. Replan to continue; nothing was applied.";
 
+    public const string CurrentPlateScope = "Current plate only";
+
+    /// <summary>The scope list's index of the current plate choice.</summary>
+    public const int CurrentPlateScopeIndex = 0;
+
+    /// <summary>The scope list's index of the all plates choice.</summary>
+    public const int AllPlatesScopeIndex = 1;
+
+    /// <summary>The remembered scope's setting name, shared with WinForms.</summary>
+    public const string AllPlatesSetting = "CuttingPlanAllPlates";
+
     private readonly IPlanCuttingHost host;
-    private readonly Plate plate;
-    private readonly int plateNumber;
+    // The plate on screen when the panel opened: the current plate when it leaves the nest,
+    // and the plate closing puts back on screen.
+    private readonly Plate openedPlate;
+    // The plates planned, in nest order.
+    private Plate[] plates;
+    // Each planned plate's one-based number in the nest.
+    private int[] plateNumbers;
+    // The index, in plates, of the plate shown with its plan.
+    private int selectedPlate;
+    private bool allPlates;
+    // The scope chosen while a run was canceling, applied when it lands.
+    private bool? pendingScope;
+    // The scope list's texts and whether it shows, counted once per scope change or plan.
+    private IReadOnlyList<string> scopeChoices = [];
+    private bool showScope;
     private CuttingParameters parameters;
     private readonly Units units;
     private readonly double effort;
@@ -71,22 +105,24 @@ public sealed class PlanCuttingSession
     private bool keepOrder;
     private bool acceptWarnings;
 
-    /// <param name="plate">The plate on screen: the one planned.</param>
-    /// <param name="plateNumber">Its one-based number in the nest.</param>
+    /// <param name="plate">The plate on screen: the one the current plate scope plans.</param>
     /// <param name="parameters">
     /// The nest's cutting settings for the plate; never edited (Leads &amp; Tabs replaces them).
     /// </param>
     /// <param name="effort">Tools &gt; Options &gt; Cut planning effort, clamped.</param>
     /// <param name="cutTimes">The feeds a heat-aware order times with; null for defaults.</param>
     /// <param name="thermalMaterial">The sheet's thermal properties; null for the preset.</param>
-    public PlanCuttingSession(IPlanCuttingHost host, Plate plate, int plateNumber,
-        CuttingParameters parameters, Units units,
-        double effort = CuttingPlanBatch.DefaultBudgetMultiplier, CutParameters cutTimes = null,
-        ThermalMaterial thermalMaterial = null)
+    /// <param name="allPlates">
+    /// Plans every plate with parts (the current plate when none has) rather than only it.
+    /// </param>
+    public PlanCuttingSession(IPlanCuttingHost host, Plate plate, CuttingParameters parameters,
+        Units units, double effort = CuttingPlanBatch.DefaultBudgetMultiplier,
+        CutParameters cutTimes = null, ThermalMaterial thermalMaterial = null,
+        bool allPlates = false)
     {
         this.host = host ?? throw new ArgumentNullException(nameof(host));
-        this.plate = plate ?? throw new ArgumentNullException(nameof(plate));
-        this.plateNumber = plateNumber;
+        openedPlate = plate ?? throw new ArgumentNullException(nameof(plate));
+        SetPlates(allPlates, plate);
         // Read by every run and never edited; each capture plans with its own copy.
         this.parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
         this.units = units;
@@ -101,8 +137,43 @@ public sealed class PlanCuttingSession
     /// <summary>Raised once the session closed: the panel goes and the view is restored.</summary>
     public event EventHandler Closed;
 
-    /// <summary>The planned plate.</summary>
-    public Plate Plate => plate;
+    /// <summary>The planned plate shown with its plan.</summary>
+    public Plate Plate => plates[selectedPlate];
+
+    /// <summary>The plate on screen when the panel opened; closing shows it again.</summary>
+    public Plate OpenedPlate => openedPlate;
+
+    /// <summary>True when every plate with parts is planned, not only the current one.</summary>
+    public bool AllPlates => pendingScope ?? allPlates;
+
+    /// <summary>The scope list's choice: all plates or the current plate.</summary>
+    public int ScopeIndex => AllPlates ? AllPlatesScopeIndex : CurrentPlateScopeIndex;
+
+    /// <summary>How many plates are planned.</summary>
+    public int PlateCount => plates.Length;
+
+    /// <summary>The index, among the planned plates, of the one shown.</summary>
+    public int SelectedPlate => selectedPlate;
+
+    /// <summary>The scope list: the current plate, or every plate with parts (counted).</summary>
+    public IReadOnlyList<string> ScopeChoices => scopeChoices;
+
+    /// <summary>
+    /// Whether the scope list is shown: only when the two scopes would plan different plates.
+    /// </summary>
+    public bool ShowScope => showScope;
+
+    /// <summary>Whether ◀ and ▶ are shown: with more than one plate planned.</summary>
+    public bool ShowPager => plates.Length > 1;
+
+    /// <summary>Whether ◀ shows an earlier planned plate.</summary>
+    public bool CanShowPreviousPlate => CanPage && selectedPlate > 0;
+
+    /// <summary>Whether ▶ shows a later planned plate.</summary>
+    public bool CanShowNextPlate => CanPage && selectedPlate < plates.Length - 1;
+
+    // A current plan, not being replaced, to move through.
+    private bool CanPage => !IsPlanning && !invalidated && Proposal != null;
 
     public CuttingPlanTone Tone { get; private set; }
 
@@ -221,8 +292,54 @@ public sealed class PlanCuttingSession
         }
     }
 
-    public bool CanApply => !invalidated && !IsPlanning && !closeRequested && plate.Parts.Count > 0
+    public bool CanApply => !invalidated && !IsPlanning && !closeRequested
+        && plates.Any(item => item.Parts.Count > 0)
         && (Proposal?.CanApply == true || Proposal?.CanApplyWithWarnings == true && acceptWarnings);
+
+    /// <summary>
+    /// The scope list's choice: replans every plate with parts, or only the current plate. A
+    /// running plan is canceled first, so the plates never change under it. The choice is
+    /// remembered for the next open.
+    /// </summary>
+    public void ChangeScope(bool all)
+    {
+        if (IsClosed || closeRequested || all == AllPlates)
+            return;
+        host.RememberScope(all);
+        if (IsPlanning)
+        {
+            pendingScope = all;
+            if (inspection.CloseRequested)
+                return; // Already restarting; the scope is applied when that lands.
+            pendingReplan = true;
+            ClearResult();
+            SetStatus(CuttingPlanTone.Neutral, "Restarting…");
+            inspection.RequestClose();
+            RaiseChanged();
+            return;
+        }
+        ClearResult();
+        SetPlates(all, CurrentPlate());
+        StartPlanning();
+    }
+
+    /// <summary>The scope list's choice by its index (see <see cref="ScopeIndex"/>).</summary>
+    public void ChangeScope(int index) => ChangeScope(index == AllPlatesScopeIndex);
+
+    /// <summary>◀: shows the previous planned plate and its plan.</summary>
+    public void ShowPreviousPlate() => ShowPlate(selectedPlate - 1);
+
+    /// <summary>▶: shows the next planned plate and its plan.</summary>
+    public void ShowNextPlate() => ShowPlate(selectedPlate + 1);
+
+    /// <summary>Shows planned plate <paramref name="index"/> and its plan.</summary>
+    public void ShowPlate(int index)
+    {
+        if (!CanPage || index < 0 || index >= plates.Length)
+            return;
+        ShowPlateAt(index);
+        RaiseChanged();
+    }
 
     /// <summary>
     /// The proposal to draw in place of the plate, or null. Each call rechecks the live plate
@@ -230,8 +347,8 @@ public sealed class PlanCuttingSession
     /// stale plan.
     /// </summary>
     public Plate CurrentPreview() =>
-        !invalidated && !closeRequested && ReferenceEquals(host.ShownPlate, plate)
-            ? inspection.RefreshPreview()
+        !invalidated && !closeRequested && ReferenceEquals(host.ShownPlate, Plate)
+            ? inspection.RefreshPreview(selectedPlate)
             : null;
 
     /// <summary>
@@ -240,8 +357,8 @@ public sealed class PlanCuttingSession
     /// </summary>
     public bool IsPreviewCurrent()
     {
-        if (!IsClosed && !invalidated && ReferenceEquals(host.ShownPlate, plate)
-            && inspection.RefreshPreview() != null)
+        if (!IsClosed && !invalidated && ReferenceEquals(host.ShownPlate, Plate)
+            && inspection.RefreshPreview(selectedPlate) != null)
             return true;
         if (invalidated)
             return false;
@@ -251,16 +368,24 @@ public sealed class PlanCuttingSession
         return false;
     }
 
-    /// <summary>Starts planning when the panel opens.</summary>
-    public void Start() => Replan();
+    /// <summary>Starts planning when the panel opens, on the plates it opened with.</summary>
+    public void Start()
+    {
+        if (!IsClosed && !closeRequested && !IsPlanning)
+            StartPlanning();
+    }
 
-    /// <summary>Replan: plans again with the current settings, canceling a running plan.</summary>
+    /// <summary>
+    /// Replan: plans again with the current settings, canceling a running plan. The scope is
+    /// taken again from the nest as it is now, so a plate removed since is no longer planned.
+    /// </summary>
     public void Replan()
     {
         if (IsClosed || closeRequested)
             return;
         if (!IsPlanning)
         {
+            SetPlates(allPlates, CurrentPlate());
             StartPlanning();
             return;
         }
@@ -279,7 +404,7 @@ public sealed class PlanCuttingSession
         try
         {
             // Captured on the UI thread; the worker never reads the live plate or settings.
-            var batch = CuttingPlanBatch.Capture([plate], parameters, keepOrder, [plateNumber],
+            var batch = CuttingPlanBatch.Capture(plates, parameters, keepOrder, plateNumbers,
                 budgetMultiplier: effort, units: units, cutTimes: cutTimes,
                 thermalMaterial: thermalMaterial);
             var run = ++generation;
@@ -315,6 +440,9 @@ public sealed class PlanCuttingSession
             {
                 pendingReplan = false;
                 inspection = new CuttingProposalInspection();
+                // The restart plans the nest's plates as they are now, in the chosen scope.
+                SetPlates(pendingScope ?? allPlates, CurrentPlate());
+                pendingScope = null;
                 StartPlanning();
                 return;
             }
@@ -345,35 +473,94 @@ public sealed class PlanCuttingSession
     {
         invalidated = false;
         Issues = Proposal.DiagnosticRows();
-        var (tone, text, detail) = CuttingPlanText.Headline(Proposal, 1, Issues.Count);
+        var (tone, text, detail) = CuttingPlanText.Headline(Proposal, plates.Length, Issues.Count);
         SetStatus(tone, text, detail);
-        // As WinForms: the planned plate is put back on screen to show its plan.
-        if (!ReferenceEquals(host.ShownPlate, plate) && !host.ShowPlate(plate))
+        ShowPlateAt(selectedPlate);
+    }
+
+    // As WinForms: the plate is put on screen to show its plan, and its line describes it. The
+    // plate becomes the selected one only once it is on screen.
+    private void ShowPlateAt(int index)
+    {
+        var shown = plates[index];
+        if (!ReferenceEquals(host.ShownPlate, shown) && !host.ShowPlate(shown))
         {
             ClearResult();
             SetStatus(CuttingPlanTone.Bad,
                 "The selected plate changed after planning. Replan to continue.");
             return;
         }
-        if (!ReferenceEquals(host.ShownPlate, plate))
+        if (!ReferenceEquals(host.ShownPlate, shown))
         {
             ClearResult();
             SetStatus(CuttingPlanTone.Bad,
                 "The selected plate is no longer current. Replan to continue.");
             return;
         }
-        if (plate.Parts.Count == 0)
+        selectedPlate = index;
+        CountScopePlates(shown);
+        if (shown.Parts.Count == 0)
         {
             PlateLine = "New plate (empty)";
             return;
         }
-        var planned = Proposal.Plates[0];
-        PlateLine = CuttingPlanText.DescribePlate(planned, $"Plate {plateNumber}", units);
+        var planned = Proposal.Plates[index];
+        PlateLine = CuttingPlanText.DescribePlate(planned, PlateName(index), units);
         Detail = CuttingPlanText.Remedy(planned)
             ?? (Issues.Count > 0 ? CuttingPlanText.SelectIssueHint : string.Empty);
         // Blocked or stale: the live plate stays on screen, numbered in its current order.
         if (CurrentPreview() == null && planned.CanApplyWithWarnings)
             PlateLine += " No current preview: the plate changed since planning.";
+    }
+
+    private string PlateName(int index) => plates.Length > 1
+        ? $"Plate {plateNumbers[index]} ({index + 1} of {plates.Length})"
+        : $"Plate {plateNumbers[index]}";
+
+    // Scopes the session to the current plate or to every plate with parts. The panel opens on
+    // the plate it was given; a later scope change starts from the plate on screen.
+    private void SetPlates(bool all, Plate current)
+    {
+        allPlates = all;
+        var nestPlates = host.NestPlates;
+        plates = ScopePlates(all, current);
+        plateNumbers = plates.Select(item => IndexByReference(nestPlates, item) + 1).ToArray();
+        selectedPlate = System.Math.Max(0, Array.IndexOf(plates, current));
+        CountScopePlates(current);
+    }
+
+    // The scope list's texts and visibility, counted once per scope change or plate shown
+    // rather than on every redraw of the panel.
+    private void CountScopePlates(Plate current)
+    {
+        var everyPlate = ScopePlates(true, current);
+        scopeChoices = [CurrentPlateScope, $"All plates ({everyPlate.Length})"];
+        showScope = allPlates || everyPlate is not [var only] || !ReferenceEquals(only, current);
+    }
+
+    // Every plate with parts, or only the current plate; the current one when none has parts.
+    private Plate[] ScopePlates(bool all, Plate current)
+    {
+        Plate[] scoped = all
+            ? host.NestPlates.Where(item => item.Parts.Count > 0).ToArray()
+            : [current];
+        return scoped.Length == 0 ? [current] : scoped;
+    }
+
+    // The plate on screen while it is in the nest, otherwise the one the panel opened on.
+    private Plate CurrentPlate() =>
+        host.ShownPlate != null && IndexByReference(host.NestPlates, host.ShownPlate) >= 0
+            ? host.ShownPlate
+            : openedPlate;
+
+    private static int IndexByReference(IReadOnlyList<Plate> list, Plate plate)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (ReferenceEquals(list[i], plate))
+                return i;
+        }
+        return -1;
     }
 
     /// <summary>
@@ -453,6 +640,7 @@ public sealed class PlanCuttingSession
             return;
         closeRequested = true;
         pendingReplan = false;
+        pendingScope = null;
         ClearResult();
         SetStatus(CuttingPlanTone.Neutral, "Closing… the preview was not applied.");
         var idle = inspection.RequestClose();
@@ -501,7 +689,8 @@ public sealed class PlanCuttingSession
             if (session.IsClosed || session.closeRequested || session.inspection.CloseRequested
                 || !session.inspection.IsRunning || session.generation != run)
                 return;
-            session.SetStatus(CuttingPlanTone.Neutral, CuttingPlanText.Planning(value, 1));
+            session.SetStatus(CuttingPlanTone.Neutral,
+                CuttingPlanText.Planning(value, session.plates.Length));
             session.RaiseChanged();
         });
     }

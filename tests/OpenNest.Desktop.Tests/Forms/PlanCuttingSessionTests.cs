@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
@@ -410,8 +411,208 @@ public class PlanCuttingSessionTests
         Assert.Empty(host.SavedParameters);
     }
 
-    private static PlanCuttingSession Session(Host host, Plate plate) =>
-        new(host, plate, plateNumber: 1, Parameters(), Units.Inches);
+    [Fact]
+    public void All_plates_plans_every_plate_with_parts_and_applies_them_as_one_step()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        nest.CreatePlate(); // Empty: not planned.
+        var second = AddPlannablePlate(nest);
+        recorder.Reset(); // The plates above are the history's start, not edits.
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate, allPlates: true);
+
+        session.Start();
+        host.Pump(session);
+
+        Assert.True(session.AllPlates);
+        Assert.Equal(2, session.PlateCount);
+        Assert.StartsWith("Plate 1 (1 of 2)", session.PlateLine);
+        Assert.False(session.CanShowPreviousPlate);
+        Assert.True(session.CanShowNextPlate);
+        Assert.Equal(["Current plate only", "All plates (2)"], session.ScopeChoices);
+        Assert.True(session.ShowScope);
+        Assert.True(session.ShowPager);
+
+        session.ShowPlate(1);
+
+        Assert.Same(second, host.Shown);
+        Assert.Same(second, session.Plate);
+        Assert.StartsWith("Plate 3 (2 of 2)", session.PlateLine);
+        // The second plate's plan: its one part, not the first plate's two.
+        Assert.Single(session.CurrentPreview().Parts);
+        Assert.True(session.CanShowPreviousPlate);
+        Assert.False(session.CanShowNextPlate);
+        Assert.True(session.CanApply);
+
+        session.Apply();
+
+        Assert.NotNull(plate.CuttingPlan);
+        Assert.NotNull(second.CuttingPlan);
+        Assert.Equal(1, recorder.History.UndoCount);
+        Assert.Equal(PlanCuttingSession.ChangeLabel, recorder.History.UndoLabel);
+    }
+
+    [Fact]
+    public void A_single_plate_nest_hides_the_scope_and_names_its_plate_alone()
+    {
+        var (_, plate, recorder) = PlannableNest();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+
+        Assert.False(session.ShowScope);
+        Assert.False(session.ShowPager);
+        Assert.Equal(PlanCuttingSession.CurrentPlateScopeIndex, session.ScopeIndex);
+        Assert.Equal(1, session.PlateCount);
+        Assert.StartsWith("Plate 1: ", session.PlateLine);
+        Assert.DoesNotContain("(1 of", session.PlateLine);
+        Assert.False(session.CanShowNextPlate);
+    }
+
+    [Fact]
+    public void Changing_the_scope_replans_and_is_remembered()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        AddPlannablePlate(nest);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+        host.Pump(session);
+        var single = session.Proposal;
+        Assert.True(session.ShowScope);
+
+        session.ChangeScope(true);
+
+        Assert.Equal([true], host.RememberedScopes);
+        Assert.True(session.IsPlanning);
+        host.Pump(session);
+        Assert.NotSame(single, session.Proposal);
+        Assert.Equal(2, session.Proposal.Plates.Count);
+        Assert.Equal(2, session.PlateCount);
+
+        // The same scope again does nothing.
+        session.ChangeScope(true);
+        Assert.Equal([true], host.RememberedScopes);
+        Assert.False(session.IsPlanning);
+
+        // Back to the current plate: the plate on screen alone.
+        session.ChangeScope(false);
+        host.Pump(session);
+        Assert.Equal(1, session.PlateCount);
+        Assert.Same(plate, session.Plate);
+    }
+
+    [Fact]
+    public void A_scope_chosen_during_a_run_applies_once_the_run_cancels()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        AddPlannablePlate(nest);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+        session.Start();
+
+        session.ChangeScope(true);
+
+        Assert.True(session.AllPlates);
+        Assert.Equal(1, session.PlateCount); // Still the running scope's plates.
+        Assert.Equal("Restarting…", session.StatusText);
+        host.Pump(session);
+        Assert.Equal(2, session.PlateCount);
+        Assert.Equal(2, session.Proposal.Plates.Count);
+        Assert.True(session.CanApply);
+    }
+
+    [Fact]
+    public void A_plate_removed_after_planning_says_so_when_shown()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        var second = AddPlannablePlate(nest);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate, allPlates: true);
+        session.Start();
+        host.Pump(session);
+        nest.Plates.Remove(second);
+        host.Showable = false;
+
+        session.ShowPlate(1);
+
+        Assert.Equal("The selected plate changed after planning. Replan to continue.",
+            session.Headline);
+        Assert.False(session.CanApply);
+        Assert.Null(session.CurrentPreview());
+        Assert.Equal(0, session.SelectedPlate); // Only a plate shown becomes the selected one.
+
+        // Replan plans the plates the nest has now, so the session recovers.
+        host.Showable = true;
+        session.Replan();
+        host.Pump(session);
+
+        Assert.Equal(1, session.PlateCount);
+        Assert.Same(plate, session.Plate);
+        Assert.True(session.CanApply);
+    }
+
+    [Fact]
+    public void Paging_keeps_the_plate_the_panel_opened_on_for_closing()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        var second = AddPlannablePlate(nest);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate, allPlates: true);
+        session.Start();
+        host.Pump(session);
+        Assert.True(session.ShowPager);
+        Assert.Equal(PlanCuttingSession.AllPlatesScopeIndex, session.ScopeIndex);
+
+        session.ShowNextPlate();
+
+        Assert.Same(second, session.Plate);
+        Assert.Same(plate, session.OpenedPlate);
+        session.ShowPreviousPlate();
+        Assert.Same(plate, session.Plate);
+        session.ShowNextPlate();
+        session.RequestClose();
+        Assert.Same(plate, session.OpenedPlate);
+    }
+
+    [Fact]
+    public void The_arrows_stay_off_while_there_is_no_plan_to_page()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        AddPlannablePlate(nest);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate, allPlates: true);
+        session.Start();
+        host.Pump(session);
+
+        // Out of range: nothing happens.
+        session.ShowPlate(-1);
+        session.ShowPlate(2);
+        Assert.Equal(0, session.SelectedPlate);
+        Assert.Same(plate, host.Shown);
+
+        // A changed plate drops the plan, and the arrows with it.
+        plate.Parts[0].Offset(1, 0);
+        Assert.False(session.IsPreviewCurrent());
+        Assert.False(session.CanShowPreviousPlate);
+        Assert.False(session.CanShowNextPlate);
+        session.ShowPlate(1);
+        Assert.Equal(0, session.SelectedPlate);
+    }
+
+    private static Plate AddPlannablePlate(Nest nest)
+    {
+        var plate = nest.CreatePlate();
+        plate.Size = new Size(60, 120);
+        var part = new Part(nest.Drawings.First());
+        part.Offset(new Vector(5, 5));
+        plate.Parts.Add(part);
+        return plate;
+    }
+
+    private static PlanCuttingSession Session(Host host, Plate plate, bool allPlates = false) =>
+        new(host, plate, Parameters(), Units.Inches, allPlates: allPlates);
 
     // Two 10 x 5 rectangles side by side on a 60 x 120 sheet: plans ready. Reversed lists the
     // part far from the origin first.
@@ -464,6 +665,12 @@ public class PlanCuttingSessionTests
         public ChangeScope BeginChange(string label) => recorder.BeginChange(label);
 
         public void Post(Action action) => posted.Enqueue(action);
+
+        public IReadOnlyList<Plate> NestPlates => recorder.Document.Nest.Plates.ToList();
+
+        public List<bool> RememberedScopes { get; } = [];
+
+        public void RememberScope(bool allPlates) => RememberedScopes.Add(allPlates);
 
         public List<CuttingParameters> SavedParameters { get; } = [];
 

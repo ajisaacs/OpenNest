@@ -67,7 +67,7 @@ namespace OpenNest.Avalonia
                 ReleasePlanCuttingLock(opening);
                 return;
             }
-            var session = new PlanCuttingSession(view, plate, nest.Plates.IndexOf(plate) + 1,
+            var session = new PlanCuttingSession(view, plate,
                 inputs.Parameters, nest.Units, inputs.Effort, inputs.CutTimes,
                 inputs.ThermalMaterial);
             planCuttingView = view;

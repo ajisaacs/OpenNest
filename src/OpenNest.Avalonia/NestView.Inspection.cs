@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Forms;
 using OpenNest.Undo;
 
@@ -130,6 +133,14 @@ namespace OpenNest.Avalonia
         ChangeScope IPlanCuttingHost.BeginChange(string label) => Tab.Undo.BeginChange(label);
 
         void IPlanCuttingHost.Post(Action action) => Dispatcher.UIThread.Post(action);
+
+        IReadOnlyList<Plate> IPlanCuttingHost.NestPlates => Tab.Document.Nest.Plates.ToList();
+
+        // The key WinForms' CuttingPlanAllPlates setting is stored under.
+        void IPlanCuttingHost.RememberScope(bool allPlates) =>
+            UserSettingsFile.Update(UserSettingsFile.DefaultPath,
+                settings => settings[PlanCuttingSession.AllPlatesSetting] =
+                    UserSettingText.Format(allPlates));
 
         /// <summary>
         /// Raised with the reason when edited cutting settings could not reach the nest's
