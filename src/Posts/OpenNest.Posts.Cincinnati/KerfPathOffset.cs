@@ -411,10 +411,17 @@ public static class KerfPathOffset
         var closing = segments[last];
         if (last < leadOut - 1)
         {
-            // An overcut follows: an inside corner leaves no corner arc at the closure.
+            // An overcut follows: an inside corner leaves no corner arc at the closure. The meet
+            // the main joins left lies on the first segment's offset only when the overcut
+            // retraces that segment; any other follower would skew the first edge, and leaving
+            // it untrimmed would enter on the wall, so neither is posted.
             var (turn, _) = Turn(closing.EndTangent, start.StartTangent);
-            if (corners[last] == null && sign * turn >= 0)
-                start.Start = closing.End;
+            if (corners[last] != null || sign * turn < 0)
+                return;
+            if (!Retraces(segments[last + 1], start))
+                throw Refuse(partName,
+                    "the cut runs on past its start without retracing its first edge");
+            start.Start = closing.End;
             return;
         }
 
@@ -437,6 +444,24 @@ public static class KerfPathOffset
         var meet = Intersection(closing, start, start.OriginalStart, partName);
         closing.End = meet;
         start.Start = meet;
+    }
+
+    /// <summary>
+    /// True when <paramref name="next"/> runs along <paramref name="first"/>'s offset.
+    /// </summary>
+    private static bool Retraces(Segment next, Segment first)
+    {
+        if (next.IsArc != first.IsArc)
+            return false;
+        if (next.IsArc)
+            return next.Rotation == first.Rotation
+                && next.Center.DistanceTo(first.Center) < MinLength
+                && System.Math.Abs(next.Radius - first.Radius) < MinLength;
+
+        var (cross, dot) = Turn(next.Direction, first.Direction);
+        var (offLine, _) = Turn(first.Start - next.Anchor, next.Direction);
+        return System.Math.Abs(cross) < TangentSine && dot > 0
+            && System.Math.Abs(offLine) < MinLength;
     }
 
     private static (double cross, double dot) Turn(Vector from, Vector to) =>

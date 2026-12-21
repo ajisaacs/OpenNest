@@ -279,6 +279,17 @@ public class KerfPathOffsetTests
         return $"{parts[0]} {R(parts[1])} {R(parts[2])} {parts[3]}";
     }
 
+    [Fact]
+    public void ExitThatDoesNotRetraceTheFirstEdge_AtAnInsideStartCorner_IsRefused()
+    {
+        // An untagged exit move reads as an overcut but leaves along a diagonal: neither the
+        // wall nor the skewed meet with it is a safe start.
+        var codes = Path(new Vector(0.5, 0.5), Vector.Zero, new Vector(2, 0), new Vector(2, 2),
+            new Vector(0, 2), Vector.Zero, new Vector(0.5, 0.5));
+
+        AssertRefused(codes, 0.1, "without retracing its first edge");
+    }
+
     private static void AssertRefused(List<ICode> codes, double distance, string cause)
     {
         var error = Assert.Throws<InvalidOperationException>(() =>

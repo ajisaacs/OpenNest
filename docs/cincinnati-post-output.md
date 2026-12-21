@@ -389,7 +389,8 @@ The post refuses the nest, before writing anything, when any plate with parts ha
 kerf, or when plates carry different kerfs (part and hole sub-programs are shared between
 plates, so they hold one offset). It refuses a feature it cannot offset safely, naming the part:
 an arc or a feature (a slot, a corner gap) not larger than the kerf allows, a path that turns
-straight back on itself, a rapid inside one cut (tabs, gaps), program variables in the path, an
+straight back on itself, a cut that runs on past an inside start corner without retracing its
+first edge, a rapid inside one cut (tabs, gaps), program variables in the path, an
 arc lead that meets the contour at an inside corner, or a head-height lock code at a corner the
 offset rounds. Move the lead-in or change the contour, or set Kerf compensation to
 `ControllerSide`, to post it.
