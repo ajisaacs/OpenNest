@@ -68,7 +68,7 @@ machine.
     | `OPENNEST_DATA_VOLUME` | Leave as `opennest-data`. This is where the nests are stored. |
     | `OPENNEST_WORKER_CPUS`, `OPENNEST_WORKER_MEMORY` | How many CPUs (fractions allowed) and how much memory the [server nesting](#server-jobs) worker may use. `2` and `4g` unless you change them. Less only makes jobs slower; leave room for the server and anything else on the machine. |
     | `OPENNEST_JOB_RETENTION_DAYS` | Days a finished server nest job is kept, reviewed or not, before it's deleted with its result. `7` unless you change it. |
-    | `OPENNEST_UPDATES` | `on` lets the server fetch OpenNest updates from GitHub and hand them to every PC in Database mode (it needs outbound HTTPS to github.com). `off` makes each PC check GitHub itself. |
+    | `OPENNEST_UPDATES` | `on` lets the server fetch OpenNest updates from GitHub and hand them to every PC in Database mode (it needs outbound HTTPS to api.github.com, github.com and GitHub's download host). `off` makes each PC check GitHub itself. |
 
     Don't put passwords or tokens in this file.
 
