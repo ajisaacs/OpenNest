@@ -127,7 +127,7 @@ Configuration...**; either way they're saved on the machine.
   [**Heat**](cutting-planner.md#cutting-settings) (**Don't start above**, the heat start
   limit) and **Head raise** for the thickness. Tick **Use for this thickness** to give it its own; unticked, nests of
   that thickness use the settings last used on each PC.
-- To give several thicknesses the same tabs, cutouts, marks and pierce, right-click the
+- To give several thicknesses the same tabs, cutouts, marks, pierce, heat and head raise, right-click the
   thickness in the list and choose **Copy Tabs & Pierce To...**. Tick the thicknesses
   to copy to (**Thinner**, **Thicker**, **All** and **None** tick them for you), then
   click **Copy**. For example, set tabs on 1/4" and copy them to every thinner
