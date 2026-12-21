@@ -55,6 +55,9 @@
         <!-- Cut-offs: MainWindow.CutOffs.cs. -->
         <MenuItem x:Name="NestAutomaticCutOffMenuItem" Header="Automatic _Scrap Cutoffs (All Plates)..."
                   Click="OnNestAutomaticCutOff" />
+        <!-- Plan Cutting over every plate with parts: MainWindow.PlanCutting.cs. -->
+        <MenuItem x:Name="NestPlanCuttingMenuItem" Header="_Plan Cutting (All Plates)..."
+                  Click="OnNestPlanCutting" />
         <Separator />
         <!-- Calculate Cut Time and Simulate Cutting: MainWindow.CutTime.cs. -->
         <MenuItem x:Name="NestCutTimeMenuItem" Header="Calculate Cut _Time" Click="OnCalculateNestCutTime" />

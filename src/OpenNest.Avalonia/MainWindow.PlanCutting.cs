@@ -22,9 +22,18 @@ namespace OpenNest.Avalonia
         private NestView planCuttingView;
 
         private void UpdatePlanCuttingCommands() =>
-            PlanCuttingMenuItem.IsEnabled = ActiveView?.PlateView.Plate != null;
+            PlanCuttingMenuItem.IsEnabled = NestPlanCuttingMenuItem.IsEnabled =
+                ActiveView?.PlateView.Plate != null;
 
-        private async void OnPlanCutting(object sender, RoutedEventArgs e)
+        // Plate > Plan Cutting: the plate on screen, as WinForms' Plate menu.
+        private void OnPlanCutting(object sender, RoutedEventArgs e) =>
+            OpenPlanCutting(allPlates: false);
+
+        // Nest > Plan Cutting (All Plates): every plate with parts, as WinForms' Nest menu.
+        private void OnNestPlanCutting(object sender, RoutedEventArgs e) =>
+            OpenPlanCutting(allPlates: true);
+
+        private async void OpenPlanCutting(bool allPlates)
         {
             var view = ActiveView;
             if (view?.PlateView.Plate == null || inspection != null
@@ -69,7 +78,7 @@ namespace OpenNest.Avalonia
             }
             var session = new PlanCuttingSession(view, plate,
                 inputs.Parameters, nest.Units, inputs.Effort, inputs.CutTimes,
-                inputs.ThermalMaterial);
+                inputs.ThermalMaterial, allPlates);
             planCuttingView = view;
             planCuttingLock = opening;
             view.PlanCuttingClosed += OnPlanCuttingClosed;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -44,6 +45,12 @@ namespace OpenNest.Avalonia
             Content = "Keep current part order",
         };
         private readonly Button replan = new() { Name = "Replan", Content = "Replan" };
+        // This plate or every plate with parts; shown only when they would plan different plates.
+        private readonly ComboBox scope = new() { Name = "Scope", Width = 200 };
+        private readonly Button previousPlate = PagerButton("PreviousPlate", "◀", "Previous plate");
+        private readonly Button nextPlate = PagerButton("NextPlate", "▶", "Next plate");
+        // Set while Show fills the scope list, so filling it is not taken as a choice.
+        private bool showingScope;
         private readonly Button settings = new()
         {
             Name = "LeadsAndTabs",
@@ -110,8 +117,13 @@ namespace OpenNest.Avalonia
                 Children =
                 {
                     banner,
-                    // Replan reruns the plan, so it sits at the top as WinForms' beside its scope.
-                    replan,
+                    // Replan reruns the chosen scope, so it sits beside the scope list.
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 8,
+                        Children = { scope, replan },
+                    },
                     DialogLayout.Group("Part cutting", new StackPanel
                     {
                         Spacing = 6,
@@ -126,7 +138,11 @@ namespace OpenNest.Avalonia
                             keepOrder,
                         },
                     }),
-                    plateLine,
+                    // The pager on the plate line, so it reads as moving between plates.
+                    new DockPanel
+                    {
+                        Children = { PagerRow(), plateLine },
+                    },
                     detail,
                     new TextBlock
                     {
@@ -148,6 +164,9 @@ namespace OpenNest.Avalonia
             acceptWarnings.IsCheckedChanged += (_, _) =>
                 session.AcceptWarnings = acceptWarnings.IsChecked == true;
             replan.Click += (_, _) => session.Replan();
+            scope.SelectionChanged += (_, _) => OnScopeChosen();
+            previousPlate.Click += (_, _) => session.ShowPreviousPlate();
+            nextPlate.Click += (_, _) => session.ShowNextPlate();
             settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
             apply.Click += (_, _) => session.Apply();
             close.Click += (_, _) => session.RequestClose();
@@ -176,6 +195,8 @@ namespace OpenNest.Avalonia
             detail.Text = session.Detail;
             detail.IsVisible = !string.IsNullOrEmpty(session.Detail);
             plateLine.Text = session.PlateLine;
+            ShowScope();
+            ShowPager();
             issues.ItemsSource = session.Issues.Select(Describe).ToList();
             acceptWarnings.IsVisible = session.ShowAcceptWarnings;
             acceptWarnings.IsChecked = session.AcceptWarnings;
@@ -188,6 +209,61 @@ namespace OpenNest.Avalonia
                 elapsed.Start();
             else
                 elapsed.Stop();
+        }
+
+        private void ShowScope()
+        {
+            showingScope = true;
+            try
+            {
+                // Refilled only when the choices changed, so a list left open stays open.
+                var choices = session.ScopeChoices;
+                var shown = scope.ItemsSource as IEnumerable<string>;
+                if (shown == null || !shown.SequenceEqual(choices))
+                    scope.ItemsSource = choices.ToList();
+                scope.SelectedIndex = session.ScopeIndex;
+            }
+            finally
+            {
+                showingScope = false;
+            }
+            scope.IsVisible = session.ShowScope;
+            scope.IsEnabled = !session.IsClosing;
+        }
+
+        private void OnScopeChosen()
+        {
+            if (!showingScope && scope.SelectedIndex >= 0)
+                session.ChangeScope(scope.SelectedIndex);
+        }
+
+        private void ShowPager()
+        {
+            previousPlate.IsVisible = nextPlate.IsVisible = session.ShowPager;
+            previousPlate.IsEnabled = session.CanShowPreviousPlate;
+            nextPlate.IsEnabled = session.CanShowNextPlate;
+        }
+
+        // As WinForms, the arrows sit on the plate line's row, centered on its text.
+        private Control PagerRow()
+        {
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 2,
+                Margin = new Thickness(0, 6, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { previousPlate, nextPlate },
+            };
+            DockPanel.SetDock(row, Dock.Left);
+            return row;
+        }
+
+        private static Button PagerButton(string name, string arrow, string tip)
+        {
+            var button = new Button { Name = name, Content = arrow, Padding = new Thickness(6, 2) };
+            ToolTip.SetTip(button, tip);
+            return button;
         }
 
         private static string Describe(OpenNest.Engine.CuttingPlanning.CuttingPlanDiagnosticRow row)

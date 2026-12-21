@@ -21,6 +21,8 @@ namespace OpenNest.Avalonia
             new Control[] { Canvas, PlateHeader, SidePanel };
 
         private (double Scale, double OriginX, double OriginY) inspectionViewport;
+        // The proposal drawn on the canvas, to tell a new plate's plan from the one shown.
+        private Plate drawnPreview;
 
         /// <summary>The Plan Cutting session shown in the side panel, or null.</summary>
         internal PlanCuttingSession PlanCutting { get; private set; }
@@ -61,6 +63,7 @@ namespace OpenNest.Avalonia
         }
 
         // Draws the plan on the plate while it matches, fitted as WinForms shows a plate's plan.
+        // After ◀ or ▶ the plate on screen changed, so its own plan replaces the one drawn.
         private void OnPlanCuttingChanged(object sender, EventArgs e)
         {
             var session = (PlanCuttingSession)sender;
@@ -68,10 +71,13 @@ namespace OpenNest.Avalonia
             if (preview == null)
             {
                 Canvas.ClearProposal();
+                drawnPreview = null;
                 return;
             }
-            if (Canvas.HasProposal)
+            if (Canvas.HasProposal && ReferenceEquals(drawnPreview, preview))
                 return;
+            Canvas.ClearProposal();
+            drawnPreview = preview;
             // Drawn only while the session still offers this very proposal.
             Canvas.ShowProposal(preview, () => ReferenceEquals(session.CurrentPreview(), preview));
             Canvas.ZoomToFit();
@@ -87,13 +93,16 @@ namespace OpenNest.Avalonia
             session.Closed -= OnPlanCuttingClosed;
             Canvas.ProposalStale -= OnProposalStale;
             PlanCutting = null;
+            drawnPreview = null;
             Canvas.ClearProposal();
             HideSidePanel();
-            // As WinForms: the planned plate and the zoom it had when the panel opened come back.
-            var index = Tab.Document.Nest.Plates.IndexOf(session.Plate);
-            if (index >= 0 && !ReferenceEquals(Canvas.Plate, session.Plate))
+            // As WinForms: the plate on screen when the panel opened, and its zoom, come back,
+            // whichever plate ◀/▶ showed last.
+            var opened = session.OpenedPlate;
+            var index = Tab.Document.Nest.Plates.IndexOf(opened);
+            if (index >= 0 && !ReferenceEquals(Canvas.Plate, opened))
                 ShowPlate(index);
-            if (ReferenceEquals(Canvas.Plate, session.Plate))
+            if (ReferenceEquals(Canvas.Plate, opened))
             {
                 ViewArea.UpdateLayout();
                 Canvas.RestoreViewport(inspectionViewport);
@@ -136,7 +145,8 @@ namespace OpenNest.Avalonia
 
         IReadOnlyList<Plate> IPlanCuttingHost.NestPlates => Tab.Document.Nest.Plates.ToList();
 
-        // The key WinForms' CuttingPlanAllPlates setting is stored under.
+        // The key WinForms' CuttingPlanAllPlates setting is stored under. Saved on the UI thread,
+        // as WinForms saves its settings.
         void IPlanCuttingHost.RememberScope(bool allPlates) =>
             UserSettingsFile.Update(UserSettingsFile.DefaultPath,
                 settings => settings[PlanCuttingSession.AllPlatesSetting] =

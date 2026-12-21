@@ -978,9 +978,14 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   cutouts, marks, pierce, heat in the Options temperature unit and head raise; the rules it
   shares with WinForms are `CuttingSettingsValues` and `LeadChoices`): OK with the same
   settings keeps the plan, otherwise they are saved at once (to the machine's thickness, or
-  this PC) and planning restarts, and Apply saves them as WinForms does. It has no All
-  Plates scope, Validate mode, scrap cut-offs, Clear Lead-ins & Cut-offs or issue
-  navigation yet.
+  this PC) and planning restarts, and Apply saves them as WinForms does. `Nest > Plan Cutting
+  (All Plates)...` plans every plate with parts at once: the panel's scope list (shown only when
+  the two scopes would plan different plates) switches between the plate on screen and all
+  plates, replanning and remembering the choice under WinForms' `CuttingPlanAllPlates`, the
+  ◀/▶ pager shows each plate with its plan, and Apply records every plate as one step. It has
+  no Validate mode, scrap cut-offs, Clear Lead-ins & Cut-offs, issue navigation, Plan Cutting
+  toolbar button (the one that opens with the remembered scope), per-plate parts grid or
+  part numbers in the proposed order yet.
 
 ### Best-effort fallback for imperfect geometry
 
