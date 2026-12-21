@@ -45,6 +45,23 @@ namespace OpenNest.Avalonia.Controls
                 tools.SetTool(new MeasureAreaTool(this));
         }
 
+        /// <summary>The zoom and pan, to put back with <see cref="RestoreViewport"/>.</summary>
+        public (double Scale, double OriginX, double OriginY) CaptureViewport() => view.Capture();
+
+        /// <summary>
+        /// Puts back a zoom and pan <see cref="CaptureViewport"/> took at the view's present size
+        /// (a closed side panel has already given the width back).
+        /// </summary>
+        public void RestoreViewport((double Scale, double OriginX, double OriginY) state)
+        {
+            if (Bounds.Width > 0 && Bounds.Height > 0)
+                view.Resize(Bounds.Width, Bounds.Height);
+            view.Restore(state);
+            fitPending = false;
+            InvalidateVisual();
+            ViewChanged?.Invoke(this, System.EventArgs.Empty);
+        }
+
         private void ZoomAboutCenter(double factor)
         {
             if (plate == null || Bounds.Width <= 0 || Bounds.Height <= 0)

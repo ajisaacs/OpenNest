@@ -77,19 +77,20 @@ namespace OpenNest.Avalonia
         }
 
         /// <summary>
-        /// While the simulator is open (or opening), as the WinForms main window while inspecting: Escape
-        /// closes it, the zoom keys zoom, and other Ctrl, Alt and command shortcuts (which could
-        /// change the nest) are swallowed. True when the key was taken.
+        /// While the simulator or Plan Cutting is open (or opening), as the WinForms main window
+        /// while inspecting: Escape closes it, the zoom keys zoom, and other Ctrl, Alt and command
+        /// shortcuts (which could change the nest) are swallowed. True when the key was taken.
         /// </summary>
-        private bool ProcessSimulatorKeys(KeyEventArgs e)
+        private bool ProcessInspectionKeys(KeyEventArgs e)
         {
-            // Also while the simulator is opening: the lock is already held then.
+            // Also while either is opening: the lock is already held then.
             if (inspection == null)
                 return false;
             var modifiers = e.KeyModifiers;
             if (e.Key == Key.Escape && modifiers == KeyModifiers.None)
             {
                 simulator?.Close();
+                planCuttingView?.PlanCutting?.RequestClose();
                 return true;
             }
             if (modifiers == KeyModifiers.Control && e.Key is Key.OemPlus or Key.Add)

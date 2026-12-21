@@ -8,10 +8,10 @@ using Avalonia.LogicalTree;
 namespace OpenNest.Avalonia
 {
     /// <summary>
-    /// Holds a nest view-only while it is inspected (the Cut Simulator), as the WinForms
-    /// inspection scope: every control of the window is disabled except the ones kept live (the
-    /// plate view and its header's plate and zoom buttons), the plate takes no edits and nothing
-    /// can be dropped on the window. Disposing puts each back as it was.
+    /// Holds a nest view-only while it is inspected (the Cut Simulator or Plan Cutting), as the
+    /// WinForms inspection scope: every control of the window is disabled except the ones kept
+    /// live (the plate view, its header's plate and zoom buttons and the side panel), the plate
+    /// takes no edits and nothing can be dropped on the window. Disposing puts each back as it was.
     /// </summary>
     internal sealed class InspectionLock : IDisposable
     {

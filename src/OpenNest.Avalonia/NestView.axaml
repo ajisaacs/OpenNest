@@ -102,7 +102,7 @@
     </Border>
     <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="#D0D4D8" />
     <DockPanel Grid.Column="2">
-      <Border DockPanel.Dock="Top" Padding="8,4" Background="White"
+      <Border x:Name="PlateHeader" DockPanel.Dock="Top" Padding="8,4" Background="White"
               BorderBrush="#D0D4D8" BorderThickness="0,0,0,1">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Button Content="&#x23EE;" ToolTip.Tip="First plate" Click="OnFirstPlate" />
@@ -119,7 +119,28 @@
           <Button Content="Area" ToolTip.Tip="Zoom To Area" Click="OnZoomToArea" />
         </StackPanel>
       </Border>
-      <c:PlateCanvas x:Name="Canvas" />
+      <!-- As the WinForms nest window's split view: the side panel (Plan Cutting) opens to the
+           right of the plate view, with its title and close button above the content
+           (NestView.Inspection.cs). -->
+      <Grid x:Name="ViewArea" ColumnDefinitions="*,Auto,Auto">
+        <c:PlateCanvas x:Name="Canvas" />
+        <GridSplitter x:Name="SidePanelSplitter" Grid.Column="1" Width="4"
+                      ResizeDirection="Columns" Background="#D0D4D8" IsVisible="False" />
+        <DockPanel x:Name="SidePanel" Grid.Column="2" Width="480" Background="White"
+                   IsVisible="False">
+          <Border DockPanel.Dock="Top" Height="30" Background="#F0F0F0" Padding="8,0,0,0">
+            <DockPanel>
+              <Button x:Name="SidePanelCloseButton" DockPanel.Dock="Right" Content="&#x00D7;"
+                      FontSize="16" Width="30" Background="Transparent" BorderThickness="0"
+                      Padding="0" HorizontalContentAlignment="Center" VerticalAlignment="Stretch"
+                      ToolTip.Tip="Close (Esc)" Click="OnSidePanelClose" />
+              <TextBlock x:Name="SidePanelTitle" FontWeight="Bold" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+          </Border>
+          <ContentControl x:Name="SidePanelContent" />
+        </DockPanel>
+      </Grid>
     </DockPanel>
   </Grid>
 </UserControl>

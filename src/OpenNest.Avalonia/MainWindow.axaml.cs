@@ -330,6 +330,7 @@ namespace OpenNest.Avalonia
             CopyMenuItem.IsEnabled = view != null;
             UpdateExportCommands(view != null);
             UpdateCutTimeCommands();
+            UpdatePlanCuttingCommands();
             Title = view == null
                 ? "OpenNest (Avalonia prototype)"
                 : $"{view.Tab.Name} - OpenNest (Avalonia prototype)";
@@ -454,6 +455,8 @@ namespace OpenNest.Avalonia
                 // Set before Avalonia closes the owned dialogs, whose awaiters then resume.
                 closed = true;
                 nesting?.Cancel();
+                // A running plan stops with the window; nothing was applied.
+                planCuttingView?.PlanCutting?.RequestClose();
                 SaveAllViewToggles();
                 return;
             }
@@ -678,7 +681,7 @@ namespace OpenNest.Avalonia
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (ProcessSimulatorKeys(e))
+            if (ProcessInspectionKeys(e))
             {
                 e.Handled = true;
                 return;

@@ -1,18 +1,120 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using OpenNest.Forms;
+using OpenNest.Undo;
 
 namespace OpenNest.Avalonia
 {
-    public partial class NestView
+    public partial class NestView : IPlanCuttingHost
     {
         /// <summary>
         /// What stays live while the nest is inspected, as the WinForms nest window's plate
-        /// buttons and zoom buttons: the plate view and the header above it.
+        /// buttons and zoom buttons: the plate view, the header above it and the side panel.
         /// </summary>
         internal IReadOnlyCollection<Control> InspectionControls =>
-            new Control[] { Canvas, (Canvas.Parent as DockPanel)?.Children.OfType<Border>().FirstOrDefault() }
-                .Where(control => control != null)
-                .ToList();
+            new Control[] { Canvas, PlateHeader, SidePanel };
+
+        private (double Scale, double OriginX, double OriginY) inspectionViewport;
+
+        /// <summary>The Plan Cutting session shown in the side panel, or null.</summary>
+        internal PlanCuttingSession PlanCutting { get; private set; }
+
+        /// <summary>
+        /// Raised with the session once the Plan Cutting panel closed and the view was put back.
+        /// </summary>
+        internal event EventHandler<PlanCuttingSession> PlanCuttingClosed;
+
+        /// <summary>
+        /// Shows <paramref name="session"/> in the side panel, as the WinForms nest window: the
+        /// panel opens beside the plate view, the plan is drawn on the plate while it still
+        /// matches, and closing puts the planned plate and its zoom back. The caller holds the
+        /// inspection lock and starts the session.
+        /// </summary>
+        internal void OpenPlanCutting(PlanCuttingSession session)
+        {
+            PlanCutting = session;
+            inspectionViewport = Canvas.CaptureViewport();
+            ShowSidePanel(new PlanCuttingPanel(session), PlanCuttingSession.Title);
+            Canvas.ProposalStale += OnProposalStale;
+            session.Changed += OnPlanCuttingChanged;
+            session.Closed += OnPlanCuttingClosed;
+        }
+
+        // Draws the plan on the plate while it matches, fitted as WinForms shows a plate's plan.
+        private void OnPlanCuttingChanged(object sender, EventArgs e)
+        {
+            var session = (PlanCuttingSession)sender;
+            var preview = session.CurrentPreview();
+            if (preview == null)
+            {
+                Canvas.ClearProposal();
+                return;
+            }
+            if (Canvas.HasProposal)
+                return;
+            // Drawn only while the session still offers this very proposal.
+            Canvas.ShowProposal(preview, () => ReferenceEquals(session.CurrentPreview(), preview));
+            Canvas.ZoomToFit();
+        }
+
+        // The plate changed under a drawn plan: the session says so and drops it.
+        private void OnProposalStale(object sender, EventArgs e) => PlanCutting?.IsPreviewCurrent();
+
+        private void OnPlanCuttingClosed(object sender, EventArgs e)
+        {
+            var session = (PlanCuttingSession)sender;
+            session.Changed -= OnPlanCuttingChanged;
+            session.Closed -= OnPlanCuttingClosed;
+            Canvas.ProposalStale -= OnProposalStale;
+            PlanCutting = null;
+            Canvas.ClearProposal();
+            HideSidePanel();
+            // As WinForms: the planned plate and the zoom it had when the panel opened come back.
+            var index = Tab.Document.Nest.Plates.IndexOf(session.Plate);
+            if (index >= 0 && !ReferenceEquals(Canvas.Plate, session.Plate))
+                ShowPlate(index);
+            if (ReferenceEquals(Canvas.Plate, session.Plate))
+            {
+                ViewArea.UpdateLayout();
+                Canvas.RestoreViewport(inspectionViewport);
+            }
+            PlanCuttingClosed?.Invoke(this, session);
+        }
+
+        private void ShowSidePanel(Control content, string title)
+        {
+            SidePanelContent.Content = content;
+            SidePanelTitle.Text = title;
+            SidePanel.IsVisible = SidePanelSplitter.IsVisible = true;
+        }
+
+        private void HideSidePanel()
+        {
+            SidePanel.IsVisible = SidePanelSplitter.IsVisible = false;
+            SidePanelContent.Content = null;
+            SidePanelTitle.Text = string.Empty;
+        }
+
+        /// <summary>The side panel's ×, as Escape: closes Plan Cutting without applying.</summary>
+        private void OnSidePanelClose(object sender, RoutedEventArgs e) =>
+            PlanCutting?.RequestClose();
+
+        Plate IPlanCuttingHost.ShownPlate => Canvas.Plate;
+
+        bool IPlanCuttingHost.ShowPlate(Plate plate)
+        {
+            var index = Tab.Document.Nest.Plates.IndexOf(plate);
+            if (index < 0)
+                return false;
+            ShowPlate(index);
+            return ReferenceEquals(Canvas.Plate, plate);
+        }
+
+        ChangeScope IPlanCuttingHost.BeginChange(string label) => Tab.Undo.BeginChange(label);
+
+        void IPlanCuttingHost.Post(Action action) => Dispatcher.UIThread.Post(action);
     }
 }

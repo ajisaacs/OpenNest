@@ -105,6 +105,9 @@
         </MenuItem>
         <MenuItem x:Name="SimulateCuttingMenuItem" Header="_Simulate Cutting" Click="OnSimulateCutting" />
         <Separator />
+        <!-- Plan Cutting's side panel: MainWindow.PlanCutting.cs. -->
+        <MenuItem x:Name="PlanCuttingMenuItem" Header="_Plan Cutting..." Click="OnPlanCutting" />
+        <Separator />
         <MenuItem x:Name="ViewInCadMenuItem" Header="_View in CAD" Click="OnViewInCad" />
       </MenuItem>
       <MenuItem Header="_View">

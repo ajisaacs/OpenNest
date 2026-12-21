@@ -968,6 +968,14 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   drawing-local frame, then apply the part placement once. Absolute (G90) programs
   therefore follow moves and clones just like incremental (G91) programs; displaying a
   part does not rewrite its program or coordinate mode.
+- Both desktops share the panel's headline, plate-line, block-reason and remedy texts
+  (`CuttingPlanText` in `OpenNest.Desktop`). The Avalonia app so far has `Plate > Plan
+  Cutting...` for the plate on screen over the shared `PlanCuttingSession`: the same side
+  panel (headline with elapsed time, Keep current part order, Replan, the plate line, the
+  issues, Accept the unverified plan, Apply, Close), the inspection lock, the preview drawn
+  over the live sheet while it matches the plate, and Apply as one `Plan Cutting` step. It
+  has no All Plates scope, Validate mode, `Leads & Tabs...`, scrap cut-offs, Clear
+  Lead-ins & Cut-offs or issue navigation yet, so it saves no cutting settings.
 
 ### Best-effort fallback for imperfect geometry
 

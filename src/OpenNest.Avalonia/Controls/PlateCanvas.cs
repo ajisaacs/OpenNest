@@ -236,6 +236,8 @@ namespace OpenNest.Avalonia.Controls
             var shown = new HashSet<Part>(plate.Parts);
             if (tools?.Current is PlaceTool place)
                 shown.UnionWith(place.Previews);
+            if (proposal != null)
+                shown.UnionWith(proposal.Parts);
             foreach (var stale in paths.Keys.Where(part => !shown.Contains(part)).ToList())
                 paths.Remove(stale);
             var drawings = new HashSet<Drawing>(plate.Parts.Select(part => part.BaseDrawing));
@@ -317,11 +319,13 @@ namespace OpenNest.Avalonia.Controls
                 DrawOrigin = Options.DrawOrigin,
             };
             if (plate != null)
-                BuildScene(scene);
+                BuildScene(scene, ProposalToDraw() ?? plate);
             context.Custom(new PlateDrawOperation(scene));
         }
 
-        private void BuildScene(Scene scene)
+        // The sheet is the live plate's; the parts, cut-offs and overlays are those of shown: a
+        // Plan Cutting proposal, or the plate itself.
+        private void BuildScene(Scene scene, Plate shown)
         {
             var options = Options;
             var visible = view.VisibleWorld();
@@ -344,9 +348,9 @@ namespace OpenNest.Avalonia.Controls
             }
 
             var palette = scene.Palette;
-            for (var i = 0; i < plate.Parts.Count; i++)
+            for (var i = 0; i < shown.Parts.Count; i++)
             {
-                var part = plate.Parts[i];
+                var part = shown.Parts[i];
                 var partPaths = PathsFor(part);
                 var bounds = partPaths.StrokeBounds;
                 var placed = bounds == null ? null : bounds.Translate(part.Location.X, part.Location.Y);
@@ -373,37 +377,37 @@ namespace OpenNest.Avalonia.Controls
                 }
             }
 
-            if (options.DrawOffset && plate.PartSpacing > 0)
+            if (options.DrawOffset && shown.PartSpacing > 0)
             {
-                foreach (var part in plate.Parts)
-                    scene.Offsets.Add((OffsetFor(part, plate.PartSpacing, options.OffsetTolerance), part.Location));
+                foreach (var part in shown.Parts)
+                    scene.Offsets.Add((OffsetFor(part, shown.PartSpacing, options.OffsetTolerance), part.Location));
             }
             if (options.DrawBounds)
-                scene.SelectionBounds = PlateOverlays.SelectionBounds(selection.Parts.Where(plate.Parts.Contains));
+                scene.SelectionBounds = PlateOverlays.SelectionBounds(selection.Parts.Where(shown.Parts.Contains));
             if (options.DrawRapid)
-                scene.Rapids = PlateOverlays.Rapids(plate);
+                scene.Rapids = PlateOverlays.Rapids(shown);
             if (options.DrawPiercePoints)
-                scene.PiercePoints = PlateOverlays.PiercePoints(plate);
+                scene.PiercePoints = PlateOverlays.PiercePoints(shown);
             if (options.DrawCutDirection)
-                scene.Arrows = PlateOverlays.CutDirection(plate, view.LengthToWorld(60));
+                scene.Arrows = PlateOverlays.CutDirection(shown, view.LengthToWorld(60));
 
-            scene.Clamps = PlateOverlays.Clamps(plate);
-            scene.RemovedClamps = PlateOverlays.RemovedClamps(plate);
-            BuildCutOffs(scene);
+            scene.Clamps = PlateOverlays.Clamps(shown);
+            scene.RemovedClamps = PlateOverlays.RemovedClamps(shown);
+            BuildCutOffs(scene, shown);
             if (tools.Current is SelectTool { Window: { } window })
                 scene.Window = window;
-            BuildCommonLines(scene);
+            BuildCommonLines(scene, shown);
             if (options.DrawSupport)
-                BuildSupport(scene);
+                BuildSupport(scene, shown);
             BuildSimulation(scene);
             BuildToolOverlays(scene);
             BuildCutOffToolOverlays(scene);
         }
 
         // A selected cut-off is drawn solid blue in place of its dashes, as in WinForms.
-        private void BuildCutOffs(Scene scene)
+        private void BuildCutOffs(Scene scene, Plate shown)
         {
-            foreach (var cutOff in plate.CutOffs)
+            foreach (var cutOff in shown.CutOffs)
             {
                 var program = cutOff.Drawing?.Program;
                 if (program == null || program.Codes.Count == 0)
@@ -415,9 +419,9 @@ namespace OpenNest.Avalonia.Controls
             }
         }
 
-        private void BuildCommonLines(Scene scene)
+        private void BuildCommonLines(Scene scene, Plate shown)
         {
-            if (plate.CommonLines is not { Count: > 0 } groups)
+            if (shown.CommonLines is not { Count: > 0 } groups)
             {
                 commonLineChecks.Clear();
                 return;
@@ -446,22 +450,22 @@ namespace OpenNest.Avalonia.Controls
             }
         }
 
-        private void BuildSupport(Scene scene)
+        private void BuildSupport(Scene scene, Plate shown)
         {
-            if (plate.SupportBed is not { } bed)
+            if (shown.SupportBed is not { } bed)
                 return;
             // Grid points and slats only while they are at least 6 pixels apart on screen.
             const double minimumSpacing = 6;
             if (bed is SupportGrid grid
                 && view.LengthToScreen(System.Math.Min(grid.PitchX, grid.PitchY)) >= minimumSpacing)
-                scene.GridPoints = grid.PointsIn(scene.Sheet, plate.Quadrant);
+                scene.GridPoints = grid.PointsIn(scene.Sheet, shown.Quadrant);
             else if (bed is SupportSlats slats && view.LengthToScreen(slats.Pitch) >= minimumSpacing)
-                scene.Slats = slats.SlatsIn(scene.Sheet, plate.Quadrant);
+                scene.Slats = slats.SlatsIn(scene.Sheet, shown.Quadrant);
 
-            var clearance = PlateOverlays.SupportClearance(plate);
-            foreach (var part in plate.Parts)
+            var clearance = PlateOverlays.SupportClearance(shown);
+            foreach (var part in shown.Parts)
             {
-                var support = supports.Analyze(part, bed, plate.Quadrant, clearance);
+                var support = supports.Analyze(part, bed, shown.Quadrant, clearance);
                 if (support is not { IsComplete: true })
                     continue;
                 scene.Supports.Add(new SupportItem(support.Contacts, support.CenterOfGravity, support.IsSupported,
@@ -549,8 +553,9 @@ namespace OpenNest.Avalonia.Controls
                     : point.Properties.IsRightButtonPressed ? ToolButton.Right : ToolButton.None;
                 tools.Current.PointerMoved(ToolPointerAt(at, button, e.KeyModifiers));
                 // As WinForms: the part under the cursor is highlighted only in Select, while no
-                // button is held.
+                // button is held, and not over a Plan Cutting proposal (its parts are copies).
                 var hovered = button == ToolButton.None && tools.Current is SelectTool
+                    && proposal == null
                     ? hitTester.PartAt(plate, CursorWorld.Value) : null;
                 if (!ReferenceEquals(hovered, HoveredPart))
                 {
