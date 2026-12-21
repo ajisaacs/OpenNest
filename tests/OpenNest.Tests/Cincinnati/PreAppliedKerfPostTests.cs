@@ -22,8 +22,8 @@ public class PreAppliedKerfPostTests
         {
             var hole = new Program(Mode.Absolute);
             hole.Codes.Add(new RapidMove(Vector.Zero));
-            hole.Codes.Add(new LinearMove(new Vector(0, -r)) { Layer = LayerType.Leadin });
-            hole.Codes.Add(new ArcMove(new Vector(0, -r), Vector.Zero, RotationType.CCW));
+            hole.Codes.Add(new LinearMove(new Vector(r, 0)) { Layer = LayerType.Leadin });
+            hole.Codes.Add(new ArcMove(new Vector(r, 0), Vector.Zero, RotationType.CCW));
             pgm.Codes.Add(new SubProgramCall { Id = 1, Program = hole, Offset = new Vector(5, 5) });
         }
 
@@ -68,9 +68,20 @@ public class PreAppliedKerfPostTests
         Assert.Contains("G1 X11.005 Y2", output);
         Assert.Contains("G2 X11 Y1.995 I", output);
         Assert.Contains("G1 X1 Y1.995", output);
+        Assert.Contains("G2 X0.995 Y2 I0 J0.005\n", output);
         Assert.DoesNotContain("G41", output);
         Assert.DoesNotContain("G42", output);
         Assert.DoesNotContain("G40", output);
+    }
+
+    [Fact]
+    public void PreApplied_HoleWithARadialLineLeadIn_PostsAFullCircle()
+    {
+        var output = CincinnatiReplay.Post(
+            NestOf(SquarePlate(0.01, holeRadius: 1)), Config(KerfMode.PreApplied));
+
+        Assert.Contains("G1 X0.995 Y0 F#126\n", output);
+        Assert.Contains("G3 I-0.995 J0 F[#148*#128]\n", output);
     }
 
     [Fact]

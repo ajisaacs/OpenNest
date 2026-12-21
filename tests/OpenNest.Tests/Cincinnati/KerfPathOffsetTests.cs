@@ -17,6 +17,7 @@ public class KerfPathOffsetTests
     private static string Describe(ICode code) => code switch
     {
         RapidMove r => $"R {N(r.EndPoint.X)} {N(r.EndPoint.Y)}",
+        Comment c => c.Value,
         LinearMove l => $"L {N(l.EndPoint.X)} {N(l.EndPoint.Y)} {l.Layer}",
         ArcMove a => $"A {N(a.EndPoint.X)} {N(a.EndPoint.Y)} C {N(a.CenterPoint.X)} "
             + $"{N(a.CenterPoint.Y)} {a.Rotation} {a.Layer}",
@@ -54,6 +55,7 @@ public class KerfPathOffsetTests
             "L 10.1 0 Cut",
             "A 10 -0.1 C 10 0 CW Cut",
             "L 0 -0.1 Cut",
+            "A -0.1 0 C 0 0 CW Cut",
         }, Offset(codes, KerfType.Left, 0.1));
     }
 
@@ -80,7 +82,7 @@ public class KerfPathOffsetTests
     }
 
     [Fact]
-    public void InsideCorners_TrimBothNeighbors_IncludingTheClosingCorner()
+    public void InsideCorners_TrimBothNeighbors_AndTheLeadInEndsAtTheTrimmedClosure()
     {
         var codes = Path(new Vector(0.5, 0.5), Vector.Zero, new Vector(2, 0), new Vector(2, 2),
             new Vector(0, 2), Vector.Zero);
@@ -88,7 +90,7 @@ public class KerfPathOffsetTests
         Assert.Equal(new[]
         {
             "R 0.5 0.5",
-            $"L {N(0.1 + 0.1 * System.Math.Sqrt(2))} 0.1 Leadin",
+            "L 0.1 0.1 Leadin",
             "L 1.9 0.1 Cut",
             "L 1.9 1.9 Cut",
             "L 0.1 1.9 Cut",
@@ -105,12 +107,124 @@ public class KerfPathOffsetTests
         Assert.Equal(new[]
         {
             "R 0.5 0.5",
-            $"L 0.1 {N(0.1 + 0.1 * System.Math.Sqrt(2))} Leadin",
+            "L 0.1 0.1 Leadin",
             "L 0.1 1.9 Cut",
             "L 1.9 1.9 Cut",
             "L 1.9 0.1 Cut",
             "L 0.1 0.1 Cut",
         }, Offset(codes, KerfType.Right, 0.1));
+    }
+
+    private static readonly string[] OffsetSquareFromItsLeftEdge =
+    {
+        "L -0.1 10 Cut",
+        "A 0 10.1 C 0 10 CW Cut",
+        "L 10 10.1 Cut",
+        "A 10.1 10 C 10 10 CW Cut",
+        "L 10.1 0 Cut",
+        "A 10 -0.1 C 10 0 CW Cut",
+        "L 0 -0.1 Cut",
+        "A -0.1 0 C 0 0 CW Cut",
+    };
+
+    /// <summary>A CW 10x10 square entered and left at (0,5) by perpendicular line leads.</summary>
+    private static List<ICode> MidEdgeSquare(double overcut)
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(new Vector(-0.5, 5)),
+            new LinearMove(new Vector(0, 5)) { Layer = LayerType.Leadin },
+        };
+        var points = new[]
+        {
+            new Vector(0, 10), new Vector(10, 10), new Vector(10, 0), Vector.Zero, new Vector(0, 5),
+        };
+        codes.AddRange(points.Select(p => new LinearMove(p) { Layer = LayerType.Cut }));
+        if (overcut > 0)
+            codes.Add(new LinearMove(new Vector(0, 5 + overcut)) { Layer = LayerType.Cut });
+        codes.Add(new LinearMove(new Vector(-0.5, 5 + overcut)) { Layer = LayerType.Leadout });
+        return codes;
+    }
+
+    [Fact]
+    public void MidEdgeLeads_MeetTheOffsetEdge_SoTheClosureLeavesNoNib()
+    {
+        var expected = new[] { "R -0.5 5", "L -0.1 5 Leadin" }
+            .Concat(OffsetSquareFromItsLeftEdge)
+            .Concat(new[] { "L -0.1 5 Cut", "L -0.5 4.9 Leadout" });
+
+        Assert.Equal(expected, Offset(MidEdgeSquare(0), KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void MidEdgeLeads_WithAnOvercut_LeaveFromTheOffsetOvercutEnd()
+    {
+        var expected = new[] { "R -0.5 5", "L -0.1 5 Leadin" }
+            .Concat(OffsetSquareFromItsLeftEdge)
+            .Concat(new[] { "L -0.1 5 Cut", "L -0.1 5.3 Cut", "L -0.5 5.2 Leadout" });
+
+        Assert.Equal(expected, Offset(MidEdgeSquare(0.3), KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void LeadsAtAConvexCorner_EnterAndLeaveAtTheOffsetStart()
+    {
+        var codes = Path(new Vector(-0.5, -0.5), Vector.Zero, new Vector(0, 10),
+            new Vector(10, 10), new Vector(10, 0), Vector.Zero);
+        codes.Add(new LinearMove(new Vector(-0.5, -0.5)) { Layer = LayerType.Leadout });
+        var shift = 0.1 / System.Math.Sqrt(2);
+
+        var expected = new[] { "R -0.5 -0.5", "L -0.1 0 Leadin" }
+            .Concat(OffsetSquareFromItsLeftEdge)
+            .Concat(new[] { $"L {N(-0.5 + shift)} {N(-0.5 - shift)} Leadout" });
+
+        Assert.Equal(expected, Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void LeadsAtAConcaveCorner_EnterAndLeaveAtTheTrimmedClosure()
+    {
+        var codes = Path(new Vector(0.5, 0.5), Vector.Zero, new Vector(2, 0), new Vector(2, 2),
+            new Vector(0, 2), Vector.Zero);
+        codes.Add(new LinearMove(new Vector(0.5, 0.5)) { Layer = LayerType.Leadout });
+        var shift = 0.1 / System.Math.Sqrt(2);
+
+        Assert.Equal(new[]
+        {
+            "R 0.5 0.5",
+            "L 0.1 0.1 Leadin",
+            "L 1.9 0.1 Cut",
+            "L 1.9 1.9 Cut",
+            "L 0.1 1.9 Cut",
+            "L 0.1 0.1 Cut",
+            $"L {N(0.5 - shift)} {N(0.5 + shift)} Leadout",
+        }, Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void HoleWithARadialLineLeadIn_StaysAFullCircle()
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(Vector.Zero),
+            new LinearMove(new Vector(1, 0)) { Layer = LayerType.Leadin },
+            new ArcMove(new Vector(1, 0), Vector.Zero, RotationType.CCW),
+        };
+
+        Assert.Equal(new[] { "R 0 0", "L 0.9 0 Leadin", "A 0.9 0 C 0 0 CCW Cut" },
+            Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void NoLeadIn_KeepsTheFirstEdgeParallel_AndStepsOutFromThePierce()
+    {
+        var codes = new List<ICode> { new RapidMove(Vector.Zero) };
+        codes.AddRange(new[] { new Vector(0, 10), new Vector(10, 10), new Vector(10, 0), Vector.Zero }
+            .Select(p => new LinearMove(p) { Layer = LayerType.Cut }));
+
+        var expected = new[] { "R 0 0", "L -0.1 0 Leadin" }.Concat(OffsetSquareFromItsLeftEdge);
+
+        Assert.Equal(expected, Offset(codes, KerfType.Left, 0.1));
     }
 
     private static void AssertRefused(List<ICode> codes, double distance, string cause)

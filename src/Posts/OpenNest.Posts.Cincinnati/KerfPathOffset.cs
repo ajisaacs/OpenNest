@@ -47,26 +47,128 @@ public static class KerfPathOffset
         var sign = side == KerfType.Left ? 1.0 : -1.0;
         foreach (var segment in segments)
             OffsetSegment(segment, sign * distance, partName);
-        segments[0].Start = segments[0].IsArc ? segments[0].Start : pierce;
+
+        // The contour runs from the first segment after the lead-in to the lead-out; leads
+        // meet it where its own offset starts and ends and never trim it.
+        var contour = segments.FindIndex(s => s.Layer != LayerType.Leadin);
+        var leadOut = contour < 0 ? -1 : segments.FindIndex(contour, IsLeadOut);
+        if (leadOut < 0)
+            leadOut = segments.Count;
+        if (contour < 0 || contour >= leadOut)
+            (contour, leadOut) = (0, segments.Count);
+
+        // Only a line lead-in starts at the pierce; anything else keeps its offset start
+        // and is reached by a short move from the pierce.
+        var piercesLeadIn = contour > 0 && !segments[0].IsArc;
+        if (piercesLeadIn)
+            Retarget(segments[0], pierce, segments[0].End);
 
         var corners = new Segment[segments.Count];
         for (var i = 0; i + 1 < segments.Count; i++)
-            corners[i] = Join(segments[i], segments[i + 1], sign, distance, partName);
-        CloseContour(segments, corners, sign, partName);
+            if (i + 1 != contour && i + 1 != leadOut)
+                corners[i] = Join(segments[i], segments[i + 1], sign, distance, partName);
+        CloseContour(segments, corners, contour, leadOut, sign, distance, partName);
+
+        if (contour > 0)
+            corners[contour - 1] = JoinLeadIn(
+                segments[contour - 1], segments[contour], sign, distance, partName);
+        Segment leadOutBridge = null;
+        if (leadOut < segments.Count)
+            leadOutBridge = JoinLeadOut(corners[leadOut - 1]?.End ?? segments[leadOut - 1].End,
+                segments[leadOut - 1], segments[leadOut], sign, distance, partName);
 
         foreach (var segment in segments)
             Validate(segment, partName);
 
-        if (segments[0].IsArc && pierce.DistanceTo(segments[0].Start) > MinLength)
+        if (!piercesLeadIn && pierce.DistanceTo(segments[0].Start) > MinLength)
             output.Add(new LinearMove(segments[0].Start) { Layer = LayerType.Leadin });
         for (var i = 0; i < segments.Count; i++)
         {
             output.Add(segments[i].ToMotion());
             if (corners[i] != null)
                 output.Add(corners[i].ToMotion());
+            if (i + 1 == leadOut && leadOutBridge != null)
+                output.Add(leadOutBridge.ToMotion());
         }
 
         return output;
+    }
+
+    private static bool IsLeadOut(Segment segment) => segment.Layer == LayerType.Leadout;
+
+    /// <summary>Moves a line's ends; its direction follows.</summary>
+    private static void Retarget(Segment line, Vector start, Vector end)
+    {
+        line.Start = start;
+        line.End = end;
+        line.Anchor = end;
+        if (start.DistanceTo(end) >= MinLength)
+            line.Direction = (end - start).Normalize();
+    }
+
+    /// <summary>
+    /// Ends the lead-in where the contour's offset starts: a line lead-in is retargeted there;
+    /// an arc lead-in that does not already meet it gets an outside-corner arc to it.
+    /// </summary>
+    private static Segment JoinLeadIn(
+        Segment lead, Segment contour, double sign, double distance, string partName)
+    {
+        if (!lead.IsArc)
+        {
+            Retarget(lead, lead.Start, contour.Start);
+            return null;
+        }
+
+        if (lead.End.DistanceTo(contour.Start) < MinLength)
+        {
+            lead.End = contour.Start;
+            return null;
+        }
+
+        return BridgeArcLead(lead.End, contour.Start, lead.EndTangent, contour.StartTangent,
+            contour.OriginalStart, sign, distance, lead.Layer, partName);
+    }
+
+    /// <summary>
+    /// Starts the lead-out where the contour's offset ends (<paramref name="contourEnd"/>): a
+    /// line lead-out is retargeted from there; an arc lead-out that does not already meet it is
+    /// reached by an outside-corner arc.
+    /// </summary>
+    private static Segment JoinLeadOut(Vector contourEnd, Segment contour, Segment lead,
+        double sign, double distance, string partName)
+    {
+        if (!lead.IsArc)
+        {
+            Retarget(lead, contourEnd, lead.End);
+            return null;
+        }
+
+        if (contourEnd.DistanceTo(lead.Start) < MinLength)
+        {
+            lead.Start = contourEnd;
+            return null;
+        }
+
+        return BridgeArcLead(contourEnd, lead.Start, contour.EndTangent, lead.StartTangent,
+            contour.OriginalEnd, sign, distance, lead.Layer, partName);
+    }
+
+    /// <summary>
+    /// An arc lead that turns off the contour at an outside corner is joined to it the way two
+    /// contour segments are: an arc of the offset distance around the original vertex. Any other
+    /// gap would have to cut through the part or skip some of its edge, so it is refused.
+    /// </summary>
+    private static Segment BridgeArcLead(Vector from, Vector to, Vector inTangent,
+        Vector outTangent, Vector vertex, double sign, double distance, LayerType layer,
+        string partName)
+    {
+        var (cross, _) = Turn(inTangent, outTangent);
+        var onCorner = System.Math.Abs(from.DistanceTo(vertex) - distance) < MinLength
+            && System.Math.Abs(to.DistanceTo(vertex) - distance) < MinLength;
+        if (sign * cross >= 0 || !onCorner)
+            throw Refuse(partName,
+                "an arc lead-in or lead-out meets the contour at an inside corner");
+        return Corner(from, to, vertex, distance, sign, layer);
     }
 
     private sealed class Segment
@@ -261,49 +363,40 @@ public static class KerfPathOffset
     }
 
     /// <summary>
-    /// Where the contour closes on its own first segment with no overcut, an inside corner
-    /// there would gouge the part: trim the last contour segment back to the first one.
+    /// Closes the contour on its own offset start when it ends at its start vertex with no
+    /// overcut: an outside corner there gets its arc and an inside corner trims both the closing
+    /// and the first segment, so the lead-in (joined afterwards) and the closing segment meet at
+    /// one point and no edge is left uncut.
     /// </summary>
-    private static void CloseContour(
-        List<Segment> segments, Segment[] corners, double sign, string partName)
+    private static void CloseContour(List<Segment> segments, Segment[] corners, int contour,
+        int leadOut, double sign, double distance, string partName)
     {
-        var first = segments.FindIndex(s => s.Layer != LayerType.Leadin);
-        if (first < 0)
-            return;
-
-        var start = segments[first];
-        var last = -1;
-        for (var i = first + 1; i < segments.Count && last < 0; i++)
-            if (segments[i].OriginalEnd.DistanceTo(start.OriginalStart) < MinLength)
-                last = i;
-        if (last < 0 || ContinuesInto(segments, last, start))
+        var start = segments[contour];
+        var last = leadOut - 1;
+        if (last <= contour
+            || segments[last].OriginalEnd.DistanceTo(start.OriginalStart) >= MinLength)
             return;
 
         var closing = segments[last];
-        var (cross, dot) = Turn(closing.EndTangent, start.StartTangent);
-        var tangent = System.Math.Abs(cross) < TangentSine && dot > 0;
-        if (tangent || sign * cross < 0)
+        if (closing.End.DistanceTo(start.Start) < MinLength)
+        {
+            closing.End = start.Start;
             return;
+        }
 
-        if (last + 1 < segments.Count && segments[last + 1].IsArc)
-            throw Refuse(partName,
-                "its arc lead-out starts at an inside corner of the contour");
+        var (cross, dot) = Turn(closing.EndTangent, start.StartTangent);
+        if (System.Math.Abs(cross) < TangentSine && dot < 0)
+            throw Refuse(partName, "its path turns straight back on itself");
+        if (sign * cross < 0)
+        {
+            corners[last] = Corner(
+                closing.End, start.Start, start.OriginalStart, distance, sign, start.Layer);
+            return;
+        }
 
-        closing.End = Intersection(closing, start, start.OriginalStart, partName);
-        corners[last] = null;
-        if (last + 1 < segments.Count)
-            segments[last + 1].Start = closing.End;
-    }
-
-    /// <summary>True when the segment after <paramref name="last"/> repeats the first.</summary>
-    private static bool ContinuesInto(List<Segment> segments, int last, Segment start)
-    {
-        if (last + 1 >= segments.Count)
-            return false;
-        var next = segments[last + 1];
-        return next.IsArc == start.IsArc
-            && next.OriginalStart.DistanceTo(start.OriginalStart) < MinLength
-            && next.StartTangent.DotProduct(start.StartTangent) > 1 - TangentSine;
+        var meet = Intersection(closing, start, start.OriginalStart, partName);
+        closing.End = meet;
+        start.Start = meet;
     }
 
     private static (double cross, double dot) Turn(Vector from, Vector to) =>
