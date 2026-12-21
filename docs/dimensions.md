@@ -67,7 +67,9 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
   the `.nest`, reports, posts or DXF (a `.nest` holding an aligned dimension has it skipped
   with a warning on reading), and the tool never edits the plate or the undo history. Ending
   the tool (Escape when no pick is in progress, or another tool), showing another plate, or
-  adding or removing a part clears them.
+  any change to the plate's parts or cut-offs (a part added, removed, replaced, moved,
+  rotated or reordered, or a cut-off rebuilt) clears them; the geometry is reread at the next
+  pointer move.
 - Selection: in WinForms the selection is kept while the tool runs and is back when it ends
   (`KeepsSelection`, like Zoom Window). In Avalonia, starting the tool clears the selection.
 - WinForms: like Measure Area, the tool gets no pointer input while Auto Nest runs.

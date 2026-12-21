@@ -65,13 +65,14 @@ public sealed class DimensionTargets
 
     /// <summary>
     /// Whether the plate still holds the geometry the targets were read from: the same sheet,
-    /// and the same parts and cut-offs in the same order, places, rotations and programs.
+    /// and the same parts in the same order, places, rotations and programs (rebuilt cut-offs
+    /// replace their parts, which the tool hears as plate events).
     /// </summary>
     public bool IsCurrent() => readFrom.SequenceEqual(Fingerprint(Plate));
 
     /// <summary>
     /// What the targets are read from, cheap to compare: every part's place, rotation and
-    /// program, every cut-off's program, and the sheet's size, outline and quadrant.
+    /// program, and the sheet's size, outline and quadrant.
     /// </summary>
     private static List<object> Fingerprint(Plate plate)
     {
@@ -87,11 +88,8 @@ public sealed class DimensionTargets
                 part.Program?.Codes.Count,
             });
         }
-        foreach (var cutOff in plate.CutOffs)
-        {
-            var program = cutOff.Drawing?.Program;
-            values.AddRange(new object[] { cutOff, program, program?.Codes.Count });
-        }
+        // Cut-offs need no entries: rebuilding them replaces their parts on the plate, which
+        // raises the part events the tool already watches.
         return values;
     }
 

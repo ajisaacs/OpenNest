@@ -325,8 +325,9 @@ are left as drawn.
     The dimension then follows the pointer; click to place it. Values show three decimals in
     the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick and
     ++esc++ again ends the tool. Dimensions are only measurements: they are never saved, they
-    disappear when the tool ends or you show another plate, and they are rebuilt from scratch
-    when parts are added or removed. If you use another tool and come back to Dimension
+    disappear when the tool ends or you show another plate, and they are cleared whenever the
+    plate changes under them: parts added, removed, moved, rotated or reordered, or cut-offs
+    rebuilt. If you use another tool and come back to Dimension
     with ++esc++, it picks up any changes you made to the plate meanwhile. In the Windows
     desktop the selected parts stay selected while you dimension, and the tool, like
     Measure Area, does not respond to the mouse while Auto Nest runs. In the cross-platform

@@ -1,5 +1,6 @@
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CutOffs;
 using OpenNest.Desktop.Interaction;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
@@ -252,6 +253,52 @@ public class DimensionToolTests
         plate.Parts.Reorder(Enumerable.Reverse(plate.Parts).ToList());
 
         Assert.Empty(tool.Placed);
+    }
+
+    [Fact]
+    public void Replacing_a_part_clears_the_dimensions_and_rereads_the_plate()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        plate.Parts[4] = Rect(5, 5, 80, 80);
+
+        Assert.Empty(tool.Placed);
+        Hover(82, 80);
+        Assert.Equal(80, Assert.IsType<Line>(tool.HoverEntity).StartPoint.Y, 9);
+    }
+
+    [Fact]
+    public void Rotating_a_part_in_place_clears_the_dimensions()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        // A quarter turn about the square's own corner: its location and program stay the
+        // same objects, so only its rotation tells the tool to reread it.
+        plate.Parts[4].Rotate(System.Math.PI / 2, plate.Parts[4].Location);
+        Hover(35, 20);
+
+        Assert.Empty(tool.Placed);
+        Assert.IsType<Line>(tool.HoverEntity);
+    }
+
+    [Fact]
+    public void Rebuilding_a_cut_off_clears_the_dimensions_and_rereads_its_line()
+    {
+        plate.CutOffs.Add(new CutOff(new Vector(90, 0), CutOffAxis.Vertical));
+        plate.RegenerateCutOffs(new CutOffSettings());
+        Hover(90, 95);
+        Assert.IsType<Line>(tool.HoverEntity);
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        plate.CutOffs[0].Position = new Vector(80, 0);
+        plate.RegenerateCutOffs(new CutOffSettings());
+        Hover(80, 95);
+
+        Assert.Empty(tool.Placed);
+        Assert.IsType<Line>(tool.HoverEntity);
     }
 
     [Fact]
