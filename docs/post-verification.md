@@ -5,10 +5,12 @@
 Choose **Nest > Validate Nest...** to inspect all plates without running the cut
 planner or selecting a post processor. It opens the editor's read-only side panel
 in **Validate Nest (live programs)** mode, distinct from the panel's unapplied
-**Plan Cutting** proposal. The validation panel checks overlapping material,
-missing lead-ins, rapid crossings in the existing placed programs and cutting
-order, parts closer than the plate's part spacing, and parts off the plate or outside
-its work area (inside the edge spacing). Findings identify plate and part
+**Plan Cutting** proposal. The validation panel runs the posting review's nest checks
+on the existing placed programs and cutting order (overlapping material, missing
+lead-ins, rapid crossings, fixed leads, nested parts, part spacing, part support, off
+the plate, outside the work area, common lines, pierce zones and grain marks); only the
+checks that depend on a post (skipped cut-off overcuts, long rapids from skipped marks,
+and the post's cut-order warning) are left to posting. Findings identify plate and part
 sequence numbers in a read-only grid;
 incomplete or failed checks are never reported as clear. Select a row to switch
 the main plate view to that plate and focus the finding. A colored headline gives
@@ -52,9 +54,8 @@ cancellation and waits for the worker to stop before restoring editing controls.
 Switching to Plan mode also waits for any validation worker; it does not promote
 a live validation report into a plan check. Closing the editor or main window
 joins the worker before continuing the close. Posting while inspection is open
-is refused; close the panel and use the fresh posting review. The former floating
-validator window is retired; non-editor checks remain available through the
-shared `PostVerificationAnalyzer` without an editor UI dependency.
+is refused; close the panel and use the fresh posting review. Checks outside the
+editor use the shared `PostVerificationAnalyzer`, which has no editor UI dependency.
 
 ## Posting workflow
 
@@ -287,11 +288,14 @@ Checks of the marks themselves, such as one off the plate, are unchanged.
 
 ### Grain marks on drops
 
-A post that etches the drops' grain marks (`IPostVerificationSupport.WritesGrainMarks`: Cincinnati CL,
-and CI Fiber with its etch marks written) makes them before anything is cut. `AnalyzeForPost` starts
-each plate's route with them: their rapids are checked against the clamps (a crossing names no part),
-and the first part's arrival is checked from where they end. **Validate Nest** knows no post and walks
-them whenever the plate's settings ask for them. See [grain marks on drops](grain-marks.md).
+A post that etches grain marks (`IPostVerificationSupport.WritesGrainMarks`: Cincinnati CL,
+and CI Fiber with its etch marks written) makes them before anything is cut: the drops' marks
+when the plate's settings ask for them, and marks placed by hand (Plate > Grain Mark) whatever
+the setting. `AnalyzeForPost` starts each plate's route with them: their rapids are checked
+against the clamps (a crossing names no part), and the first part's arrival is checked from
+where they end. A mark whose strokes cross an active clamp, and a part lying under a mark placed
+by hand, are **Overlap** findings. **Validate Nest** knows no post and checks the marks whenever
+the plate has any. See [grain marks on drops](grain-marks.md).
 
 ## Limits and maintainer contract
 
@@ -316,9 +320,7 @@ must keep inputs stable until analysis completes, honor cancellation, and never
 treat incomplete analysis as a clear result. Keep analysis out of paint handlers.
 The overlap diagnostic's documented numeric/tessellation limits also apply.
 
-Future hardening should inspect a shared post-specific emitted motion stream,
-including controller retracts and final parking, rather than pretending direct XY
-geometry proves physical head clearance. The [cutting planner](cutting-planner.md)
+Direct XY geometry does not prove physical head clearance. The [cutting planner](cutting-planner.md)
 reuses these motion/completion checks and provides the desktop preview and Apply
 workflow; applying a plan does not replace fresh posting review.
 
@@ -327,9 +329,11 @@ workflow; applying a plan does not replace fresh posting review.
 The core/console tests run cross-platform. Dialog tests and actual desktop behavior
 require Windows; Linux cross-compilation is not runtime verification.
 
-1. Run `dotnet test tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj`.
+1. Run `scripts/Test-Hidden.ps1 tests/OpenNest.WinForms.Tests/OpenNest.WinForms.Tests.csproj`
+   (see [hidden-desktop tests](hidden-desktop-tests.md)).
 2. Post a nest containing two overlapping parts and a part without lead-ins.
-   Verify the report lists the plates/parts, shows all check categories, and disables
+   Verify the report lists the plates/parts, shows the Overlap, Missing lead-ins and
+   Rapid crossings summary lines (other categories appear only with a finding), and disables
    **Post Anyway** until consent is checked. Uncheck it to verify disabling again.
 3. Cancel with the button, Escape, and X on separate attempts; none should open the
    output save dialog. Reopen the review and confirm consent is reset.

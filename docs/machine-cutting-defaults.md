@@ -31,7 +31,7 @@ save them on close; thicknesses matching none stay blank.
 ## Where the Cutting Parameters dialog saves
 
 Every setting in Plan Cutting's Cutting Parameters dialog and the Place Lead-in panel is kept on
-the nest's machine thickness: leads on the Outside Cuts and Inside Cuts tabs, lead-in angle
+the nest's machine thickness, where Tools > Machine Configuration shows it: leads on the thickness's Outside Cuts and Inside Cuts tabs, lead-in angle
 rounding, tabs, [slug slicing](support-tabs.md#slug-slices), [part label etching](label-box.md#etching-the-label) (off, part number, or part number and bend groups), pierce, the [heat start limit](cutting-planner.md#heat-start-limit) and the [long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise) distance (unset means 12 in) on the Tabs & Pierce tab
 (`ThicknessConfig.Cutting`). So 0.25 in can
 tab parts while 0.5 in tabs none, and in Database mode every workstation gets the same
@@ -72,8 +72,8 @@ Each thickness holds a lead-in and lead-out for outside cuts (the Outside Cuts t
 contours) and, optionally, its own pair for inside cuts (the Inside Cuts tab, internal contours,
 full circles included). Inside cuts use the outside pair until "Same as outside cuts" is cleared,
 which starts them from a copy of it; configurations saved before the split have no inside pair
-and keep applying one pair to both. Both tabs use the shared `LeadsEditor` control that Cutting
-Settings uses, without the fields the configuration cannot hold (an arc's sweep; a clean hole's kerf,
+and keep applying one pair to both. Both tabs use the shared `LeadsEditor` control that the
+Cutting Parameters dialog's leads use, without the fields the configuration cannot hold (an arc's sweep; a clean hole's kerf,
 which comes from the thickness). Types map as follows:
 
 | Machine type | Lead-in |
