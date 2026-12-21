@@ -11,7 +11,7 @@ when none are waiting.
 ## Desktop
 
 The Auto Nest dialog's Plates tab shows **Nest on the server** in Database mode only. It is
-enabled for built-in engines only: the server loads no plug-ins from `Engines/`; and only
+enabled only for built-in engines (the server loads no plug-ins from `Engines/`) and only
 when **Plates** is New plates, since the server lays out new sheets only. The dialog
 remembers the last choice (`AutoNestOnServer` in the user settings).
 
@@ -74,7 +74,7 @@ refreshes at once after anything this desktop does to a job.
   codes, saved plate-size offers) are not reapplied by a later Open.
 - **Stop Job** stops a queued or running job (`POST .../cancel`).
 - **Remove** deletes a finished job and its stored result from the server, asking first when
-  nobody has kept or discarded the result yet. Active jobs must be cancelled first.
+  nobody has kept or discarded the result yet. Active jobs must be canceled first.
 
 A job kept or discarded shows **Kept** or **Discarded** (who and when in the row's tooltip) and
 cannot be opened again.
@@ -169,13 +169,13 @@ the engine nor `OpenNest.IO`.
 | `DELETE /api/nest-jobs/{id}` | desktop | `If-Match`; removes a finished job and its result (409 while active or changed) |
 | `GET /api/nest-jobs/{id}/events` | desktop | Server-Sent Events of the job until it is final (below) |
 | `GET /api/nest-jobs/{id}/plan` | desktop | the best plan so far, revision in `X-Plan-Revision`; 204 when there is none (the polling fallback) |
-| `POST /api/nest-jobs/{id}/cancel` | desktop | queued: cancelled at once; running: flagged for the worker |
+| `POST /api/nest-jobs/{id}/cancel` | desktop | queued: canceled at once; running: flagged for the worker |
 | `POST /api/nest-jobs/claim` | worker | the oldest queued job on a fresh lease, or 204 |
 | `GET /api/nest-jobs/{id}/package` | worker, desktop | the package while queued or running, or succeeded and unreviewed (a desktop reopening the result) |
 | `POST /api/nest-jobs/{id}/heartbeat` | worker | renews the lease and reports a cancel request; 409 once the worker no longer holds it |
 | `PUT /api/nest-jobs/{id}/progress?workerId=` | worker | stores the latest `RemoteNestProgress` (at most 64 KB); answers like a heartbeat |
 | `PUT /api/nest-jobs/{id}/plan?workerId=` | worker | stores the latest `RemoteNestPlan` (at most 16 MB); answers like a heartbeat |
-| `PUT /api/nest-jobs/{id}/result?workerId=&parts=&unplaced=&sheets=&utilization=` | worker | stores the transcript (at most 64 MB) and its summary for job lists; a job cancelled meanwhile ends Cancelled |
+| `PUT /api/nest-jobs/{id}/result?workerId=&parts=&unplaced=&sheets=&utilization=` | worker | stores the transcript (at most 64 MB) and its summary for job lists; a job canceled meanwhile ends Cancelled |
 | `POST /api/nest-jobs/{id}/fail` | worker | ends the job Failed with a reason |
 | `POST /api/nest-jobs/{id}/cancelled` | worker | confirms a requested stop |
 | `POST /api/nest-jobs/{id}/release` | worker | gives the job back without spending an attempt (worker shutting down) |
@@ -235,7 +235,7 @@ cancel ends Cancelled; otherwise it goes back to the front of the queue, or fail
 attempts (a job that keeps killing its worker, for example by running out of memory). A
 server restart keeps every job; leases lapse and recover the same way.
 
-**Retention.** Failed and cancelled jobs drop their package at once; a succeeded job keeps it
+**Retention.** Failed and canceled jobs drop their package at once; a succeeded job keeps it
 until it is kept or discarded (a later Open rebuilds the job from it), then drops it with the
 result. Every finished job, reviewed or not, is deleted with its package and result
 `OPENNEST_JOB_RETENTION_DAYS` after it finished (default 7; a positive number of days,

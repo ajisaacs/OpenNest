@@ -71,8 +71,9 @@ line of a success with it.
 The Writes column agrees with the [annotations](#annotations) each tool publishes: `no` is a
 read-only tool, `file, replaces` writes only a file on this PC and may replace one, `server, adds` writes the nest server but only adds to it, `server, replaces`
 can replace or delete something there, and `session, replaces` changes only this MCP server's
-in-memory nest. The table lists the tools that reach the nest server; the session-only tools,
-`list_posts` among them (not read-only), are classified under [annotations](#annotations).
+in-memory nest. The table lists the tools that reach the nest server; the local tools (the
+session tools, and `list_posts` and `compare_programs`, which are not read-only) are classified
+under [annotations](#annotations).
 
 | Tool | Writes | What it does |
 |---|---|---|
@@ -127,9 +128,10 @@ options are cleared. With several, `SheetSizeTrials` nests a copy of the nest (r
 from its archive) on each size alone and on all of them together as `Nest.PlateOptions`,
 which the engine may mix, without ledger stock. It keeps the layout that was kept at all,
 then leaves the fewest copies unplaced, then uses the fewest physical sheets, then the least
-sheet area, and the result lists every trial. The choice is then nested again on the release's
-own nest (with ledger stock first when set up), so the kept layout may differ slightly from
-its trial when the engine is not deterministic. The saved nest keeps the chosen size or options as its
+sheet area, and the result lists every trial. For `make_nests` the choice is then nested again
+on the release's own nest (with ledger stock first when set up); `renest_server_nest` nests it
+again only on ledger stock and otherwise keeps the trial's layout. A second run may differ
+slightly from its trial when the engine is not deterministic. The saved nest keeps the chosen size or options as its
 defaults. The engine's own stock choice with plate options minimizes net area, not sheet
 count, which is why sizes are also tried alone.
 
@@ -185,8 +187,8 @@ plan and at least every 15 seconds, so a long re-nest is not taken for a hung ca
 
 ### print_nest
 
-`print_nest` (`src/OpenNest.Mcp/Tools/PrintTools.cs`) writes what the desktop's **File > View Nest
-Report** and **Part Printouts** write ([nest reports](nest-reports.md)), for nests saved on the
+`print_nest` (`src/OpenNest.Mcp/Tools/PrintTools.cs`) writes what the desktop's **File > Nest Report...** and
+**File > Part Printouts...** write ([nest reports](nest-reports.md)), for nests saved on the
 nest server, without opening the desktop. Each nest is read as `load_nest` reads it
 (`NestServerLookup.ReadNestAsync`) and captured with the desktop's own calls:
 

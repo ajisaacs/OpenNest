@@ -25,7 +25,7 @@ nest: a plate tagged with another area can still run out of budget after such a 
 | `auto-nest` | Auto Nest's layout, not its cutting plan: the whole-job nesting engines (`src/OpenNest.Engine/NestingEngines/`) and what they share. Guarded by sheet count, not by planning |
 | `fill` | The plate fill engine: `src/OpenNest.Engine/Fill/`, `src/OpenNest.Engine/Strategies/`, `src/OpenNest.Engine/BestFit/`, `PlateFiller` and `PlateFillService`. Guarded by part count per plate, not by planning. Best fits also feed Auto Nest, so a best-fit change runs `auto-nest` too |
 
-A new planner area goes in `ProblemNestRegressionTests.PlannerAreas` and this table together. A misspelt area,
+A new planner area goes in `ProblemNestRegressionTests.PlannerAreas` and this table together. A misspelled area,
 in a comment or the filter, fails the run rather than skipping nests.
 
 ## Running
@@ -44,7 +44,7 @@ always planned. Without the filter every nest is planned.
 Without the server variable the test skips, so routine runs never reach the network. With it, an
 unreachable server or an empty corpus fails instead of passing silently.
 `ProblemNestRegressionTests` downloads every nest on the server. A server holding more than 200
-nests is refused, since it is not a corpus. It plans each plate that has parts on its own, the way Plan Cutting
+nests is refused, since it is not a corpus. It plans each plate that has parts separately, the way Plan Cutting
 does (whole-part reorder, falling back to the current order). It prints each plate's outcome,
 search expansions and time. Each plate has a time limit covering both capture and planning:
 120 s by default, or `OPENNEST_PROBLEM_NESTS_TIMEOUT` seconds. A plate that hits it is recorded
@@ -163,7 +163,7 @@ their share made the search worse, even when every plate still meets its baselin
 change, and fix it, or explain why the plate's search grew.
 
 A nest whose comments also carry a `planning with cut-offs: 1=Ready 2=BestEffort` line is
-planned a second time, as Plan Cutting does after **Clear Lead-ins & Cut-offs** and **Add scrap
+planned a second time, as Plan Cutting does after **Clear Lead-ins & Cut-offs…** and **Add scrap
 cut-offs** at their defaults, and each plate is held to that line the same way. Set
 `OPENNEST_PROBLEM_NESTS_CUTOFFS=1` to plan every nest with cut-offs and print the outcomes
 without comparing them, to record a new line.
@@ -198,7 +198,7 @@ blocked guards against getting worse, and its baseline moves up once a fix lands
 
 `ProductionCorpusSweepTests` (`Category=ProductionCorpus`) is a survey, not a gate: it plans
 every occupied plate of every `.nest` file in a local folder the way Plan Cutting does after
-**Clear Lead-ins & Cut-offs** (the parts regenerate from clean geometry, the plate's own cutting
+**Clear Lead-ins & Cut-offs…** (the parts regenerate from clean geometry, the plate's own cutting
 parameters when it has them, else the nest's machine defaults over a cutting-parameters file)
 and writes one JSON line per plate: outcome, warnings by kind, safest-route and head-raise
 flags, expansions against the budget, time, and the spacing pairs the overlap label would show.
