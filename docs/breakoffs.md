@@ -63,5 +63,6 @@ settings; CI Fiber and Cincinnati treat any non-lead, non-scribe layer as cut.
 Breakoffs that do not resolve (hidden or missing joining line, overlapping tabs) are
 listed with the reason and not applied, but stay on the drawing.
 `CadImporter.BuildDrawing` applies breakoffs and copies them to the drawing;
-`SourceEntities` keep the original geometry so a reopened drawing can be edited. Split
-pieces get no breakoffs.
+`SourceEntities` keep the original geometry so a reopened drawing can be edited. Pieces
+made by splitting an oversized part get no breakoffs; parts separated in the CAD Converter
+keep theirs (see [Separating parts](separate-parts.md)).

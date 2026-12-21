@@ -124,7 +124,7 @@ holes, so the pair is cut like one part with the notches as cutouts:
 ### Cut common lines twice
 
 **Plate > Arrange > Cut Common Lines Twice** (`Plate.CutCommonLinesTwice`, saved with the nest,
-undoable) keeps the first slice's behavior: each member cuts its whole perimeter, so every shared
+undoable) has each member cut its whole perimeter, so every shared
 edge is cut twice, the second pass running in the kerf the first opened. It needs no post support.
 It costs one extra pass per shared edge, and a part freed by the first pass could tip under the
 head on the second. Changing the setting after planning makes the plan stale.
@@ -254,7 +254,7 @@ Auto Nest, the server's nesting worker and Fill Area can place parts on common l
 
 A program that cuts a common line once (`CommonLineCuts.IsSinglePass`: `CommonLine` motions or
 remainder comments) posts only through a post that implements `ICommonLinePostProcessor`. The
-desktop's Post command and the console refuse any other post before verification
+desktop's Post command, the console and the MCP post tool refuse any other post before verification
 (`CommonLineCuts.EnsurePostable`), and the built-in posts refuse it themselves; no post falls
 back to cutting the line twice. Set the plate to cut its lines twice and plan again instead.
 

@@ -18,7 +18,7 @@ used, not a claim on free stock.
 
 Every edit of the nest: the Edit menu's Cut, Paste, Paste in Place, Undo and Redo; the Nest
 and Plate menus' edit commands (Nest > Machine lists the machine but cannot change it); the
-toolbar's Auto Nest, Cut-Off, Trim/Extend, Plan Cutting and Sequence by Path; dragging,
+toolbar's Auto Nest, Sheet Cut-Off, Trim/Extend Cut-Off, Plan Cutting and Sequence by Path; dragging,
 nudging, pushing, rotating or deleting parts; the plate view's right-click menus, cut-off
 drags and grain indicator; dropping drawings on the plate; and the side panel's drawing and
 plate commands (import, libraries, Update Drawings, edit in the converter, drawing properties, delete, clean,
@@ -26,7 +26,8 @@ save to the library, remove, duplicate, move and sort plates, Edit Plate). Openi
 job's result refuses before it is kept on the server, so the job stays open for a later review.
 The window title ends in `(Read-Only)`.
 
-In Nest Info, the name and status stay editable. Changing the status away from Has Been Cut is
+In the Edit Nest dialog (**Nest > Edit**), the status stays editable, and so does the name in
+Database mode. Changing the status away from Has Been Cut is
 applied before the dialog's other fields, so edits made in the same dialog are kept; on a nest
 that stays cut, those other edits are refused and the view keeps its cut-off settings.
 
@@ -52,5 +53,6 @@ New edit commands need no extra code for the second layer, since every edit goes
 the user is not offered an edit that is then rolled back.
 
 Not covered: the Avalonia desktop gets only the second layer. It rolls refused edits back
-without saying why (an Auto Nest still reports its result), and it has no status editor, so a
-cut nest opened there cannot be unlocked. The MCP tools and nest server do not check the status.
+without saying why (an Auto Nest still reports its result). Its Edit Nest dialog has a
+**Status** box, but unlike WinForms it does not apply a status change before the dialog's
+other fields. The MCP tools and nest server do not check the status.
