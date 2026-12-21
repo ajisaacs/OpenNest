@@ -8,7 +8,7 @@ after an exact freshness check. The desktop opens it from `Plate > Plan Cutting.
 `Nest > Plan Cutting (All Plates)...` (see [Desktop workflow](#desktop-workflow)); the console
 and MCP server expose the same batch (see [Console and MCP](#console-and-mcp)); there is no
 other automatic sequencer or lead-in assignment: otherwise the cut order comes from the user
-(Set Sequence, Sequence by Path).
+(Manual Sequence, Sequence by Path).
 
 ## Capture before worker planning
 
@@ -180,8 +180,9 @@ the final replay enforce them:
   cutouts-first plate already satisfies this order; its leads are still checked
   ([nesting engines](nesting-engines.md#filling-cutouts)).
 - A part whose drawing is marked cut first (a test coupon, for example) precedes every
-  other part, except one that must already precede it (a part nested in its cutout):
-  containment wins over the preference. Cutoffs that cross it are still cut before it.
+  part not marked cut first, except one that must already precede it (a part nested in its
+  cutout): containment wins over the preference. Cut-first parts have no order among
+  themselves. Cutoffs that cross it are still cut before it.
 - A preserved manual order that violates a prerequisite, or a cycle, is a
   `ConstraintConflict`. Replay rechecks the captured prerequisites and refuses a
   violating order rather than trusting the search.
