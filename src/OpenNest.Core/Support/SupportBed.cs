@@ -82,5 +82,17 @@ namespace OpenNest.Support
 
         /// <summary>-1 where a sheet in <paramref name="quadrant"/> lies on the negative side of the origin along Y.</summary>
         protected static double SignY(int quadrant) => quadrant is 3 or 4 ? -1 : 1;
+
+        /// <summary>
+        /// The lattice indices from <paramref name="first"/> to <paramref name="last"/> that are on
+        /// the bed. Index 0 is the bed's first row, measured from the origin into the sheet, and
+        /// the bed runs on from there along <paramref name="sign"/> (negative indices on a mirrored
+        /// sheet); nothing lies between the origin and the first row.
+        /// </summary>
+        protected static (double First, double Last) OnBed(double first, double last, double sign) =>
+            sign > 0 ? (System.Math.Max(first, 0), last) : (first, System.Math.Min(last, 0));
+
+        /// <summary>Whether lattice index <paramref name="index"/> is on the bed (see <see cref="OnBed"/>).</summary>
+        protected static bool IsOnBed(double index, double sign) => sign > 0 ? index >= 0 : index <= 0;
     }
 }

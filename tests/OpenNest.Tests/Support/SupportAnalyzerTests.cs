@@ -187,6 +187,21 @@ public class SupportAnalyzerTests
         Assert.Contains(new Vector(signX * 3.25, signY * 3.75), points);
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, -1)]
+    public void Grid_HasNoPointsBetweenTheOriginAndItsFirstPoint(int quadrant, double sign)
+    {
+        // The first column is 4 in from the origin, more than a pitch: nothing lies at 4 - 2.5.
+        var grid = new SupportGrid(2.5, 1, 4, 0.5);
+        var sheet = new Box(sign < 0 ? -12 : 0, sign < 0 ? -2 : 0, 12, 2);
+
+        var points = grid.PointsIn(sheet, quadrant);
+
+        Assert.Equal(new[] { 4, 6.5, 9, 11.5 }, points.Select(p => sign * p.X).Distinct().Order());
+        Assert.Empty(SupportAnalyzer.Analyze(grid, quadrant, sign > 0 ? Rectangle(0.5, 0, 3.5, 2) : Rectangle(-3.5, -2, -0.5, 0)).Contacts);
+    }
+
     [Fact]
     public void ProgramMaterial_IsPlacedAtItsLocationWithoutLeads()
     {

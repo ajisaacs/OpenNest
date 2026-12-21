@@ -94,6 +94,21 @@ public class SupportSlatsTests
         Assert.All(strips, s => Assert.Equal(0.125, s.Width, 12));
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, -1)]
+    public void Slats_HaveNoneBetweenTheOriginAndTheFirst(int quadrant, double sign)
+    {
+        var slats = new SupportSlats(SlatAxis.Y, pitch: 2.5, thickness: 0.25, offset: 4);
+        var sheet = new Box(sign < 0 ? -12 : 0, 0, 12, 2);
+
+        var strips = slats.SlatsIn(sheet, quadrant);
+
+        Assert.Equal(new[] { 4, 6.5, 9, 11.5 }, strips.Select(s => System.Math.Round(sign * s.Center.X, 12)).Order());
+        Assert.Empty(SupportAnalyzer.Analyze(slats, quadrant, sign > 0 ? Rectangle(0.5, 0, 3.5, 2) : Rectangle(-3.5, 0, -0.5, 2)).Contacts);
+        Assert.DoesNotContain(slats.SliceLines(sheet, quadrant), line => sign * line.At < 4);
+    }
+
     [Fact]
     public void SlatsIn_CutsTheEdgeSlatsOffToTheSheet()
     {

@@ -13,10 +13,10 @@ is one of two layouts; a layout only reports its contacts under a part's materia
 in the nest's units.
 
 - The laser grid, `SupportGrid`: one contact point every `PitchX` along X and `PitchY` along
-  Y, the first at (`OffsetX`, `OffsetY`).
+  Y, the first at (`OffsetX`, `OffsetY`) and none between it and the origin.
 - Straight slats, `SupportSlats` (as on the plasma table): each slat a strip `Thickness` wide
   running the full length (`Axis` X) or width (`Axis` Y) of the table, one every `Pitch`
-  across it, the first centered `Offset` from the origin. A part rests on the region where its
+  across it, the first centered `Offset` from the origin and none before it. A part rests on the region where its
   material crosses a slat, so its contacts are that region's corners: where the outline and
   holes cross each slat's two edges, and the outline and hole vertices on a slat. A part
   narrower than a slat rests on its own corners; one balanced across a single slat has a margin

@@ -8,7 +8,7 @@ namespace OpenNest.Support
     /// A laser bed whose parts rest on a regular grid of contact points: one point every
     /// <see cref="PitchX"/> along X and every <see cref="PitchY"/> along Y, the first at
     /// (<see cref="OffsetX"/>, <see cref="OffsetY"/>) measured from the plate origin into the
-    /// sheet. A sheet in another quadrant sees the same grid mirrored, since it lies on the
+    /// sheet, with no points between the origin and the first. A sheet in another quadrant sees the same grid mirrored, since it lies on the
     /// other side of the origin. Lengths are in the nest's units.
     /// </summary>
     public sealed class SupportGrid : SupportBed
@@ -37,18 +37,19 @@ namespace OpenNest.Support
                 return contacts;
 
             // The grid's world lattice: OffsetX into the sheet from the origin, then every PitchX.
-            var baseX = SignX(quadrant) * OffsetX + shift.X;
+            var signX = SignX(quadrant);
+            var baseX = signX * OffsetX + shift.X;
             var baseY = SignY(quadrant) * OffsetY + shift.Y;
-            var bounds = material.Bounds;
-            var firstRow = (long)System.Math.Ceiling((bounds.Bottom - baseY) / PitchY);
-            var lastRow = (long)System.Math.Floor((bounds.Top - baseY) / PitchY);
+            var (firstRow, lastRow) = Rows(material.Bounds, baseY, quadrant);
             for (var row = firstRow; row <= lastRow; row++)
             {
                 var y = baseY + row * PitchY;
                 foreach (var (start, end) in material.SpansAtY(y))
                 {
-                    var first = (long)System.Math.Ceiling((start - baseX) / PitchX);
-                    var last = (long)System.Math.Floor((end - baseX) / PitchX);
+                    var (firstColumn, lastColumn) = OnBed(System.Math.Ceiling((start - baseX) / PitchX),
+                        System.Math.Floor((end - baseX) / PitchX), signX);
+                    var first = (long)firstColumn;
+                    var last = (long)lastColumn;
                     if (first > last)
                         continue;
                     // Within one span only its end points can be corners of the contacts' hull.
@@ -76,10 +77,9 @@ namespace OpenNest.Support
             ArgumentNullException.ThrowIfNull(region);
             var baseX = SignX(quadrant) * OffsetX;
             var baseY = SignY(quadrant) * OffsetY;
-            var firstColumn = System.Math.Ceiling((region.Left - baseX) / PitchX);
-            var lastColumn = System.Math.Floor((region.Right - baseX) / PitchX);
-            var firstRow = System.Math.Ceiling((region.Bottom - baseY) / PitchY);
-            var lastRow = System.Math.Floor((region.Top - baseY) / PitchY);
+            var (firstColumn, lastColumn) = OnBed(System.Math.Ceiling((region.Left - baseX) / PitchX),
+                System.Math.Floor((region.Right - baseX) / PitchX), SignX(quadrant));
+            var (firstRow, lastRow) = Rows(region, baseY, quadrant);
             var count = (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1);
             if (!double.IsFinite(count) || count <= 0 || count > limit)
                 return Array.Empty<Vector>();
@@ -104,16 +104,26 @@ namespace OpenNest.Support
         {
             ArgumentNullException.ThrowIfNull(region);
             var lines = new List<SliceLine>();
-            var baseX = SignX(quadrant) * OffsetX + PitchX / 2;
-            var baseY = SignY(quadrant) * OffsetY + PitchY / 2;
-            for (var row = System.Math.Ceiling((region.Bottom - baseY) / PitchY);
-                 row <= System.Math.Floor((region.Top - baseY) / PitchY); row++)
+            var signX = SignX(quadrant);
+            var signY = SignY(quadrant);
+            // Line n lies half a pitch past point row n, into the sheet, so it has a row on each side.
+            var baseX = signX * (OffsetX + PitchX / 2);
+            var baseY = signY * (OffsetY + PitchY / 2);
+            var (firstRow, lastRow) = OnBed(System.Math.Ceiling((region.Bottom - baseY) / PitchY),
+                System.Math.Floor((region.Top - baseY) / PitchY), signY);
+            for (var row = firstRow; row <= lastRow; row++)
                 lines.Add(new SliceLine(true, baseY + row * PitchY));
-            for (var column = System.Math.Ceiling((region.Left - baseX) / PitchX);
-                 column <= System.Math.Floor((region.Right - baseX) / PitchX); column++)
+            var (firstColumn, lastColumn) = OnBed(System.Math.Ceiling((region.Left - baseX) / PitchX),
+                System.Math.Floor((region.Right - baseX) / PitchX), signX);
+            for (var column = firstColumn; column <= lastColumn; column++)
                 lines.Add(new SliceLine(false, baseX + column * PitchX));
             return lines;
         }
+
+        /// <summary>The rows of points on the bed between <paramref name="region"/>'s bottom and top.</summary>
+        private (double First, double Last) Rows(Box region, double baseY, int quadrant) =>
+            OnBed(System.Math.Ceiling((region.Bottom - baseY) / PitchY),
+                System.Math.Floor((region.Top - baseY) / PitchY), SignY(quadrant));
 
         public override SupportBed Scaled(double factor) =>
             new SupportGrid(PitchX * factor, PitchY * factor, OffsetX * factor, OffsetY * factor,

@@ -54,13 +54,16 @@ namespace OpenNest.Support
 
             // Work across the slats: Y for slats along X, X for slats along Y.
             var alongX = Axis == SlatAxis.X;
-            var baseline = alongX ? SignY(quadrant) * Offset + shift.Y : SignX(quadrant) * Offset + shift.X;
+            var sign = Across(quadrant);
+            var baseline = sign * Offset + (alongX ? shift.Y : shift.X);
             var bounds = material.Bounds;
             var low = alongX ? bounds.Bottom : bounds.Left;
             var high = alongX ? bounds.Top : bounds.Right;
             var half = Thickness / 2;
-            var first = (long)System.Math.Ceiling((low - half - baseline) / Pitch);
-            var last = (long)System.Math.Floor((high + half - baseline) / Pitch);
+            var (firstSlat, lastSlat) = OnBed(System.Math.Ceiling((low - half - baseline) / Pitch),
+                System.Math.Floor((high + half - baseline) / Pitch), sign);
+            var first = (long)firstSlat;
+            var last = (long)lastSlat;
             if (first > last)
                 return contacts;
 
@@ -74,9 +77,9 @@ namespace OpenNest.Support
             }
 
             // Outline and hole vertices that sit on a slat: every vertex on one slat's top.
-            AddVertices(material.Outline, alongX, baseline, half, contacts);
+            AddVertices(material.Outline, alongX, baseline, sign, half, contacts);
             foreach (var hole in material.Holes)
-                AddVertices(hole, alongX, baseline, half, contacts);
+                AddVertices(hole, alongX, baseline, sign, half, contacts);
             return contacts;
         }
 
@@ -89,12 +92,13 @@ namespace OpenNest.Support
         {
             ArgumentNullException.ThrowIfNull(region);
             var alongX = Axis == SlatAxis.X;
-            var baseline = alongX ? SignY(quadrant) * Offset : SignX(quadrant) * Offset;
+            var sign = Across(quadrant);
+            var baseline = sign * Offset;
             var low = alongX ? region.Bottom : region.Left;
             var high = alongX ? region.Top : region.Right;
             var half = Thickness / 2;
-            var first = System.Math.Ceiling((low - half - baseline) / Pitch);
-            var last = System.Math.Floor((high + half - baseline) / Pitch);
+            var (first, last) = OnBed(System.Math.Ceiling((low - half - baseline) / Pitch),
+                System.Math.Floor((high + half - baseline) / Pitch), sign);
             var count = last - first + 1;
             if (!double.IsFinite(count) || count <= 0 || count > limit)
                 return Array.Empty<Box>();
@@ -121,11 +125,13 @@ namespace OpenNest.Support
             ArgumentNullException.ThrowIfNull(region);
             var lines = new List<SliceLine>();
             var alongX = Axis == SlatAxis.X;
-            var baseline = alongX ? SignY(quadrant) * Offset : SignX(quadrant) * Offset;
+            var sign = Across(quadrant);
+            var baseline = sign * Offset;
             var low = alongX ? region.Bottom : region.Left;
             var high = alongX ? region.Top : region.Right;
-            for (var slat = System.Math.Ceiling((low - baseline) / Pitch);
-                 slat <= System.Math.Floor((high - baseline) / Pitch); slat++)
+            var (first, last) = OnBed(System.Math.Ceiling((low - baseline) / Pitch),
+                System.Math.Floor((high - baseline) / Pitch), sign);
+            for (var slat = first; slat <= last; slat++)
                 lines.Add(new SliceLine(alongX, baseline + slat * Pitch));
             return lines;
         }
@@ -154,15 +160,19 @@ namespace OpenNest.Support
             }
         }
 
-        private void AddVertices(IReadOnlyList<Vector> ring, bool alongX, double baseline, double half,
+        /// <summary>-1 where a sheet in <paramref name="quadrant"/> lies on the negative side of the origin across the slats.</summary>
+        private double Across(int quadrant) => Axis == SlatAxis.X ? SignY(quadrant) : SignX(quadrant);
+
+        private void AddVertices(IReadOnlyList<Vector> ring, bool alongX, double baseline, double sign, double half,
             List<Vector> contacts)
         {
             foreach (var vertex in ring)
             {
                 var across = alongX ? vertex.Y : vertex.X;
                 // The nearest slat center; the vertex is on that slat when within half its thickness.
-                var center = baseline + System.Math.Round((across - baseline) / Pitch) * Pitch;
-                if (System.Math.Abs(across - center) <= half)
+                var slat = System.Math.Round((across - baseline) / Pitch);
+                var center = baseline + slat * Pitch;
+                if (IsOnBed(slat, sign) && System.Math.Abs(across - center) <= half)
                     contacts.Add(vertex);
             }
         }

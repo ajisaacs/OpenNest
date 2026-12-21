@@ -76,10 +76,11 @@ can tip, and Plan Cutting can tab those parts in place and
    only.
 2. Pick **Grid of points** or **Slats**. Only that kind's settings can be changed.
 3. For a grid: the distance between points along X and Y (**Pitch**), and how far the
-   first point is from the plate origin.
+   first point is from the plate origin. The bed starts there: no points lie between the
+   origin and the first.
 4. For slats: whether they run along X (the full length) or Y (the full width), the
    distance between slats, how wide each slat is (**Slat thickness**), and how far the
-   first slat's center is from the origin.
+   first slat's center is from the origin; there are no slats before it.
 5. **Registration tolerance** allows for a sheet loaded a little off its place.
    **Stability margin** is how far inside its supports a part's center of gravity must
    be for it to stay level. A part balanced on one slat can't meet it.
