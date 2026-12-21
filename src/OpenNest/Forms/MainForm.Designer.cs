@@ -207,6 +207,7 @@
             toolStripSeparator5 = new System.Windows.Forms.ToolStripSeparator();
             btnCutOff = new System.Windows.Forms.ToolStripButton();
             btnTrimExtendCutOff = new System.Windows.Forms.ToolStripButton();
+            btnDimension = new System.Windows.Forms.ToolStripButton();
             pEPToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             openNestToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             menuStrip1.SuspendLayout();
@@ -626,6 +627,7 @@
             // 
             // mnuToolsDimension
             // 
+            mnuToolsDimension.Image = Properties.Resources.dimension;
             mnuToolsDimension.Name = "mnuToolsDimension";
             mnuToolsDimension.Size = new System.Drawing.Size(214, 22);
             mnuToolsDimension.Text = "Dimension";
@@ -1340,7 +1342,7 @@
             // toolStrip1
             // 
             toolStrip1.AutoSize = false;
-            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { btnNew, btnOpen, btnSave, btnSaveAs, toolStripSeparator1, engineLabel, engineComboBox, btnAutoNest, btnShowRemnants, toolStripSeparator5, btnCutOff, btnTrimExtendCutOff });
+            toolStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { btnNew, btnOpen, btnSave, btnSaveAs, toolStripSeparator1, engineLabel, engineComboBox, btnAutoNest, btnShowRemnants, toolStripSeparator5, btnCutOff, btnTrimExtendCutOff, btnDimension });
             toolStrip1.Location = new System.Drawing.Point(0, 24);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new System.Drawing.Size(1281, 40);
@@ -1458,6 +1460,17 @@
             btnTrimExtendCutOff.Size = new System.Drawing.Size(38, 37);
             btnTrimExtendCutOff.Text = "Trim/Extend Cut-Off";
             btnTrimExtendCutOff.Click += TrimExtendCutOff_Click;
+            //
+            // btnDimension
+            //
+            btnDimension.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
+            btnDimension.Image = Properties.Resources.dimension;
+            btnDimension.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
+            btnDimension.Name = "btnDimension";
+            btnDimension.Padding = new System.Windows.Forms.Padding(5, 0, 5, 0);
+            btnDimension.Size = new System.Drawing.Size(38, 37);
+            btnDimension.Text = "Dimension";
+            btnDimension.Click += Dimension_Click;
             //
             // pEPToolStripMenuItem
             // 
@@ -1663,6 +1676,7 @@
         private System.Windows.Forms.ToolStripMenuItem mnuPlateCutOff;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateTrimExtendCutOff;
         private System.Windows.Forms.ToolStripButton btnTrimExtendCutOff;
+        private System.Windows.Forms.ToolStripButton btnDimension;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateAutomaticCutOff;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem21;
         private System.Windows.Forms.ToolStripMenuItem mnuPlatePlanCutting;

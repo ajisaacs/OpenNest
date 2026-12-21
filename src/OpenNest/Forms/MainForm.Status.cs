@@ -68,6 +68,7 @@ namespace OpenNest.Forms
             btnShowRemnants.Enabled = hasPlate;
             btnCutOff.Enabled = hasPlate && editable;
             btnTrimExtendCutOff.Enabled = hasCutOffs && editable;
+            btnDimension.Enabled = hasPlate;
             mnuPlateTrimExtendCutOff.Enabled = hasCutOffs && editable;
             btnCutPlanner.Enabled = hasPlate && editable;
             btnSimulateCutting.Enabled = hasPlate;

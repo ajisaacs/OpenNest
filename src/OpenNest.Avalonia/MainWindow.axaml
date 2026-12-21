@@ -168,6 +168,7 @@
         <Button x:Name="AutoNestButton" Content="Auto Nest" Click="OnAutoNest" />
         <Button x:Name="SheetCutOffButton" Content="Sheet Cut-Off" Margin="8,0,0,0" Click="OnSheetCutOff" />
         <Button x:Name="TrimExtendCutOffButton" Content="Trim/Extend Cut-Off" Click="OnTrimExtendCutOff" />
+        <Button x:Name="DimensionButton" Content="Dimension" Click="OnDimension" />
         <Button x:Name="SimulateCuttingButton" Content="Simulate Cutting" Click="OnSimulateCutting" />
       </StackPanel>
     </Border>

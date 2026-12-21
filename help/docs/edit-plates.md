@@ -306,7 +306,8 @@ are left as drawn.
   its parts down and left as far as the outlines allow and adds turned copies in the
   room left around it, keeping that only when it places more parts. ++space++ switches between the
   area's two possible shapes (wider or taller).
-- **Tools > Dimension** measures the plate's geometry: part cut and etch lines, arcs and
+- **Tools > Dimension** (or the toolbar's **Dimension** button) measures the plate's geometry:
+  part cut and etch lines, arcs and
   circles, the plate's edges and cut-off lines. Hover to highlight what a click picks; the
   status bar says what it is.
     - Click a line, then empty space: the line's length.
