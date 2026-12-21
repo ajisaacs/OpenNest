@@ -829,7 +829,7 @@ public class CuttingInspectionPanelTests
     [InlineData(65, "1m 05s")]
     [InlineData(3725, "62m 05s")]
     public void ElapsedPlanningTimeIsShownInSecondsThenMinutes(int seconds, string expected) =>
-        Assert.Equal(expected, CuttingInspectionPanel.FormatElapsed(TimeSpan.FromSeconds(seconds)));
+        Assert.Equal(expected, CuttingPlanText.FormatElapsed(TimeSpan.FromSeconds(seconds)));
 
     [Fact]
     public void ApplyKeepsTheStagedAutomaticCutOffsInThePlannedOrder() => RunSta(() =>

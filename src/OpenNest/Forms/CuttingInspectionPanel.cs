@@ -14,6 +14,7 @@ using OpenNest.Diagnostics;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Engine.Sequencing;
 using OpenNest.Undo;
+using Tone = OpenNest.Forms.CuttingPlanTone;
 
 namespace OpenNest.Forms;
 
@@ -280,8 +281,6 @@ internal sealed class CuttingInspectionPanel : UserControl
         ShowSettings();
     }
 
-    private enum Tone { Neutral, Good, Warning, Bad }
-
     /// <summary>Sets the headline banner and replaces the detail line (empty hides either).</summary>
     private void SetStatus(Tone tone, string text, string detail = null)
     {
@@ -302,11 +301,9 @@ internal sealed class CuttingInspectionPanel : UserControl
         elapsedTimer.Start();
     }
 
-    private void ShowElapsed() => statusLabel.Text = $"{planningStatus} [{FormatElapsed(planningClock.Elapsed)}]";
-
-    internal static string FormatElapsed(TimeSpan elapsed) => elapsed.TotalMinutes >= 1
-        ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds:00}s"
-        : $"{elapsed.Seconds}s";
+    private void ShowElapsed() =>
+        statusLabel.Text =
+            $"{planningStatus} [{CuttingPlanText.FormatElapsed(planningClock.Elapsed)}]";
 
     private void SetDetail(string text)
     {
@@ -740,18 +737,19 @@ internal sealed class CuttingInspectionPanel : UserControl
     {
         var findings = ValidationReport.Findings;
         if (findings.Any(f => f.Kind == PostVerificationKind.Incomplete))
-            SetStatus(Tone.Bad, "Validation incomplete: some checks could not run.", SelectIssueHint);
+            SetStatus(Tone.Bad, "Validation incomplete: some checks could not run.",
+                CuttingPlanText.SelectIssueHint);
         else if (findings.Count == 0)
             SetStatus(Tone.Good, "No warnings found.");
         else
         {
             var counts = findings.GroupBy(f => f.Kind).OrderBy(g => g.Key)
-                .Select(g => Count(g.Count(), KindName(g.Key).ToLowerInvariant()));
-            SetStatus(Tone.Warning, $"{Count(findings.Count, "warning")}: {string.Join(", ", counts)}.", SelectIssueHint);
+                .Select(g => CuttingPlanText.Count(g.Count(), KindName(g.Key).ToLowerInvariant()));
+            var warnings = CuttingPlanText.Count(findings.Count, "warning");
+            SetStatus(Tone.Warning, $"{warnings}: {string.Join(", ", counts)}.",
+                CuttingPlanText.SelectIssueHint);
         }
     }
-
-    private const string SelectIssueHint = "Select an issue below to see it on the plate.";
 
     private static string KindName(PostVerificationKind kind) => kind switch
     {
@@ -773,8 +771,6 @@ internal sealed class CuttingInspectionPanel : UserControl
         PostVerificationKind.LongRapid => "Long rapid",
         _ => kind.ToString(),
     };
-
-    private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? string.Empty : "s")}";
 
     private void NavigateValidationFinding()
     {
@@ -898,8 +894,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             var progress = new PostingProgress(context, value =>
             {
                 if (!closed && !inspection.CloseRequested && inspection.IsRunning && generation == run)
-                    SetPlanningStatus((plates.Length > 1 ? $"Planning plate {value.PlateNumber}: " : "Planning: ")
-                        + PhaseText(value.Phase) + "…");
+                    SetPlanningStatus(CuttingPlanText.Planning(value, plates.Length));
             });
             var work = inspection.BeginPlanning(batch, BeforePlan, progress);
             work.ContinueWith(task => context.Post(_ => FinishPlanning(task, run, completion), null),
@@ -920,15 +915,6 @@ internal sealed class CuttingInspectionPanel : UserControl
         foreach (Control child in control.Controls)
             PaintNow(child);
     }
-
-    private static string PhaseText(CuttingPlanPhase phase) => phase switch
-    {
-        CuttingPlanPhase.Reordering => "finding a part order",
-        CuttingPlanPhase.KeepingOrder => "keeping the current order",
-        CuttingPlanPhase.SafestRoute => "finding the safest route",
-        CuttingPlanPhase.CheckingOverlap => "checking for overlaps",
-        _ => phase.ToString(),
-    };
 
     private void FinishPlanning(Task<CuttingPlanProposal> work, int run, TaskCompletionSource completion)
     {
@@ -1030,81 +1016,16 @@ internal sealed class CuttingInspectionPanel : UserControl
     /// <summary>One headline for the whole proposal; per-plate state goes on the plate line.</summary>
     private void ShowPlanStatus()
     {
-        var issues = warningGrid.Rows.Count;
-        if (Proposal.IsCanceled)
-            SetStatus(Tone.Neutral, "Planning canceled. Nothing changed.");
-        else if (Proposal.CanApply)
-            SetStatus(Tone.Good, plates.Length > 1 ? $"Ready to apply to {Count(plates.Length, "plate")}." : "Ready to apply.");
-        else if (Proposal.RequiresWarningAcceptance)
-            SetStatus(Tone.Warning, $"Unverified plan: review {Count(issues, "issue")}, then accept it to apply.",
-                issues > 0 ? SelectIssueHint : null);
-        else
-        {
-            var blocked = Proposal.Plates.Count(p => !p.CanApplyWithWarnings);
-            SetStatus(Tone.Bad, plates.Length > 1
-                ? $"Can't apply: {blocked} of {Count(plates.Length, "plate")} blocked."
-                : "Can't apply: the plate is blocked.", issues > 0 ? SelectIssueHint : null);
-        }
+        var (tone, text, detail) =
+            CuttingPlanText.Headline(Proposal, plates.Length, warningGrid.Rows.Count);
+        SetStatus(tone, text, detail);
     }
 
     /// <summary>What the operator needs to know about one planned plate, in one line.</summary>
     private string DescribePlate(int index)
     {
-        var planned = Proposal.Plates[index];
         var name = plates.Length > 1 ? $"Plate {plateNumbers[index]} ({index + 1} of {plates.Length})" : $"Plate {plateNumbers[index]}";
-        if (planned.IsReady)
-        {
-            var order = planned.KeptCurrentOrder ? "current order kept (no better order found)"
-                : planned.OrderChanged ? "new part order" : "part order unchanged";
-            var rapid = planned.Result.RapidDistance.ToString("0.#", CultureInfo.CurrentCulture);
-            var raises = planned.Result.HeadRaises == 0 ? ""
-                : $" {Count(planned.Result.HeadRaises, "rapid")} must raise the head over cut parts (listed below).";
-            if (planned.Result.HeatRaises != 0)
-                raises += $" {Count(planned.Result.HeatRaises, "rapid")} {(planned.Result.HeatRaises == 1 ? "raises" : "raise")} "
-                    + "the head to jump to a cooler area (listed below).";
-            if (planned.Result.LongRapidRaises != 0)
-                raises += $" {Count(planned.Result.LongRapidRaises, "long rapid")} {(planned.Result.LongRapidRaises == 1 ? "takes" : "take")} "
-                    + "the safety head raise.";
-            return $"{name}: {Count(planned.PartCount, "part")}, {order}, {rapid} {UnitsHelper.GetShortString(units)} of rapids."
-                + raises;
-        }
-        if (planned.CanApplyWithWarnings)
-            return $"{name}: UNVERIFIED. Check its lead-ins and cut order before applying.";
-        return $"{name}: blocked — {BlockReason(planned)}.";
-    }
-
-    private static string BlockReason(CuttingPlanPlateResult plate)
-    {
-        if (plate.Overlap is { } overlap && overlap.Pairs.Count > 0)
-            return "parts overlap";
-        if (plate.IsRouteReady)
-            return "the overlap check could not finish";
-        if (plate.Result.Findings.Any(f => f.Kind == PostVerificationKind.MissingLeadIn))
-            return "missing or zero-length lead-in";
-        return plate.Result.Status switch
-        {
-            CuttingPlanStatus.Ready => "the plan could not be verified",
-            CuttingPlanStatus.ConstraintConflict => "the required cut order conflicts",
-            CuttingPlanStatus.UnsupportedGeometry => "unsupported geometry",
-            CuttingPlanStatus.InvalidInput => "invalid input",
-            CuttingPlanStatus.NoSolutionWithinBudget => "no plan found within the search limit",
-            CuttingPlanStatus.Canceled => "canceled",
-            var status => status.ToString(),
-        };
-    }
-
-    /// <summary>The fix for a blocked plate's main problem, or null when there is no simple one.</summary>
-    private static string Remedy(CuttingPlanPlateResult plate)
-    {
-        if (plate.CanApplyWithWarnings)
-            return null;
-        if (plate.Overlap is { } overlap && overlap.Pairs.Count > 0)
-            return "Move the overlapping parts apart, then Replan.";
-        if (!plate.IsRouteReady && plate.Result.Findings.Any(f => f.Kind == PostVerificationKind.MissingLeadIn))
-            return "In Leads & Tabs, choose a lead-in with a nonzero length (or unlock the part), then Replan.";
-        if (plate.SearchLimitReached)
-            return "Raise Cut planning effort in Tools > Options to search further, then Replan; it may still find no plan.";
-        return null;
+        return CuttingPlanText.DescribePlate(Proposal.Plates[index], name, units);
     }
 
     private void ClearResult()
@@ -1189,7 +1110,8 @@ internal sealed class CuttingInspectionPanel : UserControl
         preview = inspection.RefreshPreview(index); // Only the guarded authority may clone programs.
         SetPlanning(false);
         previewLabel.Text = DescribePlate(index);
-        SetDetail(Remedy(Proposal.Plates[index]) ?? (warningGrid.Rows.Count > 0 ? SelectIssueHint : null));
+        SetDetail(CuttingPlanText.Remedy(Proposal.Plates[index])
+            ?? (warningGrid.Rows.Count > 0 ? CuttingPlanText.SelectIssueHint : null));
         if (preview == null)
         {
             // Blocked or stale: the live plate stays on screen, numbered in its current order.
@@ -1289,7 +1211,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             var status = tone switch
             {
                 Tone.Bad => "Not checked",
-                Tone.Warning => Count(matches, "issue"),
+                Tone.Warning => CuttingPlanText.Count(matches, "issue"),
                 _ => "Passed",
             };
             var addedRow = partsGrid.Rows[partsGrid.Rows.Add(plateNumber, partNumber, status)];
