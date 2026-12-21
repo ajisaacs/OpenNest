@@ -10,7 +10,7 @@ power is a least-squares scale; the coefficients are searched over a grid.
 
 - A FLIR ONE (USB `09cb:1996`, 160x120) on a Linux laptop, through a USB extension if the
   laptop must stay clear of the machine. `scripts/flir-heat-logger/flir_heat_logger.py` needs
-  Python 3 and libusb-1.0 only, and root to open the camera.
+  Python 3 and libusb-1.0 only, and root (or a udev rule) to open the camera.
 - Matte black high-temperature paint or masking tape for the probe spots (emissivity about 0.95),
   and a contact thermocouple to check one spot's absolute reading.
 
@@ -77,8 +77,8 @@ coordinates are in the nest's units, from the plate's origin as OpenNest shows i
 
 Optional: `cutEnd`, `baseline`, `cutStart` (mark labels, defaulting to "cut end", "baseline" and
 "cut start"), `from` and `to` (marks bounding the fitted frames; from the cut end to the last
-frame by default), `maxCelsius`, and `feedrate`, `holeFeedrate`, `rapidRate` (per minute, in the
-nest's units) and `pierceSeconds` for the cut simulation; set those to the machine's, since a
+frame by default), `maxCelsius`, and `feedrate`, `holeFeedrate`, `rapidRate` (in the nest's
+units: inches per minute, or millimeters per second) and `pierceSeconds` for the cut simulation; set those to the machine's, since a
 frame's model time is the modeled cut's end plus its time after the recorded `cut end`. The test
 reports the recorded and modeled cut times when `cut start` is marked.
 

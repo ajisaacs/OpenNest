@@ -6,7 +6,7 @@ and the [nest report](nest-reports.md) share one timing model
 both desktop apps read and write in the user settings. Both apps word the timing through
 `CutTimeReport` and play the simulator through `CutSimulationPlayback`.
 
-While the simulator is open, a left click on the plate (with the Select tool, in place of
+In the WinForms app, while the simulator is open, a left click on the plate (with the Select tool, in place of
 selecting parts) pauses at the time the tool passes nearest the click (`CutSimulation.TimeNearest`,
 within 6 pixels). Cuts, scribes and pierces win over travel; where passes overlap (common lines,
 overcuts, a lead-out over its lead-in) the one nearest the current time wins.
@@ -23,8 +23,10 @@ A click off the toolpath does nothing.
   [process rates](machine-cutting-defaults.md#process-rates) for the nest's material and
   thickness (`MachineCuttingDefaults.Find(machine, nest)?.Process`, the same tolerant match as the
   leads), Calculate Cut Time, both simulators, the cost estimate and the nest report use them (`CutTimeProcess`, in
-  OpenNest.Desktop). Plan Cutting uses them only in the WinForms panel and only for the opt-in
-  heat-aware part order (`HeatStartLimit` above 0), which times with only the outside feed, rapid
+  OpenNest.Desktop). Plan Cutting uses them only for the opt-in
+  heat-aware part order (`HeatStartLimit` above 0), and only in the WinForms panel and when an
+  estimate plans a plate on its in-memory copy (`NestEstimator`); MCP `plan_cutting` and the
+  console time that order with `CutParameters.Default`. The order times with only the outside feed, rapid
   and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), plus the head raise time, so the hole and etch feeds
   do not reach it; plans without a start limit ignore them. Field by field, a rate that is set
   wins over this PC's saved value: feed, hole feed (a blank one uses the process feed when that is set), etch
@@ -101,7 +103,7 @@ It sums the same simulation steps by kind, so its total equals `Timing.Calculate
 
 - **Cut, outside** and **Cut, holes**: cutting moves by the perimeter rule above, leads excluded.
 - **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their contour's feed.
-- **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel**.
+- **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel (rapid)**.
 - **Travel, head raised**: rapids marked with `HeadRaise.Marker` or `HeadRaise.SafetyMarker` (or the arrival of a marked
   sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. Each
   counts its XY travel plus the machine's head raise time (above), half before the move and half after,

@@ -114,8 +114,8 @@ ones; tests and docs use made-up rates.
   that material without its own (`FindMaterialPrice`).
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
   means labor is not charged separately (handling money is zero, not unknown), for shops whose
-  hourly rates already pay the operators. `ShopRates.LaborRate` is a plain number, so a missing,
-  negative or non-numeric `laborRate` reads as zero too: "not set" and zero are the same. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
+  hourly rates already pay the operators. `ShopRates.LaborRate` is a plain number, so a missing
+  or negative `laborRate` reads as zero too: "not set" and zero are the same. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
 - `handling` (every field zero by default): minutes to load one sheet and to unload one part
   by each class, and the limits that pick the class: `twoPeoplePounds` and `cranePounds` (part
   weight) and `flimsyRatio` (long side ÷ thickness); zero turns a limit off. The Shop Rates
@@ -123,8 +123,9 @@ ones; tests and docs use made-up rates.
   whole `handling` object as an unknown field.
 - `remnantCredit` (off by default): `salvageRate` (0 to 1) and `minimumDimension` (inches,
   converted for millimeter nests).
-- Reading never throws: a missing or unreadable document is no rates; an invalid field is dropped
-  on its own (a negative rate reads as unset, a markup not above zero as 1).
+- Reading never throws: a missing or unreadable document is no rates, and so is a field of the
+  wrong JSON type (a rate written as text), which makes the whole document unreadable; a number
+  out of range is dropped on its own (a negative rate reads as unset, a markup not above zero as 1).
   Unknown fields are kept on save. Desktop code reads and saves them through
   `MachineSettingsSource.LoadShopRates`/`SaveShopRates`; `SharedSettingsSource.ShopRatesSource()`
   says where they save and whether that is read-only.

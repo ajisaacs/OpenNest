@@ -112,7 +112,7 @@ cell size full sheets do not use.
 
 ## Display
 
-The tooltip on the heat label names the cell size and the hardware. The colors follow a logarithmic scale (`HeatColorScale`), since most of a sheet sits tens
+The tooltip on the heat label names the cell size. The colors follow a logarithmic scale (`HeatColorScale`), since most of a sheet sits tens
 to a few hundred degrees above ambient while cells at the torch reach thousands. It starts at a
 10 °C rise (cooler cells are not colored) and tops out at the 99.5th percentile of the whole cut's
 peaks, held between 100 and 1000 °C; hotter cells take the top color. A pierce puts its energy into
@@ -146,8 +146,9 @@ plans; the order uses a cheaper estimate, ported from the sequencer removed earl
   and fading with the surface loss; for single parts only the latest 200 parts count, for grid
   lines every part does. It is read at the next piece's arrival.
 - Torch-on time comes from each part's cut length and pierces at the Cut Simulator's feeds and
-  pierce time (`CutParameters`, this PC's saved values in the desktop, `CutParameters.Default`
-  elsewhere), and travel time at its rapid rate. A measured head raise time
+  pierce time (`CutParameters`: in the desktop panel, this PC's saved values with the nest
+  machine's rapid speed, head raise time and process rates; in an estimate's planning copy, the
+  estimate's parameters; `CutParameters.Default` in MCP and the console), and travel time at its rapid rate. A measured head raise time
   (`CutParameters.HeadRaiseTime`) is elapsed time too: it is added to the clock once per jump
   across cut parts and per move long enough for the safety raise, and counts by the time a piece is
   reached. Both are judged on straight moves and part boxes, so a jump that only clips a box's empty
@@ -157,7 +158,7 @@ plans; the order uses a cheaper estimate, ported from the sequencer removed earl
   plain order is not counted, since the order may still come out plain, with no jumps.
 
 The desktop's Plan Cutting uses the same material values as the heat map
-(`CuttingPlanRequest.ThermalMaterial`); the console and MCP planners use the presets. Editing them
+(`CuttingPlanRequest.ThermalMaterial`); the console and MCP planners, and the plans an estimate makes on its copy, use the presets. Editing them
 does not mark an applied plan out of date; plan again to reorder.
 
 Neither model is calibrated, so a limit compares orders rather than promising a temperature (the
@@ -183,7 +184,7 @@ when the cut reaches it, median / P90 in °C:
 | | 20 °C | +10% | +1.6% | 56 | −26% | −29% | 0.8 / 2.5 |
 | | 30 °C | +10% | +1.6% | 60 | −25% | −28% | 0.8 / 5.7 |
 | | 45 °C | +9% | +1.4% | 55 | −20% | −27% | 0.8 / 7.9 |
-| Thin parts, 112 parts, 0.0897 in (stand-in; the 121- and 110-part 0.12 in sheets measured for the old weight were not at hand) | off | | | | | | 14.2 / 30.5 |
+| Thin parts, 112 parts, 0.0897 in | off | | | | | | 14.2 / 30.5 |
 | | 10 °C | +28% | +3.7% | 36 | −18% | −18% | 2.0 / 7.6 |
 | | 15 °C | +18% | +2.4% | 26 | −16% | −19% | 1.7 / 11.6 |
 | | 20 °C | +12% | +1.6% | 24 | −13% | −17% | 4.5 / 15.7 |
@@ -245,8 +246,8 @@ zones by 43% and the median pierce from 70 to 18 °C for 3% more cut time; the s
 
 ### Grid strides and clusters
 
-The line rule tests only where a line starts. On a shop job (666 parts, 659 of them 1.15 x 0.75 in
-washers, 0.12 in mild steel, 20 °C limit) the rule alone, cutting the nearest line under the limit,
+The line rule tests only where a line starts. On a test nest (666 parts, 659 of them small
+washers in a lattice, 0.12 in mild steel, 20 °C limit) the rule alone, cutting the nearest line under the limit,
 measured line starts of 7 °C but a median part start of 87 °C: each line ran into heat its
 neighbors left. With a limit on, the planner now cuts:
 
