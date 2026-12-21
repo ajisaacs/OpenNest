@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
@@ -8,12 +9,11 @@ namespace OpenNest.Controls
     /// <summary>
     /// Draws resolved dimensions the way the CAD Converter shows them: extension lines, arrows,
     /// radial leaders and a back-filled value. The owner supplies the view's mappings and the
-    /// pens and brushes, so any view can draw dimensions with the same look.
+    /// pens and brushes, so any view can draw dimensions with the same look. The rules shared
+    /// with the Avalonia canvas live in <see cref="DimensionGeometry"/>.
     /// </summary>
-    public sealed class DimensionPainter : IDisposable
+    internal sealed class DimensionPainter : IDisposable
     {
-        private const int GapPixels = 6;
-        private const int OvershootPixels = 5;
         private const int ArrowLengthPixels = 9;
         private const int ArrowHalfWidthPixels = 3;
         private const int CenterMarkPixels = 4;
@@ -23,7 +23,7 @@ namespace OpenNest.Controls
 
         /// <param name="worldToGraph">Maps a world point to graph (pixel) coordinates.</param>
         /// <param name="pixelsToWorld">Maps a length in pixels to a world length.</param>
-        public DimensionPainter(
+        internal DimensionPainter(
             Func<Vector, PointF> worldToGraph, Func<float, double> pixelsToWorld)
         {
             ArgumentNullException.ThrowIfNull(worldToGraph);
@@ -32,14 +32,15 @@ namespace OpenNest.Controls
             this.pixelsToWorld = pixelsToWorld;
         }
 
-        public Font Font { get; } = new Font("Segoe UI", 9f);
+        internal Font Font { get; } = new Font("Segoe UI", 9f);
 
         public void Dispose() => Font.Dispose();
 
         /// <summary>
         /// Draws one valid dimension, its value back-filled with <paramref name="labelBack"/>.
         /// </summary>
-        public void Draw(Graphics g, DimensionLayout layout, Pen pen, Brush brush, Brush labelBack)
+        internal void Draw(Graphics g, DimensionLayout layout, Pen pen, Brush brush,
+            Brush labelBack)
         {
             if (layout.IsRadial)
             {
@@ -82,7 +83,7 @@ namespace OpenNest.Controls
         /// aligned one). A radial label sits past the leader's
         /// end, on the side away from the curve's center.
         /// </summary>
-        public RectangleF LabelBounds(Graphics g, DimensionLayout layout)
+        internal RectangleF LabelBounds(Graphics g, DimensionLayout layout)
         {
             var size = g.MeasureString(layout.DisplayText, Font);
             if (!layout.IsRadial)
@@ -116,55 +117,28 @@ namespace OpenNest.Controls
                     GapShort(worldToGraph(layout.ExtensionEnd), to));
             }
 
-            var clearance = pixelsToWorld(GapPixels);
+            var clearance = pixelsToWorld((float)DimensionGeometry.GapPixels);
             return (
                 worldToGraph(layout.ExtensionTip(layout.LineStart, clearance)),
                 worldToGraph(layout.ExtensionTip(layout.LineEnd, clearance)));
         }
 
-        // The point the gap away from witness toward foot, or foot when it is nearer than that.
-        private static PointF GapShort(PointF witness, PointF foot)
-        {
-            var dx = foot.X - witness.X;
-            var dy = foot.Y - witness.Y;
-            var length = (float)System.Math.Sqrt(dx * dx + dy * dy);
-            if (length <= GapPixels)
-                return foot;
-            return new PointF(
-                witness.X + dx / length * GapPixels, witness.Y + dy / length * GapPixels);
-        }
+        private static PointF GapShort(PointF witness, PointF foot) =>
+            ToPoint(DimensionGeometry.GapShort(ToScreen(witness), ToScreen(foot)));
+
+        private static ScreenPoint ToScreen(PointF point) => new(point.X, point.Y);
+
+        private static PointF ToPoint(ScreenPoint point) => new((float)point.X, (float)point.Y);
 
         /// <summary>
-        /// The clockwise turn of a linear dimension's value on screen, in degrees: a quarter
-        /// back for a vertical overall dimension, the line's own angle for an aligned one, turned
-        /// half a circle when needed so the text never reads upside down (a vertical line reads
-        /// bottom to top, like a vertical overall dimension).
+        /// The clockwise turn of a linear dimension's value on screen, in degrees
+        /// (<see cref="DimensionGeometry.LabelDegrees"/>).
         /// </summary>
         internal float LabelAngle(DimensionLayout layout)
         {
-            if (layout.Kind == DimensionKind.OverallVertical)
-                return -90f;
-            if (layout.Kind != DimensionKind.Aligned)
-                return 0f;
-
-            var from = worldToGraph(layout.LineStart);
-            var to = worldToGraph(layout.LineEnd);
-            var degrees = System.Math.Atan2(to.Y - from.Y, to.X - from.X) * 180 / System.Math.PI;
-            return (float)UprightDegrees(degrees);
-        }
-
-        /// <summary>
-        /// <paramref name="degrees"/> turned by half a circle when needed to fall in [-90, 90),
-        /// so text drawn at that angle is never upside down.
-        /// </summary>
-        internal static double UprightDegrees(double degrees)
-        {
-            const double nearlyQuarter = 90 - 1e-3;
-            if (degrees >= nearlyQuarter)
-                return degrees - 180;
-            if (degrees < -90)
-                return degrees + 180;
-            return degrees;
+            var from = ToScreen(worldToGraph(layout.LineStart));
+            var to = ToScreen(worldToGraph(layout.LineEnd));
+            return (float)DimensionGeometry.LabelDegrees(layout.Kind, from, to);
         }
 
         // The box that holds one of the given size turned by degrees.
@@ -186,12 +160,11 @@ namespace OpenNest.Controls
         /// How far past the leader's end a radial label's center sits, in pixels, for a leader at
         /// <paramref name="angle"/>.
         /// </summary>
-        public float RadialLabelReach(Graphics g, DimensionLayout layout, double angle) =>
+        internal float RadialLabelReach(Graphics g, DimensionLayout layout, double angle) =>
             RadialLabelReach(g.MeasureString(layout.DisplayText, Font), angle);
 
         private static float RadialLabelReach(SizeF size, double angle) =>
-            (float)(System.Math.Abs(System.Math.Cos(angle)) * size.Width / 2
-                + System.Math.Abs(System.Math.Sin(angle)) * size.Height / 2) + 2;
+            (float)DimensionGeometry.RadialLabelReach(size.Width, size.Height, angle);
 
         // A leader from the center (radius) or the far side of the curve (diameter) out to the
         // label, with arrows on the curve pointing at it from the label's side.
@@ -244,14 +217,8 @@ namespace OpenNest.Controls
         // Runs a little past the dimension line, the way drafted extension lines do.
         private static void DrawExtensionLine(Graphics g, Pen pen, PointF from, PointF to)
         {
-            var dx = to.X - from.X;
-            var dy = to.Y - from.Y;
-            var length = (float)System.Math.Sqrt(dx * dx + dy * dy);
-            if (length < 1)
-                return;
-            var end = new PointF(
-                to.X + dx / length * OvershootPixels, to.Y + dy / length * OvershootPixels);
-            g.DrawLine(pen, from, end);
+            if (DimensionGeometry.ExtensionLine(ToScreen(from), ToScreen(to)) is { } line)
+                g.DrawLine(pen, ToPoint(line.From), ToPoint(line.To));
         }
 
         private static void DrawArrow(Graphics g, Brush brush, PointF tip, PointF direction)

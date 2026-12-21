@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Desktop.Interaction;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using SkiaSharp;
@@ -68,8 +69,6 @@ namespace OpenNest.Avalonia.Controls
         /// <summary>The CAD Converter's dimension look, in screen pixels.</summary>
         private sealed partial class PlatePainter
         {
-            private const float DimensionGap = 6;
-            private const float DimensionOvershoot = 5;
             private const float ArrowLength = 9;
             private const float ArrowHalfWidth = 3;
             private const float CenterMark = 4;
@@ -127,7 +126,8 @@ namespace OpenNest.Avalonia.Controls
             }
 
             // Extension lines from the measured points, the dimension line with an arrow at each
-            // end, and the value along the line, turned so it never reads upside down.
+            // end, and the value along the line, turned so it never reads upside down (a vertical
+            // value reads bottom to top, as in WinForms).
             private void DrawAlignedDimension(DimensionLayout layout, SKPaint pen, SKPaint brush,
                 SKPaint text)
             {
@@ -141,11 +141,8 @@ namespace OpenNest.Avalonia.Controls
                 DrawArrow(from, along, brush);
                 DrawArrow(to, new SKPoint(-along.X, -along.Y), brush);
 
-                var degrees = System.Math.Atan2(along.Y, along.X) * 180 / System.Math.PI;
-                if (degrees > 90)
-                    degrees -= 180;
-                else if (degrees <= -90)
-                    degrees += 180;
+                var degrees = DimensionGeometry.LabelDegrees(layout.Kind, ToScreen(from),
+                    ToScreen(to));
                 var mid = Screen(layout.MidPoint);
                 canvas.Save();
                 canvas.Translate(mid.X, mid.Y);
@@ -181,8 +178,9 @@ namespace OpenNest.Avalonia.Controls
                 var outward = Unit(label - center) ?? new SKPoint(
                     (float)System.Math.Cos(layout.Angle), -(float)System.Math.Sin(layout.Angle));
                 var metrics = text.FontMetrics;
-                var reach = System.Math.Abs(outward.X) * text.MeasureText(layout.DisplayText) / 2
-                    + System.Math.Abs(outward.Y) * (metrics.Descent - metrics.Ascent) / 2 + 2;
+                var reach = (float)DimensionGeometry.RadialLabelReach(
+                    text.MeasureText(layout.DisplayText), metrics.Descent - metrics.Ascent,
+                    System.Math.Atan2(outward.Y, outward.X));
                 DrawDimensionLabel(layout.DisplayText,
                     new SKPoint(label.X + outward.X * reach, label.Y + outward.Y * reach), text);
             }
@@ -199,17 +197,19 @@ namespace OpenNest.Avalonia.Controls
                 canvas.DrawText(value, box.Left, box.Top - metrics.Ascent, text);
             }
 
-            // Leaves the measured geometry a gap short and runs a little past the dimension line.
+            // Leaves the measured geometry a gap short and runs a little past the dimension line;
+            // none when the dimension line lies within the gap of the measured point.
             private void DrawExtensionLine(SKPoint origin, SKPoint foot, SKPaint pen)
             {
-                var offset = foot - origin;
-                if (Unit(offset) is not { } direction)
-                    return;
-                var gap = System.Math.Min(DimensionGap, offset.Length);
-                canvas.DrawLine(origin.X + direction.X * gap, origin.Y + direction.Y * gap,
-                    foot.X + direction.X * DimensionOvershoot,
-                    foot.Y + direction.Y * DimensionOvershoot, pen);
+                var line = DimensionGeometry.AlignedExtensionLine(ToScreen(origin), ToScreen(foot));
+                if (line is { } drawn)
+                {
+                    canvas.DrawLine((float)drawn.From.X, (float)drawn.From.Y, (float)drawn.To.X,
+                        (float)drawn.To.Y, pen);
+                }
             }
+
+            private static ScreenPoint ToScreen(SKPoint point) => new(point.X, point.Y);
 
             private void DrawArrowToward(SKPoint tip, SKPoint toward, SKPaint brush)
             {

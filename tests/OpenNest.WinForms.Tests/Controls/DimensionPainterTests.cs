@@ -19,19 +19,6 @@ public class DimensionPainterTests
         DimensionBuilder.Aligned(LinearMeasure.Length(new Line(start, end)), (start + end) / 2);
 
     [Theory]
-    [InlineData(0, 0)]
-    [InlineData(30, 30)]
-    [InlineData(-45, -45)]
-    [InlineData(-90, -90)]
-    [InlineData(90, -90)]
-    [InlineData(135, -45)]
-    [InlineData(180, 0)]
-    [InlineData(-135, 45)]
-    [InlineData(-180, 0)]
-    public void UprightDegreesNeverTurnsTextUpsideDown(double degrees, double expected) =>
-        Assert.Equal(expected, DimensionPainter.UprightDegrees(degrees), 9);
-
-    [Theory]
     [InlineData(0, 0, 10, 0, 0)]
     [InlineData(10, 0, 0, 0, 0)]
     [InlineData(0, 0, 0, 10, -90)]
