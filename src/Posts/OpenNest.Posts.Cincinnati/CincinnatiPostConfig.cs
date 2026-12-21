@@ -197,7 +197,12 @@ namespace OpenNest.Posts.Cincinnati
         public bool UseSmartRapids { get; set; } = false;
 
         [DisplayName("Kerf compensation")]
-        [Description("ControllerSide posts cutter compensation codes; PreApplied offsets the part geometry while posting.")]
+        [Description(
+            "ControllerSide posts cutter compensation codes (G41/G42) for the control's kerf "
+                + "table; PreApplied posts none and offsets each cut path by half the plate's "
+                + "kerf, rounding outside corners. PreApplied refuses plates without a kerf and "
+                + "paths it cannot offset."
+        )]
         [PostSetting(KerfSection, 0)]
         public KerfMode KerfCompensation { get; set; } = KerfMode.ControllerSide;
 

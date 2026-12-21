@@ -154,6 +154,9 @@ block in a sheet or sub-program output follows this order
      other way gets `G42`. The perimeter is the part's cut feature with the
      largest bounding box; contours in a hole sub-program are always holes.
      Paths that enclose no area, such as cut-off lines, keep `G41`.
+     With **Kerf compensation** set to `PreApplied` no `G41`/`G42`/`G40` is
+     written; the post offsets the path itself instead (see
+     [Pre-applied kerf](#pre-applied-kerf)).
    - `G1 X_ Y_ [F<feedvar>]` — linear cut move (§1.01). Feedrate references a
      machine variable such as `#148` and is emitted only when it changes.
    - `G2 X_ Y_ I_ J_ [F<feedvar>]` (CW) or `G3` (CCW) — arc (§1.02 / §1.03).
@@ -345,10 +348,9 @@ next time the post is edited.
 ### Common lines
 
 The post cannot write a [common line cut once](common-line-cutting.md#cutting-each-shared-line-once):
-it compensates every feature from its own winding and, in `KerfMode.PreApplied`, offsets no
-geometry, so a shared cut would be compensated into a part and a remainder could not be offset on
-its perimeter's side. It refuses such a nest before writing
-anything. Set the plate to cut its common lines twice and replan to post it here.
+it compensates (or, in `KerfMode.PreApplied`, offsets) every feature from its own winding, so a
+shared cut would be compensated into a part and a remainder could not be offset on its
+perimeter's side. It refuses such a nest before writing anything. Set the plate to cut its common lines twice and replan to post it here.
 
 ### Kerf compensation
 
@@ -357,6 +359,30 @@ anything. Set the plate to cut its common lines twice and replan to post it here
 | `G40` | Cancel kerf compensation | §1.40 |
 | `G41` | Kerf compensation, left side | §1.41 |
 | `G42` | Kerf compensation, right side | §1.42 |
+
+### Pre-applied kerf
+
+With **Kerf compensation** set to `ControllerSide` (the default) the control offsets the path
+from `G41`/`G42` and its kerf table. With `PreApplied` the post writes no compensation codes and
+offsets each compensated feature by half the plate's kerf (`Plate.CuttingParameters.Kerf`) to
+the side `G41`/`G42` would have used, so the kerf stays in the scrap:
+
+- The whole feature after the pierce rapid (lead-in, contour, overcut, lead-out) moves as one
+  path: lines shift sideways, arcs keep their center and change radius.
+- Outside corners are rounded with an arc of half the kerf around the original corner, as the
+  control does under `G41`/`G42`; inside corners trim both neighbors to where they meet,
+  including the corner where the contour closes on its first segment.
+- The pierce stays where it was planned: the first move runs from it to the offset path.
+- Etch features, cut-offs and hole calls (`M98`) are not offset; the hole sub-programs they
+  call are.
+
+The post refuses the nest, before writing anything, when any plate with parts has no positive
+kerf, or when plates carry different kerfs (part and hole sub-programs are shared between
+plates, so they hold one offset). It refuses a feature it cannot offset safely, naming the part:
+an arc or a feature (a slot, a corner gap) not larger than the kerf allows, a path that turns
+straight back on itself, a rapid inside one cut (tabs, gaps), program variables in the path, or
+a head-height lock. Move the lead-in or change the contour, or set Kerf compensation to
+`ControllerSide`, to post it.
 
 ### Work coordinate systems
 
