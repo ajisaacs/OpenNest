@@ -134,6 +134,9 @@ public static partial class PlateFillService
         {
             var plain = FillGroup(strategy, plate, groupParts, workArea, progress, token);
             settle?.Invoke(plain);
+            // One part fills as its drawing; the pocket around the box is filled too.
+            if (groupParts.Count == 1)
+                plain = PocketFill.Extend(plate, groupParts[0].BaseDrawing, plain, workArea, token);
             return new PlateFillProposal(plain, Array.Empty<CommonLineGroup>());
         }
 

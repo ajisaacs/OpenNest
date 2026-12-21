@@ -23,10 +23,18 @@ namespace OpenNest
         private readonly List<Obstacle> obstacles = new List<Obstacle>();
 
         public FreeAreaFinder(Plate plate)
+            : this(plate, plate.Parts) { }
+
+        /// <summary>
+        /// As <see cref="FreeAreaFinder(Plate)"/>, reading <paramref name="parts"/> in place of
+        /// the plate's parts: a proposal's parts beside the occupants it must clear, without
+        /// adding them to the plate. The plate still gives the work area, spacing and cut-offs.
+        /// </summary>
+        public FreeAreaFinder(Plate plate, IEnumerable<Part> parts)
         {
             bounds = plate.WorkArea();
             var spacing = plate.PartSpacing;
-            foreach (var part in plate.Parts)
+            foreach (var part in parts)
             {
                 if (!part.BaseDrawing.IsCutOff)
                     obstacles.Add(Obstacle.Of(part, spacing));

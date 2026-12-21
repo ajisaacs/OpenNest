@@ -302,7 +302,9 @@ are left as drawn.
   open area around it. The area keeps the part spacing from the parts' real outlines, not
   their boxes, so it reaches into the notch of an L-shaped part, the pocket between two
   parts or a large hole. ++ctrl+f++ while placing a part fills the larger of the two
-  shapes at the pointer. ++space++ switches between the
+  shapes at the pointer. When that shape sits beside other parts, the fill also moves
+  its parts down and left as far as the outlines allow and adds turned copies in the
+  room left around it, keeping that only when it places more parts. ++space++ switches between the
   area's two possible shapes (wider or taller).
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),
