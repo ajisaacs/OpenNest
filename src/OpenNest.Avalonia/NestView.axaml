@@ -51,7 +51,9 @@
                             ToolTip.Tip="Hide fully nested drawings" />
             </StackPanel>
             <Panel>
-              <ListBox x:Name="DrawingList" SelectionMode="Single" Background="White">
+              <!-- A name too wide for the panel scrolls sideways, as the WinForms list. -->
+              <ListBox x:Name="DrawingList" SelectionMode="Single" Background="White"
+                       ScrollViewer.HorizontalScrollBarVisibility="Auto">
                 <ListBox.Styles>
                   <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
@@ -80,7 +82,7 @@
                                Margin="1,5,10,5" VerticalAlignment="Top" />
                         <StackPanel Grid.Column="2" Margin="0,4,4,4">
                           <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
-                                     Foreground="Black" TextTrimming="CharacterEllipsis" />
+                                     Foreground="Black" />
                           <TextBlock Text="{Binding Quantity}" Foreground="Gray" FontSize="12"
                                      Margin="0,3,0,0" IsVisible="{Binding HasQuantity}" />
                           <TextBlock Text="{Binding Size}" Foreground="Gray" FontSize="12" />
