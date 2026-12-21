@@ -63,7 +63,7 @@ area to keep empty.
 inside the outline.
 
 Only [Auto Nest](auto-nest.md) with the **Irregular** engine (or **Default**, which
-tries it) nests on an outlined sheet. ++ctrl+f++ fill, Fill Area and Pattern Tile need a
+tries it) nests on an outlined sheet. ++ctrl+f++ fill and Pattern Tile need a
 rectangle; on an outlined plate the status bar says so and nothing is added. Sheet
 cut-offs are cut only where they cross material. Automatic Scrap Cutoffs and **Resize
 to Fit** leave an outlined plate alone.
@@ -156,8 +156,8 @@ part in the nest. Place or fill parts into a remnant as above.
 
 ## Arrange parts {#arrange}
 
-**Plate > Arrange** lines up the selected parts. The part you selected first stays put
-and the others move to it.
+**Plate > Arrange** lines up and spaces parts. For the line-up commands, the part you
+selected first stays put and the others move to it.
 
 | Command | What it does |
 | --- | --- |
@@ -166,6 +166,7 @@ and the others move to it.
 | **Evenly Space Horizontally**, **Evenly Space Vertically** | Spread the parts out evenly between the outermost two. |
 | **Center Parts** | Moves every part on the plate together to the middle of the sheet. |
 | **Expand Spacing** | Spreads the selected parts apart as far as the plate and the other parts allow. A repeating pattern, such as a fill, is stretched evenly so it stays a pattern. It can take a while; **Cancel** leaves the parts where they were. |
+| **Fix Spacing** | Pushes apart the parts the [layout check](validate.md#overlap-check) flags as overlapping or closer than the part spacing; with parts selected, only flagged pairs that include one. **Cancel** leaves the parts where they were. |
 
 ## Common lines {#common-lines}
 
@@ -213,12 +214,13 @@ Clamps hold the sheet on the table. Parts must stay clear of them, and Auto Nest
 the checks treat them as off-limits.
 
 - **Nest > Clamps...** sets where the clamps are for every plate in the nest. Click
-  **Add** and enter the **Center** of each clamp, measured from the plate origin.
+  Pick the clamp's edge, type its **Center:** (measured from the plate origin along that
+  edge) and click **Add**.
   Tick **Clearance from parts** to set how far parts stay from every clamp; while it's
   clear, they keep the sheet's bottom edge spacing. A clamp that sits under the sheet can
   have close to zero. **Save as Machine Defaults** saves them for the machine; tick **Give new nests
   these clamps** to use them in new nests. The machine's own clamps and **Clearance**
-  are also on the **Clamps** tab in **Tools > Machine Configuration**.
+  are also on the **Clamps** tab in **Tools > Machine Configuration...**.
 - **Plate > Edit Clamps** (or right-click a clamp and choose **Edit Clamps**) edits them
   on the plate itself: drag a clamp along its edge or onto another edge, click near an
   edge to add one, or click a clamp's dimension to type its position. ++delete++
@@ -283,7 +285,7 @@ are left as drawn.
 - **Tools > Measure Area**: point at an empty spot on the plate to see the size of the
   open area around it. The area keeps the part spacing from the parts' real outlines, not
   their boxes, so it reaches into the notch of an L-shaped part, the pocket between two
-  parts or a large hole. **Fill Area** fills the same area. ++space++ switches between the
+  parts or a large hole. ++ctrl+f++ while placing a part fills the same area. ++space++ switches between the
   area's two possible shapes (wider or taller).
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),

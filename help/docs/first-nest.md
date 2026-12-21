@@ -37,7 +37,7 @@ away, and **Cancel** keeps the nest open.
 
 **Edit > Undo** (++ctrl+z++) takes back the last change to the nest, and **Edit > Redo**
 (++ctrl+y++ or ++ctrl+shift+z++) puts it back. The menu names the step, for example
-**Undo Rotate** or **Redo Auto Nest**. Each nest keeps its own last 50 steps while it is
+**Undo Rotate** or **Redo Auto Nest**. Each nest keeps up to its last 50 steps while it is
 open; saving doesn't clear them.
 
 Almost anything you do to the nest can be undone: moving, rotating, adding or deleting
@@ -134,8 +134,8 @@ For priorities, rotation limits, engines and sheet costs, see [Auto Nest](auto-n
 ![Main window with the nested sheet](images/first-nest-result.png)
 
 1. **Plate 1 of 1 | 60 x 120:** the sheet you're looking at, and its size.
-2. Each drawing now shows **[30] 30 of 30 nested**: 30 on this sheet, and 30 of the 30
-   you need in the whole nest.
+2. Each drawing now shows its count, such as **[30] 30 of 30 nested**: 30 on this sheet,
+   and 30 of the 30 you need in the whole nest.
 3. Arrows to move between sheets when a job needs more than one.
 4. **Util:** how much of this sheet the parts use.
 
@@ -164,9 +164,11 @@ cut.
    post with no head-raise code set up refuses the nest.
 
 !!! note "Lead-ins start from the machine"
-    If the nest's machine has no settings for its material and thickness (set them in
-    **Nest > Edit**), outside edges start with no lead-ins. If you post without setting
-    them, the check before posting reports **Missing lead-ins** for every contour.
+    If the nest's machine has no settings for its material and thickness (both set in
+    **Nest > Edit**), Plan Cutting starts from the settings last used on this PC. On a PC
+    that has never saved any, outside edges start with no lead-ins, and the check before
+    posting reports **Missing lead-ins** for them. Check **Leads & Tabs…** before you apply
+    the plan.
 
 [Plan the cutting](cutting-planner.md) covers the panel and its settings in full.
 

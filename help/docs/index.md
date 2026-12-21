@@ -15,7 +15,7 @@ about 10 minutes.
 the starting lead-ins and the cut-off settings.
 
 **[Shared nest server](nest-server.md):** keep nests on a server every shop PC shares,
-and connect each PC to it with **File > Storage Mode**.
+and connect each PC to it with **File > Storage Mode...**.
 
 ## Guides
 

@@ -83,7 +83,7 @@ window's elements with their ids, names and positions.
 | `wait` | `seconds`*, `window` (until it opens), `element` (until it shows in `window`), `gone` (until a title regex closes), `timeout` |
 | `click` | a selector, `menu: [path]` (clicks the last item), `double`, `right`, `wait`, `window` |
 | `hover` | as `click`; moves the mouse without clicking |
-| `menu` | `path`* such as `[File, Open...]`, `leave_open` (true: highlight the last item for a capture), `window`. The first entry is a menu bar item or a tool bar drop-down (`Post`); later entries are names or 0-based positions |
+| `menu` | `path`* such as `[File, Open...]`, `leave_open` (default true: highlights the last item for a capture; false clicks it), `wait`, `window`. The first entry is a menu bar item or a tool bar drop-down (`Post`); later entries are names or 0-based positions |
 | `select_tab` | `tab`*, `window` |
 | `keys` | `text`* (`^a` Ctrl+A, `+` Shift, `%` Alt, `{TAB}`, `{ENTER}`, `{DOWN}`...), a selector to focus first, `window` |
 | `set_text` | `text`, a selector or `edit: <n>` (nth edit box), `window`; `{repo}` and `{help}` become those folders |

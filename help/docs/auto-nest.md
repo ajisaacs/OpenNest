@@ -56,9 +56,9 @@ engine beside its name.
 | **Lattice** | Many copies of a few parts. It repeats them in tight rows and pairs. It was called **Fill** before. |
 | **Strip**, **Vertical Remnant**, **Horizontal Remnant** | Fixed fill patterns, the same ones used to fill a single plate by hand. Strip fills one strip at a time; the remnant patterns keep the largest drop on the right side or the top. |
 
-**Fill Area** on the toolbar fills with the chosen engine when it's Lattice, Strip or a
-remnant pattern, and with Lattice for any other engine. The engine's tooltip on the
-toolbar says so.
+++ctrl+f++ while placing a part ([Place parts](edit-plates.md#place-parts)) fills with the
+chosen engine when it's Lattice, Strip or a remnant pattern, and with Lattice for any other
+engine.
 
 Whatever the engine, Auto Nest first puts small parts inside the holes of larger parts
 where they fit.
@@ -91,9 +91,8 @@ and save the part spacing between them.
 A drawing pairs only with copies of itself, and only when it may turn half a turn. The
 kerf comes from the nest's machine for its material and thickness.
 
-The choice is saved with the nest, and **Fill Area** on the toolbar uses it too. New
-nests start from **Common lines** in
-[**Tools > Nest Defaults**](nest-settings.md#nest-defaults). To join parts by hand, and
+The choice is saved with the nest. ++ctrl+f++ fill doesn't use it. New nests start from
+**Common lines** in [**Tools > Nest Defaults...**](nest-settings.md#nest-defaults). To join parts by hand, and
 for how they're cut and posted, see [Common lines](edit-plates.md#common-lines).
 
 ## Minimize rotations {#one-way}
@@ -113,7 +112,7 @@ doesn't count as turned. Holes and notches count: a plate with an off-center hol
 end for end is turned.
 
 The choice is saved with the nest. New nests start from **Minimize rotations** in
-[**Tools > Nest Defaults**](nest-settings.md#nest-defaults). **Fill Area** doesn't use it.
+[**Tools > Nest Defaults...**](nest-settings.md#nest-defaults). ++ctrl+f++ fill doesn't use it.
 
 ## Use the current plates {#plate-source}
 

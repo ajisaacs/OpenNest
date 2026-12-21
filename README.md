@@ -36,6 +36,8 @@ dotnet build OpenNest.sln                                       # full solution 
 dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj  # cross-platform engine tests
 dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj                # core/engine/IO/API tests
 dotnet test tests/OpenNest.Desktop.Tests/OpenNest.Desktop.Tests.csproj # shared desktop library tests
+dotnet test tests/OpenNest.IO.Tests/OpenNest.IO.Tests.csproj           # import/export and .nest file tests
+dotnet test tests/OpenNest.Server.Tests/OpenNest.Server.Tests.csproj   # nest server tests
 dotnet test tests/OpenNest.FrontEnd.Tests/OpenNest.FrontEnd.Tests.csproj # console/MCP/API integration
 dotnet run --project src/OpenNest/OpenNest.csproj                   # desktop app (Windows)
 dotnet run --project src/OpenNest.Avalonia/OpenNest.Avalonia.csproj # cross-platform prototype
