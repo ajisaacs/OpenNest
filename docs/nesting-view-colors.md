@@ -73,7 +73,7 @@ apps. Applying a scheme hands Core an immutable copy of its drawing colors throu
 `PartColorPalette.Use(new PartPalette(...))`; `Drawing.GetPartColor` and `GetNextColor`
 read `PartColorPalette.Current`, so editing a scheme's array later changes nothing until
 it is applied again. WinForms draws with per-thread GDI+ pens from `GdiSchemeTools`; the Avalonia
-plate canvas draws with Skia colours from `SkiaSchemePalette`. The Avalonia app
+plate canvas draws with Skia colors from `SkiaSchemePalette`. The Avalonia app
 applies the scheme saved as `ActiveColorScheme` in the shared user-settings file
 when it starts, and recolors a nest's drawings when it opens one; its Options
 dialog changes the scheme ("Color scheme:"). Its plate canvas builds part paths from

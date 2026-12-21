@@ -39,7 +39,7 @@ Import takes path centerlines: `path`, `rect` (with rounded corners), `circle`, 
 
 ### For laser software
 
-`SvgExportOptions.LaserSoftware` writes a file to cut from directly in hobby laser software such as LightBurn, which makes one cut layer per stroke color and ignores `data-layer`. File > Export offers it as **SVG for laser software, e.g. LightBurn** (WinForms only; the Avalonia picker chooses a format by extension, and `.svg` stays the plain export).
+`SvgExportOptions.LaserSoftware` writes a file to cut from directly in hobby laser software such as LightBurn, which makes one cut layer per stroke color and ignores `data-layer`. File > **Export Plate...** and **Export All Plates...** offer it as **SVG for laser software, e.g. LightBurn (*.svg)**. In the Avalonia app only **Export All Plates...** offers it: its **Export Plate...** picker chooses a format by extension, and `.svg` stays the plain export.
 
 - `CutAndMarksOnly` leaves out what is never cut: `PLATE`, `RAPID`, `DISPLAY`, `DISPLAY PERIMETER` and `TAB`.
 - `LaserLayerColors` strokes from LightBurn's palette: `CUT` with its leads and `COMMON LINE` C00 black, `SCRIBE` C01 blue, `BREAK` C02 red, and any other layer the next color from C03 in order of first appearance.

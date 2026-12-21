@@ -13,9 +13,10 @@ the workbook with `BomReader` and match its rows to drawing files with `BomImpor
   without that header included. The file is opened shared, so a workbook still open in a
   spreadsheet program can be read.
 - Columns are found by their header, case and outer spaces ignored: `File Name`; `Part` or
-  `Part Name`; `Qty` or `Quantity`; `Description`; `Material`; `Thickness`; `Item #`. A sheet
-  with no `File Name` column names its drawing files in `Part Name`.
-- Rows with nothing in any of those columns are left out.
+  `Part Name`; `Qty` or `Quantity`; `Description`; `Material`; `Thickness`; `Item #`, `Item Number`
+  or `Item Num`. `Config` or `Configuration`, `K-Factor` and `Default Bend Radius` are read too. A
+  sheet with no `File Name` column names its drawing files in `Part Name`.
+- Rows with nothing in any of the columns read are left out.
 - A thickness is a number, or text `BomThickness` can read: a decimal, fraction or mixed number
   that may be followed by an inch mark or unit and a name in brackets (`0.375" (3/8)`, `3/8`,
   `1 1/2`, `6 mm`). Text is read with a decimal point, or the PC's decimal comma where it has

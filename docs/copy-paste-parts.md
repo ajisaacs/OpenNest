@@ -39,11 +39,11 @@ they never block it.
 ## Placing and undo
 
 - Paste adds any missing drawings as one undo step ("Paste") and then places with the cursor like
-  Copy; each click is an "Add Parts" step.
+  Copy; each click is an "Add Part" step ("Add Parts" when more than one part is placed).
 - Paste in Place puts the parts on the current plate exactly where they were copied from, selects
   them and records one "Paste in Place" step, drawings included. Nothing checks fit: the overlap
   display shows any collisions.
-- Both refuse while a fill or nest job runs on the target nest.
+- Both refuse while any nest job runs, while a fill or another edit is in progress on the target nest, and on a nest that has been cut.
 
 In a text box (and the other controls that undo their own typing) Ctrl+C, Ctrl+X, Ctrl+V and
 Ctrl+Shift+V edit the text and never reach the parts commands.

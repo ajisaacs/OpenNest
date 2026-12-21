@@ -23,10 +23,10 @@ Everything stored in the nest:
 - parts: add, delete, cut, move, drag, nudge, rotate, align, push, center, expand spacing, fix spacing, clone, paste and paste in place
   (from this nest or another, with the drawings a paste adds; see
   [copying parts between nests](copy-paste-parts.md));
-- placement: fill, fill area, pattern tile, best-fit placement, Auto Nest, Clear Nest;
-- plates: add, remove, remove empty plates, Duplicate Plate (Ctrl+dragging a row in the Plates
+- placement: fill, pattern tile, best-fit placement, Auto Nest, Clear Nest;
+- plates: add, remove, remove empty plates, Sort Plates by Size, Duplicate Plate (Ctrl+dragging a row in the Plates
   list or its right-click menu), Move Plate (dragging a row in the Plates list or
-  Alt+Up/Alt+Down), Edit Plate (its sheet outline included), rotate,
+  Alt+Up/Alt+Down), Edit Plate (its sheet outline included), Turn Grain, rotate,
   resize, cutting parameters, clamps and clamp rail, the support grid, the nest's default plate,
   a sheet's cost and charge-full-sheet choice and the nest's default sheet cost (the fingerprint
   includes them, so an editor that forgets to record one is still caught);
@@ -100,8 +100,9 @@ change.Complete();
 
 ### The "Change" safety net
 
-The window keeps a fingerprint (`NestFingerprint`: plate sizes and parts, poses, programs,
-cut-offs, drawings and required quantities, objects by reference) of the last recorded state.
+The window keeps a fingerprint (`NestFingerprint`: plate sizes, quantities, spacing, costs,
+cutting parameters and clamp counts; parts, poses and programs; cut-offs, hand-placed grain marks
+and common-line groups; drawings and required quantities; objects by reference) of the last recorded state.
 Before a scope opens and before Undo or Redo, a changed fingerprint means an edit bypassed
 recording; it is committed as an entry labeled "Change", so it is never discarded (on a cut
 nest it is rolled back instead; see [cut nests](cut-nests.md)). The
