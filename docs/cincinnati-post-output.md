@@ -25,8 +25,10 @@ without confirming the control behavior.
 A generated file contains, in order:
 
 1. **Main program** (`CincinnatiPreambleWriter.WriteMainProgram`)
-   Preamble, unit/mode setup, initial library, variable-declaration call, one
-   `M98 P<sheetSubNum>` call per plate quantity, and `M30` to end. With
+   Preamble, unit/mode setup, `M42`, initial library, variable-declaration call,
+   `M50` when **Pallet exchange** is `StartAndEnd`, then one
+   `N<layout> M98 P<sheetSubNum> [L<quantity>]` call per plate layout (the `L` repeat
+   count only when the plate's quantity is above 1), `M42`, and `M30` to end. With
    **Lower pallet function** on, `M43` is written before `GOTO1` (so it runs
    before the first move, even when the operator restarts at a sheet) and
    `M44` after the last sheet call. The nesting software manual (Common
@@ -41,7 +43,7 @@ A generated file contains, in order:
    layout. A sheet sub-program contains the cutting sequence for a whole
    plate, either with features inlined or with `M98` calls into part
    sub-programs. Parts, cut-offs included, post in plate order, which is the
-   cut sequence set by manual, cut-first or automatic sequencing; the post
+   cut sequence set by Plan Cutting or by hand (**Manual Sequence**); the post
    never reorders them.
 
 4. **Part sub-programs** (`CincinnatiPartSubprogramWriter.Write`), one per
@@ -131,7 +133,9 @@ block in a sheet or sub-program output follows this order
 2. Optional part-name comment, only on the first feature of each part.
 3. `G89 P<library>` — load process parameters (§2.89). `P` is a library file
    name; the `(...)` trailing comment carries speed-class info. With no
-   resolved library the post writes `(WARNING: No library found)` instead.
+   resolved library the post refuses the nest before writing anything; only with
+   **Require libraries** cleared does it write `(WARNING: No library found)` instead,
+   and the control then cuts with whatever library it loaded last.
 4. `G84` (cut) or `G85` (etch / no-pierce) — pierce and start cut, or start
    cut without pierce (§2.84 / §2.85).
 5. `M130 (ANTI DIVE OFF)` — disable anti-dive, only when **Anti-dive off while
@@ -193,7 +197,7 @@ in this order (`CincinnatiHeadRaise`):
    [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise)), or
    plain `M47` when `SafetyHeadraiseDistance` is cleared. The post measures no
    rapid for it: which rapids are long is the plan's decision, set by **Safety
-   raise on rapids over** in Cutting Parameters (12 in by default), so a plate
+   raise rapids over** in Cutting Parameters (12 in by default), so a plate
    posted without a plan gets no safety raises. `P` is in thousandths of the
    program unit: thousandths of an inch under `G20`, of a millimeter under `G21`
    (`P2000` = 2 in, or 2 mm in metric). The control accepts `P0`–`P10000` in inch

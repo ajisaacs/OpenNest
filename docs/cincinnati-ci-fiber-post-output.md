@@ -196,7 +196,7 @@ the first part takes `HeadRaiseCode`, and the post refuses the nest without one.
 By default one program cuts the whole nest: every plate in nest order, each as often as its
 quantity, with a pallet change between sheets. Five of one layout is five sheets in the program,
 marked `( Layout 1 - 2 of 5 )` and so on. (The [Cincinnati CL post](cincinnati-post-output.md) does
-the same with a main program that calls each sheet's sub-program once per quantity. Here each sheet is
+the same with a main program that calls each layout's sub-program once, with an `L` repeat count for its quantity. Here each sheet is
 written out, because a restart needs its own label for each cut on each sheet.)
 
 **Not confirmed by Cincinnati and not yet run on the machine:** the lines between two sheets. The
@@ -292,7 +292,7 @@ Material, Program output, Cutting conditions, Macros) with a material-code table
 validated and saved only when OK is pressed.
 
 The material-code table maps "Mild Steel" to `MSN` and "Stainless Steel" to `SSN`, the
-codes Cincinnati's handbook uses. A nest whose material has no row is refused, and that
+codes Cincinnati's handbook uses. A nest with no material at all posts with **Default material code** (`MSN`). A nest whose material has no row is refused, and that
 includes steel under another name: the [Cincinnati CL post](cincinnati-post-output.md)'s
 cut libraries call it "Carbon Steel", which has no row here. One name per material keeps
 the gas rows below from being missed for the other name, where the plain row would
