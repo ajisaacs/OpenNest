@@ -1449,9 +1449,9 @@ under a local name such as `server.env`, and set:
   trusted LAN address for shop PCs. Do not use `0.0.0.0`. The bind address is only
   one layer: verify that the network/firewall admits only trusted clients.
 - `OPENNEST_HOST_PORT` (default 8090) and `OPENNEST_DATA_VOLUME` (default `opennest-data`).
-- Optional: `OPENNEST_UPDATES` ([update feed mirror](#update-feed-mirror)), and
-  `OPENNEST_WORKER_CPUS`, `OPENNEST_WORKER_MEMORY` and `OPENNEST_JOB_RETENTION_DAYS` for the
-  worker (see [server nesting](server-nesting.md)).
+- Optional: `OPENNEST_UPDATES` ([update feed mirror](#update-feed-mirror)) and
+  `OPENNEST_JOB_RETENTION_DAYS` for the server, and `OPENNEST_WORKER_CPUS` and
+  `OPENNEST_WORKER_MEMORY` for the worker (see [server nesting](server-nesting.md)).
 
 The published image is public, so the deployment host pulls it without a GitHub
 login or token. A public image does not make the server safe to expose: it has no
