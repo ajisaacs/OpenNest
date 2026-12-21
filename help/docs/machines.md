@@ -8,7 +8,7 @@ Every nest is cut on one machine. The machine you pick for a nest decides:
 - the **cut-off** clearance, overtravel and direction
 
 Machines and their settings for each material and thickness are set up in
-**Tools > Machine Configuration**. A new install starts with one machine, **Generic
+**Tools > Machine Configuration...**. A new install starts with one machine, **Generic
 Laser**: mild steel (CR, HR, HR P&O), stainless (304, 316) and aluminum (5052, 6061) in
 gauge and plate thicknesses, with fiber-laser kerfs, line lead-ins and the usual plate
 sizes up to 72 × 144. Change its values, or add your own machines, before you cut.
@@ -22,7 +22,7 @@ from the nest server; see [Shared settings](nest-server.md#shared-settings).
 
 ## Choose the nest's machine {#nest-machine}
 
-A new nest gets the machine chosen in **Tools > Nest Defaults** (see below). To change it:
+A new nest gets the machine chosen in **Tools > Nest Defaults...** (see below). To change it:
 
 ![Nest menu with the Machine list open](images/nest-machine-menu.png)
 
@@ -35,7 +35,7 @@ Click or right-click it for the same list. It shows in red while the nest has no
 
 To see the machine's settings for the nest's material, right-click the material in the
 status bar and choose **Show in Machine Configuration...**. **Tools > Machine
-Configuration** opens with the nest's machine and the matching thickness selected, or the
+Configuration...** opens with the nest's machine and the matching thickness selected, or the
 grade, the material or the machine when nothing closer is on file. It's grayed out when
 the nest has no machine.
 
@@ -55,7 +55,7 @@ The nest file remembers its machine. When you change it:
 
 ![Nest Defaults dialog with the Machine list](images/nest-defaults.png)
 
-1. In **Tools > Nest Defaults**, pick the **Machine** that new nests use. **File > New**
+1. In **Tools > Nest Defaults...**, pick the **Machine** that new nests use. **File > New**
    and BOM import both use it.
 2. Click **Save**.
 
@@ -67,8 +67,8 @@ The support bed is what the sheet rests on while it's cut: a grid of points, as 
 table, or straight slats, as on a plasma table. OpenNest uses it to warn when a cut part
 can tip, and Plan Cutting can tab those parts in place and
 [slice slugs](cutting-planner.md#slug-slices) that would tip. Open it with
-**Nest > Support Bed**. The machine's own bed is also set on the **Support Bed** tab in
-**Tools > Machine Configuration**.
+**Nest > Support Bed...**. The machine's own bed is also set on the **Support Bed** tab in
+**Tools > Machine Configuration...**.
 
 ![Support Bed dialog](images/support-grid.png)
 
@@ -100,7 +100,7 @@ steady it best.
 
 ## Material heat properties {#material-heat}
 
-Select a grade in **Tools > Machine Configuration** to set its **Thermal conductivity
+Select a grade in **Tools > Machine Configuration...** to set its **Thermal conductivity
 (W/m·K)** and **Specific heat (J/kg·K)**. With the grade's **Density** (kg/m³ on a
 millimeter machine, lb/in³ on an inch one), they drive the
 [heat map](sequencing.md#simulate-heat) and the part order when a heat start limit is set.
@@ -113,7 +113,7 @@ Each thickness of a machine's material keeps its own cutting settings. When you 
 the cutting (or place lead-ins by hand), OpenNest uses the settings of the nest's
 machine for the nest's material and thickness, which come from **Nest > Edit**. Change
 them in **Leads & Tabs…** in the Plan Cutting panel, or in **Tools > Machine
-Configuration**; either way they're saved on the machine.
+Configuration...**; either way they're saved on the machine.
 
 - The **General** tab holds the thickness's kerf. The **Outside Cuts** tab sets the
   lead-in and lead-out for outside edges. The **Inside Cuts** tab sets them for holes,
@@ -123,8 +123,9 @@ Configuration**; either way they're saved on the machine.
   [**Tabs**](cutting-planner.md#cutting-settings),
   [**Cutouts**](cutting-planner.md#slug-slices) (slicing slugs that would tip),
   [**Marks**](cutting-planner.md#part-labels) (**Etch part label** and
-  [**Etch the grain on drops**](cutting-planner.md#grain-marks)) and **Pierce** for
-  the thickness. Tick **Use for this thickness** to give it its own; unticked, nests of
+  [**Etch the grain on drops**](cutting-planner.md#grain-marks)), **Pierce**,
+  [**Heat**](cutting-planner.md#cutting-settings) (**Don't start above**, the heat start
+  limit) and **Head raise** for the thickness. Tick **Use for this thickness** to give it its own; unticked, nests of
   that thickness use the settings last used on each PC.
 - To give several thicknesses the same tabs, cutouts, marks and pierce, right-click the
   thickness in the list and choose **Copy Tabs & Pierce To...**. Tick the thicknesses
@@ -178,7 +179,7 @@ Click **Save** to keep the change.
 
 The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spacing**. Tick
 **Use for this thickness** for each one you want to set; the others come from
-[**Tools > Nest Defaults**](nest-settings.md#nest-defaults).
+[**Tools > Nest Defaults...**](nest-settings.md#nest-defaults).
 
 A nest takes this spacing when you change its material or thickness in **Nest > Edit**, when
 you change **Nest > Machine**, and when a drawing set release creates it. BOM import starts

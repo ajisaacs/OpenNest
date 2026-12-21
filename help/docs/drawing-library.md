@@ -5,8 +5,8 @@ in the shop uses the same drawings. Each part is saved once with its customer,
 material, thickness and nesting settings. Add it to any nest instead of importing the
 DXF again.
 
-The Drawing Library needs Database mode. In File mode its commands are greyed out and
-say **Database mode only**.
+The Drawing Library needs Database mode. In File mode its commands are grayed out; point
+at one to see **Database mode only**.
 
 ## Browse the library {#browse}
 
@@ -19,7 +19,7 @@ main window.
    it narrows the list by size, holes, thickness and more ([below](#filter)).
 2. **Drawing list.** Every active drawing with its customer, material, grade,
    thickness, cut type, **Size (in)** and **Holes**. Click a column header to sort by
-   it. **Previous** and **Next** page through a large library.
+   it. **< Previous** and **Next >** page through a large library.
 3. **Preview and details.** The selected drawing, its details, the last revision
    (when, and who saved it) and its notes.
 4. **Add to Release.** Adds the selected drawing to the release panel on the right, at
@@ -246,7 +246,7 @@ Click **Edit Drawing...** in the library, or right-click a drawing and choose
    each angle tried, and the line below it says what the engines will do. With a
    **Step** of 0 the engines try 0°, 90°, 180° and 270°. **Allow 180° equivalent** also
    tries each angle turned half a turn.
-4. **Save to Library** saves a new revision. It stays greyed out until you change
+4. **Save to Library** saves a new revision. It stays grayed out until you change
    something.
 
 If your changes would make the drawing match another library drawing, OpenNest names

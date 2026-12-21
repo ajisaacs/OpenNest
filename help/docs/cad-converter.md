@@ -257,5 +257,6 @@ makes.
   aren't part of the shape, or right-click the stray lines and **Exclude** them.
 - **A file won't import.** OpenNest names the file and the error. Open the file in
   your CAD program, save it again as DXF, and import that.
-- **The outline has gaps.** OpenNest doesn't close gaps for you. Fix the drawing in
+- **The outline has gaps.** Apart from the tiny gaps it closes in SVG files (see
+  [Designs from Boxes.py](#boxes-py)), OpenNest doesn't close gaps for you. Fix the drawing in
   CAD, or Plan Cutting will report the open contour by number and gap size.

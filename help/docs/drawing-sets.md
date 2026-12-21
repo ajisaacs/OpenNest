@@ -25,7 +25,7 @@ Choose **File > Drawing Sets...**. The window opens on the **Sets** tab.
    *Names start with "Cart".*
 4. **New Set...** and **Edit...** open the set editor. **Add to Release** adds the
    selected sets to the release panel (Ctrl- or Shift-click to select several).
-   **More** holds **Archive**, **Restore**, **History...**, **Releases...** and
+   **More ▾** holds **Archive** (**Restore** for an archived set), **History...**, **Releases...** and
    **Import BOM...**. Right-click a set for the same commands.
 
 Double-click a set to add it to the release panel. Double-click it again to add one
@@ -39,7 +39,7 @@ Click **New Set...**, or select a set and click **Edit...**.
 
 1. **Name**, **Customer** and **Notes** for the set.
 2. **Drawing library.** Search it here without leaving the editor. Drawings already
-   in the set are greyed out.
+   in the set are grayed out.
 3. Enter **Qty per set**, select one or more drawings and click **Add to Set**. You can
    also double-click a drawing or press ++enter++.
 4. **In this set.** Each drawing with its material and quantity per set. Click a
@@ -48,7 +48,7 @@ Click **New Set...**, or select a set and click **Edit...**.
 5. **Edit Drawing...** opens the selected drawing's
    [library details](drawing-library.md#edit-drawing). **Remove** takes it out of the
    set.
-6. **Save** saves the set as a new revision. It stays greyed out until you change
+6. **Save** saves the set as a new revision. It stays grayed out until you change
    something.
 
 **History...** lists the set's earlier revisions and what each one held. Archiving a
@@ -66,7 +66,7 @@ spreadsheet into a new set.
    and enter the **Customer**, then click **Read BOM**.
 2. OpenNest matches each drawing to the library. It uses a library drawing that's
    already the same, adds a revision when only the geometry changed, or adds a new
-   library drawing. Rows it can't use are listed greyed out with the reason.
+   library drawing. Rows it can't use are listed grayed out with the reason.
 3. Click **Create Set...**. If the import changes the library, OpenNest lists every
    change and asks first. Then the set editor opens with the new set. Check it and
    click **Save**.

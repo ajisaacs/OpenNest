@@ -27,13 +27,13 @@ and thickness; hover over it to see which is missing.
 
 - **Name.** In Database mode you can rename the nest here. In File mode the name is the
   file name; change it with **File > Save As**.
-- **Customer**, **Made By** and the dates it was made and last changed. A blank **Made
+- **Customer**, **Job #**, **Made By** and the dates it was made and last changed. A blank **Made
   By** starts with your name: the one you last typed there, or your Windows user name.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
 - **Material:** **Material** and **Thickness**. **Material** is the material
   and grade together, such as **Mild Steel HR**, and lists those the nest's machine has in
-  **Tools > Machine Configuration** (every machine's, for a nest with no machine). You can
+  **Tools > Machine Configuration...** (every machine's, for a nest with no machine). You can
   type one that isn't listed: a known material name followed by a grade reads as that
   material and grade. The **Thickness** list starts with the thicknesses the machine has for
   the chosen material, under the names its configuration gives them (such as **16 ga SS -
@@ -49,7 +49,7 @@ and thickness; hover over it to see which is missing.
 **Defaults** tab: the **Size**, **Part Spacing**, **Edge Spacing** and **Quadrant** that
 new plates in this nest get, and the **Sheet cost** of one sheet of that size, which the
 [cost estimate](cost-estimate.md#sheet-cost) uses for plates of the default size without
-a cost of their own (blank for none). Check **Use these defaults for new nests** to save
+a cost of their own (blank for none). Check **Also use these defaults for new nests** to save
 the size and spacing for every new nest as well; the sheet cost stays with this nest. **Notes** tab: free text saved with the nest.
 
 To change one plate instead, use **Plate > Edit**; see
@@ -57,7 +57,7 @@ To change one plate instead, use **Plate > Edit**; see
 
 ## Defaults for new nests {#nest-defaults}
 
-**Tools > Nest Defaults** sets what **File > New** and BOM import start from: the
+**Tools > Nest Defaults...** sets what **File > New** and BOM import start from: the
 [**Machine**](machines.md#default-machine) and **Units**, the **Plate Size** (**Width**
 and **Length**), the **Quadrant** (click one to select it), the **Spacing**
 **Between parts** and from each of the **Plate edges**, and under **Auto Nest** the
@@ -84,6 +84,7 @@ saves at once; **Cancel** drops the rest.
 | **Create a new nest on startup** | Opens an empty nest with your nest defaults each time OpenNest starts. |
 | **Color scheme:** | The colors of plates, parts and cut paths. |
 | **Clone push placement:** | Where ++shift++ + click and ++ctrl++ + click [push a placed part](edit-plates.md#place-parts). Every push goes toward the plate's origin corner. **Closest to origin** tries a sideways push first and an up-or-down push first, and keeps whichever ends nearer that corner; **Push horizontally first** and **Push vertically first** always push in that order. |
+| **Temperature unit:** | Shows heat readings in the cut simulator and Plan Cutting's heat start limit in **Celsius (°C)** or **Fahrenheit (°F)**. Settings and files keep degrees Celsius. |
 | **Printout bend angle:** | The angle [part printouts](#export) label each bend with. **Bend angle (SolidWorks)** is measured from flat, so a right-angle bend reads 90° and a slight bend reads near 0°. **Included angle (press brake)** is the angle left between the flanges, as the press brake simulator shows it: 180° less the bend angle. **Both angles** (the default) shows the bend angle, then the included angle marked *incl.* |
 
 **Nesting & Cutting**
@@ -138,7 +139,7 @@ installs the next time OpenNest starts.
 
 ## Machines and posts {#machine-configuration}
 
-**Tools > Machine Configuration** lists your machines. For each one you set its
+**Tools > Machine Configuration...** lists your machines. For each one you set its
 materials, grades and thicknesses, with the lead-ins, lead-outs, kerf, tabs, pierce and
 cut-off settings for each thickness, its plate sizes, its clamps and their clearance, its
 [support bed](machines.md#support-grid) and its acceleration limits for
@@ -231,8 +232,8 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
 [Drawing Library](drawing-library.md). Two more ways:
 
 - **Nest > Shape Library** makes simple parts without a DXF: rectangles, rounded
-  rectangles, circles, rings, triangles, trapezoids, polygons, L and T shapes and pipe
-  flanges. Pick a shape, enter its sizes, a **Name** and a **Quantity**, and click
+  rectangles, circles, rings, triangles, trapezoids, polygons, L and T shapes, pipe
+  flanges, and flat blanks for formed angles, channels and rolled plates. Pick a shape, enter its sizes, a **Name** and a **Quantity**, and click
   **Add to Nest**.
 - **File > Import BOM...** in File mode makes nests from a BOM spreadsheet (`.xlsx`) and
   its drawings. See [Import a BOM](#import-bom) below. In Database mode the same command
@@ -250,16 +251,16 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
    **Material**, **Thickness** (`0.375` or `3/8`) or **Qty**. To fill several rows at
    once, select them, type the value and press Enter. Or right-click the selected rows
    and pick the **Material**, **Grade** or **Thickness** from the ones set up in
-   **Tools > Machine Configuration**. For a row with **No drawing
+   **Tools > Machine Configuration...**. For a row with **No drawing
    found**, double-click it and choose the file; if you added the file to the folder,
    press Enter in **Drawings folder** to match the parts again. **Several drawings
    found** means more than one subfolder has a file of that name: double-click the row
    and choose the right one. Right-click a row to leave it out.
 5. Check **Nests to create**. There is one nest per material and thickness. **Plate
    Sizes** lists every sheet size the machine has for that material and thickness on the
-   **Plate Sizes** tab in **Tools > Machine Configuration**; Auto Nest chooses among
+   **Plate Sizes** tab in **Tools > Machine Configuration...**; Auto Nest chooses among
    them, and the first one is the nest's first plate. If the machine lists none, the
-   plate from **Tools > Nest Defaults** is used. To use other sizes for a nest, type
+   plate from **Tools > Nest Defaults...** is used. To use other sizes for a nest, type
    them, for example `48 x 96, 60 x 120`.
 6. Click **Create Nests**. Each nest opens with its drawings and quantities, and Auto
    Nest runs on them one after another. When a search finishes with more than one
