@@ -248,11 +248,12 @@ positive time up to about 49.7 days. A best-fit pair search running when the lim
 interrupted: Irregular stops waiting for it, and it finishes in the background and fills the shared
 pool, so a later job of the same parts skips it; until then it still uses CPU. The limited engine
 sees the job with `NestJobOptions.SearchUntilCancelled` set. Irregular then keeps going after its
-normal search: it re-runs its six variants with seeded per-type weights on its placement rule (seeds
-1, 2, 3, ...; each weight within e^±0.4), re-plans the tail of any plan that beats its best, and
-reports it, until the limit cancels it. On the Nestbolt conversion of the published jakobs1
-benchmark (`b-jakobs1`) this took 5 sheets down to 4 within 10 s. Default passes the option to its
-candidates, and other engines ignore it; Irregular also ignores it when the token cannot be
+normal search: it re-runs its six variants, and its grouped variants when they apply, with seeded
+per-type weights on its placement rule (seeds 1, 2, 3, ...; each weight within e^±0.4), re-plans
+the tail of any plan that beats its best, and reports it, until the limit cancels it. On Nestbolt's
+`b-jakobs1` job, converted to a nest job and solved on one CPU with a 10 s limit, this took 5
+sheets down to 4. Default passes the option to its candidates, and other engines ignore it;
+Irregular also ignores it when the token cannot be
 cancelled, nobody listens for progress, or the job has a single part type. Default runs Irregular
 last for this reason.
 
@@ -1122,8 +1123,9 @@ StockLadder, a greedy constrained-first engine kept out of the desktop list, was
 because Default matched or beat it on every benchmark job, with and without salvage credit and
 mixed sheet sizes. Every whole-job engine chooses among the offered stock sizes.
 
-Gpt6Astra and Qwen38FlashNext are no longer shipped and have no alias. A saved selection of either
-falls back to the default engine with the usual status-bar warning.
+Gpt6Astra and Qwen38FlashNext are no longer shipped and have no alias. Once their DLLs are
+deleted, a saved selection of either falls back to the default engine with the usual status-bar
+warning; until then it runs the leftover plug-in (see [plug-ins](#plug-ins)).
 
 ## Common lines
 
@@ -1215,8 +1217,10 @@ Without salvage credit, which desktop Auto Nest applies only when offering sever
 every complete layout on one stock costs the same. Default, Rectangles, Circles, Raster and
 Irregular then break exact cost ties by `NestJobCost.CompactnessOffcut` (Irregular only after
 preferring fewer sheets): the largest full-width or full-length edge offcut, measured as salvage
-credit measures it (it honors a positive minimum salvage dimension; with none, any offcut counts)
-but regardless of the salvage rate. Larger wins, summed over a job's sheets. It is never part of
+credit measures it but whatever the salvage rate. Unlike salvage credit, which gives nothing
+without a positive minimum salvage dimension, the tie-break then counts any offcut; with a
+minimum, only offcuts meeting it count. An outlined sheet has no offcut. Larger wins, summed over
+a job's sheets. It is never part of
 the cost, so it cannot outrank a cheaper layout or change a reported cost. Where offcuts tie, as
 when every drop is narrower than the minimum, Default and Circles (and time-limited solves, which
 rank as Default does) then take the larger free strip: the same offcut measured with no minimum.
