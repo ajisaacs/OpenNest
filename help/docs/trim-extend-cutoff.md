@@ -37,8 +37,9 @@ around the pieces of the line.
 
 Drag a cut-off to move it. The lines that stop on it, or whose gap ends on it, come with
 it: they grow or shorten to keep meeting it, and the drag undoes as one step. A line can't
-be dragged past the next line that crosses it; it stops a **Minimum segment length**
-short. A line that already stopped short of it before the drag isn't joined; bring it to
+be dragged past the next line that crosses it; it stops the machine's **Min Segment**
+length short (**Tools > Machine Configuration...**). A line that already stopped short of
+it before the drag isn't joined; bring it to
 the line with Extend or Trim first.
 
 ## Swap which line runs through {#swap-through-cut}

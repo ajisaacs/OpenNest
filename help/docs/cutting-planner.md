@@ -241,7 +241,7 @@ If a plate already has lead-ins or cut-offs, a red banner above the settings say
 many. The plan keeps lead-ins that are locked (for example, ones placed with **Place
 Lead-in**) and the cut-offs exactly as they are, and plans everything else.
 
-To start from scratch, click **Clear Lead-ins & Cut-offs** and confirm. It removes
+To start from scratch, click **Clear Lead-ins & Cut-offs…** and confirm. It removes
 every lead-in (locked ones too), every cut-off and the plates' cutting settings, then
 plans again. Parts keep their places. To get them back, close the panel and use
 **Edit > Undo** ([Undo a change](first-nest.md#undo)).
@@ -318,8 +318,10 @@ of the sheet. Plan Cutting may then start such a cut at the far edge when that's
 quicker. Cut-offs you already have keep their old setting; delete and add one again to
 change it.
 
-The post must have head-lock codes set up; without them it refuses to post a nest
-with these cut-offs. Try it on the machine before production.
+The post needs head-lock codes set up. Without them, a cut-off that ends past the far
+edge stops at the sheet's nominal edge instead (the posting review lists it under
+**Cut-off overcuts skipped**), and a nest with a cut-off that starts at the far edge
+can't be posted. Try it on the machine before production.
 
 ## When a plate isn't ready {#not-ready}
 

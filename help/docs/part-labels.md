@@ -24,7 +24,7 @@ Labels never change the nest, its cut order or what gets posted.
       with the part shown in black, which helps find it on a crowded sheet.
 3. On the **Sheet** tab, under **Plates**, keep **All plates** or choose **These plates** and tick the ones to
    print.
-4. Tick **Barcode of the part name** to print the part name as a barcode. It is off unless
+4. Tick **Barcode of the part name (Code 128)** to print the part name as a barcode. It is off unless
    you need it: a barcode only helps once something scans it.
 5. **Labels per part** prints more than one label for each part, side by side.
 6. Under **Start at**, click the first unused label on your sheet, so a partly used sheet
@@ -73,7 +73,8 @@ You pick the box or bag that fits; the label only says how many go in it.
 - A single piece heavier than the limit gets a label of its own, and the column says so.
 
 By default each part gets one box label for the whole nest, and box labels print first, so
-the boxes are labeled before unloading starts. Tick **Box labels per plate** to print each
+the boxes are labeled before unloading starts. Tick **Box labels per plate, before each
+plate's part labels** to print each
 plate's box labels just before that plate's part labels, with that plate's quantity (all its
 sheets together), split by weight on its own.
 
@@ -83,7 +84,7 @@ For parts that are already cut and sitting unlabeled, such as parts on a skid, p
 straight from the drawing library, with no nest. Gather every part you need first, so they
 all print in one run through the printer.
 
-1. Open **File > Drawing Library**.
+1. Open **File > Drawing Library...**.
 2. Find a part, select it (Ctrl+click or Shift+click selects several), right-click and choose
    **Add to Label Queue**. Search for the next part and add it the same way. The queue keeps
    them while you search, page and even close the library, until OpenNest closes.

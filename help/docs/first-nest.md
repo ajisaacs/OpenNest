@@ -147,7 +147,7 @@ cut.
 
 ![Cutting Inspection panel with a plan ready to apply](images/first-nest-plan-cutting.png)
 
-1. Click **Plan Cutting** on the toolbar (or **Plate > Plan Cutting**). Planning starts
+1. Click **Plan Cutting** on the toolbar (or **Plate > Plan Cutting...**). Planning starts
    at once.
 2. The panel on the right reports whether the plan is ready: **Ready to apply.**
 3. **Leads & Tabs…** sets the lead-ins and lead-outs for outside edges and holes

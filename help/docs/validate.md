@@ -13,7 +13,7 @@ None of them changes the nest. They point at problems; you decide how to fix the
 ## Overlap Check {#overlap-check}
 
 OpenNest checks the plate you're looking at by itself, half a second after you stop
-changing it, and shades overlapping material in magenta. There's nothing to start or
+changing it, and shades overlapping material in red. There's nothing to start or
 stop.
 
 The **View > Overlap Check** menu chooses how overlaps are shown: **Areas** shades the
@@ -70,7 +70,7 @@ lead-ins and the cutting order. It opens the **Cutting Inspection** panel in
 What each warning means:
 
 - **Overlap:** two parts share material, or a part sits on an active clamp. The shared
-  area is shaded in magenta.
+  area is shaded in red.
 - **Missing lead-in:** a contour starts with no lead-in. Plan the cutting, or place a
   lead-in by hand. A ring marks where the contour starts.
 - **Rapid crossing:** a rapid move passes over a part or hole that's already cut, or
@@ -93,8 +93,8 @@ before it asks where to save the program.
 
 ![Verify Nest Before Posting window](images/first-nest-verify.png)
 
-1. A summary of the checks. **Overlapping parts and clamps**, **Missing lead-ins** and
-   **Rapid crossings** are always listed; a green check means that check found nothing.
+1. A summary of the checks. **Overlaps**, **Rapid crossings** and **Missing lead-ins**
+   are always listed; a green check means that check found nothing.
    Other checks are listed only when they find something (see below).
 2. Each finding, by plate and part. Click one to read it in full. This nest has none.
 3. **Continue Posting** writes the program. **Cancel** (the default, and ++esc++) goes
@@ -124,6 +124,11 @@ The extra checks, listed only when they find something:
 - **Common lines:** [joined parts](edit-plates.md#common-lines) that no longer share
   their edge one kerf apart, a group joined at a different kerf from the plate's, a lead
   that runs into the partner, or a shared edge that isn't cut exactly once.
+- **Tab lead-outs:** the lead-out of a tabbed part runs past its tab gap and may cut the
+  tab free. Shorten or turn the lead-out, or make the tab bigger.
+- **Cut-off overcuts skipped:** the post has no head-height lock codes, so a cut-off set
+  to overcut the far edge stops at the sheet's nominal edge, and an oversize sheet keeps
+  its extra strip attached. See [Overcut the far edge](cutting-planner.md#head-locked-overcut).
 - **Long rapids:** the Cincinnati CI Fiber post leaves etch marks out unless you turn them
   on, so the head goes straight past them. This is a move that gets longer than the
   plate's safety raise distance that way, with the head down. A move past skipped marks
@@ -135,7 +140,8 @@ no findings. The Cincinnati CL post writes a nest planned with **Plan Cutting** 
 order checked, so it gets no such warning, unless the post's part sub-programs or smart
 rapids are turned on, or a part's etching comes after its cuts.
 
-A part whose geometry can't be checked is reported as incomplete, never as passed.
+A part whose geometry can't be checked is listed under **Incomplete checks**, never as
+passed.
 
 !!! warning "These checks don't certify the machine"
     The checks look at the nest's parts and straight-line moves. They don't know your

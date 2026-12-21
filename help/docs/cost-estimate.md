@@ -205,7 +205,8 @@ While the server can't be reached the shared rates are read-only and **Save** is
   thickness over** a ratio, so a long, thin part takes two people however light it is. Any
   other part takes 1 person. **0** turns a limit off, and the crane weight must be above the
   two-people weight when both are set.
-- **Remnant credit:** when checked, a stocked sheet that leaves a usable drop is credited
+- **Remnant credit:** when **Credit the drop a sheet leaves** is ticked, a stocked sheet
+  that leaves a usable drop is credited
   the **Salvage rate** (0 to 1) of the drop's share of the sheet cost. A drop counts when
   both its sides are at least **Smallest side kept** (inches).
 

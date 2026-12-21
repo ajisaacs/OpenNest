@@ -152,7 +152,7 @@ To turn the time into money per drawing and per plate, use
 [**Nest > Cost Estimate...**](cost-estimate.md).
 
 !!! note "An estimate, not a quote"
-    The acceleration comes from the machine in **Tools > Machine Configuration**. A
+    The acceleration comes from the machine in **Tools > Machine Configuration...**. A
     machine shown as **(placeholder acceleration)** has no measured limits yet, so its times
     are rough. A nest with no machine shows **None (full speed)**, which ignores
     acceleration and reads low.
