@@ -47,7 +47,7 @@ hole.
 
 ## Validate Nest {#validate-nest}
 
-**Nest > Validate Nest** checks every plate as it is now: the parts' places, their
+**Nest > Validate Nest...** checks every plate as it is now: the parts' places, their
 lead-ins and the cutting order. It opens the **Cutting Inspection** panel in
 **Validate Nest (live programs)** mode.
 

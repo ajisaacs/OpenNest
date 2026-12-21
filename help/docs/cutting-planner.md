@@ -11,8 +11,8 @@ It shows the plan beside the plate first. Nothing on the plate changes until you
 
 | To plan | Use |
 | --- | --- |
-| The plate you're looking at | **Plan Cutting** on the toolbar, or **Plate > Plan Cutting** |
-| Every plate with parts | **Nest > Plan Cutting (All Plates)** |
+| The plate you're looking at | **Plan Cutting** on the toolbar, or **Plate > Plan Cutting...** |
+| Every plate with parts | **Nest > Plan Cutting (All Plates)...** |
 
 ## The Cutting Inspection panel {#panel}
 
@@ -54,8 +54,8 @@ plans again. While the plan is shown, the plate view shows the proposed cutting 
 When the nest has more than one plate with parts, a list beside **Replan** chooses
 **Current plate only** or **All plates**. Changing it takes off scrap cut-offs that aren't applied
 yet and plans again. The **Plan Cutting** toolbar button opens with the choice you made
-last (all plates at first); **Plate > Plan Cutting** is always the current plate and
-**Nest > Plan Cutting (All Plates)** always every plate.
+last (all plates at first); **Plate > Plan Cutting...** is always the current plate and
+**Nest > Plan Cutting (All Plates)...** always every plate.
 
 When the panel covers several plates, the ◀ (**Previous plate**) and ▶ (**Next
 plate**) arrows on the plate's line show each plate in turn. They only change which plate
