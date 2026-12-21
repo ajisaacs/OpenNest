@@ -186,8 +186,10 @@ settings and the cutting panel): a plate's recorded parameters and drawing pins 
 ## Fallbacks, drawing pins and corner notes
 
 If none of the automatic tab entries has a lead-in that fits, the part is still tabbed. The search falls
-back to every entry (`SupportEntries.Any`), inside corners included; since every tab holds a
-tabbed part, the route decides among those whose lead-in fits. The open-scrap pierce fallback
+back to every entry (`SupportEntries.Any`), inside corners included, and here steadiness
+decides first: of the entries whose lead-in fits, it keeps those where the tab holds the part
+level by the required margin, or, if none does, those where the tab steadies it most, and the
+route decides among them. The open-scrap pierce fallback
 then tries that catalog.
 
 A tabbed part counts as steady wherever its tab is: where its tab lands is never a warning. No message says a tab cannot steady its part, and once cut a tabbed part stays
