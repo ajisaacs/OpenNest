@@ -324,4 +324,57 @@ public class KerfPathOffsetTests
 
         AssertRefused(codes, 0.1, "head-height lock sits at a corner");
     }
+
+    [Fact]
+    public void LineIntoArc_AtAnInsideCorner_TrimsBothToTheirMeet()
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(Vector.Zero),
+            new LinearMove(new Vector(2, 0)),
+            new ArcMove(new Vector(4, 0), new Vector(3, 0), RotationType.CW),
+        };
+
+        Assert.Equal(new[]
+        {
+            "R 0 0",
+            "L 0 0.1 Leadin",
+            $"L {N(3 - System.Math.Sqrt(1.2))} 0.1 Cut",
+            "A 4.1 0 C 3 0 CW Cut",
+        }, Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void ArcIntoArc_AtAnInsideCorner_TrimsBothToTheirMeet()
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(Vector.Zero),
+            new ArcMove(new Vector(2, 0), new Vector(1, 0), RotationType.CW),
+            new ArcMove(new Vector(3, 1), new Vector(2, 1), RotationType.CCW),
+        };
+        // Radius 1.1 around (1,0) meets radius 0.9 around (2,1) at (1.6,0.6) +/- 0.7 across.
+        var across = 0.7 / System.Math.Sqrt(2);
+
+        Assert.Equal(new[]
+        {
+            "R 0 0",
+            "L -0.1 0 Leadin",
+            $"A {N(1.6 + across)} {N(0.6 - across)} C 1 0 CW Cut",
+            "A 2.9 1 C 2 1 CCW Cut",
+        }, Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void ArcLeadOutAtAnInsideCorner_IsRefused()
+    {
+        var codes = Path(new Vector(0.5, 0.5), Vector.Zero, new Vector(2, 0), new Vector(2, 2),
+            new Vector(0, 2), Vector.Zero);
+        codes.Add(new ArcMove(new Vector(0.5, 0.5), new Vector(0.5, 0), RotationType.CW)
+        {
+            Layer = LayerType.Leadout,
+        });
+
+        AssertRefused(codes, 0.1, "arc lead-in or lead-out meets the contour at an inside corner");
+    }
 }

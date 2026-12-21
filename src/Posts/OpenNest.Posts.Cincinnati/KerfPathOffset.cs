@@ -12,8 +12,10 @@ namespace OpenNest.Posts.Cincinnati;
 /// to the side the kerf compensation names, as G41/G42 would on the control. Lines shift along
 /// their side normal; arcs keep their center and change radius. Outside corners get an arc of
 /// that distance around the original corner; inside corners trim both neighbors to where they
-/// meet. The pierce stays where it was planned. Paths that cannot be offset safely are refused
-/// rather than posted nominal.
+/// meet. Leads never trim the contour: they meet it where its offset starts and ends, and a
+/// contour that closes on its start vertex comes back to that same offset point. The pierce
+/// stays where it was planned; head-height lock markers stay at their joins. Paths that cannot
+/// be offset safely are refused rather than posted nominal.
 /// </summary>
 public static class KerfPathOffset
 {

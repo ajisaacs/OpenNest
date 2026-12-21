@@ -40,16 +40,16 @@ public sealed class CincinnatiPartSubprogramWriter
     }
 
     /// <summary>
-    /// Writes a complete part sub-program for the given normalized program.
-    /// The program must be in absolute mode with coordinates normalized to origin (0,0).
-    /// With <paramref name="holes"/> every contour is a hole, as in a hole sub-program.
-    /// </summary>
-    /// <summary>
     /// The nest's plate kerf for <see cref="KerfMode.PreApplied"/> (half of it offsets each
     /// compensated path); 0 posts paths as programmed.
     /// </summary>
     public double PreAppliedKerf { get; init; }
 
+    /// <summary>
+    /// Writes a complete part sub-program for the given normalized program.
+    /// The program must be in absolute mode with coordinates normalized to origin (0,0).
+    /// With <paramref name="holes"/> every contour is a hole, as in a hole sub-program.
+    /// </summary>
     public void Write(
         TextWriter w,
         Program normalizedProgram,

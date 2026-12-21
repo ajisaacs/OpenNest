@@ -367,21 +367,30 @@ from `G41`/`G42` and its kerf table. With `PreApplied` the post writes no compen
 offsets each compensated feature by half the plate's kerf (`Plate.CuttingParameters.Kerf`) to
 the side `G41`/`G42` would have used, so the kerf stays in the scrap:
 
-- The whole feature after the pierce rapid (lead-in, contour, overcut, lead-out) moves as one
-  path: lines shift sideways, arcs keep their center and change radius.
+- The whole feature after the pierce rapid (lead-in, contour, overcut, lead-out) moves to that
+  side: lines shift sideways, arcs keep their center and change radius.
 - Outside corners are rounded with an arc of half the kerf around the original corner, as the
-  control does under `G41`/`G42`; inside corners trim both neighbors to where they meet,
-  including the corner where the contour closes on its first segment.
-- The pierce stays where it was planned: the first move runs from it to the offset path.
-- Etch features, cut-offs and hole calls (`M98`) are not offset; the hole sub-programs they
-  call are.
+  control does under `G41`/`G42`, and posted at the feed of the lines they join (not a
+  small-radius arc feed); inside corners trim both neighbors to where they meet.
+- Leads never trim the contour. A line lead-in ends where the contour's offset starts and a line
+  lead-out starts where it ends; an arc lead that does not meet the offset contour is joined by
+  an outside-corner arc. A contour that closes on its start vertex without an overcut comes back
+  to that same offset point (arc at an outside corner, trimmed meet at an inside one), so no
+  edge is left uncut and a hole with a radial line lead-in still posts as a full circle.
+- The pierce stays where it was planned. A line lead-in starts at it; any other first move keeps
+  its offset start and a short move from the pierce reaches it, so a contour or cut-off with no
+  lead-in keeps its first edge parallel.
+- Cut-offs are offset like the other open paths `ControllerSide` compensates with `G41`; their
+  head-height lock and unlock codes stay where the cut-off places them.
+- Etch features and hole calls (`M98`) are not offset; the hole sub-programs they call are.
 
 The post refuses the nest, before writing anything, when any plate with parts has no positive
 kerf, or when plates carry different kerfs (part and hole sub-programs are shared between
 plates, so they hold one offset). It refuses a feature it cannot offset safely, naming the part:
 an arc or a feature (a slot, a corner gap) not larger than the kerf allows, a path that turns
-straight back on itself, a rapid inside one cut (tabs, gaps), program variables in the path, or
-a head-height lock. Move the lead-in or change the contour, or set Kerf compensation to
+straight back on itself, a rapid inside one cut (tabs, gaps), program variables in the path, an
+arc lead that meets the contour at an inside corner, or a head-height lock code at a corner the
+offset rounds. Move the lead-in or change the contour, or set Kerf compensation to
 `ControllerSide`, to post it.
 
 ### Work coordinate systems

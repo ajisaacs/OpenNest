@@ -34,6 +34,12 @@ public sealed class CincinnatiSheetWriter
     }
 
     /// <summary>
+    /// The nest's plate kerf for <see cref="KerfMode.PreApplied"/> (half of it offsets each
+    /// compensated path); 0 posts paths as programmed.
+    /// </summary>
+    public double PreAppliedKerf { get; init; }
+
+    /// <summary>
     /// Writes a complete sheet subprogram for the given plate.
     /// </summary>
     /// <param name="cutLibrary">Resolved G89 library file for cut operations.</param>
@@ -42,12 +48,6 @@ public sealed class CincinnatiSheetWriter
     /// Optional mapping of parts (by reference) to their posted part sub-programs.
     /// When provided, mapped non-cutoff parts are emitted as M98 calls instead of inline features.
     /// </param>
-    /// <summary>
-    /// The nest's plate kerf for <see cref="KerfMode.PreApplied"/> (half of it offsets each
-    /// compensated path); 0 posts paths as programmed.
-    /// </summary>
-    public double PreAppliedKerf { get; init; }
-
     public void Write(
         TextWriter w,
         Plate plate,

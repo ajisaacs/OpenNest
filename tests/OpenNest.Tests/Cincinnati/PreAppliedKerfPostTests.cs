@@ -116,6 +116,24 @@ public class PreAppliedKerfPostTests
     }
 
     [Fact]
+    public void PreApplied_OffsetsThePartSubprogramBody()
+    {
+        var config = Config(KerfMode.PreApplied);
+        config.UsePartSubprograms = true;
+
+        var output = CincinnatiReplay.Post(NestOf(SquarePlate(0.01)), config);
+
+        // The part sub-program is normalized so the lead-in's pierce sits at its origin.
+        Assert.Contains("M98 P200 (bracket)", output);
+        Assert.Contains(":200\n", output);
+        Assert.Contains("N1 G0 X0 Y0\n", output);
+        Assert.Contains("G1 X-0.005 Y0.5 F#126\nG1 X-0.005 Y10.5 F#148\n"
+            + "G2 X0 Y10.505 I0.005 J0\n", output);
+        Assert.Contains("G1 X0 Y0.495\nG2 X-0.005 Y0.5 I0 J0.005\n", output);
+        Assert.DoesNotContain("G41", output);
+    }
+
+    [Fact]
     public void PreApplied_PlateWithoutKerf_IsRefused()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
