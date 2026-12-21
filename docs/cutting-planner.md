@@ -6,8 +6,9 @@ entries and whole-part order using explicitly confirmed cutting parameters. It
 returns an owned proposal; `Apply` installs Ready plate-scoped proposals atomically
 after an exact freshness check. The desktop opens it from `Plate > Plan Cutting...` and
 `Nest > Plan Cutting (All Plates)...` (see [Desktop workflow](#desktop-workflow)); the console
-and MCP server expose the same batch (see [Console and MCP](#console-and-mcp)); the older
-automatic sequencing command remains until it is retired; the older lead-in assignment was removed.
+and MCP server expose the same batch (see [Console and MCP](#console-and-mcp)); there is no
+other automatic sequencer or lead-in assignment: otherwise the cut order comes from the user
+(Set Sequence, Sequence by Path).
 
 ## Capture before worker planning
 
@@ -128,7 +129,7 @@ the final replay enforce them:
   cutoffs](automatic-scrap-cutoffs.md#part-sequencing)); each precedes every part its
   nominal line crosses within the segment's span of the line (from the end of the
   segment before it to the start of the one after it, or the line's limits), using the
-  same rule as automatic sequencing: nominal position and span against the part's
+  same rule as `PlateSequencing.PlaceCutOffs`: nominal position and span against the part's
   placed bounds, matched by drawing reference, never by name or the trimmed cut
   itself. A cutoff whose definition is missing precedes every part. Cutoffs need a
   plate-scoped request; they are always fixed programs, need no lead-in, are not
@@ -178,6 +179,9 @@ the final replay enforce them:
   Auto Nest's cutout pre-pass commits each insert before its frame, so an unedited
   cutouts-first plate already satisfies this order; its leads are still checked
   ([nesting engines](nesting-engines.md#filling-cutouts)).
+- A part whose drawing is marked cut first (a test coupon, for example) precedes every
+  other part, except one that must already precede it (a part nested in its cutout):
+  containment wins over the preference. Cutoffs that cross it are still cut before it.
 - A preserved manual order that violates a prerequisite, or a cycle, is a
   `ConstraintConflict`. Replay rechecks the captured prerequisites and refuses a
   violating order rather than trusting the search.
@@ -370,7 +374,7 @@ Wherever a segment sits in an order, the search looks through it: the part befor
 faces the next part, not the segment, and the part after it ranks its outside entry
 from where the tool was before the segment, while its hole route and every rapid start
 from the segment's end. A kept order with segments where a plan put them (an applied
-plan replanned with `Keep the current part order`) therefore keeps the plan's order and
+plan replanned with `Keep current part order`) therefore keeps the plan's order and
 replays Ready again, on a route no longer than the plan's: a holed part after a segment can
 take the shorter shortest-path entry (see [below](#automatic-outside-entries-and-look-ahead)).
 
@@ -612,7 +616,7 @@ on its own fresh replay: that is an ordinary replayed `Ready` proposal.
   in a detached part list and scribe-only source drawings are not silently accepted.
 - `InvalidInput`: malformed/missing/duplicate placements or settings, invalid
   geometry, an empty detached part list, invalid eligibility or nonpositive bounds.
-  An empty plate-scoped request is a Ready no-op.
+  An empty plate-scoped request with positive bounds is a Ready no-op.
 - `NoSolutionWithinBudget`: the bounded/capped search found no complete proposal;
   it does not prove no possible geometric route exists.
 - `Canceled`: capture, search or replay canceled without live mutation.
@@ -723,8 +727,8 @@ clean contours with `CutPinResolver` and prepares them with
   content, `StateFingerprint.Of(pins)`) and each part's pins-off flag, so changing either
   after capture makes the proposal `Stale`.
 - Only Plan Cutting applies pins. Plan Cutting is the only automatic lead-in assignment: the
-  legacy Assign Lead-ins commands, the lead-in tool's Auto-Assign and the Auto Tab size
-  range were removed.
+  legacy Assign Lead-ins commands and the lead-in tool's Auto-Assign were removed (tabbing
+  by size is now a Plan Cutting setting, `CuttingParameters.TabBySize`).
 - The [pre-post review](post-verification.md) warns "Drawing pins not applied" for a part
   with active pins whose placed program does not cut its pinned contours as pinned, and
   re-checks pinned leads like locked ones.
@@ -753,7 +757,7 @@ capture does not stale the result (confirmed settings that are also a part's or
 the plate's live settings are live state, and editing them does). Settings are
 compared member by member, and only the exact built-in settings types are
 supported (the same set regeneration copies): a plate-scoped request whose part
-or plate settings, or any lead-in, lead-out, tab, sequencing or assignment
+or plate settings, or any lead-in, lead-out or tab
 object inside them, is another type (a subclass included) returns
 `UnsupportedGeometry` without running that type's code. A settings object
 replaced by such a type after capture makes `Apply` return `Stale`. Detached
@@ -818,8 +822,9 @@ invented contact point. Unsupported or stale output has no proposal preview.
 
 The panel shows the current cutting settings; editing them or switching Keep current
 part order starts a new plan and clears the previous warning acceptance. Apply uses
-the exact captured proposal, with an unchecked per-proposal acceptance required
-for UNVERIFIED results; a blocked plate disables the whole-batch Apply. A successful
+the exact captured proposal. An UNVERIFIED result applies only after its acceptance
+checkbox, which starts unchecked, is ticked for that proposal; a blocked plate disables
+Apply for the whole batch. A successful
 Apply persists the confirmed settings and refreshes the editor; a failed/stale Apply
 changes nothing and requires replanning. Escape, the panel X or Cancel restores the
 live view and prior viewport; Close during planning waits for the worker before
@@ -834,7 +839,7 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   at once. Its options sit in two titled groups so the two settings buttons are not
   confused: **Part cutting** holds `Leads & Tabs...` (the Cutting Parameters dialog) with a
   summary beside it, and **Scrap cut-offs** holds the cut-off box and `Strips...`.
-  `Leads & Tabs...` edits them and `Keep the current part order` fixes the
+  `Leads & Tabs...` edits them and `Keep current part order` fixes the
   whole-part order; either change replans. Canceling the dialog, or OK with nothing
   changed, keeps the current plan. The settings are confirmed parameters: every
   unlocked part's lead-ins are regenerated. Locked parts keep their exact programs; their
@@ -919,7 +924,7 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   shown plate, and one detail line (a remedy for a blocked plate, or what the selected marker
   shows). Below them is a read-only, unsorted issue grid with Plate, source Part, With, and full
   finding text. Every overlap issue/pair and every planner finding has its own selectable row.
-  **Previous**/**Next** (shown for more than one plate) and issue selection navigate the editor
+  The ◀/▶ plate buttons (shown for more than one plate) and issue selection navigate the editor
   to that plate's live source sheet, then display its detached proposal when available.
   Overlap pairs and checker findings carry their world-coordinate witness
   (`CuttingPlanDiagnosticRow.Witness`, from `CuttingPlanFinding.Witness`), so selection shades
@@ -974,7 +979,7 @@ departure is read from that contour's own emission, as the strict search's middl
 from an emission of everything cut so far, which costs the square of the contour count; a
 contour whose isolated emission refuses reads the whole prefix. The two readings agree to within
 the rounding of summing incremental moves, so an entry can differ in its last digits. It retains source part order except to satisfy
-proven cutoff and nested-part prerequisites. `Keep the current part order` still refuses an
+proven cutoff and nested-part prerequisites. `Keep current part order` still refuses an
 order that contradicts a proven prerequisite. Uncertain containment is named as a warning.
 
 No source contours are repaired, removed, simplified, or silently closed. Locked programs
