@@ -56,9 +56,7 @@ namespace OpenNest.Controls
                 return;
             var along = new PointF((float)(dx / length), (float)(dy / length));
 
-            var clearance = pixelsToWorld(GapPixels);
-            var startTip = worldToGraph(layout.ExtensionTip(layout.LineStart, clearance));
-            var endTip = worldToGraph(layout.ExtensionTip(layout.LineEnd, clearance));
+            var (startTip, endTip) = ExtensionTips(layout, from, to);
             DrawExtensionLine(g, pen, startTip, from);
             DrawExtensionLine(g, pen, endTip, to);
             g.DrawLine(pen, from, to);
@@ -69,8 +67,9 @@ namespace OpenNest.Controls
             var size = g.MeasureString(layout.DisplayText, Font);
             var state = g.Save();
             g.TranslateTransform(mid.X, mid.Y);
-            if (layout.Kind == DimensionKind.OverallVertical)
-                g.RotateTransform(-90f);
+            var angle = LabelAngle(layout);
+            if (angle != 0)
+                g.RotateTransform(angle);
             var corner = new PointF(-size.Width / 2f, -size.Height / 2f);
             g.FillRectangle(labelBack, new RectangleF(corner, size));
             g.DrawString(layout.DisplayText, Font, brush, corner);
@@ -78,8 +77,9 @@ namespace OpenNest.Controls
         }
 
         /// <summary>
-        /// Where a dimension's value is drawn, in graph coordinates (a vertical overall dimension's
-        /// value is turned a quarter, so its box is too). A radial label sits past the leader's
+        /// Where a dimension's value is drawn, in graph coordinates (a turned value's box holds the
+        /// turned text: a quarter for a vertical overall dimension, the line's angle for an
+        /// aligned one). A radial label sits past the leader's
         /// end, on the side away from the curve's center.
         /// </summary>
         public RectangleF LabelBounds(Graphics g, DimensionLayout layout)
@@ -88,9 +88,7 @@ namespace OpenNest.Controls
             if (!layout.IsRadial)
             {
                 var mid = worldToGraph(layout.MidPoint);
-                if (layout.Kind == DimensionKind.OverallVertical)
-                    size = new SizeF(size.Height, size.Width);
-                return CenteredAt(mid.X, mid.Y, size);
+                return CenteredAt(mid.X, mid.Y, Turned(size, LabelAngle(layout)));
             }
 
             var end = worldToGraph(layout.LineEnd);
@@ -102,6 +100,87 @@ namespace OpenNest.Controls
 
         private static RectangleF CenteredAt(float x, float y, SizeF size) =>
             new(x - size.Width / 2f, y - size.Height / 2f, size.Width, size.Height);
+
+        /// <summary>
+        /// Where the extension lines start, in graph coordinates. An overall dimension's start
+        /// where they first come within the gap of the part; an aligned one's start the gap
+        /// short of the measured points, or at the dimension line when that is nearer.
+        /// </summary>
+        private (PointF Start, PointF End) ExtensionTips(
+            DimensionLayout layout, PointF from, PointF to)
+        {
+            if (layout.Kind == DimensionKind.Aligned)
+            {
+                return (
+                    GapShort(worldToGraph(layout.ExtensionStart), from),
+                    GapShort(worldToGraph(layout.ExtensionEnd), to));
+            }
+
+            var clearance = pixelsToWorld(GapPixels);
+            return (
+                worldToGraph(layout.ExtensionTip(layout.LineStart, clearance)),
+                worldToGraph(layout.ExtensionTip(layout.LineEnd, clearance)));
+        }
+
+        // The point the gap away from witness toward foot, or foot when it is nearer than that.
+        private static PointF GapShort(PointF witness, PointF foot)
+        {
+            var dx = foot.X - witness.X;
+            var dy = foot.Y - witness.Y;
+            var length = (float)System.Math.Sqrt(dx * dx + dy * dy);
+            if (length <= GapPixels)
+                return foot;
+            return new PointF(
+                witness.X + dx / length * GapPixels, witness.Y + dy / length * GapPixels);
+        }
+
+        /// <summary>
+        /// The clockwise turn of a linear dimension's value on screen, in degrees: a quarter
+        /// back for a vertical overall dimension, the line's own angle for an aligned one, turned
+        /// half a circle when needed so the text never reads upside down (a vertical line reads
+        /// bottom to top, like a vertical overall dimension).
+        /// </summary>
+        internal float LabelAngle(DimensionLayout layout)
+        {
+            if (layout.Kind == DimensionKind.OverallVertical)
+                return -90f;
+            if (layout.Kind != DimensionKind.Aligned)
+                return 0f;
+
+            var from = worldToGraph(layout.LineStart);
+            var to = worldToGraph(layout.LineEnd);
+            var degrees = System.Math.Atan2(to.Y - from.Y, to.X - from.X) * 180 / System.Math.PI;
+            return (float)UprightDegrees(degrees);
+        }
+
+        /// <summary>
+        /// <paramref name="degrees"/> turned by half a circle when needed to fall in [-90, 90),
+        /// so text drawn at that angle is never upside down.
+        /// </summary>
+        internal static double UprightDegrees(double degrees)
+        {
+            const double nearlyQuarter = 90 - 1e-3;
+            if (degrees >= nearlyQuarter)
+                return degrees - 180;
+            if (degrees < -90)
+                return degrees + 180;
+            return degrees;
+        }
+
+        // The box that holds one of the given size turned by degrees.
+        private static SizeF Turned(SizeF size, float degrees)
+        {
+            if (degrees == 0)
+                return size;
+            if (System.Math.Abs(degrees) == 90f)
+                return new SizeF(size.Height, size.Width);
+            var radians = degrees * System.Math.PI / 180;
+            var cos = System.Math.Abs(System.Math.Cos(radians));
+            var sin = System.Math.Abs(System.Math.Sin(radians));
+            return new SizeF(
+                (float)(cos * size.Width + sin * size.Height),
+                (float)(sin * size.Width + cos * size.Height));
+        }
 
         /// <summary>
         /// How far past the leader's end a radial label's center sits, in pixels, for a leader at
