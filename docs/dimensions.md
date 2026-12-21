@@ -15,8 +15,10 @@ A drawing can carry dimensions, shown in the CAD Converter:
 ## Contract
 
 Dimensions are annotations. They never affect the program, nesting, cut time or posts, and
-they do not appear on plates, in the nest report or in DXF export. Part printouts draw the
-saved radius and diameter dimensions (see [part printouts](nest-reports.md#part-printouts)).
+they do not appear on plates, in the nest report or in DXF export (the plate view's own
+[Dimension tool](#plate-dimension-tool) measures plates without storing anything). Part
+printouts draw the saved radius and diameter dimensions (see
+[part printouts](nest-reports.md#part-printouts)).
 
 - `Drawing.Dimensions` stores only placement, so a value cannot go stale:
   - Overall: the kind and the signed offset from the part's extents. Positive is above
@@ -50,6 +52,31 @@ saved radius and diameter dimensions (see [part printouts](nest-reports.md#part-
 - Values show three decimals with no unit, in the drawing's units; radius labels are drawn
   with an `R` prefix and diameter labels with `Ø`.
 - Split pieces start with no dimensions, like breakoffs and tabbed cutouts.
+
+## Plate Dimension tool
+
+**Tools > Dimension** on the plate view measures the plate shown, without storing anything.
+The shared logic is `DimensionTool` (`OpenNest.Desktop/Interaction`), drawn by the converter's
+`DimensionPainter` in WinForms (`ActionDimension`).
+
+- Temporary: dimensions live only in the tool. They are never written to `Drawing.Dimensions`,
+  the `.nest`, reports, posts or DXF, and the tool never edits the plate, the selection or the
+  undo history. Ending the tool (Escape when no pick is in progress, or another tool), showing
+  another plate, or adding or removing a part clears them.
+- Pickable geometry (`DimensionTargets`, read when the tool starts or the plate changes): part
+  cut and etch entities, the plate's edges and cut-off strokes. Leads, rapids, tabs and clamp
+  zones are never picked. Lines, arcs and circles are picked within 6 pixels; snap points
+  (line ends and middles, circle and arc centers) within 8 pixels and win over a line.
+- Pick rules: the first pick is a line, arc or circle. After a line, empty space places its
+  length (`DimensionKind.Aligned`), a second line measures between them and a snap point
+  measures its perpendicular distance from the line extended. Parallel lines give their
+  separation; non-parallel lines the shortest gap between the segments; crossing or collinear
+  lines are refused with the reason in the status bar. A circle or full-circle arc gives a
+  diameter, a partial arc a radius kept on its sweep, laid out by `DimensionBuilder` as in the
+  converter.
+- Aligned values are drawn turned to the dimension line and never upside down; a vertical one
+  reads bottom to top like a vertical overall dimension. Ctrl+Z removes the last placed
+  dimension before the nest's Undo; Escape cancels a pick in progress first.
 
 ## Hole table
 

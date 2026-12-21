@@ -306,6 +306,23 @@ are left as drawn.
   its parts down and left as far as the outlines allow and adds turned copies in the
   room left around it, keeping that only when it places more parts. ++space++ switches between the
   area's two possible shapes (wider or taller).
+- **Tools > Dimension** measures the plate's geometry: part cut and etch lines, arcs and
+  circles, the plate's edges and cut-off lines. Hover to highlight what a click picks; the
+  status bar says what it is.
+    - Click a line, then empty space: the line's length.
+    - Click a line, then a second line: the distance between them. Parallel lines give
+      their separation; other lines give the shortest gap between them. Lines that cross
+      or lie on one line are refused.
+    - Click a line, then a point (an end or middle of a line, or the center of a circle or
+      arc, picked within a few pixels of the pointer): the point's distance square to the
+      line, extended past its end when needed.
+    - Click a circle for its diameter (Ø) or an arc for its radius (R).
+
+    The dimension then follows the pointer; click to place it. Values show three decimals in
+    the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick and
+    ++esc++ again ends the tool. Dimensions are only measurements: they are never saved, they
+    disappear when the tool ends or you show another plate, and they are rebuilt from scratch
+    when parts are added or removed.
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),
   **Draw Cut Direction** and **Draw Support** (the [support bed](machines.md#support-grid)).
