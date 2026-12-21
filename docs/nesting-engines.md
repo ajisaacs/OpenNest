@@ -939,6 +939,15 @@ A 54, a 53 and a 20 inch disc on 60 x 120 at 0.25 spacing end at 111.1 with the 
 top edge between the other two, rather than at the end of the sheet, and a 21 inch disc then
 fits on the same sheet.
 
+Decided for round parts, for future work:
+
+- A round part's rotation, bolt-hole patterns included, does not matter after nesting. Rotating
+  round parts to help the cut sequence was judged too complex for now; do not add it unless asked.
+- Shortening the used sheet length is worth pursuing: it serves the same goal as the Vertical and
+  Horizontal Remnant fills, the largest remnant a nest leaves.
+- Keeping round slugs (the discs cut from ring and flange bores) as stock must be a setting, off or
+  thresholded by default (for example by diameter and thickness); shops choose differently.
+
 ## Filling cutouts
 
 Every whole-job `NestPipeline.Run` (desktop Auto Nest, Console, MCP and API) first places parts

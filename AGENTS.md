@@ -5,13 +5,14 @@ OpenNest is a .NET 8 Windows CNC-nesting application with cross-platform librari
 
 ## Working rules
 
+- The `.claude/agents/` files never set `model:`, so they inherit each person's session model; choose a model per call instead.
 - Prefer Roslyn Bridge MCP for symbols, references and diagnostics when available; fall back to text search.
 - Use `var` for locals and namespaces matching project directories. Follow `.editorconfig`; format only changed C# files with `dotnet format OpenNest.sln --include <paths>`, then repeat with `--verify-no-changes`. On Linux, prefix both commands with `EnableWindowsTargeting=true`.
 - Readability is a priority: write code a reader can follow at a glance. Split a long body into small named methods rather than piling local functions or long lambda chains into it, name variables for what they hold, use `Vector` operators rather than per-component arithmetic, and keep each shared rule (a check, a formula, a program walk) in one place. Code you touch that is hard to follow should be left clearer, with results unchanged.
 - Spell identifiers, comments, docs and commit messages as the .NET framework does (American English: `color`, `behavior`, `center`), never `colour`, `behaviour` or `centre`.
 - Keep instructions concise: commands, boundaries and non-obvious safeguards, not class inventories or session history. Update affected instructions and user-facing docs with behavior/build changes; put detailed contracts in `docs/`. User guides and their screenshots live in `help/` (its own AGENTS.md covers capture rules): update or recapture them in the same change when a UI change alters a documented screen, and never rename a `HelpTopics` ID.
 - Never commit design specs, implementation plans, progress notes or temporary benchmark reports. Keep working records under local, ignored `.hermes/plans/` or `.hermes/progress/`; retain reusable verification procedures in `docs/`.
-- No real customer data anywhere in this public repo: no customer names, job/drawing/part numbers, nest names, shop paths or part outlines in code, tests, test data, docs, help, UI text, MCP descriptions or commit messages. Use made-up values such as `Acme`, `1001-88R`, `1001 A01 PT01`, `N26-0001`; tests needing a real drawing read its path via `TestConfig` and skip when it is missing.
+- No real customer data anywhere in this public repo: no customer names, job/drawing/part numbers, nest names someone typed, shop paths or part outlines in code, tests, test data, docs, help, UI text, MCP descriptions or commit messages. Names OpenNest generates (`N` + year + sequence, `NestNames`) hold no customer data and are fine anywhere. Use made-up values such as `Acme`, `1001-88R`, `1001 A01 PT01`, `N26-0001`; tests needing a real drawing read its path via `TestConfig` and skip when it is missing.
 - Keep vendor manuals/full-text extracts out of source control unless redistribution is authorized. Write project-specific behavior summaries with citations, separating controller rules, machine macros and unconfirmed behavior.
 
 ## Build and test

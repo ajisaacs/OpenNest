@@ -32,7 +32,7 @@ Check, in order:
 4. **Tests and docs**: behavior changes have tests that would fail without the
    change; affected `docs/`, `AGENTS.md` and user help are updated; no design
    specs, plans, progress notes or benchmark reports are committed; no vendor
-   manual text; no competitor product names.
+   manual text.
 5. **Verification owed**: whether the change needs the problem-nest corpus
    (Plan Cutting and engine changes, limited by area) or an engine benchmark,
    and whether that was evidently run. Only the maintainer has the corpus: when
