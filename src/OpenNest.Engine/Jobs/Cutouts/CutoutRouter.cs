@@ -12,8 +12,7 @@ namespace OpenNest.Engine.Jobs.Cutouts;
 /// the large-insert path tries NFP first. A round hole whose inserts are all round gets only the
 /// circle-in-circle proposal for the whole list. Every other hole is also packed by
 /// <see cref="CutoutPackerProposal"/>, which wins with more seated area or the same area packed tighter.
-/// All accepted poses are clearance-checked.
-/// Fill's equal-score pose nondeterminism remains PM c98c21bd.</remarks>
+/// All accepted poses are clearance-checked.</remarks>
 internal static class CutoutRouter
 {
     // Calibrated as search-order hints, not hard geometry cutoffs. Round-hole neutral tests
