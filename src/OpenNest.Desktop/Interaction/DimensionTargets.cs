@@ -51,7 +51,7 @@ public sealed class DimensionTargets
             foreach (var stroke in CutOff.CutStrokes(cutOff.Drawing?.Program))
                 Add(stroke);
         }
-        AddSheet(PlateOverlays.Sheet(plate));
+        AddSheet(plate);
     }
 
     /// <summary>The plate the targets were read from.</summary>
@@ -155,17 +155,33 @@ public sealed class DimensionTargets
         && layer != SpecialLayers.Display
         && layer != SpecialLayers.DisplayPerimeter;
 
-    private void AddSheet(Box sheet)
+    /// <summary>
+    /// The sheet's edges: an outlined sheet's outline and obstacle edges, placed in the plate's
+    /// quadrant as the plate view draws them, otherwise the sheet rectangle's.
+    /// </summary>
+    private void AddSheet(Plate plate)
     {
-        var corners = new[]
+        if (plate.Outline == null)
         {
-            new Vector(sheet.Left, sheet.Bottom),
-            new Vector(sheet.Right, sheet.Bottom),
-            new Vector(sheet.Right, sheet.Top),
-            new Vector(sheet.Left, sheet.Top),
-        };
-        for (var i = 0; i < corners.Length; i++)
-            Add(new Line(corners[i], corners[(i + 1) % corners.Length]));
+            var sheet = PlateOverlays.Sheet(plate);
+            AddPolygon(new[]
+            {
+                new Vector(sheet.Left, sheet.Bottom),
+                new Vector(sheet.Right, sheet.Bottom),
+                new Vector(sheet.Right, sheet.Top),
+                new Vector(sheet.Left, sheet.Top),
+            });
+            return;
+        }
+        AddPolygon(PlateOverlays.PlaceOutline(plate, plate.Outline.Points));
+        foreach (var obstacle in plate.Outline.Obstacles)
+            AddPolygon(PlateOverlays.PlaceOutline(plate, obstacle));
+    }
+
+    private void AddPolygon(IReadOnlyList<Vector> corners)
+    {
+        for (var i = 0; i < corners.Count; i++)
+            Add(new Line(corners[i], corners[(i + 1) % corners.Count]));
     }
 
     private void Add(Entity entity)

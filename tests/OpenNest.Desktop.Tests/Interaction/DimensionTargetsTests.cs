@@ -101,6 +101,52 @@ public class DimensionTargetsTests
     }
 
     [Fact]
+    public void An_outlined_sheet_is_picked_by_its_real_edges()
+    {
+        // An L: the top-right quarter of the 100x100 bounding box is not sheet.
+        var plate = new Plate(new Size(100, 100))
+        {
+            Outline = new SheetOutline(new[]
+            {
+                new Vector(0, 0), new Vector(100, 0), new Vector(100, 50),
+                new Vector(50, 50), new Vector(50, 100), new Vector(0, 100),
+            }),
+        };
+
+        var targets = new DimensionTargets(plate);
+
+        var notch = Assert.IsType<Line>(targets.EntityAt(new Vector(75, 50), Tolerance));
+        Assert.Equal(50, notch.StartPoint.Y, 9);
+        Assert.Equal(50, notch.Length, 9);
+        Assert.Null(targets.EntityAt(new Vector(75, 100), Tolerance));
+    }
+
+    [Fact]
+    public void An_outlined_sheets_obstacles_and_quadrant_place_its_edges()
+    {
+        var square = new[]
+        {
+            new Vector(0, 0), new Vector(100, 0), new Vector(100, 100), new Vector(0, 100),
+        };
+        var hole = new[]
+        {
+            new Vector(40, 40), new Vector(60, 40), new Vector(60, 60), new Vector(40, 60),
+        };
+        var plate = new Plate(new Size(100, 100))
+        {
+            Outline = new SheetOutline(square, new[] { hole }),
+            Quadrant = 3,
+        };
+
+        var targets = new DimensionTargets(plate);
+
+        var edge = Assert.IsType<Line>(targets.EntityAt(new Vector(-50, -40), Tolerance));
+        Assert.Equal(20, edge.Length, 9);
+        Assert.IsType<Line>(targets.EntityAt(new Vector(-50, -100), Tolerance));
+        Assert.Null(targets.EntityAt(new Vector(50, 40), Tolerance));
+    }
+
+    [Fact]
     public void Snaps_are_ends_middles_and_centers_and_the_nearest_wins()
     {
         // The holed square at the origin: a radius-3 circle at (5, 5).
