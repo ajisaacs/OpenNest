@@ -166,7 +166,7 @@ selected first stays put and the others move to it.
 | **Evenly Space Horizontally**, **Evenly Space Vertically** | Spread the parts out evenly between the outermost two. |
 | **Center Parts** | Moves every part on the plate together to the middle of the sheet. |
 | **Expand Spacing** | Spreads the selected parts apart as far as the plate and the other parts allow. A repeating pattern, such as a fill, is stretched evenly so it stays a pattern. It can take a while; **Cancel** leaves the parts where they were. |
-| **Fix Spacing** | Pushes apart the parts the [layout check](validate.md#overlap-check) flags as overlapping or closer than the part spacing; with parts selected, only flagged pairs that include one. **Cancel** leaves the parts where they were. |
+| **Fix Spacing** | Pushes apart the parts the [layout check](validate.md#overlap-check) flags as overlapping or closer than the part spacing; with parts selected, only flagged pairs that include one. When moving alone can't clear a pair, a part that may rotate can also tilt up to 3°; the status bar says how many turned. **Cancel** leaves the parts where they were. |
 
 ## Common lines {#common-lines}
 
@@ -213,9 +213,9 @@ such as a joined part that was moved away from its partner.
 Clamps hold the sheet on the table. Parts must stay clear of them, and Auto Nest and
 the checks treat them as off-limits.
 
-- **Nest > Clamps...** sets where the clamps are for every plate in the nest. Click
-  Pick the clamp's edge, type its **Center:** (measured from the plate origin along that
-  edge) and click **Add**.
+- **Nest > Clamps...** sets where the clamps are for every plate in the nest. Pick the
+  clamp's edge, type its **Center:** (measured from the plate origin along that edge) and
+  click **Add**.
   Tick **Clearance from parts** to set how far parts stay from every clamp; while it's
   clear, they keep the sheet's bottom edge spacing. A clamp that sits under the sheet can
   have close to zero. **Save as Machine Defaults** saves them for the machine; tick **Give new nests
@@ -285,7 +285,8 @@ are left as drawn.
 - **Tools > Measure Area**: point at an empty spot on the plate to see the size of the
   open area around it. The area keeps the part spacing from the parts' real outlines, not
   their boxes, so it reaches into the notch of an L-shaped part, the pocket between two
-  parts or a large hole. ++ctrl+f++ while placing a part fills the same area. ++space++ switches between the
+  parts or a large hole. ++ctrl+f++ while placing a part fills the larger of the two
+  shapes at the pointer. ++space++ switches between the
   area's two possible shapes (wider or taller).
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),
