@@ -54,5 +54,7 @@ the user is not offered an edit that is then rolled back.
 
 Not covered: the Avalonia desktop gets only the second layer. It rolls refused edits back
 without saying why (an Auto Nest still reports its result). Its Edit Nest dialog has a
-**Status** box, but unlike WinForms it does not apply a status change before the dialog's
-other fields. The MCP tools and nest server do not check the status.
+**Status** box, and setting another status there unlocks a cut nest, but unlike WinForms it
+does not apply that change first: the dialog's other edits made at the same time are rolled
+back without a word, so set the status, click Done, then edit again. The MCP tools and nest
+server do not check the status.
