@@ -39,6 +39,7 @@ public class DimensionPersistenceTests
     [Theory]
     [InlineData("kind", "Radial")]
     [InlineData("kind", "0")]
+    [InlineData("kind", "Aligned")]
     [InlineData("offset", 0.0)]
     public void UnreadableDimension_IsDroppedWithAWarning_AndTheRestLoad(string field, object value)
     {

@@ -495,7 +495,9 @@ namespace OpenNest.IO
             for (var i = 0; i < d.Dimensions.Count; i++)
             {
                 var dto = d.Dimensions[i];
+                // Aligned dimensions belong to the plate Dimension tool and are never saved.
                 if (dto != null && TryParseName<DimensionKind>(dto.Kind, out var kind)
+                    && kind != DimensionKind.Aligned
                     && dto.Offset != 0 && double.IsFinite(dto.Offset)
                     && (!DrawingDimension.IsRadialKind(kind)
                         || (dto.EntityId is { } id && id != Guid.Empty
