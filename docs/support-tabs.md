@@ -278,9 +278,5 @@ naming the best tab point; posting needs consent as for every warning. Any gap c
 that steadies the part, wherever it is. A part whose material cannot be read is reported as not
 checked.
 
-Not covered yet:
-
-- Locked or ineligible parts keep their programs in Plan Cutting; the pre-post review still
-  checks them.
-- Only one perimeter tab per part. A part that needs more (one tab cannot reach the stability
-  margin) gets the best single tab, and no warning.
+Not covered yet: only one perimeter tab per part. A part that needs more (one tab cannot reach
+the stability margin) gets the best single tab, and no warning.
