@@ -134,21 +134,6 @@ has a nonfinite or nonpositive kerf, or shares a part with an earlier group. Spa
 Versions before it ignore the array, so they load the parts one kerf apart and report the
 pairs as part-spacing findings: never a silently different cut.
 
-## Nest nesting settings
-
-The nest's optional `partOrientation` (`Nest.PartOrientation`) is `"oneWay"` when Auto Nest keeps
-each part type one way (see [keeping parts one way](part-orientation.md)). It is omitted for any
-orientation, the default; an unknown value reads as any, and older readers ignore it.
-
-The nest's optional `commonLineUsage` (`Nest.CommonLineUsage`) is `"whenItAddsParts"` or
-`"whenever"`: when Auto Nest and Fill Area may place parts on common lines themselves (see
-[automatic placement](common-line-cutting.md#automatic-placement)). It is omitted when off, the
-default; an unknown value reads as off. A drawing's optional `allowCommonLine: true`
-(`Drawing.AllowCommonLine`) lets its parts take part; it is omitted when false. Older readers
-ignore both, so they nest without common lines. Drawing packages leave `allowCommonLine` out of
-their canonical content, like the other nesting settings, so it never changes a package hash
-(and a library drawing added to a nest starts with it off).
-
 A plate's optional `cutCommonLinesTwice` (`Plate.CutCommonLinesTwice`) is `true` when its
 common lines are cut twice; it is omitted when false, the default, in which Plan Cutting cuts
 each shared span once. A program planned that way puts a `COMMON LINE REMAINDER CW` or `CCW`
@@ -157,6 +142,21 @@ ordinary compensated perimeter. Programs planned by earlier versions may also ho
 shared cuts as motions tagged `:COMMONLINE`, which still read and post. Versions without
 single-pass support read a remainder as an ordinary open cut, so such a nest must not be posted
 from an older version.
+
+## Nesting settings
+
+The nest's optional `partOrientation` (`Nest.PartOrientation`) is `"oneWay"` when Auto Nest keeps
+each part type one way (see [keeping parts one way](part-orientation.md)). It is omitted for any
+orientation, the default; an unknown value reads as any, and older readers ignore it.
+
+The nest's optional `commonLineUsage` (`Nest.CommonLineUsage`) is `"whenItAddsParts"` or
+`"whenever"`: when Auto Nest may place parts on common lines itself (see
+[automatic placement](common-line-cutting.md#automatic-placement)). It is omitted when off, the
+default; an unknown value reads as off. A drawing's optional `allowCommonLine: true`
+(`Drawing.AllowCommonLine`) lets its parts take part; it is omitted when false. Older readers
+ignore both, so they nest without common lines. Drawing packages leave `allowCommonLine` out of
+their canonical content, like the other nesting settings, so it never changes a package hash
+(and a library drawing added to a nest starts with it off).
 
 ## Plate cutting plan
 

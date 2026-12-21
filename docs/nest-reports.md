@@ -39,7 +39,8 @@ NestPdfWriter.Write(snapshot, destinationPath);
 ```
 
 The MCP server's `print_nest` writes the nest report, the part printouts below, or both, for
-nests saved on the nest server, captured the same way ([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
+nests saved on the nest server, captured the same way, or their [part labels](part-labels.md)
+([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
 
 Reporting does not select a post, generate CNC, refresh drawing quantities, change
 the selected plate, or certify that a layout passed geometry/pre-post checks.
@@ -397,7 +398,7 @@ result.
 
 Windows compilation is not runtime acceptance. `tests/OpenNest.WinForms.Tests/Forms/NestReportExportTests.cs`
 covers enablement and busy, failure and viewer adapter behavior; on Linux it is only
-compiled, not run. Windows runtime acceptance covers: reporting a real nest
+compiled, not run. Windows runtime acceptance must still cover: reporting a real nest
 (and the packaged application, so bundled fonts/notices are verified), checking
 page sizes/labels/copies and embedded fonts with `pdffonts`, a tabbed part with a
 hole, saving and printing the PDF from the viewer, and exercising fill/nesting
