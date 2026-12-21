@@ -16,6 +16,10 @@ namespace OpenNest.IO.Bending
 
         public double MaxBendRadius { get; set; } = 4.0;
 
+        // Pieces of one bend split by a cutout lie on one line within these.
+        private const double CollinearAngleTolerance = 0.01; // radians
+        private const double CollinearDistanceTolerance = 0.01;
+
         private static readonly Regex BendNoteRegex = new Regex(
             @"(?<direction>UP|DOWN|DN)\s+(?<angle>\d+(\.\d+)?)[^A-Z\d]*R\s*(?<radius>\d+(\.\d+)?)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase,
@@ -62,23 +66,103 @@ namespace OpenNest.IO.Bending
                     Direction = BendDirection.Unknown,
                 };
 
-                var note = FindClosestBendNote(line, bendNotes);
+                var note = FindClosestBendNote(start, end, bendNotes);
                 if (note != null)
-                {
-                    var noteText = StripMTextFormatting(note.Value);
-                    bend.Direction = GetBendDirection(noteText);
-                    bend.NoteText = noteText;
-                    bend.SourceNoteHandle = note.Handle;
-                    ParseBendNote(noteText, bend);
-                }
+                    ApplyNote(bend, note);
 
-                if (!bend.Radius.HasValue || bend.Radius.Value <= MaxBendRadius)
-                    bends.Add(bend);
+                bends.Add(bend);
             }
 
+            MatchNotesInSplitBendGaps(bends, bendNotes);
             PropagateCollinearBendNotes(bends);
 
-            return bends;
+            return bends
+                .Where(b => !b.Radius.HasValue || b.Radius.Value <= MaxBendRadius)
+                .ToList();
+        }
+
+        private static void ApplyNote(Bend bend, MText note)
+        {
+            var noteText = StripMTextFormatting(note.Value);
+            bend.Direction = GetBendDirection(noteText);
+            bend.NoteText = noteText;
+            bend.SourceNoteHandle = note.Handle;
+            ParseBendNote(noteText, bend);
+        }
+
+        /// <summary>
+        /// A bend split by a cutout is several collinear lines, and SolidWorks centers its one
+        /// note on the whole bend, which can put it in the cutout's gap, away from every piece.
+        /// Collinear bends that found no note are measured as one line from end to end, and a
+        /// note no other bend claimed that sits on that span is applied to every piece.
+        /// </summary>
+        private static void MatchNotesInSplitBendGaps(List<Bend> bends, List<MText> notes)
+        {
+            var claimed = bends
+                .Where(b => b.SourceNoteHandle.HasValue)
+                .Select(b => b.SourceNoteHandle.Value)
+                .ToHashSet();
+            var unclaimed = notes.Where(n => !claimed.Contains(n.Handle)).ToList();
+            var grouped = new HashSet<Bend>();
+
+            foreach (var bend in bends)
+            {
+                if (unclaimed.Count == 0)
+                    return;
+
+                if (bend.NoteText != null || grouped.Contains(bend))
+                    continue;
+
+                var pieces = UnnotedCollinearPieces(bend, bends, grouped);
+                grouped.UnionWith(pieces);
+
+                if (pieces.Count < 2 || !TrySpanOf(pieces, out var spanStart, out var spanEnd))
+                    continue;
+
+                var note = FindClosestBendNote(spanStart, spanEnd, unclaimed);
+                if (note == null)
+                    continue;
+
+                foreach (var piece in pieces)
+                    ApplyNote(piece, note);
+                unclaimed.Remove(note);
+            }
+        }
+
+        private static List<Bend> UnnotedCollinearPieces(
+            Bend bend,
+            List<Bend> bends,
+            HashSet<Bend> grouped
+        ) =>
+            bends
+                .Where(other =>
+                    other.NoteText == null
+                    && !grouped.Contains(other)
+                    && AreCollinear(other, bend, CollinearAngleTolerance, CollinearDistanceTolerance)
+                )
+                .ToList();
+
+        /// <summary>
+        /// The end-to-end extent of collinear pieces, measured along the first piece.
+        /// </summary>
+        private static bool TrySpanOf(List<Bend> pieces, out Vector spanStart, out Vector spanEnd)
+        {
+            var origin = pieces[0].StartPoint;
+            var end = pieces[0].EndPoint;
+            var length = origin.DistanceTo(end);
+            spanStart = spanEnd = origin;
+            if (length < 1e-9)
+                return false;
+
+            var direction = (end - origin) / length;
+            var offsets = pieces
+                .SelectMany(p => new[] { p.StartPoint, p.EndPoint })
+                .Select(point => (point - origin).DotProduct(direction))
+                .ToList();
+
+            spanStart = origin + direction * offsets.Min();
+            spanEnd = origin + direction * offsets.Max();
+            return true;
         }
 
         /// <summary>
@@ -87,8 +171,6 @@ namespace OpenNest.IO.Bending
         /// </summary>
         private static void PropagateCollinearBendNotes(List<Bend> bends)
         {
-            const double angleTolerance = 0.01; // radians
-            const double distanceTolerance = 0.01;
 
             foreach (var bend in bends)
             {
@@ -100,7 +182,7 @@ namespace OpenNest.IO.Bending
                     if (string.IsNullOrEmpty(other.NoteText))
                         continue;
 
-                    if (!AreCollinear(bend, other, angleTolerance, distanceTolerance))
+                    if (!AreCollinear(bend, other, CollinearAngleTolerance, CollinearDistanceTolerance))
                         continue;
 
                     bend.Direction = other.Direction;
@@ -252,7 +334,7 @@ namespace OpenNest.IO.Bending
             return WhitespaceRegex.Replace(result.Trim(), " ");
         }
 
-        private MText FindClosestBendNote(ACadSharp.Entities.Line bendLine, List<MText> notes)
+        private static MText FindClosestBendNote(Vector lineStart, Vector lineEnd, List<MText> notes)
         {
             if (notes.Count == 0)
                 return null;
@@ -263,8 +345,6 @@ namespace OpenNest.IO.Bending
             foreach (var note in notes)
             {
                 var notePos = new Vector(note.InsertPoint.X, note.InsertPoint.Y);
-                var lineStart = new Vector(bendLine.StartPoint.X, bendLine.StartPoint.Y);
-                var lineEnd = new Vector(bendLine.EndPoint.X, bendLine.EndPoint.Y);
 
                 var geomLine = new OpenNest.Geometry.Line(lineStart, lineEnd);
                 var perpPoint = geomLine.ClosestPointTo(notePos);
