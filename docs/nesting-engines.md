@@ -6,22 +6,28 @@ see [automatic nesting and validation](automatic-nesting.md).
 
 ## Built-in engines
 
-Engines are named for the jobs they suit, not for how or by whom they were built; Raster is the exception, named for its method because the job it suits (a fast first plan) is a speed another engine may overtake. Engine code lives
-in `src/OpenNest.Engine/NestingEngines/<Name>/`, its tests in `tests/OpenNest.Engine.Tests/NestingEngines/`.
+Engines are named for the jobs they suit, not for how or by whom they were built. Raster is the
+exception, named for its method: what it offers is a quick first plan, and speed alone does not mark
+out a kind of job. The whole-job engines' code lives in
+`src/OpenNest.Engine/NestingEngines/<Name>/`, their tests in
+`tests/OpenNest.Engine.Tests/NestingEngines/`. Lattice, Strip and the Remnant strategies are fill
+code (`src/OpenNest.Engine/Fill/`, `src/OpenNest.Engine/Strategies/`) that whole jobs run through
+`src/OpenNest.Engine/Jobs/Placement/`.
 
 | Engine | Best for | Method |
 |---|---|---|
-| Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, plus Vertical Remnant and Horizontal Remnant on a job of one part type, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut, then the largest free strip at any size; remaining ties keep the engine listed first here |
+| Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, plus Vertical Remnant and Horizontal Remnant on a job of one part type, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut, then the largest free strip at any size; remaining ties go to the earlier candidate in the order Irregular, Rectangles, Circles, Raster, Vertical Remnant, Horizontal Remnant |
 | Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list, plus packings seeded with a pinwheel of one part type when it holds more than any grid or guillotine layout; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
 | Circles | Round parts: blanks, washers, flanges, gears by their tip circle | Each part packed as its minimum enclosing circle at centers tangent to two of walls, placed discs and clamp keep-outs, with hexagonal and square lattice seeds; bids only when every part is round; stock chosen as Rectangles does, plus whole-job runs preferring each stock and a tail re-plan |
-| Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling and best-fit pairs, six whole-job strategy variants (each also keeping a stock that finished the job when the per-sheet estimate passed it over for a plan that ended up dearer) and a tail re-plan, then, when a Lattice block request asked for more copies than its rectangle can hold, the same six again with blocks rationed per remaining demand (each demand its own pattern and charge, so later sheets go without blocks, which some jobs need to fit on fewer sheets), then large-first variants that pack each sheet's large parts before any small one, then grouped variants that pack like parts together, then a banded variant that packs each sheet in full-height strips, each group as its Lattice band or each strip from the largest parts down, with the last sheet of every plan it makes its best packed again as such bands, then a sheet-reduction pass that packs edge parts first and turns a key part by its contacts, then a squeeze that packs the last sheet again, largest part first, in ever shorter strips; under a time limit it first reports a quick plan without Lattice blocks, and after its search keeps trying seeded variants until the limit |
+| Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling, best-fit pairs and Lattice blocks, searched over six whole-job strategy variants and a tail re-plan, then rationed-block, [large-first](#large-first-variants), [grouped](#grouped-variants) and [banded](#banded-variant) variants, [sheet reduction](#sheet-reduction) and a [last-sheet squeeze](#last-sheet-squeeze), with each new best plan's [last sheet banded](#last-sheet-bands); under a [time limit](#time-limits) a quick plan first and seeded variants until the limit (see [Irregular search order](#irregular-search-order)) |
 | Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; Default's last candidate |
-| FlatBar | Flat bar: parts about as wide as the bar | Each stock read as a bar and cut in one row: the CutList cut-list packer and a best-fill search on part lengths less their self-nesting gain, then a slide-left pass that nests shaped ends and refills freed length; stock chosen bar by bar by whole-plan cost |
+| FlatBar | Flat bar: parts about as wide as the bar | Each stock read as a bar and cut in one row: the CutList packer and a best-fill search on part lengths less their self-nesting gain, then a slide-left pass that nests shaped ends and refills freed length; stock chosen bar by bar by whole-plan cost |
 | Lattice, Strip, Vertical Remnant, Horizontal Remnant | Many copies of a few parts | The fixed placement strategies behind interactive fill; Lattice is the multi-phase lattice fill (linear, pairs, rectangle best-fit, remainder; rectangle best-fit also tries Rectangles' unequal-block pinwheels; the pairs phase fills the strip its grid leaves with rows of pairs when they hold more than single parts, and also tiles herringbone pairs: the part turned so a hull edge lies along a sheet axis, nested into its own row, with every other row reversed), and the remnant strategies run it ranked to keep the largest drop. In whole jobs, all four place a plate with any fixed or bounded part rotation by the rotation-aware ordered placer instead |
 
 Each engine's plain description (`NestingEngineInfo.Description`) is shown beside its name in the
 desktop engine lists. The main-window selection also picks Fill Area's strategy; a selection that
-is not one of these four strategies leaves Fill Area on Lattice, and its tooltip says so.
+is not one of the four fill strategies (Lattice, Strip, Vertical Remnant, Horizontal Remnant) leaves
+Fill Area on Lattice, and its tooltip says so.
 
 When the job keeps parts one way (`NestJobOptions.PartOrientation`), the pipeline turns copies back
 to their type's most common orientation on each sheet after the engine, wherever they fit in place;
@@ -75,6 +81,8 @@ tolerance (0.00001), while the runner's candidate validation holds the work area
 jobs the four strategies move a part that far past the work area back to its edge
 (`PlateNester.PullInside`); a part farther out is left for the validation to refuse.
 
+### Default
+
 On a job of one part type Default also runs Vertical Remnant and Horizontal Remnant, after Raster
 and before Circles and Irregular, last in tie-break order: such jobs are often cut so the drop
 beside or above the parts can be kept, and the remnant strategies leave the widest one. Their
@@ -85,14 +93,17 @@ compactness offcut; the larger free strip, measured the same way with no minimum
 
 Neither Irregular nor Rectangles wins every job, even within its own lane, so Default runs both
 rather than choosing by part shape; Rectangles adds little time and is also the fallback when an
-Irregular layout fails the check. Default runs Rectangles first, then Raster, then the remnant strategies,
-then Circles, then Irregular, so a search stopped early already holds a valid plan, an irregular one within seconds
-from Raster, and Irregular can keep searching last; it chooses only after all have run, in the
-order Irregular, Rectangles, Circles, Raster, Vertical Remnant, Horizontal Remnant, so the run order never changes the choice and Raster
-wins only with a strictly better score. A candidate that throws is skipped. Default routes the whole job:
-engines cannot share a sheet, so a job mixing plain and irregular parts goes to both engines whole.
-Circles is a third candidate that bids only on round jobs (see below), so a job mixing round and
-other parts goes to Irregular and Rectangles.
+Irregular layout fails the check. Default runs Rectangles first, then Raster, then the remnant
+strategies, then Circles, then Irregular, so a search stopped early already holds a valid plan, an
+irregular one within seconds from Raster, and Irregular can keep searching last; it chooses only
+after all have run, in the order Irregular, Rectangles, Circles, Raster, Vertical Remnant,
+Horizontal Remnant, so the run order never changes the choice and Raster wins only with a strictly
+better score. A candidate that throws is skipped. Default routes the whole job: engines cannot share
+a sheet, so a job mixing plain and irregular parts goes to both engines whole. Circles bids only on
+round jobs (see [Circles](#circles)), so a job mixing round and other parts has Irregular,
+Rectangles and Raster as its candidates; the remnant strategies take only jobs of one part type.
+
+### Rectangles
 
 Rectangles places irregular parts validly, but only as their bounding boxes; it never nests into a
 notch or hole. Box sides account for how the layout check flattens arcs, so round-edged parts stay
@@ -100,12 +111,11 @@ valid at box contact.
 
 #### Large parts first
 
-Picking each sheet by its look-ahead cost favors the densest sheet, and a sheet of small parts
-packs densest. On a job mixing large plates with small parts that spends the first sheets on the
-small parts alone and leaves each large plate a sheet with an empty strip beside it. On one real
-job (a braze casing in 3/16 steel: 35 x 57 to 65 x 89 side and cover plates, 5 x 28 angles and
-9 x 4 tabs, 219 parts on five stock sizes) sheet 1 held 109 small parts and the plates followed
-one or two to a sheet, 28 sheets and 220,032 sq in in all.
+Picking each sheet by its look-ahead cost favors the densest sheet, and a sheet of small parts packs
+densest. On a job mixing large plates with small parts that spends the first sheets on the small
+parts alone and leaves each large plate a sheet with an empty strip beside it. On one real job (35 x
+57 to 65 x 89 plates, 5 x 28 angles and 9 x 4 tabs, 219 parts on five stock sizes) sheet 1 held 109
+small parts and the plates followed one or two to a sheet, 28 sheets and 220,032 sq in in all.
 
 So Rectangles also runs the job large parts first. The part types are split at a wide drop in box
 area (to half or less of the next larger type; the three widest drops are each tried). The large
@@ -113,28 +123,28 @@ types nest alone, sheet by sheet as usual; then each of their sheets, in order, 
 its own large parts and every small part still waiting, keeping the packing that places the most
 material without dropping one of its large parts; whatever small parts are left get new sheets of
 their own. The cheapest whole job wins (then the larger compactness offcut); a tie keeps the
-cost-first run. The braze casing now takes 27 sheets and 203,616 sq in, every sheet but the last
+cost-first run. That job now takes 27 sheets and 203,616 sq in, every sheet but the last
 holding a plate with small parts in its gaps.
 
 #### Squeezing the last sheet
 
 The fit rules pack into the whole sheet, so when the last sheet has room to spare they spread the
 remaining parts out and rarely find the shortest strip that holds them. On one real job (14 door
-stops and 14 lock plates on a clamped 26 x 26 sheet) every rule stopped 8.0 high, while the hand layout
-holds all 28 under 7.5 and leaves a half-inch-deeper drop. So when some rule places all the
+stops and 14 lock plates on a clamped 26 x 26 sheet) every rule stopped 8.0 high, while the hand
+layout holds all 28 under 7.5 and leaves a half-inch-deeper drop. So when some rule places all the
 remaining demand on a sheet, Rectangles packs that demand again into a bin cut shorter, and
-separately narrower, running every rule and mode at each size. It keeps the tightest complete
-layout along each axis that beats the whole-sheet ones, and the stock loop then picks among all of
-them by cost and offcut as before (`SheetSqueeze`).
+separately narrower, running every rule and mode at each size. It keeps the tightest complete layout
+along each axis that beats the whole-sheet ones, and the stock loop then picks among all of them by
+cost and offcut as before (`SheetSqueeze`).
 
-Whether a greedy packing fits is far from monotonic in the bin size (that job packs at 7.5 but
-not at 7.62 or 7.74), so the sizes probed are stack heights, not halves of a range: sums of the parts'
+Whether a greedy packing fits is far from monotonic in the bin size (that job packs at 7.5 but not
+at 7.62 or 7.74), so the sizes probed are stack heights, not halves of a range: sums of the parts'
 spaced sides along the axis, starting at the bin edge or at the far side of a clamp the layout
 reaches. The probes walk down from the best extent so far, spread over the probes left, and a probe
-that fails never raises the floor. With more than 2048 stack heights the walk steps through the
-size range instead. Each probe repacks every rule and mode, so the squeeze is capped by a count of
-box placements (at most 12 probes per axis and 50,000 placements in all): a sheet finishing more
-than about 2,000 parts is not squeezed. Sheets that do not finish the job are never squeezed.
+that fails never raises the floor. With more than 2048 stack heights the walk steps through the size
+range instead. Each probe repacks every rule and mode, so the squeeze is capped by a count of box
+placements (at most 12 probes per axis and 50,000 placements in all): a sheet finishing more than
+about 2,000 parts is not squeezed. Sheets that do not finish the job are never squeezed.
 
 #### Pinwheel seeds
 
@@ -147,34 +157,35 @@ bottom-right upright one, reaching into the top row.
 So Rectangles also searches the first-order non-guillotine patterns of each part type in its two
 turns (`PinwheelPattern`): two cuts along each axis split the bin into four blocks turning around a
 center hole, which is filled as a fifth block, in both chiralities. Each block holds the better
-single-turn grid, anchored at its lower-left corner, so every cut is a stack of the box's spaced sides
-and the cuts are drawn from those stack lengths. Cuts at the edge or equal cuts give the plain grids
-and two-block guillotine layouts, so a pattern is used only when it holds more than all of those.
-Counts are capped at the type's remaining demand, and ties keep the smallest envelope, then the first
-pattern found. Clamps at a sheet edge shrink the region searched by their depth; a clamp counts as at
-the edge when the gap between them is narrower than the part's smallest spaced side (with edge
-spacing under half the part spacing, clamp keep-outs start a little off the edge). The pattern's
-boxes are then placed on the clamped free list, which drops any box a keep-out still covers. A part
-type needs two orientations with different boxes; a curved part's turn need not swap its sides
-exactly.
+single-turn grid, anchored at its lower-left corner, so every cut is a stack of the box's spaced
+sides and the cuts are drawn from those stack lengths. Cuts at the edge or equal cuts give the plain
+grids and two-block guillotine layouts, so a pattern is used only when it holds more than all of
+those. Counts are capped at the type's remaining demand, and ties keep the smallest envelope, then
+the first pattern found. Clamps at a sheet edge shrink the region searched by their depth; a clamp
+counts as at the edge when the gap between them is narrower than the part's smallest spaced side
+(with edge spacing under half the part spacing, clamp keep-outs start a little off the edge). The
+pattern's boxes are then placed on the clamped free list, which drops any box a keep-out still
+covers. A part type needs two orientations with different boxes; a curved part's turn need not swap
+its sides exactly.
 
 Each search is bounded by a count of pattern evaluations (1,000,000, about 10 ms), not a clock; a
 part small enough next to the sheet to exceed it is not searched, since such parts already pack well
 greedily. Nor is a type whose remaining demand a plain grid of the sheet already holds. Searches are
-memoized for the solve by stock, part type, squeeze limits and demand (capped at the pattern's most),
-and one solve spends at most 20,000,000 evaluations on them; once that is spent, nothing more is
-seeded. A winning pattern seeds two more packings per sheet (best short side, global, and
+memoized for the solve by stock, part type, squeeze limits and demand (capped at the pattern's
+most), and one solve spends at most 20,000,000 evaluations on them; once that is spent, nothing more
+is seeded. A winning pattern seeds two more packings per sheet (best short side, global, and
 bottom-left, ordered; one when the pattern meets the whole demand), which fill the rest of the sheet
 from the free list and join the plain packings in the usual choice by cost and offcut. The plain
 packings keep their order and the squeeze's probe count is set by them alone, so a job where no seed
 is produced is unchanged. When a seed is offered but loses, it can still shift how the stock loop
-prices the other packings, since its look-ahead charges the demand a packing leaves at the best
-cost per placed material among all packings offered.
+prices the other packings, since its look-ahead charges the demand a packing leaves at the best cost
+per placed material among all packings offered.
+
 Only types of the highest priority with demand left are seeded, so higher priority numbers are
 still served first. Squeezed bins are seeded the same way.
 
 Lattice's rectangle best-fit phase runs the same search, unmemoized, on its own work area (see
-[the rectangle best-fit paragraph](#time-limits) with the other Lattice fill rules).
+[the rectangle best-fit paragraph](#lattice-fill-rules) with the other Lattice fill rules).
 
 ### Best plan so far
 
@@ -185,60 +196,65 @@ counts, and the last one is the returned layout. They come before the plate comm
 fixed-strategy engines', which are their commits so far. Reporting never changes the search:
 layouts are identical with or without a progress sink.
 
-- Irregular reports when a strategy variant, a grouped variant or a tail re-plan beats its best plan so far;
-  under a time limit it reports a quick plan before them (see [time limits](#time-limits)). It also
+- Irregular reports whenever one of its passes beats its best plan so far: a strategy variant, a
+  tail re-plan, a rationed, large-first, grouped or banded variant, a sheet reduction or a
+  last-sheet squeeze. Under a time limit it reports a quick plan before them and, after them, any
+  seeded variant that beats the best (see [time limits](#time-limits)). It also
   reports such a plan with its last sheet banded (see [last-sheet bands](#last-sheet-bands)) when
   that beats every plan reported, and then skips the search's next best plans until one beats it.
-- Rectangles makes one sheet-by-sheet run, so it reports the finished job as its one plan.
+- Rectangles makes its cost-first run and up to three large-first runs (see
+  [large parts first](#large-parts-first)) and reports the best finished job as its one plan.
 - Raster runs its variants in parallel and reports the best finished job as its one plan.
 - Circles reports when a stock-preference run or a tail re-plan beats its best result so far.
 - Default scores each candidate plan as it ranks results (valid, fewest unplaced, lowest cost,
-  then candidate order) and reports it only when it beats every plan Default has reported, so a
-  later candidate never shows a worse plan after a better one. A candidate result that reports no
-  plans is offered the same way. When the chosen result is not the last plan reported (a
-  candidate's plan can outscore every returned result), Default reports it last.
+  largest compactness offcut, largest free strip, then candidate order) and reports it only when it
+  beats every plan Default has reported, so a later candidate never shows a worse plan after a
+  better one. A candidate result that reports no plans is offered the same way. When the chosen
+  result is not the last plan reported (a candidate's plan can outscore every returned result),
+  Default reports it last.
 
-- The fixed-strategy engines (Lattice, Strip, Vertical Remnant, Horizontal Remnant) commit one
-  sheet at a time, so after each commit they report the sheets committed so far as the plan; each
-  places more parts than the last. A plan is skipped while reporting (receivers rebuild or
-  validate the whole plan) has taken a tenth of the run, so a short run reports every sheet and a
-  long one fewer, but the plan of a commit that ends the run (every part placed, the sheet limit
-  reached, stock used up) is always reported. A plan's stop reason is that limit or, while the
-  run goes on, no placement found. Under a time limit (`DeadlineNestingEngine`) they therefore return
-  the sheets committed by the limit instead of failing. Desktop Auto Nest offers none of these
-  plans as an alternative to a later one: a layout that is a better one cut short never is.
+- The fixed-strategy engines (Lattice, Strip, Vertical Remnant, Horizontal Remnant) commit one sheet
+  at a time, so after each commit they report the sheets committed so far as the plan; each places
+  more parts than the last. A plan is skipped while reporting (receivers rebuild or validate the
+  whole plan) has taken a tenth of the run, so a short run reports every sheet and a long one fewer,
+  but the plan of a commit that ends the run (every part placed, the sheet limit reached, stock used
+  up) is always reported. A plan's stop reason is that limit or, while the run goes on, no placement
+  found. Under a time limit (`DeadlineNestingEngine`) they therefore return the sheets committed by
+  the limit instead of failing. Desktop Auto Nest offers none of these plans as an alternative to a
+  later one: a layout that is a better one cut short never is.
 
 Plug-ins may report plans the same way; FlatBar does not.
 
 An engine may also report a complete plan that lost to its best as `NestJobStage.PlanAlternative`:
-another layout the desktop may offer beside the best (see [automatic nesting](automatic-nesting.md)).
-Alternatives are optional, unranked and unvalidated, never the engine's result, and reporting
-them never changes the search. Irregular reports the strategy, grouped, banded and large-first variants and the best rationed one that
-did not beat its best (not the seeded decodes of a search until cancelled), and with several stock
-sizes the plans each of those passes found on a stock other than the one it chose: the sheets
-chosen so far plus a trial sheet that took every remaining part (at most six a pass). Default and a
-time-limited solve report a valid plan or candidate result that did not beat the one shown. The
-nest server's worker drops them.
+another layout the desktop may offer beside the best (see [automatic
+nesting](automatic-nesting.md)). Alternatives are optional, unranked and unvalidated, never the
+engine's result, and reporting them never changes the search. Irregular reports the strategy,
+grouped, banded and large-first variants and the best rationed one that did not beat its best (not
+the seeded decodes of a search until cancelled), and with several stock sizes the plans each of
+those passes found on a stock other than the one it chose: the sheets chosen so far plus a trial
+sheet that took every remaining part (at most six from each decode). Default and a time-limited
+solve report a valid plan or candidate result that did not beat the one shown. The nest server's
+worker drops them.
 
 ### Time limits
 
 `DeadlineNestingEngine` wraps any engine with a wall-clock limit. An engine that finishes in time
-keeps its result, as does one that ignores cancellation and returns a result late. At the limit the search is cancelled and the best reported plan that passes the
-layout check is returned instead (ranked like Default ranks candidates, a tie going to the later
-plan), so the result may leave parts unplaced; with no valid plan the solve fails with a
-`TimeoutException`. The caller's own cancellation still cancels. A limited solve depends on the
-clock, so it is not reproducible, and it can overrun the limit by however long the engine takes to
-notice cancellation. A limit can be any positive time up to about 49.7 days. A best-fit pair search running when the
-limit hits cannot be interrupted: Irregular stops waiting for it, and it finishes in the background
-and fills the shared pool, so a later job of the same parts skips it; until then it still uses CPU.
-The limited engine sees the job with `NestJobOptions.SearchUntilCancelled` set. Irregular then
-keeps going after its normal search: it re-runs its six variants with seeded per-type weights on
-its placement rule (seeds 1, 2, 3, ...; each weight within e^±0.4), re-plans the tail of any plan
-that beats its best, and reports it, until the limit cancels it. On the converted Nestbolt
-b-jakobs1 job this took 5 sheets down to 4 within 10 s. Default passes the option to its
-candidates, and other engines ignore it; Irregular also ignores it when the token cannot be
-cancelled, nobody listens for progress, or the job has a single part type. Default runs Irregular last for this
-reason.
+keeps its result, as does one that ignores cancellation and returns a result late. At the limit the
+search is cancelled and the best reported plan that passes the layout check is returned instead
+(ranked like Default ranks candidates, a tie going to the later plan), so the result may leave parts
+unplaced; with no valid plan the solve fails with a `TimeoutException`. The caller's own
+cancellation still cancels. A limited solve depends on the clock, so it is not reproducible, and it
+can overrun the limit by however long the engine takes to notice cancellation. A limit can be any
+positive time up to about 49.7 days. A best-fit pair search running when the limit hits cannot be
+interrupted: Irregular stops waiting for it, and it finishes in the background and fills the shared
+pool, so a later job of the same parts skips it; until then it still uses CPU. The limited engine
+sees the job with `NestJobOptions.SearchUntilCancelled` set. Irregular then keeps going after its
+normal search: it re-runs its six variants with seeded per-type weights on its placement rule (seeds
+1, 2, 3, ...; each weight within e^±0.4), re-plans the tail of any plan that beats its best, and
+reports it, until the limit cancels it. On the converted Nestbolt b-jakobs1 job this took 5 sheets
+down to 4 within 10 s. Default passes the option to its candidates, and other engines ignore it;
+Irregular also ignores it when the token cannot be cancelled, nobody listens for progress, or the
+job has a single part type. Default runs Irregular last for this reason.
 
 Under those same conditions, where the solve can end only at the limit, Irregular first decodes
 its first variant once without Lattice blocks and reports that quick plan, then runs its normal
@@ -252,8 +268,14 @@ The quick plan is never a result of its own: the deadline wrapper keeps the best
 that passes the layout check, which is the quick plan only when nothing reported later beats it,
 and a solve that can finish on its own never makes one, so unlimited results are unchanged.
 
-Desktop, Console and MCP do not apply a limit yet; Console can solve a job twice (with and without
-cutouts), so a limit there needs one deadline shared across both solves.
+MCP `autonest_job` (see [automatic nesting](automatic-nesting.md)) and `estimate_set` take a limit
+(`timeLimitSeconds`), as do the desktop's set estimates and MCP `renest_server_nest`, which spreads
+one limit over its sheet-size trials (see [MCP nest server tools](mcp-nest-server-tools.md)).
+Console and desktop Auto Nest apply none. `DeadlineNestingEngine` starts its clock with each solve,
+and a pipeline run can solve a job more than once (see [filling cutouts](#filling-cutouts) and
+[common lines](#common-lines)).
+
+### Lattice fill rules
 
 Interactive Fill shows its rectangle best-fit (box packing) layout before the best-fit pair
 phase, whose first computation for a drawing can take a minute, so **Accept** is available at
@@ -365,6 +387,8 @@ A free box may absorb a slightly oversized side only at its right/top edge when 
 coincides with the plate work-area boundary. Internal leftover edges keep the strict packing
 tolerance, and actual part dimensions still determine spacing away from the plate boundary.
 
+### Irregular outlines, pairs and no-fit polygons
+
 Irregular keeps nominal orientation bounds for line-only outlines, so an allowed rotation can
 fit exactly between the configured plate-edge gaps. These bounds use original rotated line
 endpoints, retaining material extents even when polygon cleanup discards short-edge chains.
@@ -374,24 +398,23 @@ work-area bounds remains invalid.
 
 Irregular fills gaps and open notches using outer profiles; as an engine it does not place parts
 inside enclosed cutouts, but its packer also fills one cutout for the pre-pass described under
-[Filling cutouts](#filling-cutouts). For a part with two or more copies it also offers its best-fit pairs (two copies
-interlocked, as the Best Fit viewer shows them) alongside the single copies, and places a pair
-where both members' free regions allow it. Each pair's internal spacing is re-checked with the
-layout check before it is offered, and only rotations the part's policy allows are used. A pair
-may introduce legal rotations beyond the sampled single poses; these remain eligible even when
+[Filling cutouts](#filling-cutouts). For a part with two or more copies it also offers its best-fit
+pairs (two copies interlocked, as the Best Fit viewer shows them) alongside the single copies, and
+places a pair where both members' free regions allow it. Each pair's internal spacing is re-checked
+with the layout check before it is offered, and only rotations the part's policy allows are used. A
+pair may introduce legal rotations beyond the sampled single poses; these remain eligible even when
 none of the sampled singles fits the stock. Both members block space separately, leaving their
 notches and intervening gaps available for later parts. A concave footprint is split once into
 convex pieces (ear clipping, then merging across every diagonal whose removal keeps both ends
-convex, all decided with exact integer cross products on the Clipper lattice); each concave
-no-fit polygon is the union of the pairwise convex sums of the two footprints' pieces, which is
-the same filled Minkowski sum the edge-pair sweep gives, at a fraction of the union's cost for
-outlines with many vertices. The sums are unioned in stages, first those of each piece of the
-moving footprint, then the results in neighboring pairs: one union of every sum meets each
-overlap of each pair of sums, which took minutes for two outlines of a hundred vertices. A
-footprint the clipper cannot decompose (self-touching, zero-area runs) keeps the single
-boundary/containment union.
-Any remaining numerical hole is filled only when its entire ring is certified to lie in forbidden
-space, preserving genuine enclosed placement pockets without changing spacing tolerances.
+convex, all decided with exact integer cross products on the Clipper lattice); each concave no-fit
+polygon is the union of the pairwise convex sums of the two footprints' pieces, which is the same
+filled Minkowski sum the edge-pair sweep gives, at a fraction of the union's cost for outlines with
+many vertices. The sums are unioned in stages, first those of each piece of the moving footprint,
+then the results in neighboring pairs: one union of every sum meets each overlap of each pair of
+sums, which took minutes for two outlines of a hundred vertices. A footprint the clipper cannot
+decompose (self-touching, zero-area runs) keeps the single boundary/containment union. Any remaining
+numerical hole is filled only when its entire ring is certified to lie in forbidden space,
+preserving genuine enclosed placement pockets without changing spacing tolerances.
 
 The pairs and the Lattice blocks below read each part through one private drawing per part
 geometry, owned by the engine instance: pairs and blocks share it, and so do a pipeline's cutout
@@ -403,9 +426,12 @@ so a repeated or re-tuned Auto Nest of the same drawings, a fresh engine instanc
 or the cutout pre-pass skips the search and offers the same pairs. Candidates depend on the program
 geometry and spacing alone, so a pooled set is the set the search would produce and placements are
 unchanged. The search runs in parallel but keeps rotation and slide-offset order through its stable
-area sort, so equal-area candidates come out in the same order on every run. The pool keeps the 512 most recently used sets (`BestFitCache.SharedCapacity`), outlives
-the private drawings (`Invalidate` releases a drawing's entry, not the pool) and is in-memory only:
+area sort, so equal-area candidates come out in the same order on every run. The pool keeps the
+512 most recently used sets (`BestFitCache.SharedCapacity`), outlives the private drawings
+(`Invalidate` releases a drawing's entry, not the pool) and is in-memory only:
 the sets saved in a `.nest` file belong to the caller's drawings and are not consulted here.
+
+### Lattice blocks in Irregular
 
 When remaining demand exceeds two, Irregular also offers Lattice patterns as optional
 multi-member candidates, not as solid bounding boxes or a whole-job Lattice fallback. It searches
@@ -422,27 +448,81 @@ Block members are trimmed to remaining demand, mapped back to source-frame rotat
 for legal rotations and internal material clearance before competing with singles and pairs.
 Group-only rotations do not expand the single-part rotation choices. Placement intersects all
 member free regions and subtracts each placed member separately, preserving usable gaps. A failed
-or invalid Lattice proposal leaves singles and pairs available. Large enclosed-pocket blocks remain
-pending the hole-geometry integration; containment cutting order and shop-use safety acceptance
-remain separate sequencer/verification work.
+or invalid Lattice proposal leaves singles and pairs available. Blocks, like singles and pairs,
+are never placed inside a part's enclosed cutouts: the engine stays hole-agnostic, and the
+pipeline fills cutouts before it (see [filling cutouts](#filling-cutouts)). Pairs or blocks seated
+inside a cutout pocket by the engine itself are not implemented. The cutting order of parts nested
+in cutouts is not the engine's either: the pipeline lists each insert before its frame, and Plan
+Cutting cuts each insert first and refuses a kept order that does not. Operator acceptance of
+in-hole nesting on Windows, through cutting and posted output, has not been recorded and remains
+open.
+
+### Stock trials
 
 Each sheet of a decode trial-packs every stock still available and keeps the one with the lowest
 estimate: its net cost plus the part area it leaves, charged at the best cost per part area any
-trial reached. Once the block budget is spent, so no
-Lattice block can be prepared any more, a tail re-plan's decode skips a stock whose least
-possible net cost (the whole sheet, less full salvage credit) already exceeds the best estimate so
-far, and that over the remaining part area could not reach a better ratio than the best so far.
-Later trials only lower the ratio and the estimates, so the skipped trial could neither be chosen
-nor change the choice: each decode picks the sheets it picked before. Mostly large stocks on the
-last sheets are skipped. Before the budget is spent a skipped trial would leave block attempts and
-work unspent that a later trial could use, changing its fill. The work meter counts only packed
-trials, so later tail re-plans and passes may start where before the budget had stopped them.
-Whole-job variants still pack every trial: a skipped stock may have finished the job, and their
-finished plans compete with the decode's.
+trial reached. Once the block budget is spent, so no Lattice block can be prepared any more, a tail
+re-plan's decode skips a stock whose least possible net cost (the whole sheet, less full salvage
+credit) already exceeds the best estimate so far, and that over the remaining part area could not
+reach a better ratio than the best so far. Later trials only lower the ratio and the estimates, so
+the skipped trial could neither be chosen nor change the choice: each decode picks the sheets it
+picked before. The stocks skipped are mostly large ones on the last sheets. Before the budget is
+spent a skipped trial would leave block attempts and work unspent that a later trial could use,
+changing its fill. The work meter counts only packed trials, so later tail re-plans and passes may
+start where before the budget had stopped them. Whole-job variants still pack every trial: a skipped
+stock may have finished the job, and their finished plans compete with the decode's.
+
+### Irregular search order
+
+Irregular runs its passes in this order. The quick plan never becomes the best, and each pass
+after the strategy variants replaces the best plan only by beating it:
+
+1. Under a time limit, a quick plan without Lattice blocks (see [time limits](#time-limits)).
+2. Six whole-job strategy variants, each also keeping a stock that finished the job when the
+   per-sheet estimate passed it over for a plan that ended up dearer, then a tail re-plan of the
+   best.
+3. When a Lattice block request asked for more copies than its rectangle can hold, the same six
+   variants again with blocks rationed per remaining demand: each demand gets its own pattern and
+   charge, so later sheets go without blocks, which some jobs need to fit on fewer sheets.
+4. [Large-first variants](#large-first-variants).
+5. [Grouped variants](#grouped-variants).
+6. The [banded variant](#banded-variant).
+7. [Sheet reduction](#sheet-reduction).
+8. The [last-sheet squeeze](#last-sheet-squeeze).
+9. Under a time limit, seeded variants until the limit (see [time limits](#time-limits)).
+
+Each plan that becomes the best also has its last sheet packed again as bands, beside the search
+(see [last-sheet bands](#last-sheet-bands)).
+
+### Large-first variants
+
+The decode picks each sheet's stock by its look-ahead cost, which favors the densest sheet, and a
+sheet of small parts packs densest; on a job mixing large parts with small ones it spends the first
+sheets on the small parts and leaves each large part's sheet nothing to fill its gaps (see [large
+parts first](#large-parts-first) for the same trap in Rectangles). So after the strategy variants
+and the rationed ones, Irregular decodes the variants again with the large types ranked first on
+every sheet: the frontier packer places a small type only when no large one fits, so the small parts
+take the large parts' gaps and the stock choice weighs sheets built around the large parts. The
+types split as in Rectangles, at a drop in minimum box area to half or less of the next larger type
+with demand, the three widest drops each tried, widest first; ranks serve after priority, so a split
+is skipped when no priority holds both a large and a small type. Each split's variants run on one
+work budget (the first always runs); a plan replaces the result only by beating it, with its own
+tail re-plan.
+
+The pass runs on a work meter of its own and prepares no Lattice blocks, using only those the
+strategy variants kept, so the grouped and banded variants after it run as without it: a job it
+does not improve keeps its layout. It comes before them because they can take minutes on a big
+job, and the large-first plan is often the one worth showing.
+
+On a real job (58 bars of 82 x 7, 32 strips of 43 x 6, 58 small plates and 140 interlocking
+triangles, 1/4 stainless on seven stock sizes with salvage credit) the variants before it took 12
+sheets: four of small parts first, then the bars six to a 48 x 96. Rectangles' large-first run had
+7 sheets at 55,594 sq in net. Large first, the bars sit eight to a 60-inch-wide sheet with the
+triangles nested beside them: 8 sheets at 54,144, reported 100 s into the solve.
 
 ### Grouped variants
 
-After its six variants and the tail re-plan, Irregular decodes the job again with like parts
+After the large-first variants, Irregular decodes the job again with like parts
 grouped (`GroupedFill`), when at least two types have demand and one has three or more copies. Each
 sheet packs every such type as one group, in turn: the packer serves a type only when no type of
 the same priority and lower group rank can still be placed. The copies held back from the groups
@@ -451,13 +531,13 @@ back keeps groups dense: a group's last few copies often start a row of their ow
 the next group could use whole, while placed last they drop into whatever gaps remain.
 
 Per sheet, the search packs every order of up to four groups (more groups use the orders by total
-area, part area and part size, each largest first and last), then holds back zero to four copies
-of each group in turn, keeping each count that improves the sheet, for the three best orders. When
-the sheet then holds everything, the best candidates and every order are packed again inside a
-strip ending a quarter unit short of the best front (the packer's `reach`), at most four times,
-while that still holds everything and improves the sheet. Sheets rank by part area placed, then
-net cost, then compactness offcut. Grouped fills use singles and pairs only: Lattice blocks made each
-fill several times slower for no denser groups.
+area, part area and part size, each largest first and last), then holds back zero to four copies of
+each group in turn, keeping each count that improves the sheet, for the three best orders. When the
+sheet then holds everything, the best candidates and every order are packed again inside a strip
+ending a quarter unit short of the best front (the packer's `reach`), at most four times, while that
+still holds everything and improves the sheet. Sheets rank by part area placed, then net cost, then
+compactness offcut. Grouped fills use singles and pairs only: Lattice blocks made each fill several
+times slower for no denser groups.
 
 The grouped variants front along the stock's length, and also across it when some stock is taller
 than it is long. Like the other variants, none starts once the work budget is spent; each then has
@@ -469,13 +549,13 @@ same seeded weights. On the help tutorial's parts (30 gussets, 20 ells, 10 plate
 
 ### Banded variant
 
-Irregular then decodes the job once more in full-height strips along X
-(`BandedFill`), when the grouped variants apply and every part has the same priority. A sheet
-that cannot take all the remaining part area keeps whichever places more part area, the ordinary
-fill or strips largest part first with one partial sheet carried: large and awkward parts go on
-the early sheets, and small, skinny parts stay for the gaps of the later ones. Every other sheet
-is packed two ways and the better sheet kept (a tie keeps the bands). A person nesting many copies of a few parts lays them out in
-tidy columns; packing one part at a time instead leaves each group's last column ragged and
+Irregular then decodes the job once more in full-height strips along X (`BandedFill`), when the
+grouped variants apply and every part has the same priority. A sheet that cannot take all the
+remaining part area keeps whichever places more part area, the ordinary fill or strips largest part
+first with one partial sheet carried: large and awkward parts go on the early sheets, and small,
+skinny parts stay for the gaps of the later ones. Every other sheet is packed two ways and the
+better sheet kept (a tie keeps the bands). A person nesting many copies of a few parts lays them out
+in tidy columns; packing one part at a time instead leaves each group's last column ragged and
 scatters the smallest parts into the gaps between groups.
 
 - Bands: each type of three or more copies as its Lattice pattern (the pattern interactive Fill
@@ -516,29 +596,29 @@ scatters the smallest parts into the gaps between groups.
   so a strip is judged by what it leaves for the rest of the sheet, not by its own density; the
   best finished sheet wins.
 - Patterns grow in whole rows or columns, so each type's band is found by asking for the pattern
-  just short of the last one's length, at most six times, then halving three times toward the
-  area bound; types search in parallel, each on its own patterns, so the result does not depend
-  on the order. Short of the length the parts' outlines take, that is: a part with arcs has bounds
-  grown by its flattening tolerance, so just short of its bounds Fill returned the same pattern
-  and the steps ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never
-  reached the staggered pair, 15.1"). Lower bands step down in height the same way. Before each strip, the searches the beam's partial sheets will need run ahead in
-  parallel, each filling its own copy of the drawing; a pattern built ahead charges no work and
-  adds no orientation until a search in strip order asks for it, so the work meter and the layout
-  are those of building each pattern in turn. Patterns are filled one Clipper grid unit (0.0001) wider than the part spacing and
-  certified at the spacing as the layout check and the runner judge it
-  (`NestLayoutCheck.KeepsSpacing`): a pair the spacing outlines put too close is rejected only
-  when the native contours agree. The outlines circumscribe arcs by more than the spacing slack,
-  so certified on the outlines alone (`Clears`, as blocks and pairs still are) a part whose
-  rounded end sits the spacing from its neighbor lost its band at every length. On a job of 177
-  and 77 copies of two round-ended links on 48 x 96 the larger link then packed one copy at a
-  time, in ragged tilted rows, and the layout ended at 68.7; banded (seven interlocked rows of 23
-  with two rows of eight across the top, beside whole columns of the smaller link, whose last
-  three copies sit in the gaps) it ends at 63.9, where a layout made by hand with Fill ended at
-  66.1. The README sample parts end at 102.4 rather than 103.5 for the same reason.
-  Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches
-  of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the
-  search asks again just short of its length, where Fill has to choose another (at most as many
-  retries as steps); it used to stop, leaving the type without a band.
+  just short of the last one's length, at most six times, then halving three times toward the area
+  bound; types search in parallel, each on its own patterns, so the result does not depend on the
+  order. Short of the length the parts' outlines take, that is: a part with arcs has bounds grown by
+  its flattening tolerance, so just short of its bounds Fill returned the same pattern and the steps
+  ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never reached the
+  staggered pair, 15.1"). Lower bands step down in height the same way. Before each strip, the
+  searches the beam's partial sheets will need run ahead in parallel, each filling its own copy of
+  the drawing; a pattern built ahead charges no work and adds no orientation until a search in strip
+  order asks for it, so the work meter and the layout are those of building each pattern in turn.
+  Patterns are filled one Clipper grid unit (0.0001) wider than the part spacing and certified at
+  the spacing as the layout check and the runner judge it (`NestLayoutCheck.KeepsSpacing`): a pair
+  the spacing outlines put too close is rejected only when the native contours agree. The outlines
+  circumscribe arcs by more than the spacing slack, so certified on the outlines alone (`Clears`, as
+  blocks and pairs still are) a part whose rounded end sits the spacing from its neighbor lost its
+  band at every length. On a job of 177 and 77 copies of two round-ended links on 48 x 96 the larger
+  link then packed one copy at a time, in ragged tilted rows, and the layout ended at 68.7; banded
+  (seven interlocked rows of 23 with two rows of eight across the top, beside whole columns of the
+  smaller link, whose last three copies sit in the gaps) it ends at 63.9, where a layout made by
+  hand with Fill ended at 66.1. The README sample parts end at 102.4 rather than 103.5 for the same
+  reason. Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59
+  inches of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern,
+  and the search asks again just short of its length, where Fill has to choose another (at most as
+  many retries as steps); it used to stop, leaving the type without a band.
 - A band sits flush to the bottom. When that leaves members in a clamp keep-out, it also tries
   flush to the top and just past the clamps lining the bottom or top edge (the work area with that
   side moved in past the keep-outs, as the sheet-reduction pass packs it), keeping whichever holds
@@ -601,39 +681,14 @@ waits for them). Plans are still reported in order: a plan the search finds afte
 waits until that banding has finished and been reported. On the 292-part job above this took
 about 40 s off the solve.
 
-On the large-first job below, the nine-sheet plan reported 80 s into the solve ended its last
+On the large-first job above, the nine-sheet plan reported 80 s into the solve ended its last
 sheet (six 43 x 6 strips, 27 small plates and 106 triangles on 48 x 144) at 120.8, the triangles
 scattered over the last 45 inches; banded 22 s later it ends at 114.6. The tail re-plan that
 follows moves those small plates and triangles to a 48 x 96 ending at 95.8, which bands to 76.4.
 
-### Large-first variants
-
-The decode picks each sheet's stock by its look-ahead cost, which favors the densest sheet, and a
-sheet of small parts packs densest; on a job mixing large parts with small ones it spends the first
-sheets on the small parts and leaves each large part's sheet nothing to fill its gaps (see
-[large parts first](#large-parts-first) for the same trap in Rectangles). So right after the
-strategy variants, Irregular decodes them again with the large types ranked first on every sheet: the frontier
-packer places a small type only when no large one fits, so the small parts take the large parts'
-gaps and the stock choice weighs sheets built around the large parts. The types split as in
-Rectangles, at a drop in minimum box area to half or less of the next larger type with demand, the
-three widest drops each tried, widest first; ranks serve after priority, so a split is skipped when
-no priority holds both a large and a small type. Each split's variants run on one work budget (the
-first always runs); a plan replaces the result only by beating it, with its own tail re-plan.
-
-The pass runs on a work meter of its own and prepares no Lattice blocks, using only those the
-strategy variants kept, so the grouped and banded variants after it run as without it: a job it
-does not improve keeps its layout. It comes before them because they can take minutes on a big
-job, and the large-first plan is often the one worth showing.
-
-On a real job (58 bars of 82 x 7, 32 strips of 43 x 6, 58 small plates and 140 interlocking
-triangles, 1/4 stainless on seven stock sizes with salvage credit) the variants before it took 12
-sheets: four of small parts first, then the bars six to a 48 x 96. Rectangles' large-first run had
-7 sheets at 55,594 sq in net. Large first, the bars sit eight to a 60-inch-wide sheet with the
-triangles nested beside them: 8 sheets at 54,144, reported 100 s into the solve.
-
 ### Sheet reduction
 
-Last, Irregular tries to drop a sheet from a complete plan of at most 40 parts on one rectangular
+Then Irregular tries to drop a sheet from a complete plan of at most 40 parts on one rectangular
 stock. It splits the parts over one sheet fewer (by area, largest first onto the lightest sheet,
 then the same parts dealt out in a snake) and packs each sheet edge first (`EdgeFirstFill`); a
 split that packs every sheet replaces the plan when it beats it, and the pass repeats while it
@@ -664,11 +719,11 @@ pass packs two bars, two gussets and a plate per sheet, the middle bar turned 4.
 
 ### Last-sheet squeeze
 
-Last of all, Irregular shortens the last sheet of a complete plan (`OrderedSqueeze`), when that
-sheet is rectangular and holds 2 to 30 parts. The frontier rule lets the sheet state pick the next
-part and sends small parts first, so a part as long as the layout can end up behind them and set
-the sheet's length. A person lays the big parts along one edge, stacks the rest on them and drops
-the small ones into the gaps.
+Last, before the seeded search under a time limit, Irregular shortens the last sheet of a complete
+plan (`OrderedSqueeze`), when that sheet is rectangular and holds 2 to 30 parts. The frontier rule
+lets the sheet state pick the next part and sends small parts first, so a part as long as the layout
+can end up behind them and set the sheet's length. A person lays the big parts along one edge,
+stacks the rest on them and drops the small ones into the gaps.
 
 - The sheet's parts are packed again inside a strip ending 0.5% of the work area short of where
   they reach now. They go in a given order, largest first to begin with, each at the lowest point
@@ -697,18 +752,21 @@ and beside them, ends at 62.1, and leaves a 33.4 x 47.5 drop rather than 20.3 x 
 
 ## Raster
 
-Raster (`src/OpenNest.Engine/NestingEngines/Raster/`) nests on two raster grids per part spacing. The
-fine cell is an eighth of the part spacing (of 0.25 with none), coarsened only so the largest part
-spans at most 2400 cells and the largest sheet 8000; the coarse cell is four fine cells. A mask
+Raster (`src/OpenNest.Engine/NestingEngines/Raster/`) nests on two raster grids per part spacing.
+The fine cell is an eighth of the part spacing (of 0.25 with none), coarsened only so the largest
+part spans at most 2400 cells and the largest sheet 8000; the coarse cell is four fine cells. A mask
 marks every cell whose center lies in the part's material, read from the outline the layout check
-measures (perimeter arcs circumscribed, cutout arcs inscribed), or within half the spacing plus
-0.75 cell of its edges. Two parts closer than the spacing always share a cell (the cell holding
-the midpoint of their closest points is within half the spacing plus 0.71 cell of both), so masks
-that never share a cell keep the spacing and every layout passes the check without a repair pass.
-Cutouts stay open, so small parts nest in holes; clamp keep-outs are tested as boxes. The
-outline's vertices are rounded to a 0.0001 grid, ten times the work-area slack, so a rotation
-must also fit the sheet by its geometry's own bounds, and a part whose geometry would end past the
-work area is moved inside it (by no more than that rounding, which the mask margin absorbs).
+measures (perimeter arcs circumscribed, cutout arcs inscribed), or within half the spacing plus 0.75
+cell of its edges. Two parts closer than the spacing always share a cell (the cell holding the
+midpoint of their closest points is within half the spacing plus 0.71 cell of both), so masks that
+never share a cell keep the spacing, and every layout is designed to pass the check without a repair
+pass. Raster still confirms its variants with `NestLayoutCheck`, best first, and returns the best
+one that passes, or its best-scored variant when none does (`raster.invalidVariant` in the [solve
+log](#solve-log) records each that fails). Cutouts stay open, so small parts nest in holes; clamp
+keep-outs are tested as boxes. The outline's vertices are rounded to a 0.0001 grid, ten times the
+work-area slack, so a rotation must also fit the sheet by its geometry's own bounds, and a part
+whose geometry would end past the work area is moved inside it (by no more than that rounding, which
+the mask margin absorbs).
 
 Each placement picks, over every allowed rotation, the best free coarse position (the coarse
 masks are grown less than half the spacing, so they propose optimistically), and settles it at the
@@ -719,16 +777,17 @@ sheet's axes; a limited part tries its legal angles (eight sweep samples at most
 
 On seven real jobs (one to 292 parts, `--parallel 1`, 6" minimum salvage) every Raster layout
 was valid. It matched Irregular's sheet count on five, in 0.6 to 2.3 s where Irregular took 11 to
-78 s, at under 1 to 4% more salvage-credited cost; it took a third sheet where Irregular used two on a
-job of ten large plates, and 24 s on a job offering seven stock sizes. It suits a quick look at a
+78 s, at under 1 to 4% more salvage-credited cost; it took a third sheet where Irregular used two on
+a job of ten large plates, and 24 s on a job offering seven stock sizes. It suits a quick look at a
 job, not a final layout. Default runs it second, after Rectangles, so its plan is shown early,
 and ranks it last, so it is chosen only when its layout scores strictly better.
 
-Packing tighter than the spacing (masks grown by half the spacing, then half and one cell under)
-and opening the gaps with Fix Spacing was tried on the same jobs: it saved under 0.1% of total
-cost and took up to 25 times as long, since the 0.75-cell margin is only about a ninth of the
-spacing per side. The greedy placement rule, not the margin, is what leaves Raster behind
-Irregular.
+Packing tighter than the spacing (masks grown by exactly half the spacing with no cell margin, and
+by half the spacing less one cell, so neighbors may end up closer than the spacing) and opening the
+gaps with Fix Spacing was tried on the same jobs: it saved under 0.1% of total cost and took up to
+25 times as long, since the 0.75-cell margin is only about a tenth of the spacing per side (0.75 of
+a fine cell an eighth of the spacing wide is 0.094 of it). The greedy placement rule, not the
+margin, is what leaves Raster behind Irregular.
 
 ## Flat bar
 
@@ -775,14 +834,14 @@ obstacle, so a plug-in that ignores the outline is caught as any other invalid l
 
 ## Rectangular clamp zones
 
-Whole-job Rectangles and Irregular exclude each stock's rectangular clamp zones,
-expanded on all sides by its clamp clearance (`NestPlateStock.ClampClearance`: the rail's
-own `Clearance`, else the bottom edge spacing). Part spacing is not added to clamp
-clearance; interactive fills, pushes and the layout check use the same clearance. The fill
-strategies and pushes hold parts at least the layout check's spacing slack (0.0005) off a zone
-whose clearance is smaller, zero included: the check's keep-out is then the bare zone, and its
-outlines, rounded to a 0.0001 grid, could put a flush edge inside it. Default runs and validates both lanes as usual. Empty clamp collections
-leave the existing packing path unchanged; clamps never become requested or placed parts.
+Whole-job Rectangles and Irregular exclude each stock's rectangular clamp zones, expanded on all
+sides by its clamp clearance (`NestPlateStock.ClampClearance`: the rail's own `Clearance`, else the
+bottom edge spacing). Part spacing is not added to clamp clearance; interactive fills, pushes and
+the layout check use the same clearance. The fill strategies and pushes hold parts at least the
+layout check's spacing slack (0.0005) off a zone whose clearance is smaller, zero included: the
+check's keep-out is then the bare zone, and its outlines, rounded to a 0.0001 grid, could put a
+flush edge inside it. Default runs and validates both lanes as usual. Empty clamp collections leave
+the existing packing path unchanged; clamps never become requested or placed parts.
 
 Every `Plate`, including plates the engine builds from stock, stores clamp zones relative
 to the sheet's lower-left corner; `NestPlateStock.ClampZones` carries them in the signed
@@ -893,14 +952,13 @@ areas keep the tighter or earlier proposal. A hole takes one large part over a c
 of less area; a crowd of small copies still wins when it seats more.
 
 `CutoutLatticeFill` (`src/OpenNest.Engine/Jobs/Cutouts/`) fills one closed cutout with copies of one
-part. It runs Lattice over the cutout's bounds plus one part step on every side, then shifts
-that lattice across a grid of offsets of up to half a step each way. At each offset it keeps the
-copies whose spacing-grown outline lies inside the cutout, using the part's inner-fit region of
-the inscribed, flattened cutout, and the offset keeping the most copies wins. Every returned pose
-is then checked against the frame and the other copies with `NestLayoutCheck.Clears`, the test the
+part. It runs Lattice over the cutout's bounds plus one part step on every side, then shifts that
+lattice across a grid of offsets of up to half a step each way. At each offset it keeps the copies
+whose spacing-grown outline lies inside the cutout, using the part's inner-fit region of the
+inscribed, flattened cutout, and the offset keeping the most copies wins. Every returned pose is
+then checked against the frame and the other copies with `NestLayoutCheck.Clears`, the test the
 layout check uses. The method suits many small copies in a large cutout; a few large inserts are
-meant for no-fit-polygon placement. Lattice can return different, equally scored lattices on repeated
-calls for some parts, so results are not yet guaranteed identical between runs.
+meant for no-fit-polygon placement.
 
 The internal `CutoutRouter` can propose copies from the shifted lattice, then search bounded
 inner-fit/NFP sample points for remaining copies and other insert requirements. It keeps
@@ -913,7 +971,7 @@ search order only. Below 0.10 it starts with the lattice fill for three or more 
 between 0.10 and 0.35 it compares lattice-plus-NFP with NFP-only counts; above 0.35 it tries
 NFP first, then the lattice fill if demand remains, taking the higher-count valid proposal.
 Those comparisons are between copies of one part, so count and area agree.
-An 0.20 NFP-only rule would lose a second 4-inch square in a 10-inch round hole.
+A 0.20 NFP-only rule would lose a second 4-inch square in a 10-inch round hole.
 Six geometry-only, anonymized real-job probes and neutral ring fixtures informed
 the search-order hints; these limited cases are not a global density guarantee.
 
@@ -955,65 +1013,62 @@ certified with `NestLayoutCheck.Clears`, then `CutoutPackerProposal` drops the r
 what is left, with the boxes as its occupants. The router keeps this proposal only when it seats
 more outline area than the others.
 
-When the cutout is one circle and every insert fills at least 0.8 of its enclosing circle
-(discs, washers, gears by their tip circle), `CutoutCirclePacker` first packs the whole insert
-list as discs: largest first, at centers tangent to two of the hole wall and the placed discs,
-or at the hole's center. It tries a wall-first pass, which starts at the hole's lowest point and
-reaches the optimal counts for up to nine equal discs, and a center-out pass, and the pass
-seating more outline area wins, the wall-first pass on a tie. So a single insert sits against the
-wall at the lowest point, not concentric, and the room it leaves is one crescent that smaller
-round parts fill, largest first. Each gap is the
-spacing plus twice `NestTolerances.ValidationOutline`, and every pose passes `NestLayoutCheck`.
-Its result is the router's proposal for that hole: the lattice and NFP searches never placed
-more there and were slow on round inserts, most of all when demand exceeds what fits.
-`CutoutPipelinePrepass` builds quantity-one proxy instances for eligible
-closed-cutout frames. It considers legal frame rotations without outer-perimeter symmetry
-reduction, shifts insert rotation policies into the local frame, and reserves certified router
-poses by original requirement ID. It can fill multiple holes and repeated/different frame
-requirements; inserts with a different priority stay independent, and a hole smaller in area than
-an insert's outline (a bolt hole) is not searched for it. A part whose every cutout is smaller in
-area than the job's smallest part outline (a strap with bolt holes) is an ordinary insert: no part
-can land in its holes. Frames are bundled smallest
+When the cutout is one circle and every insert fills at least 0.8 of its enclosing circle (discs,
+washers, gears by their tip circle), `CutoutCirclePacker` first packs the whole insert list as
+discs: largest first, at centers tangent to two of the hole wall and the placed discs, or at the
+hole's center. It tries a wall-first pass, which starts at the hole's lowest point and reaches the
+optimal counts for up to nine equal discs, and a center-out pass, and the pass seating more outline
+area wins, the wall-first pass on a tie. So a single insert sits against the wall at the lowest
+point, not concentric, and the room it leaves is one crescent that smaller round parts fill, largest
+first. Each gap is the spacing plus twice `NestTolerances.ValidationOutline`, and every pose passes
+`NestLayoutCheck`. Its result is the router's proposal for that hole: the lattice and NFP searches
+never placed more there and were slow on round inserts, most of all when demand exceeds what fits.
+`CutoutPipelinePrepass` builds quantity-one proxy instances for eligible closed-cutout frames. It
+considers legal frame rotations without outer-perimeter symmetry reduction, shifts insert rotation
+policies into the local frame, and reserves certified router poses by original requirement ID. It
+can fill multiple holes and repeated/different frame requirements; inserts with a different priority
+stay independent, and a hole smaller in area than an insert's outline (a bolt hole) is not searched
+for it. A part whose every cutout is smaller in area than the job's smallest part outline (a strap
+with bolt holes) is an ordinary insert: no part can land in its holes. Frames are bundled smallest
 first, so a larger frame's round cutout can take, through `CutoutCirclePacker` only, a round part
-with a cutout some part fits (a washer with an empty bore) or an earlier bundle as one insert: a flange
-holds a washer that holds a smaller washer that holds a slug. Chains stop at 32 parts deep
+with a cutout some part fits (a washer with an empty bore) or an earlier bundle as one insert: a
+flange holds a washer that holds a smaller washer that holds a slug. Chains stop at 32 parts deep
 (`CutoutPipelinePrepass.MaxLevels`), which only bounds the recursion: 58 ring sizes with random
-bores chain ten deep. Lattice and NFP proposals never take such inserts, since they
-could seat a part in a ring's bore or over a nested bundle's reserved inserts; non-round frames
-with such cutouts stay independent. A frame's proposals and angles are compared by outline area
-seated, a nested bundle counting its frame's outline plus its contents (all of that leaves the
-sheet), and ties keep the flat router's proposal or the earlier angle. Holes are still filled one
-after another, frames smallest first, each taking the most area it can from what remains. It uses the largest offered spacing for every bundle because the current
-job contract cannot condition insert demand on the stock selected later. Remaining demand is
-offered to the selected engine once. Only actually placed proxies expand, recursively, to original frame and
-insert identities. An unplaced proxy's reservations, including every nested frame and insert,
-return to the original unplaced demand;
-they cannot be packed retroactively in that same solve. Engine indices and metadata are checked,
-then every physical pose, stock, rotation, quantity and fulfillment is independently validated
-before binding caller drawings. Forged or geometrically invalid composites return no bindable
-plates even with invalid-result consent. Candidate evaluation progress is forwarded
-with unverified proxy commitment counts zeroed; transformed proxy commits are hidden. Physical
-commits are reported only after physical validation. Preparation is bounded to 16 base
-sweep-angle samples per frame (automatic quarter-turns are all retained) and to 32 bundles that
-the lattice and NFP searches were consulted for; past that a hole is offered to the disc packer
-alone. Round inserts in a round hole are packed analytically and do not count, so a job of
-repeated rings bundles every copy, up to 4,096 bundles; 20 each of 58 ring sizes seats 700 of its
-1,160 rings in bores, on 160 sheets of 60 x 120 where 32 bundles left 217. Remaining copies stay
-ordinary requirements. The spacing check answers a part lying wholly inside another's cutout
-without its triangle test (`SpacingOutline.Overlaps`), which a seated ring made as slow as it
-gets: every triangle pair overlaps and each piece is subtracted by the whole cutout. Within one preparation, geometry reads and
-`NestLayoutCheck.Clears` answers are replayed (`CutoutMemo`: same geometry, bit-identical poses),
-so repeated frame instances and frame angles do not repeat that check, its main cost; layouts are
-the same as without the replay. A hole's proposal is also replayed whenever the same frame, hole
-and offered inserts (ids, remaining quantities and frame-local rotation policies) come up again:
-automatic-rotation inserts ask the same question at every frame angle, and a second instance of
-the frame asks it again until the first instance's inserts change the remaining demand. The
-lattice and NFP searches prepare the frame's and the occupants' validation outlines once per
-search (`NestLayoutCheck.Prepare`) and test each candidate against the small occupants before
-the frame, so a crowded window no longer re-outlines and re-triangulates the frame at every
-candidate; the answers are those of the pairwise check. Fixed legal proxy orientations are a
-conservative search choice, not full engine choice among all legal orientations; unsupported
-bundles remain ordinary independent requirements.
+bores chain ten deep. Lattice and NFP proposals never take such inserts, since they could seat a
+part in a ring's bore or over a nested bundle's reserved inserts; non-round frames with such cutouts
+stay independent. A frame's proposals and angles are compared by outline area seated, a nested
+bundle counting its frame's outline plus its contents (all of that leaves the sheet), and ties keep
+the flat router's proposal or the earlier angle. Holes are still filled one after another, frames
+smallest first, each taking the most area it can from what remains. It uses the largest offered
+spacing for every bundle because the current job contract cannot condition insert demand on the
+stock selected later. Remaining demand is offered to the selected engine once. Only actually placed
+proxies expand, recursively, to original frame and insert identities. An unplaced proxy's
+reservations, including every nested frame and insert, return to the original unplaced demand; they
+cannot be packed retroactively in that same solve. Engine indices and metadata are checked, then
+every physical pose, stock, rotation, quantity and fulfillment is independently validated before
+binding caller drawings. Forged or geometrically invalid composites return no bindable plates even
+with invalid-result consent. Candidate evaluation progress is forwarded with unverified proxy
+commitment counts zeroed; transformed proxy commits are hidden. Physical commits are reported only
+after physical validation. Preparation is bounded to 16 base sweep-angle samples per frame
+(automatic quarter-turns are all retained) and to 32 bundles that the lattice and NFP searches were
+consulted for; past that a hole is offered to the disc packer alone. Round inserts in a round hole
+are packed analytically and do not count, so a job of repeated rings bundles every copy, up to 4,096
+bundles; 20 each of 58 ring sizes seats 700 of its 1,160 rings in bores, on 160 sheets of 60 x 120
+where 32 bundles left 217. Remaining copies stay ordinary requirements. The spacing check answers a
+part lying wholly inside another's cutout without its triangle test (`SpacingOutline.Overlaps`),
+which a seated ring made as slow as it gets: every triangle pair overlaps and each piece is
+subtracted by the whole cutout. Within one preparation, geometry reads and `NestLayoutCheck.Clears`
+answers are replayed (`CutoutMemo`: same geometry, bit-identical poses), so repeated frame instances
+and frame angles do not repeat that check, its main cost; layouts are the same as without the
+replay. A hole's proposal is also replayed whenever the same frame, hole and offered inserts (ids,
+remaining quantities and frame-local rotation policies) come up again: automatic-rotation inserts
+ask the same question at every frame angle, and a second instance of the frame asks it again until
+the first instance's inserts change the remaining demand. The lattice and NFP searches prepare the
+frame's and the occupants' validation outlines once per search (`NestLayoutCheck.Prepare`) and test
+each candidate against the small occupants before the frame, so a crowded window no longer
+re-outlines and re-triangulates the frame at every candidate; the answers are those of the pairwise
+check. Fixed legal proxy orientations are a conservative search choice, not full engine choice among
+all legal orientations; unsupported bundles remain ordinary independent requirements.
 
 `NestPipeline.Run` keeps a bundled trial that is valid and complete. Otherwise it also runs the
 ordinary solve of the same job (with last-resort clamp removal, which the bundled trial does not
@@ -1026,16 +1081,15 @@ offer) and returns:
   physical parts;
 - otherwise the incomplete trial, which is a keepable layout like any other incomplete result.
 
-So a job with cutouts may take up to two engine solves; a job without eligible frames takes
-one, exactly as before. Expanded sheets list each frame's inserts immediately before the frame,
-at every level (innermost first), so the committed part order cuts every insert before the cutout
-that would release its slug.
-Leads are not changed: pre-post verification still warns when a host's hole lead or an insert's
-lead meets the other part, or when a later reorder (by hand) puts the host
-first (see [pre-post verification](post-verification.md)); Plan Cutting cuts each insert before
-its frame and refuses a kept order that does not. Engine benchmarks call engines directly and do
-not run this pre-pass; internal `NestPipeline.RunWithoutCutouts` is the ordinary-solve baseline
-for tests.
+So with common lines off a job with cutouts may take up to two engine solves, and a job without
+eligible frames takes one, exactly as before; common lines add up to two trials more (see [common
+lines](#common-lines)). Expanded sheets list each frame's inserts immediately before the frame, at
+every level (innermost first), so the committed part order cuts every insert before the cutout that
+would release its slug. Leads are not changed: pre-post verification still warns when a host's hole
+lead or an insert's lead meets the other part, or when a later reorder (by hand) puts the host first
+(see [pre-post verification](post-verification.md)); Plan Cutting cuts each insert before its frame
+and refuses a kept order that does not. Engine benchmarks call engines directly and do not run this
+pre-pass; internal `NestPipeline.RunWithoutCutouts` is the ordinary-solve baseline for tests.
 
 ## Renamed engines
 
@@ -1064,14 +1118,15 @@ falls back to the default engine with the usual status-bar warning.
 ## Common lines
 
 Engines do not know about common lines. When the job's `NestJobOptions.CommonLineUsage` is on,
-`NestPipeline` solves once more with each part that allows it offered as kerf-gap pairs (a
-compound part), expands the placed pairs into parts plus explicit `NestJobCommonLine` groups and
-keeps the trial only by the level's ranking; see
-[automatic placement](common-line-cutting.md#automatic-placement). Off asks the engine exactly what
-it asked before. An engine or plug-in may return groups itself on `NestJobPlateResult.CommonLines`;
-`NestLayoutCheck` holds members to the kerf only through that list and only when the job allows
-common lines. Benchmark a level with `--common-lines <level> --kerf <k>` against
-`--common-lines off`, reporting placed parts and absolute nested area.
+`NestPipeline` solves up to twice more, with each part that allows it offered as kerf-gap pairs (a
+compound part): once with as many pairs as each quantity allows and once with about half the copies
+paired, skipping a second trial that would pair the same counts. It expands the placed pairs into
+parts plus explicit `NestJobCommonLine` groups and keeps a trial only when the level's ranking
+prefers it; see [automatic placement](common-line-cutting.md#automatic-placement). Off asks the
+engine exactly what it asked before. An engine or plug-in may return groups itself on
+`NestJobPlateResult.CommonLines`; `NestLayoutCheck` holds members to the kerf only through that list
+and only when the job allows common lines. Benchmark a level with `--common-lines <level> --kerf
+<k>` against `--common-lines off`, reporting placed parts and absolute nested area.
 
 ## Solve log
 
@@ -1107,7 +1162,8 @@ benchmark timings without it.
 
 ## Changing an engine
 
-Use the [engine benchmarking guide](performance/engine-benchmarking.md) for the command, candidate-sheet controls, and comparison procedure.
+Use the [engine benchmarking guide](performance/engine-benchmarking.md) for the command,
+candidate-sheet controls, and comparison procedure.
 
 - A change lands only when it beats the engine's current result on `OpenNest.Benchmark` for the
   jobs that engine targets, with every layout valid. Report cost, validity, unplaced parts and time.
@@ -1133,10 +1189,10 @@ Leftover Gpt6Astra or Qwen38FlashNext DLLs still load as ordinary plug-ins until
 
 ## Cost basis and heuristic limits
 
-`NestPlateStock.Cost` is nullable, immutable and per physical sheet. Every available
-stock must have a finite positive cost, or all must omit it. Omitted costs preserve
-area scoring. The original constructor and area-valued `NetSheetArea` retain their units. `NetSheetCost` applies proportional salvage
-to explicit costs; geometric area still controls fit, utilization and material ordering.
+`NestPlateStock.Cost` is nullable, immutable and per physical sheet. Every available stock must have
+a finite positive cost, or all must omit it. Omitted costs preserve area scoring. The original
+constructor and area-valued `NetSheetArea` retain their units. `NetSheetCost` applies proportional
+salvage to explicit costs; geometric area still controls fit, utilization and material ordering.
 
 Rectangles uses net cost in sheet trials and remaining-material estimates. Irregular
 uses it in look-ahead, strategy comparison and equivalent-demand tail replacement.
@@ -1145,21 +1201,21 @@ Fixed Lattice/Strip/remnant strategies rank priority fulfillment first, then net
 for priced stock (gross area for legacy unpriced stock), then existing stable ties.
 None guarantees globally optimal purchasing or explores every combination of patterns.
 
-Without salvage credit, which desktop Auto Nest applies only when offering several plate
-sizes, every complete layout on one stock costs the same. Default, Rectangles, Circles and
-Irregular then break exact cost ties by `NestJobCost.CompactnessOffcut`: the largest
-full-width or full-length edge offcut, measured as salvage measures it but whatever the
-salvage rate (it honors a positive minimum salvage dimension; with none, any offcut counts).
-Larger wins, summed over a job's sheets. It is never part of the cost, so it cannot outrank a
-cheaper layout or change a reported cost. Where offcuts tie, as when every drop is narrower than
-the minimum, Default and Circles (and time-limited solves, which rank as Default does) then take
-the larger free strip: the same offcut measured with no minimum.
+Without salvage credit, which desktop Auto Nest applies only when offering several plate sizes,
+every complete layout on one stock costs the same. Default, Rectangles, Circles, Raster and
+Irregular then break exact cost ties by `NestJobCost.CompactnessOffcut` (Irregular only after
+preferring fewer sheets): the largest full-width or full-length edge offcut, measured as salvage
+measures it but whatever the salvage rate (it honors a positive minimum salvage dimension; with
+none, any offcut counts). Larger wins, summed over a job's sheets. It is never part of the cost, so
+it cannot outrank a cheaper layout or change a reported cost. Where offcuts tie, as when every drop
+is narrower than the minimum, Default and Circles (and time-limited solves, which rank as Default
+does) then take the larger free strip: the same offcut measured with no minimum.
 
-`NestJobOptions.OffcutCut` narrows which strips count, for salvage credit and this tie-break
-alike: `CutOffAxis.Horizontal` counts only the full-width strips at the bottom and top (the
-drop cut off the end of a sheet), `Vertical` only the full-length ones at the sides. Unset, the
-largest of the four counts. Set it when the leftover must come off one way, for example a
-shop that keeps only end drops or a benchmark that scores the used length along one axis.
-Only engine callers (the API and benchmark manifests) can set it so far; desktop, Console and
-MCP do not offer it, and the desktop's expected-remnant display still shows the largest strip.
-Fixed strategies keep their own no-salvage tie-break and ignore it.
+`NestJobOptions.OffcutCut` narrows which strips count, for salvage credit and this tie-break alike:
+`CutOffAxis.Horizontal` counts only the full-width strips at the bottom and top (the drop cut off
+the end of a sheet), `Vertical` only the full-length ones at the sides. Unset, the largest of the
+four counts. Set it when the leftover must come off one way, for example a shop that keeps only end
+drops or a benchmark that scores the used length along one axis. Only benchmark manifests and code
+that builds `NestJobOptions` directly can set it so far; the API, desktop, Console and MCP do not
+offer it, and the desktop's expected-remnant display still shows the largest strip. Fixed strategies
+keep their own no-salvage tie-break and ignore it.
