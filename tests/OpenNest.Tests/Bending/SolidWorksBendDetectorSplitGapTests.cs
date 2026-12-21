@@ -86,6 +86,20 @@ public class SolidWorksBendDetectorSplitGapTests
         Assert.All(bends, b => Assert.Equal(BendDirection.Unknown, b.Direction));
     }
 
+    [Fact]
+    public void DetectBends_SplitBendOverTheRadiusLimit_DropsEveryPiece()
+    {
+        var document = new CadDocument();
+        var center = CenterLineType(document);
+        AddBendLine(document, center, -20, -6);
+        AddBendLine(document, center, 6, 20);
+        AddNote(document, "UP 90%%d R 6", -13, BendY + 0.1);
+
+        var bends = new SolidWorksBendDetector { MaxBendRadius = 4.0 }.DetectBends(document);
+
+        Assert.Empty(bends);
+    }
+
     private static AcadLineType CenterLineType(CadDocument document)
     {
         var center = new AcadLineType("CENTERX2");
