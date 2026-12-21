@@ -258,9 +258,12 @@ public sealed class CincinnatiFeatureWriter
                 var j = arc.CenterPoint.Y - currentPos.Y;
                 sb.Append($" I{_fmt.FormatCoord(i)} J{_fmt.FormatCoord(j)}");
 
-                // Feedrate — etch always uses process feedrate, cut uses layer/radius-based
+                // Feedrate — etch always uses process feedrate, cut uses layer/radius-based; a
+                // corner PreApplied rounds runs at the feed of the lines it joins.
                 var radius = currentPos.DistanceTo(arc.CenterPoint);
-                var feedVar = ctx.IsEtch ? "#148" : GetArcFeedrate(arc.Layer, radius, isFullCircle);
+                var feedVar = ctx.IsEtch ? "#148"
+                    : arc is KerfCornerArc ? GetLinearFeedVariable(arc.Layer)
+                    : GetArcFeedrate(arc.Layer, radius, isFullCircle);
                 if (feedVar != lastFeedVar)
                 {
                     sb.Append($" F{feedVar}");

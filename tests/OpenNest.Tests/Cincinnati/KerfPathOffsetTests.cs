@@ -276,4 +276,52 @@ public class KerfPathOffsetTests
 
         AssertRefused(codes, 0.1, "rapid inside its cut");
     }
+
+    [Fact]
+    public void CutOff_IsOffsetParallel_WithItsHeadLockMarkersInPlace()
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(new Vector(40, 0)),
+            new LinearMove(new Vector(40, 60)),
+            new Comment(HeadHeightLock.Lock),
+            new LinearMove(new Vector(40, 61.5)),
+            new Comment(HeadHeightLock.Unlock),
+        };
+
+        Assert.Equal(new[]
+        {
+            "R 40 0",
+            "L 39.9 0 Leadin",
+            "L 39.9 60 Cut",
+            HeadHeightLock.Lock,
+            "L 39.9 61.5 Cut",
+            HeadHeightLock.Unlock,
+        }, Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void CutOffLegFromTheFarEdge_KeepsItsUnlockBeforeTheCut()
+    {
+        var codes = new List<ICode>
+        {
+            new RapidMove(new Vector(40, 60)),
+            new Comment(HeadHeightLock.Unlock),
+            new LinearMove(new Vector(40, 0)),
+        };
+
+        Assert.Equal(new[] { "R 40 60", HeadHeightLock.Unlock, "L 40.1 60 Leadin", "L 40.1 0 Cut" },
+            Offset(codes, KerfType.Left, 0.1));
+    }
+
+    [Fact]
+    public void HeadLockMarkerAtARoundedCorner_IsRefused()
+    {
+        var codes = Path(new Vector(0, -0.5), Vector.Zero, new Vector(0, 10));
+        codes.Add(new Comment(HeadHeightLock.Lock));
+        codes.Add(new LinearMove(new Vector(10, 10)));
+        codes.Add(new Comment(HeadHeightLock.Unlock));
+
+        AssertRefused(codes, 0.1, "head-height lock sits at a corner");
+    }
 }

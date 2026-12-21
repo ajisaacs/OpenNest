@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Posts.Cincinnati;
 
@@ -82,6 +83,36 @@ public class PreAppliedKerfPostTests
 
         Assert.Contains("G1 X0.995 Y0 F#126\n", output);
         Assert.Contains("G3 I-0.995 J0 F[#148*#128]\n", output);
+    }
+
+    [Fact]
+    public void PreApplied_OffsetsAHeadLockedCutOffParallel_WithItsLockCodes()
+    {
+        var plate = SquarePlate(0.01);
+        plate.CutOffs.Add(new CutOff(new Vector(40, 0), CutOffAxis.Vertical) { HeadLockOvercut = 1.5 });
+        plate.RegenerateCutOffs(new CutOffSettings());
+        var config = Config(KerfMode.PreApplied);
+        config.HeadHeightLockCode = "M150";
+        config.HeadHeightUnlockCode = "M151";
+
+        var output = CincinnatiReplay.Post(NestOf(plate), config);
+
+        Assert.Contains("G0 X40 Y0\n", output);
+        Assert.Contains("G1 X39.995 Y0 F#126\n", output);
+        Assert.Contains("M150\nG1 X39.995 Y61.5\nM151\n", output);
+        Assert.DoesNotContain("G1 X40 ", output);
+    }
+
+    [Fact]
+    public void PreApplied_CornerArcs_PostAtTheLinearFeed_WhenArcFeedratesAreOn()
+    {
+        var config = Config(KerfMode.PreApplied);
+        config.ArcFeedrate = ArcFeedrateMode.Percentages;
+
+        var output = CincinnatiReplay.Post(NestOf(SquarePlate(0.01)), config);
+
+        Assert.Contains("G2 X1 Y12.005 I0.005 J0\n", output);
+        Assert.DoesNotMatch(@"G2 [^\n]*F\[#148\*0", output);
     }
 
     [Fact]

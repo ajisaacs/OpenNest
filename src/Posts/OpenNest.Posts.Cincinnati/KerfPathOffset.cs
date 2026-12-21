@@ -40,7 +40,7 @@ public static class KerfPathOffset
 
         var output = new List<ICode>();
         var first = CopyPrefix(codes, output, partName, out var pierce);
-        var segments = ReadSegments(codes, first, pierce, partName);
+        var segments = ReadSegments(codes, first, pierce, partName, out var markers);
         if (segments.Count == 0)
             return new List<ICode>(codes);
 
@@ -82,13 +82,29 @@ public static class KerfPathOffset
 
         if (!piercesLeadIn && pierce.DistanceTo(segments[0].Start) > MinLength)
             output.Add(new LinearMove(segments[0].Start) { Layer = LayerType.Leadin });
+        foreach (var (position, marker) in markers)
+            if (position == 0)
+                output.Add(marker);
         for (var i = 0; i < segments.Count; i++)
         {
             output.Add(segments[i].ToMotion());
+            var bridge = i + 1 == leadOut ? leadOutBridge : null;
             if (corners[i] != null)
                 output.Add(corners[i].ToMotion());
-            if (i + 1 == leadOut && leadOutBridge != null)
-                output.Add(leadOutBridge.ToMotion());
+            if (bridge != null)
+                output.Add(bridge.ToMotion());
+
+            // A head-height lock or unlock between two segments stays at their join; one
+            // where an arc now rounds that join has no single place left.
+            var rounded = i + 1 < segments.Count && (corners[i] != null || bridge != null);
+            foreach (var (position, marker) in markers)
+                if (position == i + 1)
+                {
+                    if (rounded)
+                        throw Refuse(partName,
+                            "a head-height lock sits at a corner the offset rounds");
+                    output.Add(marker);
+                }
         }
 
         return output;
@@ -204,7 +220,9 @@ public static class KerfPathOffset
         }
 
         public Motion ToMotion() => IsArc
-            ? new ArcMove(End, Center, Rotation) { Layer = Layer }
+            ? IsCorner
+                ? new KerfCornerArc(End, Center, Rotation) { Layer = Layer }
+                : new ArcMove(End, Center, Rotation) { Layer = Layer }
             : new LinearMove(End) { Layer = Layer };
     }
 
@@ -216,7 +234,6 @@ public static class KerfPathOffset
         var i = 0;
         for (; i < codes.Count && codes[i] is not (LinearMove or ArcMove); i++)
         {
-            RefuseLockMarker(codes[i], partName);
             if (codes[i] is RapidMove rapid && found == null)
                 found = rapid.EndPoint;
             output.Add(codes[i]);
@@ -228,14 +245,23 @@ public static class KerfPathOffset
         return i;
     }
 
-    private static List<Segment> ReadSegments(
-        IReadOnlyList<ICode> codes, int first, Vector pierce, string partName)
+    /// <summary>
+    /// The cutting segments from <paramref name="first"/> on; head-height lock and unlock
+    /// markers are kept in <paramref name="markers"/> with the count of segments before them.
+    /// </summary>
+    private static List<Segment> ReadSegments(IReadOnlyList<ICode> codes, int first,
+        Vector pierce, string partName, out List<(int position, ICode marker)> markers)
     {
         var segments = new List<Segment>();
+        markers = new List<(int, ICode)>();
         var current = pierce;
         for (var i = first; i < codes.Count; i++)
         {
-            RefuseLockMarker(codes[i], partName);
+            if (HeadHeightLock.IsLock(codes[i]) || HeadHeightLock.IsUnlock(codes[i]))
+            {
+                markers.Add((segments.Count, codes[i]));
+                continue;
+            }
             if (codes[i] is RapidMove)
                 throw Refuse(partName,
                     "a contour has a rapid inside its cut (a tab or gap), so it is not one path");
@@ -256,12 +282,6 @@ public static class KerfPathOffset
         }
 
         return segments;
-    }
-
-    private static void RefuseLockMarker(ICode code, string partName)
-    {
-        if (HeadHeightLock.IsLock(code) || HeadHeightLock.IsUnlock(code))
-            throw Refuse(partName, "it holds a head-height lock");
     }
 
     private static Segment LineSegment(Vector start, Vector end, LayerType layer) => new()
@@ -500,4 +520,17 @@ public static class KerfPathOffset
     private static InvalidOperationException Refuse(string partName, string cause) =>
         new($"Kerf compensation PreApplied cannot offset the path of part '{partName}': "
             + $"{cause}. {Remedy}");
+}
+
+/// <summary>
+/// An arc <see cref="KerfPathOffset"/> inserts to round an outside corner. It stands for the
+/// sharp corner of the programmed path, so it is cut at the linear feed of its neighbors, as
+/// the control cuts that corner under G41/G42, not at a small-radius arc feed.
+/// </summary>
+internal sealed class KerfCornerArc : ArcMove
+{
+    public KerfCornerArc(Vector endPoint, Vector centerPoint, RotationType rotation)
+        : base(endPoint, centerPoint, rotation)
+    {
+    }
 }
