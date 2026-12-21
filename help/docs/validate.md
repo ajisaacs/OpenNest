@@ -126,9 +126,11 @@ The extra checks, listed only when they find something:
   that runs into the partner, or a shared edge that isn't cut exactly once.
 - **Tab lead-outs:** the lead-out of a tabbed part runs past its tab gap and may cut the
   tab free. Shorten or turn the lead-out, or make the tab bigger.
-- **Cut-off overcuts skipped:** the post has no head-height lock codes, so a cut-off set
-  to overcut the far edge stops at the sheet's nominal edge, and an oversize sheet keeps
-  its extra strip attached. See [Overcut the far edge](cutting-planner.md#head-locked-overcut).
+- **Cut-off overcuts skipped:** the post has no head-height lock codes. A cut-off set
+  to overcut the far edge stops at the sheet's nominal edge instead, so an oversize sheet
+  keeps its extra strip attached. A cut-off that starts at the far edge can't be posted at
+  all: enter the post's lock codes, or plan the cut-off again. See
+  [Overcut the far edge](cutting-planner.md#head-locked-overcut).
 - **Long rapids:** the Cincinnati CI Fiber post leaves etch marks out unless you turn them
   on, so the head goes straight past them. This is a move that gets longer than the
   plate's safety raise distance that way, with the head down. A move past skipped marks
