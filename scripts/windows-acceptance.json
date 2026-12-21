@@ -1048,6 +1048,33 @@
         }
       ],
       "remaining_acceptance": []
+    },
+    {
+      "id": "plate-dimension",
+      "title": "Tools > Dimension on the plate view",
+      "required_tests": [
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Controls.PlateViewDimensionTests.AnEdgeThenEmptySpacePlacesItsLength",
+          "minimum_cases": 1
+        },
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Controls.PlateViewDimensionTests.AnotherPlateEndsTheToolAndClearsItsDimensions",
+          "minimum_cases": 1
+        },
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Controls.PlateViewDimensionTests.EscapeCancelsThePickThenEndsTheToolAndItsDimensions",
+          "minimum_cases": 1
+        },
+        {
+          "project": "OpenNest.WinForms.Tests",
+          "method": "OpenNest.WinForms.Tests.Controls.PlateViewDimensionTests.UndoStepRemovesTheLastDimensionFirst",
+          "minimum_cases": 1
+        }
+      ],
+      "remaining_acceptance": []
     }
   ]
 }

@@ -91,6 +91,7 @@
             mnuViewZoomOut = new System.Windows.Forms.ToolStripMenuItem();
             mnuTools = new System.Windows.Forms.ToolStripMenuItem();
             mnuToolsMeasureArea = new System.Windows.Forms.ToolStripMenuItem();
+            mnuToolsDimension = new System.Windows.Forms.ToolStripMenuItem();
             mnuToolsBestFitViewer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem14 = new System.Windows.Forms.ToolStripSeparator();
             mnuToolsMachineConfig = new System.Windows.Forms.ToolStripMenuItem();
@@ -611,7 +612,7 @@
             // 
             // mnuTools
             // 
-            mnuTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuToolsMeasureArea, mnuToolsBestFitViewer, toolStripMenuItem14, mnuToolsMachineConfig, mnuToolsNestDefaults, mnuToolsShopRates, mnuToolsSaveCurrentAsDefaults, mnuToolsOptions, toolStripMenuItem15, mnuSetOffsetIncrement, mnuSetRotationIncrement });
+            mnuTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuToolsMeasureArea, mnuToolsDimension, mnuToolsBestFitViewer, toolStripMenuItem14, mnuToolsMachineConfig, mnuToolsNestDefaults, mnuToolsShopRates, mnuToolsSaveCurrentAsDefaults, mnuToolsOptions, toolStripMenuItem15, mnuSetOffsetIncrement, mnuSetRotationIncrement });
             mnuTools.Name = "mnuTools";
             mnuTools.Size = new System.Drawing.Size(47, 20);
             mnuTools.Text = "&Tools";
@@ -622,6 +623,13 @@
             mnuToolsMeasureArea.Size = new System.Drawing.Size(214, 22);
             mnuToolsMeasureArea.Text = "Measure Area";
             mnuToolsMeasureArea.Click += MeasureArea_Click;
+            // 
+            // mnuToolsDimension
+            // 
+            mnuToolsDimension.Name = "mnuToolsDimension";
+            mnuToolsDimension.Size = new System.Drawing.Size(214, 22);
+            mnuToolsDimension.Text = "Dimension";
+            mnuToolsDimension.Click += Dimension_Click;
             // 
             // mnuToolsBestFitViewer
             // 
@@ -1634,6 +1642,7 @@
         private System.Windows.Forms.ToolStripMenuItem manualSequenceToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem sequenceByPathToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsMeasureArea;
+        private System.Windows.Forms.ToolStripMenuItem mnuToolsDimension;
         private System.Windows.Forms.ToolStripMenuItem mnuToolsBestFitViewer;
         private System.Windows.Forms.ToolStripMenuItem mnuPlatePatternTile;
         private System.Windows.Forms.ToolStripMenuItem mnuPlateExpandSpacing;

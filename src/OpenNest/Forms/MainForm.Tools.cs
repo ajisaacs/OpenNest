@@ -14,6 +14,9 @@ namespace OpenNest.Forms
 
         private void MeasureArea_Click(object sender, EventArgs e) => WithActive(f => f.PlateView.SetAction(typeof(ActionSelectArea)));
 
+        private void Dimension_Click(object sender, EventArgs e) =>
+            WithActive(f => f.PlateView.SetAction(typeof(ActionDimension)));
+
         private void BestFitViewer_Click(object sender, EventArgs e)
         {
             if (activeForm == null)

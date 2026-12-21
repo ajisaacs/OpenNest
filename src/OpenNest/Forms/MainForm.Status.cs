@@ -34,6 +34,7 @@ namespace OpenNest.Forms
             mnuPlate.Visible = hasValue;
             mnuWindow.Visible = hasValue;
             mnuToolsMeasureArea.Visible = hasValue;
+            mnuToolsDimension.Visible = hasValue;
             mnuToolsSaveCurrentAsDefaults.Visible = hasValue;
 
             toolStripMenuItem14.Visible = hasValue;
