@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using Action = OpenNest.Actions.Action;
 
 namespace OpenNest.Controls
@@ -34,13 +36,52 @@ namespace OpenNest.Controls
                 else
                     previousAction = null;
 
+                // Only Select's selection is real parts; Clone selects previews that are not on the plate.
+                var kept = action.KeepsSelection && currentAction is Actions.ActionSelect
+                    ? new SelectionSnapshot(view.Selection)
+                    : null;
                 currentAction.CancelAction();
                 currentAction.DisconnectEvents();
                 currentAction = null;
+                kept?.Restore(view);
             }
 
             currentAction = action;
             RefreshStatus();
+        }
+
+        /// <summary>
+        /// The selection held across a switch to an action that keeps it, since ending
+        /// the old action (Select's cancel) deselects everything.
+        /// </summary>
+        private sealed class SelectionSnapshot
+        {
+            private readonly List<LayoutPart> parts;
+            private readonly List<CutOffs.CutOff> cutOffs;
+
+            public SelectionSnapshot(SelectionManager selection)
+            {
+                parts = selection.SelectedParts.ToList();
+                cutOffs = selection.SelectedCutOffs.ToList();
+            }
+
+            public void Restore(PlateView view)
+            {
+                var selection = view.Selection;
+                if (selection.SelectedParts.Count > 0 || selection.SelectedCutOffs.Count > 0)
+                    return;
+                if (parts.Count == 0 && cutOffs.Count == 0)
+                    return;
+
+                foreach (var part in parts)
+                {
+                    part.IsSelected = true;
+                    selection.SelectedParts.Add(part);
+                }
+                selection.SelectedCutOffs.AddRange(cutOffs);
+                selection.NotifySelectionChanged();
+                view.Invalidate();
+            }
         }
 
         public void SetAction(Type type, params object[] args)

@@ -3,6 +3,7 @@ using System.Windows.Forms;
 using OpenNest.Actions;
 using OpenNest.Controls;
 using OpenNest.Geometry;
+using OpenNest.WinForms.Tests.Forms;
 using static OpenNest.WinForms.Tests.FormTesting;
 
 namespace OpenNest.WinForms.Tests.Actions;
@@ -70,6 +71,41 @@ public class ActionZoomWindowTests
         view.Actions.ProcessEscapeKey();
 
         Assert.IsType<ActionSelect>(view.Actions.CurrentAction);
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
+    [Fact]
+    public void ZoomingKeepsTheSelection() => StaTestThread.Run(() =>
+    {
+        var plate = new Plate(48, 120);
+        plate.Parts.Add(new Part(new Drawing("square", UndoTestEnv.Square(10))));
+        using var view = new PlateView { Plate = plate, Size = new System.Drawing.Size(900, 450) };
+        view.ZoomToFit();
+        var part = Assert.Single(view.LayoutParts);
+        view.Selection.Select(part);
+
+        view.SetAction(typeof(ActionZoomWindow));
+        Press(view, At(view, 5, 5));
+        Release(view, At(view, 20, 20));
+
+        Assert.IsType<ActionSelect>(view.Actions.CurrentAction);
+        Assert.Same(part, Assert.Single(view.SelectedParts));
+        Assert.True(part.IsSelected);
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
+    [Fact]
+    public void ZoomingDuringCloneDropsThePreview() => StaTestThread.Run(() =>
+    {
+        using var view = new PlateView { Plate = new Plate(48, 120), Size = new System.Drawing.Size(900, 450) };
+        view.ZoomToFit();
+        view.SetAction(typeof(ActionClone), new Drawing("square", UndoTestEnv.Square(10)));
+        Assert.NotEmpty(view.SelectedParts);
+
+        view.SetAction(typeof(ActionZoomWindow));
+        Press(view, At(view, 5, 5));
+        Release(view, At(view, 20, 20));
+
+        Assert.IsType<ActionSelect>(view.Actions.CurrentAction);
+        Assert.Empty(view.SelectedParts);
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
     [Fact]

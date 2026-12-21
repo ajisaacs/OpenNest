@@ -20,6 +20,9 @@ namespace OpenNest.Actions
         // One zoom ends this tool; Escape from Select must not bring it back.
         public override bool ResumeOnEscape => false;
 
+        // Zooming only changes the view, so the selection waits for the Select it returns to.
+        public override bool KeepsSelection => true;
+
         public ActionZoomWindow(PlateView plateView)
             : base(plateView)
         {

@@ -33,6 +33,12 @@ namespace OpenNest.Actions
         /// </summary>
         public virtual bool ResumeOnEscape => true;
 
+        /// <summary>
+        /// Whether switching to this action keeps the parts and cut-offs already selected,
+        /// for tools that only change the view (Zoom Window).
+        /// </summary>
+        public virtual bool KeepsSelection => false;
+
         /// <summary>Status bar guidance shown after the action's name, or null for the name alone.</summary>
         public virtual string Hint => null;
 
