@@ -134,7 +134,7 @@ namespace OpenNest.Avalonia
             Opened += (_, _) =>
             {
                 if (!snapshotMode)
-                    _ = ShowLoadWarningsAsync();
+                    _ = ShowPendingWarningsAsync();
             };
             ShowActiveTab();
         }
@@ -169,7 +169,7 @@ namespace OpenNest.Avalonia
                     pendingWarnings.Enqueue(("Nest Load Warnings",
                         $"{tab.Name}:\n\n" + string.Join(Environment.NewLine, warnings)));
                     if (IsVisible && !snapshotMode)
-                        _ = ShowLoadWarningsAsync();
+                        _ = ShowPendingWarningsAsync();
                 }
             }
             catch (Exception ex)
@@ -210,7 +210,7 @@ namespace OpenNest.Avalonia
             {
                 // Through the queue, so it never stacks on a load warning already showing.
                 pendingWarnings.Enqueue(("Nest Defaults", created.Warning));
-                await ShowLoadWarningsAsync();
+                await ShowPendingWarningsAsync();
             }
         }
 
@@ -275,7 +275,7 @@ namespace OpenNest.Avalonia
             {
                 pendingWarnings.Enqueue(("Nest Template", startup.TemplateWarning));
                 // Waits for every queued warning, including ones already showing.
-                await ShowLoadWarningsAsync();
+                await ShowPendingWarningsAsync();
             }
             if (!startup.CreateNewNest)
                 return;
@@ -657,7 +657,7 @@ namespace OpenNest.Avalonia
 
         /// <summary>Shows the queued warnings one at a time; finishes when the queue is empty,
         /// also when called while they are already showing.</summary>
-        private Task ShowLoadWarningsAsync()
+        private Task ShowPendingWarningsAsync()
         {
             if (!showingWarnings)
                 warningsShown = ShowQueuedWarningsAsync();

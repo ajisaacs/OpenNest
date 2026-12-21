@@ -73,8 +73,47 @@ namespace OpenNest.Avalonia
             planCuttingView = view;
             planCuttingLock = opening;
             view.PlanCuttingClosed += OnPlanCuttingClosed;
+            view.PlanCuttingSettingsRequested += OnPlanCuttingSettings;
+            view.CuttingSettingsWarning += OnCuttingSettingsWarning;
             view.OpenPlanCutting(session);
             session.Start();
+        }
+
+        // Leads & Tabs, as WinForms: a running plan keeps going behind the dialog; OK with
+        // changed settings saves them and replans, OK with the same ones keeps the plan.
+        private async void OnPlanCuttingSettings(object sender, PlanCuttingSession session)
+        {
+            var view = (NestView)sender;
+            if (!session.CanEditSettings || closed)
+                return;
+            var nest = view.Tab.Document.Nest;
+            var machines = DesktopSettings.Machines;
+            var options = DesktopOptions.Read(UserSettingsFile.Read(UserSettingsFile.DefaultPath));
+            var edited = await CuttingSettingsDialog.ShowAsync(this, session.Parameters,
+                machines.HasMachineThickness(nest), machines.DescribeCuttingSource(nest),
+                nest.Units, options.TemperatureUnit);
+            // The panel may have closed, or the window started closing, while the dialog was up.
+            if (edited == null || closed || !session.CanEditSettings)
+                return;
+            try
+            {
+                session.EditSettings(edited);
+            }
+            catch (Exception ex)
+            {
+                pendingWarnings.Enqueue(("Cutting Parameters",
+                    "The cutting settings could not be saved:\n\n" + ex.Message));
+                _ = ShowPendingWarningsAsync();
+            }
+        }
+
+        // The machine could not take edited settings; they were kept on this PC. Queued, so the
+        // warning never stacks on another one already showing.
+        private void OnCuttingSettingsWarning(object sender, string message)
+        {
+            pendingWarnings.Enqueue(("Cutting Parameters", message));
+            if (!closed)
+                _ = ShowPendingWarningsAsync();
         }
 
         // The lock Plan Cutting holds while its panel is open.
@@ -84,12 +123,19 @@ namespace OpenNest.Avalonia
         {
             var view = (NestView)sender;
             view.PlanCuttingClosed -= OnPlanCuttingClosed;
+            view.PlanCuttingSettingsRequested -= OnPlanCuttingSettings;
+            view.CuttingSettingsWarning -= OnCuttingSettingsWarning;
             planCuttingView = null;
             ReleasePlanCuttingLock(planCuttingLock);
             planCuttingLock = null;
             view.PlateView.Focus();
-            // As WinForms: an applied plan whose display did not fully refresh says so.
+            // As WinForms: an applied plan whose settings did not save, or whose display did not
+            // fully refresh, says so; WinForms' wording, each failure shown.
             var commit = session.CommitResult;
+            if (session.PostApplyError != null && !closed)
+                await ConfirmDialog.ShowAsync(this, "Plan Cutting",
+                    "The cutting plan was applied, but settings or the display did not refresh: "
+                    + session.PostApplyError.Message);
             if (commit is { Status: CuttingCommitStatus.Applied, RefreshErrors.Count: > 0 }
                 && !closed)
                 await ConfirmDialog.ShowAsync(this, "Plan Cutting",

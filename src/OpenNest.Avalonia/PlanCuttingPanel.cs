@@ -44,6 +44,19 @@ namespace OpenNest.Avalonia
             Content = "Keep current part order",
         };
         private readonly Button replan = new() { Name = "Replan", Content = "Replan" };
+        private readonly Button settings = new()
+        {
+            Name = "LeadsAndTabs",
+            Content = "Leads & Tabs…"
+        };
+        private readonly TextBlock settingsText = new()
+        {
+            Name = "SettingsText",
+            Foreground = Brushes.Gray,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 300,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         private readonly TextBlock plateLine = new()
         {
             Name = "PlateLine",
@@ -99,7 +112,20 @@ namespace OpenNest.Avalonia
                     banner,
                     // Replan reruns the plan, so it sits at the top as WinForms' beside its scope.
                     replan,
-                    DialogLayout.Group("Part cutting", keepOrder),
+                    DialogLayout.Group("Part cutting", new StackPanel
+                    {
+                        Spacing = 6,
+                        Children =
+                        {
+                            new StackPanel
+                            {
+                                Orientation = Orientation.Horizontal,
+                                Spacing = 8,
+                                Children = { settings, settingsText },
+                            },
+                            keepOrder,
+                        },
+                    }),
                     plateLine,
                     detail,
                     new TextBlock
@@ -122,6 +148,7 @@ namespace OpenNest.Avalonia
             acceptWarnings.IsCheckedChanged += (_, _) =>
                 session.AcceptWarnings = acceptWarnings.IsChecked == true;
             replan.Click += (_, _) => session.Replan();
+            settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
             apply.Click += (_, _) => session.Apply();
             close.Click += (_, _) => session.RequestClose();
             elapsed.Tick += (_, _) => status.Text = session.StatusText;
@@ -130,10 +157,17 @@ namespace OpenNest.Avalonia
             Show();
         }
 
+        /// <summary>Raised by Leads &amp; Tabs: the window shows the cutting settings
+        /// dialog.</summary>
+        public event EventHandler SettingsRequested;
+
         /// <summary>Shows the session's state.</summary>
         private void Show()
         {
             status.Text = session.StatusText;
+            settingsText.Text = session.SettingsText;
+            // As WinForms: Leads & Tabs stays live while a plan runs (OK restarts it).
+            settings.IsEnabled = session.CanEditSettings;
             banner.IsVisible = !string.IsNullOrEmpty(session.Headline);
             var (back, ink) = Colors(session.Tone);
             banner.Background = back;

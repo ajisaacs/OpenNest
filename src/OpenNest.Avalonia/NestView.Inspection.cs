@@ -37,10 +37,24 @@ namespace OpenNest.Avalonia
         {
             PlanCutting = session;
             inspectionViewport = Canvas.CaptureViewport();
-            ShowSidePanel(new PlanCuttingPanel(session), PlanCuttingSession.Title);
+            ShowSidePanel(CreatePlanCuttingPanel(session), PlanCuttingSession.Title);
             Canvas.ProposalStale += OnProposalStale;
             session.Changed += OnPlanCuttingChanged;
             session.Closed += OnPlanCuttingClosed;
+        }
+
+        /// <summary>
+        /// Raised with the session when its panel's Leads &amp; Tabs is clicked; the window shows
+        /// the cutting settings dialog.
+        /// </summary>
+        internal event EventHandler<PlanCuttingSession> PlanCuttingSettingsRequested;
+
+        private PlanCuttingPanel CreatePlanCuttingPanel(PlanCuttingSession session)
+        {
+            var panel = new PlanCuttingPanel(session);
+            panel.SettingsRequested += (_, _) =>
+                PlanCuttingSettingsRequested?.Invoke(this, session);
+            return panel;
         }
 
         // Draws the plan on the plate while it matches, fitted as WinForms shows a plate's plan.

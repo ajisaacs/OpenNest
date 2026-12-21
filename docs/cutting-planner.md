@@ -973,9 +973,14 @@ panel is wired in the editor. Non-editor callers still use the shared analyzer.
   Cutting...` for the plate on screen over the shared `PlanCuttingSession`: the same side
   panel (headline with elapsed time, Keep current part order, Replan, the plate line, the
   issues, Accept the unverified plan, Apply, Close), the inspection lock, the preview drawn
-  over the live sheet while it matches the plate, and Apply as one `Plan Cutting` step. It
-  has no All Plates scope, Validate mode, `Leads & Tabs...`, scrap cut-offs, Clear
-  Lead-ins & Cut-offs or issue navigation yet, so it saves no cutting settings.
+  over the live sheet while it matches the plate, and Apply as one `Plan Cutting` step. Its
+  `Leads & Tabs...` opens the same cutting settings dialog (leads with their preview, tabs,
+  cutouts, marks, pierce, heat in the Options temperature unit and head raise; the rules it
+  shares with WinForms are `CuttingSettingsValues` and `LeadChoices`): OK with the same
+  settings keeps the plan, otherwise they are saved at once (to the machine's thickness, or
+  this PC) and planning restarts, and Apply saves them as WinForms does. It has no All
+  Plates scope, Validate mode, scrap cut-offs, Clear Lead-ins & Cut-offs or issue
+  navigation yet.
 
 ### Best-effort fallback for imperfect geometry
 
