@@ -611,7 +611,8 @@ on its own fresh replay: that is an ordinary replayed `Ready` proposal.
   check. Open nominal outlines, ambiguous release states or containment, cutoffs
   in a detached part list and scribe-only source drawings are not silently accepted.
 - `InvalidInput`: malformed/missing/duplicate placements or settings, invalid
-  geometry, empty input, invalid eligibility or nonpositive bounds.
+  geometry, an empty detached part list, invalid eligibility or nonpositive bounds.
+  An empty plate-scoped request is a Ready no-op.
 - `NoSolutionWithinBudget`: the bounded/capped search found no complete proposal;
   it does not prove no possible geometric route exists.
 - `Canceled`: capture, search or replay canceled without live mutation.
