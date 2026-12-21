@@ -65,6 +65,6 @@ invalid. The `orientationTidy` trace event records the turned counts before and 
 - Engines do not avoid turning copies; a turned copy that needs room its old box does not have
   (a bar turned a quarter, say) stays turned.
 - Ctrl+F fill, the plate-fill strategies and the leftover fill of Auto Nest's **Current
-  plates** (the parts added beside parts already on a plate) do not run the pass; the
-  whole-job stage on empty and new plates does.
+  plates only** and **Current, then new** (the parts added beside parts already on a plate)
+  do not run the pass; the whole-job stage on empty and new plates does.
 - Mirror images are different parts, never turned copies: engines do not mirror parts.
