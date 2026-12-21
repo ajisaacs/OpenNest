@@ -18,6 +18,11 @@ namespace OpenNest.Dimensions
         private const double RadialOffsetFactor = 0.05;
 
         /// <summary>
+        /// Why an <see cref="DimensionKind.Aligned"/> drawing dimension is not shown.
+        /// </summary>
+        public const string NotStored = "aligned dimensions are measured on the plate, not stored";
+
+        /// <summary>
         /// The extents of the geometry that bounds the part, or null if there is none. Source marks
         /// keep their own layer objects, so <see cref="SpecialLayers.IsMaterial"/> alone would count
         /// them; break cuts are skipped because they stay inside the outline they join.
@@ -36,6 +41,8 @@ namespace OpenNest.Dimensions
         public static DimensionLayout Layout(IEnumerable<Entity> entities, DrawingDimension dimension)
         {
             var kind = dimension.Kind;
+            if (kind == DimensionKind.Aligned)
+                return new DimensionLayout { Kind = kind, Error = NotStored };
             if (dimension.Offset == 0 || !double.IsFinite(dimension.Offset))
                 return new DimensionLayout { Kind = kind, Error = "its offset is not usable" };
 
@@ -84,6 +91,43 @@ namespace OpenNest.Dimensions
                 LineEnd = new Vector(side + offset, box.Top),
             };
         }
+
+        /// <summary>
+        /// An <see cref="DimensionKind.Aligned"/> layout of <paramref name="measurement"/>: the
+        /// dimension line runs parallel to the measured direction, through
+        /// <paramref name="placeAt"/>. Extension lines leave each witness point, or the nearest
+        /// point of the edge it slides along, so one runs past an edge's end when the dimension
+        /// is placed beyond it.
+        /// </summary>
+        public static DimensionLayout Aligned(LinearMeasurement measurement, Vector placeAt)
+        {
+            if (measurement == null || !measurement.IsValid)
+            {
+                return new DimensionLayout
+                {
+                    Kind = DimensionKind.Aligned,
+                    Error = measurement?.Error ?? "nothing was measured",
+                };
+            }
+
+            var direction = measurement.Direction;
+            var across = new Vector(-direction.Y, direction.X);
+            var shift = across * (placeAt - measurement.From).DotProduct(across);
+            var lineStart = measurement.From + shift;
+            var lineEnd = measurement.To + shift;
+            return new DimensionLayout
+            {
+                Kind = DimensionKind.Aligned,
+                Value = measurement.Value,
+                ExtensionStart = ExtensionBase(measurement.FromEdge, measurement.From, lineStart),
+                ExtensionEnd = ExtensionBase(measurement.ToEdge, measurement.To, lineEnd),
+                LineStart = lineStart,
+                LineEnd = lineEnd,
+            };
+        }
+
+        private static Vector ExtensionBase(Line edge, Vector witness, Vector lineEnd) =>
+            edge == null ? witness : edge.ClosestPointTo(lineEnd);
 
         /// <summary>
         /// The overall dimensions <paramref name="existing"/> does not have yet, below and to the

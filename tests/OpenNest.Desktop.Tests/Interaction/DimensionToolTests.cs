@@ -1,0 +1,256 @@
+using System.Linq;
+using OpenNest.CNC;
+using OpenNest.Desktop.Interaction;
+using OpenNest.Dimensions;
+using OpenNest.Geometry;
+
+namespace OpenNest.Desktop.Tests.Interaction;
+
+public class DimensionToolTests
+{
+    private readonly Plate plate = Fixture();
+    private readonly TestToolHost host;
+    private readonly DimensionTool tool;
+
+    public DimensionToolTests()
+    {
+        host = new TestToolHost(plate);
+        tool = new DimensionTool(host);
+        host.Tools.SetTool(tool);
+    }
+
+    /// <summary>
+    /// A 100x100 sheet: a 10x6 block at (20, 20); a 10x1 bar at (20, 50) with a radius-0.5
+    /// circle centered 2 beyond its right end and 3 above it, at (32, 53); a 10x10 plate at
+    /// (60, 20) with a radius-2 corner arc centered at (68, 22); and a 10x10 square at (40, 20)
+    /// in line with the block's bottom edge.
+    /// </summary>
+    private static Plate Fixture()
+    {
+        var plate = new Plate(new Size(100, 100));
+        plate.Parts.Add(Rect(10, 6, 20, 20));
+        plate.Parts.Add(Rect(10, 1, 20, 50));
+        var circle = new Program();
+        circle.Codes.Add(new RapidMove(new Vector(0.5, 0)));
+        circle.Codes.Add(new ArcMove(new Vector(0.5, 0), new Vector(0, 0)));
+        plate.Parts.Add(new Part(new Drawing("circle", circle), new Vector(32, 53)));
+        var fillet = new Program();
+        fillet.Codes.Add(new RapidMove(new Vector(0, 0)));
+        fillet.Codes.Add(new LinearMove(new Vector(8, 0)));
+        fillet.Codes.Add(new ArcMove(new Vector(10, 2), new Vector(8, 2), RotationType.CCW));
+        fillet.Codes.Add(new LinearMove(new Vector(10, 10)));
+        fillet.Codes.Add(new LinearMove(new Vector(0, 10)));
+        fillet.Codes.Add(new LinearMove(new Vector(0, 0)));
+        plate.Parts.Add(new Part(new Drawing("fillet", fillet), new Vector(60, 20)));
+        plate.Parts.Add(Rect(10, 10, 40, 20));
+        return plate;
+    }
+
+    private static Part Rect(double width, double height, double x, double y) =>
+        new(new Drawing($"rect {width}x{height}", InteractionFixtures.Rect(width, height)),
+            new Vector(x, y));
+
+    private void Hover(double x, double y) => tool.PointerMoved(host.At(x, y, ToolButton.None));
+
+    private DimensionLayout Last => tool.Placed[^1];
+
+    [Fact]
+    public void A_line_then_empty_space_places_its_length()
+    {
+        host.Click(25, 20);
+        Assert.True(tool.IsBusy);
+        Assert.Equal(DimensionTool.SecondHint, tool.Hint);
+
+        // The length follows the pointer before the click.
+        Hover(25, 14);
+        Assert.Equal(10, tool.Preview.Value, 12);
+        Assert.Equal(14, tool.Preview.LineStart.Y, 12);
+
+        host.Click(25, 14);
+
+        Assert.False(tool.IsBusy);
+        Assert.Equal(DimensionKind.Aligned, Last.Kind);
+        Assert.Equal("10.000", Last.DisplayText);
+        Assert.Equal(14, Last.LineEnd.Y, 12);
+        Assert.Equal(DimensionTool.IdleHint, tool.Hint);
+    }
+
+    [Fact]
+    public void A_line_then_a_second_line_measures_between_them()
+    {
+        host.Click(22, 20);
+        host.Click(22, 26);
+
+        Assert.Equal(DimensionTool.PlaceHint, tool.Hint);
+        Hover(35, 23);
+        Assert.Equal(6, tool.Preview.Value, 12);
+        host.Click(35, 23);
+
+        Assert.Equal("6.000", Last.DisplayText);
+        Assert.Equal(35, Last.LineStart.X, 12);
+        Assert.False(tool.IsBusy);
+    }
+
+    [Fact]
+    public void A_line_then_a_center_past_its_end_measures_to_the_line_extended()
+    {
+        host.Click(23, 50);
+        Hover(32.1, 53.1);
+        Assert.Equal(DimensionSnapKind.Center, tool.HoverSnap?.Kind);
+        Assert.Contains("center", tool.Hint);
+
+        host.Click(32.1, 53.1);
+        host.Click(32, 51.5);
+
+        Assert.Equal("3.000", Last.DisplayText);
+        // The extension line runs from the bar's end along its edge extended.
+        Assert.Equal(0, Last.ExtensionStart.DistanceTo(new Vector(30, 50)), 12);
+        Assert.Equal(0, Last.LineStart.DistanceTo(new Vector(32, 50)), 12);
+    }
+
+    [Fact]
+    public void A_snap_point_beats_the_line_under_it()
+    {
+        host.Click(25, 20);
+
+        Hover(25.3, 26.2);
+        Assert.Equal(DimensionSnapKind.Midpoint, tool.HoverSnap?.Kind);
+        Assert.Null(tool.HoverEntity);
+        Assert.Contains("midpoint", tool.Hint);
+
+        Hover(22, 26);
+        Assert.Null(tool.HoverSnap);
+        Assert.IsType<Line>(tool.HoverEntity);
+        Assert.Contains("line", tool.Hint);
+    }
+
+    [Fact]
+    public void A_circle_measures_its_diameter_and_an_arc_its_radius()
+    {
+        Hover(32.5, 53);
+        Assert.Equal("click the circle", tool.Hint);
+        host.Click(32.5, 53);
+        host.Click(35, 56);
+
+        Assert.Equal(DimensionKind.Diameter, Last.Kind);
+        Assert.Equal("\u00D81.000", Last.DisplayText);
+
+        host.Click(69.414, 20.586);
+        host.Click(72, 18);
+
+        Assert.Equal(DimensionKind.Radius, Last.Kind);
+        Assert.Equal("R2.000", Last.DisplayText);
+        Assert.Equal(0, Last.Center.DistanceTo(new Vector(68, 22)), 12);
+        Assert.Equal(2, tool.Placed.Count);
+    }
+
+    [Fact]
+    public void Collinear_and_crossing_lines_are_refused_in_the_hint()
+    {
+        host.Click(25, 20);
+        host.Click(42, 20);
+
+        Assert.Equal(LinearMeasure.Collinear, tool.Hint);
+        Assert.Empty(tool.Placed);
+        Assert.NotNull(tool.First);
+
+        host.Click(20, 24.5);
+
+        Assert.Equal(LinearMeasure.Crossing, tool.Hint);
+        Assert.Empty(tool.Placed);
+    }
+
+    [Fact]
+    public void Escape_cancels_a_pick_then_ends_the_tool_and_clears_the_dimensions()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        host.Click(22, 20);
+
+        host.Tools.Escape();
+
+        Assert.Same(tool, host.Tools.Current);
+        Assert.False(tool.IsBusy);
+        Assert.Single(tool.Placed);
+
+        host.Tools.Escape();
+
+        Assert.IsType<SelectTool>(host.Tools.Current);
+        Assert.Empty(tool.Placed);
+    }
+
+    [Fact]
+    public void Another_plate_ends_the_tool_and_clears_the_dimensions()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        host.Plate = new Plate(new Size(50, 50));
+        host.Tools.OnPlateChanged();
+
+        Assert.IsType<SelectTool>(host.Tools.Current);
+        Assert.Empty(tool.Placed);
+    }
+
+    [Fact]
+    public void Adding_or_removing_a_part_clears_the_dimensions_and_rereads_the_plate()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        plate.Parts.Add(Rect(5, 5, 80, 80));
+
+        Assert.Empty(tool.Placed);
+        Assert.Same(tool, host.Tools.Current);
+        Assert.NotNull(tool.Targets.EntityAt(new Vector(82, 80), 0.1));
+
+        host.Click(25, 20);
+        host.Click(25, 14);
+        plate.Parts.RemoveAt(plate.Parts.Count - 1);
+
+        Assert.Empty(tool.Placed);
+        Assert.Null(tool.Targets.EntityAt(new Vector(82, 80), 0.1));
+    }
+
+    [Fact]
+    public void Undo_step_removes_the_last_dimension()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        host.Click(32.5, 53);
+        host.Click(35, 56);
+
+        Assert.True(tool.TryUndoStep());
+        Assert.Equal(DimensionKind.Aligned, Assert.Single(tool.Placed).Kind);
+        Assert.True(tool.TryUndoStep());
+        Assert.False(tool.TryUndoStep());
+    }
+
+    [Fact]
+    public void A_whole_session_changes_nothing_on_the_plate_or_in_the_history()
+    {
+        var recorder = host.RecordHistory();
+        var before = Fingerprint(plate);
+
+        host.Click(22, 20);
+        host.Click(22, 26);
+        host.Click(35, 23);
+        host.Click(23, 50);
+        host.Click(32.1, 53.1);
+        host.Click(32, 51.5);
+        host.Click(69.414, 20.586);
+        host.Click(72, 18);
+        tool.TryUndoStep();
+        host.Tools.Escape();
+
+        Assert.Equal(before, Fingerprint(plate));
+        Assert.Equal(0, recorder.History.UndoCount);
+        Assert.Empty(host.ChangeLabels);
+    }
+
+    private static string Fingerprint(Plate plate) =>
+        string.Join(";", plate.Parts.Select(p =>
+            $"{p.BaseDrawing.Name}@{p.Location.X:R},{p.Location.Y:R}/{p.Rotation:R}"
+            + $"/{p.Program.Codes.Count}"))
+        + $"|{plate.CutOffs.Count}";
+}

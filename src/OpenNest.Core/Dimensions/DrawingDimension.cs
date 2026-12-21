@@ -15,6 +15,12 @@ namespace OpenNest.Dimensions
 
         /// <summary>A circle's or arc's diameter, on a leader across it.</summary>
         Diameter,
+
+        /// <summary>
+        /// A distance measured on the plate view (<see cref="DimensionBuilder.Aligned"/>), drawn
+        /// along what it measures. Temporary: never stored on a drawing or written to a file.
+        /// </summary>
+        Aligned,
     }
 
     /// <summary>
