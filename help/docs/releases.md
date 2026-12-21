@@ -58,7 +58,7 @@ so the release won't merge into it:
 
 1. **What happens** names the open nest. Save and close its tab, or choose
    **New Draft nest** for that row.
-2. **Make Nests** is greyed out until no row is waiting. The panel checks again when
+2. **Make Nests** is grayed out until no row is waiting. The panel checks again when
    you come back to the window.
 
 Rows that are refused say why, for example two drawings with the same name, or a

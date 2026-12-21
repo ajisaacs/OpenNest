@@ -64,7 +64,7 @@ build. Do not reuse downloaded CI results as a new local run.
 $results = Join-Path 'TestResults' ([guid]::NewGuid().ToString())
 $failed = @()
 foreach ($project in @('OpenNest.WinForms.Tests', 'OpenNest.FrontEnd.Tests')) {
-    dotnet test "$project/$project.csproj" -c Release --blame-hang-timeout 5m --blame-hang-dump-type mini --logger "trx;LogFileName=$project.trx" --results-directory $results
+    dotnet test "tests/$project/$project.csproj" -c Release --blame-hang-timeout 5m --blame-hang-dump-type mini --logger "trx;LogFileName=$project.trx" --results-directory $results
     if ($LASTEXITCODE -ne 0) { $failed += $project }
 }
 python scripts/windows_acceptance.py --results $results

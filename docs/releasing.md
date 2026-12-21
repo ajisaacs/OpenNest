@@ -12,7 +12,7 @@ hour; it refuses pushes.
    **Workflows: read/write** to introduce or update `.github/workflows` files.
    Do not change credentials or broaden permissions without the owner's approval.
 3. The `Windows release build` workflow uses a GitHub-hosted `windows-2022`
-   runner. It builds the solution, runs all six test projects in Release and
+   runner. It builds the solution, runs all seven test projects in Release and
    the main test project in Debug, then packages and smoke-tests the desktop app.
    A test that is silent for five minutes is killed and named in the log, with a
    mini dump in the uploaded `windows-test-results` artifact. The release job
@@ -29,14 +29,15 @@ hour; it refuses pushes.
    DLL is packaged. Its `velopack/` folder holds the self-updating packages built
    from the same folder; see [desktop auto-update](auto-update.md#release-packages). `scripts/ReleaseSmoke` loads the packaged engine assembly and
    checks that every built-in engine instantiates from it, that the renamed
-   `Opus55NestingEngine` selection resolves to Irregular, and that an unknown
-   engine name is rejected.
+   `Opus55NestingEngine` and `Fill` selections resolve to Irregular and Lattice,
+   and that an unknown engine name is rejected.
 
 The workflow has read-only repository permissions and does **not** publish
 releases. The separate [development build](auto-update.md#development-builds)
 workflow does replace the rolling `dev-build` pre-release after each green master
-push; it is not a release and never touches `vX.Y.Z` tags. Once present on the default branch, it can also be dispatched manually
-with an `X.Y.Z` version. Running/dispatching via a PAT needs suitable Actions
+push; it is not a release and never touches `vX.Y.Z` tags. The `Windows release build`
+workflow, once present on the default branch, can also be dispatched manually with an
+`X.Y.Z` version. Running/dispatching via a PAT needs suitable Actions
 permissions; public run metadata alone does not prove dispatch access.
 
 For a local Windows build with PowerShell 7 and the .NET 8 SDK:
@@ -82,8 +83,9 @@ publishes a server image.
 
 Publication requires an explicit, owner-approved `Server image` dispatch **from
 `master`**, naming an existing strict `vX.Y.Z` tag (no prerelease suffix, leading
-zero, or extra suffix). Publishing a GitHub Release, stable or pre-release, only
-validates the image; it never publishes it, so a desktop release and a server image
+zero, or extra suffix). Publishing a GitHub Release, stable or pre-release, starts
+the workflow but runs none of its jobs; it never builds, validates or publishes an
+image, so a desktop release and a server image
 release are separate decisions. The tag must resolve to a full commit already on
 `master`. The dispatch intentionally resolves the approved existing tag, not the
 workflow's `master` SHA. The job checks out that exact source, reruns all

@@ -35,7 +35,7 @@ constant (`HelpTopicsTests` fails on an unmapped one), and never rename an exist
 
 `scripts/Install-Help.ps1` builds `help/` and copies its site into the package's `Help\`
 folder; both `Publish-Windows.ps1` and `Deploy-OpenNest.ps1` call it, and
-`build-info.json` records the help commit. Pass `-HelpDirectory <site folder>` to either
+`Publish-Windows.ps1` records the help commit in `build-info.json`. Pass `-HelpDirectory <site folder>` to either
 script to package an already built site instead. The release workflows install the help
 build's Python packages first; the Help workflow builds the site on every change under
 `help/`, so a broken link or unmapped topic fails before packaging.

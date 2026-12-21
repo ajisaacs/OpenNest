@@ -9,8 +9,8 @@ building nests and posts the same way:
 | `machine` | machine id | A Tools > Machine Configuration entry: materials, grades, thicknesses, leads, kerf, lead-in rounding, tabs, pierce, cut-offs, rapid speed, head raise time, motion limits, table type, plate sizes, support grid, clamps | `%APPDATA%\OpenNest\Machines\<id>.json` |
 | `post` | post type name, e.g. `OpenNest.Posts.CincinnatiCIFiber.CIFiberPostProcessor` | A post's settings, as its JSON file holds them | `%APPDATA%\OpenNest\Posts\<post>.json`, else the shipped `<post>.json` beside the post DLL in `Posts\` until the first save (an update replaces the install folder, so edits are never saved there) |
 | `clamps` | `default` | Legacy clamp settings, read only to copy them onto a machine once (machines now hold their clamps) | `%APPDATA%\OpenNest\clamps.json` |
-| `nest-defaults` | `default` | Tools > Nest Defaults: units, sheet size, quadrant, spacing, default machine, common-line usage | `%APPDATA%\OpenNest\defaults.json` |
-| `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: hourly rate per machine name, material prices per pound, material markup, labor rate, setup minutes, remnant credit, handling times, and the unit weights are typed and shown in (pounds or kilograms; stored values stay in pounds) | `%APPDATA%\OpenNest\shop-rates.json` |
+| `nest-defaults` | `default` | Tools > Nest Defaults: units, sheet size, quadrant, spacing, default machine, common-line usage, part orientation | `%APPDATA%\OpenNest\defaults.json` |
+| `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: per machine name, the hourly rate, packing rate per pound and setup minutes; material prices per pound, material markup, labor rate, shop-wide setup minutes, remnant credit, handling (minutes to load a sheet and unload a part, and the weight and length-to-thickness limits that pick each part's unload class), and the unit prices and weights are typed and shown in (pounds or kilograms; stored values are always pounds) | `%APPDATA%\OpenNest\shop-rates.json` |
 
 File mode, the console, MCP and API front ends use only this PC's copies. Both desktop apps
 read these settings through `OpenNest.Desktop` (`SharedSettingsSource`, `MachineSettingsSource`); the
@@ -58,7 +58,7 @@ saved first the server refuses it and the desktop takes their copy:
   even though the Cincinnati post records the material library the nest selected.
 - Machine Configuration: the unsaved machines stay pending; reopen the window to see the
   other changes.
-- Nest > Clamps and Nest > Support Grid machine defaults, nest defaults, shop rates: the save
+- Nest > Clamps and Nest > Support Bed machine defaults, nest defaults, shop rates: the save
   reports the conflict.
 
 The window title of Tools > Machine Configuration says whether it edits the shared machines,
@@ -68,7 +68,7 @@ same from `SharedSettingsSource.ShopRatesSource()`.
 
 ## Server
 
-`/api/settings` (schema v13) stores each document's current revision in `shared_settings`
+`/api/settings` (added in schema v13) stores each document's current revision in `shared_settings`
 and every revision, deletions included, in `shared_setting_revisions`, with who saved it
 (the Windows user name) and when. The history has no endpoint; read it from the database to
 trace or recover a change.

@@ -68,6 +68,7 @@ machine.
     | `OPENNEST_DATA_VOLUME` | Leave as `opennest-data`. This is where the nests are stored. |
     | `OPENNEST_WORKER_CPUS`, `OPENNEST_WORKER_MEMORY` | How many CPUs (fractions allowed) and how much memory the [server nesting](#server-jobs) worker may use. `2` and `4g` unless you change them. Less only makes jobs slower; leave room for the server and anything else on the machine. |
     | `OPENNEST_JOB_RETENTION_DAYS` | Days a finished server nest job is kept, reviewed or not, before it's deleted with its result. `7` unless you change it. |
+    | `OPENNEST_UPDATES` | `on` lets the server fetch OpenNest updates from GitHub and hand them to every PC in Database mode (it needs outbound HTTPS to github.com). `off` makes each PC check GitHub itself. |
 
     Don't put passwords or tokens in this file.
 
@@ -90,7 +91,8 @@ The server starts again by itself after the machine restarts.
 
 ### Back it up {#backups}
 
-All nests, versions, drawings and sets live in the `opennest-data` Docker volume.
+All nests, versions, drawings, sets, releases and shared settings live in the
+`opennest-data` Docker volume.
 
 - **Back up with the server stopped.** Copying the database while the server runs
   does not make a usable backup.
@@ -234,10 +236,10 @@ In Database mode the server also keeps one copy of the settings that decide how 
 are made and posted, so every PC nests and posts the same way:
 
 - the machines in **Tools > Machine Configuration** (materials, thicknesses, lead-ins,
-  kerf, cut-offs, support bed)
+  kerf, cut-offs, support bed, clamps)
 - each post processor's settings
-- the machine clamp defaults
 - **Tools > Nest Defaults**
+- **Tools > Shop Rates**
 
 The first time a PC opens in Database mode and the server lacks some of these, OpenNest
 lists them and offers to upload them. Click **Yes** on the PC whose settings are right.
@@ -253,7 +255,9 @@ machines, this PC's own (not shared yet), or a read-only copy.
   let you change shared settings until the server is back.
 - **Someone else saved first.** Nothing is overwritten. For post settings, the post stops
   and loads the other PC's settings; post again to see them. For machines, reopen
-  **Machine Configuration** to see the other changes.
+  **Machine Configuration** to see the other changes. For nest defaults, shop rates,
+  clamps and the support bed, the save says someone else saved first; open the window
+  again to see their changes.
 
 File mode always uses this PC's own settings.
 
