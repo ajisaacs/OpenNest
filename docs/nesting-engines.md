@@ -20,7 +20,7 @@ code (`src/OpenNest.Engine/Fill/`, `src/OpenNest.Engine/Strategies/`) that whole
 | Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list, plus packings seeded with a pinwheel of one part type when it holds more than any grid or guillotine layout; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
 | Circles | Round parts: blanks, washers, flanges, gears by their tip circle | Each part packed as its minimum enclosing circle at centers tangent to two of walls, placed discs and clamp keep-outs, with hexagonal and square lattice seeds; bids only when every part is round; stock chosen as Rectangles does, plus whole-job runs preferring each stock and a tail re-plan |
 | Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling, best-fit pairs and Lattice blocks, searched over six whole-job strategy variants and a tail re-plan, then rationed-block, [large-first](#large-first-variants), [grouped](#grouped-variants) and [banded](#banded-variant) variants, [sheet reduction](#sheet-reduction) and a [last-sheet squeeze](#last-sheet-squeeze), with each new best plan's [last sheet banded](#last-sheet-bands); under a [time limit](#time-limits) a quick plan first and seeded variants until the limit (see [Irregular search order](#irregular-search-order)) |
-| Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; Default's last candidate |
+| Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; in Default it runs second and ranks after Irregular, Rectangles and Circles, ahead of the remnant strategies |
 | FlatBar | Flat bar: parts about as wide as the bar | Each stock read as a bar and cut in one row: the CutList packer and a best-fill search on part lengths less their self-nesting gain, then a slide-left pass that nests shaped ends and refills freed length; stock chosen bar by bar by whole-plan cost |
 | Lattice, Strip, Vertical Remnant, Horizontal Remnant | Many copies of a few parts | The fixed placement strategies behind interactive fill; Lattice is the multi-phase lattice fill (linear, pairs, rectangle best-fit, remainder; rectangle best-fit also tries Rectangles' unequal-block pinwheels; the pairs phase fills the strip its grid leaves with rows of pairs when they hold more than single parts, and also tiles herringbone pairs: the part turned so a hull edge lies along a sheet axis, nested into its own row, with every other row reversed), and the remnant strategies run it ranked to keep the largest drop. In whole jobs, all four place a plate with any fixed or bounded part rotation by the rotation-aware ordered placer instead |
 
@@ -36,10 +36,10 @@ Without it every engine runs as described here.
 
 ### Leftovers after a fill
 
-The four strategies fill the high-demand parts first, then place the leftovers in two orders and
-keep whichever the strategy's own comparer ranks better as a whole layout; a tie keeps pack-first.
-Neither order wins every job: pairs reach the gaps a fill leaves before singles take them, but plain
-rectangles often pack tighter one at a time.
+The four fill strategies fill the high-demand parts first, then place the leftovers in two orders
+and keep whichever the strategy's own comparer ranks better as a whole layout; a tie keeps pack-
+first. Neither order wins every job: pairs reach the gaps a fill leaves before singles take them,
+but plain rectangles often pack tighter one at a time.
 
 - Pack first packs everything but quantity-two items into the largest remnant, then places those as
   best-fit pairs.
@@ -212,7 +212,6 @@ layouts are identical with or without a progress sink.
   better one. A candidate result that reports no plans is offered the same way. When the chosen
   result is not the last plan reported (a candidate's plan can outscore every returned result),
   Default reports it last.
-
 - The fixed-strategy engines (Lattice, Strip, Vertical Remnant, Horizontal Remnant) commit one sheet
   at a time, so after each commit they report the sheets committed so far as the plan; each places
   more parts than the last. A plan is skipped while reporting (receivers rebuild or validate the
@@ -779,8 +778,9 @@ On seven real jobs (one to 292 parts, `--parallel 1`, 6" minimum salvage) every 
 was valid. It matched Irregular's sheet count on five, in 0.6 to 2.3 s where Irregular took 11 to
 78 s, at under 1 to 4% more salvage-credited cost; it took a third sheet where Irregular used two on
 a job of ten large plates, and 24 s on a job offering seven stock sizes. It suits a quick look at a
-job, not a final layout. Default runs it second, after Rectangles, so its plan is shown early,
-and ranks it last, so it is chosen only when its layout scores strictly better.
+job, not a final layout. Default runs it second, after Rectangles, so its plan is shown early. It
+ranks after Irregular, Rectangles and Circles, so it beats them only with a strictly better score,
+and ahead of Vertical Remnant and Horizontal Remnant, so it wins a tie with them.
 
 Packing tighter than the spacing (masks grown by exactly half the spacing with no cell margin, and
 by half the spacing less one cell, so neighbors may end up closer than the spacing) and opening the
