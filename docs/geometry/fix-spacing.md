@@ -1,6 +1,6 @@
 # Fix Spacing
 
-`Plate > Fix Spacing` clears the pairs the overlap check flags (parts sharing material, and
+`Plate > Arrange > Fix Spacing` clears the pairs the overlap check flags (parts sharing material, and
 parts closer than the plate's `PartSpacing`, or than their kerf for common-line partners) with
 the smallest moves it can find. It moves parts by translation, tilts them slightly only as a
 last resort (below), and never changes `PartSpacing` or `EdgeSpacing`. Unlike [Expand Spacing](expand-spacing.md) it needs no

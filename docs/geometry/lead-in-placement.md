@@ -181,7 +181,7 @@ automatic assignment and the manual preview keep the configured lead.
 
 ## Regression checks
 
-Run `dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter "FullyQualifiedName~CutoutCornerLeadInTests|FullyQualifiedName~PerimeterCornerLeadInTests|FullyQualifiedName~ErodedPierceTests|FullyQualifiedName~ShortestPathEntryTests"`.
+Run `dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~CutoutCornerLeadInTests|FullyQualifiedName~PerimeterCornerLeadInTests|FullyQualifiedName~ErodedPierceTests|FullyQualifiedName~ShortestPathEntryTests|FullyQualifiedName~ArcLeadInTangentTests"`.
 The cutout tests exercise generated part programs, default automatic placement, every
 rectangular corner with both adjoining edges and windings, part rotation, acute
 and obtuse angles, reflex corners, line/arc corners, preview agreement, and

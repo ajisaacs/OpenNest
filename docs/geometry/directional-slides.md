@@ -10,7 +10,7 @@ Open/incomplete chains and ambiguous contacts conservatively block. Loops are re
 
 ## Callers
 
-- PlateView uses `SelectionManager.PushSelected` → `Compactor.Push`. On an outlined sheet the plate pushes also stop at the edge of its usable material (see [irregular stock](../irregular-stock.md)). The zero-spacing nudge-and-discard workaround is removed. Cutout contours on stationary obstacles are retained, and the plate entry's existing-overlap filter accounts for holes rather than relying solely on `Part.Intersects` (which compares outer perimeters).
+- PlateView uses `SelectionManager.PushSelected` → `Compactor.Push`. On an outlined sheet the plate pushes also stop at the edge of its usable material (see [irregular stock](../irregular-stock.md)). Cutout contours on stationary obstacles are retained, and the plate entry's existing-overlap filter accounts for holes rather than relying solely on `Part.Intersects` (which compares outer perimeters).
 - With **Calculated distance** checked in Tools > Set Offset Increment, PlateView's arrow keys use `SelectionManager.StepSelected` → `Compactor.Step`. The step is the selection's linear-fill copy distance (`FillLinear.CopyDistance`) at the plate's part spacing, so a shape that nests into its own copy steps less than its size. That copy distance is the same in both directions along an axis. The move is not a slide: like a fixed nudge it always moves the full step, ignoring the work-area edge, clamps and other parts, because interlocked rows (staggered triangles, say) cannot slide straight past their neighbors to the next row. It can land off the plate or on a part; the layout check reports that as it does for any nudge.
 - Linear fill inherits the shared native-entity query unchanged. Its pattern copy distance slides each part of the next copy against every part of the pattern whose bounding box is in the copy's path or beside it by less than the part spacing; a part beside the path by the spacing or more cannot come too close and is skipped. Skipping on bounding-box overlap alone let a copy pass a part 0.04 beside its path: columns of a gusset pair interlocked closer than the spacing (`PatternCopySpacingTests`). Extents fill passes complete boundary loops instead of direction-filtered fragments.
 - CPU best-fit batches prepare contact topology once and use all vertices plus curve/line interior and curve/curve tangency events. The old leading-half vertex filter cannot establish the next blocker after a skipped touch.
@@ -19,7 +19,7 @@ Open/incomplete chains and ambiguous contacts conservatively block. Loops are re
 
 - Shift-click while cloning parts settles the copied group toward the plate quadrant. If its starting bounds overlap any placed part's bounds, it skips the coarse bounding-box pass and uses geometry directly; otherwise each axis order starts with a coarse box pass. Each candidate then alternates geometry pushes until movement is negligible (at most 20 iterations). The coarse pass remains useful for avoiding sawtooth/rung traps when the starting boxes do not overlap. A box push also stops at an obstacle whose box is beside the path but nearer than the part spacing, so the coarse pass cannot park the copy inside a neighbor's spacing. A push ignores a part the copy starts on, so a candidate can end clear of that part yet inside its spacing: a candidate that keeps the part spacing (measured on `NativeContours`, as the spacing review measures it) always beats one that does not, and a named order that ends too close falls back to the other order. When no order keeps the spacing the copy still lands too close; this is not overlap repair.
 - Ctrl-click settles the same way on bounding boxes alone (`SettlePlacement(boundingBoxesOnly: true)`): every push stops at the part spacing from obstacles' boxes, so the copy never nests into a neighbor's shape. A group whose box already overlaps an obstacle's box does not move.
-- Options > Clone push placement (`ClonePlacementOrder`, a `SettleOrder` name) picks the axis order for both: *Closest to origin* (default) tries horizontal-first and vertical-first and keeps the group nearest the quadrant's work-area corner; *Push horizontally first* and *Push vertically first* run only that order. Every push goes toward the origin's side for the plate quadrant (quadrant 4 pushes left and up).
+- Tools > Options > **Clone push placement** (`ClonePlacementOrder`, a `SettleOrder` name) picks the axis order for both: *Closest to origin* (default) tries horizontal-first and vertical-first and keeps the group nearest the quadrant's work-area corner; *Push horizontally first* and *Push vertically first* run only that order. Every push goes toward the origin's side for the plate quadrant (quadrant 4 pushes left and up).
 
 ## Regression coverage
 `SlideContactTests` exercises cardinal line, translated line, reused edge-array, arbitrary-vector, native-entity, and both CPU batch paths. Cases include winding reversal, nonzero origins, rotated hooks, holes, separating circles, positive-distance grazing followed by a blocker, full-circle arc seams, concave/straight junctions, thin rings, and circle/line interior contact.
@@ -35,13 +35,11 @@ Open/incomplete chains and ambiguous contacts conservatively block. Loops are re
 Verification commands:
 
 ```sh
-dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~SlideContactTests|FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~CompactorTests'
-dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj
-dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj
-dotnet test tests/OpenNest.IO.Tests/OpenNest.IO.Tests.csproj
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter 'FullyQualifiedName~SlideContactTests|FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~CompactorTests'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release
+dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj -c Release
+dotnet test tests/OpenNest.IO.Tests/OpenNest.IO.Tests.csproj -c Release
 ```
-
-The isolated repair tree (excluding other sessions' fill-performance and spacing-expander work) passed 130 targeted cases and the full Debug suites: main 1758 passed / 21 skipped, engine 300 passed, IO 41 passed. The main Release suite passed 1728 / 21 skipped. Skips are not counted as passes. The Windows desktop/test project cross-build passes in Release. Windows UI interaction was not runtime-verified on Linux.
 
 ## Remaining hardening
 

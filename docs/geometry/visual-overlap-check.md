@@ -245,8 +245,8 @@ Full containment and coincident parts are detected without relying on crossing
 points. Edge/corner contact with no positive shared material is not overlap.
 Overlap regions use no spacing offsets; `report.SpacingPairs` is a separate result
 that only a `CapturePlate` snapshot produces (`report.SpacingChecked`), and its
-unreadable inputs are in `report.SpacingIssues`. There are no plate-edge checks,
-cut-path crossing checks, automatic repairs, export blocks, or machining-validity
+unreadable inputs are in `report.SpacingIssues`; plate-edge findings (`report.EdgeFindings`)
+likewise come only from a `CapturePlate` snapshot. There are no cut-path crossing checks, automatic repairs, export blocks, or machining-validity
 guarantees.
 
 Arc/circle flattening uses a chord tolerance of `0.001` model units (also exposed
@@ -280,7 +280,7 @@ paint's stamp comparison restart a WinForms timer, and the tick starts a check o
 if the stamp is unchanged since the last observation and no interaction is active.
 
 The controller passes one `OverlapMaterialCache` to
-`PlateOverlapAnalyzer.Capture(parts, cache)` and its last published report to
+`PlateOverlapAnalyzer.CapturePlate(plate, cache)` and its last published report to
 `Analyze(snapshot, previous)`. The cache keeps each clean `Program`'s converted
 entities and prepared, validated material (weakly keyed by program reference; a
 changed code count or rotation is detected). Preparing material dominates
@@ -311,9 +311,8 @@ candidate pair and placing markers takes median 0.05 ms, p99 34 ms and max 76 ms
 took up to 2.6 s on the same plates. On those plates Clipper2 and the previous kernel
 found identical pair, clamp and issue sets. Areas differed by at most 0.0002 square
 units, always smaller from the kernel, consistent with its dropping fragments below
-its area threshold. With the previous kernel, an
-incremental recheck after moving one part took median 0.1 ms, p99 20 ms and max
-35 ms. A comparison against uncached full analysis over 2505 edits (nudge, drag onto
+its area threshold. An incremental recheck after moving one part was measured only with the previous kernel
+(median 0.1 ms, p99 20 ms, max 35 ms) and has not been re-measured with Clipper2. A comparison against uncached full analysis over 2505 edits (nudge, drag onto
 another part, move three, delete first, swap order) matched exactly. It checks freshness before
 publication and painting. Handle destruction/disposal cancels work and releases
 paths; old completions cannot replace a newer report. Snapshot conversion and
@@ -347,7 +346,7 @@ inputs, snapshot isolation, read-only output, cutting-program independence, and
 cancellation. Run:
 
 ```sh
-dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter 'FullyQualifiedName~PlateOverlapAnalyzerTests|FullyQualifiedName~OverlapReportStateTests|FullyQualifiedName~PolygonAreaMomentsTests|FullyQualifiedName~OverlapPairPresentationTests|FullyQualifiedName~OverlapHoverPagesTests|FullyQualifiedName~IncrementalOverlapAnalysisTests|FullyQualifiedName~OverlapAutoCheckSchedulerTests|FullyQualifiedName~OverlapMarkerTests|FullyQualifiedName~PolyLabel'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter 'FullyQualifiedName~PlateOverlapAnalyzerTests|FullyQualifiedName~OverlapReportStateTests|FullyQualifiedName~PolygonAreaMomentsTests|FullyQualifiedName~OverlapPairPresentationTests|FullyQualifiedName~OverlapHoverPagesTests|FullyQualifiedName~IncrementalOverlapAnalysisTests|FullyQualifiedName~OverlapAutoCheckSchedulerTests|FullyQualifiedName~OverlapMarkerTests|FullyQualifiedName~PolyLabel'
 ```
 
 `IncrementalOverlapAnalysisTests` compares incremental rechecks with uncached full
