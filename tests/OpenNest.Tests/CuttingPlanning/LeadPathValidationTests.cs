@@ -49,7 +49,7 @@ public class LeadPathValidationTests
 
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(69.833896, 18.839189)] // A rotated part's window edge, as on a real nest.
+    [InlineData(69.833896, 18.839189)] // A rotated part's window edge.
     [InlineData(-14.2733, 31.610594)]
     public void ArcLeadTangentToAWindowEdge_TouchesOnlyAtItsJoint(double dx, double dy)
     {

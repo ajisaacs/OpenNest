@@ -8,7 +8,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 /// <summary>
 /// Without salvage credit (desktop Auto Nest on one plate size) every complete one-sheet layout
 /// costs the same, so engines must break the tie toward the larger free offcut. Shaped after
-/// a real job: four 7.083 x 22.577 and four 6.236 x 18.688 boxes on a clamped 60 x 120 sheet,
+/// a job of four 7.083 x 22.577 and four 6.236 x 18.688 boxes on a clamped 60 x 120 sheet,
 /// which once nested 27.86" long when turning two of the smaller boxes fits it in 21.3".
 /// </summary>
 public class CompactTieBreakTests

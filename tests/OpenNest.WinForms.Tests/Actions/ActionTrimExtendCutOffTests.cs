@@ -23,7 +23,7 @@ public class ActionTrimExtendCutOffTests
         (bool)typeof(PlateView).GetMethod("IsInputKey", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(view, new object[] { key })!;
 
-    // A real nest's plate: the vertical at X 70.22 stops at the full-length horizontal separator.
+    // The vertical at X 70.22 stops at the full-length horizontal separator.
     private static (Plate Plate, CutOff Vertical, CutOff Horizontal) Junction()
     {
         var plate = new Plate(48, 96);

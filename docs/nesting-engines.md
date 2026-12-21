@@ -37,9 +37,9 @@ Without it every engine runs as described here.
 ### Leftovers after a fill
 
 The four fill strategies fill the high-demand parts first, then place the leftovers in two orders
-and keep whichever the strategy's own comparer ranks better as a whole layout; a tie keeps pack-
-first. Neither order wins every job: pairs reach the gaps a fill leaves before singles take them,
-but plain rectangles often pack tighter one at a time.
+and keep whichever the strategy's own comparer ranks better as a whole layout; a tie keeps
+pack-first. Neither order wins every job: pairs reach the gaps a fill leaves before singles take
+them, but plain rectangles often pack tighter one at a time.
 
 - Pack first packs everything but quantity-two items into the largest remnant, then places those as
   best-fit pairs.
@@ -113,7 +113,7 @@ valid at box contact.
 
 Picking each sheet by its look-ahead cost favors the densest sheet, and a sheet of small parts packs
 densest. On a job mixing large plates with small parts that spends the first sheets on the small
-parts alone and leaves each large plate a sheet with an empty strip beside it. On one real job (35 x
+parts alone and leaves each large plate a sheet with an empty strip beside it. On one shop job (35 x
 57 to 65 x 89 plates, 5 x 28 angles and 9 x 4 tabs, 219 parts on five stock sizes) sheet 1 held 109
 small parts and the plates followed one or two to a sheet, 28 sheets and 220,032 sq in in all.
 
@@ -129,7 +129,7 @@ holding a plate with small parts in its gaps.
 #### Squeezing the last sheet
 
 The fit rules pack into the whole sheet, so when the last sheet has room to spare they spread the
-remaining parts out and rarely find the shortest strip that holds them. On one real job (14 4.168 x
+remaining parts out and rarely find the shortest strip that holds them. On one shop job (14 4.168 x
 1.5 stops and 14 2 x 2 plates on a clamped 26 x 26 sheet) every rule stopped 8.0 high, while the
 hand layout holds all 28 under 7.5 and leaves a half-inch-deeper drop. So when some rule places all
 the remaining demand on a sheet, Rectangles packs that demand again into a bin cut shorter, and
@@ -513,7 +513,7 @@ strategy variants kept, so the grouped and banded variants after it run as witho
 does not improve keeps its layout. It comes before them because they can take minutes on a big
 job, and the large-first plan is often the one worth showing.
 
-On a real job (58 bars of 82 x 7, 32 strips of 43 x 6, 58 small plates and 140 interlocking
+On a shop job (58 bars of 82 x 7, 32 strips of 43 x 6, 58 small plates and 140 interlocking
 triangles, 1/4 stainless on seven stock sizes with salvage credit) the variants before it took 12
 sheets: four of small parts first, then the bars six to a 48 x 96. Rectangles' large-first run had
 7 sheets at 55,594 sq in net. Large first, the bars sit eight to a 60-inch-wide sheet with the
@@ -774,7 +774,7 @@ the fine grid refuses is passed over for the next, at most 4000 per part. A part
 tries quarter turns, eighth turns and the turns laying its two longest convex-hull edges along the
 sheet's axes; a limited part tries its legal angles (eight sweep samples at most).
 
-On seven real jobs (one to 292 parts, `--parallel 1`, 6" minimum salvage) every Raster layout
+On seven shop jobs (one to 292 parts, `--parallel 1`, 6" minimum salvage) every Raster layout
 was valid. It matched Irregular's sheet count on five, in 0.6 to 2.3 s where Irregular took 11 to
 78 s, at under 1 to 4% more salvage-credited cost; it took a third sheet where Irregular used two on
 a job of ten large plates, and 24 s on a job offering seven stock sizes. It suits a quick look at a
@@ -972,7 +972,7 @@ between 0.10 and 0.35 it compares lattice-plus-NFP with NFP-only counts; above 0
 NFP first, then the lattice fill if demand remains, taking the higher-count valid proposal.
 Those comparisons are between copies of one part, so count and area agree.
 A 0.20 NFP-only rule would lose a second 4-inch square in a 10-inch round hole.
-Six geometry-only, anonymized real-job probes and neutral ring fixtures informed
+Six geometry-only, anonymized shop-job probes and neutral ring fixtures informed
 the search-order hints; these limited cases are not a global density guarantee.
 
 Every such hole is also packed by `CutoutPackerProposal`: the Irregular engine's

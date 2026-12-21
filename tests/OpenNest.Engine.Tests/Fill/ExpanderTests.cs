@@ -933,7 +933,7 @@ public class ExpanderTests
     [Fact]
     public void Separate_SqueezedMiddlePart_PartnersShareTheShortfall()
     {
-        // A column like one on a real job's plate: 3.75 x 9 parts, gaps 0.25 then 0.257,
+        // A column of 3.75 x 9 parts, gaps 0.25 then 0.257,
         // selected out of stacking order. A half push lands a part between two
         // short gaps just past the trigger; unless its partners take their share
         // too, the next pair pushes it straight back and the column stalls.

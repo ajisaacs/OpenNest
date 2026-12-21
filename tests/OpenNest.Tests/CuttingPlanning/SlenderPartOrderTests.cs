@@ -7,8 +7,8 @@ using OpenNest.Geometry;
 namespace OpenNest.Tests.CuttingPlanning;
 
 /// <summary>
-/// A long strip standing beside a stack of rows (on a real nest, one terminal turned upright
-/// beside the others) is cut where the tool reaches it, its top end, not where its center sits halfway up.
+/// A long strip standing beside a stack of rows (one terminal turned upright beside the others)
+/// is cut where the tool reaches it, its top end, not where its center sits halfway up.
 /// </summary>
 public class SlenderPartOrderTests
 {

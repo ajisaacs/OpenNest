@@ -576,7 +576,7 @@ namespace OpenNest.Engine.Fill
             // grid dedup never tiles it. The grid of whole pairs is tried too, after the others,
             // leaving the strip to the remnant fill. Only a fill without a quantity tries it: a
             // capped fill (Auto Nest's) ranks its layouts by more than count, and a whole-pair grid
-            // that wins there by one part can end its sheet later (seen on a real job).
+            // that wins there by one part can end its sheet later.
             var wholeGrids = new List<FillLinear.DeferredGrid>();
             var wholeEngine = new FillLinear(workArea, partSpacing) { Label = "Pairs", PartialCopies = false };
 

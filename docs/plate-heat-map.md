@@ -245,7 +245,7 @@ zones by 43% and the median pierce from 70 to 18 °C for 3% more cut time; the s
 
 ### Grid strides and clusters
 
-The line rule tests only where a line starts. On a real nest (666 parts, 659 of them 1.15 x 0.75 in
+The line rule tests only where a line starts. On a shop job (666 parts, 659 of them 1.15 x 0.75 in
 washers, 0.12 in mild steel, 20 °C limit) the rule alone, cutting the nearest line under the limit,
 measured line starts of 7 °C but a median part start of 87 °C: each line ran into heat its
 neighbors left. With a limit on, the planner now cuts:

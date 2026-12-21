@@ -22,7 +22,7 @@ public class MaterialDensityLookupTests
     [Fact]
     public void Resolve_ExactGradeOnAnotherMachineBeatsTheSameNameOnTheNestMachine()
     {
-        // As on a real nest: CL-980 lists only 304; the 310 grade lives on another machine.
+        // CL-980 lists only 304; the 310 grade lives on another machine.
         var machine = Machine(M("Stainless Steel", "304", 0.289));
         var catalog = new[] { M("Stainless Steel", "304", 0.289), M("stainless steel", " 310 ", 0.287) };
 

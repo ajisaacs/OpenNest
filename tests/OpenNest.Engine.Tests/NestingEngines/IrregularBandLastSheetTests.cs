@@ -9,7 +9,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 
 /// <summary>
 /// Irregular bands the last sheet of each plan it makes its best: the like parts that end a job
-/// as their Lattice patterns side by side. On a real job (six 43 x 6 strips, 27 small plates and
+/// as their Lattice patterns side by side. On a job (six 43 x 6 strips, 27 small plates and
 /// 106 interlocking triangles ending a nine-sheet plan on 48 x 144) the frontier packer set the
 /// triangles down one at a time and the sheet ended at 120.8; banded it ends at 114.6. That sheet
 /// takes about twenty seconds to band, so smaller ones are tested here.

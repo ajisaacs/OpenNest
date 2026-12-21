@@ -16,7 +16,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 public class RectanglesSqueezeTests
 {
     /// <summary>
-    /// A real job: 14 stops (4.168 x 1.5) and 14 plates (2 x 2) on a 26 x 26 sheet with a
+    /// 14 stops (4.168 x 1.5) and 14 plates (2 x 2) on a 26 x 26 sheet with a
     /// front clamp. Every fit rule on the whole sheet stopped at 8.0 high; the shop's hand layout
     /// holds all 28 under 7.5 (three rows of four stops, two stops on end over the clamp, a 2 x 2
     /// block of plates, then a row of plates across the top), leaving an 18" drop.

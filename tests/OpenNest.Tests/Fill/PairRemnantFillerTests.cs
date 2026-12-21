@@ -65,7 +65,7 @@ public class PairRemnantFillerTests
     /// <summary>
     /// A grid ending 5.75 short of both the top and the right of a 20 x 20 work area leaves an
     /// L: the top strip at full width holds 9 rectangles and the right strip at full height 9,
-    /// but the top strip and the column beside the grid hold 15 together (as on a real job).
+    /// but the top strip and the column beside the grid hold 15 together.
     /// </summary>
     [Fact]
     public void Fill_LShapedRemnant_FillsBothStrips()

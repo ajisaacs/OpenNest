@@ -8,7 +8,7 @@ namespace OpenNest.Engine.Tests.NestingEngines;
 
 /// <summary>
 /// Irregular's large-first variants: each sheet packs the large types before any small one. On a
-/// real job (long bars, near-rectangular strips and interlocking triangles on seven stock sizes)
+/// job of long bars, near-rectangular strips and interlocking triangles on seven stock sizes,
 /// sheet-by-sheet cost spent the first sheets on the small parts and left the bars six to a small
 /// sheet, 12 sheets; large first took it to 8 sheets of 3% lower cost than the Rectangles plan.
 /// That job needs about a minute, so here only the splits and the never-worse rule are tested.
