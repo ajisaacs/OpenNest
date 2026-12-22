@@ -212,9 +212,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var holeFeeds = feeds && posted.WriteHoleFeeds;
 
             Line(w, $"G00{Delta(contour.Pierce)}");
-            // A hole after a hole: the height sensor is turned off before the process block too.
+            // A hole after a hole: the height sensor is turned off before the process block too,
+            // always in the PEP form; M50 N only ever follows M07 (as ProNest and PEP write it).
             if (isHole && _previousWasHole)
-                HeightOff(posted.HoleHeightOffCode, w);
+                HeightOff("M50 (HS OFF)", w);
             _previousWasHole = isHole;
             WriteProcess(posted, w);
             if (compensation != null)

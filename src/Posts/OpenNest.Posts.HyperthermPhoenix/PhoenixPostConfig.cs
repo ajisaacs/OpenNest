@@ -1193,7 +1193,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var hole = TrueHole;
             // The cut chart's True Hole classes start at 1 x the thickness; smaller holes are
             // cut as normal holes.
-            if (!UseTrueHole || hole == null || !isCircle || diameter > hole.MaxDiameter
+            if (!UseTrueHole || hole == null || !isCircle
+                || diameter > hole.MaxDiameter + PhoenixPostConfig.ThicknessTolerance
                 || diameter < Thickness - PhoenixPostConfig.ThicknessTolerance)
                 return this;
 

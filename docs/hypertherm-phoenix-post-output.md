@@ -171,9 +171,11 @@ marks or any other cut does not.
   G43 kerf, and its feed is the True Hole feed (no feed word when that feed is empty). A hole
   narrower than the process thickness is cut as a normal hole: the cut chart's True Hole
   classes start at 1 x thickness. A True Hole hole turns height control off with `M50 N`
-  (no comment) wherever a hole writes `M50 (HS OFF)`, as ProNest does where the chart's True
-  Hole class has Disable AHC = 2 (CFF `[AHCOFF]`, l.8171-8183); with the row's **M50 N** box
-  unticked it writes plain `M50`. Freeze holes adds no second `M50 N` on a True Hole. Larger
+  (no comment) after its `M07`, as ProNest does where the chart's True Hole class has Disable
+  AHC = 2 (CFF `[AHCOFF]`, l.8171-8183); with the row's **M50 N** box unticked it writes plain
+  `M50`. The torch-off `M50 (HS OFF)` written before the process block of a hole that follows
+  a hole stays in that form on a True Hole too. A circle within 0.001 in of **Max diameter**
+  counts as a True Hole. Freeze holes adds no second `M50 N` on a True Hole. Larger
   holes, non-round holes and every hole of a process whose box is not ticked keep the process's
   own values. See [True Hole](#true-hole).
 - **Early Off.** When the process has an Early Off distance (not empty, not 0) and writes

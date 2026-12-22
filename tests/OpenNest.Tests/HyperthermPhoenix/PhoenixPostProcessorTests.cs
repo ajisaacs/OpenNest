@@ -1047,6 +1047,36 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void TrueHoleAfterAHole_WritesM50NOnlyAfterM07()
+    {
+        var config = ConfigWithRow(p => p.UseTrueHole = true);
+        config.TrueHoles.Add(new PhoenixTrueHoleRow
+        {
+            MaterialName = "Mild Steel",
+            Thickness = 0.25,
+            Amps = 130,
+            MaterialCode = "1.99",
+            GasCode = 3,
+            Kerf = 0.127,
+            ArcVoltage = 120,
+            PierceTime = 0.2,
+            PierceHeightPercent = 250,
+            CutHeight = 0.1,
+            TransferHeightPercent = 150,
+            Feed = 54,
+            MaxDiameter = 0.626,
+        });
+
+        var text = PostText(config, HolesNest(true, (3, 5, 0.5), (7, 5, 0.5)));
+
+        // Torch off between holes: the PEP form, never M50 N (ProNest and PEP both write
+        // M50 N only after M07).
+        Assert.Matches(@"\r\nG00[^\r]*\r\nM50 \(HS OFF\)\r\nG59 V502 F34\r\n", text);
+        Assert.DoesNotMatch(@"\r\nG00[^\r]*\r\nM50 N\r\n", text);
+        Assert.Equal(2, Regex.Matches(text, @"\r\nM07\r\nM50 N\r\n").Count);
+    }
+
+    [Fact]
     public void TrueHoleLeadInFeed_GoesBeforeTheLeadInAndTheHoleFeedAfterIt()
     {
         var config = ConfigWithRow(p => p.UseTrueHole = true);

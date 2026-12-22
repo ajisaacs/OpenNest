@@ -109,6 +109,14 @@ public class PhoenixPostConfigTests
     }
 
     [Fact]
+    public void ForHole_ACircleAtTheMaxDiameterWithinTolerance_IsATrueHole()
+    {
+        var process = WithTrueHole();
+        Assert.NotSame(process, process.ForHole(true, 0.6265));
+        Assert.Same(process, process.ForHole(true, 0.628));
+    }
+
+    [Fact]
     public void ForHole_SmallCircle_UsesTheTrueHoleValues()
     {
         var process = WithTrueHole();
@@ -141,7 +149,7 @@ public class PhoenixPostConfigTests
     }
 
     [Theory]
-    [InlineData(true, true, 0.627)]
+    [InlineData(true, true, 0.628)]
     [InlineData(true, false, 0.5)]
     [InlineData(false, true, 0.5)]
     public void ForHole_OtherwiseUsesThisProcess(bool use, bool isCircle, double diameter)
