@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using OpenNest.Posts.HyperthermPhoenix;
 
@@ -194,5 +197,119 @@ public class PhoenixPostConfigTests
 
         config.Processes.Reverse();
         Assert.Equal(130, config.Find("Mild Steel", 0.3755).Amps);
+    }
+
+    private static string ShippedJson()
+    {
+        const string name = "OpenNest.Posts.HyperthermPhoenix.json";
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            var path = Path.Combine(dir.FullName, "src", "Posts", "OpenNest.Posts.HyperthermPhoenix",
+                name);
+            if (File.Exists(path))
+                return File.ReadAllText(path);
+        }
+        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name));
+    }
+
+    private static IEnumerable<JsonElement> Strings(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                yield return element;
+                break;
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                    foreach (var value in Strings(property.Value))
+                        yield return value;
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                    foreach (var value in Strings(item))
+                        yield return value;
+                break;
+        }
+    }
+
+    [Fact]
+    public void ShippedTable_LoadsEveryCorpusProcess()
+    {
+        var json = ShippedJson();
+        var config = PhoenixPostConfig.FromJson(json);
+
+        Assert.Equal(23, config.Processes.Count);
+        Assert.Equal(6, config.Processes.Count(p => p.TrueHole != null));
+        Assert.All(
+            config.Processes,
+            p =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(p.MaterialName));
+                Assert.False(string.IsNullOrWhiteSpace(p.ThicknessLabel));
+                Assert.False(string.IsNullOrWhiteSpace(p.MaterialCode));
+                Assert.True(p.GasCode > 0 && p.ThicknessCode > 0 && p.Kerf > 0 && p.Amps > 0);
+                Assert.False(p.UseTrueHole);
+                Assert.False(p.RetractToTransferHeight);
+                Assert.Equal(p.WriteFeeds, p.ExternalFeed > 0);
+            }
+        );
+        using var document = JsonDocument.Parse(json);
+        Assert.All(Strings(document.RootElement), s => Assert.NotEqual("", s.GetString()));
+    }
+
+    [Fact]
+    public void ShippedTable_KeepsTheSliceOneRowsAndSpotValues()
+    {
+        var config = PhoenixPostConfig.FromJson(ShippedJson());
+        var defaults = new PhoenixPostConfig();
+        foreach (var expected in defaults.Processes)
+        {
+            var row = config.Find(expected.MaterialName, expected.Thickness);
+            Assert.Equal(expected.Amps, row.Amps);
+            Assert.Equal(expected.MaterialCode, row.MaterialCode);
+            Assert.Equal(expected.Kerf, row.Kerf);
+            Assert.Equal(expected.ArcVoltage, row.ArcVoltage);
+            Assert.Equal(expected.PierceTime, row.PierceTime);
+            Assert.Equal(expected.ExternalFeed, row.ExternalFeed);
+            Assert.Equal(expected.InternalFeed, row.InternalFeed);
+            Assert.Equal(expected.Thickness, row.Thickness);
+        }
+
+        var fine = config.Find("Mild Steel", 0.75);
+        Assert.Equal("1.97", fine.MaterialCode);
+        Assert.Equal(260, fine.Amps);
+        Assert.Equal(0.163, fine.Kerf);
+        Assert.Equal(0.111, fine.EarlyOff);
+        Assert.Equal(48, fine.InternalFeedFor(2.5), 9);
+        Assert.Equal(64, fine.InternalFeedFor(4.123), 9);
+        Assert.Equal(80, fine.InternalFeedFor(5.11), 9);
+        Assert.Equal(0.186, fine.TrueHole.Kerf);
+        Assert.Equal(1.648, fine.TrueHole.MaxDiameter);
+        Assert.Equal(35, fine.TrueHole.Feed);
+
+        var thick = config.Find("Mild Steel", 0.5);
+        Assert.Equal(260, thick.Amps);
+        Assert.Null(thick.TrueHole.Feed);
+        Assert.Equal(0.185, thick.TrueHole.Kerf);
+
+        var mild = config.Find("Mild Steel", 0.375);
+        Assert.Equal(260, mild.Amps);
+        Assert.Null(mild.TrueHole);
+        var mild130 = config.Processes.Single(p =>
+            p.MaterialName == "Mild Steel" && p.Thickness == 0.375 && p.Amps == 130
+        );
+        Assert.Equal(0.132, mild130.TrueHole.Kerf);
+        Assert.Equal(45, mild130.TrueHole.Feed);
+
+        var plain = config.Find("Mild Steel", 0.12);
+        Assert.Equal(80, plain.Amps);
+        var cutChart = config.Processes.Single(p => p.Thickness == 0.12 && p.Amps == 50);
+        Assert.False(cutChart.WriteFeeds);
+
+        var stainless = config.Processes.Where(p => p.ThicknessLabel == "5/8"
+            && p.MaterialName == "Stainless Steel").ToList();
+        Assert.Equal(new[] { "2", "2.00" }, stainless.Select(p => p.MaterialCode));
+        Assert.Empty(config.Find("Stainless Steel", 0.375).InternalFeedClasses);
+        Assert.Equal(40, config.Find("Stainless Steel", 0.375).InternalFeedFor(1.0));
     }
 }

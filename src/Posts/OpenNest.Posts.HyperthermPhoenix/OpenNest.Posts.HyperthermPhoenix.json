@@ -3,20 +3,96 @@
   "Processes": [
     {
       "MaterialName": "Mild Steel",
-      "Thickness": 0.25,
-      "ThicknessLabel": "1/4",
-      "Amps": 130,
+      "Thickness": 0.12,
+      "ThicknessLabel": "11GA",
+      "Amps": 80,
       "MaterialCode": "1",
       "GasCode": 2,
-      "ThicknessCode": 29,
-      "Kerf": 0.071,
-      "ArcVoltage": 127,
-      "PierceTime": 0.3,
+      "ThicknessCode": 27,
+      "Kerf": 0.05,
+      "ArcVoltage": 116,
+      "PierceTime": 0.2,
+      "PierceHeightPercent": 150,
+      "CutHeight": 0.1,
+      "TransferHeightPercent": 150,
+      "ExternalFeed": 217,
+      "InternalFeed": 217,
+      "WriteFeeds": true,
+      "EarlyOff": 0.053,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.12,
+      "ThicknessLabel": "11GA",
+      "Amps": 50,
+      "MaterialCode": "1",
+      "GasCode": 3,
+      "ThicknessCode": 27,
+      "Kerf": 0.064,
+      "ArcVoltage": 119,
+      "PierceTime": 0.2,
       "PierceHeightPercent": 200,
-      "CutHeight": 0.11,
+      "CutHeight": 0.06,
       "TransferHeightPercent": 200,
-      "ExternalFeed": 150,
-      "InternalFeed": 150
+      "ExternalFeed": 0,
+      "InternalFeed": 0,
+      "WriteFeeds": false,
+      "EarlyOff": 0.053,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.135,
+      "ThicknessLabel": "10GA",
+      "Amps": 50,
+      "MaterialCode": "1",
+      "GasCode": 3,
+      "ThicknessCode": 26,
+      "Kerf": 0.063,
+      "ArcVoltage": 120,
+      "PierceTime": 0.2,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.06,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 0,
+      "InternalFeed": 0,
+      "WriteFeeds": false,
+      "EarlyOff": null,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.135,
+      "ThicknessLabel": "10GA",
+      "Amps": 50,
+      "MaterialCode": "1",
+      "GasCode": 3,
+      "ThicknessCode": 26,
+      "Kerf": 0.063,
+      "ArcVoltage": 120,
+      "PierceTime": 0.2,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.06,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 60,
+      "InternalFeed": 48,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1000,
+          "Factor": 0.8
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -33,7 +109,472 @@
       "CutHeight": 0.11,
       "TransferHeightPercent": 200,
       "ExternalFeed": 190,
-      "InternalFeed": 76
+      "InternalFeed": 76,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1.155,
+          "Factor": 0.4
+        },
+        {
+          "MaxSize": 2.125,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 0.8
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.1875,
+      "ThicknessLabel": "3/16",
+      "Amps": 80,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 28,
+      "Kerf": 0.056,
+      "ArcVoltage": 120,
+      "PierceTime": 0.2,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.08,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 155,
+      "InternalFeed": 155,
+      "WriteFeeds": true,
+      "EarlyOff": 0.053,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.25,
+      "ThicknessLabel": "1/4",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 29,
+      "Kerf": 0.071,
+      "ArcVoltage": 127,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 150,
+      "InternalFeed": 150,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 0.703,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 2.03,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.127,
+        "ArcVoltage": 127,
+        "PierceTime": 0.3,
+        "PierceHeightPercent": 200,
+        "CutHeight": 0.11,
+        "TransferHeightPercent": 200,
+        "Feed": 54,
+        "MaxDiameter": 0.626
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.3125,
+      "ThicknessLabel": "5/16",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 30,
+      "Kerf": 0.092,
+      "ArcVoltage": 129,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.12,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 132,
+      "InternalFeed": 132,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 0.5935,
+          "Factor": 0.4
+        },
+        {
+          "MaxSize": 1.663,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.375,
+      "ThicknessLabel": "3/8",
+      "Amps": 260,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 31,
+      "Kerf": 0.1,
+      "ArcVoltage": 150,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 300,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 300,
+      "ExternalFeed": 180,
+      "InternalFeed": 72,
+      "WriteFeeds": true,
+      "EarlyOff": 0.111,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1.125,
+          "Factor": 0.4
+        },
+        {
+          "MaxSize": 26.1615,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.375,
+      "ThicknessLabel": "3/8",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 31,
+      "Kerf": 0.08,
+      "ArcVoltage": 130,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.12,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 110,
+      "InternalFeed": 110,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1.281,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 2.375,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.132,
+        "ArcVoltage": 130,
+        "PierceTime": 0.3,
+        "PierceHeightPercent": 200,
+        "CutHeight": 0.12,
+        "TransferHeightPercent": 200,
+        "Feed": 45,
+        "MaxDiameter": 0.782
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.5,
+      "ThicknessLabel": "1/2",
+      "Amps": 260,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 33,
+      "Kerf": 0.11,
+      "ArcVoltage": 150,
+      "PierceTime": 0.4,
+      "PierceHeightPercent": 300,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 300,
+      "ExternalFeed": 145,
+      "InternalFeed": 145,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.185,
+        "ArcVoltage": 150,
+        "PierceTime": 0.4,
+        "PierceHeightPercent": 300,
+        "CutHeight": 0.11,
+        "TransferHeightPercent": 300,
+        "Feed": null,
+        "MaxDiameter": 0.876
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.5,
+      "ThicknessLabel": "1/2",
+      "Amps": 130,
+      "MaterialCode": "1.97",
+      "GasCode": 2,
+      "ThicknessCode": 33,
+      "Kerf": 0.109,
+      "ArcVoltage": 132,
+      "PierceTime": 0.5,
+      "PierceHeightPercent": 260,
+      "CutHeight": 0.1,
+      "TransferHeightPercent": 260,
+      "ExternalFeed": 70,
+      "InternalFeed": 70,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 2.75,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.111,
+        "ArcVoltage": 132,
+        "PierceTime": 0.5,
+        "PierceHeightPercent": 200,
+        "CutHeight": 0.13,
+        "TransferHeightPercent": 200,
+        "Feed": 38,
+        "MaxDiameter": 0.876
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.625,
+      "ThicknessLabel": "5/8",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 35,
+      "Kerf": 0.089,
+      "ArcVoltage": 135,
+      "PierceTime": 1,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.15,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 60,
+      "InternalFeed": 24,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1.813,
+          "Factor": 0.4
+        },
+        {
+          "MaxSize": 4.08,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.625,
+      "ThicknessLabel": "5/8",
+      "Amps": 260,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 35,
+      "Kerf": 0.115,
+      "ArcVoltage": 155,
+      "PierceTime": 0.5,
+      "PierceHeightPercent": 250,
+      "CutHeight": 0.14,
+      "TransferHeightPercent": 250,
+      "ExternalFeed": 115,
+      "InternalFeed": 115,
+      "WriteFeeds": true,
+      "EarlyOff": 0.111,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.206,
+        "ArcVoltage": 155,
+        "PierceTime": 0.5,
+        "PierceHeightPercent": 250,
+        "CutHeight": 0.14,
+        "TransferHeightPercent": 250,
+        "Feed": 35,
+        "MaxDiameter": 1.0
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.75,
+      "ThicknessLabel": "3/4",
+      "Amps": 260,
+      "MaterialCode": "1.97",
+      "GasCode": 2,
+      "ThicknessCode": 36,
+      "Kerf": 0.163,
+      "ArcVoltage": 158,
+      "PierceTime": 0.6,
+      "PierceHeightPercent": 389,
+      "CutHeight": 0.09,
+      "TransferHeightPercent": 389,
+      "ExternalFeed": 80,
+      "InternalFeed": 64,
+      "WriteFeeds": true,
+      "EarlyOff": 0.111,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 3.03,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 4.6165,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false,
+      "TrueHole": {
+        "MaterialCode": "1.99",
+        "GasCode": 3,
+        "Kerf": 0.186,
+        "ArcVoltage": 159,
+        "PierceTime": 0.6,
+        "PierceHeightPercent": 250,
+        "CutHeight": 0.14,
+        "TransferHeightPercent": 250,
+        "Feed": 35,
+        "MaxDiameter": 1.648
+      }
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 1.375,
+      "ThicknessLabel": "1 3/8",
+      "Amps": 260,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 42,
+      "Kerf": 0.175,
+      "ArcVoltage": 165,
+      "PierceTime": 3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.19,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 35,
+      "InternalFeed": 28,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1000,
+          "Factor": 0.8
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.1875,
+      "ThicknessLabel": "3/16",
+      "Amps": 80,
+      "MaterialCode": "2",
+      "GasCode": 22,
+      "ThicknessCode": 28,
+      "Kerf": 0.044,
+      "ArcVoltage": 110,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 150,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 150,
+      "ExternalFeed": 60,
+      "InternalFeed": 36,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1.469,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -50,7 +591,158 @@
       "CutHeight": 0.12,
       "TransferHeightPercent": 200,
       "ExternalFeed": 75,
-      "InternalFeed": 75
+      "InternalFeed": 75,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.375,
+      "ThicknessLabel": "3/8",
+      "Amps": 130,
+      "MaterialCode": "2",
+      "GasCode": 23,
+      "ThicknessCode": 31,
+      "Kerf": 0.107,
+      "ArcVoltage": 153,
+      "PierceTime": 0.8,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.12,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 50,
+      "InternalFeed": 40,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.5,
+      "ThicknessLabel": "1/2",
+      "Amps": 130,
+      "MaterialCode": "2",
+      "GasCode": 23,
+      "ThicknessCode": 33,
+      "Kerf": 0.109,
+      "ArcVoltage": 160,
+      "PierceTime": 1.3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.14,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 30,
+      "InternalFeed": 24,
+      "WriteFeeds": true,
+      "EarlyOff": 0.084,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 3.75,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.625,
+      "ThicknessLabel": "5/8",
+      "Amps": 130,
+      "MaterialCode": "2",
+      "GasCode": 23,
+      "ThicknessCode": 35,
+      "Kerf": 0.123,
+      "ArcVoltage": 168,
+      "PierceTime": 0.8,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.15,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 25,
+      "InternalFeed": 20,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 0.875,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 23.937,
+          "Factor": 0.8
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.625,
+      "ThicknessLabel": "5/8",
+      "Amps": 130,
+      "MaterialCode": "2.00",
+      "GasCode": 23,
+      "ThicknessCode": 35,
+      "Kerf": 0.123,
+      "ArcVoltage": 168,
+      "PierceTime": 0.8,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.15,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 25,
+      "InternalFeed": 25,
+      "WriteFeeds": true,
+      "EarlyOff": 0.083,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.75,
+      "ThicknessLabel": "3/4",
+      "Amps": 130,
+      "MaterialCode": "2",
+      "GasCode": 23,
+      "ThicknessCode": 36,
+      "Kerf": 0.114,
+      "ArcVoltage": 176,
+      "PierceTime": 0.5,
+      "PierceHeightPercent": 180,
+      "CutHeight": 0.17,
+      "TransferHeightPercent": 180,
+      "ExternalFeed": 15,
+      "InternalFeed": 9,
+      "WriteFeeds": true,
+      "EarlyOff": null,
+      "InternalFeedClasses": [
+        {
+          "MaxSize": 40.5,
+          "Factor": 0.6
+        },
+        {
+          "MaxSize": 1000,
+          "Factor": 1
+        }
+      ],
+      "RetractToTransferHeight": false,
+      "UseTrueHole": false
     }
   ]
 }
