@@ -361,20 +361,23 @@ namespace OpenNest.CNC.Thermal
             straightSteps = 0;
         }
 
-        /// <summary>Index of the largest value, or -1 when every value is zero or less.</summary>
-        public static int IndexOfMax(ReadOnlySpan<float> values)
+        /// <summary>
+        /// The cell with the largest of <paramref name="values"/> (<see cref="Temperatures"/> or
+        /// <see cref="Peaks"/>) whose material is still there, or -1 when none is above zero.
+        /// </summary>
+        public int HottestCell(ReadOnlySpan<float> values)
         {
-            var best = -1;
+            var hottest = -1;
             var max = 0f;
             for (var i = 0; i < values.Length; i++)
             {
-                if (values[i] > max)
+                if (values[i] > max && !IsRemoved(i))
                 {
                     max = values[i];
-                    best = i;
+                    hottest = i;
                 }
             }
-            return best;
+            return hottest;
         }
 
         // The finest cell, from the coarsest default halved down to the finest, whose whole run

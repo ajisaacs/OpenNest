@@ -547,7 +547,7 @@ namespace OpenNest.Forms
                 return;
             var heat = overlay.Heat;
             var values = heatBox.SelectedIndex == 2 ? heat.Peaks : heat.Temperatures;
-            var hottest = PlateHeatSimulation.IndexOfMax(values);
+            var hottest = heat.HottestCell(values);
             var hottestNow = hottest < 0 ? 0 : values[hottest];
             var hottestText = TemperatureRise.Format(hottestNow, overlay.TemperatureUnit);
             SetHeatText($"Hottest {hottestText} (estimated)\n{heatScaleText}");

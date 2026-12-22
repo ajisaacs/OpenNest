@@ -147,7 +147,8 @@ layer shows, every cut or cutting part is filled with one neutral gray set apart
 color instead of its drawing color, which would shift the scale's hues; outlines, numbers, pending
 parts and selection keep their usual look. The simulator passes the plate's support
 bed, and its heat label says whether the sheet is cooled by air only or by air and the slats
-(or support grid).
+(or support grid). The hottest temperature it gives is of the material still there, so a dropped
+slug's peak does not count.
 
 Readings, the scale bar and the heat label show rises in °C or °F, as Tools > Options > General
 sets `TemperatureUnit` (`TemperatureRise` in `OpenNest.Desktop`). The heat model, the cutting
