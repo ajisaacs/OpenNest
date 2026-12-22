@@ -649,6 +649,24 @@ and leaves a strip below it for the smaller leg's last two copies, ending the la
 starts while the work spent stays under three work budgets and replaces the result only by
 beating it, with its own tail re-plan.
 
+Building the patterns is most of the pass's time, each a whole Fill of its own, so three things
+hold it down:
+
+- A box that came back with fewer copies than were asked for holds no more, so its pattern also
+  answers every other quantity of at least as many. It is charged as if filled, so the layout is
+  the one filling it again would give.
+- A stock is not packed when the sheets so far, that sheet and the least the parts left over could
+  cost (their material at the cheapest rate any stock offers, or in whole sheets when there is one
+  stock) already cost more than the best plan. The pass ends when no stock is left.
+- The plan may build 300 patterns of plain parts (`MaxBandEffort`). A part of more than 50 outline
+  points counts by the square of its points, because Fill tests outline against outline: a pattern
+  of a part with 300 points takes a minute or more, a plain part's about a second. The types of one
+  sheet's bands share what is left evenly and stop refining their bands when their share is spent,
+  each keeping at least its first pattern; strips started after that are columns only, and the
+  sheets after it take the ordinary fill. Banding the last sheet has the same limit, per sheet.
+  The work budget alone did not bound the pass: it is read only between strips and trials, and a
+  job of five detailed parts on four stocks built patterns for hours.
+
 Bands cost seconds of Lattice fills whatever their size, so each band pattern is charged at least
 100,000 work when the search first asks for it (about two seconds of frontier work), and the strip
 fills of one stock share one work budget over all the plan's sheets; once it is spent the sheet
@@ -1192,7 +1210,7 @@ log: an engine chosen by name writes none. Utilization is part material over who
 | `candidate.start`, `candidate.finished`, `candidate.failed`, `candidate.noResult` | Each engine's time, validity and violations, unplaced parts, cost, per-sheet utilization |
 | `default.betterPlan`, `default.chosen` | When the best plan improved; the winner, why, and its cost margin over the runner-up |
 | `irregular.start`, `irregular.passStart`, `irregular.pass`, `irregular.skip` | Orientations per part type; each pass's time, work and whether it changed the plan; what was skipped and why |
-| `irregular.decode` | Each whole-job decode: strategy, time, work, sheet trials, cost and per-sheet utilization |
+| `irregular.decode` | Each whole-job decode: strategy, time, work, sheet trials, band patterns built, cost and per-sheet utilization |
 | `irregular.tailReplan`, `irregular.reduceSplit`, `irregular.bandLastSheet`, `irregular.squeeze` | Whether each improvement attempt packed and what it saved |
 | `rectangles.run`, `rectangles.chosen` | The cost-first and large-first runs |
 | `raster.variant`, `raster.invalidVariant`, `raster.chosen` | All decode variants, best first |

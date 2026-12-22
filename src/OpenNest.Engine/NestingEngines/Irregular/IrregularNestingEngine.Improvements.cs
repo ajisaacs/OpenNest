@@ -250,7 +250,8 @@ public sealed partial class IrregularNestingEngine
                 {
                     FrontierPacker Gaps() => new(types, cache, pairs, stock, PackAxis.X, 1.0, tailWork, clamps: clamps);
                     fill = new BandedFill(types, catalog, stock, clamps, Gaps, CompareSheets,
-                        tailWork, tailWork.Value + workBudget, lowerBands: false).Fill(demand, token);
+                        tailWork, tailWork.Value + workBudget, lowerBands: false,
+                        bandLimit: catalog.BandEffort + engine.MaxBandEffort).Fill(demand, token);
                     if (fill != null && fill.Parts.Count != last.Parts.Count)
                         fill = null;
                     tailBands[key] = fill;

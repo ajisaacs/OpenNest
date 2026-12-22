@@ -46,6 +46,22 @@ public sealed partial class IrregularNestingEngine
         /// <summary>Work at which the current grouped plan stops starting new fills.</summary>
         private long groupedBudget;
 
+        /// <summary>Cost of the plan the decode under way has to beat; infinite when there is none.</summary>
+        private double costToBeat = double.PositiveInfinity;
+
+        /// <summary>Relative slack on the parts' material area in <see cref="LeastCostWith"/>.</summary>
+        private const double AreaSlack = 1e-6;
+
+        /// <summary>Per type, its material area; zero when it cannot be read.</summary>
+        private readonly double[] materialAreas = types.Select(t =>
+            JobPartGeometry.TryRead(t.Part.Geometry)?.MaterialArea is double area && double.IsFinite(area) ? area : 0).ToArray();
+
+        /// <summary><see cref="BandEffort"/> when the plan under way started.</summary>
+        private long bandEffortBefore;
+
+        /// <summary>Band patterns charged so far, over all catalogs (<see cref="BlockCatalog.BandEffort"/>).</summary>
+        private long BandEffort => blocks.Values.Sum(catalog => catalog.BandEffort);
+
         /// <summary>
         /// Work each stock's strip fills (<see cref="BandedFill.FillStrips"/>) may still spend in the
         /// banded plan under way, by stock id; a stock not listed has a whole work budget left.
@@ -187,16 +203,28 @@ public sealed partial class IrregularNestingEngine
         /// Decodes the whole demand under <paramref name="strategy"/> and returns the best plan
         /// found, leaving the others in <see cref="Alternatives"/>.
         /// </summary>
-        public Plan Plan(int[] demand, Strategy strategy)
+        /// <param name="toBeat">When set, a complete plan the result is wanted only to beat: a stock
+        /// that cannot lead to one as cheap is not packed, and the decode ends when none can.</param>
+        public Plan Plan(int[] demand, Strategy strategy, Plan? toBeat = null)
         {
             groupedBudget = Work.Value + workBudget;
+            bandEffortBefore = BandEffort;
+            costToBeat = toBeat is { Unplaced: 0 } ? toBeat.Cost : double.PositiveInfinity;
             stripWork.Clear();
             var finishers = new List<Run>();
             var timer = Stopwatch.StartNew();
             var workBefore = Work.Value;
             var trialsBefore = stockTrials;
-            var run = Decode(demand, strategy, new Dictionary<string, int>(StringComparer.Ordinal), job.Options.MaxPlates, null,
-                finishers);
+            Run run;
+            try
+            {
+                run = Decode(demand, strategy, new Dictionary<string, int>(StringComparer.Ordinal), job.Options.MaxPlates,
+                    null, finishers);
+            }
+            finally
+            {
+                costToBeat = double.PositiveInfinity;
+            }
             // The decode picks each sheet's stock on an estimate of what the leftovers will cost,
             // so a stock that finished the job outright can lose the pick to a plan that ends up
             // dearer. Each such finished plan competes with the decode's own; a tie keeps the decode.
@@ -226,6 +254,7 @@ public sealed partial class IrregularNestingEngine
                 ms = timer.ElapsedMilliseconds,
                 work = Work.Value - workBefore,
                 stockTrials = stockTrials - trialsBefore,
+                bandEffort = BandEffort - bandEffortBefore,
                 cost = best.Cost,
                 unplaced = best.Unplaced,
                 stopReason = best.Reason,
@@ -282,7 +311,7 @@ public sealed partial class IrregularNestingEngine
                     return new Run(sheets, net, NestJobStopReason.PlateLimitReached);
 
                 var forced = sheets.Count == 0 ? first : null;
-                var trials = TrySheets(strategy, remaining, used, sheets.Count, forced, prune: finishers == null);
+                var trials = TrySheets(strategy, remaining, used, sheets.Count, net, forced, prune: finishers == null);
                 if (trials.Count == 0)
                 {
                     var exhausted = job.Plates.Any(s => s.Quantity is int q && used[s.Id] >= q);
@@ -323,7 +352,7 @@ public sealed partial class IrregularNestingEngine
         /// order.
         /// </summary>
         private List<Trial> TrySheets(Strategy strategy, int[] remaining, Dictionary<string, int> used, int sheetIndex,
-            NestPlateStock? only, bool prune)
+            double net, NestPlateStock? only, bool prune)
         {
             var trials = new List<Trial>();
             var areaLeft = AreaOf(remaining);
@@ -337,6 +366,8 @@ public sealed partial class IrregularNestingEngine
                 // Only once the block budget is spent: before that a skipped trial would leave
                 // block attempts and work unspent that a later trial could then use.
                 if (engine.PruneStockTrials && prune && Work.Value >= workBudget && CannotWin(stock, trials, areaLeft))
+                    continue;
+                if (engine.PruneStockTrials && net + LeastCostWith(stock, remaining) > costToBeat * (1 + CostTie))
                     continue;
                 progress?.Report(new NestJobProgress(NestJobStage.EvaluatingCandidate, stock.Id, sheetIndex, 0, 0));
                 var fill = FillSheet(stock, strategy, remaining);
@@ -379,10 +410,13 @@ public sealed partial class IrregularNestingEngine
             Func<IReadOnlyList<int>?, double?, FrontierPacker> packer)
         {
             FrontierPacker Ordinary() => packer(null, null);
+            var bandEffort = engine.MaxBandEffort - (BandEffort - bandEffortBefore);
+            if (bandEffort <= 0)
+                return Ordinary().Fill(remaining, token);
             FrontierPacker Within(OpenNest.Geometry.Box box) => new(types, CacheFor(stock), PairsFor(stock), stock,
                 PackAxis.Y, 1.0, Work, clamps: ClampsFor(stock), typeWeights: weights, within: box);
             BandedFill Bands(long budget) => new(types, BlocksFor(stock), stock, ClampsFor(stock), Ordinary,
-                CompareSheets, Work, budget);
+                CompareSheets, Work, budget, bandLimit: BlocksFor(stock).BandEffort + bandEffort);
 
             // A sheet that cannot take all the remaining parts fills to its end anyway: it keeps
             // whichever places more, the ordinary fill or strips largest part first (one partial
@@ -440,16 +474,42 @@ public sealed partial class IrregularNestingEngine
         /// </summary>
         private bool CannotWin(NestPlateStock stock, List<Trial> trials, double areaLeft)
         {
-            if (trials.Count == 0 || stock.Cost < 0 || areaLeft <= 0)
+            if (trials.Count == 0 || areaLeft <= 0 || LeastNetCost(stock) is not double least)
                 return false;
-            var rate = job.Options.SalvageRate != 0 && job.Options.MinimumSalvageDimension > 0 ? job.Options.SalvageRate : 0;
-            if (rate is < 0 or > 1)
-                return false;
-            var least = (stock.Cost ?? stock.Area) * (1 - rate);
             var ratio = BestRatio(trials);
             var estimate = trials.Min(t => Estimate(t, areaLeft, ratio));
             const double Margin = 1 + 1e-9;
             return least > estimate * Margin && least >= ratio * areaLeft * Margin;
+        }
+
+        /// <summary>A sheet's least possible net cost: the whole sheet, less full salvage credit;
+        /// null when the job's costs or salvage rate allow no such bound.</summary>
+        private double? LeastNetCost(NestPlateStock stock)
+        {
+            var rate = job.Options.SalvageRate != 0 && job.Options.MinimumSalvageDimension > 0 ? job.Options.SalvageRate : 0;
+            return stock.Cost < 0 || rate is < 0 or > 1 ? null : (stock.Cost ?? stock.Area) * (1 - rate);
+        }
+
+        /// <summary>
+        /// The least the remaining parts can cost with <paramref name="stock"/> as their next sheet:
+        /// that sheet, and the material it cannot hold at the cheapest rate any stock offers, or in
+        /// whole sheets when there is one stock. Zero when no such bound holds.
+        /// </summary>
+        private double LeastCostWith(NestPlateStock stock, int[] remaining)
+        {
+            if (double.IsPositiveInfinity(costToBeat))
+                return 0;
+            static double Room(NestPlateStock s) => s.WorkArea.Length * s.WorkArea.Width;
+            var offered = job.Plates.Where(s => s.Quantity != 0).Select(s => (Least: LeastNetCost(s), Room: Room(s))).ToList();
+            if (offered.Any(s => s.Least == null || s.Room <= 0))
+                return 0;
+            var least = LeastNetCost(stock)!.Value;
+            var left = types.Sum(t => remaining[t.Index] * materialAreas[t.Index]) * (1 - AreaSlack) - Room(stock);
+            if (left <= 0)
+                return least;
+            return least + (offered.Count == 1
+                ? System.Math.Ceiling(left / offered[0].Room) * offered[0].Least!.Value
+                : System.Math.Max(offered.Min(s => s.Least!.Value), left * offered.Min(s => s.Least!.Value / s.Room)));
         }
 
         /// <summary>

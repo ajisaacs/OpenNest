@@ -36,6 +36,13 @@ internal sealed class BlockCatalog : IDisposable
     /// </summary>
     private const long BandWork = 100_000;
 
+    /// <summary>Outline points up to which a part's band patterns all count the same toward
+    /// <see cref="BandEffort"/>.</summary>
+    private const int PlainOutline = 50;
+
+    /// <summary>What one band pattern of a plain part adds to <see cref="BandEffort"/>.</summary>
+    public const long PlainBandEffort = PlainOutline * PlainOutline;
+
     /// <summary>Most blocks <see cref="Get"/> prepares per type; bands are not limited.</summary>
     private const int MaxPreparationsPerType = 8;
 
@@ -111,6 +118,21 @@ internal sealed class BlockCatalog : IDisposable
     public bool Capped { get; private set; }
 
     /// <summary>
+    /// The bands charged so far, each counted as the square of its part's outline points: Fill
+    /// tests outline against outline, so a pattern of a part of 300 points takes a minute where a
+    /// plain part's takes a second. <see cref="Request.Cost"/> follows the copies instead, which
+    /// hardly change the time.
+    /// </summary>
+    public long BandEffort { get; private set; }
+
+    /// <summary>What one band pattern of the type adds to <see cref="BandEffort"/>.</summary>
+    public static long EffortOf(PartType type)
+    {
+        long points = System.Math.Max(PlainOutline, type.Orientations[0].Outline.Count);
+        return points * points;
+    }
+
+    /// <summary>
     /// Overlap verdicts every Fill proposal of this catalog shares: the same part is filled in
     /// the same box for one quantity after another, testing the same outlines each time.
     /// </summary>
@@ -118,6 +140,13 @@ internal sealed class BlockCatalog : IDisposable
 
     /// <summary>Guarded by its own lock, as are its entries' members and charge.</summary>
     private readonly Dictionary<PatternKey, BandEntry> bands = new();
+
+    /// <summary>
+    /// Per type and box size, the poses of a band that came back with fewer copies than were asked
+    /// for: all the box takes, so also the band of any other quantity of at least as many. Guarded
+    /// by the lock of <see cref="bands"/>.
+    /// </summary>
+    private readonly Dictionary<(int Type, double Length, double Width), NestJobPlacement[]> fullBoxes = new();
 
     /// <summary>What a pattern is kept under: its type, the copies wanted and the size of its box.</summary>
     private readonly record struct PatternKey(int Type, int Quantity, double Length, double Width);
@@ -406,6 +435,7 @@ internal sealed class BlockCatalog : IDisposable
             if (!entry.Charged)
             {
                 counter.Add(entry.Cost);
+                BandEffort += EffortOf(type);
                 entry.Charged = true;
             }
             if (entry.Members != null)
@@ -436,8 +466,15 @@ internal sealed class BlockCatalog : IDisposable
     {
         var key = request.Key;
         BandEntry? entry;
+        var box = (key.Type, key.Length, key.Width);
+        var cost = System.Math.Max(request.Cost, BandWork);
         lock (bands)
-            bands.TryGetValue(key, out entry);
+        {
+            // Charged as if filled, so the meter, and every later decision it steers, reads the same.
+            if (!bands.TryGetValue(key, out entry) && fullBoxes.TryGetValue(box, out var all)
+                && all.Length <= request.Quantity)
+                bands[key] = entry = new BandEntry(all, cost, rejected: 0);
+        }
         if (entry != null)
             return entry;
         // Types may build bands in parallel: each type's drawing and orientation list are its
@@ -449,7 +486,9 @@ internal sealed class BlockCatalog : IDisposable
         lock (bands)
         {
             if (!bands.TryGetValue(key, out entry))
-                bands[key] = entry = new BandEntry(poses, System.Math.Max(request.Cost, BandWork), rejected);
+                bands[key] = entry = new BandEntry(poses, cost, rejected);
+            if (poses != null && poses.Length < request.Quantity)
+                fullBoxes[box] = poses;
             return entry;
         }
     }

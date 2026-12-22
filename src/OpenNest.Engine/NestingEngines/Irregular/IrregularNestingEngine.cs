@@ -69,6 +69,14 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>Work budgets after which the banded variant does not start.</summary>
     internal const int BandedWorkLimit = 3;
 
+    /// <summary>
+    /// Band patterns (<see cref="BlockCatalog.BandEffort"/>) a banded plan may build before the
+    /// sheets left take the ordinary fill. Building patterns is most of the pass's time, and the
+    /// work budget, read only between strips and trials, let jobs of detailed parts build them for
+    /// hours.
+    /// </summary>
+    internal long MaxBandEffort { get; init; } = 300 * BlockCatalog.PlainBandEffort;
+
     /// <summary>Whether the large-first variants run; off only in tests of the search before them.</summary>
     internal bool LargeFirst { get; init; } = true;
 
@@ -146,7 +154,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
 
     /// <summary>
     /// Whether a tail re-plan's decode skips stock trials that can neither be chosen nor change the
-    /// choice; off only in tests that compare against packing every trial.
+    /// choice, and the banded decode those that cannot beat the best plan; off only in tests that compare against packing every trial.
     /// </summary>
     internal bool PruneStockTrials { get; init; } = true;
 
@@ -487,7 +495,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
                 return;
             }
             token.ThrowIfCancellationRequested();
-            Offer(solver.Plan(demand, Strategy.Banded), banded: true);
+            Offer(solver.Plan(demand, Strategy.Banded, toBeat: Best), banded: true);
         }
 
         /// <summary>

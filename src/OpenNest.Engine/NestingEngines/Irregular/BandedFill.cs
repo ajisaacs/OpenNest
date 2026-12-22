@@ -29,6 +29,11 @@ namespace OpenNest.Engine.NestingEngines.Irregular;
 ///
 /// Without <c>lowerBands</c> a type has only its full-height bands: about half the patterns to
 /// build, for a caller that packs a sheet again and again.
+///
+/// Band searches together stop at about <c>bandLimit</c> on the catalog's
+/// <see cref="BlockCatalog.BandEffort"/>: the types of one search share what is left evenly, set
+/// before it starts, so types searched at once cannot change each other's bands, and each type gets
+/// at least its first pattern. A strip started past the limit is packed as columns only.
 /// </summary>
 internal sealed class BandedFill(
     IReadOnlyList<PartType> types,
@@ -39,7 +44,8 @@ internal sealed class BandedFill(
     Comparison<SheetFill> compare,
     WorkCounter counter,
     long budget,
-    bool lowerBands = true)
+    bool lowerBands = true,
+    long bandLimit = long.MaxValue)
 {
     /// <summary>Fewest copies a band may hold back to be narrower; a third of them when more.</summary>
     private const int MaxHeldBack = 4;
@@ -101,6 +107,18 @@ internal sealed class BandedFill(
     {
         public Dictionary<(int Type, int Copies), List<Band>> Bands { get; } = new();
     }
+
+    /// <summary>What one type's band search may still spend of
+    /// <see cref="BlockCatalog.BandEffort"/>; counted per pattern asked for, kept or not, so it
+    /// reads the same whatever was built before.</summary>
+    private sealed class Allowance(long left)
+    {
+        public bool Spent => left <= 0;
+        public void Take(long effort) => left -= effort;
+    }
+
+    /// <summary>Band effort left before <c>bandLimit</c>.</summary>
+    private long EffortLeft => bandLimit - blocks.BandEffort;
 
     private readonly Box region = stock.WorkArea;
 
@@ -256,8 +274,9 @@ internal sealed class BandedFill(
         if (grouped.Length == 0)
             return options;
         var found = new List<Band>[grouped.Length];
+        var share = EffortLeft / grouped.Length;
         Parallel.For(0, grouped.Length, new ParallelOptions { CancellationToken = token },
-            i => found[i] = BandOptions(grouped[i], remaining[grouped[i]], token));
+            i => found[i] = BandOptions(grouped[i], remaining[grouped[i]], new Allowance(share), token));
         for (var i = 0; i < grouped.Length; i++)
             if (found[i].Count > 0)
                 options[grouped[i]] = found[i];
@@ -483,7 +502,7 @@ internal sealed class BandedFill(
         foreach (var state in beam)
         {
             var largest = Largest(state.Rest);
-            if (largest == null || state.Front >= region.Right || state.Rest[largest.Index] < GroupedFill.MinGroup)
+            if (largest == null || EffortLeft <= 0 || state.Front >= region.Right || state.Rest[largest.Index] < GroupedFill.MinGroup)
                 continue;
             var search = (largest.Index, state.Rest[largest.Index]);
             if (!run.Bands.ContainsKey(search) && !searches.Contains(search))
@@ -580,8 +599,10 @@ internal sealed class BandedFill(
     /// <summary>The type's full-height bands for a strip, searched once per copy count.</summary>
     private List<Band> StripBands(int t, int copies, StripRun run)
     {
+        if (EffortLeft <= 0 && !run.Bands.ContainsKey((t, copies)))
+            return new List<Band>();
         if (!run.Bands.TryGetValue((t, copies), out var bands))
-            run.Bands[(t, copies)] = bands = FullBands(t, copies, run.Token);
+            run.Bands[(t, copies)] = bands = FullBands(t, copies, new Allowance(EffortLeft), run.Token);
         return bands;
     }
 
@@ -660,12 +681,12 @@ internal sealed class BandedFill(
     /// copies, takes the same length of sheet and leaves a strip beside it, so it stands first,
     /// in the full band's place.
     /// </summary>
-    private List<Band> BandOptions(int t, int copies, CancellationToken token)
+    private List<Band> BandOptions(int t, int copies, Allowance allowance, CancellationToken token)
     {
-        var options = FullBands(t, copies, token);
+        var options = FullBands(t, copies, allowance, token);
         var shortest = ShortestSide(types[t]);
         var last = options.FirstOrDefault();
-        for (var i = 0; lowerBands && i < LowerHeights && last != null; i++)
+        for (var i = 0; lowerBands && i < LowerHeights && last != null && !allowance.Spent; i++)
         {
             var height = Outlines(last).Height - StepShort;
             // Nothing between the clear height and the full band's could sit past the clamps whole.
@@ -675,8 +696,8 @@ internal sealed class BandedFill(
             if (height < shortest)
                 break;
             var lower = pastClamps
-                ? Bands(t, copies, height, MaxSteps, Probes, token)
-                : Bands(t, copies, height, LowerSteps, 0, token);
+                ? Bands(t, copies, height, MaxSteps, Probes, allowance, token)
+                : Bands(t, copies, height, LowerSteps, 0, allowance, token);
             options.AddRange(lower);
             last = lower.FirstOrDefault();
         }
@@ -713,8 +734,8 @@ internal sealed class BandedFill(
     }
 
     /// <summary>The type's bands of full work-area height; see <see cref="Bands"/>.</summary>
-    private List<Band> FullBands(int t, int copies, CancellationToken token, Drawing? prefetch = null) =>
-        Bands(t, copies, region.Width, MaxSteps, Probes, token, prefetch);
+    private List<Band> FullBands(int t, int copies, Allowance allowance, CancellationToken token, Drawing? prefetch = null) =>
+        Bands(t, copies, region.Width, MaxSteps, Probes, allowance, token, prefetch);
 
     /// <summary>
     /// The type's bands of the given height, narrowest full one first, then each narrower one
@@ -724,8 +745,8 @@ internal sealed class BandedFill(
     /// rejects is stepped past the same way, so a type keeps its band when Fill's first pattern
     /// is under-spaced.
     /// </summary>
-    private List<Band> Bands(int t, int copies, double height, int steps, int probes, CancellationToken token,
-        Drawing? prefetch = null)
+    private List<Band> Bands(int t, int copies, double height, int steps, int probes, Allowance allowance,
+        CancellationToken token, Drawing? prefetch = null)
     {
         var fewest = copies - HeldBack(copies);
         var found = new List<Band>();
@@ -741,8 +762,10 @@ internal sealed class BandedFill(
 
         var length = region.Length;
         var rejections = 0;
-        for (var step = 0; step < steps; step++)
+        var effort = BlockCatalog.EffortOf(types[t]);
+        for (var step = 0; step < steps && (step == 0 || !allowance.Spent); step++)
         {
+            allowance.Take(effort);
             var band = Pattern(t, copies, length, height, token, prefetch);
             if (band == null)
             {
@@ -766,8 +789,9 @@ internal sealed class BandedFill(
             return new List<Band>();
         var lo = System.Math.Max(ShortestSide(types[t]), copies * types[t].Area / height);
         var hi = full.Length;
-        for (var probe = 0; probe < probes && hi - lo > StepShort; probe++)
+        for (var probe = 0; probe < probes && hi - lo > StepShort && !allowance.Spent; probe++)
         {
+            allowance.Take(effort);
             var mid = (lo + hi) / 2;
             var band = Pattern(t, copies, mid, height, token, prefetch);
             if (band != null)
@@ -798,12 +822,13 @@ internal sealed class BandedFill(
     {
         if (searches.Count < 2)
             return;
+        var left = EffortLeft;
         Parallel.For(0, searches.Count, new ParallelOptions { CancellationToken = token }, i =>
         {
             var drawing = BlockCatalog.PrefetchDrawing(types[searches[i].Type]);
             try
             {
-                FullBands(searches[i].Type, searches[i].Copies, token, drawing);
+                FullBands(searches[i].Type, searches[i].Copies, new Allowance(left), token, drawing);
             }
             finally
             {
