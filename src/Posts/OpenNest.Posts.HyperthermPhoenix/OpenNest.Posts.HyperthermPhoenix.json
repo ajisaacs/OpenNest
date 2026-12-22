@@ -1,1 +1,55 @@
-{}
+{
+  "Processes": [
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.25,
+      "ThicknessLabel": "1/4",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 29,
+      "Kerf": 0.071,
+      "ArcVoltage": 127,
+      "PierceTime": 0.3,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 150,
+      "InternalFeed": 150
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.1875,
+      "ThicknessLabel": "3/16",
+      "Amps": 130,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 28,
+      "Kerf": 0.071,
+      "ArcVoltage": 126,
+      "PierceTime": 0.2,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.11,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 190,
+      "InternalFeed": 76
+    },
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.25,
+      "ThicknessLabel": "1/4",
+      "Amps": 130,
+      "MaterialCode": "2",
+      "GasCode": 12,
+      "ThicknessCode": 29,
+      "Kerf": 0.072,
+      "ArcVoltage": 153,
+      "PierceTime": 0.4,
+      "PierceHeightPercent": 200,
+      "CutHeight": 0.12,
+      "TransferHeightPercent": 200,
+      "ExternalFeed": 75,
+      "InternalFeed": 75
+    }
+  ]
+}

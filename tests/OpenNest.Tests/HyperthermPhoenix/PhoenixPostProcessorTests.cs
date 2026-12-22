@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using OpenNest.CNC;
+using OpenNest.CNC.Posting;
+using OpenNest.Geometry;
+using OpenNest.Posts.HyperthermPhoenix;
+
+namespace OpenNest.Tests.HyperthermPhoenix;
+
+/// <summary>
+/// The Hypertherm Phoenix post: exact program text, the codes and bytes the control takes,
+/// incremental motion that replays onto the source geometry, refusals and one file per plate.
+/// </summary>
+public class PhoenixPostProcessorTests
+{
+    private static readonly DateTime Date = new(2026, 12, 21);
+
+    /// <summary>
+    /// A 10 x 10 square with a 1 in hole at its center: the hole first (line lead-in from the
+    /// center, one counterclockwise full circle), then the clockwise outside with a line
+    /// lead-in from the left.
+    /// </summary>
+    private static Drawing SquareWithHole(bool reversed = false)
+    {
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(5, 5)));
+        program.Codes.Add(new LinearMove(new Vector(5.5, 5)) { Layer = LayerType.Leadin });
+        var holeRotation = reversed ? RotationType.CW : RotationType.CCW;
+        program.Codes.Add(new ArcMove(new Vector(5.5, 5), new Vector(5, 5), holeRotation));
+        program.Codes.Add(new RapidMove(new Vector(-0.25, 5)));
+        program.Codes.Add(new LinearMove(new Vector(0, 5)) { Layer = LayerType.Leadin });
+        var corners = new[]
+        {
+            new Vector(0, 10), new Vector(10, 10), new Vector(10, 0), Vector.Zero,
+        };
+        if (reversed)
+            Array.Reverse(corners);
+        foreach (var corner in corners.Append(new Vector(0, 5)))
+            program.Codes.Add(new LinearMove(corner) { Layer = LayerType.Cut });
+        return new Drawing("SYN-SQUARE", program);
+    }
+
+    private static Plate PlateOf(params Vector[] locations)
+    {
+        var drawing = SquareWithHole();
+        var plate = new Plate(60, 120);
+        foreach (var location in locations)
+            plate.Parts.Add(new Part(drawing, location));
+        return plate;
+    }
+
+    private static Nest NestOf(string material, params Plate[] plates)
+    {
+        var nest = new Nest("N26-0001") { Thickness = 0.25, Material = new Material(material) };
+        foreach (var plate in plates)
+            nest.Plates.Add(plate);
+        return nest;
+    }
+
+    private static PhoenixPostProcessor Post() =>
+        new(new PhoenixPostConfig()) { Clock = () => Date };
+
+    private static byte[] PostBytes(Nest nest)
+    {
+        using var ms = new MemoryStream();
+        Post().Post(nest, ms);
+        return ms.ToArray();
+    }
+
+    private static string PostText(Nest nest) => Encoding.ASCII.GetString(PostBytes(nest));
+
+    private const string Process =
+        "G59 V502 F34\r\nG59 V503 F1\r\nG59 V504 F130\r\nG59 V505 F2\r\nG59 V506 F1\r\n"
+        + "G59 V507 F29\r\nG43X0.071 (Kerf)\r\nG59 V600 F127\r\nG59 V601 F0.3\r\n"
+        + "G59 V602 F200\r\nG59 V603 F0.11\r\nG59 V604 F200\r\n";
+
+    [Fact]
+    public void OnePlate_WritesTheExpectedProgram()
+    {
+        var text = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1))));
+
+        var expected =
+            "(N26-0001)\r\n(DATE : 12-21-26)\r\n(MATERIAL = Mild Steel, 1/4)\r\n"
+            + "(THICKNESS = .25)\r\n(PLATE SIZE = 120 X 60 )\r\n(AMPERAGE = 130)\r\n"
+            + "G20\r\nG91\r\nM19 (Cancel All Stations)\r\nG92X0.Y0.\r\n"
+            + "M51 (HEIGHT SENSOR ON)\r\nM36T1 (Select Plasma Process)\r\n"
+            + "M37T1 (Activate Plasma 1)\r\n"
+            // The hole: compensated, height sensor off, four quarter arcs.
+            + "G00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
+            + "F150 (Contour 1 Internal Feedrate)\r\n"
+            + "G01X.5Y0.\r\n"
+            + "G03X-.5Y.5I-.5J0.\r\nG03X-.5Y-.5I0.J-.5\r\n"
+            + "G03X.5Y-.5I.5J0.\r\nG03X.5Y.5I0.J.5\r\n"
+            + "M08\r\nG40\r\nM51 (HS ON)\r\n"
+            // The outside.
+            + "G00X-5.75Y0.\r\n" + Process + "G41\r\nM07\r\n"
+            + "F150 (External Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+            + "F150 (Contour 2 External Feedrate)\r\n"
+            + "G01X0.Y5.\r\nG01X10.Y0.\r\nG01X0.Y-10.\r\nG01X-10.Y0.\r\nG01X0.Y5.\r\n"
+            + "M08\r\nG40\r\n"
+            + "M19\r\nM50\r\nM02\r\n";
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void Program_UsesOnlyCodesTheControlRuns()
+    {
+        var allowed = new HashSet<string>
+        {
+            "G00", "G01", "G02", "G03", "G20", "G40", "G41", "G42", "G43", "G59", "G91", "G92",
+            "M02", "M07", "M08", "M19", "M36", "M37", "M50", "M51",
+        };
+        var text = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1), new Vector(13, 1))));
+        var code = Regex.Replace(text, @"\([^)]*\)", "");
+
+        var words = Regex.Matches(code, @"[GM]\d+").Select(m => m.Value).ToList();
+
+        Assert.NotEmpty(words);
+        Assert.All(words, word => Assert.Contains(word, allowed));
+    }
+
+    [Fact]
+    public void Program_IsAsciiCrlfWithNoBom()
+    {
+        var bytes = PostBytes(NestOf("Mild Steel", PlateOf(new Vector(1, 1))));
+
+        Assert.False(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB);
+        Assert.All(bytes, b => Assert.InRange(b, (byte)1, (byte)127));
+        var text = Encoding.ASCII.GetString(bytes);
+        Assert.EndsWith("M02\r\n", text);
+        Assert.Equal(text.Split('\n').Length - 1, Regex.Matches(text, "\r\n").Count);
+        Assert.DoesNotContain(" \r\n", text);
+    }
+
+    [Fact]
+    public void Replay_EndsEveryMoveOnTheSourceGeometry()
+    {
+        // Off-grid locations make every rounded position differ from the source.
+        var plate = PlateOf(new Vector(1.23456, 2.34567), new Vector(13.98765, 1.11111),
+            new Vector(25.55555, 14.44444));
+        var text = PostText(NestOf("Mild Steel", plate));
+
+        var expected = new List<(Vector End, Vector? Center)>();
+        var start = Vector.Zero;
+        foreach (var contour in plate.CutParts.SelectMany(PostContours.Extract))
+        {
+            expected.Add((contour.Pierce, null));
+            start = contour.Pierce;
+            var motions = new[] { contour.LeadIn }.Concat(contour.LeadInExtra)
+                .Concat(contour.Cuts).Where(m => m != null);
+            foreach (var motion in motions)
+            {
+                if (motion is ArcMove arc && arc.EndPoint.DistanceTo(start) < 1e-9)
+                {
+                    var radius = start - arc.CenterPoint;
+                    for (var q = 0; q < 4; q++)
+                    {
+                        radius = new Vector(-radius.Y, radius.X);
+                        expected.Add((arc.CenterPoint + radius, arc.CenterPoint));
+                    }
+                }
+                else
+                {
+                    expected.Add((motion.EndPoint, (motion as ArcMove)?.CenterPoint));
+                }
+                start = motion.EndPoint;
+            }
+        }
+
+        var replayed = Replay(text);
+
+        Assert.Equal(expected.Count, replayed.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.True(expected[i].End.DistanceTo(replayed[i].End) <= 0.0015, $"move {i} end");
+            if (expected[i].Center is { } center)
+                Assert.True(center.DistanceTo(replayed[i].Center!.Value) <= 0.0015, $"arc {i}");
+        }
+    }
+
+    /// <summary>Absolute end (and arc center) of every G00-G03 block after the header.</summary>
+    private const string MovePattern =
+        @"^G0([0-3])X(-?[\d.]+)Y(-?[\d.]+)(?:I(-?[\d.]+)J(-?[\d.]+))?$";
+
+    private static List<(Vector End, Vector? Center)> Replay(string text)
+    {
+        var moves = new List<(Vector, Vector?)>();
+        var position = Vector.Zero;
+        foreach (var line in text.Split("\r\n"))
+        {
+            var match = Regex.Match(line, MovePattern);
+            if (!match.Success)
+                continue;
+            Vector? center = match.Groups[4].Success
+                ? position + new Vector(Number(match.Groups[4].Value),
+                    Number(match.Groups[5].Value))
+                : null;
+            position += new Vector(Number(match.Groups[2].Value), Number(match.Groups[3].Value));
+            moves.Add((position, center));
+        }
+        return moves;
+    }
+
+    private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void UnmappedMaterial_IsRefusedAndLeavesTheExistingFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("phoenix-post-").FullName;
+        try
+        {
+            var existing = Path.Combine(dir, "JOB_001.CNC");
+            var old = Encoding.ASCII.GetBytes("OLD PROGRAM\r\n");
+            File.WriteAllBytes(existing, old);
+            var nest = NestOf("Aluminum", PlateOf(new Vector(1, 1)));
+
+            var error = Assert.Throws<InvalidOperationException>(
+                () => Post().Post(nest, Path.Combine(dir, "JOB.CNC")));
+
+            Assert.Contains("'Aluminum'", error.Message);
+            Assert.Contains("0.25 in", error.Message);
+            Assert.Contains("Hypertherm Phoenix post's process table", error.Message);
+            Assert.Equal(old, File.ReadAllBytes(existing));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void MetricNest_IsRefused()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+        nest.Units = Units.Millimeters;
+
+        Assert.Throws<InvalidOperationException>(() => PostBytes(nest));
+    }
+
+    [Fact]
+    public void TwoPlates_WriteOneNumberedFileEach()
+    {
+        var dir = Directory.CreateTempSubdirectory("phoenix-post-").FullName;
+        try
+        {
+            var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)), PlateOf(new Vector(2, 2)));
+            var post = Post();
+            var path = Path.Combine(dir, "JOB.cnc");
+
+            post.Post(nest, path);
+
+            var files = new[] { "JOB_001.CNC", "JOB_002.CNC" }.Select(f => Path.Combine(dir, f))
+                .ToArray();
+            Assert.Equal(files, post.GetOutputFiles(nest, path));
+            Assert.StartsWith("(N26-0001)\r\n", File.ReadAllText(files[0]));
+            Assert.Contains("\r\nG00X6.Y6.\r\n", File.ReadAllText(files[0]));
+            Assert.Contains("\r\nG00X7.Y7.\r\n", File.ReadAllText(files[1]));
+            Assert.Throws<InvalidOperationException>(() => PostBytes(nest));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void OnePlate_StillGetsTheFirstNumber()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+
+        Assert.Equal(new[] { Path.Combine("out", "JOB_001.CNC") },
+            Post().GetOutputFiles(nest, Path.Combine("out", "JOB.CNC")));
+    }
+
+    [Fact]
+    public void FullCircle_BecomesFourQuarterArcs()
+    {
+        var lines = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1)))).Split("\r\n");
+
+        var arcs = lines.Where(l => l.StartsWith("G02") || l.StartsWith("G03")).ToList();
+
+        Assert.Equal(4, arcs.Count);
+        Assert.All(arcs, arc => Assert.StartsWith("G03", arc));
+    }
+
+    [Fact]
+    public void ReversedWinding_IsCompensatedOnTheOtherSide()
+    {
+        var drawing = SquareWithHole(reversed: true);
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+
+        var lines = PostText(NestOf("Mild Steel", plate)).Split("\r\n");
+
+        Assert.DoesNotContain("G41", lines);
+        Assert.Equal(2, lines.Count(l => l == "G42"));
+    }
+
+    [Fact]
+    public void Config_RoundTripsThroughJson()
+    {
+        var post = Post();
+        var json = post.SerializeConfig();
+
+        post.LoadConfig(json);
+
+        Assert.Equal(3, post.Config.Processes.Count);
+        var thin = post.Config.Find("mild steel", 0.1875);
+        Assert.NotNull(thin);
+        Assert.Equal(76, thin!.InternalFeed);
+        Assert.Null(post.Config.Find("Mild Steel", 0.5));
+    }
+}

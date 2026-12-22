@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using OpenNest.CNC;
+using OpenNest.CNC.Posting;
+using OpenNest.Geometry;
+using static OpenNest.Posts.HyperthermPhoenix.PhoenixFormatter;
+
+namespace OpenNest.Posts.HyperthermPhoenix
+{
+    /// <summary>
+    /// Writes one plate as a Phoenix program: comment header, incremental G91 motion from the
+    /// plate origin, and the full process block before every contour. Positions are rounded to
+    /// 3 decimals before differencing, so the incremental moves never drift.
+    /// </summary>
+    internal sealed class PhoenixProgramWriter
+    {
+        public const string PostName = "Hypertherm Phoenix";
+
+        private readonly PhoenixPostConfig _config;
+        // The rounded position the control is at, and the unrounded point it stands for.
+        private Vector _position;
+        private Vector _source;
+        private int _contourNumber;
+
+        public PhoenixProgramWriter(PhoenixPostConfig config)
+        {
+            _config = config;
+        }
+
+        /// <summary>The plates that get a program: those with parts to cut.</summary>
+        public static IReadOnlyList<Plate> PostedPlates(Nest nest) =>
+            nest.Plates.Where(p => p.CutParts.Any()).ToList();
+
+        /// <summary>
+        /// The nest's process; refuses what this post cannot write, before any output exists.
+        /// </summary>
+        public PhoenixProcess Validate(Nest nest)
+        {
+            if (nest.Units == Units.Millimeters)
+                throw new InvalidOperationException(
+                    "The Hypertherm Phoenix post writes inch programs only; this nest is in "
+                        + "millimeters."
+                );
+            if (PostedPlates(nest).Count == 0)
+                throw new InvalidOperationException("The nest has no parts to cut.");
+
+            DisplayPerimeterTail.EnsurePostable(nest);
+            HeadRaise.EnsurePostable(nest, false, PostName);
+
+            var material = nest.Material?.Name ?? "";
+            return _config.Find(material, nest.Thickness)
+                ?? throw new InvalidOperationException(
+                    $"No Hypertherm Phoenix process for {Describe(material)} at "
+                        + $"{nest.Thickness.ToString("0.####", CultureInfo.InvariantCulture)} in. "
+                        + "Add a process for this material and thickness to the Hypertherm "
+                        + "Phoenix post's process table in the post settings."
+                );
+        }
+
+        private static string Describe(string material) =>
+            string.IsNullOrWhiteSpace(material) ? "a nest with no material" : $"'{material}'";
+
+        public void Write(Nest nest, Plate plate, PhoenixProcess process, DateTime date,
+            TextWriter w)
+        {
+            _position = Vector.Zero;
+            _source = Vector.Zero;
+            _contourNumber = 0;
+
+            WriteHeader(nest, plate, process, date, w);
+            foreach (var part in plate.CutParts)
+            {
+                foreach (var contour in PostContours.Extract(part))
+                {
+                    if (!contour.IsMark)
+                        WriteContour(contour, process, w);
+                }
+            }
+
+            Line(w, "M19");
+            Line(w, "M50");
+            Line(w, "M02");
+        }
+
+        private static void WriteHeader(Nest nest, Plate plate, PhoenixProcess process,
+            DateTime date, TextWriter w)
+        {
+            Line(w, $"({nest.Name})");
+            Line(w, $"(DATE : {date.ToString("MM-dd-yy", CultureInfo.InvariantCulture)})");
+            Line(w, $"(MATERIAL = {process.MaterialName}, {process.ThicknessLabel})");
+            Line(w, $"(THICKNESS = {Coordinate(nest.Thickness)})");
+            Line(w, $"(PLATE SIZE = {Size(plate.Size.Length)} X {Size(plate.Size.Width)} )");
+            Line(w, $"(AMPERAGE = {Value(process.Amps)})");
+            Line(w, "G20");
+            Line(w, "G91");
+            Line(w, "M19 (Cancel All Stations)");
+            Line(w, "G92X0.Y0.");
+            Line(w, "M51 (HEIGHT SENSOR ON)");
+            Line(w, "M36T1 (Select Plasma Process)");
+            Line(w, "M37T1 (Activate Plasma 1)");
+        }
+
+        private void WriteContour(PostContour contour, PhoenixProcess process, TextWriter w)
+        {
+            if (contour.HeadLocks.Count > 0)
+                throw new InvalidOperationException(
+                    "The Hypertherm Phoenix post cannot lock the head height yet; remove the "
+                        + "head-locked overcut from the cut-off before posting."
+                );
+
+            _contourNumber++;
+            var compensation = CompensationCode(contour.Kerf);
+            var isHole = compensation != null && !contour.IsPerimeter;
+
+            Line(w, $"G00{Delta(contour.Pierce)}");
+            WriteProcess(process, w);
+            if (compensation != null)
+                Line(w, compensation);
+            Line(w, "M07");
+            if (isHole)
+            {
+                Line(w, "M50 (HS OFF)");
+                var feed = Feed(process.InternalFeed);
+                Line(w, $"F{feed} (Contour {_contourNumber} Internal Feedrate)");
+            }
+
+            var leadIns = LeadIns(contour).ToList();
+            if (!isHole && leadIns.Count > 0)
+                Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
+            foreach (var motion in leadIns)
+                WriteMotion(motion, w);
+
+            if (!isHole)
+            {
+                var feed = Feed(process.ExternalFeed);
+                Line(w, $"F{feed} (Contour {_contourNumber} External Feedrate)");
+            }
+            foreach (var motion in contour.Cuts)
+                WriteMotion(motion, w);
+
+            Line(w, "M08");
+            if (compensation != null)
+                Line(w, "G40");
+            if (isHole)
+                Line(w, "M51 (HS ON)");
+        }
+
+        private static IEnumerable<Motion> LeadIns(PostContour contour)
+        {
+            if (contour.LeadIn != null)
+                yield return contour.LeadIn;
+            foreach (var motion in contour.LeadInExtra)
+                yield return motion;
+        }
+
+        // G41 leaves the product right of travel, G42 left of it; open cuts have no side.
+        private static string CompensationCode(KerfType kerf) =>
+            kerf switch
+            {
+                KerfType.Left => "G41",
+                KerfType.Right => "G42",
+                _ => null,
+            };
+
+        private static void WriteProcess(PhoenixProcess process, TextWriter w)
+        {
+            Line(w, "G59 V502 F34");
+            Line(w, $"G59 V503 F{process.MaterialCode}");
+            Line(w, $"G59 V504 F{Value(process.Amps)}");
+            Line(w, $"G59 V505 F{Value(process.GasCode)}");
+            Line(w, "G59 V506 F1");
+            Line(w, $"G59 V507 F{Value(process.ThicknessCode)}");
+            Line(w, $"G43X{Value(process.Kerf)} (Kerf)");
+            Line(w, $"G59 V600 F{Value(process.ArcVoltage)}");
+            Line(w, $"G59 V601 F{Value(process.PierceTime)}");
+            Line(w, $"G59 V602 F{Value(process.PierceHeightPercent)}");
+            Line(w, $"G59 V603 F{Value(process.CutHeight)}");
+            Line(w, $"G59 V604 F{Value(process.TransferHeightPercent)}");
+        }
+
+        private void WriteMotion(Motion motion, TextWriter w)
+        {
+            switch (motion)
+            {
+                case ArcMove arc:
+                    WriteArc(arc, w);
+                    break;
+                case RapidMove:
+                    Line(w, $"G00{Delta(motion.EndPoint)}");
+                    break;
+                default:
+                    Line(w, $"G01{Delta(motion.EndPoint)}");
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// One arc block, or four 90-degree blocks for a full circle (the control takes no
+        /// full-circle block).
+        /// </summary>
+        private void WriteArc(ArcMove arc, TextWriter w)
+        {
+            var code = arc.Rotation == RotationType.CW ? "G02" : "G03";
+            var start = _position;
+            if (arc.EndPoint.DistanceTo(_source) > OpenNest.Math.Tolerance.Epsilon)
+            {
+                Line(w, $"{code}{ArcWords(arc.EndPoint, arc.CenterPoint)}");
+                return;
+            }
+
+            var radius = start - Rounded(arc.CenterPoint);
+            for (var quarter = 0; quarter < 4; quarter++)
+            {
+                radius = arc.Rotation == RotationType.CW
+                    ? new Vector(radius.Y, -radius.X)
+                    : new Vector(-radius.Y, radius.X);
+                var end = quarter == 3 ? arc.EndPoint : Rounded(arc.CenterPoint) + radius;
+                Line(w, $"{code}{ArcWords(end, arc.CenterPoint)}");
+            }
+        }
+
+        private string ArcWords(Vector end, Vector center)
+        {
+            var offset = Rounded(center) - _position;
+            var move = Delta(end);
+            return $"{move}I{Coordinate(offset.X)}J{Coordinate(offset.Y)}";
+        }
+
+        /// <summary>The X/Y words from the current position to the rounded target.</summary>
+        private string Delta(Vector target)
+        {
+            var end = Rounded(target);
+            var delta = end - _position;
+            _position = end;
+            _source = target;
+            return $"X{Coordinate(delta.X)}Y{Coordinate(delta.Y)}";
+        }
+
+        private static Vector Rounded(Vector point) => new(Round(point.X), Round(point.Y));
+    }
+}
