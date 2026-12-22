@@ -236,31 +236,40 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         private void WriteMotion(Motion motion, TextWriter w)
         {
-            switch (motion)
+            if (motion is ArcMove arc)
             {
-                case ArcMove arc:
-                    WriteArc(arc, w);
-                    break;
-                case RapidMove:
-                    Line(w, $"G00{Delta(motion.EndPoint)}");
-                    break;
-                default:
-                    Line(w, $"G01{Delta(motion.EndPoint)}");
-                    break;
+                WriteArc(arc, w);
+                return;
             }
+
+            // A move that rounds to no motion is dropped; the next delta still starts from
+            // the rounded position, so nothing drifts.
+            if (Rounded(motion.EndPoint) == _position)
+            {
+                _source = motion.EndPoint;
+                return;
+            }
+            var code = motion is RapidMove ? "G00" : "G01";
+            Line(w, $"{code}{Delta(motion.EndPoint)}");
         }
 
         /// <summary>
-        /// One arc block, or four 90-degree blocks for a full circle (the control takes no
-        /// full-circle block).
+        /// One arc block. An arc whose rounded end is its rounded start would read as a full
+        /// circle on the control: a real full or near-full circle (sweep over half a turn)
+        /// becomes four 90-degree blocks, and a sliver of an arc is dropped.
         /// </summary>
         private void WriteArc(ArcMove arc, TextWriter w)
         {
             var code = arc.Rotation == RotationType.CW ? "G02" : "G03";
             var start = _position;
-            if (arc.EndPoint.DistanceTo(_source) > OpenNest.Math.Tolerance.Epsilon)
+            if (Rounded(arc.EndPoint) != start)
             {
                 Line(w, $"{code}{ArcWords(arc.EndPoint, arc.CenterPoint)}");
+                return;
+            }
+            if (Sweep(_source, arc) <= System.Math.PI)
+            {
+                _source = arc.EndPoint;
                 return;
             }
 
@@ -273,6 +282,25 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 var end = quarter == 3 ? arc.EndPoint : Rounded(arc.CenterPoint) + radius;
                 Line(w, $"{code}{ArcWords(end, arc.CenterPoint)}");
             }
+        }
+
+        /// <summary>
+        /// The angle the arc turns through from <paramref name="start"/>, in (0, 2π]; an arc
+        /// ending where it starts is a full circle.
+        /// </summary>
+        private static double Sweep(Vector start, ArcMove arc)
+        {
+            if (arc.EndPoint.DistanceTo(start) <= OpenNest.Math.Tolerance.Epsilon)
+                return 2 * System.Math.PI;
+            var from = start - arc.CenterPoint;
+            var to = arc.EndPoint - arc.CenterPoint;
+            var sweep = OpenNest.Math.PortableMath.Atan2(to.Y, to.X)
+                - OpenNest.Math.PortableMath.Atan2(from.Y, from.X);
+            if (arc.Rotation == RotationType.CW)
+                sweep = -sweep;
+            while (sweep <= 0)
+                sweep += 2 * System.Math.PI;
+            return sweep;
         }
 
         private string ArcWords(Vector end, Vector center)

@@ -340,6 +340,59 @@ public class PhoenixPostProcessorTests
         Assert.All(arcs, arc => Assert.StartsWith("G03", arc));
     }
 
+    /// <summary>A one-part nest of <paramref name="program"/> placed at (1, 1).</summary>
+    private static Nest NestOfProgram(Program program, bool cutOff = false)
+    {
+        var plate = new Plate(60, 120);
+        var drawing = new Drawing("SYN-SHAPE", program) { IsCutOff = cutOff };
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        return NestOf("Mild Steel", plate);
+    }
+
+    private static List<string> MotionLines(string text) =>
+        text.Split("\r\n").Where(l => Regex.IsMatch(l, "^G0[0-3]X")).ToList();
+
+    private static Vector OnCircle(double angle) =>
+        new(5 + 0.5 * System.Math.Cos(angle), 5 + 0.5 * System.Math.Sin(angle));
+
+    [Fact]
+    public void NearFullArc_BecomesFourQuarterArcsNotOneZeroLengthBlock()
+    {
+        // Ends 0.0002 in short of its start: the rounded delta is zero, so a single block
+        // would read as a full circle on the control (and the hole cut twice).
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(5, 5)));
+        program.Codes.Add(new LinearMove(new Vector(5.5, 5)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(OnCircle(-0.0004), new Vector(5, 5), RotationType.CCW));
+
+        var moves = MotionLines(PostText(NestOfProgram(program)));
+
+        Assert.Equal(
+            new[]
+            {
+                "G00X6.Y6.", "G01X.5Y0.", "G03X-.5Y.5I-.5J0.", "G03X-.5Y-.5I0.J-.5",
+                "G03X.5Y-.5I.5J0.", "G03X.5Y.5I0.J.5",
+            },
+            moves);
+    }
+
+    [Fact]
+    public void ZeroLengthArcAndLine_AreDropped()
+    {
+        // A 0.0004 rad arc and a 0.0001 in line both round to no move: neither is written,
+        // and the next move still lands on the source geometry.
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(5, 5)));
+        program.Codes.Add(new LinearMove(new Vector(5.5, 5)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(OnCircle(0.0004), new Vector(5, 5), RotationType.CCW));
+        program.Codes.Add(new LinearMove(new Vector(5.5, 5.0003)));
+        program.Codes.Add(new LinearMove(new Vector(7.5, 5.0003)));
+
+        var moves = MotionLines(PostText(NestOfProgram(program)));
+
+        Assert.Equal(new[] { "G00X6.Y6.", "G01X.5Y0.", "G01X2.Y0." }, moves);
+    }
+
     [Fact]
     public void ReversedWinding_IsCompensatedOnTheOtherSide()
     {

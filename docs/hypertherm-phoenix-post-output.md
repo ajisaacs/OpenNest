@@ -108,8 +108,11 @@ M51 (HS ON)                      holes only
 - Everything is incremental: X/Y are the move's delta, I/J the arc center minus the arc start.
   Absolute positions are rounded to 3 decimals first and each delta is taken between rounded
   positions, so the moves never drift from the geometry.
-- G02 is a clockwise arc, G03 counterclockwise. A full circle is written as four 90-degree arcs
-  from its start point.
+- G02 is a clockwise arc, G03 counterclockwise. The control reads an arc block with no X/Y
+  motion as a full circle, so an arc whose rounded end equals its rounded start is never one
+  block: a full or near-full circle (turning more than half a turn) is written as four
+  90-degree arcs from its start point, and a sliver of an arc is dropped. A line or rapid that
+  rounds to no motion is dropped too.
 - Coordinates (X, Y, I, J, header thickness): at most 3 decimals, trailing zeros trimmed, a
   leading zero dropped and a whole number keeping its dot: `X0.`, `Y59.`, `.125`, `-.25`.
 - Process values (G59 F words, G43 kerf): leading zero kept and no forced dot: `F34`, `F1.99`,
