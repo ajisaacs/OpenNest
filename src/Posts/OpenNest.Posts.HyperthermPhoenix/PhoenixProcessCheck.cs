@@ -103,6 +103,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Refuse(process, TrueHole, "Feed", Positive + " (or empty for no feed)");
             if (process.WriteFeeds && hole.LeadInFeed is { } leadIn && !IsPositive(leadIn))
                 Refuse(process, TrueHole, "Lead-in feed", Positive + " (or empty for the Feed)");
+            if (hole.EarlyOff is { } earlyOff && !NonNegative(earlyOff))
+                Refuse(process, TrueHole, "Early Off", "cannot be negative");
         }
 
         private static void RequirePositive(

@@ -87,6 +87,10 @@ public class PhoenixProcessCheckTests
             ["TrueHoleKerfZero"] = (p => p.TrueHole.Kerf = 0, "\"Kerf (in)\" in the True Hole"),
             ["HoleMaxDiameterZero"] = (p => p.TrueHole.MaxDiameter = 0, "\"Max diameter (in)\""),
             ["TrueHoleFeedZero"] = (p => p.TrueHole.Feed = 0, "\"Feed\" in the True Hole"),
+            ["TrueHoleEarlyOffNegative"] = (
+                p => p.TrueHole.EarlyOff = -0.1,
+                "\"Early Off\" in the True Hole"
+            ),
             ["TrueHoleArcVoltageZero"] = (
                 p => p.TrueHole.ArcVoltage = 0,
                 "\"Arc voltage\" in the True Hole"

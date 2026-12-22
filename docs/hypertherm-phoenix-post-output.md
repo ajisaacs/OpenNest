@@ -103,7 +103,7 @@ F<feed> (... Lead-in ...)        outsides; holes, see below
 G01/G02/G03 ...                  lead-in
 F<feed> (Contour <n> ...)        see below; none on cut-offs and open cuts
 G01/G02/G03 ...                  contour
-M50 H-<early off> (Early Off)    holes, when the process has Early Off
+M50 H-<early off> (Early Off)    holes with an Early Off distance
 M50 (Head Freeze External)       where the contour closes, see below
 G01/G02/G03 ...                  overcut, lead-out
 M08 or M08 RT                    see Retract to transfer height
@@ -152,7 +152,8 @@ marks or any other cut does not.
   machine's own programs do. `<n>` counts contours from 1 within the program. A process with
   **Write feeds** off writes no feed words on any cut, and no Early Off or Head Freeze either.
   A process with **Hole feeds written** off (and Write feeds on) writes the outside feeds but
-  no feed word on holes; Early Off and Head Freeze are still written.
+  no feed word on holes; Early Off and Head Freeze are still written. A True Hole is the
+  exception: its row's Feed is written even when the process has **Hole feeds written** off.
 - **M07 HS.** With the process's **M07 HS on new part** ticked (off by default), the first cut
   of each part (a cut-off counts as a part) gets `M07 HS`, forcing an initial height sense,
   as ProNest's post does on a part change (CFF `[HS CODE]`, l.10677); every other cut gets
@@ -178,10 +179,11 @@ marks or any other cut does not.
   counts as a True Hole. Freeze holes adds no second `M50 N` on a True Hole. Larger
   holes, non-round holes and every hole of a process whose box is not ticked keep the process's
   own values. See [True Hole](#true-hole).
-- **Early Off.** When the process has an Early Off distance (not empty, not 0) and writes
-  feeds, every hole gets `M50 H-<distance> (Early Off)` where its path first returns to the
-  hole's start: after the last contour move, before any overcut and the lead-out (or at the end
-  of the hole when it has neither). Outside contours never get it.
+- **Early Off.** A True Hole uses its True Hole row's Early Off, or the process's when the
+  row's is empty; 0 in the row is off. When the process has an Early Off distance (not empty,
+  not 0) and writes feeds, every hole gets `M50 H-<distance> (Early Off)` where its path first
+  returns to the hole's start: after the last contour move, before any overcut and the lead-out
+  (or at the end of the hole when it has neither). Outside contours never get it.
 - **Head Freeze.** When the process writes feeds, a hole or closed outside contour with an
   overcut or a lead-out gets `M50 (Head Freeze External)` at the same point, where the path
   returns to the contour's start (right after Early Off on a hole). A contour with neither gets
@@ -238,8 +240,10 @@ first. The columns:
   be slowed further by the [Hole feeds](#hole-feeds) table.
 - **Write feeds**: off writes no feed words at all, so the control cuts at its cut-chart feed;
   Early Off and Head Freeze are left out too.
-- **Hole feeds written**: off leaves the feed word off holes only; outside cuts keep theirs.
-- **Early Off**: stops the arc this far before the end of each hole. Empty or 0 is off.
+- **Hole feeds written**: off leaves the feed word off normal holes only; outside cuts and True
+  Holes keep theirs.
+- **Early Off**: stops the arc this far before the end of each hole. Empty or 0 is off. A True
+  Hole row can set its own.
 - **Freeze holes**: holds the torch height for the whole hole (`M50 N` ... `M51(FREEZE OFF)`).
 - **M07 HS on new part**: writes `M07 HS` (forced initial height sense) on each part's first
   cut. Off by default.
@@ -285,7 +289,9 @@ Outside feed; a process with no rows cuts holes at its Hole feed.
 Each row holds the True Hole cut-chart values for one material, thickness and amps:
 **Material code**, **Gas code**, **Kerf (in)**, **Arc voltage**, **Pierce time (s)**,
 **Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed**, **Lead-in feed**
-(optional: the feed before the hole's lead-in; empty uses Feed), **Max diameter (in)** and
+(optional: the feed before the hole's lead-in; empty uses Feed), **Early Off** (optional: empty
+uses the process row's, 0 is off; ships with the cut chart's .083 at 130 A and .111 at 260 A),
+**Max diameter (in)** and
 **M50 N** (ticked by default: the hole's height control goes off with `M50 N`; unticked,
 `M50`). True Hole cuts round holes from the process thickness up to Max diameter.
 The first row matching the process row is used, and only when that process row's
@@ -328,7 +334,7 @@ The post refuses, before writing anything:
   Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
   Hole row needs a Material code; a Gas code, Kerf, Arc voltage, Pierce height %, Cut height,
   Transfer height % and Max diameter above 0 (Max diameter at least the process
-  thickness); a Pierce time of 0 or more (and a Feed and a
+  thickness); a Pierce time of 0 or more; an Early Off of 0 or more, or empty (and a Feed and a
   Lead-in feed above 0 or empty). A plate with etch marks needs a Mark feed above 0. The
   message names the process,
   the table and the column to fix.

@@ -854,6 +854,7 @@
       "TransferHeightPercent": 200,
       "Feed": 54,
       "LeadInFeed": null,
+      "EarlyOff": 0.083,
       "MaxDiameter": 0.626,
       "WriteM50N": true
     },
@@ -871,6 +872,7 @@
       "TransferHeightPercent": 200,
       "Feed": 45,
       "LeadInFeed": null,
+      "EarlyOff": 0.083,
       "MaxDiameter": 0.782,
       "WriteM50N": true
     },
@@ -888,6 +890,7 @@
       "TransferHeightPercent": 300,
       "Feed": 44,
       "LeadInFeed": null,
+      "EarlyOff": 0.111,
       "MaxDiameter": 0.876,
       "WriteM50N": true
     },
@@ -905,6 +908,7 @@
       "TransferHeightPercent": 200,
       "Feed": 38,
       "LeadInFeed": null,
+      "EarlyOff": 0.083,
       "MaxDiameter": 0.876,
       "WriteM50N": true
     },
@@ -922,6 +926,7 @@
       "TransferHeightPercent": 250,
       "Feed": 35,
       "LeadInFeed": null,
+      "EarlyOff": 0.111,
       "MaxDiameter": 1.0,
       "WriteM50N": true
     },
@@ -939,6 +944,7 @@
       "TransferHeightPercent": 250,
       "Feed": 35,
       "LeadInFeed": null,
+      "EarlyOff": 0.111,
       "MaxDiameter": 1.648,
       "WriteM50N": true
     }

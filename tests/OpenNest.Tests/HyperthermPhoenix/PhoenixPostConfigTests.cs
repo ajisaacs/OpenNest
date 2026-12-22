@@ -140,6 +140,49 @@ public class PhoenixPostConfigTests
         Assert.Equal("1", process.MaterialCode);
     }
 
+    [Theory]
+    [InlineData(null, 0.083)]
+    [InlineData(0.111, 0.111)]
+    [InlineData(0.0, 0.0)]
+    public void ForHole_EarlyOffIsTheTrueHoleRowsElseTheProcesss(double? row, double expected)
+    {
+        var process = WithTrueHole();
+        process.TrueHole.EarlyOff = row;
+
+        Assert.Equal(expected, process.ForHole(true, 0.5).EarlyOff);
+        Assert.Equal(0.083, process.ForHole(true, 1.0).EarlyOff);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ForHole_TrueHoleFeedIgnoresHoleFeedsWrittenButNotWriteFeeds(
+        bool writeFeeds, bool expected)
+    {
+        var process = WithTrueHole();
+        process.WriteHoleFeeds = false;
+        process.WriteFeeds = writeFeeds;
+
+        var hole = process.ForHole(true, 0.5);
+
+        Assert.Equal(expected, hole.WriteFeeds && hole.WriteHoleFeeds);
+        Assert.False(process.ForHole(true, 1.0).WriteHoleFeeds);
+    }
+
+    [Fact]
+    public void ShippedTrueHoleRows_CarryTheCutChartsEarlyOff()
+    {
+        var rows = PhoenixPostConfig.FromJson(ShippedJson()).TrueHoles;
+
+        Assert.Equal(
+            new[]
+            {
+                (0.25, 130.0, 0.083), (0.375, 130.0, 0.083), (0.5, 260.0, 0.111),
+                (0.5, 130.0, 0.083), (0.625, 260.0, 0.111), (0.75, 260.0, 0.111),
+            },
+            rows.Select(r => (r.Thickness, r.Amps, r.EarlyOff ?? -1)));
+    }
+
     [Fact]
     public void ForHole_TrueHoleWithoutFeed_WritesNoFeed()
     {
@@ -296,6 +339,7 @@ public class PhoenixPostConfigTests
         Assert.Equal(PostSettingKind.Boolean, fields["Processes"].Columns.Single(c => c.Name == "UseTrueHole").Kind);
         Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "Feed").IsOptional);
         Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "LeadInFeed").IsOptional);
+        Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "EarlyOff").IsOptional);
     }
 
     private static void AssertColumns<TRow>(PostSettingsField field)

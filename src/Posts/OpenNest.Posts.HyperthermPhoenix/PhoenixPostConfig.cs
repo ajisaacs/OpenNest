@@ -928,6 +928,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.11,
                     TransferHeightPercent = 200,
                     Feed = 54,
+                    EarlyOff = 0.083,
                     MaxDiameter = 0.626,
                 },
                 new PhoenixTrueHoleRow
@@ -944,6 +945,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.12,
                     TransferHeightPercent = 200,
                     Feed = 45,
+                    EarlyOff = 0.083,
                     MaxDiameter = 0.782,
                 },
                 new PhoenixTrueHoleRow
@@ -960,6 +962,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.11,
                     TransferHeightPercent = 300,
                     Feed = 44,
+                    EarlyOff = 0.111,
                     MaxDiameter = 0.876,
                 },
                 new PhoenixTrueHoleRow
@@ -976,6 +979,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.13,
                     TransferHeightPercent = 200,
                     Feed = 38,
+                    EarlyOff = 0.083,
                     MaxDiameter = 0.876,
                 },
                 new PhoenixTrueHoleRow
@@ -992,6 +996,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.14,
                     TransferHeightPercent = 250,
                     Feed = 35,
+                    EarlyOff = 0.111,
                     MaxDiameter = 1.0,
                 },
                 new PhoenixTrueHoleRow
@@ -1008,6 +1013,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     CutHeight = 0.14,
                     TransferHeightPercent = 250,
                     Feed = 35,
+                    EarlyOff = 0.111,
                     MaxDiameter = 1.648,
                 },
             };
@@ -1124,7 +1130,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
         [DisplayName("Hole feeds written")]
         [Description(
             "Write a feed on each hole. Off: only outside cuts get feeds and holes cut at the "
-                + "control's cut-chart feed; Early Off and Head Freeze are still written."
+                + "control's cut-chart feed; Early Off and Head Freeze are still written. "
+                + "True Holes always use their own Feed."
         )]
         public bool WriteHoleFeeds { get; set; } = true;
 
@@ -1185,8 +1192,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <summary>
         /// The process to post a contour with: a True Hole copy of this process for a circle no
         /// larger than <see cref="PhoenixTrueHole.MaxDiameter"/> when True Hole is on, else this.
-        /// The copy keeps the amps, thickness code and Early Off; its external and internal feeds
-        /// are the True Hole feed, and <see cref="WriteFeeds"/> is false when that feed is empty.
+        /// The copy keeps the amps and thickness code, and the Early Off unless the True Hole row
+        /// has its own; its external and internal feeds are the True Hole feed, written even when
+        /// <see cref="WriteHoleFeeds"/> is off, and <see cref="WriteFeeds"/> is false when that
+        /// feed is empty.
         /// </summary>
         public PhoenixProcess ForHole(bool isCircle, double diameter)
         {
@@ -1217,10 +1226,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 ExternalFeed = feed,
                 InternalFeed = feed,
                 WriteFeeds = WriteFeeds && hole.Feed != null,
-                EarlyOff = EarlyOff,
+                EarlyOff = hole.EarlyOff ?? EarlyOff,
                 RetractToTransferHeight = RetractToTransferHeight,
                 FreezeHoles = FreezeHoles,
-                WriteHoleFeeds = WriteHoleFeeds,
+                // The row's own Feed says whether a True Hole gets a feed word; Hole feeds written
+                // is about normal holes.
+                WriteHoleFeeds = true,
                 LeadInFeed = hole.LeadInFeed,
                 HoleHeightOffCode = hole.WriteM50N ? "M50 N" : "M50",
             };
@@ -1304,6 +1315,11 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <summary>Feed for a True Hole's lead-in, inches per minute, or null for Feed.</summary>
         public double? LeadInFeed { get; set; }
 
+        /// <summary>
+        /// Early Off for True Hole holes, inches; 0 is off, null uses the process's Early Off.
+        /// </summary>
+        public double? EarlyOff { get; set; }
+
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
         public double MaxDiameter { get; set; }
 
@@ -1370,6 +1386,16 @@ namespace OpenNest.Posts.HyperthermPhoenix
         )]
         public double? LeadInFeed { get; set; }
 
+        /// <summary>
+        /// Early Off for True Hole holes, inches; 0 is off, null uses the process's Early Off.
+        /// </summary>
+        [DisplayName("Early Off")]
+        [Description(
+            "Stop the arc this far before the end of a True Hole (inches). "
+                + "Empty = the process's Early Off. 0 = off."
+        )]
+        public double? EarlyOff { get; set; }
+
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
         [DisplayName("Max diameter (in)")]
         public double MaxDiameter { get; set; }
@@ -1395,6 +1421,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 TransferHeightPercent = TransferHeightPercent,
                 Feed = Feed,
                 LeadInFeed = LeadInFeed,
+                EarlyOff = EarlyOff,
                 MaxDiameter = MaxDiameter,
                 WriteM50N = WriteM50N,
             };

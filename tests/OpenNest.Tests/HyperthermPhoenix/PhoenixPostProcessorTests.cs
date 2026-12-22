@@ -1112,6 +1112,31 @@ public class PhoenixPostProcessorTests
         Assert.Single(Regex.Matches(text, "Internal Lead-in Feedrate"));
     }
 
+    /// <summary>
+    /// The shipped 1/2 rows: True Hole holes get the cut chart's feed and Early Off although the
+    /// process writes neither on its normal holes.
+    /// </summary>
+    [Theory]
+    [InlineData(260, 44, "0.111", false)]
+    [InlineData(130, 38, "0.083", true)]
+    public void ShippedHalfInch_TrueHoleGetsItsOwnFeedAndEarlyOff(
+        double amps, double feed, string earlyOff, bool normalHoleFeed)
+    {
+        var config = new PhoenixPostConfig();
+        config.Processes.RemoveAll(p => p.Thickness == 0.5 && p.Amps != amps);
+        var nest = HolesNest(true, (3, 5, 0.75), (7, 5, 2.0));
+        nest.Thickness = 0.5;
+
+        var text = PostText(config, nest);
+
+        Assert.Contains($"M07\r\nM50 N\r\nF{feed} (Contour 1 Internal Feedrate)\r\n", text);
+        Assert.Contains(
+            $"\r\nM50 H-{earlyOff} (Early Off)\r\nM50 (Head Freeze External)\r\n", text);
+        // The 2 in hole is a normal hole: no Early Off, and its feed as the process says.
+        Assert.Single(Regex.Matches(text, "Early Off"));
+        Assert.Equal(normalHoleFeed, text.Contains("(Contour 2 Internal Feedrate)"));
+    }
+
     [Fact]
     public void Config_RoundTripsThroughJson()
     {
