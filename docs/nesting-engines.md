@@ -602,7 +602,9 @@ scatters the smallest parts into the gaps between groups.
   order. Short of the length the parts' outlines take, that is: a part with arcs has bounds grown by
   its flattening tolerance, so just short of its bounds Fill returned the same pattern and the steps
   ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never reached the
-  staggered pair, 15.1"). Lower bands step down in height the same way. Before each strip, the
+  staggered pair, 15.1"). A band cut short at the sheet's end that ends exactly there is likewise
+  asked for again short by that tolerance, or its last parts would stand past the work area. Lower
+  bands step down in height the same way. Before each strip, the
   searches the beam's partial sheets will need run ahead in parallel, each filling its own copy of
   the drawing; a pattern built ahead charges no work and adds no orientation until a search in strip
   order asks for it, so the work meter and the layout are those of building each pattern in turn.

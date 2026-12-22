@@ -352,7 +352,7 @@ internal sealed class BandedFill(
             if (band.Length > room + FitSlack)
             {
                 // The sheet ends inside this band: as many copies as the room left holds.
-                var partial = Pattern(band.Type, band.Copies, room, band.Height, token);
+                var partial = CutTo(band, room, token);
                 if (partial == null)
                     continue;
                 band = partial;
@@ -371,6 +371,22 @@ internal sealed class BandedFill(
             front += spacing;
         }
         return (seated, rest);
+    }
+
+    /// <summary>
+    /// The band's pattern with as many copies as <paramref name="room"/> holds; null when it holds
+    /// none. Fill packs by the parts' own outlines and can end its pattern at the room's end, while
+    /// a band seats by bounds grown by the flattening tolerance
+    /// (<see cref="Orientation.Padding"/>), which would stand its last parts past the sheet: such a
+    /// pattern is asked for again short of the room by what the bounds are grown.
+    /// </summary>
+    private Band? CutTo(Band band, double room, CancellationToken token)
+    {
+        var cut = Pattern(band.Type, band.Copies, room, band.Height, token);
+        if (cut == null || cut.Length <= room + NestTolerances.WorkAreaSlack)
+            return cut;
+        var grown = cut.Length - Outlines(cut).Length;
+        return Pattern(band.Type, band.Copies, room - grown, band.Height, token);
     }
 
     /// <summary>
