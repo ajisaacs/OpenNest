@@ -233,6 +233,92 @@ public class CutSimulationOverlayTests
         Assert.Equal(Color.FromArgb(60, 200, 60).ToArgb(), PaintedPixel(view, center).ToArgb());
     });
 
+    [Fact]
+    public void RepaintingTheSameHeatRecolorsOnceAndDrawsTheSame() => RunSta(() =>
+    {
+        using var view = HeatedView();
+
+        using var first = Painted(view);
+        using var second = Painted(view);
+
+        Assert.Equal(1, view.CutSimulation.HeatRecolorCount);
+        AssertSamePixels(first, second);
+    });
+
+    [Fact]
+    public void ANewTimeModeScaleOrModelRecolorsTheHeat() => RunSta(() =>
+    {
+        using var view = HeatedView();
+        var overlay = view.CutSimulation;
+        var sim = overlay.Simulation;
+        AssertNextPaintRecolors(view);
+
+        overlay.Time = sim.TotalTime;
+        AssertNextPaintRecolors(view);
+
+        overlay.HeatMode = HeatView.Peak;
+        AssertNextPaintRecolors(view);
+
+        overlay.LoadHeat(overlay.Heat, 400);
+        AssertNextPaintRecolors(view);
+
+        overlay.LoadHeat(HeatOf(view.Plate, sim), 400);
+        AssertNextPaintRecolors(view);
+    });
+
+    [Fact]
+    public void ReloadingTheTimelineOrClearingRecolorsTheHeatShownNext() => RunSta(() =>
+    {
+        using var view = HeatedView();
+        var overlay = view.CutSimulation;
+        var sim = overlay.Simulation;
+        var heat = overlay.Heat;
+        AssertNextPaintRecolors(view);
+
+        overlay.Load(sim);
+        overlay.LoadHeat(heat, 200);
+        AssertNextPaintRecolors(view);
+
+        overlay.Clear();
+        overlay.Load(sim);
+        overlay.LoadHeat(heat, 200);
+        AssertNextPaintRecolors(view);
+    });
+
+    // Two squares halfway through their cut, with the heat layer on.
+    private static PlateView HeatedView()
+    {
+        var view = new PlateView { Plate = TwoSquares(), Size = new System.Drawing.Size(400, 400) };
+        view.ZoomToFit();
+        var sim = CutSimulation.Build(view.Plate, Parameters);
+        view.CutSimulation.Load(sim);
+        view.CutSimulation.Time = sim.TotalTime / 2;
+        view.CutSimulation.LoadHeat(HeatOf(view.Plate, sim), 200);
+        view.CutSimulation.HeatMode = HeatView.Now;
+        return view;
+    }
+
+    private static PlateHeatSimulation HeatOf(Plate plate, CutSimulation simulation) =>
+        new(plate, simulation, new ThermalParameters { Thickness = 0.25, Units = Units.Inches });
+
+    // The first paint recolors; the one after it has nothing new.
+    private static void AssertNextPaintRecolors(PlateView view)
+    {
+        var before = view.CutSimulation.HeatRecolorCount;
+        Painted(view).Dispose();
+        Painted(view).Dispose();
+        Assert.Equal(before + 1, view.CutSimulation.HeatRecolorCount);
+    }
+
+    private static void AssertSamePixels(Bitmap expected, Bitmap actual)
+    {
+        for (var y = 0; y < expected.Height; y++)
+        {
+            for (var x = 0; x < expected.Width; x++)
+                Assert.Equal(expected.GetPixel(x, y), actual.GetPixel(x, y));
+        }
+    }
+
     [Theory]
     [InlineData(242, 242, 242)]
     [InlineData(52, 48, 58)]
@@ -247,10 +333,16 @@ public class CutSimulationOverlayTests
 
     private static Color PaintedPixel(PlateView view, System.Drawing.Point at)
     {
-        using var bitmap = new Bitmap(view.Width, view.Height);
-        using (var graphics = Graphics.FromImage(bitmap))
-            Raise(view, "OnPaint", new System.Windows.Forms.PaintEventArgs(graphics, view.ClientRectangle));
+        using var bitmap = Painted(view);
         return bitmap.GetPixel(at.X, at.Y);
+    }
+
+    private static Bitmap Painted(PlateView view)
+    {
+        var bitmap = new Bitmap(view.Width, view.Height);
+        using var graphics = Graphics.FromImage(bitmap);
+        Raise(view, "OnPaint", new System.Windows.Forms.PaintEventArgs(graphics, view.ClientRectangle));
+        return bitmap;
     }
 
     private static Color Pixel(PlateView view, Bitmap bitmap, Vector world)

@@ -44,6 +44,9 @@ internal sealed class CutSimulationOverlay : IDisposable
     private readonly Stopwatch sinceZoom = new();
     private readonly CutSimulationPlayback playback = new();
 
+    // What decides the heat image's pixels; the image is recolored only when this changes.
+    private readonly record struct HeatImageContent(PlateHeatSimulation Heat, TimeSpan Time, HeatView Mode, float Scale);
+
     private PlateHeatSimulation heat;
     private HeatView heatMode;
     private float heatScale = 1;
@@ -51,6 +54,8 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// <summary>The unit heat readings and the scale show in; the heat model works in °C.</summary>
     public TemperatureUnit TemperatureUnit { get; set; } = TemperatureUnit.Celsius;
     private Bitmap heatImage;
+    private int[] heatPixels = [];
+    private HeatImageContent? heatImageContent;
 
     // The finished trail, rendered once at the scale it was built for, so panning and playback
     // only blit it and draw the moves since. Null when the whole timeline would be too large an
@@ -120,13 +125,22 @@ internal sealed class CutSimulationOverlay : IDisposable
     public void Load(CutSimulation value)
     {
         ResetTrail();
-        heat = null;
+        SetHeat(null);
         playback.Load(value);
         view.Invalidate();
     }
 
     /// <summary>The heat model shown under the trail, run along with the playhead; null for none.</summary>
     public PlateHeatSimulation Heat => heat;
+
+    /// <summary>How many times the heat image has been recolored, for tests.</summary>
+    internal int HeatRecolorCount { get; private set; }
+
+    private void SetHeat(PlateHeatSimulation value)
+    {
+        heat = value;
+        heatImageContent = null;
+    }
 
     /// <summary>Brings the heat model to <paramref name="time"/>. False when there is none.</summary>
     public bool AdvanceHeat(TimeSpan time)
@@ -175,7 +189,7 @@ internal sealed class CutSimulationOverlay : IDisposable
     /// </summary>
     public void LoadHeat(PlateHeatSimulation value, float scale)
     {
-        heat = value;
+        SetHeat(value);
         heatScale = System.Math.Max(HeatColorScale.MinTop, scale);
         view.Invalidate();
     }
@@ -199,7 +213,7 @@ internal sealed class CutSimulationOverlay : IDisposable
     {
         playback.Clear();
         ResetTrail();
-        heat = null;
+        SetHeat(null);
         heatNotice = null;
         view.Invalidate();
     }
@@ -353,37 +367,10 @@ internal sealed class CutSimulationOverlay : IDisposable
         if (heat == null || heatMode == HeatView.Off || !AdvanceHeat(time))
             return;
 
-        var values = heatMode == HeatView.Peak ? heat.Peaks : heat.Temperatures;
+        UpdateHeatImage();
+
         var columns = heat.Columns;
         var rows = heat.Rows;
-        // Premultiplied pixels draw several times faster, which a fine grid needs.
-        if (heatImage == null || heatImage.Width != columns || heatImage.Height != rows)
-        {
-            heatImage?.Dispose();
-            heatImage = new Bitmap(columns, rows, PixelFormat.Format32bppPArgb);
-        }
-
-        var pixels = new int[columns * rows];
-        for (var row = 0; row < rows; row++)
-        {
-            // Image rows run down the screen; model rows run up the plate.
-            var line = (rows - 1 - row) * columns;
-            for (var column = 0; column < columns; column++)
-            {
-                var cell = row * columns + column;
-                pixels[line + column] = heat.IsRemoved(cell) ? 0 : PremultipliedHeatColor(HeatColorScale.Fraction(values[cell], heatScale));
-            }
-        }
-        var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-        try
-        {
-            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
-        }
-        finally
-        {
-            heatImage.UnlockBits(data);
-        }
-
         var topLeft = view.PointWorldToGraph(new Vector(heat.OriginX, heat.OriginY + rows * heat.CellSize));
         var bottomRight = view.PointWorldToGraph(new Vector(heat.OriginX + columns * heat.CellSize, heat.OriginY));
         var destination = RectangleF.FromLTRB(
@@ -404,6 +391,54 @@ internal sealed class CutSimulationOverlay : IDisposable
         finally
         {
             graphics.Restore(state);
+        }
+    }
+
+    // Brings the image up to date with the heat model; a repaint with nothing new keeps it.
+    private void UpdateHeatImage()
+    {
+        // Premultiplied pixels draw several times faster, which a fine grid needs.
+        if (heatImage == null || heatImage.Width != heat.Columns || heatImage.Height != heat.Rows)
+        {
+            heatImage?.Dispose();
+            heatImage = new Bitmap(heat.Columns, heat.Rows, PixelFormat.Format32bppPArgb);
+            heatPixels = new int[heat.Columns * heat.Rows];
+            heatImageContent = null;
+        }
+
+        var content = new HeatImageContent(heat, heat.Time, heatMode, heatScale);
+        if (heatImageContent == content)
+            return;
+
+        RecolorHeatImage();
+        heatImageContent = content;
+    }
+
+    private void RecolorHeatImage()
+    {
+        HeatRecolorCount++;
+        var values = heatMode == HeatView.Peak ? heat.Peaks : heat.Temperatures;
+        var columns = heat.Columns;
+        var rows = heat.Rows;
+        for (var row = 0; row < rows; row++)
+        {
+            // Image rows run down the screen; model rows run up the plate.
+            var line = (rows - 1 - row) * columns;
+            for (var column = 0; column < columns; column++)
+            {
+                var cell = row * columns + column;
+                heatPixels[line + column] = heat.IsRemoved(cell) ? 0 : PremultipliedHeatColor(HeatColorScale.Fraction(values[cell], heatScale));
+            }
+        }
+
+        var data = heatImage.LockBits(new Rectangle(0, 0, columns, rows), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            System.Runtime.InteropServices.Marshal.Copy(heatPixels, 0, data.Scan0, heatPixels.Length);
+        }
+        finally
+        {
+            heatImage.UnlockBits(data);
         }
     }
 

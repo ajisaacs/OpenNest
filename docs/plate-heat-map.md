@@ -149,7 +149,8 @@ color instead of its drawing color, which would shift the scale's hues; outlines
 parts and selection keep their usual look. The simulator passes the plate's support
 bed, and its heat label says whether the sheet is cooled by air only or by air and the slats
 (or support grid). The hottest temperature it gives is of the material still there, so a dropped
-slug's peak does not count.
+slug's peak does not count. The map is recolored only when the model, its time, the mode or the
+scale changes, so moving the mouse over a paused simulation reuses the image.
 
 Readings, the scale bar and the heat label show rises in °C or °F, as Tools > Options > General
 sets `TemperatureUnit` (`TemperatureRise` in `OpenNest.Desktop`). The heat model, the cutting
