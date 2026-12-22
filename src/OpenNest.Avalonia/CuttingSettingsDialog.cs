@@ -477,13 +477,15 @@ namespace OpenNest.Avalonia
                 leadInType.SelectionChanged += (_, _) =>
                 {
                     BuildFields(leadInFields, leadInBoxes,
-                        LeadChoices.LeadInFields(leadInType.SelectedItem as string, options));
+                        LeadChoices.LeadInFields(leadInType.SelectedItem as string, options),
+                        HasLead(leadInType));
                     dialog.UpdatePreviews();
                 };
                 leadOutType.SelectionChanged += (_, _) =>
                 {
                     BuildFields(leadOutFields, leadOutBoxes,
-                        LeadChoices.LeadOutFields(leadOutType.SelectedItem as string));
+                        LeadChoices.LeadOutFields(leadOutType.SelectedItem as string),
+                        HasLead(leadOutType));
                     dialog.UpdatePreviews();
                 };
                 View = new StackPanel
@@ -552,9 +554,15 @@ namespace OpenNest.Avalonia
                 }
             }
 
+            private static bool HasLead(ComboBox type) =>
+                type.SelectedItem is string selected && selected != LeadChoices.None;
+
+            // As WinForms: the Feed % row comes last and keeps its value when the type changes;
+            // with no lead it shows but takes no edits.
             private void BuildFields(StackPanel panel, Dictionary<string, SpecBox> boxes,
-                IReadOnlyList<LeadField> fields)
+                IReadOnlyList<LeadField> fields, bool hasLead)
             {
+                var feed = Field(boxes, LeadChoices.FeedPercent) ?? LeadFeed.Full;
                 panel.Children.Clear();
                 boxes.Clear();
                 foreach (var field in fields)
@@ -568,6 +576,18 @@ namespace OpenNest.Avalonia
                     panel.Children.Add(Row(field.Label,
                         Inline(box.Box, Hint(field.IsAngle ? "°" : lengthUnit))));
                 }
+
+                var prefix = emphasis == ContourType.External ? "Outside" : "Holes";
+                var lead = panel == leadInFields ? "LeadIn" : "LeadOut";
+                var feedBox = new SpecBox(prefix + lead + "Feed", LeadChoices.FeedPercentSpec,
+                    NumberBoxWidth)
+                {
+                    Value = LeadChoices.FeedPercentSpec.Clamp(feed),
+                };
+                feedBox.Box.IsEnabled = hasLead;
+                feedBox.Changed += (_, _) => dialog.UpdatePreviews();
+                boxes[LeadChoices.FeedPercent] = feedBox;
+                panel.Children.Add(Row("Feed:", Inline(feedBox.Box, Hint("%"))));
             }
         }
     }
