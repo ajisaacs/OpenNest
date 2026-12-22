@@ -24,6 +24,10 @@ namespace OpenNest.Controls
 
         private static readonly Color HintColor = SystemColors.GrayText;
 
+        // Every lead's Feed %, below its type's fields whatever the type.
+        private static readonly LeadField FeedField = new(LeadChoices.FeedPercent, "Feed:",
+            LeadFeed.Full, LeadChoices.FeedPercentSpec, IsAngle: false);
+
         private readonly TableLayoutPanel content;
         private readonly ComboBox leadInCombo;
         private readonly ComboBox leadOutCombo;
@@ -283,20 +287,30 @@ namespace OpenNest.Controls
 
         private void BuildLeadInFields() =>
             BuildFields(leadInFields, LeadChoices.LeadInFields((string)leadInCombo.SelectedItem,
-                Options));
+                Options), HasLead(leadInCombo));
 
         private void BuildLeadOutFields() =>
             BuildFields(leadOutFields,
-                LeadChoices.LeadOutFields((string)leadOutCombo.SelectedItem));
+                LeadChoices.LeadOutFields((string)leadOutCombo.SelectedItem),
+                HasLead(leadOutCombo));
 
-        private void BuildFields(TableLayoutPanel grid, IReadOnlyList<LeadField> fields)
+        private static bool HasLead(ComboBox combo) =>
+            combo.SelectedItem is string type && type != LeadChoices.None;
+
+        // The Feed % row comes last and keeps its value when the type changes; with no lead it
+        // shows but takes no edits.
+        private void BuildFields(TableLayoutPanel grid, IReadOnlyList<LeadField> fields,
+            bool hasLead)
         {
+            var feed = GetParam(grid, LeadChoices.FeedPercent) ?? FeedField.Default;
             ClearRows(grid);
             foreach (var field in fields)
-                AddNumeric(grid, field);
+                AddNumeric(grid, field, field.IsAngle ? "°" : lengthUnit, field.Default);
+            AddNumeric(grid, FeedField, "%", feed).Enabled = hasLead;
         }
 
-        private void AddNumeric(TableLayoutPanel grid, LeadField field)
+        private NumericUpDown AddNumeric(TableLayoutPanel grid, LeadField field, string hint,
+            double value)
         {
             var nud = new NumericUpDown
             {
@@ -308,7 +322,7 @@ namespace OpenNest.Controls
                 TextAlign = HorizontalAlignment.Right,
                 Tag = field.Key,
             };
-            nud.Value = field.Spec.Clamp(field.Default);
+            nud.Value = field.Spec.Clamp(value);
             var leadInField = grid == leadInFields;
             nud.ValueChanged += (s, e) =>
             {
@@ -316,7 +330,8 @@ namespace OpenNest.Controls
                     return;
                 (leadInField ? LeadInChanged : LeadOutChanged)?.Invoke(this, EventArgs.Empty);
             };
-            AddRow(grid, field.Label, nud, FieldIndent, field.IsAngle ? "°" : lengthUnit);
+            AddRow(grid, field.Label, nud, FieldIndent, hint);
+            return nud;
         }
 
         private static void SetParams(Panel panel, IReadOnlyDictionary<string, double> values)
