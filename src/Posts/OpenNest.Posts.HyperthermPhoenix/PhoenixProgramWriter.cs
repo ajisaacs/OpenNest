@@ -120,8 +120,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, "G40");
             }
 
-            foreach (var (contour, cutOff) in contours.Where(c => !c.Contour.IsMark))
-                WriteContour(contour, cutOff, process, w);
+            var cuts = contours.Where(c => !c.Contour.IsMark).ToList();
+            var retracts = process.RetractToTransferHeight
+                ? PhoenixRetractPlanner.Plan(
+                    cuts.Select(c => CutPath(c.Contour, c.CutOff)).ToList())
+                : new bool[cuts.Count];
+            for (var i = 0; i < cuts.Count; i++)
+                WriteContour(cuts[i].Contour, cuts[i].CutOff, process, retracts[i], w);
 
             Line(w, "M19");
             Line(w, "M50");
@@ -159,12 +164,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
         }
 
         /// <summary>
-        /// One cut, always ended by <c>M08</c> / <c>G40</c>. Cut-offs and other open cuts get
-        /// no feed words: the control runs them at its cut-chart feed, as the machine's own
+        /// One cut, always ended by <c>M08</c> (<c>M08 RT</c> when <paramref name="retract"/>
+        /// allows it) / <c>G40</c>. Cut-offs and other open cuts get no feed words and never
+        /// <c>M08 RT</c>: the control runs them at its cut-chart feed, as the machine's own
         /// programs do.
         /// </summary>
         private void WriteContour(PostContour contour, bool cutOff, PhoenixProcess process,
-            TextWriter w)
+            bool retract, TextWriter w)
         {
             _contourNumber++;
             // An open cut has no inside: no compensation and never a hole, whatever side the
@@ -233,10 +239,18 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 WriteMotion(contour.Cuts[i], w);
             }
 
-            Line(w, "M08");
+            Line(w, retract && !open && !cutOff ? "M08 RT" : "M08");
             Line(w, "G40");
             if (isHole)
                 Line(w, "M51 (HS ON)");
+        }
+
+        /// <summary>The cut as the retract planner sees it: pierce, end, flattened path.</summary>
+        private static PhoenixCutPath CutPath(PostContour contour, bool cutOff)
+        {
+            var path = Flatten(contour.Pierce, LeadIns(contour).Concat(contour.Cuts)).ToList();
+            return new PhoenixCutPath(contour.Pierce, path[path.Count - 1], path, cutOff,
+                IsOpen(contour));
         }
 
         /// <summary>The index of the contour's first lead-out move, or the move count.</summary>

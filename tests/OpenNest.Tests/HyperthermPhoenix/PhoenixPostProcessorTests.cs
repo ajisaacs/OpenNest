@@ -480,6 +480,44 @@ public class PhoenixPostProcessorTests
             LastContour(text));
     }
 
+    [Fact]
+    public void RetractToTransferHeight_EndsCutsWithAClearRapidWithM08Rt()
+    {
+        var config = ConfigWithRow(p => p.RetractToTransferHeight = true);
+        var nest = HolesNest(false, (2, 5, 0.5), (5, 5, 0.5), (8, 5, 0.5));
+
+        var lines = PostText(config, nest).Split("\r\n");
+        var plain = PostText(nest).Split("\r\n");
+
+        // The third hole's rapid to the outside crosses the first two holes; the outside is last.
+        Assert.Equal(new[] { "M08 RT", "M08 RT", "M08", "M08" },
+            lines.Where(l => l.StartsWith("M08")));
+        Assert.Contains("G03X.25Y.25I0.J.25\r\nM08 RT\r\nG40\r\nM51 (HS ON)\r\nG00X2.75Y0.\r\n",
+            string.Join("\r\n", lines));
+        Assert.DoesNotContain("M08 RT", plain);
+    }
+
+    [Fact]
+    public void RetractToTransferHeight_IsNeverWrittenAfterAnOpenCutOrACutOff()
+    {
+        var config = ConfigWithRow(p => p.RetractToTransferHeight = true);
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(8, 3)));
+        program.Codes.Add(new LinearMove(new Vector(8, 7)));
+        AddHole(program, new Vector(5, 5), 0.25, false);
+        AddOutside(program, false);
+        var nest = NestOfProgram(program);
+        var cutOff = new CutOff(new Vector(20, 0), CutOffAxis.Vertical);
+        cutOff.Regenerate(nest.Plates[0], new CutOffSettings());
+        nest.Plates[0].Parts.Add(new Part(cutOff.Drawing, Vector.Zero));
+
+        var lines = PostText(config, nest).Split("\r\n");
+
+        // Open slit (clear rapid, still plain), hole (RT), outside (next is a cut-off), cut-off.
+        Assert.Equal(new[] { "M08", "M08 RT", "M08", "M08" },
+            lines.Where(l => l.StartsWith("M08")));
+    }
+
     /// <summary>
     /// The default config with a copy of its first (Mild Steel 1/4) row, edited, ahead of it.
     /// </summary>

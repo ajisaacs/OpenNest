@@ -97,7 +97,7 @@ G01/G02/G03 ...                  lead-in, contour
 M50 H-<early off> (Early Off)    holes, when the process has Early Off
 M50 (Head Freeze External)       before a lead-out, see below
 G01/G02/G03 ...                  overcut, lead-out
-M08
+M08 or M08 RT                    see Retract to transfer height
 G40                              after every cut, compensated or not
 M51 (HS ON)                      holes only
 ```
@@ -137,6 +137,10 @@ marks or any other cut does not.
 - **Head-locked cut-offs.** A cut-off whose overcut past the plate edge runs with the head
   height locked gets `M50 N` before the locked stretch and `M51(FREEZE OFF)` (no space) after
   it, before `M08`. Like every cut-off it has no compensation and no feed word.
+- **Retract to transfer height.** With the process's **Retract to transfer height** on, a cut
+  ends with `M08 RT` instead of `M08` when the straight rapid from its end to the next cut's
+  pierce crosses no contour already cut (its own outline aside). Never after the last cut, an
+  open cut or a cut-off, nor before a cut-off. Etch marks are not cuts here.
 - **Tail.** `M19`, `M50`, `M02`.
 
 ## Motion and numbers
