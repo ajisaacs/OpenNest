@@ -31,7 +31,7 @@ try {
     # Build hooks copy to bin/, not PublishDir. Explicitly package every shipped post.
     $posts = Join-Path $package 'Posts'
     New-Item -ItemType Directory -Path $posts -Force | Out-Null
-    foreach ($name in @('Cincinnati', 'CincinnatiCIFiber', 'GravographIS')) {
+    foreach ($name in @('Cincinnati', 'CincinnatiCIFiber', 'GravographIS', 'HyperthermPhoenix')) {
         $project = "OpenNest.Posts.$name"
         $staging = Join-Path $output "post-build/$name"
         dotnet publish "src/Posts/$project/$project.csproj" @common --self-contained false -o $staging
@@ -61,7 +61,9 @@ try {
         'onnxruntime.dll', 'System.IO.Ports.dll', 'Configurations/PipeFlangeShape.json',
         'Posts/OpenNest.Posts.Cincinnati.dll', 'Posts/OpenNest.Posts.Cincinnati.json',
         'Posts/OpenNest.Posts.CincinnatiCIFiber.dll', 'Posts/OpenNest.Posts.CincinnatiCIFiber.json',
-        'Posts/OpenNest.Posts.GravographIS.dll', 'Help/index.html', 'Help/topics.json',
+        'Posts/OpenNest.Posts.GravographIS.dll',
+        'Posts/OpenNest.Posts.HyperthermPhoenix.dll', 'Posts/OpenNest.Posts.HyperthermPhoenix.json',
+        'Help/index.html', 'Help/topics.json',
         'LICENSE', 'build-info.json'
     )
     foreach ($file in $required) {
