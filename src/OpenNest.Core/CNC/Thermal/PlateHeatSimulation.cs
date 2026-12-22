@@ -196,7 +196,7 @@ namespace OpenNest.CNC.Thermal
                 1, int.MaxValue);
 
             BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
-            BuildPieceEvents();
+            BuildPieceEvents(plate);
             windowed = !parameters.WholePlateSteps;
             run = new HeatState(count, new HeatPieces(events, Columns, Rows));
             shown = run;
@@ -920,10 +920,10 @@ namespace OpenNest.CNC.Thermal
             deposits.Add((at, new HeatSample(cell, left, lower, (float)(x - left), (float)(y - lower), (float)rise)));
         }
 
-        // Each closed contour changes the pieces when it finishes (HeatPieceCut).
-        private void BuildPieceEvents()
+        // Cut contours change the pieces when they finish (HeatPieceCut).
+        private void BuildPieceEvents(Plate plate)
         {
-            foreach (var cut in HeatPieceCut.Find(Simulation, Parameters.Units))
+            foreach (var cut in HeatPieceCut.Find(plate, Simulation, Parameters.Units))
             {
                 var cells = CellsInside(cut.Outline);
                 if (cells.Length > 0)

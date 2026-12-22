@@ -1,7 +1,10 @@
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.Thermal;
+using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Geometry;
 using OpenNest.Support;
+using OpenNest.Tests.CommonLines;
 
 namespace OpenNest.Tests.CNC;
 
@@ -754,6 +757,144 @@ public class PlateHeatSimulationTests
             heat.RunToEnd();
             Assert.False(heat.IsRemoved(heat.CellAt(new Vector(6.1, 6.1))), $"{cell} in cells");
         }
+    }
+
+    // A part's drawn outside on the plate: its drawing's first contour.
+    private static Vector[] Outside(Part part) => part.BaseDrawing.Program.Codes
+        .TakeWhile((code, i) => i == 0 || code is LinearMove).Cast<Motion>()
+        .Select(move => move.EndPoint + part.Location).ToArray();
+
+    private static PlateHeatSimulation Planned(Plate plate, double cell = 0.25)
+    {
+        var result = CommonLinePlanningTests.Plan(plate);
+        Assert.True(result.Status == CuttingPlanStatus.Ready, CommonLinePlanningTests.Describe(result));
+        Assert.Equal(CuttingCommitStatus.Applied, CuttingPlanService.Apply([result]).Status);
+        return new PlateHeatSimulation(plate, CutSimulation.Build(plate, Cutting), new ThermalParameters
+        {
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = cell,
+            SurfaceCoefficient = 0,
+        });
+    }
+
+    // Each part keeps its heat from the end of its own last cut on, so it was cut free there.
+    private static void AssertPartsSeparateAsTheirCutsEnd(Plate plate, PlateHeatSimulation heat)
+    {
+        var leaving = new List<string>();
+        for (var i = 0; i < plate.Parts.Count; i++)
+        {
+            var outside = Outside(plate.Parts[i]);
+            // A change of the pieces takes effect in the step it falls in, a second at most.
+            heat.AdvanceTo(heat.Simulation.Steps.Last(s => s.PartIndex == i).EndTime + TimeSpan.FromSeconds(1));
+            var before = HeatInside(heat, outside);
+            heat.RunToEnd(TimeSpan.FromSeconds(120));
+            var share = System.Math.Abs(1 - HeatInside(heat, outside) / before);
+            if (share > 1e-3)
+                leaving.Add($"part {i + 1}: {share:P2}");
+        }
+        Assert.True(leaving.Count == 0, "heat left " + string.Join(", ", leaving));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommonLineMembersSeparateThoughTheirOutsidesAreCutInPieces(bool hole)
+    {
+        var plate = CommonLinePlanningTests.Row(3, hole);
+        var heat = Planned(plate);
+
+        AssertPartsSeparateAsTheirCutsEnd(plate, heat);
+
+        // The half-inch round holes drop their slugs, and nothing else falls.
+        var middle = new Vector(CommonLinePlanningTests.Width / 2, CommonLinePlanningTests.Height / 2);
+        for (var i = 0; i < heat.Temperatures.Length; i++)
+        {
+            var distance = plate.Parts.Min(part => heat.CellCenter(i).DistanceTo(part.Location + middle));
+            if (System.Math.Abs(distance - 0.5) > 0.01)
+                Assert.Equal(hole && distance < 0.5, heat.IsRemoved(i));
+        }
+    }
+
+    // The middle part's outside is cut in two short pieces, so its window is the largest contour
+    // it cuts whole.
+    [Fact]
+    public void ACommonLineMembersLargeHoleIsStillAHole()
+    {
+        var program = CommonLinePlanningTests.Pt42().Program;
+        program.Codes.Add(new RapidMove(1, 1));
+        foreach (var corner in new Vector[] { new(5, 1), new(5, 11), new(1, 11), new(1, 1) })
+            program.Codes.Add(new LinearMove(corner));
+        var plate = CommonLinePlanningTests.Row(3, drawing: new Drawing("window", program));
+        var heat = Planned(plate);
+
+        AssertPartsSeparateAsTheirCutsEnd(plate, heat);
+
+        foreach (var part in plate.Parts)
+        {
+            Assert.True(heat.IsRemoved(heat.CellAt(part.Location + new Vector(3, 6))));
+            Assert.False(heat.IsRemoved(heat.CellAt(part.Location + new Vector(0.5, 6))));
+            Assert.False(heat.IsRemoved(heat.CellAt(part.Location + new Vector(5.5, 6))));
+        }
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(1)]
+    public void ACommonLineOwnerCutInPiecesSeparatesAndItsPocketsDrop(double depth)
+    {
+        var plate = CommonLinePocketTests.Pair(depth);
+        var heat = Planned(plate);
+
+        AssertPartsSeparateAsTheirCutsEnd(plate, heat);
+
+        // Notches from 2 to 3.5 and 6.5 to 8 along the shared edge, 4 up the first part.
+        foreach (var x in new[] { 2.75, 7.25 })
+            Assert.True(heat.IsRemoved(heat.CellAt(plate.Parts[0].Location + new Vector(x, 4))));
+        Assert.False(heat.IsRemoved(heat.CellAt(plate.Parts[0].Location + new Vector(5, 3.6))));
+        Assert.False(heat.IsRemoved(heat.CellAt(plate.Parts[1].Location + new Vector(5, 0.4))));
+    }
+
+    [Fact]
+    public void TurnedCommonLineMembersSeparateToo()
+    {
+        var plate = CommonLinePlanningTests.Row(3);
+        foreach (var part in plate.Parts)
+        {
+            part.Rotate(System.Math.PI / 2, Vector.Zero);
+            part.Offset(20, 0);
+        }
+        // The outline of a part turned a quarter, in the plate's frame.
+        var outsides = plate.Parts.Select(part => part.BaseDrawing.Program.Codes.Cast<Motion>()
+            .Select(move => new Vector(-move.EndPoint.Y, move.EndPoint.X) + part.Location).ToArray()).ToArray();
+        var heat = Planned(plate);
+
+        foreach (var outside in outsides)
+        {
+            var leaving = HeatLeaving(heat, outside);
+            Assert.True(leaving < 1e-3, $"{leaving:P2} of a part's heat left it");
+        }
+    }
+
+    [Fact]
+    public void CommonLinesCutTwiceSeparateEachPart()
+    {
+        var plate = CommonLinePlanningTests.Row(3);
+        plate.CutCommonLinesTwice = true;
+
+        AssertPartsSeparateAsTheirCutsEnd(plate, Planned(plate));
+    }
+
+    [Fact]
+    public void AnOpenOutsideOffACommonLineChangesNothing()
+    {
+        // Three sides of a square: still part of the sheet.
+        var program = Square(6);
+        program.Codes.RemoveAt(program.Codes.Count - 1);
+
+        var leaving = HeatLeaving(OnSmallPlate(program, 0.25), SquareAt(3, 3, 6));
+
+        Assert.True(leaving > 0.01, $"only {leaving:P2} of the heat left");
     }
 
     // Slats along X, one every 4 in, 1 in wide, centered at 2, 6, 10... in from the origin.

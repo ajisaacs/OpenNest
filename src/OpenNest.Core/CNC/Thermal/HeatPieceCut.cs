@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Geometry;
 
 namespace OpenNest.CNC.Thermal
@@ -9,34 +10,29 @@ namespace OpenNest.CNC.Thermal
     /// </summary>
     internal sealed record HeatPieceCut(double Time, IReadOnlyList<Vector> Outline, bool IsCutout)
     {
-        /// <summary>The cuts of a timeline that change the pieces, in the order they end.</summary>
-        public static List<HeatPieceCut> Find(CutSimulation simulation, Units units)
+        /// <summary>The cuts of a plate's timeline that change the pieces, in the order they end.</summary>
+        public static List<HeatPieceCut> Find(Plate plate, CutSimulation simulation, Units units)
         {
             var cuts = new List<HeatPieceCut>();
-            foreach (var contour in Contours(simulation, units))
+            var members = CommonLineOutside.Of(plate, units);
+            foreach (var part in Contours(simulation, units).GroupBy(contour => contour.PartIndex))
             {
-                if (contour.Outline != null)
-                    cuts.Add(new HeatPieceCut(contour.End.TotalSeconds, contour.Outline, contour.IsHole));
+                cuts.AddRange(members.TryGetValue(part.Key, out var member)
+                    ? member.Cuts(part.ToList())
+                    : ClosedCuts(part));
             }
-            cuts.Sort((a, b) => a.Time.CompareTo(b.Time));
-            return cuts;
+            return cuts.OrderBy(cut => cut.Time).ToList();
         }
 
-        private static IEnumerable<HeatContour> Contours(CutSimulation simulation, Units units)
-        {
-            var steps = new List<CutSimulationStep>();
-            foreach (var step in simulation.Steps)
-            {
-                if (steps.Count > 0 && step.ContourIndex != steps[0].ContourIndex)
-                {
-                    yield return new HeatContour(steps, units);
-                    steps.Clear();
-                }
-                if (step.ContourIndex >= 0)
-                    steps.Add(step);
-            }
-            if (steps.Count > 0)
-                yield return new HeatContour(steps, units);
-        }
+        private static IEnumerable<HeatPieceCut> ClosedCuts(IEnumerable<HeatContour> contours) =>
+            contours.Where(contour => contour.Outline != null)
+                .Select(contour => new HeatPieceCut(contour.End.TotalSeconds, contour.Outline, contour.IsHole));
+
+        // The contours that cut, in cutting order; one that only marks changes nothing.
+        private static IEnumerable<HeatContour> Contours(CutSimulation simulation, Units units) =>
+            simulation.Steps.Where(step => step.ContourIndex >= 0)
+                .GroupBy(step => step.ContourIndex)
+                .Where(steps => steps.Any(step => step.Kind == CutSimulationStepKind.Cut))
+                .Select(steps => new HeatContour(steps.ToList(), units));
     }
 }

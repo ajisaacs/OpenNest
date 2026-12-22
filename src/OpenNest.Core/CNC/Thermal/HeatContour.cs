@@ -26,10 +26,19 @@ namespace OpenNest.CNC.Thermal
         {
             moves = steps.Where(IsOutline).ToList();
             seamTolerance = units == Units.Millimeters ? 0.05 : 0.002;
+            PartIndex = steps[0].PartIndex;
             End = steps[^1].EndTime;
             IsHole = moves.Any(move => move.IsHole);
+            Length = moves.Sum(move => move.Length);
             Outline = ClosedOutline(MaxGap(units));
         }
+
+        public int PartIndex { get; }
+
+        /// <summary>Its cutting moves, without leads.</summary>
+        public IReadOnlyList<CutSimulationStep> Moves => moves;
+
+        public double Length { get; }
 
         /// <summary>When its last move ends.</summary>
         public TimeSpan End { get; }
@@ -42,7 +51,8 @@ namespace OpenNest.CNC.Thermal
         /// </summary>
         public IReadOnlyList<Vector> Outline { get; }
 
-        private static double MaxGap(Units units) => units == Units.Millimeters ? 6 : 0.25;
+        /// <summary>The longest gap between a contour's ends that still counts as closed.</summary>
+        public static double MaxGap(Units units) => units == Units.Millimeters ? 6 : 0.25;
 
         private static bool IsOutline(CutSimulationStep step) =>
             step.Kind == CutSimulationStepKind.Cut && step.Layer is LayerType.Cut or LayerType.Display && step.Length > 0;
@@ -60,7 +70,7 @@ namespace OpenNest.CNC.Thermal
         private bool HasShortGap(double maxGap)
         {
             var gap = moves[0].Start.DistanceTo(moves[^1].End);
-            return gap <= System.Math.Min(maxGap, GapShare * moves.Sum(move => move.Length));
+            return gap <= System.Math.Min(maxGap, GapShare * Length);
         }
 
         // Where the contour comes back to its start and then ends, or only cuts its own beginning

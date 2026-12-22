@@ -65,7 +65,13 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   cutout (an interior contour by the posts' perimeter rule the timeline already uses) removes its
   slug's cells and their heat; a part's perimeter separates its cells from the skeleton, so no
   heat crosses the kerf. Only skeleton cells change, so a part nested in a cutout stays its own
-  piece. Open contours (cut-offs, breaks) change nothing.
+  piece. Open contours (cut-offs, breaks) change nothing, except on common-line members.
+- Common-line members (`CommonLineOutside`): a member of a [common-line](common-line-cutting.md)
+  group cuts its outside whole or in open pieces, its partners cutting the rest. Its contours are
+  judged against its drawing's perimeter as placed: closed ones that do not run along it (holes
+  and the pockets between two members) drop their slugs, and a contour round all of it separates
+  the part, as for any part. Cut in pieces, the part separates, with its whole perimeter, when its
+  last cutting contour finishes.
 - Closed contours (`HeatContour`), the same at every cell size: a contour that comes back to its
   start, or runs on past it along itself (an overcut of any length, whose second pass is left out
   of the outline). A gap, as a tab leaves, counts as closed up to 0.25 in (6 mm) and up to 10% of

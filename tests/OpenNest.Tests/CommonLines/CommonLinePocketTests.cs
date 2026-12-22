@@ -60,7 +60,7 @@ public class CommonLinePocketTests
     }
 
     /// <summary>Two notched parts joined along their notched edges, notches facing.</summary>
-    private static Plate Pair(double depth = 0.05, double x = 2, double y = 2)
+    internal static Plate Pair(double depth = 0.05, double x = 2, double y = 2)
     {
         var plate = new Plate(48, 120) { PartSpacing = 0.25 };
         var bottom = new Part(Notched(top: true, depth), new Vector(x, y));
