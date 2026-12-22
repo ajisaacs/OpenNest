@@ -64,6 +64,12 @@ namespace OpenNest.CNC
         /// </summary>
         public bool IsHole { get; internal set; }
 
+        /// <summary>
+        /// The share, in percent, of its contour's feed a lead-in or lead-out move runs at
+        /// (<see cref="Motion.FeedPercent"/>); 100 for every other step.
+        /// </summary>
+        public double FeedPercent { get; init; } = CuttingStrategy.LeadFeed.Full;
+
         /// <summary>Programmed speed in units per second, before acceleration.</summary>
         public double NominalSpeed { get; internal set; }
 
@@ -471,14 +477,16 @@ namespace OpenNest.CNC
 
                         case LinearMove linear:
                             var lineEnd = Resolve(linear.EndPoint, mode, pos, frameOrigin);
-                            AddMotion(linear.Layer, pos, lineEnd, isArc: false, default, default);
+                            AddMotion(linear.Layer, linear.FeedPercent, pos, lineEnd,
+                                isArc: false, default, default);
                             pos = lineEnd;
                             break;
 
                         case ArcMove arc:
                             var arcEnd = Resolve(arc.EndPoint, mode, pos, frameOrigin);
                             var center = Resolve(arc.CenterPoint, mode, pos, frameOrigin);
-                            AddMotion(arc.Layer, pos, arcEnd, isArc: true, center, arc.Rotation);
+                            AddMotion(arc.Layer, arc.FeedPercent, pos, arcEnd,
+                                isArc: true, center, arc.Rotation);
                             pos = arcEnd;
                             break;
                     }
@@ -498,8 +506,13 @@ namespace OpenNest.CNC
                     _ => null, // Tab spans are never cut.
                 };
 
-            private void AddMotion(LayerType layer, Vector start, Vector end, bool isArc, Vector center, RotationType rotation)
+            private void AddMotion(LayerType layer, double feedPercent, Vector start, Vector end,
+                bool isArc, Vector center, RotationType rotation)
             {
+                // Only lead moves run at a share of the feed; posts ignore it on any other move.
+                if (layer is not (LayerType.Leadin or LayerType.Leadout))
+                    feedPercent = CuttingStrategy.LeadFeed.Full;
+
                 if (KindOf(layer) is not { } kind)
                 {
                     AddTravel(tool, end);
@@ -524,12 +537,13 @@ namespace OpenNest.CNC
                 torchOn = kind == CutSimulationStepKind.Cut;
 
                 if (isArc)
-                    AddArc(kind, layer, start, end, center, rotation);
+                    AddArc(kind, layer, feedPercent, start, end, center, rotation);
                 else
                     Add(new CutSimulationStep
                     {
                         Kind = kind,
                         Layer = layer,
+                        FeedPercent = feedPercent,
                         PartIndex = PartIndex,
                         Start = start,
                         End = end,
@@ -537,7 +551,8 @@ namespace OpenNest.CNC
                     });
             }
 
-            private void AddArc(CutSimulationStepKind kind, LayerType layer, Vector start, Vector end, Vector center, RotationType rotation)
+            private void AddArc(CutSimulationStepKind kind, LayerType layer, double feedPercent,
+                Vector start, Vector end, Vector center, RotationType rotation)
             {
                 var radius = center.DistanceTo(start);
                 var startAngle = center.AngleTo(start);
@@ -556,6 +571,7 @@ namespace OpenNest.CNC
                 {
                     Kind = kind,
                     Layer = layer,
+                    FeedPercent = feedPercent,
                     PartIndex = PartIndex,
                     Start = start,
                     End = end,

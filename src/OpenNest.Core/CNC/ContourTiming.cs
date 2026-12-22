@@ -33,6 +33,9 @@ namespace OpenNest.CNC
                     CutSimulationStepKind.Pierce => 0,
                     _ => Speed(parameters.Feedrate, parameters.Units),
                 };
+                // A lead runs at its own share of its contour's feed (100 off leads).
+                if (step.Kind == CutSimulationStepKind.Cut)
+                    step.NominalSpeed *= step.FeedPercent / CuttingStrategy.LeadFeed.Full;
                 step.Duration = step.Kind == CutSimulationStepKind.Pierce
                     ? parameters.PierceTime
                     : step.NominalSpeed > 0 && step.Length > 0

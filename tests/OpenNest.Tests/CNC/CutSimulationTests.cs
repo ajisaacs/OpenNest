@@ -456,6 +456,48 @@ public class CutSimulationTests
         Assert.Equal(skipped.TotalTime, slowSkipped.TotalTime);
     }
 
+    private static Program SquareWithLeads(double leadinPercent, double leadoutPercent)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(-1, 0));
+        program.Codes.Add(
+            new LinearMove(0, 0) { Layer = LayerType.Leadin, FeedPercent = leadinPercent });
+        program.Codes.Add(new LinearMove(4, 0));
+        program.Codes.Add(new LinearMove(4, 4));
+        program.Codes.Add(new LinearMove(0, 4));
+        program.Codes.Add(new LinearMove(0, 0));
+        program.Codes.Add(
+            new LinearMove(0, -1) { Layer = LayerType.Leadout, FeedPercent = leadoutPercent });
+        return program;
+    }
+
+    [Theory]
+    [InlineData(LayerType.Leadin)]
+    [InlineData(LayerType.Leadout)]
+    public void ALeadRunsAtItsFeedPercentOfTheCutFeed(LayerType layer)
+    {
+        var full = CutSimulation.Build(
+            PlateWith((SquareWithLeads(100, 100), Vector.Zero)), Parameters);
+        var half = CutSimulation.Build(
+            PlateWith((SquareWithLeads(
+                layer == LayerType.Leadin ? 50 : 100,
+                layer == LayerType.Leadout ? 50 : 100), Vector.Zero)),
+            Parameters);
+
+        // The 1 in lead at 100 in/min takes 0.6 s at full feed and 1.2 s at half.
+        var lead = Assert.Single(half.Steps, s => s.Layer == layer);
+        Assert.Equal(50, lead.FeedPercent);
+        Assert.Equal(1.2, lead.Duration.TotalSeconds, 9);
+        Assert.Equal(1.0 / (100.0 / 2 / 60) - 1.0 / (100.0 / 60),
+            (half.TotalTime - full.TotalTime).TotalSeconds, 9);
+        var fullLead = Assert.Single(full.Steps, s => s.Layer == layer);
+        Assert.Equal(100, fullLead.FeedPercent);
+        Assert.Equal(0.6, fullLead.Duration.TotalSeconds, 9);
+        Assert.Equal(
+            full.Steps.Where(s => s.Layer == LayerType.Cut).Sum(s => s.Duration.TotalSeconds),
+            half.Steps.Where(s => s.Layer == LayerType.Cut).Sum(s => s.Duration.TotalSeconds), 9);
+    }
+
     [Fact]
     public void EmptyPlateHasNoTimeline()
     {

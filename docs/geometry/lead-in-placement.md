@@ -190,8 +190,9 @@ Configuration's lead tabs show a **Feed** box (10-100, steps of 5) as the last r
 lead-in and lead-out, unavailable for type None and kept when the type changes;
 `CuttingSettingsValues.Validate` names the lead whose value is outside 10-100. The Hypertherm
 Phoenix post writes it as lead feed words
-([Phoenix output](../hypertherm-phoenix-post-output.md)). Not yet used by the other posts or
-the cut-time estimate.
+([Phoenix output](../hypertherm-phoenix-post-output.md)), and the
+[cut-time estimate](../cut-time-estimates.md) times each lead at its Feed % of the contour's
+feed. The other posts do not use it yet.
 
 ## Regression checks
 

@@ -102,7 +102,8 @@ The timing window's headline, split bar and Breakdown, Drawings, Plates and Part
 It sums the same simulation steps by kind, so its total equals `Timing.CalculateTime` exactly:
 
 - **Cut, outside** and **Cut, holes**: cutting moves by the perimeter rule above, leads excluded.
-- **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their contour's feed.
+- **Lead-ins and lead-outs**: `Leadin`/`Leadout` moves, at their lead's Feed % of their contour's
+  feed (`Motion.FeedPercent`, kept on the step as `CutSimulationStep.FeedPercent`; 100 by default).
 - **Pierce**, **Etch** (scribe moves; zero when etch-only contours are skipped) and **Travel (rapid)**.
 - **Travel, head raised**: rapids marked with `HeadRaise.Marker` or `HeadRaise.SafetyMarker` (or the arrival of a marked
   sub-program call), flagged on the step as `CutSimulationStep.HeadRaised`. Each

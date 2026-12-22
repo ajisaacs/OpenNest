@@ -95,7 +95,8 @@ as it is, and inside leads that match the outside ones in Feed % too keep follow
 Each placed lead keeps its value, and it saves with the nest. Machine Configuration's lead
 tabs and the Cutting Settings dialog edit it in the **Feed** box under each lead's fields;
 unchecking **Same as outside cuts** copies the outside Feed % too. The Hypertherm Phoenix post
-writes it as lead feed words; not yet used by the other posts or the cut-time estimate.
+writes it as lead feed words, and the cut-time estimate times each lead at its Feed % of the
+contour's feed; the other posts do not use it yet.
 
 ## Spacing
 
