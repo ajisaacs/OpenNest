@@ -181,6 +181,17 @@ public class PhoenixProcessCheckTests
     }
 
     [Fact]
+    public void TrueHoleMaxDiameterBelowTheThickness_IsRefused()
+    {
+        var process = Valid();
+        process.TrueHole.MaxDiameter = 0.2;
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            PhoenixProcessCheck.EnsurePostable(process, new PhoenixPostConfig(), false));
+        Assert.Contains("\"Max diameter (in)\" in the True Hole", error.Message);
+    }
+
+    [Fact]
     public void TrueHoleLeadInFeed_IsOptionalButPositive()
     {
         var process = Valid();

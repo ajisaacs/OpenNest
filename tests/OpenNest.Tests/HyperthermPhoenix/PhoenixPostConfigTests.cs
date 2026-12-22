@@ -58,6 +58,27 @@ public class PhoenixPostConfigTests
             },
         };
 
+    [Fact]
+    public void ForHole_HoleSmallerThanTheThickness_IsCutAsANormalHole()
+    {
+        var process = WithTrueHole();
+
+        Assert.Same(process, process.ForHole(true, 0.24));
+        Assert.NotSame(process, process.ForHole(true, 0.25));
+    }
+
+    [Fact]
+    public void ForHole_TrueHoleTurnsHeightOffWithM50NUnlessTheRowSaysM50()
+    {
+        var process = WithTrueHole();
+
+        Assert.True(new PhoenixTrueHoleRow().WriteM50N);
+        Assert.Equal("M50 (HS OFF)", process.HoleHeightOffCode);
+        Assert.Equal("M50 N", process.ForHole(true, 0.5).HoleHeightOffCode);
+        process.TrueHole.WriteM50N = false;
+        Assert.Equal("M50", process.ForHole(true, 0.5).HoleHeightOffCode);
+    }
+
     [Theory]
     [InlineData(0.5, 90)]
     [InlineData(0.703, 90)]

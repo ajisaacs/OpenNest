@@ -1019,7 +1019,7 @@ public class PhoenixPostProcessorTests
             + "G59 V507 F29\r\nG43X0.127 (Kerf)\r\nG59 V600 F120\r\nG59 V601 F0.2\r\n"
             + "G59 V602 F250\r\nG59 V603 F0.1\r\nG59 V604 F150\r\n";
         Assert.Contains(
-            "G00X4.Y6.\r\n" + trueHole + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
+            "G00X4.Y6.\r\n" + trueHole + "G41\r\nM07\r\nM50 N\r\n"
                 + "F54 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\nG03",
             text);
         Assert.Contains(
@@ -1056,7 +1056,7 @@ public class PhoenixPostProcessorTests
 
         // The True Hole: its lead-in feed, the lead-in as drawn, then its feed for the circle.
         Assert.Contains(
-            "M07\r\nM50 (HS OFF)\r\nF31 (Internal Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+            "M07\r\nM50 N\r\nF31 (Internal Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
                 + "F54 (Contour 1 Internal Feedrate)\r\nG03X-.25Y.25I-.25J0.\r\n",
             text);
         // A standard hole has one feed, before its lead-in.

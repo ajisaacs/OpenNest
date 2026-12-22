@@ -1119,6 +1119,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public double? LeadInFeed { get; set; }
 
         /// <summary>
+        /// The code that turns height control off for a hole: <c>M50 (HS OFF)</c>, or the True
+        /// Hole row's <c>M50 N</c> / <c>M50</c> on a copy <see cref="ForHole"/> made.
+        /// </summary>
+        [Browsable(false)]
+        [JsonIgnore]
+        public string HoleHeightOffCode { get; set; } = "M50 (HS OFF)";
+
+        /// <summary>
         /// The hole feed for a hole of this size (diameter, or longest side), inches per minute.
         /// </summary>
         public double InternalFeedFor(double holeSize)
@@ -1140,7 +1148,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public PhoenixProcess ForHole(bool isCircle, double diameter)
         {
             var hole = TrueHole;
-            if (!UseTrueHole || hole == null || !isCircle || diameter > hole.MaxDiameter)
+            // The cut chart's True Hole classes start at 1 x the thickness; smaller holes are
+            // cut as normal holes.
+            if (!UseTrueHole || hole == null || !isCircle || diameter > hole.MaxDiameter
+                || diameter < Thickness - PhoenixPostConfig.ThicknessTolerance)
                 return this;
 
             var feed = hole.Feed ?? 0;
@@ -1167,6 +1178,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 FreezeHoles = FreezeHoles,
                 WriteHoleFeeds = WriteHoleFeeds,
                 LeadInFeed = hole.LeadInFeed,
+                HoleHeightOffCode = hole.WriteM50N ? "M50 N" : "M50",
             };
         }
 
@@ -1250,6 +1262,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
         public double MaxDiameter { get; set; }
+
+        /// <summary>True: height control goes off with <c>M50 N</c>; false: <c>M50</c>.</summary>
+        public bool WriteM50N { get; set; } = true;
     }
 
     /// <summary>
@@ -1315,6 +1330,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         [DisplayName("Max diameter (in)")]
         public double MaxDiameter { get; set; }
 
+        /// <summary>True: height control goes off with <c>M50 N</c>; false: <c>M50</c>.</summary>
+        [DisplayName("M50 N")]
+        [Description(
+            "Turn height control off on True Hole holes with M50 N, as ProNest does where the "
+                + "cut chart's Disable AHC is 2. Off: plain M50."
+        )]
+        public bool WriteM50N { get; set; } = true;
+
         internal PhoenixTrueHole ToTrueHole() =>
             new()
             {
@@ -1329,6 +1352,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Feed = Feed,
                 LeadInFeed = LeadInFeed,
                 MaxDiameter = MaxDiameter,
+                WriteM50N = WriteM50N,
             };
     }
 }

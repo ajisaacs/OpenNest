@@ -97,7 +97,7 @@ G59 V603 F<cut height>
 G59 V604 F<transfer height %>
 G41 or G42                       closed contours only
 M07
-M50 (HS OFF)                     holes only
+M50 (HS OFF)                     holes; True Hole holes write M50 N (or M50)
 M50 N                            holes, when the process has Freeze holes
 F<feed> (... Lead-in ...)        outsides; holes, see below
 G01/G02/G03 ...                  lead-in
@@ -164,7 +164,12 @@ marks or any other cut does not.
 - **True Hole.** With the process's **True Hole** box ticked and a **True Hole** row for its
   material, thickness and amps, a round hole no larger than the row's Max diameter is posted
   with the True Hole values: its process block carries the True Hole V503, V505, V600-V604 and
-  G43 kerf, and its feed is the True Hole feed (no feed word when that feed is empty). Larger
+  G43 kerf, and its feed is the True Hole feed (no feed word when that feed is empty). A hole
+  narrower than the process thickness is cut as a normal hole: the cut chart's True Hole
+  classes start at 1 x thickness. A True Hole hole turns height control off with `M50 N`
+  (no comment) wherever a hole writes `M50 (HS OFF)`, as ProNest does where the chart's True
+  Hole class has Disable AHC = 2 (CFF `[AHCOFF]`, l.8171-8183); with the row's **M50 N** box
+  unticked it writes plain `M50`. Freeze holes adds no second `M50 N` on a True Hole. Larger
   holes, non-round holes and every hole of a process whose box is not ticked keep the process's
   own values. See [True Hole](#true-hole).
 - **Early Off.** When the process has an Early Off distance (not empty, not 0) and writes
@@ -261,7 +266,9 @@ Outside feed; a process with no rows cuts holes at its Hole feed.
 Each row holds the True Hole cut-chart values for one material, thickness and amps:
 **Material code**, **Gas code**, **Kerf (in)**, **Arc voltage**, **Pierce time (s)**,
 **Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed**, **Lead-in feed**
-(optional: the feed before the hole's lead-in; empty uses Feed) and **Max diameter (in)**.
+(optional: the feed before the hole's lead-in; empty uses Feed), **Max diameter (in)** and
+**M50 N** (ticked by default: the hole's height control goes off with `M50 N`; unticked,
+`M50`). True Hole cuts round holes from the process thickness up to Max diameter.
 The first row matching the process row is used, and only when that process row's
 **True Hole** box is ticked: then a round hole no larger than Max diameter gets these values in
 its process block and the row's Feed (no feed word when Feed is empty). Non-round holes and
@@ -301,7 +308,8 @@ The post refuses, before writing anything:
   less; a negative Pierce time or Early Off; and, when Write feeds is ticked, an Outside feed,
   Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
   Hole row needs a Material code; a Gas code, Kerf, Arc voltage, Pierce height %, Cut height,
-  Transfer height % and Max diameter above 0; a Pierce time of 0 or more (and a Feed and a
+  Transfer height % and Max diameter above 0 (Max diameter at least the process
+  thickness); a Pierce time of 0 or more (and a Feed and a
   Lead-in feed above 0 or empty). A plate with etch marks needs a Mark feed above 0. The
   message names the process,
   the table and the column to fix.

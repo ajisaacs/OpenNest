@@ -96,6 +96,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
             RequirePositive(process, TrueHole, "Cut height (in)", hole.CutHeight);
             RequirePositive(process, TrueHole, "Transfer height %", hole.TransferHeightPercent);
             RequirePositive(process, TrueHole, "Max diameter (in)", hole.MaxDiameter);
+            if (hole.MaxDiameter < process.Thickness - PhoenixPostConfig.ThicknessTolerance)
+                Refuse(process, TrueHole, "Max diameter (in)",
+                    "is below the thickness, the smallest hole True Hole cuts");
             if (process.WriteFeeds && hole.Feed is { } feed && !IsPositive(feed))
                 Refuse(process, TrueHole, "Feed", Positive + " (or empty for no feed)");
             if (process.WriteFeeds && hole.LeadInFeed is { } leadIn && !IsPositive(leadIn))

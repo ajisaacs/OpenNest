@@ -210,7 +210,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, $"G00{Delta(contour.Pierce)}");
             // A hole after a hole: the height sensor is turned off before the process block too.
             if (isHole && _previousWasHole)
-                HeightOff("M50 (HS OFF)", w);
+                HeightOff(posted.HoleHeightOffCode, w);
             _previousWasHole = isHole;
             WriteProcess(posted, w);
             if (compensation != null)
@@ -218,8 +218,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "M07");
             if (isHole)
             {
-                HeightOff("M50 (HS OFF)", w);
-                if (posted.FreezeHoles)
+                // A True Hole turns height off with M50 N where the chart's Disable AHC is 2
+                // (CFF [AHCOFF], l.8171-8183).
+                HeightOff(posted.HoleHeightOffCode, w);
+                if (posted.FreezeHoles && posted.HoleHeightOffCode != "M50 N")
                     HeightOff("M50 N", w);
             }
 
