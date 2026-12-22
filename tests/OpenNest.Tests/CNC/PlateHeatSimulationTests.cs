@@ -484,6 +484,132 @@ public class PlateHeatSimulationTests
         }
     }
 
+    // Nine 4 in squares, each cut after a one-second pierce in the middle of a cell.
+    private static (Plate Plate, CutSimulation Simulation, ThermalParameters Parameters) NineSquares()
+    {
+        var plate = new Plate(48, 48);
+        var drawing = new Drawing("part", Square(4));
+        for (var i = 0; i < 9; i++)
+            plate.Parts.Add(new Part(drawing, new Vector(4.125 + i % 3 * 6, 4.125 + i / 3 * 6)));
+        var simulation = CutSimulation.Build(plate, new CutParameters
+        {
+            Feedrate = 200,
+            RapidTravelRate = 600,
+            PierceTime = TimeSpan.FromSeconds(1),
+            Units = Units.Inches,
+        });
+        return (plate, simulation, new ThermalParameters { Thickness = 0.12, Units = Units.Inches, CellSize = 0.25 });
+    }
+
+    private static void AssertSameState(PlateHeatSimulation expected, PlateHeatSimulation actual)
+    {
+        bool[] RemovedCells(PlateHeatSimulation heat) =>
+            Enumerable.Range(0, heat.Temperatures.Length).Select(heat.IsRemoved).ToArray();
+
+        Assert.Equal(expected.Time, actual.Time);
+        Assert.Equal(expected.Temperatures.ToArray(), actual.Temperatures.ToArray());
+        Assert.Equal(expected.Peaks.ToArray(), actual.Peaks.ToArray());
+        Assert.Equal(RemovedCells(expected), RemovedCells(actual));
+    }
+
+    [Fact]
+    public void PlayingInFramesLeavesTheSamePeaksAsAStraightRun()
+    {
+        var (plate, simulation, p) = NineSquares();
+        var straight = new PlateHeatSimulation(plate, simulation, p);
+        straight.RunToEnd();
+        var hottest = straight.Peaks.ToArray().Max();
+
+        var played = new PlateHeatSimulation(plate, simulation, p);
+        var hottestShown = 0f;
+        // Steady frames, and one just past the middle of each pierce.
+        var frames = simulation.Steps.Where(s => s.Kind == CutSimulationStepKind.Pierce)
+            .Select(s => s.StartTime + s.Duration / 2 + TimeSpan.FromMilliseconds(1)).ToList();
+        for (var time = TimeSpan.Zero; time < simulation.TotalTime; time += TimeSpan.FromSeconds(0.0313))
+            frames.Add(time);
+        foreach (var time in frames.Order())
+        {
+            played.AdvanceTo(time);
+            hottestShown = System.Math.Max(hottestShown, played.Peaks.ToArray().Max());
+        }
+        played.RunToEnd();
+
+        Assert.True(played.Peaks.ToArray().Max() == hottest,
+            $"played {played.Peaks.ToArray().Max():F0}, straight {hottest:F0}, shown {hottestShown:F0}");
+        // A frame between two steps may read a little past the step it is in, never a pierce's lump.
+        Assert.True(hottestShown < 1.5 * hottest, $"a frame showed {hottestShown:F0}, straight {hottest:F0}");
+        AssertSameState(straight, played);
+    }
+
+    // Whatever frames, pauses and seeks came before, a time has one state: a straight run's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryTimeHasOneState(bool wholePlateSteps)
+    {
+        var plate = new Plate(24, 24);
+        plate.Parts.Add(new Part(new Drawing("frame", Frame(10, 6)), new Vector(1, 1)));
+        plate.Parts.Add(new Part(new Drawing("square", Square(6)), new Vector(14, 14)));
+        var simulation = CutSimulation.Build(plate, Cutting);
+        var p = new ThermalParameters
+        {
+            Thickness = 0.12,
+            Units = Units.Inches,
+            CellSize = 0.25,
+            SupportBed = Slats,
+            WholePlateSteps = wholePlateSteps,
+        };
+        // When the hole's slug falls: frames around it must not leave it fallen for earlier times.
+        var falls = simulation.Steps.Last(s => s.IsHole).EndTime;
+        var times = new List<TimeSpan>();
+        for (var frame = -20; frame <= 20; frame++)
+            times.Add(falls + TimeSpan.FromSeconds(frame * 0.0313));
+        times.AddRange([falls, falls, falls - TimeSpan.FromMilliseconds(1), falls + TimeSpan.FromMilliseconds(1)]);
+        foreach (var fraction in new[] { 0.01, 0.02, 0.9, 0.35, 0.351, 0.6, 1.0, 1.1, 0.05 })
+            times.Add(TimeSpan.FromTicks((long)(simulation.TotalTime.Ticks * fraction)));
+
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+        foreach (var time in times)
+        {
+            heat.AdvanceTo(time);
+            var straight = new PlateHeatSimulation(plate, simulation, p);
+            straight.AdvanceTo(time);
+            AssertSameState(straight, heat);
+        }
+    }
+
+    [Fact]
+    public void APierceHeatsTheSheetOverItsDuration()
+    {
+        var (plate, simulation) = Cut(Line(20), new Vector(10, 10));
+        var p = Thermal();
+        var pierce = simulation.Steps.First(s => s.Kind == CutSimulationStepKind.Pierce);
+        var whole = p.AbsorbedPower * pierce.Duration.TotalSeconds;
+
+        foreach (var fraction in new[] { 0.25, 0.45, 0.75, 1 })
+        {
+            var heat = new PlateHeatSimulation(plate, simulation, p);
+            heat.AdvanceTo(pierce.StartTime + pierce.Duration * fraction);
+            Assert.Equal(whole * fraction, TotalHeat(heat, p), whole * 0.07);
+        }
+    }
+
+    [Fact]
+    public void ACancelledFrameLeavesTheModelAsItWas()
+    {
+        var (plate, simulation, p) = NineSquares();
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+        heat.AdvanceTo(TimeSpan.FromSeconds(7.77));
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => heat.RunToEnd(cancellationToken: cancel.Token));
+
+        var straight = new PlateHeatSimulation(plate, simulation, p);
+        straight.AdvanceTo(TimeSpan.FromSeconds(7.77));
+        AssertSameState(straight, heat);
+    }
+
     // Slats along X, one every 4 in, 1 in wide, centered at 2, 6, 10... in from the origin.
     private static readonly SupportSlats Slats = new(SlatAxis.X, pitch: 4, thickness: 1, offset: 2);
 

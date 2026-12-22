@@ -27,12 +27,13 @@ namespace OpenNest.CNC.Thermal
     /// <para>
     /// While the torch cuts, steps are short enough to follow it, but only the cells around the
     /// torch take them; the rest of the plate takes one step as long as diffusion allows.
+    /// The state at a time depends on that time alone, whatever was played or sought before.
     /// Use one thread at a time.
     /// </para>
     /// </summary>
     public sealed class PlateHeatSimulation
     {
-        private const int Removed = -1;
+        private const int Removed = HeatPieces.Removed;
         private const double ArcStepRadians = System.Math.PI / 18;
         private const int MaxCells = 700_000;
         private const int MaxSamplesPerStep = 10_000;
@@ -75,6 +76,10 @@ namespace OpenNest.CNC.Thermal
         // Samples of the torch's path per cell; fewer leave some cells with more than others.
         private const int SamplesPerCell = 4;
 
+        // A pierce puts all its heat in one spot, so it goes in at least this many times a slot:
+        // a step ending inside the pierce holds the heat of its own time and no large lump.
+        private const int PierceSamplesPerSlot = 16;
+
         // Checkpoints come every this many cell updates of a run (about a millisecond), so going
         // back costs at most that much stepping, and share at most this much memory (temperature
         // and peak per cell); a long run on a large grid spaces them further apart.
@@ -97,10 +102,15 @@ namespace OpenNest.CNC.Thermal
 
         private readonly List<(double Time, HeatSample Sample)> deposits = new();
         private readonly List<PieceEvent> events = new();
-        private readonly int[] region;
-        private float[] temperature;
-        private float[] next;
-        private readonly float[] peak;
+        // The straight run from the start. It only moves by whole intervals, each the same for
+        // every run, so it never depends on the times asked for.
+        private readonly HeatState run;
+        // The state at a time inside the run's next interval, worked out from the run.
+        private HeatState partial;
+        private HeatPieces partialPieces;
+        // The one the properties read: run or partial.
+        private HeatState shown;
+        private readonly int cellCount;
         private readonly double diffusionRate;
         private readonly double lossRate;
         private readonly float[] contactFraction;
@@ -125,20 +135,10 @@ namespace OpenNest.CNC.Thermal
         private byte[] windowCells;
         private readonly double maxStep;
         private readonly HeatStepSchedule schedule;
-        private bool onBoundary;
-        private readonly float[] leftLink;
-        private readonly float[] rightLink;
-        private readonly float[] belowLink;
-        private readonly float[] aboveLink;
         private readonly List<Checkpoint> checkpoints = new();
         private readonly int checkpointInterval;
         private readonly int maxCheckpoints;
-        private bool straight;
         private int straightSteps;
-        private int depositCursor;
-        private int eventCursor;
-        private int nextRegion;
-        private double time;
 
         public PlateHeatSimulation(Plate plate, CutSimulation simulation, ThermalParameters parameters)
         {
@@ -164,14 +164,7 @@ namespace OpenNest.CNC.Thermal
             Rows = System.Math.Max(1, (int)System.Math.Ceiling(bounds.Width / cell));
 
             var count = Columns * Rows;
-            region = new int[count];
-            temperature = new float[count];
-            next = new float[count];
-            peak = new float[count];
-            leftLink = new float[count];
-            rightLink = new float[count];
-            belowLink = new float[count];
-            aboveLink = new float[count];
+            cellCount = count;
 
             var metersPerUnit = parameters.MetersPerUnit;
             var dx = cell * metersPerUnit;
@@ -206,7 +199,8 @@ namespace OpenNest.CNC.Thermal
             BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
             BuildPieceEvents();
             windowed = !parameters.WholePlateSteps;
-            Reset();
+            run = new HeatState(count, new HeatPieces(events, Columns, Rows));
+            shown = run;
         }
 
         public CutSimulation Simulation { get; }
@@ -226,13 +220,13 @@ namespace OpenNest.CNC.Thermal
         public double CellSize { get; }
 
         /// <summary>How far the model has run.</summary>
-        public TimeSpan Time => TimeSpan.FromSeconds(time);
+        public TimeSpan Time => TimeSpan.FromSeconds(shown.Time);
 
         /// <summary>Temperature rise of each cell now, row by row from the bottom; zero where material fell away.</summary>
-        public ReadOnlySpan<float> Temperatures => temperature;
+        public ReadOnlySpan<float> Temperatures => shown.Temperature;
 
         /// <summary>The highest rise each cell has reached so far.</summary>
-        public ReadOnlySpan<float> Peaks => peak;
+        public ReadOnlySpan<float> Peaks => shown.Peak;
 
         /// <summary>True when heat is also lost into the support bed (<see cref="ThermalParameters.SupportBed"/>).</summary>
         public bool UsesSupportBed => contactFraction != null;
@@ -244,7 +238,7 @@ namespace OpenNest.CNC.Thermal
         public ReadOnlySpan<float> SupportFractions => contactFraction;
 
         /// <summary>True for a cell whose material fell away as a slug.</summary>
-        public bool IsRemoved(int index) => region[index] == Removed;
+        public bool IsRemoved(int index) => shown.Pieces[index] == Removed;
 
         /// <summary>The cell holding <paramref name="point"/>, or -1 off the grid.</summary>
         public int CellAt(Vector point)
@@ -260,58 +254,95 @@ namespace OpenNest.CNC.Thermal
             new(OriginX + (index % Columns + 0.5) * CellSize, OriginY + (index / Columns + 0.5) * CellSize);
 
         /// <summary>
-        /// Runs the model to <paramref name="target"/>. Going back in time, or far ahead, resumes
-        /// from the latest checkpoint a straight run from the start would have passed, so the
-        /// state is exactly that run's. A cancelled run stops between two steps.
+        /// Runs the model to <paramref name="target"/>. The state is exactly that of a new model
+        /// run straight there. Going back in time, or far ahead, resumes from the latest
+        /// checkpoint the straight run passed. A cancelled run stops between two steps.
         /// </summary>
         public void AdvanceTo(TimeSpan target, CancellationToken cancellationToken = default)
         {
-            var seconds = target.TotalSeconds;
+            var seconds = System.Math.Max(0, target.TotalSeconds);
+            if (seconds == shown.Time)
+                return;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            Resume(seconds);
+            shown = run;
+            RunIntervals(seconds, cancellationToken);
+            if (run.Time < seconds)
+                ShowInsideInterval(seconds);
+        }
+
+        // Puts the straight run at or before a time, near it when a checkpoint allows.
+        private void Resume(double seconds)
+        {
             var checkpoint = CheckpointBefore(seconds);
-            if (seconds < time)
+            if (seconds < run.Time)
             {
                 if (checkpoint == null)
                     Reset();
                 else
                     Restore(checkpoint);
             }
-            else if (checkpoint != null && checkpoint.Time - time > SkipAheadSteps * maxStep)
+            else if (checkpoint != null && checkpoint.Time - run.Time > SkipAheadSteps * maxStep)
             {
                 Restore(checkpoint);
             }
+        }
 
-            var taken = 0;
-            while (time < seconds)
+        // Takes the straight run through every interval that ends by a time.
+        private void RunIntervals(double seconds, CancellationToken cancellationToken)
+        {
+            var interval = NextInterval();
+            for (var taken = 1; interval.End <= seconds; taken++)
             {
-                if (taken++ % CancelCheckSteps == 0)
+                if (taken % CancelCheckSteps == 0)
                     cancellationToken.ThrowIfCancellationRequested();
-
-                var (slot, index, split) = schedule.StepAfter(time);
-                var boundary = schedule.End(slot, index, split);
-                var reaches = boundary <= seconds;
-                var end = reaches ? boundary : seconds;
-                // A whole scheduled step has exactly the nominal length, whatever the rounding
-                // of its ends, so every run through it computes the same.
-                var whole = reaches && onBoundary;
-                var count = 1;
-                var complete = true;
-                if (whole && windowed && split > 1)
-                    count = IntervalSteps(slot, index, split, seconds, out complete);
-
-                if (count > 1)
-                    StepInterval(slot, index, split, count);
-                else
-                    Step(whole ? maxStep / split : end - time, end, whole ? split : 0);
-                onBoundary = reaches;
-                // A straight run takes every interval whole; one cut short by the target has
-                // left its path.
-                if (!whole || !complete)
-                    straight = false;
-                if (!straight || !whole)
-                    continue;
-                straightSteps += count;
+                Take(run, interval);
+                straightSteps += interval.Count;
                 Record();
+                interval = NextInterval();
             }
+        }
+
+        // Works out the state at a time inside the run's next interval on a copy: the interval's
+        // whole steps up to the time, then one step cut short. The pieces are copied only when
+        // one changes on the way.
+        private void ShowInsideInterval(double seconds)
+        {
+            partial ??= new HeatState(cellCount, run.Pieces);
+            partial.CopyFrom(run);
+            if (run.Pieces.ChangesBy(seconds))
+            {
+                partialPieces ??= new HeatPieces(events, Columns, Rows);
+                partialPieces.CopyFrom(run.Pieces);
+                partial.Pieces = partialPieces;
+            }
+
+            var interval = NextInterval();
+            var count = StepsBy(interval, seconds);
+            if (count > 0)
+                Take(partial, IntervalOf(interval.Slot, interval.Index, interval.Split, count));
+            if (partial.Time < seconds)
+                Step(partial, seconds - partial.Time, seconds, split: 0);
+            shown = partial;
+        }
+
+        private int StepsBy(Interval interval, double seconds)
+        {
+            var count = 0;
+            while (count < interval.Count && schedule.End(interval.Slot, interval.Index + count, interval.Split) <= seconds)
+                count++;
+            return count;
+        }
+
+        // A whole scheduled step has exactly the nominal length, whatever the rounding of its
+        // ends, so every run through it computes the same.
+        private void Take(HeatState state, Interval interval)
+        {
+            if (interval.Count > 1)
+                StepInterval(state, interval);
+            else
+                Step(state, maxStep / interval.Split, interval.End, interval.Split);
         }
 
         /// <summary>Runs the whole cut, then <paramref name="cooling"/> more.</summary>
@@ -320,13 +351,8 @@ namespace OpenNest.CNC.Thermal
 
         public void Reset()
         {
-            Array.Clear(temperature);
-            Array.Clear(peak);
-            ResetPieces();
-            depositCursor = 0;
-            time = 0;
-            onBoundary = true;
-            straight = true;
+            run.Clear();
+            shown = run;
             straightSteps = 0;
         }
 
@@ -379,75 +405,65 @@ namespace OpenNest.CNC.Thermal
             (long)System.Math.Max(1, System.Math.Ceiling(bounds.Length / cell))
             * (long)System.Math.Max(1, System.Math.Ceiling(bounds.Width / cell));
 
-        // The whole steps, from this one on, that go as one interval: up to the end of the slot
-        // or the step before one in which a piece changes (the same for every run), or, not
-        // complete, up to the target.
-        private int IntervalSteps(long slot, int index, int split, double seconds, out bool complete)
+        // The straight run's next interval: the whole steps up to the end of the slot or the step
+        // before one in which a piece changes, or a single step without the window.
+        private Interval NextInterval()
         {
-            var pending = eventCursor;
-            var first = schedule.End(slot, index, split);
-            while (pending < events.Count && events[pending].Time <= first)
-                pending++;
-
-            complete = true;
+            var (slot, index, split) = schedule.StepAfter(run.Time);
             var count = 1;
-            while (index + count <= split)
+            if (windowed && split > 1)
             {
-                var end = schedule.End(slot, index + count, split);
-                if (pending < events.Count && events[pending].Time <= end)
-                    break;
-                if (end > seconds)
-                {
-                    complete = false;
-                    break;
-                }
-                count++;
+                var change = run.Pieces.NextChangeAfter(schedule.End(slot, index, split));
+                while (index + count <= split && schedule.End(slot, index + count, split) < change)
+                    count++;
             }
-            return count;
+            return IntervalOf(slot, index, split, count);
         }
+
+        private Interval IntervalOf(long slot, int index, int split, int count) =>
+            new(slot, index, split, count, schedule.End(slot, index + count - 1, split));
 
         // Several whole steps of one slot at once. The window around the torch takes them one
         // by one, as Step would, with the cells next to it held where they started; every
         // other cell takes a single step of their combined length. Pieces change only in the
-        // first step (IntervalSteps), so the links hold throughout.
-        private void StepInterval(long slot, int index, int split, int count)
+        // first step (NextInterval), so the links hold throughout.
+        private void StepInterval(HeatState state, Interval interval)
         {
-            var start = time;
+            var (slot, index, split, count, lastEnd) = interval;
+            var start = state.Time;
             var firstEnd = schedule.End(slot, index, split);
-            var lastEnd = schedule.End(slot, index + count - 1, split);
-            var from = depositCursor;
-            while (depositCursor < deposits.Count && deposits[depositCursor].Time <= firstEnd)
-                depositCursor++;
-            for (var i = from; i < depositCursor; i++)
-                Add(deposits[i].Sample, temperature);
-            while (eventCursor < events.Count && events[eventCursor].Time <= firstEnd)
-                Apply(events[eventCursor]);
+            var from = state.DepositCursor;
+            AddUntil(state, firstEnd, state.Temperature);
+            state.Pieces.ApplyUntil(firstEnd, state.Temperature);
 
-            var to = depositCursor;
+            var to = state.DepositCursor;
             while (to < deposits.Count && deposits[to].Time <= lastEnd)
                 to++;
 
             var seconds = count == split ? maxStep : maxStep * count / split;
             var share = (float)(diffusionRate * seconds);
             var keep = (float)System.Math.Exp(-lossRate * seconds);
-            var cellKeep = contactFraction == null ? null : IntervalKeep(split, count, seconds);
+            // The run takes the same few lengths over and over; a playback frame, any.
+            var cellKeep = contactFraction == null ? null
+                : state == run ? IntervalKeep(split, count, seconds)
+                : PartialStepKeep(seconds);
             if (to == from)
             {
                 // No heat from the torch in these steps, so one long step everywhere, the cells
                 // beside the last cut included.
-                Diffuse(share, keep, cellKeep);
-                time = lastEnd;
+                Diffuse(state, share, keep, cellKeep);
+                state.Time = lastEnd;
                 return;
             }
 
             FindWindow(start, from, to);
-            CopyWindow();
+            CopyWindow(state);
 
             // The long step would also raise the window's peaks, from values the short steps
             // replace.
-            Diffuse(share, keep, cellKeep);
+            Diffuse(state, share, keep, cellKeep);
             foreach (var (first, length) in windowRuns)
-                Array.Copy(windowPeak, first, peak, first, length);
+                Array.Copy(windowPeak, first, state.Peak, first, length);
 
             var stepSeconds = maxStep / split;
             var stepShare = (float)(diffusionRate * stepSeconds);
@@ -456,26 +472,21 @@ namespace OpenNest.CNC.Thermal
             for (var k = 0; k < count; k++)
             {
                 if (k > 0)
-                {
-                    var end = schedule.End(slot, index + k, split);
-                    for (; depositCursor < to && deposits[depositCursor].Time <= end; depositCursor++)
-                        Add(deposits[depositCursor].Sample, windowCurrent);
-                }
+                    AddUntil(state, schedule.End(slot, index + k, split), windowCurrent);
                 foreach (var (first, length) in windowRuns)
-                    DiffuseCells(windowCurrent, windowNext, first, first + length, stepShare, stepKeep, stepCellKeep);
+                    DiffuseCells(state, windowCurrent, windowNext, first, first + length, stepShare, stepKeep, stepCellKeep);
                 (windowCurrent, windowNext) = (windowNext, windowCurrent);
             }
             foreach (var (first, length) in windowRuns)
-                Array.Copy(windowCurrent, first, temperature, first, length);
-            depositCursor = to;
-            time = lastEnd;
+                Array.Copy(windowCurrent, first, state.Temperature, first, length);
+            state.Time = lastEnd;
         }
 
         // Lists the window's cells in windowRuns: every cell within the margin of a cell that
         // samples from to to, or those of the slot before the interval, put heat in.
         private void FindWindow(double start, int from, int to)
         {
-            windowCells ??= new byte[temperature.Length];
+            windowCells ??= new byte[cellCount];
             var first = from;
             while (first > 0 && deposits[first - 1].Time > start - maxStep)
                 first--;
@@ -525,20 +536,21 @@ namespace OpenNest.CNC.Thermal
 
         // Copies the window's cells, and the cells touching them, which keep these values while
         // it steps.
-        private void CopyWindow()
+        private void CopyWindow(HeatState state)
         {
-            windowCurrent ??= new float[temperature.Length];
-            windowNext ??= new float[temperature.Length];
-            windowPeak ??= new float[temperature.Length];
+            windowCurrent ??= new float[cellCount];
+            windowNext ??= new float[cellCount];
+            windowPeak ??= new float[cellCount];
+            var temperature = state.Temperature;
             foreach (var (first, length) in windowRuns)
             {
-                Array.Copy(peak, first, windowPeak, first, length);
+                Array.Copy(state.Peak, first, windowPeak, first, length);
                 var column = first % Columns;
                 var left = column > 0 ? first - 1 : first;
                 var cells = length + (column > 0 ? 1 : 0) + (column + length < Columns ? 1 : 0);
                 for (var at = left - Columns; at <= left + Columns; at += Columns)
                 {
-                    if (at < 0 || at >= temperature.Length)
+                    if (at < 0 || at >= cellCount)
                         continue;
                     Array.Copy(temperature, at, windowCurrent, at, cells);
                     Array.Copy(temperature, at, windowNext, at, cells);
@@ -547,32 +559,36 @@ namespace OpenNest.CNC.Thermal
         }
 
         // split names the scheduled step length, or is zero for a step cut short.
-        private void Step(double seconds, double end, int split)
+        private void Step(HeatState state, double seconds, double end, int split)
         {
-            var from = depositCursor;
-            while (depositCursor < deposits.Count && deposits[depositCursor].Time <= end)
-                depositCursor++;
-            for (var i = from; i < depositCursor; i++)
-                Add(deposits[i].Sample, temperature);
-            while (eventCursor < events.Count && events[eventCursor].Time <= end)
-                Apply(events[eventCursor]);
+            AddUntil(state, end, state.Temperature);
+            state.Pieces.ApplyUntil(end, state.Temperature);
 
             var share = (float)(diffusionRate * seconds);
             var keep = (float)System.Math.Exp(-lossRate * seconds);
             var cellKeep = contactFraction == null ? null
                 : split > 0 ? SplitKeep(split)
                 : PartialStepKeep(seconds);
-            Diffuse(share, keep, cellKeep);
-            time = end;
+            Diffuse(state, share, keep, cellKeep);
+            state.Time = end;
+        }
+
+        // Puts in the heat up to a time. It goes into target: the state's cells, or the window's
+        // copy of them.
+        private void AddUntil(HeatState state, double end, float[] target)
+        {
+            var cursor = state.DepositCursor;
+            for (; cursor < deposits.Count && deposits[cursor].Time <= end; cursor++)
+                Add(state.Pieces, deposits[cursor].Sample, target);
+            state.DepositCursor = cursor;
         }
 
         // Shares a sample between the four cells whose centers surround the torch, by how close
         // it is to each, so heat moves smoothly across the grid with the torch. Only cells of
-        // the piece under the torch take a share, which keeps heat from crossing a kerf. The
-        // heat goes into target: the grid, or a window's copy of it.
-        private void Add(HeatSample deposit, float[] target)
+        // the piece under the torch take a share, which keeps heat from crossing a kerf.
+        private void Add(HeatPieces pieces, HeatSample deposit, float[] target)
         {
-            var piece = region[deposit.Cell];
+            var piece = pieces[deposit.Cell];
             if (piece == Removed)
                 return;
 
@@ -580,10 +596,10 @@ namespace OpenNest.CNC.Thermal
             var right = System.Math.Min(left + 1, Columns - 1);
             var lower = deposit.Lower * Columns;
             var upper = System.Math.Min(deposit.Lower + 1, Rows - 1) * Columns;
-            var lowerLeft = Share(lower + left, piece, (1 - deposit.X) * (1 - deposit.Y));
-            var lowerRight = Share(lower + right, piece, deposit.X * (1 - deposit.Y));
-            var upperLeft = Share(upper + left, piece, (1 - deposit.X) * deposit.Y);
-            var upperRight = Share(upper + right, piece, deposit.X * deposit.Y);
+            var lowerLeft = Share(pieces, lower + left, piece, (1 - deposit.X) * (1 - deposit.Y));
+            var lowerRight = Share(pieces, lower + right, piece, deposit.X * (1 - deposit.Y));
+            var upperLeft = Share(pieces, upper + left, piece, (1 - deposit.X) * deposit.Y);
+            var upperRight = Share(pieces, upper + right, piece, deposit.X * deposit.Y);
 
             // The cell under the torch always has a share, so the total is never zero.
             var rise = deposit.Rise / (lowerLeft + lowerRight + upperLeft + upperRight);
@@ -593,30 +609,31 @@ namespace OpenNest.CNC.Thermal
             target[upper + right] += rise * upperRight;
         }
 
-        private float Share(int cell, int piece, float weight) => region[cell] == piece ? weight : 0f;
+        private static float Share(HeatPieces pieces, int cell, int piece, float weight) =>
+            pieces[cell] == piece ? weight : 0f;
 
         // One explicit step: each cell takes share times the difference to each neighbor of its
         // own piece, then decays. A link weight is 1 between cells of one piece and 0 otherwise
         // (and for every link of a removed cell, which holds no heat), so the sum runs without
         // branches. A missing link adds a zero, leaving the sum exactly as if it were skipped,
         // which keeps the results bit for bit those of the cell-by-cell form.
-        private void Diffuse(float share, float keep, float[] cellKeep)
+        private void Diffuse(HeatState state, float share, float keep, float[] cellKeep)
         {
             // Vectors cover the rows with a neighbor above and below; the first and last rows,
             // and any remainder, go cell by cell.
-            var count = temperature.Length;
+            var count = cellCount;
             var width = FloatVector.Count;
             var first = Rows > 2 ? Columns : count;
             var vectors = Rows > 2 ? (count - 2 * Columns) / width : 0;
             var last = first + vectors * width;
 
-            DiffuseCells(temperature, next, 0, System.Math.Min(first, count), share, keep, cellKeep);
+            DiffuseCells(state, state.Temperature, state.Next, 0, System.Math.Min(first, count), share, keep, cellKeep);
             if (vectors > 0)
             {
                 var chunks = count >= ParallelCells ? System.Math.Min(Environment.ProcessorCount, vectors) : 1;
                 if (chunks <= 1)
                 {
-                    DiffuseVectors(first, last, share, keep, cellKeep);
+                    DiffuseVectors(state, first, last, share, keep, cellKeep);
                 }
                 else
                 {
@@ -626,19 +643,25 @@ namespace OpenNest.CNC.Thermal
                         var start = first + chunk * perChunk * width;
                         var end = System.Math.Min(last, start + perChunk * width);
                         if (start < end)
-                            DiffuseVectors(start, end, share, keep, cellKeep);
+                            DiffuseVectors(state, start, end, share, keep, cellKeep);
                     });
                 }
             }
-            DiffuseCells(temperature, next, last, count, share, keep, cellKeep);
-            (temperature, next) = (next, temperature);
+            DiffuseCells(state, state.Temperature, state.Next, last, count, share, keep, cellKeep);
+            state.SwapBuffers();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private void DiffuseCells(float[] current, float[] result, int start, int end, float share, float keep, float[] cellKeep)
+        private void DiffuseCells(HeatState state, float[] current, float[] result, int start, int end,
+            float share, float keep, float[] cellKeep)
         {
             var columns = Columns;
             var count = current.Length;
+            var peak = state.Peak;
+            var leftLink = state.Pieces.LeftLink;
+            var rightLink = state.Pieces.RightLink;
+            var belowLink = state.Pieces.BelowLink;
+            var aboveLink = state.Pieces.AboveLink;
             for (var i = start; i < end; i++)
             {
                 var t = current[i];
@@ -660,17 +683,17 @@ namespace OpenNest.CNC.Thermal
         // The same sum as DiffuseCells, a vector of cells at a time; every neighbor index is
         // inside the grid because the range skips the first and last rows.
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private void DiffuseVectors(int start, int end, float share, float keep, float[] cellKeep)
+        private void DiffuseVectors(HeatState state, int start, int end, float share, float keep, float[] cellKeep)
         {
             var width = FloatVector.Count;
             var columns = (nuint)Columns;
-            ref var current = ref MemoryMarshal.GetArrayDataReference(temperature);
-            ref var result = ref MemoryMarshal.GetArrayDataReference(next);
-            ref var high = ref MemoryMarshal.GetArrayDataReference(peak);
-            ref var leftWeight = ref MemoryMarshal.GetArrayDataReference(leftLink);
-            ref var rightWeight = ref MemoryMarshal.GetArrayDataReference(rightLink);
-            ref var belowWeight = ref MemoryMarshal.GetArrayDataReference(belowLink);
-            ref var aboveWeight = ref MemoryMarshal.GetArrayDataReference(aboveLink);
+            ref var current = ref MemoryMarshal.GetArrayDataReference(state.Temperature);
+            ref var result = ref MemoryMarshal.GetArrayDataReference(state.Next);
+            ref var high = ref MemoryMarshal.GetArrayDataReference(state.Peak);
+            ref var leftWeight = ref MemoryMarshal.GetArrayDataReference(state.Pieces.LeftLink);
+            ref var rightWeight = ref MemoryMarshal.GetArrayDataReference(state.Pieces.RightLink);
+            ref var belowWeight = ref MemoryMarshal.GetArrayDataReference(state.Pieces.BelowLink);
+            ref var aboveWeight = ref MemoryMarshal.GetArrayDataReference(state.Pieces.AboveLink);
             ref var decay = ref cellKeep == null ? ref Unsafe.NullRef<float>() : ref MemoryMarshal.GetArrayDataReference(cellKeep);
             var shares = new FloatVector(share);
             var keeps = new FloatVector(keep);
@@ -699,7 +722,7 @@ namespace OpenNest.CNC.Thermal
         private float[] SplitKeep(int split)
         {
             if (!splitKeeps.TryGetValue(split, out var keep))
-                splitKeeps[split] = keep = ContactKeep(maxStep / split, new float[temperature.Length]);
+                splitKeeps[split] = keep = ContactKeep(maxStep / split, new float[cellCount]);
             return keep;
         }
 
@@ -721,9 +744,9 @@ namespace OpenNest.CNC.Thermal
                 return SplitKeep(1);
             if (!intervalKeeps.TryGetValue((split, count), out var keep))
             {
-                if ((intervalKeeps.Count + 1) * 4L * temperature.Length > IntervalKeepBytes)
+                if ((intervalKeeps.Count + 1) * 4L * cellCount > IntervalKeepBytes)
                     intervalKeeps.Clear();
-                intervalKeeps[(split, count)] = keep = ContactKeep(seconds, new float[temperature.Length]);
+                intervalKeeps[(split, count)] = keep = ContactKeep(seconds, new float[cellCount]);
             }
             return keep;
         }
@@ -818,97 +841,19 @@ namespace OpenNest.CNC.Thermal
             }
         }
 
-        private void Apply(PieceEvent piece)
-        {
-            ApplyToPieces(piece);
-            foreach (var cell in piece.Cells)
-                LinkAround(cell);
-        }
-
-
-        private void ApplyToPieces(PieceEvent piece)
-        {
-            eventCursor++;
-            // Only skeleton cells change: a part cut free earlier (one nested in this cutout)
-            // stays its own piece.
-            if (piece.IsCutout)
-            {
-                foreach (var cell in piece.Cells)
-                {
-                    if (region[cell] == 0)
-                    {
-                        region[cell] = Removed;
-                        temperature[cell] = 0;
-                    }
-                }
-                return;
-            }
-
-            var id = ++nextRegion;
-            foreach (var cell in piece.Cells)
-            {
-                if (region[cell] == 0)
-                    region[cell] = id;
-            }
-        }
-
-        // The pieces depend only on how many events have run, so they are rebuilt rather than
-        // kept with each checkpoint.
-        private void ResetPieces()
-        {
-            Array.Clear(region);
-            eventCursor = 0;
-            nextRegion = 0;
-            LinkAll();
-        }
-
-        private void LinkAll()
-        {
-            for (var i = 0; i < region.Length; i++)
-                Link(i);
-        }
-
-        // A changed cell changes its own links and its neighbors' links to it.
-        private void LinkAround(int cell)
-        {
-            Link(cell);
-            var column = cell % Columns;
-            if (column > 0)
-                Link(cell - 1);
-            if (column < Columns - 1)
-                Link(cell + 1);
-            if (cell >= Columns)
-                Link(cell - Columns);
-            if (cell + Columns < region.Length)
-                Link(cell + Columns);
-        }
-
-        private void Link(int i)
-        {
-            var piece = region[i];
-            var column = i % Columns;
-            var alive = piece != Removed;
-            leftLink[i] = alive && column > 0 && region[i - 1] == piece ? 1f : 0f;
-            rightLink[i] = alive && column < Columns - 1 && region[i + 1] == piece ? 1f : 0f;
-            belowLink[i] = alive && i >= Columns && region[i - Columns] == piece ? 1f : 0f;
-            aboveLink[i] = alive && i + Columns < region.Length && region[i + Columns] == piece ? 1f : 0f;
-        }
-
-        // Checkpoints: the state of a straight run from the start (one never cut short by an
-        // earlier target) each time its step count passes another multiple of checkpointInterval,
-        // kept as the run passes them. A straight run to any later target takes exactly the same
-        // steps up to there, so it passes the same states.
+        // Checkpoints: the straight run's state each time its step count passes another multiple
+        // of checkpointInterval, kept as the run passes them.
         private void Record()
         {
             var number = straightSteps / checkpointInterval;
             var last = checkpoints.Count == 0 ? 0 : checkpoints[^1].Number;
             if (number <= last || checkpoints.Count >= maxCheckpoints)
                 return;
-            checkpoints.Add(new Checkpoint(time, straightSteps, number, depositCursor, eventCursor,
-                (float[])temperature.Clone(), (float[])peak.Clone()));
+            checkpoints.Add(new Checkpoint(run.Time, straightSteps, number, run.DepositCursor, run.Pieces.EventCount,
+                (float[])run.Temperature.Clone(), (float[])run.Peak.Clone()));
         }
 
-        // The latest checkpoint a straight run to the target passes.
+        // The latest checkpoint the straight run passed by a time.
         private Checkpoint CheckpointBefore(double seconds)
         {
             for (var i = checkpoints.Count - 1; i >= 0; i--)
@@ -921,25 +866,11 @@ namespace OpenNest.CNC.Thermal
 
         private void Restore(Checkpoint checkpoint)
         {
-            if (checkpoint.EventCursor != eventCursor)
-            {
-                if (checkpoint.EventCursor < eventCursor)
-                {
-                    Array.Clear(region);
-                    eventCursor = 0;
-                    nextRegion = 0;
-                }
-                while (eventCursor < checkpoint.EventCursor)
-                    ApplyToPieces(events[eventCursor]);
-                LinkAll();
-            }
-
-            checkpoint.Temperature.CopyTo(temperature, 0);
-            checkpoint.Peak.CopyTo(peak, 0);
-            depositCursor = checkpoint.DepositCursor;
-            time = checkpoint.Time;
-            onBoundary = true;
-            straight = true;
+            run.Pieces.Rebuild(checkpoint.EventCount);
+            checkpoint.Temperature.CopyTo(run.Temperature, 0);
+            checkpoint.Peak.CopyTo(run.Peak, 0);
+            run.DepositCursor = checkpoint.DepositCursor;
+            run.Time = checkpoint.Time;
             straightSteps = checkpoint.StraightSteps;
         }
 
@@ -956,7 +887,9 @@ namespace OpenNest.CNC.Thermal
 
                 if (step.Kind == CutSimulationStepKind.Pierce)
                 {
-                    AddDeposit(start + seconds / 2, step.Start, risePerSecond * seconds);
+                    var times = (int)System.Math.Clamp(System.Math.Ceiling(seconds / maxStep * PierceSamplesPerSlot), 1, MaxSamplesPerStep);
+                    for (var k = 0; k < times; k++)
+                        AddDeposit(start + seconds * (k + 0.5) / times, step.Start, risePerSecond * seconds / times);
                     continue;
                 }
                 if (step.Kind != CutSimulationStepKind.Cut)
@@ -1070,8 +1003,9 @@ namespace OpenNest.CNC.Thermal
         }
 
         private sealed record Checkpoint(double Time, int StraightSteps, int Number,
-            int DepositCursor, int EventCursor, float[] Temperature, float[] Peak);
+            int DepositCursor, int EventCount, float[] Temperature, float[] Peak);
 
-        private sealed record PieceEvent(double Time, int[] Cells, bool IsCutout);
+        // Whole scheduled steps of one slot taken together, from step Index of Split on.
+        private readonly record struct Interval(long Slot, int Index, int Split, int Count, double End);
     }
 }

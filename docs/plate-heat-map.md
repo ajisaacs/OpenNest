@@ -20,7 +20,9 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
   the torch, in proportion to the time spent there. The path is sampled four times per cell, and
   each sample is shared between the four cells whose centers surround it, by closeness, among
-  those in the same piece as the cell under the torch. Scribes add nothing.
+  those in the same piece as the cell under the torch. A pierce's heat goes in evenly over its
+  duration, in at least 16 samples per slot (below), so a time inside it holds only the heat of
+  the time passed. Scribes add nothing.
 - Conduction: explicit finite differences between the four neighbors of the same piece. Time is
   divided into slots as long as the stability limit allows (at most 1 s). A slot in which the torch
   cuts is split into equal steps, so that none is longer than the torch takes to cross one cell at
@@ -85,15 +87,21 @@ Each step runs a vector of cells at a time, with the links between neighbors of 
 precomputed as 1 or 0 whenever the pieces change; grids of 65,536 cells or more split each
 step across processors. Neither changes a result bit.
 
-A straight run from the start (one never stopped short of a scheduled step, or partway through
-a slot's run of short steps) keeps checkpoints of the temperatures, peaks and event cursors, about
+The state at a time depends on that time alone: temperatures, peaks and pieces are bit for bit
+those of a new model run straight there, whatever frames, pauses or seeks came before. The model
+keeps one straight run (`HeatState`), which only moves by the whole intervals every run takes: a
+slot, or its short steps up to a change of the pieces. A time inside an interval is worked out from
+the run on a second copy, with one last step cut short at the time, and the run stays where it is.
+So a peak shown inside an interval can be a little above or below the one the finished interval
+leaves.
+
+The straight run keeps checkpoints of the temperatures, peaks and event cursors, about
 every 500,000 cell updates of short steps and within 128 MB, more widely spaced on large grids.
 The simulator's first run to the end, made to set the color
 scale, lays them down. Going back in time, or more than eight steps ahead, resumes from the
-latest checkpoint that a straight run to the target passes, so a seek steps through at most one
-checkpoint's interval instead of the whole run, and gives exactly the state a straight run from
-the start gives. The pieces are rebuilt from the event cursor rather than stored. Playing forward
-frame by frame continues from the current state.
+latest checkpoint before the target, so a seek steps through at most one
+checkpoint's interval instead of the whole run. The pieces are rebuilt from the event cursor
+rather than stored. Playing forward frame by frame continues from the straight run's state.
 
 The simulator builds and runs the model off the UI thread (`HeatEstimate`) and shows
 "Estimating heat…" meanwhile. A changed setting cancels the run in progress; a rebuilt timeline
