@@ -66,10 +66,12 @@ steps:
   - capture: first-nest-plan-cutting
   - click: {button: Apply, wait: 3}
 
-  # Post's drop-down lists the installed post processors; highlight and use the first.
-  - menu: {path: [Post, 0]}
+  # The arrow beside Post lists the installed post processors. Click it by position: opening the
+  # list by name clicks the button itself, which posts when the machine has a post.
+  - click: {at: [713, 75], wait: 1}
   - capture: first-nest-post-menu
-  - click: {menu: [Post, 0]}
+  - keys: "{ESC}{ESC}"
+  - click: {menu: [Nest, Post, 0]}
   - wait_window: {title: " Settings$", as: settings}
   - wait: 1
   - capture: {name: first-nest-post-settings, window: settings}
