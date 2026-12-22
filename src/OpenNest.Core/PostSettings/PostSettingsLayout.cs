@@ -21,10 +21,11 @@ namespace OpenNest.PostSettings
     /// <summary>A column of a <see cref="PostSettingKind.Table"/> field: one property of its row type.</summary>
     public sealed class PostSettingsColumn
     {
-        internal PostSettingsColumn(PropertyInfo property, PostSettingKind kind)
+        internal PostSettingsColumn(PropertyInfo property, PostSettingKind kind, bool isOptional)
         {
             Property = property;
             Kind = kind;
+            IsOptional = isOptional;
             Label =
                 property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName
                 ?? property.Name;
@@ -34,8 +35,11 @@ namespace OpenNest.PostSettings
 
         public string Name => Property.Name;
 
-        /// <summary>Text, Integer or Decimal.</summary>
+        /// <summary>Text, Integer, Decimal or Boolean (an on/off column).</summary>
         public PostSettingKind Kind { get; }
+
+        /// <summary>A nullable number: a blank cell leaves it unset (null).</summary>
+        public bool IsOptional { get; }
 
         public string Label { get; }
     }
@@ -289,10 +293,34 @@ namespace OpenNest.PostSettings
             return list;
         }
 
+        /// <summary>
+        /// The cell text a table editor shows for a column's value: Yes or No for
+        /// an on/off column, blank for an unset optional number, otherwise the
+        /// value in <paramref name="culture"/>. <see cref="BuildList"/> parses it back.
+        /// </summary>
+        public static string FormatCell(
+            PostSettingsColumn column,
+            object value,
+            IFormatProvider culture
+        )
+        {
+            if (value == null)
+                return "";
+            if (column?.Kind == PostSettingKind.Boolean)
+                return (bool)value ? "Yes" : "No";
+            return Convert.ToString(value, culture);
+        }
+
         private static object ParseCell(PostSettingsColumn column, string text, int row, IFormatProvider culture)
         {
             if (column.Kind == PostSettingKind.Text)
                 return text;
+
+            if (column.Kind == PostSettingKind.Boolean)
+                return ParseOnOff(column, text, row);
+
+            if (text.Length == 0 && column.IsOptional)
+                return null;
 
             if (text.Length == 0)
                 throw new FormatException($"Row {row}: {column.Label} is required.");
@@ -308,6 +336,23 @@ namespace OpenNest.PostSettings
             }
 
             throw new FormatException($"Row {row}: {column.Label} \"{text}\" is not a valid number.");
+        }
+
+        private static bool ParseOnOff(PostSettingsColumn column, string text, int row)
+        {
+            if (text.Length == 0)
+                return false;
+            if (
+                text.Equals("Yes", StringComparison.OrdinalIgnoreCase)
+                || text.Equals("True", StringComparison.OrdinalIgnoreCase)
+            )
+                return true;
+            if (
+                text.Equals("No", StringComparison.OrdinalIgnoreCase)
+                || text.Equals("False", StringComparison.OrdinalIgnoreCase)
+            )
+                return false;
+            throw new FormatException($"Row {row}: {column.Label} \"{text}\" must be Yes or No.");
         }
 
         private static PostSettingKind? KindOf(
@@ -344,7 +389,8 @@ namespace OpenNest.PostSettings
         /// <summary>
         /// A row type's editable columns, or null when it is not a class with a
         /// public parameterless constructor whose every public settable property
-        /// is text or a number.
+        /// is text, a number, an optional number or on/off. Properties marked
+        /// [Browsable(false)] are not columns.
         /// </summary>
         private static IReadOnlyList<PostSettingsColumn> ColumnsOf(Type rowType)
         {
@@ -354,15 +400,30 @@ namespace OpenNest.PostSettings
             var columns = new List<PostSettingsColumn>();
             var properties = rowType
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.CanRead && p.GetSetMethod() != null && p.GetIndexParameters().Length == 0)
+                .Where(p =>
+                    p.CanRead
+                    && p.GetSetMethod() != null
+                    && p.GetIndexParameters().Length == 0
+                    && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false
+                )
                 .OrderBy(p => p.MetadataToken);
 
             foreach (var property in properties)
             {
-                var kind = KindOf(property.PropertyType);
-                if (kind is not (PostSettingKind.Text or PostSettingKind.Integer or PostSettingKind.Decimal))
+                var underlying = Nullable.GetUnderlyingType(property.PropertyType);
+                var isOptional = underlying == typeof(int) || underlying == typeof(double);
+                var kind = KindOf(isOptional ? underlying : property.PropertyType);
+                if (
+                    kind
+                    is not (
+                        PostSettingKind.Text
+                        or PostSettingKind.Integer
+                        or PostSettingKind.Decimal
+                        or PostSettingKind.Boolean
+                    )
+                )
                     return null;
-                columns.Add(new PostSettingsColumn(property, kind.Value));
+                columns.Add(new PostSettingsColumn(property, kind.Value, isOptional));
             }
 
             return columns.Count == 0 ? null : columns;

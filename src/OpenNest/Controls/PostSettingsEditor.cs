@@ -345,6 +345,14 @@ namespace OpenNest.Controls
             var table = NewTable(280);
             foreach (var column in field.Columns)
             {
+                if (column.Kind == PostSettingKind.Boolean)
+                {
+                    table.Columns.Add(
+                        new DataGridViewCheckBoxColumn { HeaderText = column.Label, Width = 90 }
+                    );
+                    continue;
+                }
+
                 var numeric = column.Kind != PostSettingKind.Text;
                 var gridColumn = new DataGridViewTextBoxColumn
                 {
@@ -361,9 +369,7 @@ namespace OpenNest.Controls
                 if (item == null)
                     continue;
                 table.Rows.Add(
-                    field
-                        .Columns.Select(c => Convert.ToString(c.Property.GetValue(item), CultureInfo.CurrentCulture))
-                        .ToArray<object>()
+                    field.Columns.Select(c => CellValue(c, c.Property.GetValue(item))).ToArray()
                 );
             }
 
@@ -375,6 +381,12 @@ namespace OpenNest.Controls
                 (field, sectionIndex, () => PostSettingsLayout.BuildList(field, TableRows(table), CultureInfo.CurrentCulture))
             );
         }
+
+        /// <summary>A checkbox cell takes the bool; other cells take Core's cell text.</summary>
+        private static object CellValue(PostSettingsColumn column, object value) =>
+            column.Kind == PostSettingKind.Boolean
+                ? value is true
+                : PostSettingsLayout.FormatCell(column, value, CultureInfo.CurrentCulture);
 
         private IEnumerable<string> Suggestions(PostSettingsField field)
         {

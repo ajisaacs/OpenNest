@@ -189,6 +189,94 @@ public class PostSettingsLayoutTests
         Assert.Null(PostSettingsLayout.TryBuild(typeof(NestedListConfig)));
     }
 
+    [Fact]
+    public void TableWithOnOffAndOptionalColumns_BuildsAndSkipsHiddenProperties()
+    {
+        var field = SwitchField();
+
+        Assert.Equal(new[] { "Name", "On", "Limit", "Count" }, field.Columns.Select(c => c.Name));
+        Assert.Equal(PostSettingKind.Boolean, field.Columns[1].Kind);
+        Assert.False(field.Columns[1].IsOptional);
+        Assert.Equal(PostSettingKind.Decimal, field.Columns[2].Kind);
+        Assert.True(field.Columns[2].IsOptional);
+        Assert.Equal(PostSettingKind.Integer, field.Columns[3].Kind);
+        Assert.True(field.Columns[3].IsOptional);
+        Assert.False(field.Columns[0].IsOptional);
+    }
+
+    [Fact]
+    public void BuildList_ParsesOnOffCellsAndBlankOptionalNumbers()
+    {
+        var list = Assert.IsType<List<SwitchRow>>(
+            PostSettingsLayout.BuildList(
+                SwitchField(),
+                new[]
+                {
+                    Cells("a", "Yes", "", ""),
+                    Cells("b", "no", "0.5", "3"),
+                    Cells("c", "TRUE", "", "4"),
+                    Cells("d", "", "1.25", ""),
+                    Cells("e", "false", "", ""),
+                },
+                CultureInfo.InvariantCulture
+            )
+        );
+
+        Assert.Equal(new[] { true, false, true, false, false }, list.Select(r => r.On));
+        Assert.Equal(new double?[] { null, 0.5, null, 1.25, null }, list.Select(r => r.Limit));
+        Assert.Equal(new int?[] { null, 3, 4, null, null }, list.Select(r => r.Count));
+    }
+
+    [Fact]
+    public void BuildList_RejectsAnOnOffCellThatIsNotYesOrNo()
+    {
+        var error = Assert.Throws<FormatException>(() =>
+            PostSettingsLayout.BuildList(
+                SwitchField(),
+                new[] { Cells("a", "Yes", "", ""), Cells("b", "maybe", "", "") },
+                CultureInfo.InvariantCulture
+            )
+        );
+
+        Assert.Equal("Row 2: Switched on \"maybe\" must be Yes or No.", error.Message);
+        Assert.Throws<FormatException>(() =>
+            PostSettingsLayout.BuildList(
+                SwitchField(),
+                new[] { Cells("a", "No", "x", "") },
+                CultureInfo.InvariantCulture
+            )
+        );
+    }
+
+    [Fact]
+    public void FormatCell_WritesYesNoAndBlankForUnsetNumbers_ThatParseBack()
+    {
+        var field = SwitchField();
+        var row = new SwitchRow { Name = "a", On = true, Limit = null, Count = 7 };
+        var culture = CultureInfo.GetCultureInfo("de-DE");
+
+        var cells = field
+            .Columns.Select(c => PostSettingsLayout.FormatCell(c, c.Property.GetValue(row), culture))
+            .ToList();
+        Assert.Equal(new[] { "a", "Yes", "", "7" }, cells);
+        Assert.Equal("No", PostSettingsLayout.FormatCell(field.Columns[1], false, culture));
+        Assert.Equal("0,5", PostSettingsLayout.FormatCell(field.Columns[2], 0.5, culture));
+
+        var back = Assert.Single(
+            Assert.IsType<List<SwitchRow>>(PostSettingsLayout.BuildList(field, new[] { cells }, culture))
+        );
+        Assert.True(back.On);
+        Assert.Null(back.Limit);
+        Assert.Equal(7, back.Count);
+    }
+
+    private static PostSettingsField SwitchField()
+    {
+        var sections = PostSettingsLayout.TryBuild(typeof(SwitchConfig));
+        Assert.NotNull(sections);
+        return sections.SelectMany(s => s.Fields).Single(f => f.Name == nameof(SwitchConfig.Rows));
+    }
+
     private static PostSettingsField CincinnatiField(string name) =>
         PostSettingsLayout
             .TryBuild(typeof(CincinnatiPostConfig))
@@ -294,6 +382,27 @@ public class PostSettingsLayoutTests
     {
         [PostSetting("Main")]
         public List<NestedConfig> Rows { get; set; } = new();
+    }
+
+    private sealed class SwitchRow
+    {
+        public string Name { get; set; } = "";
+
+        [DisplayName("Switched on")]
+        public bool On { get; set; }
+
+        public double? Limit { get; set; }
+
+        public int? Count { get; set; }
+
+        [Browsable(false)]
+        public PlainConfig Hidden { get; set; }
+    }
+
+    private sealed class SwitchConfig
+    {
+        [PostSetting("Main")]
+        public List<SwitchRow> Rows { get; set; } = new();
     }
 
     private enum Mode
