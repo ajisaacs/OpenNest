@@ -317,8 +317,8 @@ that already has settings needs rows added or removed there.
   moves the waiting pallet into the laser, which sends the cut pallet out for unloading. It
   expects the waiting pallet to be loaded. Cincinnati has not confirmed this. Their October 2026
   samples end with `M30` and no pallet code; clear **Pallet change after last sheet** to match.
-- **Release blocker:** the lines between sheets are inferred, not observed. Confirm them with
-  Cincinnati and on the machine before production, or turn on **One program per sheet**.
+- **Untried on a machine:** the lines between sheets are inferred, not observed. Prove them on the
+  machine before production, or turn on **One program per sheet**.
 - All programs are generated and every sheet is validated before any file is
   written, so a failed file post writes nothing. A failed stream post may leave
   partial output; discard it. Successful generation and tests do not establish

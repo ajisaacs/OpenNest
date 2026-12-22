@@ -121,7 +121,7 @@ quantities, utilization, overlap checks or cut order.
 - **CI Fiber** writes it as the first part's leading marks, so part numbers are unchanged (later
   contour numbers move up by the marks' count). Its **Leave out etch marks** (on until Cincinnati confirms the etch macros) leaves the
   grain marks out with every other mark.
-- The Gravograph IS post does not write them.
+- The Hypertherm Phoenix and Gravograph IS posts do not write them.
 
 Nothing is cut before the marks, so the rapids to and from them cross no cut part. They can still
 be long, over a warped sheet: `PostPart` marks each of its rapids longer than the plate's

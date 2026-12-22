@@ -93,7 +93,7 @@ hole lead-in and hole lead-out. The thickness keeps each in its lead's `feedPerc
 of the JSON at 100; a missing or out-of-range value reads as 100), unit conversion leaves it
 as it is, and inside leads that match the outside ones in Feed % too keep following them.
 Each placed lead keeps its value, and it saves with the nest. Machine Configuration's lead
-tabs and the Cutting Settings dialog edit it in the **Feed** box under each lead's fields;
+tabs and the Cutting Parameters dialog edit it in the **Feed** box under each lead's fields;
 unchecking **Same as outside cuts** copies the outside Feed % too. The Hypertherm Phoenix post
 writes it as lead feed words, and the cut-time estimate times each lead at its Feed % of the
 contour's feed; the Cincinnati posts ignore it by design (the machine's lead macros set lead

@@ -282,8 +282,8 @@ settings being posted: part sub-programs and smart rapids off, and every part's 
 hole's motions, compared exactly, unchanged by its writer. Plan Cutting's programs
 cut a part's scribes first, so a planned nest qualifies. Otherwise the warning names
 the first part it changes, and the CNC output order is left as it was.
-Gravograph builds and optimizes separate tool passes. It, a CL nest that does not
-qualify, and unknown plugins show an additional **incomplete final rapid sequence**
+Gravograph builds and optimizes separate tool passes, and Hypertherm Phoenix moves etch
+marks first. Both, a CL nest that does not qualify, and unknown plugins show an additional **incomplete final rapid sequence**
 warning requiring acknowledgment even if the nest-level checks have no findings.
 
 ### Skipped etch marks

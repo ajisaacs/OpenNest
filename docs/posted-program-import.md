@@ -4,7 +4,7 @@ A post can read programs back: the ones it writes, and programs written for the 
 other software. The program is rebuilt as a nest, which can be re-posted, planned again or
 compared with another program for the same layout. Only the
 [CI Fiber post](cincinnati-ci-fiber-post-output.md#reading-programs-back) reads programs today;
-the Cincinnati CL post does not.
+the other built-in posts do not.
 
 Code: `src/OpenNest.Core/CNC/Reading/` (model, nest builder, comparison) and each post's reader.
 

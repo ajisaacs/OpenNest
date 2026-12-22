@@ -24,7 +24,8 @@ A click off the toolpath does nothing.
   thickness (`MachineCuttingDefaults.Find(machine, nest)?.Process`, the same tolerant match as the
   leads), Calculate Cut Time, both simulators, the cost estimate and the nest report use them (`CutTimeProcess`, in
   OpenNest.Desktop). Plan Cutting uses them only for the opt-in
-  heat-aware part order (`HeatStartLimit` above 0), and only in the WinForms panel and when an
+  heat-aware part order (`HeatStartLimit` above 0), and only in the desktop Plan Cutting
+  panels (WinForms and Avalonia) and when an
   estimate plans a plate on its in-memory copy (`NestEstimator`); MCP `plan_cutting` and the
   console time that order with `CutParameters.Default`. The order times with only the outside feed, rapid
   and pierce of the combined parameters (`CuttingPlanRequest.CutTimes`), plus the head raise time, so the hole and etch feeds

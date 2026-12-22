@@ -23,7 +23,7 @@ parts. Cut-offs leave a gap around it. The plate is not blank (`Plate.IsBlank`).
   Pre-post verification skips their own lead, pierce, support, rapid and nested-order checks.
 - **Quantities** leave them out (`Part.IsProduced`): a drawing's nested quantity, part counts,
   utilization, cut time, estimates, the nest report, part labels and package part lists.
-  Auto Nest therefore places that copy again elsewhere. Clean Unused Drawings keeps a drawing
+  Auto Nest therefore places that copy again elsewhere. Remove Unused Drawings keeps a drawing
   that only display-only parts use.
 
 `Plate.SetDisplayOnly` is the only way to toggle the flag of a part on a plate. It moves the

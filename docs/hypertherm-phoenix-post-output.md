@@ -329,7 +329,8 @@ The post refuses, before writing anything:
 - a plate that cuts a common line once: this post cannot write single-pass common lines, so
   the message says to set the plate to cut its common lines twice, replan, then post;
 - a rapid Plan Cutting marked to raise the head: this control's programs have no head raise.
-  For a safety raise (a rapid longer than "Safety raise rapids over:"), the message says to set
+  For a safety raise (a rapid longer than "Safety raise rapids over:", 12 in by default, so set
+  it to 0 before planning for this post), the message says to set
   that field under Head raise to 0 (Plan Cutting > Leads & Tabs…), then Replan and Apply. For a
   rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
   rapids avoid cut parts;

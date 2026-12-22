@@ -260,7 +260,8 @@ desktop's Post command, the console and the MCP post tool refuse any other post 
 back to cutting the line twice. Set the plate to cut its lines twice and plan again instead.
 
 - [Cincinnati CI Fiber](cincinnati-ci-fiber-post-output.md#common-lines): supported.
-- [Cincinnati CL](cincinnati-post-output.md#common-lines) and Gravograph IS: refuse.
+- [Cincinnati CL](cincinnati-post-output.md#common-lines),
+  [Hypertherm Phoenix](hypertherm-phoenix-post-output.md#refusals) and Gravograph IS: refuse.
 
 ## File format
 
