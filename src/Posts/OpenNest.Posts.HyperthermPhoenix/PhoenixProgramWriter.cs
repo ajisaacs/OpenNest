@@ -134,7 +134,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     cuts.Select(CutPath).ToList())
                 : new bool[cuts.Count];
             for (var i = 0; i < cuts.Count; i++)
-                WriteContour(cuts[i], process, retracts[i], w);
+            {
+                var newPart = i == 0 || cuts[i].Part != cuts[i - 1].Part;
+                WriteContour(cuts[i], process, retracts[i], newPart, w);
+            }
 
             Line(w, "M19");
             Line(w, "M50");
@@ -178,9 +181,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <c>M08 RT</c>: the control runs them at its cut-chart feed, as the machine's own
         /// programs do.
         /// </summary>
-        private void WriteContour(Cut cut, PhoenixProcess process, bool retract, TextWriter w)
+        private void WriteContour(Cut cut, PhoenixProcess process, bool retract, bool newPart,
+            TextWriter w)
         {
-            var (contour, cutOff, role) = cut;
+            var (contour, cutOff, role, _) = cut;
             _contourNumber++;
             // An open cut has no inside: no compensation and never a hole, whatever side the
             // contour's kerf names (an open contour has no winding to choose one from). A piece
@@ -215,7 +219,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
             WriteProcess(posted, w);
             if (compensation != null)
                 Line(w, compensation);
-            Line(w, "M07");
+            // ProNest forces an IHS on a new part's first cut (CFF [HS CODE], l.10677).
+            Line(w, newPart && process.ForceIhsOnNewPart ? "M07 HS" : "M07");
             if (isHole)
             {
                 // A True Hole turns height off with M50 N where the chart's Disable AHC is 2
@@ -326,7 +331,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private sealed record Role(KerfType Kerf, bool IsPerimeter, double? Size,
             Vector? LoopStart = null, bool Last = false);
 
-        private sealed record Cut(PostContour Contour, bool CutOff, Role Role)
+        private sealed record Cut(PostContour Contour, bool CutOff, Role Role, Part Part = null)
         {
             /// <summary>
             /// An open cut: not closed and not a piece of a closed contour, or a tab piece that
@@ -350,7 +355,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             // lead-out) cuts nothing new: it is not pierced at all.
             return contours
                 .Where(c => !roles.ContainsKey(c) || c.LeadIn != null || HasCutMoves(c))
-                .Select(c => new Cut(c, cutOff, roles.GetValueOrDefault(c)));
+                .Select(c => new Cut(c, cutOff, roles.GetValueOrDefault(c), part));
         }
 
         /// <summary>

@@ -1093,6 +1093,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         )]
         public bool WriteHoleFeeds { get; set; } = true;
 
+        /// <summary>Writes <c>M07 HS</c> (forced IHS) on the first cut of each part.</summary>
+        [DisplayName("M07 HS on new part")]
+        [Description(
+            "Force an initial height sense (M07 HS) on the first cut of each part, as ProNest "
+                + "does. Off: M07, and the control's IHS skip setting decides."
+        )]
+        public bool ForceIhsOnNewPart { get; set; }
+
         /// <summary>
         /// Hole feed by size, in order: the first class whose maximum size is at least the hole's
         /// size sets the hole feed to the external feed times its factor. Not stored on the row:

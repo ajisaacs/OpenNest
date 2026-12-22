@@ -96,7 +96,7 @@ G59 V602 F<pierce height %>
 G59 V603 F<cut height>
 G59 V604 F<transfer height %>
 G41 or G42                       closed contours only
-M07
+M07 or M07 HS                    M07 HS: a part's first cut, with M07 HS on new part
 M50 (HS OFF)                     holes; True Hole holes write M50 N (or M50)
 M50 N                            holes, when the process has Freeze holes
 F<feed> (... Lead-in ...)        outsides; holes, see below
@@ -153,6 +153,10 @@ marks or any other cut does not.
   **Write feeds** off writes no feed words on any cut, and no Early Off or Head Freeze either.
   A process with **Hole feeds written** off (and Write feeds on) writes the outside feeds but
   no feed word on holes; Early Off and Head Freeze are still written.
+- **M07 HS.** With the process's **M07 HS on new part** ticked (off by default), the first cut
+  of each part (a cut-off counts as a part) gets `M07 HS`, forcing an initial height sense,
+  as ProNest's post does on a part change (CFF `[HS CODE]`, l.10677); every other cut gets
+  `M07`. Off, every cut gets `M07` and the control's own IHS skip distance decides.
 - **Hole size.** A round hole (its contour, lead-in and lead-out aside, is arcs about one centre
   turning a full 360 degrees) is sized by its diameter; any other hole by the longer side of its
   bounding box.
@@ -235,6 +239,8 @@ first. The columns:
 - **Hole feeds written**: off leaves the feed word off holes only; outside cuts keep theirs.
 - **Early Off**: stops the arc this far before the end of each hole. Empty or 0 is off.
 - **Freeze holes**: holds the torch height for the whole hole (`M50 N` ... `M51(FREEZE OFF)`).
+- **M07 HS on new part**: writes `M07 HS` (forced initial height sense) on each part's first
+  cut. Off by default.
 - **Retract to transfer height**: ends a cut with `M08 RT` when the rapid to the next cut
   crosses nothing already cut (see Retract to transfer height above).
 - **True Hole**: tick it to cut small round holes with the [True Hole](#true-hole) row for this

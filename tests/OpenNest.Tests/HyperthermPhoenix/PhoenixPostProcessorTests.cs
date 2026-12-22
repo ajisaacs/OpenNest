@@ -114,6 +114,22 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void ForceIhsOnNewPart_WritesM07HsOnEachPartsFirstCutOnly()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1), new Vector(13, 1)));
+        var config = ConfigWithRow(p => p.ForceIhsOnNewPart = true);
+
+        var lines = PostText(config, nest).Split("\r\n");
+
+        Assert.Equal(2, lines.Count(l => l == "M07 HS"));
+        Assert.Equal(2, lines.Count(l => l == "M07"));
+        // Each part's first cut is its hole; the outside after it gets plain M07.
+        Assert.Equal("M07 HS", lines[Array.IndexOf(lines, "M50 (HS OFF)") - 1]);
+        Assert.False(new PhoenixProcess().ForceIhsOnNewPart);
+        Assert.DoesNotContain("M07 HS", PostText(nest));
+    }
+
+    [Fact]
     public void PlateSize_WritesTheYExtentFirst()
     {
         // 60 wide (Y) by 120 long (X): the machine's programs name the Y extent first.
