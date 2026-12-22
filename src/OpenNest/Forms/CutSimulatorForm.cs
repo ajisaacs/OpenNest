@@ -416,7 +416,7 @@ namespace OpenNest.Forms
 
         // Everything the model is built from, apart from the timeline.
         private sealed record HeatInput(double Length, double Width, SheetOutline Outline, int Quadrant,
-            ThermalMaterial Material, double Thickness, Units Units, double Power, SupportBed SupportBed);
+            string CommonLineParts, ThermalMaterial Material, double Thickness, Units Units, double Power, SupportBed SupportBed);
 
         // Runs the whole cut off the UI thread to color the layer, then shows it.
         private void LoadHeat()
@@ -436,9 +436,9 @@ namespace OpenNest.Forms
                 return;
             }
 
-            var bounds = plate.BoundingBox(includeParts: false);
-            var input = new HeatInput(bounds.Length, bounds.Width, plate.Outline, plate.Quadrant,
-                MachineSettings.ThermalMaterialFor(nest),
+            var sheet = new HeatSheet(plate, nest.Units);
+            var input = new HeatInput(sheet.Bounds.Length, sheet.Bounds.Width, sheet.Outline, sheet.Quadrant,
+                sheet.CommonLineParts, MachineSettings.ThermalMaterialFor(nest),
                 nest.Thickness, nest.Units, (double)heatPowerBox.Value, plate.SupportBed);
             if (input == heatInput && HeatEstimate.SameMoves(heatEstimate.Heat.Simulation, overlay.Simulation))
             {
@@ -449,16 +449,16 @@ namespace OpenNest.Forms
             ReleaseHeat();
             SetHeatText("Estimating heat…");
             heatRun = new CancellationTokenSource();
-            EstimateHeat(plate, overlay.Simulation, input, heatRun.Token);
+            EstimateHeat(sheet, overlay.Simulation, input, heatRun.Token);
         }
 
-        private async void EstimateHeat(Plate subject, CutSimulation simulation, HeatInput input,
+        private async void EstimateHeat(HeatSheet sheet, CutSimulation simulation, HeatInput input,
             CancellationToken cancellationToken)
         {
             HeatEstimate estimate;
             try
             {
-                estimate = await Task.Run(() => HeatEstimate.Run(subject, simulation,
+                estimate = await Task.Run(() => HeatEstimate.Run(sheet, simulation,
                     new ThermalParameters
                     {
                         Material = input.Material,

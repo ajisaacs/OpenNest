@@ -30,11 +30,11 @@ public sealed class HeatEstimate
     public float Scale { get; }
 
     /// <summary>Builds and runs the model.</summary>
-    public static HeatEstimate Run(Plate plate, CutSimulation simulation, ThermalParameters parameters,
+    public static HeatEstimate Run(HeatSheet sheet, CutSimulation simulation, ThermalParameters parameters,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var heat = new PlateHeatSimulation(plate, simulation, parameters);
+        var heat = new PlateHeatSimulation(sheet, simulation, parameters);
         heat.RunToEnd(cancellationToken: cancellationToken);
         var scale = HeatColorScale.Top(HotRise(heat));
         heat.Reset();

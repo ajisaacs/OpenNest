@@ -10,11 +10,14 @@ namespace OpenNest.CNC.Thermal
     /// </summary>
     internal sealed record HeatPieceCut(double Time, IReadOnlyList<Vector> Outline, bool IsCutout)
     {
-        /// <summary>The cuts of a plate's timeline that change the pieces, in the order they end.</summary>
-        public static List<HeatPieceCut> Find(Plate plate, CutSimulation simulation, Units units)
+        /// <summary>
+        /// The cuts of a plate's timeline that change the pieces, in the order they end;
+        /// <paramref name="members"/> are its common-line members' outsides, by part index.
+        /// </summary>
+        public static List<HeatPieceCut> Find(IReadOnlyDictionary<int, CommonLineOutside> members,
+            CutSimulation simulation, Units units)
         {
             var cuts = new List<HeatPieceCut>();
-            var members = CommonLineOutside.Of(plate, units);
             foreach (var part in Contours(simulation, units).GroupBy(contour => contour.PartIndex))
             {
                 cuts.AddRange(members.TryGetValue(part.Key, out var member)

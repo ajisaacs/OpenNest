@@ -119,7 +119,8 @@ rather than stored. Playing forward frame by frame continues from the straight r
 
 The simulator builds and runs the model off the UI thread (`HeatEstimate`) and shows
 "Estimating heat…" meanwhile. A changed setting cancels the run in progress; a rebuilt timeline
-with the same moves and settings keeps the model it has.
+with the same moves, sheet, common-line members and settings keeps the model it has. What the model
+needs of the plate is read first, on the UI thread (`HeatSheet`), so the plate may change meanwhile.
 
 ## Timings
 

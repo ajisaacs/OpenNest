@@ -30,7 +30,7 @@ public class HeatEstimateTests
     {
         var (plate, simulation) = Job();
 
-        var estimate = HeatEstimate.Run(plate, simulation, Parameters);
+        var estimate = HeatEstimate.Run(new HeatSheet(plate, Units.Inches), simulation, Parameters);
 
         Assert.True(estimate.Scale > 1);
         Assert.Equal(TimeSpan.Zero, estimate.Heat.Time);
@@ -44,7 +44,7 @@ public class HeatEstimateTests
         cancel.Cancel();
 
         Assert.Throws<OperationCanceledException>(
-            () => HeatEstimate.Run(plate, simulation, Parameters, cancel.Token));
+            () => HeatEstimate.Run(new HeatSheet(plate, Units.Inches), simulation, Parameters, cancel.Token));
     }
 
     [Fact]

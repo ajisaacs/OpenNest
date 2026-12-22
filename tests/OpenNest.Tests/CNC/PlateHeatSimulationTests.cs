@@ -816,6 +816,28 @@ public class PlateHeatSimulationTests
         }
     }
 
+    // The simulator builds its model off the UI thread, from a sheet read before.
+    [Fact]
+    public void ASheetKeepsTheCommonLinesThePlateHadWhenItWasRead()
+    {
+        var plate = CommonLinePlanningTests.Row(3);
+        var simulation = Planned(plate).Simulation;
+        var parameters = new ThermalParameters
+        {
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = 0.25,
+            SurfaceCoefficient = 0,
+        };
+        var joined = new HeatSheet(plate, Units.Inches);
+
+        plate.CommonLines.Clear();
+
+        AssertPartsSeparateAsTheirCutsEnd(plate, new PlateHeatSimulation(joined, simulation, parameters));
+        Assert.Equal("0,1,2", joined.CommonLineParts);
+        Assert.Equal("", new HeatSheet(plate, Units.Inches).CommonLineParts);
+    }
+
     // The middle part's outside is cut in two short pieces, so its window is the largest contour
     // it cuts whole.
     [Fact]

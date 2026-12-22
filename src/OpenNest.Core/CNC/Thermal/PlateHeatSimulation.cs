@@ -142,8 +142,15 @@ namespace OpenNest.CNC.Thermal
         private int straightSteps;
 
         public PlateHeatSimulation(Plate plate, CutSimulation simulation, ThermalParameters parameters)
+            : this(new HeatSheet(plate, (parameters ?? throw new ArgumentNullException(nameof(parameters))).Units),
+                simulation, parameters)
         {
-            ArgumentNullException.ThrowIfNull(plate);
+        }
+
+        /// <param name="sheet">The plate the timeline was built from, read in the parameters' units.</param>
+        public PlateHeatSimulation(HeatSheet sheet, CutSimulation simulation, ThermalParameters parameters)
+        {
+            ArgumentNullException.ThrowIfNull(sheet);
             ArgumentNullException.ThrowIfNull(simulation);
             ArgumentNullException.ThrowIfNull(parameters);
             if (!(parameters.Thickness > 0))
@@ -152,7 +159,7 @@ namespace OpenNest.CNC.Thermal
             Simulation = simulation;
             Parameters = parameters;
 
-            var bounds = plate.BoundingBox(includeParts: false);
+            var bounds = sheet.Bounds;
             var cell = parameters.CellSize > 0
                 ? parameters.CellSize
                 : AutomaticCellSize(bounds, simulation.TotalTime.TotalSeconds, parameters);
@@ -180,7 +187,7 @@ namespace OpenNest.CNC.Thermal
 
             if (parameters.SupportBed != null && parameters.ContactCoefficient > 0)
             {
-                contactFraction = ContactFractions(parameters.SupportBed, plate.Quadrant,
+                contactFraction = ContactFractions(parameters.SupportBed, sheet.Quadrant,
                     parameters.EffectiveGridContactSize);
                 if (contactFraction != null)
                 {
@@ -198,9 +205,9 @@ namespace OpenNest.CNC.Thermal
                 1, int.MaxValue);
 
             BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
-            BuildPieceEvents(plate);
+            BuildPieceEvents(sheet);
             windowed = !parameters.WholePlateSteps;
-            cellsOffSheet = CellsOffSheet(plate);
+            cellsOffSheet = CellsOffSheet(sheet);
             run = new HeatState(count, new HeatPieces(events, Columns, Rows, cellsOffSheet));
             shown = run;
         }
@@ -930,9 +937,9 @@ namespace OpenNest.CNC.Thermal
         }
 
         // Cut contours change the pieces when they finish (HeatPieceCut).
-        private void BuildPieceEvents(Plate plate)
+        private void BuildPieceEvents(HeatSheet sheet)
         {
-            foreach (var cut in HeatPieceCut.Find(plate, Simulation, Parameters.Units))
+            foreach (var cut in HeatPieceCut.Find(sheet.CommonLineOutsides, Simulation, Parameters.Units))
             {
                 var cells = CellsInside(cut.Outline);
                 if (cells.Length > 0)
@@ -942,12 +949,12 @@ namespace OpenNest.CNC.Thermal
 
         // The cells whose centers lie outside an irregular sheet's outline or in one of its
         // obstacles; none on a rectangular sheet.
-        private int[] CellsOffSheet(Plate plate)
+        private int[] CellsOffSheet(HeatSheet sheet)
         {
-            if (plate.Outline is not { } outline)
+            if (sheet.Outline is not { } outline)
                 return [];
 
-            var material = outline.Material(outline.PlacementOrigin(plate.Quadrant));
+            var material = outline.Material(outline.PlacementOrigin(sheet.Quadrant));
             var cells = new List<int>();
             for (var row = 0; row < Rows; row++)
             {
