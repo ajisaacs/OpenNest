@@ -227,6 +227,11 @@ tests/OpenNest.Tests/test-config.json
 # Vendor programming manuals: keep reference copies outside source control.
 CINCINNATI LASER PROGRAMMING MANUAL.pdf
 TF5200_programming_manual_en.pdf
+# Vendor documents and CAM files by type. Force-add (git add -f) one of our own if needed.
+*.[pP][dD][fF]
+*.[cC][fF][fF]
+*.[cC][iI][fF]
+*.[xX][lL][sS][xX]
 
 # Python bytecode
 __pycache__/
