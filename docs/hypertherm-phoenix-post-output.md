@@ -1,7 +1,7 @@
 # Hypertherm Phoenix post output
 
 `OpenNest.Posts.HyperthermPhoenix` writes programs for a Hypertherm EDGE Pro / Phoenix control
-driving an HPR260XD plasma. This page describes what the post writes today (first slice).
+driving an HPR260XD plasma. This page describes what the post writes today.
 
 ## Files
 
@@ -26,15 +26,47 @@ G91
 M19 (Cancel All Stations)
 G92X0.Y0.
 M51 (HEIGHT SENSOR ON)
+```
+
+A plate with etch marks adds, after `M51 (HEIGHT SENSOR ON)`, the process selection and the
+plasma station, then its marks (see [Etch marks](#etch-marks)):
+
+```
+G59 V502 F34
+G59 V503 F<material code>
+G59 V504 F<amps>
+G59 V505 F<gas code>
+G59 V506 F1
+G59 V507 F<thickness code>
+G43X<kerf> (Kerf)
 M36T1 (Select Plasma Process)
 M37T1 (Activate Plasma 1)
 ```
 
+Without marks the header ends at `M51 (HEIGHT SENSOR ON)`.
+
 The program origin is the plate origin; X runs along the plate length.
+
+## Etch marks
+
+Every mark on the plate (a contour cut entirely on the scribe layer) is etched before the first
+cut, in the plate's part order and each part's own order:
+
+```
+G00X..Y..                        incremental rapid to the mark start
+F120                             the post settings' Mark feed, before every mark
+M09                              marker on
+G01/G02/G03 ...                  the mark's moves
+M10                              marker off
+```
+
+After the last mark comes `G40`, then the first cut's `G00`. Since marks move ahead of the cuts,
+the posted order differs from the placed order on a plate whose marks are not already first;
+the pre-post checks report the rapid sequence as unverified for this post.
 
 ## Each contour
 
-Contours are written in the plate's part order (cut-offs stay where they are), each part's
+Cuts follow the marks in the plate's part order (cut-offs stay where they are), each part's
 holes before its outside as the part program orders them. The process block is repeated before
 every contour:
 
@@ -111,5 +143,3 @@ The post refuses, before writing anything:
   rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
   rapids avoid cut parts;
 - a nest with no parts to cut.
-
-Etch marks are not written yet.

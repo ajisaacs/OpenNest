@@ -17,12 +17,25 @@ namespace OpenNest.Posts.HyperthermPhoenix
         Description = "The HPR260XD process for each material and thickness. A nest with no "
             + "matching row is refused."
     )]
+    [PostSettingsSection(
+        MarkingSection,
+        1,
+        Description = "How etch marks are written. Every mark on a plate is etched before its "
+            + "first cut."
+    )]
     public class PhoenixPostConfig
     {
         private const string ProcessSection = "Processes";
+        private const string MarkingSection = "Marking";
 
         /// <summary>Thickness difference, in inches, still treated as the same thickness.</summary>
         public const double ThicknessTolerance = 0.001;
+
+        /// <summary>Feed written before each etch mark, inches per minute.</summary>
+        [DisplayName("Mark feed")]
+        [Description("Feed written before each etch mark (in/min).")]
+        [PostSetting(MarkingSection, 0, Minimum = 1)]
+        public double MarkFeed { get; set; } = 120;
 
         [DisplayName("Process table")]
         [Description(

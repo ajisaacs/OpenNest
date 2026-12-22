@@ -88,8 +88,7 @@ public class PhoenixPostProcessorTests
             "(N26-0001)\r\n(DATE : 12-21-26)\r\n(MATERIAL = Mild Steel, 1/4)\r\n"
             + "(THICKNESS = .25)\r\n(PLATE SIZE = 120 X 60 )\r\n(AMPERAGE = 130)\r\n"
             + "G20\r\nG91\r\nM19 (Cancel All Stations)\r\nG92X0.Y0.\r\n"
-            + "M51 (HEIGHT SENSOR ON)\r\nM36T1 (Select Plasma Process)\r\n"
-            + "M37T1 (Activate Plasma 1)\r\n"
+            + "M51 (HEIGHT SENSOR ON)\r\n"
             // The hole: compensated, height sensor off, four quarter arcs.
             + "G00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
             + "F150 (Contour 1 Internal Feedrate)\r\n"
@@ -113,15 +112,68 @@ public class PhoenixPostProcessorTests
         var allowed = new HashSet<string>
         {
             "G00", "G01", "G02", "G03", "G20", "G40", "G41", "G42", "G43", "G59", "G91", "G92",
-            "M02", "M07", "M08", "M19", "M36", "M37", "M50", "M51",
+            "M02", "M07", "M08", "M09", "M10", "M19", "M36", "M37", "M50", "M51",
         };
-        var text = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1), new Vector(13, 1))));
+        var drawing = MarkedSquare();
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        plate.Parts.Add(new Part(drawing, new Vector(13, 1)));
+        var text = PostText(NestOf("Mild Steel", plate));
         var code = Regex.Replace(text, @"\([^)]*\)", "");
 
         var words = Regex.Matches(code, @"[GM]\d+").Select(m => m.Value).ToList();
 
         Assert.NotEmpty(words);
+        Assert.Contains("M09", words);
         Assert.All(words, word => Assert.Contains(word, allowed));
+    }
+
+    /// <summary>
+    /// <see cref="SquareWithHole"/> with a 1 in etch line from (2, 2) after its outside, so a
+    /// post that etches first must move it ahead of the cuts.
+    /// </summary>
+    private static Drawing MarkedSquare()
+    {
+        var program = SquareWithHole().Program;
+        program.Codes.Add(new RapidMove(new Vector(2, 2)));
+        program.Codes.Add(new LinearMove(new Vector(3, 2)) { Layer = LayerType.Scribe });
+        return new Drawing("SYN-MARKED", program);
+    }
+
+    [Fact]
+    public void Marks_AreEtchedFirstInPartOrderAfterTheHeaderProcess()
+    {
+        var drawing = MarkedSquare();
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+        plate.Parts.Add(new Part(drawing, new Vector(13, 1)));
+
+        var text = PostText(NestOf("Mild Steel", plate));
+
+        var station =
+            "G59 V502 F34\r\nG59 V503 F1\r\nG59 V504 F130\r\nG59 V505 F2\r\nG59 V506 F1\r\n"
+            + "G59 V507 F29\r\nG43X0.071 (Kerf)\r\n";
+        var expected =
+            "G92X0.Y0.\r\nM51 (HEIGHT SENSOR ON)\r\n" + station
+            + "M36T1 (Select Plasma Process)\r\nM37T1 (Activate Plasma 1)\r\n"
+            + "G00X3.Y3.\r\nF120\r\nM09\r\nG01X1.Y0.\r\nM10\r\n"
+            + "G00X11.Y0.\r\nF120\r\nM09\r\nG01X1.Y0.\r\nM10\r\n"
+            + "G40\r\n"
+            + "G00X-10.Y3.\r\n" + Process + "G41\r\nM07\r\n";
+        Assert.Contains(expected, text);
+        Assert.Equal(2, Regex.Matches(text, "\r\nM09\r\n").Count);
+        Assert.True(text.IndexOf("M10\r\nG40\r\n") < text.IndexOf("M07"));
+    }
+
+    [Fact]
+    public void NoMarks_HeaderEndsWithTheHeightSensor()
+    {
+        var text = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1))));
+
+        Assert.Contains("M51 (HEIGHT SENSOR ON)\r\nG00X6.Y6.\r\nG59 V502 F34\r\n", text);
+        Assert.DoesNotContain("M36T1", text);
+        Assert.DoesNotContain("M37T1", text);
+        Assert.DoesNotContain("M09", text);
     }
 
     [Fact]

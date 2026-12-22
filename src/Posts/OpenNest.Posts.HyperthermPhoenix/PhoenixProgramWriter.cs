@@ -103,14 +103,20 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _contourNumber = 0;
 
             WriteHeader(nest, plate, process, date, w);
-            foreach (var part in plate.CutParts)
+            var contours = plate.CutParts.SelectMany(PostContours.Extract).ToList();
+            var marks = contours.Where(c => c.IsMark).ToList();
+            if (marks.Count > 0)
             {
-                foreach (var contour in PostContours.Extract(part))
-                {
-                    if (!contour.IsMark)
-                        WriteContour(contour, process, w);
-                }
+                WriteStation(process, w);
+                Line(w, "M36T1 (Select Plasma Process)");
+                Line(w, "M37T1 (Activate Plasma 1)");
+                foreach (var mark in marks)
+                    WriteMark(mark, w);
+                Line(w, "G40");
             }
+
+            foreach (var contour in contours.Where(c => !c.IsMark))
+                WriteContour(contour, process, w);
 
             Line(w, "M19");
             Line(w, "M50");
@@ -131,8 +137,17 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "M19 (Cancel All Stations)");
             Line(w, "G92X0.Y0.");
             Line(w, "M51 (HEIGHT SENSOR ON)");
-            Line(w, "M36T1 (Select Plasma Process)");
-            Line(w, "M37T1 (Activate Plasma 1)");
+        }
+
+        /// <summary>One etch mark: marker on (M09), its moves at the mark feed, then off.</summary>
+        private void WriteMark(PostContour mark, TextWriter w)
+        {
+            Line(w, $"G00{Delta(mark.Pierce)}");
+            Line(w, $"F{Feed(_config.MarkFeed)}");
+            Line(w, "M09");
+            foreach (var motion in LeadIns(mark).Concat(mark.Cuts))
+                WriteMotion(motion, w);
+            Line(w, "M10");
         }
 
         private void WriteContour(PostContour contour, PhoenixProcess process, TextWriter w)
@@ -199,6 +214,17 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         private static void WriteProcess(PhoenixProcess process, TextWriter w)
         {
+            WriteStation(process, w);
+            Line(w, $"G59 V600 F{Value(process.ArcVoltage)}");
+            Line(w, $"G59 V601 F{Value(process.PierceTime)}");
+            Line(w, $"G59 V602 F{Value(process.PierceHeightPercent)}");
+            Line(w, $"G59 V603 F{Value(process.CutHeight)}");
+            Line(w, $"G59 V604 F{Value(process.TransferHeightPercent)}");
+        }
+
+        /// <summary>The process selection V502-V507 and the G43 kerf.</summary>
+        private static void WriteStation(PhoenixProcess process, TextWriter w)
+        {
             Line(w, "G59 V502 F34");
             Line(w, $"G59 V503 F{process.MaterialCode}");
             Line(w, $"G59 V504 F{Value(process.Amps)}");
@@ -206,11 +232,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "G59 V506 F1");
             Line(w, $"G59 V507 F{Value(process.ThicknessCode)}");
             Line(w, $"G43X{Value(process.Kerf)} (Kerf)");
-            Line(w, $"G59 V600 F{Value(process.ArcVoltage)}");
-            Line(w, $"G59 V601 F{Value(process.PierceTime)}");
-            Line(w, $"G59 V602 F{Value(process.PierceHeightPercent)}");
-            Line(w, $"G59 V603 F{Value(process.CutHeight)}");
-            Line(w, $"G59 V604 F{Value(process.TransferHeightPercent)}");
         }
 
         private void WriteMotion(Motion motion, TextWriter w)
