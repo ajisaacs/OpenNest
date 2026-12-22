@@ -34,7 +34,7 @@ Plugins in [Posts](Posts), loaded from the `Posts/` folder beside the host app.
 | [OpenNest.Posts.Cincinnati](Posts/OpenNest.Posts.Cincinnati) | Cincinnati CL lasers; [output](../docs/cincinnati-post-output.md) |
 | [OpenNest.Posts.CincinnatiCIFiber](Posts/OpenNest.Posts.CincinnatiCIFiber) | Cincinnati CI Fiber lasers; [output](../docs/cincinnati-ci-fiber-post-output.md) |
 | [OpenNest.Posts.GravographIS](Posts/OpenNest.Posts.GravographIS) | Gravograph IS8000 |
-| [OpenNest.Posts.HyperthermPhoenix](Posts/OpenNest.Posts.HyperthermPhoenix) | Hypertherm EDGE Pro / Phoenix plasma (HPR260XD) |
+| [OpenNest.Posts.HyperthermPhoenix](Posts/OpenNest.Posts.HyperthermPhoenix) | Hypertherm EDGE Pro / Phoenix plasma (HPR260XD); [output](../docs/hypertherm-phoenix-post-output.md) |
 
 ## Development tools
 

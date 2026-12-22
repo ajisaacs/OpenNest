@@ -1,0 +1,111 @@
+# Hypertherm Phoenix post output
+
+`OpenNest.Posts.HyperthermPhoenix` writes programs for a Hypertherm EDGE Pro / Phoenix control
+driving an HPR260XD plasma. This page describes what the post writes today (first slice).
+
+## Files
+
+- One program per plate that has parts to cut. Posting to `dir/JOB.CNC` writes
+  `dir/JOB_001.CNC`, `dir/JOB_002.CNC`, ...; a one-plate nest still gets `_001`.
+- Every program is rendered in memory and every refusal is checked before any file is opened,
+  so a refused post leaves existing programs unchanged.
+- Posting to a stream works only for a one-plate nest.
+- Bytes: plain ASCII, no BOM, CRLF after every line including the last (`M02`).
+
+## Header
+
+```
+(N26-0001)                       nest name
+(DATE : 12-21-26)                MM-DD-YY
+(MATERIAL = Mild Steel, 1/4)     process material name and thickness label
+(THICKNESS = .25)
+(PLATE SIZE = 120 X 60 )         plate length X width, with a space before ')'
+(AMPERAGE = 130)
+G20
+G91
+M19 (Cancel All Stations)
+G92X0.Y0.
+M51 (HEIGHT SENSOR ON)
+M36T1 (Select Plasma Process)
+M37T1 (Activate Plasma 1)
+```
+
+The program origin is the plate origin; X runs along the plate length.
+
+## Each contour
+
+Contours are written in the plate's part order (cut-offs stay where they are), each part's
+holes before its outside as the part program orders them. The process block is repeated before
+every contour:
+
+```
+G00X..Y..                        incremental rapid to the pierce point
+G59 V502 F34
+G59 V503 F<material code>
+G59 V504 F<amps>
+G59 V505 F<gas code>
+G59 V506 F1
+G59 V507 F<thickness code>
+G43X<kerf> (Kerf)
+G59 V600 F<arc voltage>
+G59 V601 F<pierce time>
+G59 V602 F<pierce height %>
+G59 V603 F<cut height>
+G59 V604 F<transfer height %>
+G41 or G42                       closed contours only
+M07
+M50 (HS OFF)                     holes only
+F<feed> (...)                    see below
+G01/G02/G03 ...                  lead-in, contour, overcut, lead-out
+M08
+G40                              only after G41/G42
+M51 (HS ON)                      holes only
+```
+
+- **Compensation.** G41 leaves the part right of travel, G42 left of it. The side comes from the
+  contour's actual winding, so the kerf is always in the scrap. Open cuts (cut-offs, common-line
+  shared cuts) get no compensation.
+- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in. An
+  outside contour or open cut gets `F<external feed> (External Lead-in Feedrate)` before its
+  lead-in and `F<external feed> (Contour <n> External Feedrate)` before the contour itself.
+  `<n>` counts contours from 1 within the program.
+- **Tail.** `M19`, `M50`, `M02`.
+
+## Motion and numbers
+
+- Everything is incremental: X/Y are the move's delta, I/J the arc center minus the arc start.
+  Absolute positions are rounded to 3 decimals first and each delta is taken between rounded
+  positions, so the moves never drift from the geometry.
+- G02 is a clockwise arc, G03 counterclockwise. A full circle is written as four 90-degree arcs
+  from its start point.
+- Coordinates (X, Y, I, J, header thickness): at most 3 decimals, trailing zeros trimmed, a
+  leading zero dropped and a whole number keeping its dot: `X0.`, `Y59.`, `.125`, `-.25`.
+- Process values (G59 F words, G43 kerf): leading zero kept and no forced dot: `F34`, `F1.99`,
+  `F0.11`, `G43X0.071`. Feed words are whole numbers (`F150`).
+
+## Process table
+
+The post settings hold a process table. Each row has the material name, thickness (inches),
+thickness label, amps, material code (V503, text so it can carry a suffix such as `1.99`), gas
+code (V505), thickness code (V507), kerf, V600-V604 and the external and internal feeds. The
+first row whose material matches the nest's material name (ignoring case) and whose thickness
+is within 0.001 in is posted. The shipped rows:
+
+| Material | Thickness | Amps | V503 | V505 | V507 | Kerf | V600 | V601 | V602 | V603 | V604 | External / internal feed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mild Steel | 1/4 | 130 | 1 | 2 | 29 | 0.071 | 127 | 0.3 | 200 | 0.11 | 200 | 150 / 150 |
+| Mild Steel | 3/16 | 130 | 1 | 2 | 28 | 0.071 | 126 | 0.2 | 200 | 0.11 | 200 | 190 / 76 |
+| Stainless Steel | 1/4 | 130 | 2 | 12 | 29 | 0.072 | 153 | 0.4 | 200 | 0.12 | 200 | 75 / 75 |
+
+## Refusals
+
+The post refuses, before writing anything:
+
+- a nest whose material and thickness have no row in the process table (the message names them
+  and points to the process table in the post settings);
+- a millimeter nest (inch programs only);
+- a cut-off with a head-locked overcut, and a rapid marked to raise the head (no codes for
+  either yet);
+- a nest with no parts to cut.
+
+Etch marks are not written yet.
