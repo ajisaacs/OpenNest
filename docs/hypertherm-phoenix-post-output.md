@@ -159,9 +159,11 @@ marks or any other cut does not.
   hole. An outside's lead-in gets `F<outside feed x %> (External Lead-in Feedrate)`; a hole's
   lead-in gets `F<hole feed x %> (Internal Lead-in Feedrate)` before it and the hole feed after
   it, as a True Hole lead-in feed does (a True Hole row's filled **Lead-in feed** wins over the
-  %). A lead-out gets `F<cut feed x %> (Lead-out Feedrate)` before its first move. At 100 % a
-  lead writes exactly what it did before, and no lead feed word is written where the cut gets
-  no feed words (Write feeds or Hole feeds written off, cut-offs and open cuts).
+  %). A lead-out gets `F<cut feed x %> (Lead-out Feedrate)` before its first move, and after
+  that cut's `M08` / `G40` / `M51` the cut's feed is put back with `F<cut feed> (Restore
+  Feedrate)`, so a later cut that writes no feed word never runs at the slow lead-out feed. At
+  100 % a lead writes exactly what it did before, and no lead feed word is written where the
+  cut gets no feed words (Write feeds or Hole feeds written off, cut-offs and open cuts).
 - **M07 HS.** With the process's **M07 HS on new part** ticked (off by default), the first cut
   of each part (a cut-off counts as a part) gets `M07 HS`, forcing an initial height sense,
   as ProNest's post does on a part change (CFF `[HS CODE]`, l.10677); every other cut gets

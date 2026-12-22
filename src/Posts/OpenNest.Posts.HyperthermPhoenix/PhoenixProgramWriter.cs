@@ -359,6 +359,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
             if (isHole && posted.FreezeHoles)
                 HeightOn("M51(FREEZE OFF)", w);
             HeightOn("M51 (HS ON)", w);
+            // A slow lead-out leaves its feed active; put the cut's feed back so a later cut that
+            // writes no feed word (cut-off, open cut, hole without feed words) never runs slow.
+            if (leadOutFeed != null && cutFeed is { } restore)
+                Line(w, $"F{Feed(restore)} (Restore Feedrate)");
         }
 
         /// <summary>The feed a lead held at <paramref name="percent"/> runs at.</summary>

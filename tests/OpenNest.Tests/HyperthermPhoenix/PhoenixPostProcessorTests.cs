@@ -1168,8 +1168,20 @@ public class PhoenixPostProcessorTests
             text);
         Assert.Contains(
             "G01X0.Y5.\r\nM50 (Head Freeze External)\r\nF90 (Lead-out Feedrate)\r\n"
-                + "G01X.088Y.088\r\nM08\r\n",
+                + "G01X.088Y.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\nF150 (Restore Feedrate)\r\n",
             text);
+    }
+
+    [Fact]
+    public void LeadsAtFullFeed_WriteNoRestoreFeed()
+    {
+        var program = new Program(Mode.Absolute);
+        AddOutside(program, leadOut: true);
+        SetLeadFeed(program, LayerType.Leadin, 50);
+
+        var text = PostText(LeadFeedConfig(), NestOfProgram(program));
+
+        Assert.DoesNotContain("Restore Feedrate", text);
     }
 
     [Fact]
@@ -1190,6 +1202,9 @@ public class PhoenixPostProcessorTests
         Assert.Contains(
             "M50 (Head Freeze External)\r\nF48 (Lead-out Feedrate)\r\nG01X-.088Y.088\r\nM08\r\n",
             text);
+        // After a slow lead-out the hole's own feed is put back, so a following cut that
+        // writes no feed word (a cut-off, a hole without feed words) never inherits the slow one.
+        Assert.Contains("M51 (HS ON)\r\nF80 (Restore Feedrate)\r\n", text);
         // The outside's leads stay at full feed.
         Assert.Contains("M07\r\nF150 (External Lead-in Feedrate)\r\nG01X.25Y0.\r\n", text);
         Assert.Single(Regex.Matches(text, "Lead-out Feedrate"));
