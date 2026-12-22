@@ -247,8 +247,19 @@ first. The columns:
   material, thickness and amps. Unticked, the True Hole row is ignored. Ticked on a process
   with no matching True Hole row, it has no effect.
 
-The shipped table has 23 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
-open the post settings for their values. Freeze holes ships on for Mild Steel 11GA 80 A, Mild
+The shipped table has 24 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
+open the post settings for their values. Mild Steel 3/4 260 A has two rows: the cut chart's
+standard process first (Material code 1, kerf .135, cut height .14, arc voltage 159, pierce and
+transfer height 250 %, pierce time 0.6 s, 90 in/min, as ProNest posts 3/4), then the Fine
+Feature process (Material code 1.97, kerf .163, 80 in/min) the machine ran before. The post
+takes the first row for a material and thickness and has no other way to pick between them:
+to post Fine Feature, move its row above the standard one. **True Hole** ships ticked on every
+row that has a True Hole row (Mild Steel 1/4 and 3/8 130 A, 1/2 130 and 260 A, 5/8 and both
+3/4 260 A rows); the True Hole rows ship with **Lead-in feed** empty, because the chart's lead-in
+feed changes with the hole diameter, so the lead-in runs at the True Hole Feed.
+Stainless Steel 3/4 130 A pierces for 1.3 s, as the cut chart gives.
+
+Freeze holes ships on for Mild Steel 11GA 80 A, Mild
 Steel 5/8 130 A and Stainless Steel 3/4 130 A; Hole feeds written ships off for Mild Steel
 11GA 80 A and Mild Steel 1/2 260 A, as the machine's own programs cut them.
 

@@ -1090,7 +1090,7 @@ public class PhoenixPostProcessorTests
 
         post.LoadConfig(json);
 
-        Assert.Equal(23, post.Config.Processes.Count);
+        Assert.Equal(24, post.Config.Processes.Count);
         var thin = post.Config.Find("mild steel", 0.1875);
         Assert.NotNull(thin);
         Assert.Equal(76, thin!.InternalFeed);

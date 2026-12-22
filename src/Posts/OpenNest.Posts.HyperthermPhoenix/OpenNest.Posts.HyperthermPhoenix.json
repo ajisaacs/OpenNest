@@ -22,7 +22,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": true,
-      "WriteHoleFeeds": false
+      "WriteHoleFeeds": false,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -45,7 +46,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -68,7 +70,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -91,7 +94,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -114,7 +118,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -137,7 +142,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -158,9 +164,10 @@
       "WriteFeeds": true,
       "EarlyOff": 0.083,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -183,7 +190,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -206,7 +214,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -227,9 +236,10 @@
       "WriteFeeds": true,
       "EarlyOff": 0.083,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -250,9 +260,10 @@
       "WriteFeeds": true,
       "EarlyOff": null,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": false
+      "WriteHoleFeeds": false,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -273,9 +284,10 @@
       "WriteFeeds": true,
       "EarlyOff": null,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -298,7 +310,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": true,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -319,9 +332,34 @@
       "WriteFeeds": true,
       "EarlyOff": 0.111,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
+    },
+    {
+      "MaterialName": "Mild Steel",
+      "Thickness": 0.75,
+      "ThicknessLabel": "3/4",
+      "Amps": 260,
+      "MaterialCode": "1",
+      "GasCode": 2,
+      "ThicknessCode": 36,
+      "Kerf": 0.135,
+      "ArcVoltage": 159,
+      "PierceTime": 0.6,
+      "PierceHeightPercent": 250,
+      "CutHeight": 0.14,
+      "TransferHeightPercent": 250,
+      "ExternalFeed": 90,
+      "InternalFeed": 72,
+      "WriteFeeds": true,
+      "EarlyOff": 0.111,
+      "RetractToTransferHeight": false,
+      "UseTrueHole": true,
+      "FreezeHoles": false,
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -342,9 +380,10 @@
       "WriteFeeds": true,
       "EarlyOff": 0.111,
       "RetractToTransferHeight": false,
-      "UseTrueHole": false,
+      "UseTrueHole": true,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Mild Steel",
@@ -367,7 +406,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -390,7 +430,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -413,7 +454,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -436,7 +478,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -459,7 +502,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -482,7 +526,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -505,7 +550,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": false,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     },
     {
       "MaterialName": "Stainless Steel",
@@ -517,7 +563,7 @@
       "ThicknessCode": 36,
       "Kerf": 0.114,
       "ArcVoltage": 176,
-      "PierceTime": 0.5,
+      "PierceTime": 1.3,
       "PierceHeightPercent": 180,
       "CutHeight": 0.17,
       "TransferHeightPercent": 180,
@@ -528,7 +574,8 @@
       "RetractToTransferHeight": false,
       "UseTrueHole": false,
       "FreezeHoles": true,
-      "WriteHoleFeeds": true
+      "WriteHoleFeeds": true,
+      "ForceIhsOnNewPart": false
     }
   ],
   "HoleFeedClasses": [
@@ -806,7 +853,9 @@
       "CutHeight": 0.11,
       "TransferHeightPercent": 200,
       "Feed": 54,
-      "MaxDiameter": 0.626
+      "LeadInFeed": null,
+      "MaxDiameter": 0.626,
+      "WriteM50N": true
     },
     {
       "MaterialName": "Mild Steel",
@@ -821,7 +870,9 @@
       "CutHeight": 0.12,
       "TransferHeightPercent": 200,
       "Feed": 45,
-      "MaxDiameter": 0.782
+      "LeadInFeed": null,
+      "MaxDiameter": 0.782,
+      "WriteM50N": true
     },
     {
       "MaterialName": "Mild Steel",
@@ -835,8 +886,10 @@
       "PierceHeightPercent": 300,
       "CutHeight": 0.11,
       "TransferHeightPercent": 300,
-      "Feed": null,
-      "MaxDiameter": 0.876
+      "Feed": 44,
+      "LeadInFeed": null,
+      "MaxDiameter": 0.876,
+      "WriteM50N": true
     },
     {
       "MaterialName": "Mild Steel",
@@ -851,7 +904,9 @@
       "CutHeight": 0.13,
       "TransferHeightPercent": 200,
       "Feed": 38,
-      "MaxDiameter": 0.876
+      "LeadInFeed": null,
+      "MaxDiameter": 0.876,
+      "WriteM50N": true
     },
     {
       "MaterialName": "Mild Steel",
@@ -866,7 +921,9 @@
       "CutHeight": 0.14,
       "TransferHeightPercent": 250,
       "Feed": 35,
-      "MaxDiameter": 1.0
+      "LeadInFeed": null,
+      "MaxDiameter": 1.0,
+      "WriteM50N": true
     },
     {
       "MaterialName": "Mild Steel",
@@ -881,7 +938,9 @@
       "CutHeight": 0.14,
       "TransferHeightPercent": 250,
       "Feed": 35,
-      "MaxDiameter": 1.648
+      "LeadInFeed": null,
+      "MaxDiameter": 1.648,
+      "WriteM50N": true
     }
   ]
 }

@@ -339,7 +339,7 @@ public class PhoenixPostConfigTests
         var shipped = PhoenixPostConfig.FromJson(ShippedJson());
 
         Assert.Equal(JsonSerializer.Serialize(shipped), JsonSerializer.Serialize(new PhoenixPostConfig()));
-        Assert.Equal(23, shipped.Processes.Count);
+        Assert.Equal(24, shipped.Processes.Count);
         Assert.Equal(37, shipped.HoleFeedClasses.Count);
         Assert.Equal(6, shipped.TrueHoles.Count);
     }
@@ -401,7 +401,7 @@ public class PhoenixPostConfigTests
         var json = ShippedJson();
         var config = PhoenixPostConfig.FromJson(json);
 
-        Assert.Equal(23, config.Processes.Count);
+        Assert.Equal(24, config.Processes.Count);
         Assert.Equal(6, config.TrueHoles.Count);
         Assert.All(config.TrueHoles, t => Assert.Contains(config.Processes, p =>
             p.MaterialName == t.MaterialName && p.Thickness == t.Thickness && p.Amps == t.Amps));
@@ -415,7 +415,9 @@ public class PhoenixPostConfigTests
                 Assert.False(string.IsNullOrWhiteSpace(p.ThicknessLabel));
                 Assert.False(string.IsNullOrWhiteSpace(p.MaterialCode));
                 Assert.True(p.GasCode > 0 && p.ThicknessCode > 0 && p.Kerf > 0 && p.Amps > 0);
-                Assert.False(p.UseTrueHole);
+                // True Hole ships on wherever the process has a True Hole row.
+                Assert.Equal(config.TrueHoles.Any(t => p.MaterialName == t.MaterialName
+                    && p.Thickness == t.Thickness && p.Amps == t.Amps), p.UseTrueHole);
                 Assert.False(p.RetractToTransferHeight);
                 Assert.Equal(p.WriteFeeds, p.ExternalFeed > 0);
             }
@@ -444,21 +446,37 @@ public class PhoenixPostConfigTests
             Assert.Equal(thickness, row.Thickness);
         }
 
+        // 3/4 260 A posts the chart's standard process (ProNest's choice) by default.
+        var standard = config.Find("Mild Steel", 0.75);
+        Assert.Equal(
+            ("1", 2.0, 36.0, 260.0, 0.135, 159.0, 0.6, 250.0, 0.14, 250.0, 90.0),
+            (standard.MaterialCode, standard.GasCode, standard.ThicknessCode, standard.Amps,
+                standard.Kerf, standard.ArcVoltage, standard.PierceTime,
+                standard.PierceHeightPercent, standard.CutHeight, standard.TransferHeightPercent,
+                standard.ExternalFeed));
+        Assert.Equal(0.111, standard.EarlyOff);
+        Assert.True(standard.UseTrueHole);
+        Assert.Equal(54, standard.InternalFeedFor(2.5), 9);
+        Assert.Equal(72, standard.InternalFeedFor(4.123), 9);
+        Assert.Equal(90, standard.InternalFeedFor(5.11), 9);
+        Assert.Equal(0.186, standard.TrueHole.Kerf);
+        Assert.Equal(1.648, standard.TrueHole.MaxDiameter);
+        Assert.Equal(35, standard.TrueHole.Feed);
+
+        // The Fine Feature row stays in the table; moving it first makes it the one posted.
+        var fineRow = config.Processes.Single(p => p.Thickness == 0.75 && p.MaterialCode == "1.97");
+        config.Processes.Remove(fineRow);
+        config.Processes.Insert(0, fineRow);
         var fine = config.Find("Mild Steel", 0.75);
-        Assert.Equal("1.97", fine.MaterialCode);
-        Assert.Equal(260, fine.Amps);
         Assert.Equal(0.163, fine.Kerf);
-        Assert.Equal(0.111, fine.EarlyOff);
         Assert.Equal(48, fine.InternalFeedFor(2.5), 9);
-        Assert.Equal(64, fine.InternalFeedFor(4.123), 9);
-        Assert.Equal(80, fine.InternalFeedFor(5.11), 9);
         Assert.Equal(0.186, fine.TrueHole.Kerf);
-        Assert.Equal(1.648, fine.TrueHole.MaxDiameter);
-        Assert.Equal(35, fine.TrueHole.Feed);
+
+        Assert.Equal(1.3, config.Find("Stainless Steel", 0.75).PierceTime);
 
         var thick = config.Find("Mild Steel", 0.5);
         Assert.Equal(260, thick.Amps);
-        Assert.Null(thick.TrueHole.Feed);
+        Assert.Equal(44, thick.TrueHole.Feed);
         Assert.Equal(0.185, thick.TrueHole.Kerf);
 
         var mild = config.Find("Mild Steel", 0.375);

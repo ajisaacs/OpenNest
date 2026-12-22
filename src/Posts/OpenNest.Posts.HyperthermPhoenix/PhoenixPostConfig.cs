@@ -134,8 +134,21 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private static bool SameThickness(double a, double b) =>
             System.Math.Abs(a - b) <= ThicknessTolerance;
 
-        /// <summary>The HPR260XD processes shipped with the post.</summary>
-        public static List<PhoenixProcess> DefaultProcesses() =>
+        /// <summary>
+        /// The HPR260XD processes shipped with the post, True Hole on for every row that has a
+        /// True Hole row.
+        /// </summary>
+        public static List<PhoenixProcess> DefaultProcesses()
+        {
+            var rows = ShippedProcessRows();
+            var trueHoles = DefaultTrueHoles();
+            foreach (var row in rows)
+                row.UseTrueHole = trueHoles.Any(t =>
+                    Matches(row, t.MaterialName, t.Thickness, t.Amps));
+            return rows;
+        }
+
+        private static List<PhoenixProcess> ShippedProcessRows() =>
             new()
             {
                 new PhoenixProcess
@@ -405,6 +418,27 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     InternalFeed = 115,
                     EarlyOff = 0.111,
                 },
+                // The cut chart's standard process, as ProNest posts 3/4; the Fine Feature row
+                // after it is posted when moved first.
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    ThicknessLabel = "3/4",
+                    Amps = 260,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 36,
+                    Kerf = 0.135,
+                    ArcVoltage = 159,
+                    PierceTime = 0.6,
+                    PierceHeightPercent = 250,
+                    CutHeight = 0.14,
+                    TransferHeightPercent = 250,
+                    ExternalFeed = 90,
+                    InternalFeed = 72,
+                    EarlyOff = 0.111,
+                },
                 new PhoenixProcess
                 {
                     MaterialName = "Mild Steel",
@@ -564,7 +598,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     ThicknessCode = 36,
                     Kerf = 0.114,
                     ArcVoltage = 176,
-                    PierceTime = 0.5,
+                    PierceTime = 1.3,
                     PierceHeightPercent = 180,
                     CutHeight = 0.17,
                     TransferHeightPercent = 180,
@@ -925,6 +959,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     PierceHeightPercent = 300,
                     CutHeight = 0.11,
                     TransferHeightPercent = 300,
+                    Feed = 44,
                     MaxDiameter = 0.876,
                 },
                 new PhoenixTrueHoleRow
