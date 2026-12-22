@@ -415,8 +415,8 @@ namespace OpenNest.Forms
         }
 
         // Everything the model is built from, apart from the timeline.
-        private sealed record HeatInput(double Length, double Width, int Quadrant, ThermalMaterial Material,
-            double Thickness, Units Units, double Power, SupportBed SupportBed);
+        private sealed record HeatInput(double Length, double Width, SheetOutline Outline, int Quadrant,
+            ThermalMaterial Material, double Thickness, Units Units, double Power, SupportBed SupportBed);
 
         // Runs the whole cut off the UI thread to color the layer, then shows it.
         private void LoadHeat()
@@ -437,7 +437,7 @@ namespace OpenNest.Forms
             }
 
             var bounds = plate.BoundingBox(includeParts: false);
-            var input = new HeatInput(bounds.Length, bounds.Width, plate.Quadrant,
+            var input = new HeatInput(bounds.Length, bounds.Width, plate.Outline, plate.Quadrant,
                 MachineSettings.ThermalMaterialFor(nest),
                 nest.Thickness, nest.Units, (double)heatPowerBox.Value, plate.SupportBed);
             if (input == heatInput && HeatEstimate.SameMoves(heatEstimate.Heat.Simulation, overlay.Simulation))
