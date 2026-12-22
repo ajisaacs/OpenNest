@@ -112,8 +112,12 @@ public class MachineCutsFormsTests
                 All<ComboBox>(inside).Single(c => c.Items.Contains("Clean Hole")).SelectedItem = "Clean Hole";
                 Assert.Equal("Clean Hole", shown.InsideLeadIn.Type);
                 Assert.Equal("Arc", shown.LeadIn.Type);
-                // Only the chosen type's fields show: line length and arc radius.
-                var leadInGrid = All<NumericUpDown>(inside).ToList();
+                // Only the chosen type's fields show (line length and arc radius), then the
+                // Feed % row under the lead-in and the lead-out.
+                const string feed = OpenNest.Desktop.LeadChoices.FeedPercent;
+                var numbers = All<NumericUpDown>(inside).ToList();
+                Assert.Equal(2, numbers.Count(n => (string)n.Tag == feed));
+                var leadInGrid = numbers.Where(n => (string)n.Tag != feed).ToList();
                 Assert.Equal(2, leadInGrid.Count);
                 leadInGrid[1].Value = 0.07m;
                 Assert.Equal(0.07, shown.InsideLeadIn.Radius, 6);
