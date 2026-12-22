@@ -453,11 +453,15 @@ namespace OpenNest.CNC.CuttingStrategy
             return perimeter.ClosestPointTo(target, out entity);
         }
 
-        private static int ComputeSubProgramKey(double radius, double normalAngle)
+        private static int ComputeSubProgramKey(double radius, double normalAngle,
+            double leadInFeed, double leadOutFeed)
         {
             var r = System.Math.Round(radius, 6);
             var a = System.Math.Round(normalAngle, 6);
-            return HashCode.Combine(r, a);
+            // Holes whose leads run at full feed keep the keys they had before leads had a feed.
+            if (leadInFeed == LeadFeed.Full && leadOutFeed == LeadFeed.Full)
+                return HashCode.Combine(r, a);
+            return HashCode.Combine(r, a, leadInFeed, leadOutFeed);
         }
 
         // Prepared emission compares the actual resolved, generated motions, not a
@@ -489,6 +493,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 var right = (Motion)b.Codes[i];
                 if (left.GetType() != right.GetType() || left.Suppressed != right.Suppressed
                     || left.UseExactStop != right.UseExactStop || left.Feedrate != right.Feedrate
+                    || !SameBits(left.FeedPercent, right.FeedPercent)
                     || !SameVector(left.EndPoint, right.EndPoint))
                     return false;
                 if (left is LinearMove line && line.Layer != ((LinearMove)right).Layer)
@@ -523,6 +528,11 @@ namespace OpenNest.CNC.CuttingStrategy
 
             var leadIn = Parameters.LeadInFor(contourType);
             var leadOut = Parameters.LeadOutFor(contourType);
+            // Every lead emitted below carries the configured lead's feed, including the ones the
+            // planner derives from it (clamped, straightened, mirrored about a tab), which are new
+            // lead objects at the default feed.
+            var leadInFeed = leadIn.FeedPercent;
+            var leadOutFeed = leadOut.FeedPercent;
             // A cutout the planner pierced by erosion is too small for its configured leads.
             if (scrapPierce != null && contourType != ContourType.External)
                 leadOut = new NoLeadOut();
@@ -564,18 +574,20 @@ namespace OpenNest.CNC.CuttingStrategy
                 relativeShape.Entities.Add(relativeCircle);
 
                 var subPgm = new Program(Mode.Absolute);
-                subPgm.Codes.AddRange(leadIn.Generate(relativePoint, normal, winding));
+                subPgm.Codes.AddRange(
+                    LeadFeed.Stamp(leadIn.Generate(relativePoint, normal, winding), leadInFeed));
                 var reindexed = relativeShape.ReindexAt(relativePoint, relativeCircle);
 
                 subPgm.Codes.AddRange(ConvertShapeToMoves(reindexed, relativePoint));
-                var holeLeadOut = leadOut.Generate(relativePoint, normal, winding);
+                var holeLeadOut =
+                    LeadFeed.Stamp(leadOut.Generate(relativePoint, normal, winding), leadOutFeed);
                 subPgm.Codes.AddRange(holeLeadOut);
                 subPgm.Mode = Mode.Incremental;
 
                 // Deduplicate: check if an identical sub-program already exists
                 var key = exactCirclePrograms
                     ? RegisterPreparedCircleProgram(program, subPgm)
-                    : ComputeSubProgramKey(circle.Radius, normal);
+                    : ComputeSubProgramKey(circle.Radius, normal, leadInFeed, leadOutFeed);
                 if (!program.SubPrograms.ContainsKey(key))
                     program.SubPrograms[key] = subPgm;
 
@@ -660,9 +672,10 @@ namespace OpenNest.CNC.CuttingStrategy
             if (tabbed && scrapPierce == null && !cornerLeads && leadOutPoint.DistanceTo(point) > Tolerance.Epsilon)
                 leadInCodes = TabbedPerimeterLeadIn(leadInCodes, leadIn, point, leadInNormal, leadOutPoint, turn,
                     entity is Line or Arc ? TravelTangent(entity, point) : null, entity is not Line);
-            program.Codes.AddRange(leadInCodes);
+            program.Codes.AddRange(LeadFeed.Stamp(leadInCodes, leadInFeed));
             program.Codes.AddRange(ConvertShapeToMoves(reindexedShape, point));
-            var leadOutCodes = leadOut.Generate(leadOutPoint, leadOutNormal, turn);
+            var leadOutCodes =
+                LeadFeed.Stamp(leadOut.Generate(leadOutPoint, leadOutNormal, turn), leadOutFeed);
             program.Codes.AddRange(leadOutCodes);
             return contourType != ContourType.External && leadOutCodes.Count > 0;
         }
@@ -1918,11 +1931,16 @@ namespace OpenNest.CNC.CuttingStrategy
 
         // A common-line cut's entry: pierced at `pierce`, marked as a remainder, then led straight in
         // to `start`. Posts compensate a remainder on its perimeter's side: it encloses nothing itself.
-        private static void EmitRemainderEntry(Program program, Vector pierce, Vector start, RotationType winding)
+        // The lead-in stands in for the perimeter's, so it runs at the external lead-in's feed.
+        private void EmitRemainderEntry(Program program, Vector pierce, Vector start, RotationType winding)
         {
             program.Codes.Add(new RapidMove(pierce));
             program.Codes.Add(new Comment(CommonLineCuts.RemainderMarker(winding)));
-            program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+            program.Codes.Add(new LinearMove(start)
+            {
+                Layer = LayerType.Leadin,
+                FeedPercent = Parameters?.ExternalLeadIn?.FeedPercent ?? LeadFeed.Full,
+            });
         }
 
         /// <summary>
@@ -1999,7 +2017,9 @@ namespace OpenNest.CNC.CuttingStrategy
                 var entry = EntityStartPoint(first);
                 var normal = ComputeNormal(entry, first, ContourType.Internal, winding);
                 var tangent = TravelTangent(first, entry);
-                program.Codes.AddRange(TabbedLeadIn(leadIn, entry, normal, tangent, winding, first is Arc));
+                program.Codes.AddRange(LeadFeed.Stamp(
+                    TabbedLeadIn(leadIn, entry, normal, tangent, winding, first is Arc),
+                    leadIn.FeedPercent));
                 program.Codes.AddRange(ConvertShapeToMoves(piece, entry));
             }
         }
@@ -2103,10 +2123,14 @@ namespace OpenNest.CNC.CuttingStrategy
             return code switch
             {
                 RapidMove rapid => new RapidMove(Reflect(rapid.EndPoint)),
-                LinearMove line => new LinearMove(Reflect(line.EndPoint)) { Layer = line.Layer },
+                LinearMove line => new LinearMove(Reflect(line.EndPoint))
+                {
+                    Layer = line.Layer,
+                    FeedPercent = line.FeedPercent,
+                },
                 ArcMove arc => new ArcMove(Reflect(arc.EndPoint), Reflect(arc.CenterPoint),
                     arc.Rotation == RotationType.CW ? RotationType.CCW : RotationType.CW)
-                { Layer = arc.Layer },
+                { Layer = arc.Layer, FeedPercent = arc.FeedPercent },
                 _ => code,
             };
         }

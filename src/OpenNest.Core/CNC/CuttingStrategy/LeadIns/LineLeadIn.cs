@@ -17,11 +17,11 @@ namespace OpenNest.CNC.CuttingStrategy
         {
             var piercePoint = GetPiercePoint(contourStartPoint, contourNormalAngle);
 
-            return new List<ICode>
+            return LeadFeed.Stamp(new List<ICode>
             {
                 new RapidMove(piercePoint),
                 new LinearMove(contourStartPoint) { Layer = LayerType.Leadin },
-            };
+            }, FeedPercent);
         }
 
         public override Vector GetPiercePoint(Vector contourStartPoint, double contourNormalAngle,
@@ -35,6 +35,11 @@ namespace OpenNest.CNC.CuttingStrategy
         }
 
         public override LeadIn Scale(double factor) =>
-            new LineLeadIn { Length = Length * factor, ApproachAngle = ApproachAngle };
+            new LineLeadIn
+            {
+                Length = Length * factor,
+                ApproachAngle = ApproachAngle,
+                FeedPercent = FeedPercent,
+            };
     }
 }

@@ -21,7 +21,9 @@ namespace OpenNest.CNC.CuttingStrategy
                 contourEndPoint.Y + Length * PortableMath.Sin(overcutAngle)
             );
 
-            return new List<ICode> { new LinearMove(endPoint) { Layer = LayerType.Leadout } };
+            return LeadFeed.Stamp(
+                new List<ICode> { new LinearMove(endPoint) { Layer = LayerType.Leadout } },
+                FeedPercent);
         }
     }
 }

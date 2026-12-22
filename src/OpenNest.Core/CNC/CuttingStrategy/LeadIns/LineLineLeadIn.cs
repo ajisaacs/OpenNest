@@ -25,12 +25,12 @@ namespace OpenNest.CNC.CuttingStrategy
                 contourStartPoint.Y + Length2 * PortableMath.Sin(secondAngle)
             );
 
-            return new List<ICode>
+            return LeadFeed.Stamp(new List<ICode>
             {
                 new RapidMove(piercePoint),
                 new LinearMove(midPoint) { Layer = LayerType.Leadin },
                 new LinearMove(contourStartPoint) { Layer = LayerType.Leadin },
-            };
+            }, FeedPercent);
         }
 
         public override Vector GetPiercePoint(Vector contourStartPoint, double contourNormalAngle,
@@ -54,6 +54,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 ApproachAngle1 = ApproachAngle1,
                 Length2 = Length2 * factor,
                 ApproachAngle2 = ApproachAngle2,
+                FeedPercent = FeedPercent,
             };
     }
 }

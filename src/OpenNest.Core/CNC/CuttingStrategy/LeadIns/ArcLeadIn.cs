@@ -24,14 +24,14 @@ namespace OpenNest.CNC.CuttingStrategy
             RotationType winding = RotationType.CW
         )
         {
-            return new List<ICode>
+            return LeadFeed.Stamp(new List<ICode>
             {
                 new RapidMove(GetPiercePoint(contourStartPoint, contourNormalAngle, winding)),
                 new ArcMove(contourStartPoint, ArcCenter(contourStartPoint, contourNormalAngle), winding)
                 {
                     Layer = LayerType.Leadin,
                 },
-            };
+            }, FeedPercent);
         }
 
         public override Vector GetPiercePoint(
@@ -52,7 +52,12 @@ namespace OpenNest.CNC.CuttingStrategy
         }
 
         public override LeadIn Scale(double factor) =>
-            new ArcLeadIn { Radius = Radius * factor, SweepAngle = SweepAngle };
+            new ArcLeadIn
+            {
+                Radius = Radius * factor,
+                SweepAngle = SweepAngle,
+                FeedPercent = FeedPercent,
+            };
 
         private Vector ArcCenter(Vector contourStartPoint, double contourNormalAngle) => new Vector(
             contourStartPoint.X + Radius * PortableMath.Cos(contourNormalAngle),

@@ -30,10 +30,10 @@ namespace OpenNest.CNC.CuttingStrategy
                 arcCenterY + Radius * PortableMath.Sin(endAngle)
             );
 
-            return new List<ICode>
+            return LeadFeed.Stamp(new List<ICode>
             {
                 new ArcMove(endPoint, arcCenter, winding) { Layer = LayerType.Leadout },
-            };
+            }, FeedPercent);
         }
     }
 }

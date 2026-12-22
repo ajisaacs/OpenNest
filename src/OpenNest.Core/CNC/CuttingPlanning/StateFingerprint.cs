@@ -163,6 +163,7 @@ internal static class StateFingerprint
                 default:
                     throw Unsupported(lead);
             }
+            Feed(lead.FeedPercent);
             text.Append('}');
         }
 
@@ -187,7 +188,17 @@ internal static class StateFingerprint
                 default:
                     throw Unsupported(lead);
             }
+            Feed(lead.FeedPercent);
             text.Append('}');
+        }
+
+        // Only when not 100, so fingerprints taken before leads had a feed still match.
+        private void Feed(double percent)
+        {
+            if (percent == LeadFeed.Full)
+                return;
+            text.Append("feed;");
+            Number(percent);
         }
 
         private void TabSettings(Tab tab)

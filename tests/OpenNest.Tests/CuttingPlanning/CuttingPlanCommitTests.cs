@@ -424,10 +424,12 @@ public class CuttingPlanCommitTests
         // Guard: a new settable instruction field must be added to ProgramContent and here.
         var expected = new Dictionary<Type, string[]>
         {
-            [typeof(RapidMove)] = ["EndPoint", "Feedrate", "Suppressed", "UseExactStop", "VariableRefs"],
-            [typeof(LinearMove)] = ["EndPoint", "Feedrate", "Layer", "Suppressed", "UseExactStop", "VariableRefs"],
-            [typeof(ArcMove)] = ["CenterPoint", "EndPoint", "Feedrate", "Layer", "Rotation", "Suppressed",
+            [typeof(RapidMove)] = ["EndPoint", "FeedPercent", "Feedrate", "Suppressed", "UseExactStop",
+                "VariableRefs"],
+            [typeof(LinearMove)] = ["EndPoint", "FeedPercent", "Feedrate", "Layer", "Suppressed",
                 "UseExactStop", "VariableRefs"],
+            [typeof(ArcMove)] = ["CenterPoint", "EndPoint", "FeedPercent", "Feedrate", "Layer", "Rotation",
+                "Suppressed", "UseExactStop", "VariableRefs"],
             [typeof(SubProgramCall)] = ["Id", "Offset", "Program", "Rotation"],
             [typeof(Comment)] = ["Value"],
             [typeof(Feedrate)] = ["Value", "VariableRef"],
@@ -443,6 +445,7 @@ public class CuttingPlanCommitTests
         {
             p => ((Motion)p.Codes[0]).EndPoint = Nudge(((Motion)p.Codes[0]).EndPoint),
             p => ((Motion)p.Codes[1]).UseExactStop = true,
+            p => ((Motion)p.Codes[1]).FeedPercent = 60,
             p => ((Motion)p.Codes[1]).Feedrate = 3,
             p => ((Motion)p.Codes[1]).Suppressed = true,
             p => ((Motion)p.Codes[1]).VariableRefs!["x"] = "other",

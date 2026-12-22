@@ -48,32 +48,58 @@ internal static class OwnedCuttingParameters
 
     internal static LeadIn CopyLeadIn(LeadIn source) => source switch
     {
-        NoLeadIn n when n.GetType() == typeof(NoLeadIn) => new NoLeadIn(),
+        NoLeadIn n when n.GetType() == typeof(NoLeadIn) =>
+            new NoLeadIn { FeedPercent = Feed(n.FeedPercent) },
         LineLeadIn n when n.GetType() == typeof(LineLeadIn) => new LineLeadIn
-        { Length = Dimension(n.Length), ApproachAngle = Angle(n.ApproachAngle) },
+        {
+            Length = Dimension(n.Length),
+            ApproachAngle = Angle(n.ApproachAngle),
+            FeedPercent = Feed(n.FeedPercent),
+        },
         ArcLeadIn n when n.GetType() == typeof(ArcLeadIn) => new ArcLeadIn
-        { Radius = Dimension(n.Radius), SweepAngle = Sweep(n.SweepAngle) },
+        {
+            Radius = Dimension(n.Radius),
+            SweepAngle = Sweep(n.SweepAngle),
+            FeedPercent = Feed(n.FeedPercent),
+        },
         LineArcLeadIn n when n.GetType() == typeof(LineArcLeadIn) => new LineArcLeadIn
-        { LineLength = Dimension(n.LineLength), ArcRadius = Dimension(n.ArcRadius), ApproachAngle = Angle(n.ApproachAngle) },
+        {
+            LineLength = Dimension(n.LineLength),
+            ArcRadius = Dimension(n.ArcRadius),
+            ApproachAngle = Angle(n.ApproachAngle),
+            FeedPercent = Feed(n.FeedPercent)
+        },
         LineLineLeadIn n when n.GetType() == typeof(LineLineLeadIn) => new LineLineLeadIn
         {
             Length1 = Dimension(n.Length1),
             Length2 = Dimension(n.Length2),
             ApproachAngle1 = Angle(n.ApproachAngle1),
-            ApproachAngle2 = Angle(n.ApproachAngle2)
+            ApproachAngle2 = Angle(n.ApproachAngle2),
+            FeedPercent = Feed(n.FeedPercent)
         },
         CleanHoleLeadIn n when n.GetType() == typeof(CleanHoleLeadIn) => new CleanHoleLeadIn
-        { LineLength = Dimension(n.LineLength), ArcRadius = Dimension(n.ArcRadius), Kerf = Dimension(n.Kerf) },
+        {
+            LineLength = Dimension(n.LineLength),
+            ArcRadius = Dimension(n.ArcRadius),
+            Kerf = Dimension(n.Kerf),
+            FeedPercent = Feed(n.FeedPercent)
+        },
         null => throw new ArgumentException("Missing lead-in settings."),
         _ => throw new NotSupportedException("Unsupported lead-in runtime type.")
     };
 
     internal static LeadOut CopyLeadOut(LeadOut source) => source switch
     {
-        NoLeadOut n when n.GetType() == typeof(NoLeadOut) => new NoLeadOut(),
+        NoLeadOut n when n.GetType() == typeof(NoLeadOut) =>
+            new NoLeadOut { FeedPercent = Feed(n.FeedPercent) },
         LineLeadOut n when n.GetType() == typeof(LineLeadOut) => new LineLeadOut
-        { Length = Dimension(n.Length), ApproachAngle = Angle(n.ApproachAngle) },
-        ArcLeadOut n when n.GetType() == typeof(ArcLeadOut) => new ArcLeadOut { Radius = Dimension(n.Radius) },
+        {
+            Length = Dimension(n.Length),
+            ApproachAngle = Angle(n.ApproachAngle),
+            FeedPercent = Feed(n.FeedPercent),
+        },
+        ArcLeadOut n when n.GetType() == typeof(ArcLeadOut) => new ArcLeadOut
+        { Radius = Dimension(n.Radius), FeedPercent = Feed(n.FeedPercent) },
         null => throw new ArgumentException("Missing lead-out settings."),
         _ => throw new NotSupportedException("Unsupported lead-out runtime type.")
     };
@@ -118,6 +144,10 @@ internal static class OwnedCuttingParameters
     // Approach angles are degrees, not lengths. Signed and periodic angles are valid.
     private static double Angle(double value) => double.IsFinite(value)
         ? value : throw new ArgumentException("Angles must be finite.");
+
+    // A lead's feed percent: the one range check settings and posts share.
+    private static double Feed(double value) => LeadFeed.IsValid(value)
+        ? value : throw new ArgumentException("Lead feed must be 10-100 percent of the cut feed.");
 
     private static double Sweep(double value) => double.IsFinite(value) && value > 0 && value <= 180
         ? value : throw new ArgumentException("Arc sweep must be in (0, 180] degrees.");

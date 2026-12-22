@@ -13,6 +13,16 @@ namespace OpenNest.CNC
 
         public int Feedrate { get; set; }
 
+        /// <summary>
+        /// The share of the contour's cut feed, in percent, run on this move: the
+        /// <see cref="CuttingStrategy.LeadIn.FeedPercent"/> or
+        /// <see cref="CuttingStrategy.LeadOut.FeedPercent"/> of the lead that emitted it. Only
+        /// lead-in and lead-out moves hold anything but
+        /// <see cref="CuttingStrategy.LeadFeed.Full"/>;
+        /// a saved nest writes it only when it is not 100, so older programs read as 100.
+        /// </summary>
+        public double FeedPercent { get; set; } = CuttingStrategy.LeadFeed.Full;
+
         public bool Suppressed { get; set; }
 
         public Dictionary<string, string> VariableRefs { get; set; }

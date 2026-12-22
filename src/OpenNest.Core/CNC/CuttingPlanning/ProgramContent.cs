@@ -78,6 +78,7 @@ internal static class ProgramContent
 
     private static bool SameMotion(Motion a, Motion b) => Bits(a.EndPoint, b.EndPoint)
         && a.UseExactStop == b.UseExactStop && a.Feedrate == b.Feedrate && a.Suppressed == b.Suppressed
+        && Bits(a.FeedPercent, b.FeedPercent)
         && SameRefs(a.VariableRefs, b.VariableRefs);
 
     private static bool SameRefs(Dictionary<string, string> a, Dictionary<string, string> b)

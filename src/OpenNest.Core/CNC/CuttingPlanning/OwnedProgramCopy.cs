@@ -42,6 +42,7 @@ internal static class OwnedProgramCopy
                     var target = (Motion)owned;
                     // All other built-in fields are retained by their Clone implementations.
                     target.UseExactStop = motion.UseExactStop;
+                    target.FeedPercent = motion.FeedPercent;
                     target.Feedrate = motion.Feedrate;
                     if (motion.VariableRefs != null)
                     {

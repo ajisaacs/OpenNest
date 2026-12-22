@@ -30,6 +30,7 @@ namespace OpenNest.CNC
             {
                 Layer = Layer,
                 Suppressed = Suppressed,
+                FeedPercent = FeedPercent,
                 VariableRefs =
                     VariableRefs != null ? new Dictionary<string, string>(VariableRefs) : null,
             };

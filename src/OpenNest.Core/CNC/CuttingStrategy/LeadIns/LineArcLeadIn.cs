@@ -13,7 +13,10 @@ namespace OpenNest.CNC.CuttingStrategy
             Vector contourStartPoint,
             double contourNormalAngle,
             RotationType winding = RotationType.CW
-        ) => Approach(contourStartPoint, contourNormalAngle, winding).ToCodes(contourStartPoint, winding);
+        ) => LeadFeed.Stamp(
+            Approach(contourStartPoint, contourNormalAngle, winding)
+                .ToCodes(contourStartPoint, winding),
+            FeedPercent);
 
         public override Vector GetPiercePoint(Vector contourStartPoint, double contourNormalAngle,
             RotationType winding = RotationType.CW) =>
@@ -25,6 +28,7 @@ namespace OpenNest.CNC.CuttingStrategy
                 LineLength = LineLength * factor,
                 ArcRadius = ArcRadius * factor,
                 ApproachAngle = ApproachAngle,
+                FeedPercent = FeedPercent,
             };
 
         private LineArcApproach Approach(Vector contourStartPoint, double contourNormalAngle, RotationType winding) =>
