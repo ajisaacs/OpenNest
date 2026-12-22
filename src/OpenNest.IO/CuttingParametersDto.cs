@@ -84,6 +84,11 @@ public class CuttingParametersDto
         public double Angle1 { get; set; }
         public double Length2 { get; set; }
         public double Angle2 { get; set; }
+
+        // Absent (full feed) unless the lead runs slower; see LeadIn.FeedPercent.
+        [System.Text.Json.Serialization.JsonIgnore(
+            Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public double? FeedPercent { get; set; }
     }
 
     public class LeadOutDto
@@ -93,6 +98,11 @@ public class CuttingParametersDto
         public double ApproachAngle { get; set; }
         public double Radius { get; set; }
         public double GapSize { get; set; }
+
+        // Absent (full feed) unless the lead runs slower; see LeadOut.FeedPercent.
+        [System.Text.Json.Serialization.JsonIgnore(
+            Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public double? FeedPercent { get; set; }
     }
 
     public class TabDto

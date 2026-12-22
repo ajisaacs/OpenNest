@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -232,6 +233,7 @@ namespace OpenNest.IO
             double y = 0;
             var layer = LayerType.Cut;
             var suppressed = false;
+            var feed = LeadFeed.Full;
             string xRef = null,
                 yRef = null;
 
@@ -302,6 +304,11 @@ namespace OpenNest.IO
                                     case "SUPPRESSED":
                                         suppressed = true;
                                         break;
+
+                                    default:
+                                        if (tag.StartsWith("FEED", StringComparison.Ordinal))
+                                            feed = ParseFeed(tag);
+                                        break;
                                 }
                             }
                             break;
@@ -323,10 +330,22 @@ namespace OpenNest.IO
                     {
                         Layer = layer,
                         Suppressed = suppressed,
+                        FeedPercent = feed,
                         VariableRefs = refs,
                     }
                 );
         }
+
+        // A lead's feed tag, FEED<percent>; anything unreadable or out of range is full feed.
+        private static double ParseFeed(string tag) =>
+            double.TryParse(
+                tag.AsSpan(4),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var percent
+            ) && LeadFeed.IsValid(percent)
+                ? percent
+                : LeadFeed.Full;
 
         private void ReadArc(RotationType rotation)
         {
@@ -336,6 +355,7 @@ namespace OpenNest.IO
             double j = 0;
             var layer = LayerType.Cut;
             var suppressed = false;
+            var feed = LeadFeed.Full;
             string xRef = null,
                 yRef = null,
                 iRef = null,
@@ -419,6 +439,11 @@ namespace OpenNest.IO
                                     case "SUPPRESSED":
                                         suppressed = true;
                                         break;
+
+                                    default:
+                                        if (tag.StartsWith("FEED", StringComparison.Ordinal))
+                                            feed = ParseFeed(tag);
+                                        break;
                                 }
                             }
                             break;
@@ -437,6 +462,7 @@ namespace OpenNest.IO
                     Rotation = rotation,
                     Layer = layer,
                     Suppressed = suppressed,
+                    FeedPercent = feed,
                     VariableRefs = BuildVariableRefs(
                         ("X", xRef),
                         ("Y", yRef),

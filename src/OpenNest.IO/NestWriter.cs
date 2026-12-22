@@ -790,6 +790,14 @@ namespace OpenNest.IO
             return System.Math.Round(value, OutputPrecision).ToString(CoordinateFormat);
         }
 
+        // A lead's feed percentage as :FEED<n>, only when it is not full feed.
+        private static void AppendFeed(StringBuilder sb, Motion motion)
+        {
+            if (motion.FeedPercent != CNC.CuttingStrategy.LeadFeed.Full)
+                sb.Append(":FEED")
+                    .Append(motion.FeedPercent.ToString("R", CultureInfo.InvariantCulture));
+        }
+
         private static string GetCodeString(ICode code)
         {
             switch (code.Type)
@@ -813,6 +821,8 @@ namespace OpenNest.IO
 
                         if (arcMove.Layer != LayerType.Cut)
                             sb.Append(GetLayerString(arcMove.Layer));
+
+                        AppendFeed(sb, arcMove);
 
                         if (arcMove.Suppressed)
                             sb.Append(":SUPPRESSED");
@@ -838,6 +848,8 @@ namespace OpenNest.IO
 
                         if (linearMove.Layer != LayerType.Cut)
                             sb.Append(GetLayerString(linearMove.Layer));
+
+                        AppendFeed(sb, linearMove);
 
                         if (linearMove.Suppressed)
                             sb.Append(":SUPPRESSED");

@@ -144,7 +144,43 @@ public static class CuttingParametersSerializer
         };
     }
 
-    internal static LeadInDto ToLeadInDto(LeadIn leadIn) => leadIn switch
+    internal static LeadInDto ToLeadInDto(LeadIn leadIn)
+    {
+        var dto = ToLeadInShape(leadIn);
+        dto.FeedPercent = SavedFeed(leadIn?.FeedPercent);
+        return dto;
+    }
+
+    internal static LeadIn FromLeadInDto(LeadInDto dto)
+    {
+        var leadIn = FromLeadInShape(dto);
+        leadIn.FeedPercent = ReadFeed(dto?.FeedPercent);
+        return leadIn;
+    }
+
+    internal static LeadOutDto ToLeadOutDto(LeadOut leadOut)
+    {
+        var dto = ToLeadOutShape(leadOut);
+        dto.FeedPercent = SavedFeed(leadOut?.FeedPercent);
+        return dto;
+    }
+
+    internal static LeadOut FromLeadOutDto(LeadOutDto dto)
+    {
+        var leadOut = FromLeadOutShape(dto);
+        leadOut.FeedPercent = ReadFeed(dto?.FeedPercent);
+        return leadOut;
+    }
+
+    // Full feed is written as absent, so settings without a slowed lead are unchanged.
+    private static double? SavedFeed(double? percent) =>
+        percent is { } p && p != LeadFeed.Full ? p : null;
+
+    // Absent, unreadable or out-of-range percentages read as full feed.
+    private static double ReadFeed(double? percent) =>
+        percent is { } p && LeadFeed.IsValid(p) ? p : LeadFeed.Full;
+
+    private static LeadInDto ToLeadInShape(LeadIn leadIn) => leadIn switch
     {
         LineLeadIn line => new LeadInDto
         {
@@ -178,7 +214,7 @@ public static class CuttingParametersSerializer
         _ => new LeadInDto { Type = "None" },
     };
 
-    internal static LeadIn FromLeadInDto(LeadInDto dto) => dto?.Type switch
+    private static LeadIn FromLeadInShape(LeadInDto dto) => dto?.Type switch
     {
         "Line" => new LineLeadIn { Length = dto.Length, ApproachAngle = dto.ApproachAngle },
         "Arc" => new ArcLeadIn { Radius = dto.Radius, SweepAngle = dto.SweepAngle },
@@ -204,7 +240,7 @@ public static class CuttingParametersSerializer
         _ => new NoLeadIn(),
     };
 
-    internal static LeadOutDto ToLeadOutDto(LeadOut leadOut) => leadOut switch
+    private static LeadOutDto ToLeadOutShape(LeadOut leadOut) => leadOut switch
     {
         LineLeadOut line => new LeadOutDto
         {
@@ -216,7 +252,7 @@ public static class CuttingParametersSerializer
         _ => new LeadOutDto { Type = "None" },
     };
 
-    internal static LeadOut FromLeadOutDto(LeadOutDto dto) => dto?.Type switch
+    private static LeadOut FromLeadOutShape(LeadOutDto dto) => dto?.Type switch
     {
         "Line" => new LineLeadOut { Length = dto.Length, ApproachAngle = dto.ApproachAngle },
         "Arc" => new ArcLeadOut { Radius = dto.Radius },
