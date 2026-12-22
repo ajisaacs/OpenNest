@@ -63,9 +63,9 @@ public class DimensionTargetsTests
 
         // The lead-in from (47, 50) and the rapids to it and away to (70, 55).
         Assert.Null(targets.EntityAt(new Vector(48, 50), Tolerance));
-        Assert.Null(targets.SnapAt(new Vector(47, 50), Tolerance));
+        Assert.Null(SnapNear(targets, new Vector(47, 50), Tolerance));
         Assert.Null(targets.EntityAt(new Vector(64, 53.5), Tolerance));
-        Assert.Null(targets.SnapAt(new Vector(70, 55), Tolerance));
+        Assert.Null(SnapNear(targets, new Vector(70, 55), Tolerance));
         var etch = Assert.IsType<Line>(targets.EntityAt(new Vector(55, 52.1), Tolerance));
         Assert.Equal(6, etch.Length, 9);
         Assert.Equal(4 + 1 + 4, targets.Entities.Count); // square, etch, sheet edges
@@ -152,19 +152,24 @@ public class DimensionTargetsTests
         // The holed square at the origin: a radius-3 circle at (5, 5).
         var targets = new DimensionTargets(InteractionFixtures.Plate());
 
-        var middle = targets.SnapAt(new Vector(25.2, 0.1), Tolerance);
+        var middle = SnapNear(targets, new Vector(25.2, 0.1), Tolerance);
         Assert.Equal(DimensionSnapKind.Midpoint, middle?.Kind);
         Assert.Equal(0, middle!.Value.Point.DistanceTo(new Vector(25, 0)), 12);
         // Within reach of the line too: the tool lets the snap win.
         Assert.NotNull(targets.EntityAt(new Vector(25.2, 0.1), Tolerance));
 
-        var corner = targets.SnapAt(new Vector(29.8, 10.3), Tolerance);
+        var corner = SnapNear(targets, new Vector(29.8, 10.3), Tolerance);
         Assert.Equal(DimensionSnapKind.Endpoint, corner?.Kind);
         Assert.Equal(0, corner!.Value.Point.DistanceTo(new Vector(30, 10)), 12);
 
-        var center = targets.SnapAt(new Vector(5.3, 4.8), Tolerance);
+        var center = SnapNear(targets, new Vector(5.3, 4.8), Tolerance);
         Assert.Equal(DimensionSnapKind.Center, center?.Kind);
         Assert.Equal(0, center!.Value.Point.DistanceTo(new Vector(5, 5)), 12);
-        Assert.Null(targets.SnapAt(new Vector(5.3, 4.8), 0.1));
+        Assert.Null(SnapNear(targets, new Vector(5.3, 4.8), 0.1));
     }
+
+    // Measured from a slanted line far off the sheet, which no point lies on.
+    private static DimensionSnap? SnapNear(DimensionTargets targets, Vector world,
+        double tolerance) =>
+        targets.SnapFrom(new Line(new Vector(-500, 0), new Vector(-501, 1.7)), world, tolerance);
 }

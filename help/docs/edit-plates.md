@@ -320,12 +320,20 @@ are left as drawn.
     - Click a line, then a point (an end or middle of a line, or the center of a circle or
       arc, picked within a few pixels of the pointer): the point's distance square to the
       line, extended past its end when needed.
+    - Click a line, then a circle or arc: the distance from the line to the edge or the
+      center of the circle, whichever is nearest the pointer. For example, click the sheet's
+      left edge, then the right side of a flange, to measure to the flange's far edge. Point
+      at the side facing the line for its near edge, or at the top, bottom or center for its
+      center. An arc offers only the edges it reaches.
     - Click a circle for its diameter (Ø) or an arc for its radius (R).
 
-    The dimension then follows the pointer in orange; click to place it, and it turns blue.
+    The dimension then follows the pointer in orange; click to place it, and it turns blue
+    once the pointer leaves it. To move a placed dimension, drag it by its value or its line;
+    it keeps its measurement. Click one to select it (it turns orange) and press ++delete++ to
+    remove it, or click empty space to deselect it.
     Each value sits on a white box; its size is set under **Tools > Options > Dimension text
     size**. Values show three decimals in
-    the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick and
+    the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick or a drag and
     ++esc++ again ends the tool. Dimensions are only measurements: they are never saved, they
     disappear when the tool ends or you show another plate, and they are cleared whenever the
     plate changes under them: parts added, removed, moved, rotated or reordered, or cut-offs

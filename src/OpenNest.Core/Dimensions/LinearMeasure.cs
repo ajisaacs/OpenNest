@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -72,6 +73,32 @@ namespace OpenNest.Dimensions
                 return Refused(OnTheLine);
             return Measured(foot, point, line, null);
         }
+
+        /// <summary>
+        /// Where <paramref name="curve"/> (a circle or arc) runs parallel to
+        /// <paramref name="line"/>: the points nearest to and farthest from the line extended. An
+        /// arc has only those on its sweep; anything else has none.
+        /// </summary>
+        public static IReadOnlyList<Vector> TangentPoints(Line line, Entity curve)
+        {
+            var tangents = new List<Vector>();
+            if (!HasLength(line) || !DimensionBuilder.TryCurve(curve, out var center,
+                out var radius, out var arc))
+                return tangents;
+
+            var along = (line.EndPoint - line.StartPoint) / line.StartPoint.DistanceTo(line.EndPoint);
+            var across = new Vector(-along.Y, along.X);
+            foreach (var direction in new[] { across, across * -1 })
+            {
+                if (arc == null || IsOnSweep(arc, direction))
+                    tangents.Add(center + direction * radius);
+            }
+            return tangents;
+        }
+
+        private static bool IsOnSweep(Arc arc, Vector direction) =>
+            Angle.IsBetweenRad(PortableMath.Atan2(direction.Y, direction.X), arc.StartAngle,
+                arc.EndAngle, arc.IsReversed);
 
         /// <summary>
         /// The distance between two lines: for parallel lines their perpendicular separation

@@ -1,5 +1,6 @@
 using System;
 using OpenNest.Dimensions;
+using OpenNest.Geometry;
 
 namespace OpenNest.Desktop.Rendering;
 
@@ -102,4 +103,35 @@ public static class DimensionGeometry
     public static double RadialLabelReach(double width, double height, double angle) =>
         System.Math.Abs(System.Math.Cos(angle)) * width / 2
             + System.Math.Abs(System.Math.Sin(angle)) * height / 2 + 2;
+
+    /// <summary>
+    /// Whether <paramref name="point"/> is on the value of <paramref name="layout"/>, drawn
+    /// <paramref name="width"/> by <paramref name="height"/> pixels and turned as
+    /// <see cref="LabelDegrees"/> says.
+    /// </summary>
+    public static bool LabelContains(DimensionLayout layout, Func<Vector, ScreenPoint> toScreen,
+        double width, double height, ScreenPoint point)
+    {
+        var center = LabelCenter(layout, toScreen, width, height);
+        var degrees = LabelDegrees(layout.Kind, toScreen(layout.LineStart),
+            toScreen(layout.LineEnd));
+        var radians = degrees * System.Math.PI / 180;
+        var cos = System.Math.Cos(radians);
+        var sin = System.Math.Sin(radians);
+        var dx = point.X - center.X;
+        var dy = point.Y - center.Y;
+        return System.Math.Abs(dx * cos + dy * sin) <= width / 2
+            && System.Math.Abs(dy * cos - dx * sin) <= height / 2;
+    }
+
+    private static ScreenPoint LabelCenter(DimensionLayout layout,
+        Func<Vector, ScreenPoint> toScreen, double width, double height)
+    {
+        if (!layout.IsRadial)
+            return toScreen(layout.MidPoint);
+        var end = toScreen(layout.LineEnd);
+        var reach = RadialLabelReach(width, height, layout.Angle);
+        return new ScreenPoint(end.X + System.Math.Cos(layout.Angle) * reach,
+            end.Y - System.Math.Sin(layout.Angle) * reach);
+    }
 }

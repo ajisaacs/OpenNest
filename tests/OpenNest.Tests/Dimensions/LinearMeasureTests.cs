@@ -118,4 +118,33 @@ public class LinearMeasureTests
         Assert.Equal(System.Math.Sqrt(2), LinearMeasure.ToPoint(line, new Vector(0, 2)).Value, 12);
         Assert.Equal(LinearMeasure.OnTheLine, LinearMeasure.ToPoint(line, new Vector(6, 6)).Error);
     }
+
+    [Fact]
+    public void A_circle_is_tangent_square_to_the_line_at_any_angle()
+    {
+        var tangents = LinearMeasure.TangentPoints(new Line(0, 0, 4, 4), new Circle(10, 0, 2));
+
+        var offset = System.Math.Sqrt(2);
+        Assert.Equal(2, tangents.Count);
+        Assert.Contains(tangents, t => t.DistanceTo(new Vector(10 - offset, offset)) < 1e-12);
+        Assert.Contains(tangents, t => t.DistanceTo(new Vector(10 + offset, -offset)) < 1e-12);
+    }
+
+    [Theory]
+    [InlineData(false, 12)]
+    [InlineData(true, 8)]
+    public void An_arc_has_only_the_tangents_on_its_sweep(bool reversed, double x)
+    {
+        // From 300 to 60 degrees: through 0 counterclockwise, through 180 reversed.
+        var arc = new Arc(new Vector(10, 0), 2, Angle.ToRadians(300), Angle.ToRadians(60),
+            reversed);
+
+        var tangent = Assert.Single(LinearMeasure.TangentPoints(new Line(0, 0, 0, 5), arc));
+
+        Assert.Equal(0, tangent.DistanceTo(new Vector(x, 0)), 12);
+    }
+
+    [Fact]
+    public void A_line_has_no_tangent_points() =>
+        Assert.Empty(LinearMeasure.TangentPoints(new Line(0, 0, 0, 5), new Line(1, 0, 1, 5)));
 }

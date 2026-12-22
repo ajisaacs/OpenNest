@@ -4,6 +4,7 @@ using System.Linq;
 using OpenNest.Converters;
 using OpenNest.CutOffs;
 using OpenNest.Desktop.Rendering;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.Desktop.Interaction;
@@ -19,6 +20,9 @@ public enum DimensionSnapKind
 
     /// <summary>The center of a circle or arc.</summary>
     Center,
+
+    /// <summary>Where a circle or arc runs parallel to the line picked first.</summary>
+    Tangent,
 }
 
 /// <summary>A point the Dimension tool snaps to, in plate coordinates.</summary>
@@ -112,17 +116,41 @@ public sealed class DimensionTargets
     }
 
     /// <summary>
-    /// The snap point nearest <paramref name="world"/>, within <paramref name="tolerance"/>,
-    /// or null.
+    /// The point nearest <paramref name="world"/>, within <paramref name="tolerance"/>, that has
+    /// a distance from <paramref name="first"/> extended: a snap point or a curve's tangent
+    /// point. Null when there is none.
     /// </summary>
-    public DimensionSnap? SnapAt(Vector world, double tolerance)
+    public DimensionSnap? SnapFrom(Line first, Vector world, double tolerance) =>
+        Nearest(first, world, tolerance, snaps.Concat(
+            entities.Where(e => e is not Line).SelectMany(e => Tangents(first, e))));
+
+    /// <summary>
+    /// The tangent point or center of <paramref name="curve"/> nearest <paramref name="world"/>
+    /// that has a distance from <paramref name="first"/> extended, however far from the pointer;
+    /// null when there is none.
+    /// </summary>
+    public DimensionSnap? CurveSnapFrom(Line first, Entity curve, Vector world)
+    {
+        var centers = snaps.Where(s =>
+            s.Kind == DimensionSnapKind.Center && ReferenceEquals(s.Source, curve));
+        return Nearest(first, world, double.PositiveInfinity,
+            centers.Concat(Tangents(first, curve)));
+    }
+
+    private static IEnumerable<DimensionSnap> Tangents(Line first, Entity curve) =>
+        LinearMeasure.TangentPoints(first, curve)
+            .Select(point => new DimensionSnap(point, DimensionSnapKind.Tangent, curve));
+
+    // Of points equally near, the last one wins.
+    private static DimensionSnap? Nearest(Line first, Vector world, double tolerance,
+        IEnumerable<DimensionSnap> candidates)
     {
         DimensionSnap? nearest = null;
         var best = tolerance;
-        foreach (var snap in snaps)
+        foreach (var snap in candidates)
         {
             var distance = snap.Point.DistanceTo(world);
-            if (distance > best)
+            if (distance > best || !LinearMeasure.ToPoint(first, snap.Point).IsValid)
                 continue;
             best = distance;
             nearest = snap;

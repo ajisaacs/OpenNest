@@ -190,7 +190,7 @@ namespace OpenNest.Dimensions
         /// <summary>Whether <paramref name="entity"/> is a circle or arc a radius or diameter can measure.</summary>
         public static bool IsRadialTarget(Entity entity) => TryCurve(entity, out _, out _, out _);
 
-        private static bool TryCurve(Entity entity, out Vector center, out double radius, out Arc arc)
+        internal static bool TryCurve(Entity entity, out Vector center, out double radius, out Arc arc)
         {
             arc = null;
             switch (entity)

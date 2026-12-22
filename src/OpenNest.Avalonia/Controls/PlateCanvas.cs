@@ -552,6 +552,7 @@ namespace OpenNest.Avalonia.Controls
                 var button = point.Properties.IsLeftButtonPressed ? ToolButton.Left
                     : point.Properties.IsRightButtonPressed ? ToolButton.Right : ToolButton.None;
                 tools.Current.PointerMoved(ToolPointerAt(at, button, e.KeyModifiers));
+                UpdateDimensionCursor();
                 // As WinForms: the part under the cursor is highlighted only in Select, while no
                 // button is held, and not over a Plan Cutting proposal (its parts are copies).
                 var hovered = button == ToolButton.None && tools.Current is SelectTool
@@ -689,7 +690,7 @@ namespace OpenNest.Avalonia.Controls
         private Action EditFor(Key key, KeyModifiers modifiers) => (key, modifiers) switch
         {
             // WinForms deletes on the Delete key whatever modifiers are held.
-            (Key.Delete, _) => Edits.Delete,
+            (Key.Delete, _) => DeleteInTool,
             (Key.Left, KeyModifiers.None) => () => Edits.Nudge(PushDirection.Left),
             (Key.Right, KeyModifiers.None) => () => Edits.Nudge(PushDirection.Right),
             (Key.Up, KeyModifiers.None) => () => Edits.Nudge(PushDirection.Up),

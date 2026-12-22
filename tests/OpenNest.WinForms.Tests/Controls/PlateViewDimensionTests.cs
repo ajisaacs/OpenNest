@@ -102,6 +102,35 @@ public class PlateViewDimensionTests
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
     [Fact]
+    public void APlacedDimensionIsDraggedByItsValueAndDeleteRemovesItNotTheParts() =>
+        StaTestThread.Run(() =>
+    {
+        var plate = SquarePlate();
+        var (view, action) = DimensionView(plate);
+        using var _ = view;
+        PlaceBottomEdgeLength(view);
+
+        // The value sits at the middle of the dimension line.
+        var from = view.PointWorldToControl(new Vector(12, 6));
+        var to = view.PointWorldToControl(new Vector(12, 3));
+        Raise(view, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, from.X, from.Y, 0));
+        Assert.Equal(Cursors.SizeAll, view.Cursor);
+        Raise(view, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, from.X, from.Y, 0));
+        Raise(view, "OnMouseMove", new MouseEventArgs(MouseButtons.Left, 0, to.X, to.Y, 0));
+        Raise(view, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, to.X, to.Y, 0));
+        Paint(view);
+
+        Assert.InRange(Assert.Single(action.Tool.Placed).LineStart.Y, 2.8, 3.2);
+        Assert.Equal(0, action.Tool.SelectedPlaced);
+
+        Raise(view, "OnKeyDown", new KeyEventArgs(Keys.Delete));
+        Raise(view, "OnKeyDown", new KeyEventArgs(Keys.Delete));
+
+        Assert.Empty(action.Tool.Placed);
+        Assert.Single(plate.Parts);
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
+    [Fact]
     public void EscapeCancelsThePickThenEndsTheToolAndItsDimensions() => StaTestThread.Run(() =>
     {
         var (view, action) = DimensionView(SquarePlate());

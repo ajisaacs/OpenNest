@@ -870,15 +870,19 @@ namespace OpenNest.Controls
             {
                 if (e.KeyData == Keys.F)
                     ZoomToFit();
+                // Dimension only measures, so it works on a read-only plate too.
+                else if (!EditsLocked && actionManager.CurrentAction is ActionDimension)
+                    base.OnKeyDown(e);
                 return;
             }
             switch (e.KeyCode)
             {
                 case Keys.Delete:
-                    // Clamp edit deletes its selected clamp and Grain Mark the mark under the
-                    // cursor, never parts; Clone's selection is its unplaced previews, so it
-                    // handles Delete itself.
-                    if (actionManager.CurrentAction is ActionClampEdit or ActionClone or ActionGrainMark)
+                    // Clamp edit deletes its selected clamp, Dimension its selected dimension
+                    // and Grain Mark the mark under the cursor, never parts; Clone's selection
+                    // is its unplaced previews, so it handles Delete itself.
+                    if (actionManager.CurrentAction is ActionClampEdit or ActionClone or ActionGrainMark
+                        or ActionDimension)
                         base.OnKeyDown(e);
                     else
                         selection.DeleteSelected();

@@ -73,6 +73,7 @@ public class DimensionToolTests
         Assert.Equal(DimensionKind.Aligned, Last.Kind);
         Assert.Equal("10.000", Last.DisplayText);
         Assert.Equal(14, Last.LineEnd.Y, 12);
+        Hover(25, 8);
         Assert.Equal(DimensionTool.IdleHint, tool.Hint);
     }
 
@@ -143,6 +144,161 @@ public class DimensionToolTests
         Assert.Equal("R2.000", Last.DisplayText);
         Assert.Equal(0, Last.Center.DistanceTo(new Vector(68, 22)), 12);
         Assert.Equal(2, tool.Placed.Count);
+    }
+
+    // The circle's center is 3 above the bar's bottom edge and its radius 0.5.
+    [Theory]
+    [InlineData(32.05, 53.5, DimensionSnapKind.Tangent, "3.500")]
+    [InlineData(32.05, 52.5, DimensionSnapKind.Tangent, "2.500")]
+    [InlineData(32.1, 53, DimensionSnapKind.Center, "3.000")]
+    public void A_line_then_a_circle_measures_to_the_nearest_tangent_or_center(
+        double x, double y, DimensionSnapKind kind, string value)
+    {
+        host.Click(23, 50);
+        Hover(x, y);
+        Assert.Equal(kind, tool.HoverSnap?.Kind);
+
+        host.Click(x, y);
+        host.Click(35, 51.5);
+
+        Assert.Equal(value, Last.DisplayText);
+    }
+
+    // A 13.5 flange far larger than the snap distance: its outline is split between them.
+    [Theory]
+    [InlineData(20, "56.750")]
+    [InlineData(160, "43.250")]
+    [InlineData(80, "50.000")]
+    public void The_sheet_edge_measures_to_whichever_point_of_a_large_circle_is_nearest(
+        double degrees, string value)
+    {
+        var flange = new Program();
+        flange.Codes.Add(new RapidMove(new Vector(6.75, 0)));
+        flange.Codes.Add(new ArcMove(new Vector(6.75, 0), new Vector(0, 0)));
+        plate.Parts.Add(new Part(new Drawing("flange", flange), new Vector(50, 80)));
+        var angle = degrees * System.Math.PI / 180;
+        var x = 50 + 6.75 * System.Math.Cos(angle);
+        var y = 80 + 6.75 * System.Math.Sin(angle);
+
+        host.Click(0, 70);
+        host.Click(x, y);
+        host.Click(30, 95);
+
+        Assert.Equal(value, Last.DisplayText);
+    }
+
+    [Fact]
+    public void A_placed_dimension_is_selected_and_dragged_by_its_line()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        Hover(22, 14.2);
+        Assert.Equal(0, tool.HoverPlaced);
+        Assert.Equal(DimensionTool.PlacedHint, tool.Hint);
+        host.Drag(22, 14.2, 24, 10.2);
+
+        Assert.Equal(0, tool.SelectedPlaced);
+        Assert.False(tool.IsBusy);
+        Assert.Equal(10, Last.LineStart.Y, 9);
+        Assert.Equal("10.000", Last.DisplayText);
+        Assert.Null(tool.First);
+    }
+
+    [Fact]
+    public void A_click_only_selects_and_empty_space_deselects()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+
+        host.Click(22, 14.2);
+        Assert.Equal(0, tool.SelectedPlaced);
+        Assert.Equal(14, Last.LineStart.Y, 12);
+
+        host.Click(25, 5);
+        Assert.Null(tool.SelectedPlaced);
+        Assert.Single(tool.Placed);
+    }
+
+    [Fact]
+    public void A_dragged_diameter_keeps_measuring_its_circle()
+    {
+        host.Click(32.5, 53);
+        host.Click(36, 53);
+        host.Drag(35, 53, 35, 57);
+
+        Assert.Equal("\u00D81.000", Last.DisplayText);
+        Assert.Equal(0, Last.LineEnd.DistanceTo(new Vector(36, 57)), 9);
+    }
+
+    [Fact]
+    public void Escape_puts_a_dragged_dimension_back()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        tool.PointerPressed(host.At(22, 14));
+        tool.PointerMoved(host.At(22, 9));
+        Assert.Equal(9, Last.LineStart.Y, 9);
+
+        host.Tools.Escape();
+
+        Assert.Same(tool, host.Tools.Current);
+        Assert.False(tool.IsDragging);
+        Assert.Equal(14, Last.LineStart.Y, 9);
+    }
+
+    [Fact]
+    public void A_drag_ends_when_the_release_was_missed()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        tool.PointerPressed(host.At(22, 14));
+        Hover(22, 9);
+
+        Assert.False(tool.IsDragging);
+        Assert.Equal(14, Last.LineStart.Y, 9);
+    }
+
+    [Fact]
+    public void Delete_removes_only_the_selected_dimension()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        host.Click(25, 20);
+        host.Click(25, 10);
+        Assert.False(tool.DeleteSelected());
+
+        host.Click(22, 14);
+
+        Assert.True(tool.DeleteSelected());
+        Assert.Equal(10, Assert.Single(tool.Placed).LineStart.Y, 9);
+        Assert.Null(tool.SelectedPlaced);
+    }
+
+    [Fact]
+    public void A_radial_value_past_its_leader_is_picked_when_the_view_measures_it()
+    {
+        host.Click(32.5, 53);
+        host.Click(36, 53);
+        Hover(38, 53);
+        Assert.Null(tool.HoverPlaced);
+
+        tool.MeasureLabel = _ => (40, 16);
+        Hover(38, 53);
+        Assert.Equal(0, tool.HoverPlaced);
+    }
+
+    [Fact]
+    public void A_placed_dimension_does_not_block_the_second_pick()
+    {
+        host.Click(25, 20);
+        host.Click(25, 14);
+        host.Click(20, 23.8);
+        host.Click(25, 14);
+
+        Assert.Equal(2, tool.Placed.Count);
+        Assert.Equal("6.000", Last.DisplayText);
+        Assert.Null(tool.SelectedPlaced);
     }
 
     [Fact]

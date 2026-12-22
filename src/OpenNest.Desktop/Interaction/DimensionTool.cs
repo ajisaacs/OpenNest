@@ -8,13 +8,14 @@ namespace OpenNest.Desktop.Interaction;
 /// Tools &gt; Dimension on the plate view, toolkit-neutral: temporary measurements of the
 /// plate's geometry (<see cref="DimensionTargets"/>). Click a line, then empty space for its
 /// length, a second line for the distance between them, or a snap point (an end, middle or
-/// center) for its perpendicular distance from the line extended. Click a circle for its
-/// diameter or an arc for its radius. Once measured, the dimension follows the pointer and a
-/// click places it. Placed dimensions are never saved: they are cleared when the tool ends or
-/// the plate's parts change (added, removed, replaced, reordered, moved in place or given new
-/// programs), and the tool never edits the plate.
+/// center) for its perpendicular distance from the line extended; anywhere on a circle or arc
+/// measures to its tangent point or center, whichever is nearest the pointer. Click a circle
+/// for its diameter or an arc for its radius. Once measured, the dimension follows the pointer
+/// and a click places it; a placed one can be selected, dragged and deleted. Placed dimensions
+/// are never saved: they are cleared when the tool ends or the plate's parts change (added,
+/// removed, replaced, reordered, moved in place or given new programs), and the tool never edits the plate.
 /// </summary>
-public sealed class DimensionTool : PlateTool
+public sealed partial class DimensionTool : PlateTool
 {
     /// <summary>How near the pointer a snap point is picked, in pixels.</summary>
     public const double SnapPixels = 8;
@@ -32,7 +33,6 @@ public sealed class DimensionTool : PlateTool
         "click a point or a second line, or empty space for its length";
     public const string PlaceHint = "click to place the dimension";
 
-    private readonly List<DimensionLayout> placed = new();
     private DimensionTargets targets;
     private bool stale = true;
     private Plate watched;
@@ -45,7 +45,8 @@ public sealed class DimensionTool : PlateTool
 
     public override string Name => "Dimension";
 
-    public override bool IsBusy => First != null || measurement != null || curve != null;
+    public override bool IsBusy =>
+        First != null || measurement != null || curve != null || IsDragging;
 
     /// <summary>
     /// The geometry the tool picks from, reread once after the tool resumes or the plate changes.
@@ -71,9 +72,6 @@ public sealed class DimensionTool : PlateTool
     /// <summary>The dimension a click would place at the pointer, or null.</summary>
     public DimensionLayout Preview { get; private set; }
 
-    /// <summary>The dimensions placed since the tool started, oldest first.</summary>
-    public IReadOnlyList<DimensionLayout> Placed => placed;
-
     public override string Hint => refusal ?? StepHint();
 
     /// <summary>
@@ -89,33 +87,28 @@ public sealed class DimensionTool : PlateTool
     public override void Deactivate()
     {
         Watch(null);
-        placed.Clear();
+        ClearPlaced();
         ResetPick();
     }
 
     public override void Cancel()
     {
+        CancelDrag();
         ResetPick();
         Changed();
     }
 
     public override void OnPlateChanged() => MarkStale();
 
-    /// <summary>Removes the last placed dimension (Ctrl+Z inside the tool).</summary>
-    /// <returns>Whether there was one to remove.</returns>
-    public bool TryUndoStep()
-    {
-        if (placed.Count == 0)
-            return false;
-        placed.RemoveAt(placed.Count - 1);
-        Changed();
-        return true;
-    }
-
     public override bool PointerMoved(ToolPointer pointer)
     {
         RefreshTargets();
-        Track(pointer.World);
+        if (IsDragging && pointer.Button != ToolButton.Left)
+            EndDrag();
+        if (IsDragging)
+            DragTo(pointer.World);
+        else
+            Track(pointer);
         Changed();
         return true;
     }
@@ -125,16 +118,37 @@ public sealed class DimensionTool : PlateTool
         if (pointer.Button != ToolButton.Left)
             return false;
         RefreshTargets();
-        Track(pointer.World);
+        Track(pointer);
+        if (BeginDrag(pointer.World))
+        {
+            Changed();
+            return true;
+        }
         if (measurement != null || curve != null)
-            Place();
+            Place(pointer.World);
         else if (First != null)
             PickSecond(pointer.World);
         else
             PickFirst();
-        Track(pointer.World);
+        Track(pointer);
         Changed();
         return true;
+    }
+
+    public override bool PointerReleased(ToolPointer pointer)
+    {
+        if (pointer.Button != ToolButton.Left || !IsDragging)
+            return false;
+        EndDrag();
+        Track(pointer);
+        Changed();
+        return true;
+    }
+
+    public override void PointerCaptureLost()
+    {
+        EndDrag();
+        Changed();
     }
 
     private void PickFirst()
@@ -151,7 +165,7 @@ public sealed class DimensionTool : PlateTool
         if (candidate == null)
         {
             // Empty space: the first line's length, placed where clicked.
-            placed.Add(DimensionBuilder.Aligned(LinearMeasure.Length(First), world));
+            AddPlaced(new Measured(LinearMeasure.Length(First), null), world);
             ResetPick();
         }
         else if (!candidate.IsValid)
@@ -163,10 +177,10 @@ public sealed class DimensionTool : PlateTool
         }
     }
 
-    private void Place()
+    private void Place(Vector world)
     {
         if (Preview is { IsValid: true })
-            placed.Add(Preview);
+            AddPlaced(new Measured(measurement, curve), world);
         ResetPick();
     }
 
@@ -182,17 +196,19 @@ public sealed class DimensionTool : PlateTool
         return null;
     }
 
-    private void Track(Vector world)
+    private void Track(ToolPointer pointer)
     {
+        var world = pointer.World;
         var entity = (Entity)null;
         var snap = (DimensionSnap?)null;
-        if (measurement == null && curve == null)
+        HoverPlaced = null;
+        if (First != null)
+            (entity, snap) = SecondPickAt(world);
+        else if (measurement == null && curve == null)
         {
-            if (First != null)
-                snap = SnapOffFirst(world);
-            if (snap == null)
-                entity = targets.EntityAt(world, Pixels(HitPixels));
-            if (First != null && (entity is not Line || ReferenceEquals(entity, First)))
+            entity = targets.EntityAt(world, Pixels(HitPixels));
+            HoverPlaced = PlacedAt(pointer, entity);
+            if (HoverPlaced != null)
                 entity = null;
         }
         if (!ReferenceEquals(entity, HoverEntity) || !Equals(snap, HoverSnap))
@@ -203,21 +219,24 @@ public sealed class DimensionTool : PlateTool
     }
 
     /// <summary>
-    /// The snap point at <paramref name="world"/>, unless it lies on the first line (extended):
-    /// there it measures nothing, so the pointer is over the line itself.
+    /// What the first line would be measured to at <paramref name="world"/>: a point near the
+    /// pointer, else the line under it, else the nearest tangent point or center of the circle
+    /// or arc under it. Points on the first line (extended) measure nothing and are passed over.
     /// </summary>
-    private DimensionSnap? SnapOffFirst(Vector world)
+    private (Entity Entity, DimensionSnap? Snap) SecondPickAt(Vector world)
     {
-        var snap = targets.SnapAt(world, Pixels(SnapPixels));
-        return snap is { } s && LinearMeasure.ToPoint(First, s.Point).IsValid ? snap : null;
+        if (targets.SnapFrom(First, world, Pixels(SnapPixels)) is { } near)
+            return (null, near);
+        var entity = targets.EntityAt(world, Pixels(HitPixels));
+        if (entity is Line)
+            return (ReferenceEquals(entity, First) ? null : entity, null);
+        return (null, entity == null ? null : targets.CurveSnapFrom(First, entity, world));
     }
 
     private DimensionLayout PreviewAt(Vector world)
     {
-        if (measurement != null)
-            return DimensionBuilder.Aligned(measurement, world);
-        if (curve != null)
-            return RadialAt(world);
+        if (measurement != null || curve != null)
+            return LayoutAt(new Measured(measurement, curve), world);
         if (First == null)
             return null;
         var candidate = Candidate() ?? LinearMeasure.Length(First);
@@ -225,9 +244,10 @@ public sealed class DimensionTool : PlateTool
     }
 
     /// <summary>
-    /// The radius or diameter of <see cref="curve"/> with its label at <paramref name="world"/>.
+    /// The radius or diameter of <paramref name="curve"/> with its label at
+    /// <paramref name="world"/>.
     /// </summary>
-    private DimensionLayout RadialAt(Vector world)
+    private DimensionLayout RadialAt(Entity curve, Vector world)
     {
         var minimum = Pixels(RadialMinimumPixels);
         var full = curve is Circle || curve is Arc arc && arc.IsFullCircle();
@@ -247,6 +267,8 @@ public sealed class DimensionTool : PlateTool
 
     private string StepHint()
     {
+        if (IsDragging)
+            return DragHint;
         if (measurement != null || curve != null)
             return PlaceHint;
         if (First != null)
@@ -257,6 +279,8 @@ public sealed class DimensionTool : PlateTool
                 ? "click the line for the distance between the lines"
                 : SecondHint;
         }
+        if (HoverPlaced != null)
+            return PlacedHint;
         return HoverEntity switch
         {
             Line => "click the line",
@@ -270,6 +294,7 @@ public sealed class DimensionTool : PlateTool
     {
         DimensionSnapKind.Endpoint => "endpoint",
         DimensionSnapKind.Midpoint => "midpoint",
+        DimensionSnapKind.Tangent => "tangent point",
         _ => "center",
     };
 
@@ -283,6 +308,7 @@ public sealed class DimensionTool : PlateTool
         refusal = null;
         HoverEntity = null;
         HoverSnap = null;
+        HoverPlaced = null;
         Preview = null;
     }
 
@@ -294,7 +320,7 @@ public sealed class DimensionTool : PlateTool
     private void MarkStale()
     {
         stale = true;
-        placed.Clear();
+        ClearPlaced();
         ResetPick();
         Changed();
     }
@@ -311,7 +337,7 @@ public sealed class DimensionTool : PlateTool
             Watch(Host.Plate);
         targets = new DimensionTargets(Host.Plate);
         stale = false;
-        placed.Clear();
+        ClearPlaced();
         ResetPick();
     }
 

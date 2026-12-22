@@ -59,7 +59,7 @@ printouts draw the saved radius and diameter dimensions (see
 plate shown, without storing anything. The shared logic is `DimensionTool`
 (`OpenNest.Desktop/Interaction`). WinForms draws it with the converter's `DimensionPainter`
 (`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia. Both use the
-colors in `PlateDimensionColors` (placed blue, preview orange, each value on a white box
+colors in `PlateDimensionColors` (placed blue, preview and selected orange, each value on a white box
 outlined in its color, readable on the light sheet and the gray background) and the value size
 in `PlateDimensionText` (Tools > Options > Dimension text size, user setting
 `DimensionTextSize` in points, 6–24, default 11; the converter keeps its 9 pt), and take the
@@ -82,22 +82,32 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
   tool rereads its targets when it next needs them, so plate edits made while it was paused
   (another tool used, then Escape back to it) are picked up. Leads, rapids, tabs and clamp
   zones are never picked. Lines, arcs and circles are picked within 6 pixels; snap points
-  (line ends and middles, circle and arc centers) within 8 pixels and win over a line.
+  (line ends and middles, circle and arc centers and, once a line is picked, the points where
+  a circle or arc runs parallel to it) within 8 pixels and win over a line.
 - Pick rules: the first pick is a line, arc or circle. After a line, empty space places its
   length (`DimensionKind.Aligned`), a second line measures between them and a snap point
-  measures its perpendicular distance from the line extended. Parallel lines give their
+  measures its perpendicular distance from the line extended. Elsewhere on a circle or arc,
+  the pointer takes the nearest of its center and tangent points
+  (`LinearMeasure.TangentPoints`; an arc has only those on its sweep). A point on the line
+  extended measures nothing and is passed over. Parallel lines give their
   separation; non-parallel lines the shortest gap between the segments. Lines that cross, touch
   or lie on one line are refused with the reason in the status bar; for lines that touch it
   reads "the lines meet: click a line that does not touch it, or empty space for its length".
   A circle or full-circle arc gives a
   diameter, a partial arc a radius kept on its sweep, laid out by `DimensionBuilder` as in the
   converter.
+- Placed dimensions: with no pick in progress, pressing one by its value or its line (within 6
+  pixels, unless other geometry is nearer) selects it and dragging moves it without a jump;
+  the measured geometry stays the same. Delete removes the selected one and never the plate's
+  parts, also on a read-only plate in WinForms. The selected and hovered ones are drawn
+  orange. Escape during a drag puts the dimension back; a selection alone does not make the
+  tool busy. Each desktop supplies the drawn size of a value (`DimensionTool.MeasureLabel`).
 - Aligned values are drawn turned to the dimension line and never upside down; a vertical one
   reads bottom to top like a vertical overall dimension, in both desktops. An extension line
   starts a 6-pixel gap short of the measured point and runs 5 pixels past the dimension line;
   when the dimension line is within the gap of the point, none is drawn. Ctrl+Z removes the
   last placed dimension before the nest's Undo (Avalonia routes the key to the tool first);
-  Escape cancels a pick in progress first.
+  Escape cancels a pick or drag in progress first.
 
 ## Hole table
 

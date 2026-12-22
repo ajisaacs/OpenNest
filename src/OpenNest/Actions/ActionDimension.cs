@@ -26,11 +26,12 @@ namespace OpenNest.Actions
         private readonly DimensionTool tool;
         private DimensionPainter painter;
         private string shownHint;
+        private bool movesDimension;
 
         public ActionDimension(PlateView plateView)
             : base(plateView)
         {
-            tool = new DimensionTool(new Host(plateView));
+            tool = new DimensionTool(new Host(plateView)) { MeasureLabel = MeasureLabel };
             ConnectEvents();
         }
 
@@ -46,6 +47,9 @@ namespace OpenNest.Actions
         {
             plateView.MouseMove += OnMouseMove;
             plateView.MouseDown += OnMouseDown;
+            plateView.MouseUp += OnMouseUp;
+            plateView.MouseCaptureChanged += OnMouseCaptureChanged;
+            plateView.KeyDown += OnKeyDown;
             plateView.Paint += OnPaint;
             tool.HintChanged += OnHintChanged;
             tool.Activate();
@@ -56,11 +60,15 @@ namespace OpenNest.Actions
         {
             plateView.MouseMove -= OnMouseMove;
             plateView.MouseDown -= OnMouseDown;
+            plateView.MouseUp -= OnMouseUp;
+            plateView.MouseCaptureChanged -= OnMouseCaptureChanged;
+            plateView.KeyDown -= OnKeyDown;
             plateView.Paint -= OnPaint;
             tool.HintChanged -= OnHintChanged;
             tool.Deactivate();
             painter?.Dispose();
             painter = null;
+            ShowMoveCursor(false);
             plateView.Invalidate();
         }
 
@@ -71,11 +79,46 @@ namespace OpenNest.Actions
         /// <summary>Ctrl+Z removes the last placed dimension before the nest's Undo.</summary>
         public override bool TryUndoStep() => tool.TryUndoStep();
 
-        private void OnMouseMove(object sender, MouseEventArgs e) =>
+        private void OnMouseMove(object sender, MouseEventArgs e)
+        {
             tool.PointerMoved(Pointer(e));
+            ShowMoveCursor(tool.IsDragging || tool.HoverPlaced != null);
+        }
 
         private void OnMouseDown(object sender, MouseEventArgs e) =>
             tool.PointerPressed(Pointer(e));
+
+        private void OnMouseUp(object sender, MouseEventArgs e) =>
+            tool.PointerReleased(Pointer(e));
+
+        // Also raised after an ordinary release, when no drag is left to end.
+        private void OnMouseCaptureChanged(object sender, System.EventArgs e)
+        {
+            if (!plateView.Capture && tool.IsDragging)
+                tool.PointerCaptureLost();
+        }
+
+        private void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Delete)
+                e.Handled = tool.DeleteSelected();
+        }
+
+        // Set only when it changes: the view shows its own cursor over the grain indicator.
+        private void ShowMoveCursor(bool show)
+        {
+            if (show == movesDimension)
+                return;
+            movesDimension = show;
+            plateView.Cursor = show ? Cursors.SizeAll : Cursors.Cross;
+        }
+
+        private (double Width, double Height) MeasureLabel(string value)
+        {
+            using var g = plateView.CreateGraphics();
+            var size = g.MeasureString(value, Painter.Font);
+            return (size.Width, size.Height);
+        }
 
         private ToolPointer Pointer(MouseEventArgs e) => new(
             plateView.CurrentPoint, new ScreenPoint(e.X, e.Y), ButtonOf(e.Button),
@@ -126,7 +169,8 @@ namespace OpenNest.Actions
             }
         }
 
-        // Placed dimensions in blue; the hover, first line, snap point and preview in orange;
+        // Placed dimensions in blue; the selected or hovered one and the hover, first line, snap
+        // point and preview in orange;
         // each value on a white box outlined in its color (PlateDimensionColors).
         private void OnPaint(object sender, PaintEventArgs e)
         {
@@ -138,8 +182,13 @@ namespace OpenNest.Actions
             using var highlight = new Pen(PreviewColor, 2f);
             using var labelBack = new SolidBrush(PlateDimensionColors.LabelBack);
 
-            foreach (var layout in tool.Placed)
-                Painter.Draw(g, layout, placedPen, placedBrush, labelBack, outlineLabel: true);
+            var placed = tool.Placed;
+            for (var i = 0; i < placed.Count; i++)
+            {
+                var highlighted = tool.IsHighlighted(i);
+                Painter.Draw(g, placed[i], highlighted ? previewPen : placedPen,
+                    highlighted ? previewBrush : placedBrush, labelBack, outlineLabel: true);
+            }
 
             if (tool.First != null)
                 DrawEntity(g, tool.First, highlight);
