@@ -86,6 +86,7 @@ saves at once; **Cancel** drops the rest.
 | **Clone push placement:** | Where ++shift++ + click and ++ctrl++ + click [push a placed part](edit-plates.md#place-parts). Every push goes toward the plate's origin corner. **Closest to origin** tries a sideways push first and an up-or-down push first, and keeps whichever ends nearer that corner; **Push horizontally first** and **Push vertically first** always push in that order. |
 | **Temperature unit:** | Shows heat readings in the cut simulator and Plan Cutting's heat start limit in **Celsius (°C)** or **Fahrenheit (°F)**. Settings and files keep degrees Celsius. |
 | **Printout bend angle:** | The angle [part printouts](#export) label each bend with. **Bend angle (SolidWorks)** is measured from flat, so a right-angle bend reads 90° and a slight bend reads near 0°. **Included angle (press brake)** is the angle left between the flanges, as the press brake simulator shows it: 180° less the bend angle. **Both angles** (the default) shows the bend angle, then the included angle marked *incl.* |
+| **Dimension text size:** | The size of the values **Tools > Dimension** draws on the plate, from 6 to 24 pt (11 pt by default). The sample below the box shows the size as you change it. |
 
 **Nesting & Cutting**
 

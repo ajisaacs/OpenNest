@@ -98,6 +98,9 @@
     <Setting Name="CuttingPlanEffort" Type="System.Double" Scope="User">
       <Value Profile="(Default)">1</Value>
     </Setting>
+    <Setting Name="DimensionTextSize" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">11</Value>
+    </Setting>
     <Setting Name="CuttingPlanAllPlates" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>

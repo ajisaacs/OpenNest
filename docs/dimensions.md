@@ -60,7 +60,9 @@ plate shown, without storing anything. The shared logic is `DimensionTool`
 (`OpenNest.Desktop/Interaction`). WinForms draws it with the converter's `DimensionPainter`
 (`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia. Both use the
 colors in `PlateDimensionColors` (placed blue, preview orange, each value on a white box
-outlined in its color, readable on the light sheet and the gray background) and take the
+outlined in its color, readable on the light sheet and the gray background) and the value size
+in `PlateDimensionText` (Tools > Options > Dimension text size, user setting
+`DimensionTextSize` in points, 6–24, default 11; the converter keeps its 9 pt), and take the
 toolkit-neutral drawing rules (value turn, extension
 line gap and overshoot, radial label reach) from `DimensionGeometry`
 (`OpenNest.Desktop/Rendering`).

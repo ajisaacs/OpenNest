@@ -174,6 +174,7 @@ namespace OpenNest.Forms
 
             OptionsForm.ApplyDisabledStrategies();
             ColorSchemeRegistry.Apply(ColorSchemeRegistry.Get(Settings.Default.ActiveColorScheme));
+            Desktop.Rendering.PlateDimensionText.Apply(Settings.Default.DimensionTextSize);
 
             foreach (var name in EngineSelection.UiEngineNames)
                 engineComboBox.Items.Add(name);

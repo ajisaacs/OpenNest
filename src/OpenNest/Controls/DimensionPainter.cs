@@ -23,16 +23,19 @@ namespace OpenNest.Controls
 
         /// <param name="worldToGraph">Maps a world point to graph (pixel) coordinates.</param>
         /// <param name="pixelsToWorld">Maps a length in pixels to a world length.</param>
+        /// <param name="fontPoints">The values' size in points (the converter's 9).</param>
         internal DimensionPainter(
-            Func<Vector, PointF> worldToGraph, Func<float, double> pixelsToWorld)
+            Func<Vector, PointF> worldToGraph, Func<float, double> pixelsToWorld,
+            float fontPoints = 9f)
         {
             ArgumentNullException.ThrowIfNull(worldToGraph);
             ArgumentNullException.ThrowIfNull(pixelsToWorld);
             this.worldToGraph = worldToGraph;
             this.pixelsToWorld = pixelsToWorld;
+            Font = new Font("Segoe UI", fontPoints);
         }
 
-        internal Font Font { get; } = new Font("Segoe UI", 9f);
+        internal Font Font { get; }
 
         public void Dispose() => Font.Dispose();
 

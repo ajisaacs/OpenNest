@@ -66,6 +66,7 @@ namespace OpenNest.Avalonia
             var userSettings = Data.UserSettingsFile.Read(Data.UserSettingsFile.DefaultPath);
             ColorSchemeRegistry.ApplySaved(userSettings);
             FillStrategyOptions.ApplySaved(userSettings);
+            Desktop.Rendering.PlateDimensionText.ApplySaved(userSettings);
             ColorSchemeRegistry.Applied += OnColorSchemeApplied;
             Closed += (_, _) => ColorSchemeRegistry.Applied -= OnColorSchemeApplied;
             Closed += (_, _) => closed = true;

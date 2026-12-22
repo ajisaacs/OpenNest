@@ -156,6 +156,8 @@ namespace OpenNest.Forms
             createNestOnStartupCheck.Checked = options.CreateNewNestOnOpen;
             autoSizeFactorBox.Value = (decimal)options.AutoSizePlateFactorForEditing;
             planningEffortBox.Value = (decimal)options.CuttingPlanEffortForEditing;
+            dimensionTextSizeBox.Value = (decimal)options.DimensionTextSizeForEditing;
+            dimensionSample.TextPoints = (float)dimensionTextSizeBox.Value;
 
             colorSchemeCombo.Items.Clear();
             var schemes = DesktopOptions.ColorSchemeNames;
@@ -208,6 +210,7 @@ namespace OpenNest.Forms
                 ClonePlacementOrder = ClonePlacement.At(clonePlacementCombo.SelectedIndex),
                 TemperatureUnit = TemperatureRise.At(temperatureUnitCombo.SelectedIndex),
                 PrintoutBendAngle = PrintoutBendAngleOption.At(printoutBendAngleCombo.SelectedIndex),
+                DimensionTextSize = (double)dimensionTextSizeBox.Value,
                 DisabledStrategies = disabledNames,
             };
             WriteOptions(options);
@@ -237,6 +240,7 @@ namespace OpenNest.Forms
             ClonePlacementOrder = ClonePlacement.Parse(Settings.Default.ClonePlacementOrder),
             TemperatureUnit = TemperatureRise.Parse(Settings.Default.TemperatureUnit),
             PrintoutBendAngle = PrintoutBendAngleOption.Parse(Settings.Default.PrintoutBendAngle),
+            DimensionTextSize = Settings.Default.DimensionTextSize,
             DisabledStrategies = FillStrategyOptions.ParseDisabled(Settings.Default.DisabledStrategies),
         };
 
@@ -252,6 +256,7 @@ namespace OpenNest.Forms
             Settings.Default.ClonePlacementOrder = options.ClonePlacementOrder.ToString();
             Settings.Default.TemperatureUnit = options.TemperatureUnit.ToString();
             Settings.Default.PrintoutBendAngle = options.PrintoutBendAngle.ToString();
+            Settings.Default.DimensionTextSize = options.DimensionTextSizeForEditing;
             Settings.Default.DisabledStrategies = FillStrategyOptions.FormatDisabled(options.DisabledStrategies);
         }
 

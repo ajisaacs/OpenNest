@@ -73,8 +73,6 @@ namespace OpenNest.Avalonia.Controls
             private const float ArrowHalfWidth = 3;
             private const float CenterMark = 4;
             private const float SnapMark = 4;
-            // The WinForms 9 pt label.
-            private const float DimensionTextSize = 12;
             private static readonly SKColor PlacedDimension = ToSk(PlateDimensionColors.Placed);
             private static readonly SKColor PreviewDimension = ToSk(PlateDimensionColors.Preview);
             // A white box outlined in the dimension's color keeps the value readable on the
@@ -121,7 +119,7 @@ namespace OpenNest.Avalonia.Controls
                 {
                     Color = color,
                     IsAntialias = true,
-                    TextSize = DimensionTextSize,
+                    TextSize = PlateDimensionText.Pixels(PlateDimensionText.Points),
                 };
                 if (layout.IsRadial)
                     DrawRadialDimension(layout, pen, brush, text);

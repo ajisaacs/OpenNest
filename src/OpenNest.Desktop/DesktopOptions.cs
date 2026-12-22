@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Data;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Engine;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Engine.Fill;
@@ -61,6 +62,9 @@ public sealed record DesktopOptions
     /// <summary>The bend angle part printouts label bends with.</summary>
     public PrintoutBendAngle PrintoutBendAngle { get; init; } = PrintoutBendAngle.Both;
 
+    /// <summary>The plate Dimension tool's value size, in points.</summary>
+    public double DimensionTextSize { get; init; } = PlateDimensionText.DefaultPoints;
+
     /// <summary>Fill strategies left out of the pipeline, stored comma-separated by name.</summary>
     public IReadOnlyCollection<string> DisabledStrategies { get; init; } = Array.Empty<string>();
 
@@ -88,6 +92,8 @@ public sealed record DesktopOptions
                 UserSettingText.ReadString(settings, TemperatureRise.SettingName, null)),
             PrintoutBendAngle = PrintoutBendAngleOption.Parse(
                 UserSettingText.ReadString(settings, PrintoutBendAngleOption.SettingName, null)),
+            DimensionTextSize = UserSettingText.ReadDouble(
+                settings, PlateDimensionText.SettingName, Defaults.DimensionTextSize),
             DisabledStrategies = FillStrategyOptions.ParseDisabled(
                 UserSettingText.ReadString(settings, DisabledStrategiesName, "")),
             UpdateChannel = UpdateChannelOption.Read(
@@ -118,6 +124,8 @@ public sealed record DesktopOptions
         settings[ClonePlacementOrderName] = ClonePlacementOrder.ToString();
         settings[TemperatureRise.SettingName] = TemperatureUnit.ToString();
         settings[PrintoutBendAngleOption.SettingName] = PrintoutBendAngle.ToString();
+        settings[PlateDimensionText.SettingName] =
+            UserSettingText.Format(PlateDimensionText.Clamp(DimensionTextSize));
         settings[DisabledStrategiesName] = FillStrategyOptions.FormatDisabled(DisabledStrategies);
     }
 
@@ -149,15 +157,20 @@ public sealed record DesktopOptions
     /// <summary>The cut planning effort as the Options box shows it: the value Plan Cutting uses.</summary>
     public double CuttingPlanEffortForEditing => CuttingPlanBatch.ClampBudgetMultiplier(CuttingPlanEffort);
 
+    /// <summary>The dimension text size as the Options box shows it: the size in use.</summary>
+    public double DimensionTextSizeForEditing => PlateDimensionText.Clamp(DimensionTextSize);
+
     /// <summary>
-    /// Applies what takes effect without a restart: the fill strategy enablement and the colour
+    /// Applies what takes effect without a restart: the fill strategy enablement, the colour
     /// scheme (whose <see cref="ColorSchemeRegistry.Applied"/> lets each front end recolour and
-    /// repaint). Run after Save and, from the saved settings, at startup.
+    /// repaint) and the dimension text size. Run after Save and, from the saved settings, at
+    /// startup.
     /// </summary>
     public void Apply()
     {
         FillStrategyOptions.Apply(DisabledStrategies);
         ColorSchemeRegistry.Apply(ColorSchemeRegistry.Get(ColorScheme));
+        PlateDimensionText.Apply(DimensionTextSize);
     }
 }
 

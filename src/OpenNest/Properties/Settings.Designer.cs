@@ -413,6 +413,19 @@ namespace OpenNest.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("11")]
+        // The plate Dimension tool's value size, in points (PlateDimensionText).
+        public double DimensionTextSize {
+            get {
+                return ((double)(this["DimensionTextSize"]));
+            }
+            set {
+                this["DimensionTextSize"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         // The Plan Cutting toolbar button plans every plate; false plans only the plate on screen.
         public bool CuttingPlanAllPlates {

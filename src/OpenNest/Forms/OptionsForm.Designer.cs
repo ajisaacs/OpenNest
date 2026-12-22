@@ -71,6 +71,22 @@ namespace OpenNest.Forms
             };
             toolTip1.SetToolTip(planningEffortBox, "Multiplies the cut planner's search limit (1 = standard). "
                 + "Higher values search longer on hard plates; results are the same on every computer.");
+            dimensionTextSizeBox = new Controls.NumericUpDown
+            {
+                Name = "dimensionTextSizeBox",
+                DecimalPlaces = 0,
+                Increment = (decimal)Desktop.Rendering.PlateDimensionText.IncrementPoints,
+                Minimum = (decimal)Desktop.Rendering.PlateDimensionText.MinimumPoints,
+                Maximum = (decimal)Desktop.Rendering.PlateDimensionText.MaximumPoints,
+                Width = 120,
+                Anchor = AnchorStyles.Left,
+                Suffix = " pt",
+            };
+            toolTip1.SetToolTip(dimensionTextSizeBox,
+                "The size of the values Tools > Dimension draws on the plate.");
+            dimensionSample = new Controls.DimensionSample { Name = "dimensionSample" };
+            dimensionTextSizeBox.ValueChanged += (_, _) =>
+                dimensionSample.TextPoints = (float)dimensionTextSizeBox.Value;
 
             strategyGrid = new DataGridView
             {
@@ -235,6 +251,13 @@ namespace OpenNest.Forms
                 "Heat readings and the heat start limit show in this unit.");
             AddField(fields, "Printout bend angle:", printoutBendAngleCombo,
                 "Bend angle (SolidWorks), included angle (press brake simulator) or both on part printouts.");
+            AddField(fields, "Dimension text size:", dimensionTextSizeBox,
+                "The size of the values Tools > Dimension draws on the plate, as in the sample.");
+            var sampleRow = fields.RowCount++;
+            fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            dimensionSample.Anchor = AnchorStyles.Left;
+            dimensionSample.Margin = new Padding(0, 0, 0, 3);
+            fields.Controls.Add(dimensionSample, 1, sampleRow);
             return NewPage("General", "Startup and how nests look and behave while you edit them.", fields);
         }
 
@@ -533,6 +556,8 @@ namespace OpenNest.Forms
         private ComboBox printoutBendAngleCombo;
         private Controls.NumericUpDown autoSizeFactorBox;
         private Controls.NumericUpDown planningEffortBox;
+        private Controls.NumericUpDown dimensionTextSizeBox;
+        private Controls.DimensionSample dimensionSample;
         private DataGridView strategyGrid;
         private DataGridView postGrid;
         private ComboBox activeServerCombo;

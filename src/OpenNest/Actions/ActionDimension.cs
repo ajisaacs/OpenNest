@@ -111,9 +111,20 @@ namespace OpenNest.Actions
             plateView.RefreshActionStatus();
         }
 
-        private DimensionPainter Painter =>
-            painter ??= new DimensionPainter(
-                plateView.PointWorldToGraph, pixels => plateView.LengthGuiToWorld(pixels));
+        // Rebuilt when Options changes the dimension text size.
+        private DimensionPainter Painter
+        {
+            get
+            {
+                var points = (float)PlateDimensionText.Points;
+                if (painter != null && painter.Font.SizeInPoints == points)
+                    return painter;
+                painter?.Dispose();
+                painter = new DimensionPainter(plateView.PointWorldToGraph,
+                    pixels => plateView.LengthGuiToWorld(pixels), points);
+                return painter;
+            }
+        }
 
         // Placed dimensions in blue; the hover, first line, snap point and preview in orange;
         // each value on a white box outlined in its color (PlateDimensionColors).

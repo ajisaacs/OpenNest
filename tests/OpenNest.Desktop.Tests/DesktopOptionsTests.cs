@@ -1,4 +1,5 @@
 using OpenNest.Data;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Strategies;
 using OpenNest.Reporting;
@@ -17,6 +18,7 @@ public class DesktopOptionsTests
         ["ClonePlacementOrder"] = "VerticalFirst",
         ["TemperatureUnit"] = "Fahrenheit",
         ["PrintoutBendAngle"] = "Included",
+        ["DimensionTextSize"] = "14",
         ["DisabledStrategies"] = "Pairs,Extents",
         ["UpdateIncludeDevBuilds"] = "True",
         ["UpdateDevBuildInterval"] = "Weekly",
@@ -36,6 +38,7 @@ public class DesktopOptionsTests
         Assert.Equal(SettleOrder.VerticalFirst, options.ClonePlacementOrder);
         Assert.Equal(TemperatureUnit.Fahrenheit, options.TemperatureUnit);
         Assert.Equal(PrintoutBendAngle.Included, options.PrintoutBendAngle);
+        Assert.Equal(14, options.DimensionTextSize);
         Assert.Equal(new[] { "Extents", "Pairs" }, options.DisabledStrategies.OrderBy(n => n));
         Assert.Equal(UpdateChannel.DevWeekly, options.UpdateChannel);
         Assert.True(options.UpdateIncludeDevBuilds);
@@ -53,6 +56,7 @@ public class DesktopOptionsTests
         Assert.Equal(SettleOrder.ClosestToCorner, options.ClonePlacementOrder);
         Assert.Equal(TemperatureUnit.Celsius, options.TemperatureUnit);
         Assert.Equal(PrintoutBendAngle.Both, options.PrintoutBendAngle);
+        Assert.Equal(11, options.DimensionTextSize);
         Assert.Empty(options.DisabledStrategies);
         Assert.Equal(UpdateChannel.Stable, options.UpdateChannel);
         Assert.False(options.UpdateIncludeDevBuilds);
@@ -114,6 +118,7 @@ public class DesktopOptionsTests
         Assert.Equal("ClosestToCorner", written["ClonePlacementOrder"]);
         Assert.Equal("Celsius", written["TemperatureUnit"]);
         Assert.Equal("Both", written["PrintoutBendAngle"]);
+        Assert.Equal("11", written["DimensionTextSize"]);
         Assert.Equal("Row", written["DisabledStrategies"]);
         Assert.False(written.ContainsKey("UpdateFeedUrl"));
     }
@@ -126,6 +131,21 @@ public class DesktopOptionsTests
     public void CuttingPlanEffortForEditing_IsTheValuePlanCuttingUses(double saved, double shown)
     {
         Assert.Equal(shown, new DesktopOptions { CuttingPlanEffort = saved }.CuttingPlanEffortForEditing);
+    }
+
+    [Theory]
+    [InlineData(2.0, 6.0)]
+    [InlineData(40.0, 24.0)]
+    [InlineData(double.NaN, 11.0)]
+    [InlineData(13.0, 13.0)]
+    public void DimensionTextSize_IsClampedForEditing_SavingAndUse(double saved, double used)
+    {
+        var options = new DesktopOptions { DimensionTextSize = saved };
+        var written = new Dictionary<string, string>();
+        options.WriteTo(written);
+
+        Assert.Equal(used, options.DimensionTextSizeForEditing);
+        Assert.Equal(used, DesktopOptions.Read(written).DimensionTextSize);
     }
 
     [Theory]
@@ -357,10 +377,12 @@ public class DesktopOptionsApplyTests : IDisposable
 {
     private readonly ColorSchemeState saved = new();
     private readonly string[] disabledBefore = FillStrategyRegistry.DisabledNames.ToArray();
+    private readonly double textPointsBefore = PlateDimensionText.Points;
 
     public void Dispose()
     {
         FillStrategyOptions.Apply(disabledBefore);
+        PlateDimensionText.Apply(textPointsBefore);
         saved.Restore();
     }
 
@@ -374,10 +396,23 @@ public class DesktopOptionsApplyTests : IDisposable
         {
             ColorScheme = "Dark",
             DisabledStrategies = new[] { all[1].ToUpperInvariant() },
+            DimensionTextSize = 40,
         }.Apply();
 
         Assert.Equal(all.Where(n => n != all[1]), FillStrategyRegistry.Strategies.Select(s => s.Name));
         Assert.Equal("Dark", ColorScheme.Default.Name);
+        Assert.Equal(PlateDimensionText.MaximumPoints, PlateDimensionText.Points);
+    }
+
+    [Fact]
+    public void ApplySaved_TheDimensionTextSize_OrTheDefault()
+    {
+        PlateDimensionText.ApplySaved(
+            new Dictionary<string, string> { ["DimensionTextSize"] = "13" });
+        Assert.Equal(13, PlateDimensionText.Points);
+
+        PlateDimensionText.ApplySaved(new Dictionary<string, string>());
+        Assert.Equal(PlateDimensionText.DefaultPoints, PlateDimensionText.Points);
     }
 
     [Fact]

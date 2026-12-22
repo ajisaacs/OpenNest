@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Reporting;
 
 namespace OpenNest.Avalonia
@@ -46,6 +47,19 @@ namespace OpenNest.Avalonia
         };
         private readonly ComboBox clonePlacement = new() { Width = 200 };
         private readonly ComboBox temperatureUnit = new() { Width = 200 };
+        private readonly NumericUpDown dimensionTextSize = new()
+        {
+            Minimum = (decimal)PlateDimensionText.MinimumPoints,
+            Maximum = (decimal)PlateDimensionText.MaximumPoints,
+            Increment = (decimal)PlateDimensionText.IncrementPoints,
+            FormatString = "0 pt",
+            Width = 150,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        private readonly Controls.DimensionSample dimensionSample = new()
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         private readonly TextBox serverUrl = new() { Watermark = "http://server:port" };
         private readonly TextBox updateFeedUrl = new();
         private readonly ComboBox updateChannel = new() { Width = 300 };
@@ -65,7 +79,7 @@ namespace OpenNest.Avalonia
             var general = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"),
                 ColumnSpacing = 12,
                 RowSpacing = 8,
             };
@@ -78,7 +92,14 @@ namespace OpenNest.Avalonia
                 "Which way Shift+click and Ctrl+click copies are pushed.");
             AddRow(general, 4, "Temperature unit:", temperatureUnit,
                 "The unit heat readings show in; settings and files keep degrees Celsius.");
-            Grid.SetRow(createNewNest, 5);
+            AddRow(general, 5, "Dimension text size:", dimensionTextSize,
+                "The size of the values Tools > Dimension draws on the plate, as in the sample.");
+            Grid.SetRow(dimensionSample, 6);
+            Grid.SetColumn(dimensionSample, 1);
+            general.Children.Add(dimensionSample);
+            dimensionTextSize.ValueChanged += (_, e) => dimensionSample.TextPoints =
+                (double)(e.NewValue ?? (decimal)PlateDimensionText.DefaultPoints);
+            Grid.SetRow(createNewNest, 7);
             Grid.SetColumnSpan(createNewNest, 2);
             general.Children.Add(createNewNest);
 
@@ -155,6 +176,8 @@ namespace OpenNest.Avalonia
             printoutBendAngle = options.PrintoutBendAngle;
             autoSizeFactor.Value = (decimal)options.AutoSizePlateFactorForEditing;
             planningEffort.Value = (decimal)options.CuttingPlanEffortForEditing;
+            dimensionTextSize.Value = (decimal)options.DimensionTextSizeForEditing;
+            dimensionSample.TextPoints = options.DimensionTextSizeForEditing;
 
             var schemes = DesktopOptions.ColorSchemeNames;
             colorScheme.ItemsSource = schemes;
@@ -182,6 +205,8 @@ namespace OpenNest.Avalonia
             ClonePlacementOrder = ClonePlacement.At(clonePlacement.SelectedIndex),
             TemperatureUnit = TemperatureRise.At(temperatureUnit.SelectedIndex),
             PrintoutBendAngle = printoutBendAngle,
+            DimensionTextSize = (double)(dimensionTextSize.Value
+                ?? (decimal)DesktopOptions.Defaults.DimensionTextSize),
             DisabledStrategies = strategies.Where(s => s.Enabled.IsChecked != true).Select(s => s.Name).ToList(),
         };
 
