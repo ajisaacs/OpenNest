@@ -64,8 +64,12 @@ public class PhoenixPostProcessorTests
         return nest;
     }
 
+    /// <summary>
+    /// A post over <see cref="ConfigWithRow"/> with the row unedited: the shipped Mild Steel 1/4
+    /// process with no Early Off, hole feeds or True Hole, so the expected text stays minimal.
+    /// </summary>
     private static PhoenixPostProcessor Post() =>
-        new(new PhoenixPostConfig()) { Clock = () => Date };
+        new(ConfigWithRow(_ => { })) { Clock = () => Date };
 
     private static byte[] PostBytes(Nest nest)
     {
@@ -519,8 +523,9 @@ public class PhoenixPostProcessorTests
     }
 
     /// <summary>
-    /// The default config with a copy of its Mild Steel 1/4 row, edited, ahead of it, and no hole
-    /// feeds or True Hole rows, so holes cut at the row's own Hole feed.
+    /// The default config with a copy of its Mild Steel 1/4 row, edited, ahead of it, no Early Off
+    /// unless the edit sets one, and no hole feeds or True Hole rows, so holes cut at the row's
+    /// own Hole feed.
     /// </summary>
     private static PhoenixPostConfig ConfigWithRow(Action<PhoenixProcess> edit)
     {
@@ -529,6 +534,7 @@ public class PhoenixPostProcessorTests
         config.TrueHoles.Clear();
         var row = JsonSerializer.Deserialize<PhoenixProcess>(
             JsonSerializer.Serialize(config.Find("Mild Steel", 0.25)))!;
+        row.EarlyOff = null;
         edit(row);
         config.Processes.Insert(0, row);
         return config;
@@ -747,15 +753,18 @@ public class PhoenixPostProcessorTests
     [Fact]
     public void HoleFeedClasses_PickTheFirstClassAtOrAboveTheHoleSize()
     {
-        var config = ConfigWithRow(p =>
+        var config = ConfigWithRow(p => p.InternalFeed = 99);
+        foreach (var (maxSize, factor) in new[] { (0.5, 0.4), (1.0, 0.8) })
         {
-            p.InternalFeed = 99;
-            p.InternalFeedClasses = new List<PhoenixFeedClass>
+            config.HoleFeedClasses.Add(new PhoenixHoleFeedClass
             {
-                new() { MaxSize = 0.5, Factor = 0.4 },
-                new() { MaxSize = 1.0, Factor = 0.8 },
-            };
-        });
+                MaterialName = "Mild Steel",
+                Thickness = 0.25,
+                Amps = 130,
+                MaxSize = maxSize,
+                Factor = factor,
+            });
+        }
         var program = new Program(Mode.Absolute);
         AddHole(program, new Vector(3, 3), 0.25, false);
         AddHole(program, new Vector(7, 3), 0.251, false);
@@ -803,19 +812,22 @@ public class PhoenixPostProcessorTests
         {
             p.EarlyOff = 0.083;
             p.UseTrueHole = true;
-            p.TrueHole = new PhoenixTrueHole
-            {
-                MaterialCode = "1.99",
-                GasCode = 3,
-                Kerf = 0.127,
-                ArcVoltage = 120,
-                PierceTime = 0.2,
-                PierceHeightPercent = 250,
-                CutHeight = 0.1,
-                TransferHeightPercent = 150,
-                Feed = 54,
-                MaxDiameter = 0.626,
-            };
+        });
+        config.TrueHoles.Add(new PhoenixTrueHoleRow
+        {
+            MaterialName = "Mild Steel",
+            Thickness = 0.25,
+            Amps = 130,
+            MaterialCode = "1.99",
+            GasCode = 3,
+            Kerf = 0.127,
+            ArcVoltage = 120,
+            PierceTime = 0.2,
+            PierceHeightPercent = 250,
+            CutHeight = 0.1,
+            TransferHeightPercent = 150,
+            Feed = 54,
+            MaxDiameter = 0.626,
         });
 
         var text = PostText(config, HolesNest(true, (3, 5, 0.5), (7, 5, 1.0)));
@@ -839,7 +851,7 @@ public class PhoenixPostProcessorTests
     [Fact]
     public void Config_RoundTripsThroughJson()
     {
-        var post = Post();
+        var post = new PhoenixPostProcessor(new PhoenixPostConfig());
         var json = post.SerializeConfig();
 
         post.LoadConfig(json);
