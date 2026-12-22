@@ -755,6 +755,7 @@ namespace OpenNest.IO
             var matDto = dto.Material ?? pd.Material;
             nest.Thickness = dto.Thickness > 0 ? dto.Thickness : pd.Thickness;
             nest.ThicknessName = dto.ThicknessName ?? "";
+            nest.CutProcess = dto.CutProcess ?? "";
             nest.Material = new Material(matDto.Name, matDto.Grade, matDto.Density);
 
             // Plate defaults

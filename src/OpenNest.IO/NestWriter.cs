@@ -145,6 +145,7 @@ namespace OpenNest.IO
                     : null,
                 Thickness = nest.Thickness,
                 ThicknessName = string.IsNullOrEmpty(nest.ThicknessName) ? null : nest.ThicknessName,
+                CutProcess = string.IsNullOrEmpty(nest.CutProcess) ? null : nest.CutProcess,
                 Material = new MaterialDto
                 {
                     Name = nest.Material.Name ?? "",

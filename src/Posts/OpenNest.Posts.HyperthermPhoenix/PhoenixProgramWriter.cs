@@ -60,7 +60,16 @@ namespace OpenNest.Posts.HyperthermPhoenix
             CommonLineCuts.EnsurePostable(nest, new PhoenixPostProcessor(_config));
 
             var material = nest.Material?.Name ?? "";
-            var process = _config.Find(material, nest.Thickness)
+            var process = _config.Find(material, nest.Thickness, nest.CutProcess);
+            // Never another amperage than the one the nest asks for.
+            if (process == null && _config.Find(material, nest.Thickness) != null)
+                throw new InvalidOperationException(
+                    $"This nest is set to cut with process {nest.CutProcess}, but the Hypertherm "
+                        + $"Phoenix post's process table has no such row for {Describe(material)} "
+                        + $"at {nest.Thickness.ToString("0.####", CultureInfo.InvariantCulture)} "
+                        + "in. Pick a process in Nest > Edit, or add the row in the post settings."
+                );
+            process = process
                 ?? throw new InvalidOperationException(
                     $"No Hypertherm Phoenix process for {Describe(material)} at "
                         + $"{nest.Thickness.ToString("0.####", CultureInfo.InvariantCulture)} in. "

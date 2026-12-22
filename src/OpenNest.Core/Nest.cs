@@ -116,6 +116,20 @@ namespace OpenNest
         private string thicknessName = "";
 
         /// <summary>
+        /// The key of the process the nest's post cuts with, such as an amperage
+        /// (<see cref="PostProcessChoice.Key"/>); blank for the post's own default. A new material
+        /// or thickness keeps it: the post refuses a key it does not have for them, so the
+        /// process never changes unseen.
+        /// </summary>
+        public string CutProcess
+        {
+            get { return cutProcess; }
+            set { cutProcess = value?.Trim() ?? ""; }
+        }
+
+        private string cutProcess = "";
+
+        /// <summary>
         /// The stock material. A different name or grade (ignoring case and spacing) clears every
         /// plate's <see cref="Plate.StockItemCodes"/>: the coded items are another material.
         /// </summary>

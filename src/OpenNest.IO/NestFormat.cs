@@ -47,6 +47,10 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public string ThicknessName { get; init; }
 
+            /// <summary><c>Nest.CutProcess</c>; omitted when blank, and older files have none.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string CutProcess { get; init; }
+
             public MaterialDto Material { get; init; } = new();
             public PlateDefaultsDto PlateDefaults { get; init; } = new();
             public List<DrawingDto> Drawings { get; init; } = new();

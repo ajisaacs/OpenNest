@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -17,8 +18,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
         ProcessSection,
         0,
         Description = "The HPR260XD process for each material and thickness. The first row for "
-            + "the nest's material and thickness is posted; a nest with no matching row is "
-            + "refused."
+            + "the nest's material and thickness is posted unless the nest picks another; a nest "
+            + "with no matching row is refused."
     )]
     [PostSettingsSection(
         HoleFeedSection,
@@ -60,8 +61,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
             "Cut-chart values for each material and thickness (inches). The first row whose "
                 + "material matches the nest's (ignoring case) and whose thickness is within "
                 + "0.001 in is posted. Several rows can share a material and thickness (for "
-                + "example two amperages): the first row for a material and thickness is used; "
-                + "move the row you want first."
+                + "example two amperages): Process in Nest > Edit picks one for a nest, and a "
+                + "nest that picks none uses the first."
         )]
         [PostSetting(ProcessSection, 0)]
         public List<PhoenixProcess> Processes { get; set; } = DefaultProcesses();
@@ -88,14 +89,20 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <see cref="PhoenixProcess.TrueHole"/>
         /// taken from <see cref="HoleFeedClasses"/> and <see cref="TrueHoles"/> by material,
         /// thickness and amps; or null. Rows that share a material and thickness (other amps or a
-        /// Fine Feature entry) are never chosen by Find.
+        /// Fine Feature entry) are only found by their key.
         /// </summary>
-        public PhoenixProcess Find(string materialName, double thickness)
+        public PhoenixProcess Find(string materialName, double thickness) =>
+            Find(materialName, thickness, null);
+
+        /// <summary>
+        /// As <see cref="Find(string, double)"/>, but the first row whose
+        /// <see cref="PhoenixProcess.Key"/> is <paramref name="key"/> when that is not blank;
+        /// null when no row has it.
+        /// </summary>
+        public PhoenixProcess Find(string materialName, double thickness, string key)
         {
-            var row = Processes?.FirstOrDefault(p =>
-                p != null && SameMaterial(p.MaterialName, materialName)
-                && SameThickness(p.Thickness, thickness)
-            );
+            var row = RowsFor(materialName, thickness)
+                .FirstOrDefault(p => string.IsNullOrWhiteSpace(key) || p.Key == key.Trim());
             if (row == null)
                 return null;
 
@@ -111,6 +118,25 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 ?.ToTrueHole();
             return process;
         }
+
+        /// <summary>
+        /// The processes a nest of this material and thickness can choose, in table order, one
+        /// per <see cref="PhoenixProcess.Key"/>: the amperage, with the material code when two
+        /// share an amperage.
+        /// </summary>
+        public IReadOnlyList<PostProcessChoice> Choices(string materialName, double thickness)
+        {
+            var rows = RowsFor(materialName, thickness).GroupBy(p => p.Key).Select(g => g.First()).ToList();
+            return rows
+                .Select(p => new PostProcessChoice(
+                    p.Key, p.ChoiceText(rows.Count(other => other.Amps == p.Amps) > 1)))
+                .ToList();
+        }
+
+        private IEnumerable<PhoenixProcess> RowsFor(string materialName, double thickness) =>
+            (Processes ?? new List<PhoenixProcess>()).Where(p =>
+                p != null && SameMaterial(p.MaterialName, materialName)
+                && SameThickness(p.Thickness, thickness));
 
         public static PhoenixPostConfig FromJson(
             string json,
@@ -1235,6 +1261,27 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 LeadInFeed = hole.LeadInFeed,
                 HoleHeightOffCode = hole.WriteM50N ? "M50 N" : "M50",
             };
+        }
+
+        /// <summary>
+        /// What tells this row from the others of its material and thickness, as a nest stores
+        /// it: the amps and material code, such as "130/1.97".
+        /// </summary>
+        [Browsable(false)]
+        [JsonIgnore]
+        public string Key =>
+            Amps.ToString("0.###", CultureInfo.InvariantCulture) + "/" + (MaterialCode ?? "").Trim();
+
+        /// <summary>"130 A", with the material code when <paramref name="withCode"/>.</summary>
+        internal string ChoiceText(bool withCode)
+        {
+            var amps = Amps.ToString("0.###", CultureInfo.InvariantCulture) + " A";
+            if (!withCode)
+                return amps;
+            var code = (MaterialCode ?? "").Trim();
+            // Phoenix cut-chart codes end in .97 for a Fine Feature process.
+            var fine = code.EndsWith(".97", StringComparison.Ordinal) ? "Fine Feature, " : "";
+            return $"{amps} ({fine}material code {code})";
         }
 
         /// <summary>A copy of this row with its own hole feed list.</summary>

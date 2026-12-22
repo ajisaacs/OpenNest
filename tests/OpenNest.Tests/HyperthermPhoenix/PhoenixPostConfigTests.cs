@@ -414,6 +414,41 @@ public class PhoenixPostConfigTests
         Assert.Equal(130, config.Find("Mild Steel", 0.3755).Amps);
     }
 
+    [Fact]
+    public void Choices_ListEachAmperageOnceInTableOrder_NamingTheCodeOnlyWhenAmpsRepeat()
+    {
+        var config = PhoenixPostConfig.FromJson(ShippedJson());
+
+        Assert.Equal(
+            new[] { new PostProcessChoice("260/1", "260 A"), new PostProcessChoice("130/1.97", "130 A") },
+            config.Choices("mild steel", 0.5));
+        Assert.Equal(
+            new[]
+            {
+                new PostProcessChoice("260/1", "260 A (material code 1)"),
+                new PostProcessChoice("260/1.97", "260 A (Fine Feature, material code 1.97)"),
+            },
+            config.Choices("Mild Steel", 0.75));
+        Assert.Single(config.Choices("Mild Steel", 0.135)); // two rows, one amperage and code
+        Assert.Empty(config.Choices("Mild Steel", 0.4));
+    }
+
+    [Fact]
+    public void Find_WithAKey_TakesThatRowWithItsOwnHoleSettings()
+    {
+        var config = PhoenixPostConfig.FromJson(ShippedJson());
+
+        var process = config.Find("Mild Steel", 0.5, "130/1.97");
+        Assert.Equal((130.0, 0.109, 70.0), (process.Amps, process.Kerf, process.ExternalFeed));
+        Assert.Equal((0.111, 38.0), (process.TrueHole.Kerf, process.TrueHole.Feed));
+        Assert.Equal(260, config.Find("Mild Steel", 0.5, "").Amps);
+        Assert.Null(config.Find("Mild Steel", 0.5, "120/1"));
+
+        // The key follows the row wherever it is in the table.
+        config.Processes.Reverse();
+        Assert.Equal(260, config.Find("Mild Steel", 0.5, "260/1").Amps);
+    }
+
     private static string ShippedJson()
     {
         const string name = "OpenNest.Posts.HyperthermPhoenix.json";

@@ -1283,6 +1283,45 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void CutProcess_PostsTheChosenAmperage()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+        nest.Thickness = 0.5;
+        Assert.Contains("(AMPERAGE = 260)\r\n", PostText(new PhoenixPostConfig(), nest));
+
+        nest.CutProcess = "130/1.97";
+        var text = PostText(new PhoenixPostConfig(), nest);
+
+        Assert.Contains("(AMPERAGE = 130)\r\n", text);
+        Assert.Contains("G59 V504 F130\r\n", text);
+        Assert.DoesNotContain("G59 V504 F260", text);
+        Assert.Contains("F70 (Contour 2 External Feedrate)", text);
+    }
+
+    [Fact]
+    public void CutProcess_NotInTheTable_IsRefusedNotReplacedByTheDefault()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+        nest.Thickness = 0.5;
+        nest.CutProcess = "120/1";
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(dir.FullName, "JOB.CNC");
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new PhoenixPostProcessor(new PhoenixPostConfig()).Post(nest, file));
+
+            Assert.Contains("120/1", error.Message);
+            Assert.Contains("Nest > Edit", error.Message);
+            Assert.Empty(dir.GetFiles());
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
+    [Fact]
     public void Config_RoundTripsThroughJson()
     {
         var post = new PhoenixPostProcessor(new PhoenixPostConfig());

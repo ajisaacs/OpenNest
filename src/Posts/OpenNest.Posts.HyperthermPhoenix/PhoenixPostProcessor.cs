@@ -13,7 +13,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
     /// <see cref="PhoenixProgramWriter"/>). Every program is rendered and checked before any
     /// file is opened, so a refusal leaves existing programs untouched.
     /// </summary>
-    public sealed class PhoenixPostProcessor : IJsonConfigPostProcessor, IMultiFilePostProcessor
+    public sealed class PhoenixPostProcessor
+        : IJsonConfigPostProcessor, IMultiFilePostProcessor, IPostProcessChoices
     {
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -56,6 +57,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Config =
                 PhoenixPostConfig.FromJson(json, JsonOptions)
                 ?? throw new JsonException("The post settings are empty.");
+
+        /// <summary>The process table's rows for the material and thickness; none in millimeters.</summary>
+        public IReadOnlyList<PostProcessChoice> ProcessChoices(
+            string material, double thickness, Units units) =>
+            units == Units.Inches
+                ? Config.Choices(material, thickness)
+                : Array.Empty<PostProcessChoice>();
 
         /// <summary>
         /// Writes a one-plate nest's program. A stream holds one program, so a nest with more

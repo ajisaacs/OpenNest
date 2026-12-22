@@ -14,6 +14,10 @@ nest with a line such as `Superseded: merged into N26-0002` (`NestStatuses.Merge
 `thicknessName` is the shop's name for the thickness ("10 ga", `Nest.ThicknessName`); it
 is omitted when blank, older files have none, and older readers ignore it. A new
 thickness value clears it, so a reader sets it after the thickness.
+`cutProcess` is the process the nest's post cuts with (`Nest.CutProcess`), as the post names it,
+such as `"130/1.97"` for the Hypertherm Phoenix post's amps and material code. It is omitted when
+the nest uses the post's default; older files have none, and older readers ignore it (saving there
+drops it, so the nest posts at the default again).
 `jobNumber` is the job the nest cuts parts for (`Nest.JobNumber`), several separated by
 commas and stored as `"1001-88R, 1002-02"`; it is omitted when blank, older files have
 none, and older readers ignore it.
