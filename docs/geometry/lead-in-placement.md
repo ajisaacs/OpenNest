@@ -179,6 +179,15 @@ unchanged. A lead that leaves a non-round cutout is left for the lead check to r
 where the configured lead fits still rank first. Drawing-pinned contours, the emitter's own
 automatic assignment and the manual preview keep the configured lead.
 
+## Lead feed
+
+Every lead-in and lead-out holds a Feed %: the share of its contour's cut feed the machine
+runs on the lead, 10-100 %, default 100. The cutting settings hold one per lead type (outside
+lead-in, outside lead-out, hole lead-in, hole lead-out), and the machine's thickness keeps
+them as its [cutting defaults](../machine-cutting-defaults.md). Each placed lead keeps its
+value, and it saves with the nest. Not yet used by the posts, the cut-time estimate or the
+Cutting Settings dialog.
+
 ## Regression checks
 
 Run `dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release --filter "FullyQualifiedName~CutoutCornerLeadInTests|FullyQualifiedName~PerimeterCornerLeadInTests|FullyQualifiedName~ErodedPierceTests|FullyQualifiedName~ShortestPathEntryTests|FullyQualifiedName~ArcLeadInTangentTests"`.

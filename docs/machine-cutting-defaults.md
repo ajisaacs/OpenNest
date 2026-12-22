@@ -87,6 +87,14 @@ which comes from the thickness). Types map as follows:
 
 Lead-outs map None, Line (length, angle) and Arc (radius); any other type is none.
 
+Each lead also holds a Feed %: the share of the contour's cut feed the machine runs on the
+lead, 10-100 %, default 100. There is one per lead type: outside lead-in, outside lead-out,
+hole lead-in and hole lead-out. The thickness keeps each in its lead's `feedPercent` (left out
+of the JSON at 100; a missing or out-of-range value reads as 100), unit conversion leaves it
+as it is, and inside leads that match the outside ones in Feed % too keep following them.
+Each placed lead keeps its value, and it saves with the nest. Not yet used by the posts, the
+cut-time estimate or the Cutting Settings dialog.
+
 ## Spacing
 
 Each thickness can set a part spacing and an edge spacing (the Spacing tab), each optional:
