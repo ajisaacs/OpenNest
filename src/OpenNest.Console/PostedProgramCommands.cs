@@ -43,15 +43,20 @@ static partial class NestConsole
             return $"file not found: {options.CompareProgram}";
         // Taken now, so a file changed while this run plans and posts is reported.
         options.CompareProgramSha256 = PostedProgramFiles.Hash(options.CompareProgram);
-        if (options.PostName == null)
+        if (!options.PostRequested)
             return options.ProgramInput ? null : "--compare-program needs --post, or a program as the input.";
+        if (options.PostName == null)
+            return null; // the machine's post is checked once the nest is loaded
 
         options.LoadedPosts ??= LoadPostProcessors(ResolvePostsDir(options));
-        var post = options.LoadedPosts.FirstOrDefault(p => p.Name.Equals(options.PostName, StringComparison.OrdinalIgnoreCase));
-        return post == null || post is IPostedProgramReader
-            ? null // an unknown post is reported where it is used
-            : $"--compare-program reads back the program --post writes, and '{post.Name}' does not read programs back.";
+        // An unknown post is reported where it is used.
+        return FindPost(options) is { } post ? ReadBackRefusal(post) : null;
     }
+
+    /// <summary>Why --compare-program cannot read back what <paramref name="post"/> writes; null when it can.</summary>
+    static string ReadBackRefusal(IPostProcessor post) => post is IPostedProgramReader
+        ? null
+        : $"--compare-program reads back the program --post writes, and '{post.Name}' does not read programs back.";
 
     /// <summary>Reads <paramref name="path"/> with the named or recognizing post; null after printing why not.</summary>
     static PostedProgram ReadProgram(string path, Options options)
@@ -155,7 +160,7 @@ static partial class NestConsole
         PostedProgram ours;
         if (options.PostedFiles != null)
         {
-            var post = options.LoadedPosts?.FirstOrDefault(p => p.Name.Equals(options.PostName, StringComparison.OrdinalIgnoreCase));
+            var post = FindPost(options);
             if (post is not IPostedProgramReader)
             {
                 Console.Error.WriteLine($"Error: --compare-program needs a post that reads programs back; '{options.PostName}' does not.");

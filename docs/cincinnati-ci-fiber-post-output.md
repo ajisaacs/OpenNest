@@ -367,10 +367,8 @@ lines for a sheet of another size. Settings saved by an older version may hold t
 ### Machine values
 
 A post is given only the nest, and the assist gas per thickness and the material catalogs belong to
-the machine. So the desktop app and the MCP server hand both to the post before each post
-(`IPostProcessorMachineAware`, `MachineCuttingDefaults.PostValuesFor`). The console has no machine
-settings and hands over nothing: its programs take the gas from the nest alone, and write a weight
-only when the nest's material has a density.
+the machine. So the desktop app, the MCP server and the console hand both to the post before each
+post (`IPostProcessorMachineAware`, `MachineCuttingDefaults.PostValuesFor`).
 
 ## Reading programs back
 

@@ -114,23 +114,23 @@ public sealed class McpOutputToolsTests : IDisposable
         var cnc = Path.Combine(directory, "job.cnc");
 
         Assert.Contains(FakePost.PostName, output.ListPosts(posts));
-        Assert.Contains("not found", output.PostNest("No Such Post", cnc, postsDir: posts));
-        Assert.StartsWith("Error: outputPath", output.PostNest(FakePost.PostName, "job.cnc", postsDir: posts));
+        Assert.Contains("not found", output.PostNest(cnc, "No Such Post", postsDir: posts));
+        Assert.StartsWith("Error: outputPath", output.PostNest("job.cnc", FakePost.PostName, postsDir: posts));
 
         // The fake post does not declare it keeps the placed order, so verification always warns.
-        var blocked = output.PostNest(FakePost.PostName, cnc, postsDir: posts);
+        var blocked = output.PostNest(cnc, FakePost.PostName, postsDir: posts);
         Assert.Contains("Posting blocked", blocked);
         Assert.False(File.Exists(cnc));
         // Asking for consent is not a failed call: nothing in the report or the request reads as an error line.
         Assert.False(ToolErrorResults.IsErrorText(blocked));
 
-        var posted = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        var posted = output.PostNest(cnc, FakePost.PostName, acknowledgeRisks: true, postsDir: posts);
         Assert.Contains($"Post: {FakePost.PostName} -> {cnc}", posted);
         Assert.Equal("plates=1 parts=4", File.ReadAllText(cnc));
 
         // Consent is per call: the next attempt is checked again, and the file is not replaced unasked.
-        Assert.Contains("Posting blocked", output.PostNest(FakePost.PostName, cnc, postsDir: posts));
-        var exists = output.PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        Assert.Contains("Posting blocked", output.PostNest(cnc, FakePost.PostName, postsDir: posts));
+        var exists = output.PostNest(cnc, FakePost.PostName, acknowledgeRisks: true, postsDir: posts);
         Assert.Contains("already exists", exists);
         // A refusal after the verification report is a failed call: its error line starts a line.
         Assert.StartsWith("Pre-post verification", exists);
@@ -146,7 +146,7 @@ public sealed class McpOutputToolsTests : IDisposable
         Directory.CreateDirectory(posts);
         File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
 
-        var result = new OutputTools(session).PostNest(FakePost.PostName, Path.Combine(directory, "x.cnc"), true, postsDir: posts);
+        var result = new OutputTools(session).PostNest(Path.Combine(directory, "x.cnc"), FakePost.PostName, true, postsDir: posts);
 
         Assert.Equal("Error: no plate has parts; nothing to post", result);
     }
@@ -194,7 +194,7 @@ public sealed class McpOutputToolsTests : IDisposable
         Directory.CreateDirectory(posts);
         File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
         var cnc = Path.Combine(directory, "beds.cnc");
-        var posted = new OutputTools(session).PostNest(FakePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        var posted = new OutputTools(session).PostNest(cnc, FakePost.PostName, acknowledgeRisks: true, postsDir: posts);
         Assert.True(File.Exists(cnc), posted);
         Assert.Equal("plates=2 parts=5", File.ReadAllText(cnc));
         Assert.Same(loaded, session.Nest);
@@ -217,14 +217,7 @@ public sealed class McpOutputToolsTests : IDisposable
                 },
             },
         };
-        var machines = Path.Combine(directory, "Machines");
-        new LocalJsonProvider(machines).SaveMachine(machine);
-        var settings = new MachineSettingsSource(
-            new SharedSettingsSource(() => new NestStorageSettings(),
-                _ => throw new InvalidOperationException("File mode never reaches the server.")),
-            new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
-            machines, Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
-            Path.Combine(directory, "grid.json"));
+        var settings = SettingsWith(machine);
 
         var (session, _) = FilledSession();
         session.Nest.Machine = new NestMachine(machine.Id, machine.Name);
@@ -235,14 +228,81 @@ public sealed class McpOutputToolsTests : IDisposable
         File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
 
         var cnc = Path.Combine(directory, "machine.cnc");
-        var posted = new OutputTools(session, settings).PostNest(FakeMachinePost.PostName, cnc, acknowledgeRisks: true, postsDir: posts);
+        var posted = new OutputTools(session, settings).PostNest(cnc, FakeMachinePost.PostName, acknowledgeRisks: true, postsDir: posts);
         Assert.True(File.Exists(cnc), posted);
         Assert.Equal("gas=Air density=0.2836", File.ReadAllText(cnc));
 
         // Without the saved machines, the post gets nothing and still posts.
         var bare = Path.Combine(directory, "bare.cnc");
-        new OutputTools(session).PostNest(FakeMachinePost.PostName, bare, acknowledgeRisks: true, postsDir: posts);
+        new OutputTools(session).PostNest(bare, FakeMachinePost.PostName, acknowledgeRisks: true, postsDir: posts);
         Assert.Equal("gas= density=0", File.ReadAllText(bare));
+    }
+
+    [Fact]
+    public void PostWithoutANameUsesTheMachinesPost_AndAnotherNeedsConsentOnEachCall()
+    {
+        var machine = new MachineConfig { Name = "Laser", PostProcessor = typeof(FakePost).FullName };
+        var (session, _) = FilledSession();
+        session.Nest.Machine = new NestMachine(machine.Id, machine.Name);
+        var output = new OutputTools(session, SettingsWith(machine));
+        var posts = PostsWithFakes();
+
+        var cnc = Path.Combine(directory, "job.cnc");
+        var posted = output.PostNest(cnc, acknowledgeRisks: true, postsDir: posts);
+        Assert.Contains($"Post: {FakePost.PostName} -> {cnc}", posted);
+
+        // Accepting the verification warnings does not accept another machine's post.
+        var other = Path.Combine(directory, "other.cnc");
+        var blocked = output.PostNest(other, FakeMachinePost.PostName, acknowledgeRisks: true, postsDir: posts);
+        Assert.Contains($"This nest is for Laser, which posts with {FakePost.PostName}.", blocked);
+        Assert.Contains("allowOtherPost=true", blocked);
+        Assert.False(ToolErrorResults.IsErrorText(blocked));
+        Assert.False(File.Exists(other));
+
+        output.PostNest(other, FakeMachinePost.PostName, acknowledgeRisks: true, allowOtherPost: true, postsDir: posts);
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
+    public void PostWithoutANameNeverGuesses()
+    {
+        var machine = new MachineConfig { Name = "Laser" };
+        var (session, bare) = FilledSession();
+        var output = new OutputTools(session, SettingsWith(machine));
+        var posts = PostsWithFakes();
+        var cnc = Path.Combine(directory, "job.cnc");
+
+        var noMachine = output.PostNest(cnc, acknowledgeRisks: true, postsDir: posts);
+        session.Nest.Machine = new NestMachine(machine.Id, machine.Name);
+        var noPost = output.PostNest(cnc, acknowledgeRisks: true, postsDir: posts);
+        var noSettings = bare.PostNest(cnc, acknowledgeRisks: true, postsDir: posts);
+
+        Assert.StartsWith("Error: This nest has no machine.", noMachine);
+        Assert.StartsWith("Error: Laser has no post.", noPost);
+        Assert.Contains(FakePost.PostName, noPost);
+        Assert.StartsWith("Error: the saved machines are not available", noSettings);
+        Assert.False(File.Exists(cnc));
+    }
+
+    private string PostsWithFakes()
+    {
+        var posts = Path.Combine(directory, "Posts");
+        Directory.CreateDirectory(posts);
+        File.Copy(typeof(FakePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
+        return posts;
+    }
+
+    // The machine alone, in File mode, in this test's own folder.
+    private MachineSettingsSource SettingsWith(MachineConfig machine)
+    {
+        var machines = Path.Combine(directory, "Machines");
+        new LocalJsonProvider(machines).SaveMachine(machine);
+        return new MachineSettingsSource(
+            new SharedSettingsSource(() => new NestStorageSettings(),
+                _ => throw new InvalidOperationException("File mode never reaches the server.")),
+            new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            machines, Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
+            Path.Combine(directory, "grid.json"));
     }
 
     private static CNC.Program Square(double size)

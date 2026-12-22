@@ -53,7 +53,7 @@ leaves its text as it is:
   after the first indented (`NestServerText.Echo`), so a note line starting with `Error:` does
   not make a saved change read as a failed call.
 - Answers that are not refusals stay unmarked and say what happened in their own words:
-  `post_nest`'s `Posting blocked:` (it asks for consent), a fill that placed nothing,
+  `post_nest`'s `Posting blocked:` (it asks for consent to warnings or to another machine's post), a fill that placed nothing,
   `renest_server_nest`'s `Not saved:`, and `make_nests` reporting a failed group or
   `Release NOT recorded:` (its nests may already be on the server, so the call is not one to
   retry blindly).

@@ -10,6 +10,8 @@ using System.Threading;
 using OpenNest;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Diagnostics;
 using OpenNest.Engine;
 using OpenNest.Engine.BestFit;
@@ -216,6 +218,14 @@ static partial class NestConsole
         if (nest == null)
             return 1;
 
+        using var shared = options.PostRequested ? SharedSettingsSource.FromStorageFile() : null;
+        if (shared != null)
+        {
+            options.Machines = new MachineSettingsSource(shared, new MachineUserSettingsFile(UserSettingsFile.DefaultPath));
+            if (!ChoosePost(nest, options))
+                return 1;
+        }
+
         var plate = nest.Plates[options.PlateIndex];
         IReadOnlyList<Plate> plates = new[] { plate };
         var overlapCount = 0;
@@ -358,8 +368,10 @@ static partial class NestConsole
                 case "--engine" when i + 1 < args.Length:
                     o.Engine = args[++i];
                     break;
-                case "--post" when i + 1 < args.Length:
-                    o.PostName = args[++i];
+                case "--post":
+                    o.PostRequested = true;
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--"))
+                        o.PostName = args[++i];
                     break;
                 case "--acknowledge-post-risks":
                     o.AcknowledgePostRisks = true;
@@ -1026,31 +1038,20 @@ static partial class NestConsole
 
     static bool SaveAndPost(Nest nest, Options options)
     {
-        if (options.PostName == null)
+        if (!options.PostRequested)
         {
             Save(nest, options);
             return true;
         }
 
-        var postsDir = ResolvePostsDir(options);
-        var processors = options.LoadedPosts ??= LoadPostProcessors(postsDir);
-        var post = processors.FirstOrDefault(p =>
-            p.Name.Equals(options.PostName, StringComparison.OrdinalIgnoreCase)
-        );
-
+        var post = FindPost(options);
         if (post == null)
         {
             Console.Error.WriteLine($"Error: post processor '{options.PostName}' not found");
-
-            if (processors.Count > 0)
-                Console.Error.WriteLine(
-                    $"Available: {string.Join(", ", processors.Select(p => p.Name))}"
-                );
-            else
-                Console.Error.WriteLine($"No post processors found in: {postsDir}");
-
+            PrintAvailablePosts(options);
             return false;
         }
+        PreparePost(nest, post, options);
 
         // A common line cut once needs a post that writes it; none falls back to cutting it twice.
         try
@@ -1167,7 +1168,8 @@ static partial class NestConsole
               --accept-unverified-plan  Explicitly apply an unverified cutting plan for this invocation
               --check-overlaps       Run overlap detection after fill (exit code 1 if found)
               --no-save              Skip saving output file
-              --post <name>          Run a post processor after nesting
+              --post [name]          Run a post processor after nesting: the one named, or with no name the
+                                     one set on the nest's machine (put input files before a bare --post)
               --post-output <path>   Output file for post processor (default: <input>.cnc)
               --acknowledge-post-risks  Explicitly accept displayed verification risks for this invocation
               --posts-dir <path>     Directory containing post processor DLLs (default: Posts/)
@@ -1200,7 +1202,8 @@ static partial class NestConsole
         public List<PlateOption> Stock;
         public string Engine = "Default";
         public string TemplateFile;
-        public string PostName;
+        public bool PostRequested;
+        public string PostName; // null until the machine's post is found, for --post without a name
         public bool AcknowledgePostRisks;
         public string PostOutput;
         public string PostsDir;
@@ -1223,6 +1226,7 @@ static partial class NestConsole
         public string CompareProgramSha256;
 
         // Set while running.
+        public MachineSettingsSource Machines;
         public List<IPostProcessor> LoadedPosts;
         public IReadOnlyList<string> PostedFiles;
         public OpenNest.CNC.Reading.PostedProgram InputProgram;

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CutOffs;
+using OpenNest.Data;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.Mcp;
@@ -14,6 +15,8 @@ namespace OpenNest.FrontEnd.Tests;
 /// A program the CI Fiber post wrote, read back through the Console and MCP: rebuilt as a nest,
 /// posted again unchanged and compared. See docs/posted-program-import.md.
 /// </summary>
+// Captures the process's console output, which any console run beside it would write into.
+[Collection("FrontEndRegistry")]
 public class PostedProgramFrontEndTests : IDisposable
 {
     private const string PostName = "Cincinnati CI Fiber";
@@ -230,7 +233,72 @@ public class PostedProgramFrontEndTests : IDisposable
         .Where(line => !Regex.IsMatch(line, @"^\( \w+ \d{1,2}, \d{4} "))
         .ToList();
 
-    private string WriteNest(bool cutOff = false)
+    [Fact]
+    public void Console_PostWithoutAName_UsesTheMachinesPostAndItsValues()
+    {
+        var machine = SaveMachine("OpenNest.Posts.CincinnatiCIFiber.CIFiberPostProcessor");
+
+        var bare = PostFor(machine, "bare.cnc");
+        Assert.Contains($"Post: {PostName} (set on SYN-LASER)", bare.Output);
+        var named = PostFor(machine, "named.cnc", PostName);
+        Assert.DoesNotContain("Warning: This nest is for", named.Output);
+        Assert.Equal(Body(named.Path), Body(bare.Path));
+
+        // The sheet weight comes from the machine's density, which the nest does not hold.
+        Assert.Contains(Body(bare.Path), line => line.StartsWith("V.E.SHEET_WEIGHT"));
+    }
+
+    [Fact]
+    public void Console_PostWithoutAName_StopsBeforeSavingWhenTheMachineHasNone()
+    {
+        var saved = Path.Combine(directory, "saved.nest");
+        var posted = Path.Combine(directory, "posted.cnc");
+
+        var (code, text) = Captured(() => RunConsole(WriteNest(machine: SaveMachine(null)), "--no-fill", "--posts-dir",
+            PostsDirectory, "--output", saved, "--post-output", posted, "--acknowledge-post-risks", "--post"));
+
+        Assert.Equal(1, code);
+        Assert.Contains("SYN-LASER has no post", text);
+        Assert.Contains("Available: " + PostName, text);
+        Assert.False(File.Exists(saved) || File.Exists(posted));
+    }
+
+    [Fact]
+    public void Console_ANamedPostThatIsNotTheMachines_WarnsAndPosts()
+    {
+        var posted = PostFor(SaveMachine("Acme.Posts.RouterPost"), "posted.cnc", PostName);
+
+        Assert.Contains("Warning: This nest is for SYN-LASER, which posts with RouterPost.", posted.Output);
+    }
+
+    // Plans and posts the fixture nest on the machine; no post name leaves --post bare.
+    private (string Path, string Output) PostFor(MachineConfig machine, string file, params string[] post)
+    {
+        var path = Path.Combine(directory, file);
+        var (code, output) = Captured(() => RunConsole([WriteNest(machine: machine), "--no-fill", "--no-save",
+            "--plan-cutting", "--cutting-params", Settings(), "--posts-dir", PostsDirectory, "--post-output", path,
+            "--acknowledge-post-risks", "--post", .. post]));
+        Assert.True(code == 0, output);
+        return (path, output);
+    }
+
+    // Saved where the console reads this PC's machines: the test process's own settings folder.
+    private static MachineConfig SaveMachine(string? post)
+    {
+        var machine = new MachineConfig
+        {
+            Name = "SYN-LASER",
+            PostProcessor = post,
+            Materials =
+            {
+                new MaterialConfig { Name = "Mild Steel", Density = 0.2836, Thicknesses = { new ThicknessConfig { Value = 0.06 } } },
+            },
+        };
+        new LocalJsonProvider(AppDataDirectory.Combine("Machines")).SaveMachine(machine);
+        return machine;
+    }
+
+    private string WriteNest(bool cutOff = false, MachineConfig? machine = null)
     {
         var program = new Program();
         program.MoveTo(4, 4);
@@ -245,6 +313,8 @@ public class PostedProgramFrontEndTests : IDisposable
         program.LineTo(0, 0);
 
         var nest = new Nest("SYN-FRONTEND") { Thickness = 0.06, Material = new Material("Mild Steel") };
+        if (machine != null)
+            nest.Machine = new NestMachine(machine.Id, machine.Name);
         var drawing = new Drawing("SYN-PLATE", program);
         nest.Drawings.Add(drawing);
         var plate = new Plate(48, 96);

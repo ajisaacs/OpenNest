@@ -6,6 +6,10 @@ using Xunit;
 
 namespace OpenNest.Tests.PostSettings;
 
+// Alone: these tests redirect process-wide settings folders that others read.
+[CollectionDefinition(PostSettingsFileTests.Collection, DisableParallelization = true)]
+public class PostSettingsFileCollection { }
+
 /// <summary>
 /// An update replaces the install folder, so a post's edited settings must live outside it:
 /// saves go to the user's settings directory and the shipped JSON only seeds them.

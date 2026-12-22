@@ -10,5 +10,7 @@
     <ProjectReference Include="..\OpenNest.Core\OpenNest.Core.csproj" />
     <ProjectReference Include="..\OpenNest.Engine\OpenNest.Engine.csproj" />
     <ProjectReference Include="..\OpenNest.IO\OpenNest.IO.csproj" />
+    <!-- The saved machines: which post the nest's machine uses, and the values it hands a post. -->
+    <ProjectReference Include="..\OpenNest.Desktop\OpenNest.Desktop.csproj" />
   </ItemGroup>
 </Project>

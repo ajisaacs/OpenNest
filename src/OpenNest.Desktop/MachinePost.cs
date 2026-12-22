@@ -51,17 +51,20 @@ public sealed class MachinePost
     }
 
     /// <summary>
-    /// What to ask before posting with <paramref name="chosen"/>, or null when the machine has no
-    /// post set or this is it.
+    /// That the nest's machine posts with another post than <paramref name="chosen"/>, or null when
+    /// the machine has no post set or this is it.
     /// </summary>
-    public string MismatchQuestion(IPostProcessor chosen)
+    public string Mismatch(IPostProcessor chosen)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        if (key == null || IsKeyOf(key, chosen))
-            return null;
-        return $"This nest is for {machineName}, which posts with {Post?.Name ?? ShortName(key)}.\n\n"
-            + $"Post it with {chosen.Name} anyway?";
+        return key == null || IsKeyOf(key, chosen)
+            ? null
+            : $"This nest is for {machineName}, which posts with {Post?.Name ?? ShortName(key)}.";
     }
+
+    /// <summary>What to ask before posting with <paramref name="chosen"/>, or null when there is no <see cref="Mismatch"/>.</summary>
+    public string MismatchQuestion(IPostProcessor chosen) =>
+        Mismatch(chosen) is { } mismatch ? $"{mismatch}\n\nPost it with {chosen.Name} anyway?" : null;
 
     /// <summary>
     /// <paramref name="shown"/>, the posts not hidden on this PC, with the machine's own post

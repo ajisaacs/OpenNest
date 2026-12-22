@@ -12,7 +12,8 @@ building nests and posts the same way:
 | `nest-defaults` | `default` | Tools > Nest Defaults: units, sheet size, quadrant, spacing, default machine, common-line usage, part orientation | `%APPDATA%\OpenNest\defaults.json` |
 | `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: per machine name, the hourly rate, packing rate per pound and setup minutes; material prices per pound, material markup, labor rate, shop-wide setup minutes, remnant credit, handling (minutes to load a sheet and unload a part, and the weight and length-to-thickness limits that pick each part's unload class), and the weight unit that prices and weights are typed and shown in (pounds or kilograms; stored values are always pounds) | `%APPDATA%\OpenNest\shop-rates.json` |
 
-File mode, the console, MCP and API front ends use only this PC's copies. Both desktop apps
+File mode and the API front end use only this PC's copies. The console (to post) and MCP read the
+machines as the desktop does, but post with this PC's own post settings. Both desktop apps
 read these settings through `OpenNest.Desktop` (`SharedSettingsSource`, `MachineSettingsSource`); the
 Avalonia app follows the storage mode in `storage.json` but does not offer uploads yet.
 

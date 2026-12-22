@@ -15,6 +15,9 @@ public class ConsolePostVerificationTests
         Directory.CreateDirectory(directory);
         // Post with the shipped settings, never this PC's saved ones.
         PostSettingsFile.DirectoryOverride = Path.Combine(directory, "post-settings");
+        // Nor its saved machines, or the nest server it may be set to use.
+        var settingsFolder = Environment.GetEnvironmentVariable(AppDataDirectory.Variable);
+        Environment.SetEnvironmentVariable(AppDataDirectory.Variable, Path.Combine(directory, "appdata"));
         try
         {
             var input = Path.Combine(directory, "job.nest");
@@ -66,6 +69,7 @@ public class ConsolePostVerificationTests
         finally
         {
             PostSettingsFile.DirectoryOverride = null;
+            Environment.SetEnvironmentVariable(AppDataDirectory.Variable, settingsFolder);
             Directory.Delete(directory, recursive: true);
         }
     }

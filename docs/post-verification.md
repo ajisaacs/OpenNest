@@ -62,8 +62,8 @@ editor use the shared `PostVerificationAnalyzer`, which has no editor UI depende
 The toolbar's **Post** button posts with the post of the nest's machine
 (`MachineConfig.PostProcessor`, a post type name, resolved by `MachinePost`). When the machine has
 none, or it is not installed, nothing is guessed: the button opens the list and the status bar says
-why. Picking a post other than the machine's asks first, on every attempt. MCP and the console still
-name the post.
+why. Picking a post other than the machine's asks first, on every attempt. The console and MCP use
+the same post when none is named ([below](#console)).
 
 The desktop's **Nest > Post > (post processor)** workflow checks every plate after
 post settings are accepted and before asking where to save CNC output. Before any of it,
@@ -242,9 +242,17 @@ must pass or be acknowledged before either nest saving or CNC writing. Nest-save
 and CNC destinations must differ; collisions are refused even with acknowledgment.
 Without `--post`, ordinary nest saving is unchanged; `--no-save` skips that save.
 
-MCP's `post_nest` runs the same gate on every call: `PrepareForNest` (as the desktop does),
+`--post` with no name posts with the post of the nest's machine, read from the saved machines as the
+desktop reads them (the server's in Database mode). With no machine, no post on it or the post not
+installed, the run stops with exit code 1 before nesting or saving anything. A named post that is not
+the machine's is used as asked, with a warning. Before the checks the console calls `PrepareForNest`
+and hands over the machine's gas and density, as the desktop does.
+
+MCP's `post_nest` also posts with the machine's post unless `post` names one; naming another answers
+`Posting blocked:` until that call passes `allowOtherPost=true`, which `acknowledgeRisks` does not
+imply. It runs the same gate on every call: `PrepareForNest` (as the desktop does),
 the common-line check, then `AnalyzeForPost`. With any finding it writes nothing unless that
-call passes `acknowledgeRisks=true`; the next call is checked again. That `Posting blocked:`
+call passes `acknowledgeRisks=true`; the next call is checked again. A `Posting blocked:`
 answer asks for consent and is not marked as a failed call (`isError`); a refusal after the
 report (an `Error:` line) is. It refuses to replace an
 existing output file unless asked (`overwrite=true`). Posts load from `Posts/` beside the

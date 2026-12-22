@@ -77,7 +77,7 @@ dotnet run --project src/OpenNest.Console -- job.nest --no-fill --plan-cutting -
 | `--no-fill` | Keep a loaded nest as it is, for example to plan cutting or post it. |
 | `--plan-cutting` | Plan and apply cutting (part order, contours, entries, lead-ins); see [cut planning](docs/cutting-planner.md#console-and-mcp). |
 | `--cutting-params <path>` | Cutting settings JSON for `--plan-cutting`; otherwise the plates' saved settings are used. |
-| `--post <name>` | Run a post-processor after nesting. |
+| `--post [name]` | Run a post-processor after nesting: the one named, or the one set on the nest's machine. |
 | `--no-save` | Skip saving the nest. |
 | `--allow-invalid` | Explicitly keep a representable invalid `--autonest` result; otherwise it is rejected. |
 

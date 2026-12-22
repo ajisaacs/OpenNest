@@ -25,8 +25,8 @@ namespace OpenNest.Mcp.Tools
 
         /// <param name="session">The open nest.</param>
         /// <param name="machines">
-        /// The saved machines, for the assist gas and density a post reads from the nest's
-        /// machine; null posts without them.
+        /// The saved machines, for the nest's machine's post and the assist gas and density a post
+        /// reads from it; null posts without them, with the post a call names.
         /// </param>
         public OutputTools(NestSession session, MachineSettingsSource machines = null)
         {
@@ -204,18 +204,22 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "post_nest", Title = "Post Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
-            "Write CNC output (G-code) for every plate in the session through a post processor. Pre-post "
+            "Write CNC output (G-code) for every plate in the session through a post processor: the one set on "
+                + "the nest's machine unless post names one. Pre-post "
                 + "verification runs first, as on the desktop: with any warning nothing is written unless "
                 + "acknowledgeRisks is true for this call. Plan cutting (plan_cutting, apply_cutting_plan) first so "
                 + "parts have lead-ins and a cut order. The post uses its saved settings on this PC."
         )]
         public string PostNest(
-            [Description("Post processor name, as list_posts shows it")] string post,
             [Description("Absolute path of the CNC file to write; a multi-file post derives its files from it")]
                 string outputPath,
+            [Description("Post processor name, as list_posts shows it (default: the post of the nest's machine)")]
+                string post = null,
             [Description("Explicitly accept the verification warnings this call reports, including possible head "
                 + "crashes and machine or material damage, and post anyway. Applies to this call only.")]
                 bool acknowledgeRisks = false,
+            [Description("Post with the named post even though the nest's machine posts with another. Applies to this call only.")]
+                bool allowOtherPost = false,
             [Description("Replace output files that already exist")] bool overwrite = false,
             [Description("Folder holding post processor DLLs (default: Posts beside this server)")] string postsDir = null,
             CancellationToken cancellationToken = default
@@ -226,15 +230,25 @@ namespace OpenNest.Mcp.Tools
 
             var directory = postsDir ?? DefaultPostsDirectory;
             var loaded = PostProcessorLoader.Load(directory);
-            var processor = loaded.PostProcessors.FirstOrDefault(p =>
-                string.Equals(p.Name, post, StringComparison.OrdinalIgnoreCase));
+            var machinePost = _machines?.PostFor(_session.Nest, loaded.PostProcessors);
+            var named = !string.IsNullOrWhiteSpace(post);
+            var processor = named
+                ? loaded.PostProcessors.FirstOrDefault(p => string.Equals(p.Name, post, StringComparison.OrdinalIgnoreCase))
+                : machinePost?.Post;
             if (processor == null)
             {
+                var problem = named
+                    ? $"post processor '{post}' not found."
+                    : machinePost?.Problem ?? "the saved machines are not available; name the post.";
                 var available = loaded.PostProcessors.Count == 0
                     ? $"No post processors found in: {directory}"
                     : $"Available: {string.Join(", ", loaded.PostProcessors.Select(p => p.Name))}";
-                return $"Error: post processor '{post}' not found. {available}";
+                return $"Error: {problem} {available}";
             }
+
+            if (!allowOtherPost && machinePost?.Mismatch(processor) is { } mismatch)
+                return $"Posting blocked: {mismatch} No output was written. To post it with {processor.Name} anyway, "
+                    + "call post_nest again with allowOtherPost=true.";
 
             // The assist gas and density the nest's machine holds, which a post cannot look up.
             if (_machines != null && processor is IPostProcessorMachineAware machineAware)
