@@ -45,6 +45,12 @@ namespace OpenNest.Forms
             return machines;
         }
 
+        /// <summary>The posts loaded at startup.</summary>
+        internal static IReadOnlyList<IPostProcessor> Posts { get; set; } = Array.Empty<IPostProcessor>();
+
+        /// <summary>See <see cref="MachineSettingsSource.ProcessPostFor"/>.</summary>
+        public static IPostProcessChoices ProcessPostFor(Nest nest) => Source.ProcessPostFor(nest, Posts);
+
         /// <summary>Every readable machine configuration on this PC, shared or not, for uploading.</summary>
         public static List<MachineConfig> LoadLocalMachines() => Source.LoadLocalMachines();
 

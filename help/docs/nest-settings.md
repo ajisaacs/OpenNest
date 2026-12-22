@@ -44,6 +44,11 @@ and thickness; hover over it to see which is missing.
   the [machine](machines.md), they decide the starting lead-ins, kerf and cut-off settings.
   When the machine has no settings for the material and thickness, an amber line under them
   says so, and this PC's cutting settings are used.
+- **Process:** shown when the machine's post can cut this material and thickness more than one
+  way, such as at 260 A or 130 A on the Hypertherm Phoenix plasma. **Default** uses the first
+  one in the post's settings; anything else is kept with this nest. Only processes set up in the
+  post's settings are listed. If the one a nest uses is later removed there, posting stops until
+  you pick another.
 - **Units:** **Inches** or **Millimeters**.
 
 **Defaults** tab: the **Size**, **Part Spacing**, **Edge Spacing** and **Quadrant** that

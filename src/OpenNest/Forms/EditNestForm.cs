@@ -1032,6 +1032,7 @@ namespace OpenNest.Forms
             form.SetMaterialCatalog(MachineSettings.LoadMaterials());
             form.SetMachine(MachineSettings.FindMachine(Nest.Machine));
             form.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(Nest));
+            form.SetProcessPost(MachineSettings.ProcessPostFor(Nest));
             form.LoadNestInfo(Nest);
             _ = ShowReleaseOriginAsync(form);
             var statusBefore = Nest.Status;

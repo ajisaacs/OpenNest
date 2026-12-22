@@ -38,6 +38,9 @@ public sealed record NestInfoValues
     /// <summary>The shop's name for the thickness, such as "10 ga"; blank when it has none.</summary>
     public string ThicknessName { get; init; } = "";
 
+    /// <summary>The process the post cuts with (<see cref="Nest.CutProcess"/>); blank for its default.</summary>
+    public string CutProcess { get; init; } = "";
+
     public string MaterialName { get; init; } = "";
 
     public string MaterialGrade { get; init; } = "";
@@ -92,6 +95,7 @@ public sealed record NestInfoValues
             DateLastModified = nest.DateLastModified,
             Thickness = nest.Thickness,
             ThicknessName = nest.ThicknessName ?? "",
+            CutProcess = nest.CutProcess,
             MaterialName = nest.Material?.Name ?? "",
             MaterialGrade = nest.Material?.Grade ?? "",
             Status = nest.Status,
@@ -140,6 +144,7 @@ public sealed record NestInfoValues
         nest.DateLastModified = DateLastModified;
         nest.Thickness = Thickness;
         nest.ThicknessName = ThicknessName;
+        nest.CutProcess = CutProcess;
         nest.Material = NestMaterialSelection.Apply(nest.Material, MaterialName, MaterialGrade);
         nest.Status = Status;
         nest.MadeBy = MadeBy;
@@ -169,7 +174,7 @@ public sealed record NestInfoValues
     {
         ArgumentNullException.ThrowIfNull(nest);
         var defaults = nest.PlateDefaults;
-        return string.Join("|", nest.Units, nest.Notes, nest.Customer, nest.JobNumber, nest.Thickness, nest.ThicknessName, nest.Material?.Name,
+        return string.Join("|", nest.Units, nest.Notes, nest.Customer, nest.JobNumber, nest.Thickness, nest.ThicknessName, nest.CutProcess, nest.Material?.Name,
             nest.Material?.Grade, defaults.Size, defaults.PartSpacing, defaults.EdgeSpacing.Left,
             defaults.EdgeSpacing.Bottom, defaults.EdgeSpacing.Right, defaults.EdgeSpacing.Top, defaults.Quadrant,
             defaults.Cost?.ToString("R", System.Globalization.CultureInfo.InvariantCulture));

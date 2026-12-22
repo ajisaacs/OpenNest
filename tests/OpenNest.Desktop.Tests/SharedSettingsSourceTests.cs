@@ -379,8 +379,11 @@ public sealed class SharedSettingsSourceTests : IDisposable
         Assert.Equal("{\"feed\":1}", server.Records.Single().Json);
     }
 
-    internal sealed class JsonPost : IJsonConfigPostProcessor
+    internal sealed class JsonPost : IJsonConfigPostProcessor, IPostProcessChoices
     {
+        public IReadOnlyList<PostProcessChoice> ProcessChoices(string material, double thickness, Units units) =>
+            [new(Loaded ?? "this PC's", "")];
+
         public string Json { get; set; } = "{}";
 
         public string? Loaded { get; private set; }

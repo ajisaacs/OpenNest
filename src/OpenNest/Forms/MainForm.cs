@@ -233,6 +233,7 @@ namespace OpenNest.Forms
         private void LoadPosts(PostProcessorLoader.Result posts)
         {
             loadedPosts = posts.PostProcessors;
+            MachineSettings.Posts = loadedPosts;
             BuildPostMenus();
 
             // Database mode: offer this PC's settings to a server that has none yet; then move

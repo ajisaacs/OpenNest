@@ -271,6 +271,18 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
+    /// The post of <paramref name="nest"/>'s machine when it offers processes to choose between,
+    /// with the settings it posts with (the server's when it holds them); null when the machine
+    /// has no such post or those settings cannot be read.
+    /// </summary>
+    public IPostProcessChoices ProcessPostFor(Nest nest, IEnumerable<IPostProcessor> posts)
+    {
+        if (PostFor(nest, posts).Post is not IPostProcessChoices choices)
+            return null;
+        return choices is IJsonConfigPostProcessor json && Shared.LoadPostSettings(json) != null ? null : choices;
+    }
+
+    /// <summary>
     /// <see cref="LoadMaterials"/> that writes no machine (as <see cref="FindSavedMachine"/>):
     /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the
     /// shared copy as last read, never waiting on the server.

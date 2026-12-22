@@ -34,6 +34,7 @@ namespace OpenNest.Avalonia
         private readonly EditableCombo thickness = new() { Name = "Thickness" };
         private readonly EditableCombo material = new() { Name = "Material" };
         private readonly EditableCombo grade = new() { Name = "Grade" };
+        private readonly ComboBox processBox = new() { Name = "Process", HorizontalAlignment = HorizontalAlignment.Stretch };
         private readonly TextBox customer = new() { Name = "Customer" };
         private readonly TextBox jobNumber = new() { Name = "JobNumber", Watermark = "Separate several with commas" };
         private readonly RadioButton inches = new() { Name = "Inches", Content = "Inches", GroupName = "NestUnits" };
@@ -62,11 +63,15 @@ namespace OpenNest.Avalonia
         private readonly List<MaterialConfig> catalog;
         private Units thicknessUnits;
         private string gradeMaterialKey = "";
+        private readonly NestProcessPicker process;
+        private TextBlock processLabel;
+        private bool showingProcess;
 
         private EditNestDialog(NestInfoValues values, IEnumerable<MaterialConfig> materials, bool allowRename,
-            bool offerNewNestDefaults, string releaseOriginText)
+            bool offerNewNestDefaults, string releaseOriginText, IPostProcessChoices processPost)
         {
             shown = values;
+            process = new NestProcessPicker(processPost, values);
             catalog = (materials ?? Enumerable.Empty<MaterialConfig>()).ToList();
             Title = "Edit Nest";
             Width = 620;
@@ -121,6 +126,17 @@ namespace OpenNest.Avalonia
             (values.Units == Units.Millimeters ? millimeters : inches).IsChecked = true;
             inches.IsCheckedChanged += (_, _) => UnitsChanged();
 
+            // The processes the nest's post has follow the material, thickness and units.
+            ToolTip.SetTip(processBox, "What the nest's post cuts this material and thickness with, such as an amperage. "
+                + "Default is the first row in the post's settings.");
+            processBox.SelectionChanged += (_, _) =>
+            {
+                if (!showingProcess)
+                    process.Pick(processBox.SelectedIndex);
+            };
+            material.TextChanged += (_, _) => RefreshProcess();
+            thickness.TextChanged += (_, _) => RefreshProcess();
+
             name.TextChanged += (_, _) => EnableCheck();
             thickness.TextChanged += (_, _) => EnableCheck();
             size.TextChanged += (_, _) => EnableCheck();
@@ -168,6 +184,7 @@ namespace OpenNest.Avalonia
                     thickness.FocusText();
             };
             UpdateUnitLabels();
+            ShowProcess();
             EnableCheck();
         }
 
@@ -176,8 +193,9 @@ namespace OpenNest.Avalonia
         /// when the user cancelled.
         /// </summary>
         public static Task<EditNestResult> ShowAsync(Window owner, Nest nest, IEnumerable<MaterialConfig> materials,
-            bool allowRename = false, bool offerNewNestDefaults = true, string releaseOrigin = null) =>
-            new EditNestDialog(NestInfoValues.FromNest(nest), materials, allowRename, offerNewNestDefaults, releaseOrigin)
+            bool allowRename = false, bool offerNewNestDefaults = true, string releaseOrigin = null,
+            IPostProcessChoices processPost = null) =>
+            new EditNestDialog(NestInfoValues.FromNest(nest), materials, allowRename, offerNewNestDefaults, releaseOrigin, processPost)
                 .ShowDialog<EditNestResult>(owner);
 
         private Control InfoTab()
@@ -190,12 +208,14 @@ namespace OpenNest.Avalonia
                 ("Thickness :", thickness),
                 ("Material :", material),
                 ("Grade :", grade),
+                ("Process :", processBox),
                 ("Customer :", customer),
                 ("Job # :", jobNumber),
                 ("Units :", unitsRow),
                 ("Status :", status),
                 ("Made By :", madeBy));
             grid.Margin = new Thickness(6, 10);
+            processLabel = grid.Children.OfType<TextBlock>().Single(label => Grid.GetRow(label) == Grid.GetRow(processBox));
             return grid;
         }
 
@@ -307,7 +327,24 @@ namespace OpenNest.Avalonia
             if (valid)
                 thickness.Text = StandardThicknesses.Format(value, units);
             UpdateUnitLabels();
+            RefreshProcess();
             EnableCheck();
+        }
+
+        private void RefreshProcess()
+        {
+            process.Refresh(material.Text, ThicknessValid(out var value) ? value : 0, SelectedUnits);
+            ShowProcess();
+        }
+
+        // Lists the processes, or hides the row when there is nothing to choose.
+        private void ShowProcess()
+        {
+            showingProcess = true;
+            processBox.ItemsSource = process.Entries.Select(entry => entry.Text).ToList();
+            processBox.SelectedIndex = process.SelectedIndex;
+            showingProcess = false;
+            processBox.IsVisible = processLabel.IsVisible = process.IsShown;
         }
 
         private void UpdateUnitLabels()
@@ -341,6 +378,7 @@ namespace OpenNest.Avalonia
                 Thickness = thicknessValue,
                 // No box edits the name here yet: it stays with its thickness and goes with it.
                 ThicknessName = thicknessValue == shown.Thickness ? shown.ThicknessName : "",
+                CutProcess = process.Key,
                 MaterialName = material.Text,
                 MaterialGrade = grade.Text,
                 Customer = customer.Text ?? "",

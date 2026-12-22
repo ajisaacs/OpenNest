@@ -57,7 +57,11 @@ namespace OpenNest.Avalonia
             var nest = tab.Document.Nest;
             var machines = DesktopSettings.Machines;
             var shownMadeBy = nest.MadeBy ?? "";
-            var result = await EditNestDialog.ShowAsync(this, nest, machines.LoadMaterials());
+            // The post's settings may come from the nest server, which can take seconds to answer.
+            var processPost = await Task.Run(() => machines.ProcessPostFor(nest, DesktopSettings.PostProcessors));
+            if (!tabs.Tabs.Contains(tab) || IsNesting(tab, "editing its info"))
+                return;
+            var result = await EditNestDialog.ShowAsync(this, nest, machines.LoadMaterials(), processPost: processPost);
             if (result == null || !tabs.Tabs.Contains(tab) || IsNesting(tab, "editing its info"))
                 return;
 

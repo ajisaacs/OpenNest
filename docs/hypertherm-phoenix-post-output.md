@@ -236,9 +236,10 @@ The post settings have four sections: **Processes**, **Hole feeds**, **True Hole
 ### Processes
 
 The **Process table** holds one row per cut-chart process. The first row whose Material matches
-the nest's material name (ignoring case) and whose Thickness is within 0.001 in is posted; when
-several rows share a material and thickness (two amperages, for example), move the one you want
-first. The columns:
+the nest's material name (ignoring case) and whose Thickness is within 0.001 in is posted. When
+several rows share a material and thickness (two amperages, for example), a nest picks one with
+**Process** in **Nest > Edit** (see [Choosing the amperage](#choosing-the-amperage)); one that
+picks none uses the first. The columns:
 
 - **Material**, **Thickness (in)**, **Thickness label**: what the row matches and what the
   `(MATERIAL = ...)` and `(THICKNESS = ...)` header comments show.
@@ -267,9 +268,9 @@ The shipped table has 24 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel
 open the post settings for their values. Mild Steel 3/4 260 A has two rows: the cut chart's
 standard process first (Material code 1, kerf .135, cut height .14, arc voltage 159, pierce and
 transfer height 250 %, pierce time 0.6 s, 90 in/min, as ProNest posts 3/4), then the Fine
-Feature process (Material code 1.97, kerf .163, 80 in/min) the machine ran before. The post
-takes the first row for a material and thickness and has no other way to pick between them:
-to post Fine Feature, move its row above the standard one. **True Hole** ships ticked on every
+Feature process (Material code 1.97, kerf .163, 80 in/min) the machine ran before. To post Fine
+Feature, pick it for the nest, or move its row above the standard one to make it the default.
+**True Hole** ships ticked on every
 row that has a True Hole row (Mild Steel 1/4 and 3/8 130 A, 1/2 130 and 260 A, 5/8 and both
 3/4 260 A rows); the True Hole rows ship with **Lead-in feed** empty, because the chart's lead-in
 feed changes with the hole diameter, so the lead-in runs at the True Hole Feed.
@@ -283,6 +284,22 @@ The shipped thickness codes (V507) follow what the machine has run, not the Phoe
 manual's table: 11GA posts `V507 F27` (the manual lists 48) and 1 3/8 posts `V507 F42` (the
 manual lists 41). The thickness code, like every process value, must match the control's cut
 chart: check it there before the first job on a new process.
+
+### Choosing the amperage
+
+**Nest > Edit** shows a **Process** list when the nest's machine posts with this post and the
+table has more than one process for the nest's material and thickness: *Default: 260 A*, *260 A*,
+*130 A*. Two rows with the same amperage show their material code (*260 A (Fine Feature, material
+code 1.97)*). The nest stores the choice (`Nest.CutProcess`) as the row's amps and material code,
+such as `130/1.97`, so it follows the row wherever the row is in the table. *Default* follows the
+table's first row, also when the table changes later. Rows with the same amps and material code
+count as one process, the first of them. The desktop, MCP `post_nest` and console `--post` all
+post the nest's choice; its hole feeds and True Hole rows follow, since they match by amps.
+
+A changed material or thickness keeps the choice in the dialog when the new one has it, and
+otherwise shows *Default*. A choice the table no longer has stays listed as *(not in the post's
+settings)*, and posting is refused until another is picked or the row is back: the post never cuts
+at an amperage the nest did not ask for.
 
 ### Hole feeds
 
@@ -325,6 +342,8 @@ The post refuses, before writing anything:
 
 - a nest whose material and thickness have no row in the process table (the message names them
   and points to the process table in the post settings);
+- a nest whose chosen process is not in the table for its material and thickness (see
+  [Choosing the amperage](#choosing-the-amperage));
 - a millimeter nest (inch programs only);
 - a plate that cuts a common line once: this post cannot write single-pass common lines, so
   the message says to set the plate to cut its common lines twice, replan, then post;

@@ -1007,6 +1007,7 @@ public sealed class SavedNestsForm : Form
             dialog.SetMaterialCatalog(MachineSettings.LoadMaterials());
             dialog.SetMachine(MachineSettings.FindMachine(nest.Machine));
             dialog.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(nest));
+            dialog.SetProcessPost(MachineSettings.ProcessPostFor(nest));
             dialog.LoadNestInfo(nest);
             while (true)
             {

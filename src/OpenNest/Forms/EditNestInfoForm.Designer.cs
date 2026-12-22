@@ -53,6 +53,8 @@
             this.materialBox = new System.Windows.Forms.ComboBox();
             this.labelThickness = new System.Windows.Forms.Label();
             this.thicknessBox = new OpenNest.Controls.ThicknessComboBox();
+            this.labelProcess = new System.Windows.Forms.Label();
+            this.processBox = new System.Windows.Forms.ComboBox();
             this.machineWarningLabel = new System.Windows.Forms.Label();
             this.datesLabel = new System.Windows.Forms.Label();
             this.defaultsPage = new System.Windows.Forms.TabPage();
@@ -292,12 +294,16 @@
             this.materialTable.Controls.Add(this.materialBox, 1, 0);
             this.materialTable.Controls.Add(this.labelThickness, 2, 0);
             this.materialTable.Controls.Add(this.thicknessBox, 3, 0);
-            this.materialTable.Controls.Add(this.machineWarningLabel, 0, 1);
+            this.materialTable.Controls.Add(this.labelProcess, 0, 1);
+            this.materialTable.Controls.Add(this.processBox, 1, 1);
+            this.materialTable.SetColumnSpan(this.processBox, 3);
+            this.materialTable.Controls.Add(this.machineWarningLabel, 0, 2);
             this.materialTable.SetColumnSpan(this.machineWarningLabel, 4);
             this.materialTable.Dock = System.Windows.Forms.DockStyle.Fill;
             this.materialTable.Name = "materialTable";
-            this.materialTable.RowCount = 2;
+            this.materialTable.RowCount = 3;
             this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 0F));
             this.materialTable.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 38F));
             this.materialTable.TabIndex = 0;
             //
@@ -338,6 +344,27 @@
             this.thicknessBox.DropDownWidth = 220;
             this.thicknessBox.Size = new System.Drawing.Size(170, 24);
             this.thicknessBox.TabIndex = 5;
+            //
+            // labelProcess
+            //
+            this.labelProcess.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.labelProcess.AutoSize = true;
+            this.labelProcess.Name = "labelProcess";
+            this.labelProcess.TabIndex = 6;
+            this.labelProcess.Text = "Process :";
+            this.labelProcess.Visible = false;
+            this.toolTip.SetToolTip(this.labelProcess, "What the nest's post cuts this material and thickness with, such as an amperage. Default is the first row in the post's settings.");
+            //
+            // processBox
+            //
+            this.processBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.processBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.processBox.FormattingEnabled = true;
+            this.processBox.Name = "processBox";
+            this.processBox.Size = new System.Drawing.Size(440, 24);
+            this.processBox.TabIndex = 7;
+            this.processBox.Visible = false;
+            this.toolTip.SetToolTip(this.processBox, "What the nest's post cuts this material and thickness with, such as an amperage. Default is the first row in the post's settings.");
             //
             // machineWarningLabel
             //
@@ -546,6 +573,8 @@
         private System.Windows.Forms.ComboBox materialBox;
         private System.Windows.Forms.Label labelThickness;
         private OpenNest.Controls.ThicknessComboBox thicknessBox;
+        private System.Windows.Forms.Label labelProcess;
+        private System.Windows.Forms.ComboBox processBox;
         private System.Windows.Forms.Label machineWarningLabel;
         private System.Windows.Forms.Label datesLabel;
         private System.Windows.Forms.TabPage defaultsPage;

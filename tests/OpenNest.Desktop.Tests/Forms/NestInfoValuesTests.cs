@@ -14,6 +14,7 @@ public class NestInfoValuesTests
         nest.Notes = "rush";
         nest.Thickness = 0.25;
         nest.ThicknessName = "1/4\"";
+        nest.CutProcess = "130/1";
         nest.Material = new Material("Steel", "A36");
         nest.Status = NestStatus.ToBeCut;
         nest.MadeBy = "someone";
@@ -46,6 +47,7 @@ public class NestInfoValuesTests
         Assert.Equal("rush", target.Notes);
         Assert.Equal(0.25, target.Thickness);
         Assert.Equal("1/4\"", target.ThicknessName);
+        Assert.Equal("130/1", target.CutProcess);
         Assert.Equal("Steel", target.Material.Name);
         Assert.Equal("A36", target.Material.Grade);
         Assert.Equal(NestStatus.ToBeCut, target.Status);
@@ -104,6 +106,17 @@ public class NestInfoValuesTests
         Assert.Equal(before, NestInfoValues.UndoableKey(nest));
 
         nest.Customer = "Other";
+        Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
+    }
+
+    [Fact]
+    public void UndoableKey_RecordsAProcessChange()
+    {
+        var nest = InfoNest();
+        var before = NestInfoValues.UndoableKey(nest);
+
+        (NestInfoValues.FromNest(nest) with { CutProcess = "" }).ApplyTo(nest);
+
         Assert.NotEqual(before, NestInfoValues.UndoableKey(nest));
     }
 

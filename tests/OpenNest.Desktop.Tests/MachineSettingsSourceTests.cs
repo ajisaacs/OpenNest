@@ -93,6 +93,27 @@ public sealed class MachineSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void ProcessPostFor_OffersTheProcessesOfTheServersPostSettings()
+    {
+        var post = new SharedSettingsSourceTests.JsonPost();
+        var machine = new MachineConfig { Name = "Plasma", PostProcessor = SharedSettingsSource.PostKey(post) };
+        server.Hold(SharedSettingKinds.Machine, machine.Id.ToString("D"), SharedMachineProvider.Serialize(machine));
+        server.Hold(SharedSettingKinds.Post, SharedSettingsSource.PostKey(post), "{\"rows\":2}");
+        using var shared = server.Source(Path.Combine(directory, "cache.json"));
+        var machines = Machines(shared);
+        var nest = new Nest("N") { Machine = new NestMachine(machine.Id, machine.Name) };
+
+        var offered = machines.ProcessPostFor(nest, [post]);
+        Assert.Equal("{\"rows\":2}", offered!.ProcessChoices("", 0, Units.Inches).Single().Key);
+
+        // Settings that cannot be read offer nothing, and neither does another post or no machine.
+        post.Refuse = true;
+        Assert.Null(machines.ProcessPostFor(nest, [post]));
+        Assert.Null(machines.ProcessPostFor(nest, [new PostProcessorLoaderTests.MaterialPost()]));
+        Assert.Null(machines.ProcessPostFor(new Nest("N"), [post]));
+    }
+
+    [Fact]
     public void LegacyClamps_GoOntoTheOnlyMachineOnce()
     {
         var only = SaveLocalMachine("Only");

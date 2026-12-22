@@ -98,6 +98,52 @@ public class EditNestInfoFormTests
     private static IEnumerable<Control> Descendants(Control parent) =>
         parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Descendants(c)));
 
+    private sealed class TwoAmperages : IPostProcessChoices
+    {
+        public IReadOnlyList<PostProcessChoice> ProcessChoices(string material, double thickness, Units units) =>
+            thickness == 0.5
+                ? [new("260/1", "260 A"), new("130/1", "130 A")]
+                : [new("130/1", "130 A")];
+    }
+
+    [Fact]
+    public void ProcessList_ShowsOnlyWithAChoice_AndSavesIt()
+    {
+        RunSta(() =>
+        {
+            using var form = new EditNestInfoForm();
+            var nest = AcceptanceNest();
+            nest.Thickness = 0.25;
+            form.SetProcessPost(new TwoAmperages());
+            form.LoadNestInfo(nest);
+            form.Show();
+            Application.DoEvents();
+            var process = (ComboBox)form.Controls.Find("processBox", true).Single();
+            var thickness = form.Controls.Find("thicknessBox", true).Single();
+            var group = form.Controls.Find("materialGroup", true).Single();
+            var dates = form.Controls.Find("datesLabel", true).Single();
+            var oneProcessHeight = group.Height;
+            Assert.False(process.Visible);
+
+            thickness.Text = "0.5";
+            Assert.True(process.Visible);
+            Assert.True(group.Height > oneProcessHeight);
+            Assert.True(dates.Top >= group.Bottom && dates.Bottom <= dates.Parent!.ClientSize.Height);
+            Assert.Equal(new[] { "Default: 260 A", "260 A", "130 A" }, process.Items.Cast<string>());
+            process.SelectedIndex = 2;
+            form.SaveNestInfo(nest);
+            Assert.Equal("130/1", nest.CutProcess);
+
+            thickness.Text = "0.25";
+            Assert.True(process.Visible); // the picked 130 A is still what is saved
+            process.SelectedIndex = 0;
+            thickness.Text = "0.3";
+            Assert.False(process.Visible);
+            Assert.Equal(oneProcessHeight, group.Height);
+            form.Close();
+        });
+    }
+
     [Fact]
     public void JobNumber_LoadsAndSavesSeveralJobs()
     {

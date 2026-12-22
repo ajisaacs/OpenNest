@@ -30,6 +30,10 @@ namespace OpenNest.Forms
         // The default cost the box was filled with and its text: an untouched box keeps the exact value.
         private double? shownDefaultCost;
         private string shownDefaultCostText = "";
+        private IPostProcessChoices processPost;
+        private NestProcessPicker process = new(null, new NestInfoValues());
+        private bool showingProcess;
+        private const int ProcessRowHeight = 32;
 
         public EditNestInfoForm()
         {
@@ -62,12 +66,19 @@ namespace OpenNest.Forms
             {
                 EnableCheck();
                 RefreshMachineWarning();
+                RefreshProcess();
             };
             materialBox.TextChanged += (sender, e) =>
             {
                 RefreshMachineThicknesses();
                 RefreshMachineWarning();
+                RefreshProcess();
                 EnableCheck();
+            };
+            processBox.SelectedIndexChanged += (sender, e) =>
+            {
+                if (!showingProcess)
+                    process.Pick(processBox.SelectedIndex);
             };
             defaultCostBox.TextChanged += (sender, e) => EnableCheck();
             EnableCheck();
@@ -344,6 +355,37 @@ namespace OpenNest.Forms
             machineWarningLabel.Text = warning ?? "";
         }
 
+        /// <summary>
+        /// The post of the nest's machine when it offers processes (such as amperages) to choose
+        /// between, or null. Set it before <see cref="LoadNestInfo"/>.
+        /// </summary>
+        public void SetProcessPost(IPostProcessChoices post) => processPost = post;
+
+        private void RefreshProcess()
+        {
+            process.Refresh(ReadMaterial().Name, thicknessBox.TryGetValue(out _) ? Thickness : 0, GetUnits());
+            ShowProcess();
+        }
+
+        // Lists the processes, or takes the whole row away when there is nothing to choose.
+        private void ShowProcess()
+        {
+            showingProcess = true;
+            processBox.BeginUpdate();
+            processBox.Items.Clear();
+            processBox.Items.AddRange(process.Entries.Select(entry => entry.Text).ToArray());
+            processBox.SelectedIndex = process.SelectedIndex;
+            processBox.EndUpdate();
+            showingProcess = false;
+
+            var height = process.IsShown ? ProcessRowHeight : 0;
+            var grow = height - (int)materialTable.RowStyles[1].Height;
+            labelProcess.Visible = processBox.Visible = process.IsShown;
+            materialTable.RowStyles[1].Height = height;
+            materialGroup.Height += grow;
+            datesLabel.Top += grow;
+        }
+
         public NestStatus Status
         {
             get { return statusBox.SelectedItem is NestStatus status ? status : NestStatus.Quote; }
@@ -403,6 +445,7 @@ namespace OpenNest.Forms
             thicknessBox.Units = GetUnits();
             RefreshMachineThicknesses();
             RefreshMachineWarning();
+            RefreshProcess();
             EnableCheck();
         }
 
@@ -451,6 +494,7 @@ namespace OpenNest.Forms
             DateLastModified = DateLastModified,
             Thickness = Thickness,
             ThicknessName = ThicknessName,
+            CutProcess = process.Key,
             MaterialName = MaterialName,
             MaterialGrade = MaterialGrade,
             Status = Status,
@@ -496,6 +540,8 @@ namespace OpenNest.Forms
             loadedThicknessText = thicknessBox.Text;
             loadedMaterialText = materialBox.Text;
             RefreshMachineWarning();
+            process = new NestProcessPicker(processPost, values);
+            ShowProcess();
         }
 
         public void SaveNestInfo(Nest nest)
