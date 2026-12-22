@@ -81,10 +81,14 @@ settings you used last on this PC are used instead. The leads are on the left; *
    **Arc** lead-in has a **Radius** and a **Sweep angle**: how much of a circle the arc
    is, in degrees from 1 to 180. 90 is a quarter circle; 180, the default, is a half
    circle. **Round lead-in angles to every** rounds approach angles to that many degrees.
+   **Feed**, the last field under the type's, is the share of the cut feed the machine
+   runs on the lead, from 10 to 100 % in steps of 5 (default 100). It keeps its value when
+   you change the type, and is unavailable with **None**.
    When the settings are saved for a machine thickness, only the leads a machine
    thickness can hold are offered: no **Line + Line**, no sweep angle (arcs are half
    circles) and no **Clean Hole** on the **Outside** tab.
-3. **Lead-out.** **None**, **Line** or **Arc**. Beside the fields, a sample part with a
+3. **Lead-out.** **None**, **Line** or **Arc**, with its own **Feed** below its fields.
+   Beside the fields, a sample part with a
    hole shows the leads and pierce points as you change them; the tab's own contour is
    drawn strong.
 4. **Tabs** leave small uncut gaps that hold parts in the sheet. Tick **Add tabs to hold
