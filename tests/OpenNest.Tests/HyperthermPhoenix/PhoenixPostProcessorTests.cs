@@ -92,13 +92,13 @@ public class PhoenixPostProcessorTests
 
         var expected =
             "(N26-0001)\r\n(DATE : 12-21-26)\r\n(MATERIAL = Mild Steel, 1/4)\r\n"
-            + "(THICKNESS = .25)\r\n(PLATE SIZE = 120 X 60 )\r\n(AMPERAGE = 130)\r\n"
+            + "(THICKNESS = .25)\r\n(PLATE SIZE = 60 X 120 )\r\n(AMPERAGE = 130)\r\n"
             + "G20\r\nG91\r\nM19 (Cancel All Stations)\r\nG92X0.Y0.\r\n"
             + "M51 (HEIGHT SENSOR ON)\r\n"
             // The hole: compensated, height sensor off, four quarter arcs.
             + "G00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-            + "F150 (Contour 1 Internal Feedrate)\r\n"
             + "G01X.5Y0.\r\n"
+            + "F150 (Contour 1 Internal Feedrate)\r\n"
             + "G03X-.5Y.5I-.5J0.\r\nG03X-.5Y-.5I0.J-.5\r\n"
             + "G03X.5Y-.5I.5J0.\r\nG03X.5Y.5I0.J.5\r\n"
             + "M08\r\nG40\r\nM51 (HS ON)\r\n"
@@ -110,6 +110,15 @@ public class PhoenixPostProcessorTests
             + "M08\r\nG40\r\n"
             + "M19\r\nM50\r\nM02\r\n";
         Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void PlateSize_WritesTheYExtentFirst()
+    {
+        // 60 wide (Y) by 120 long (X): the machine's programs name the Y extent first.
+        var text = PostText(NestOf("Mild Steel", PlateOf(new Vector(1, 1))));
+
+        Assert.Contains("\r\n(PLATE SIZE = 60 X 120 )\r\n", text);
     }
 
     [Fact]
@@ -771,7 +780,7 @@ public class PhoenixPostProcessorTests
 
         var expected =
             "M51 (HEIGHT SENSOR ON)\r\nG00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-            + "F150 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\n"
+            + "G01X.25Y0.\r\nF150 (Contour 1 Internal Feedrate)\r\n"
             + "G03X-.25Y.25I-.25J0.\r\nG03X-.25Y-.25I0.J-.25\r\n"
             + "G03X.25Y-.25I.25J0.\r\nG03X.25Y.25I0.J.25\r\n"
             + "M50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\nG01X-.088Y.088\r\n"
@@ -931,13 +940,13 @@ public class PhoenixPostProcessorTests
             + "G59 V602 F250\r\nG59 V603 F0.1\r\nG59 V604 F150\r\n";
         Assert.Contains(
             "G00X4.Y6.\r\n" + trueHole + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-                + "F54 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\n",
+                + "G01X.25Y0.\r\nF54 (Contour 1 Internal Feedrate)\r\n",
             text);
         Assert.Contains(
             "G03X.25Y.25I0.J.25\r\nM50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\n"
                 + "G01X-.088Y.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\n"
                 + "G00X3.838Y-.088\r\nM50 (HS OFF)\r\n" + Process + "G41\r\nM07\r\n"
-                + "M50 (HS OFF)\r\nF150 (Contour 2 Internal Feedrate)\r\nG01X.5Y0.\r\n",
+                + "M50 (HS OFF)\r\nG01X.5Y0.\r\nF150 (Contour 2 Internal Feedrate)\r\n",
             text);
     }
 

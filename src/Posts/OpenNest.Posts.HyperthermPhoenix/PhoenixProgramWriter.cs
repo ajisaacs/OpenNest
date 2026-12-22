@@ -141,7 +141,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, $"(MATERIAL = {material})");
             // The process row's thickness: the one the cut chart runs.
             Line(w, $"(THICKNESS = {Coordinate(process.Thickness)})");
-            var size = $"{Size(plate.Size.Length)} X {Size(plate.Size.Width)}";
+            // The Y extent (width) first, as the machine's own programs write it.
+            var size = $"{Size(plate.Size.Width)} X {Size(plate.Size.Length)}";
             Line(w, $"(PLATE SIZE = {size} )");
             Line(w, $"(AMPERAGE = {Value(process.Amps)})");
             Line(w, "G20");
@@ -206,11 +207,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, compensation);
             Line(w, "M07");
             if (isHole)
-            {
                 Line(w, "M50 (HS OFF)");
-                if (feeds)
-                    Line(w, $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)");
-            }
 
             var externalFeed = external && feeds;
             var leadIns = LeadIns(contour).ToList();
@@ -218,6 +215,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
             foreach (var motion in leadIns)
                 WriteMotion(motion, w);
+
+            // A hole's feed comes after its lead-in, as production writes it.
+            if (isHole && feeds)
+                Line(w, $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)");
 
             if (externalFeed)
             {
