@@ -358,11 +358,11 @@ public sealed record ShopRatesEdit
         if (!double.IsFinite(LaborRate) || LaborRate < 0)
             problems.Add("The labor rate must be zero or more.");
         if (!double.IsFinite(SetupMinutes) || SetupMinutes < 0)
-            problems.Add("The setup time must be zero or more.");
+            problems.Add("Setup per program must be zero or more.");
         if (!double.IsFinite(SalvageRate) || SalvageRate is < 0 or > 1)
-            problems.Add("The remnant salvage rate must be from 0 to 1.");
+            problems.Add("Salvage rate must be from 0 to 1.");
         if (!double.IsFinite(MinimumDimension) || MinimumDimension < 0)
-            problems.Add("The remnant minimum dimension must be zero or more.");
+            problems.Add("Smallest side kept must be zero or more.");
         if (new[] { LoadMinutesPerSheet, OnePersonMinutes, TwoPeopleMinutes, CraneMinutes }.Any(m => !double.IsFinite(m) || m < 0))
             problems.Add("Handling times must be zero or more.");
         if (new[] { TwoPeopleWeight, CraneWeight, FlimsyRatio }.Any(m => !double.IsFinite(m) || m < 0))
