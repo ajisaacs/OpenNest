@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.Posting;
@@ -459,6 +460,82 @@ public class PhoenixPostProcessorTests
         Assert.Matches(@"^M07\r\n(G01X[^\r\n]+\r\n)+M08\r\nG40\r\nM19\r\nM50\r\nM02\r\n$",
             LastContour(text));
         Assert.Equal(2, Regex.Matches(text, @"\r\nF150 \(Contour").Count);
+    }
+
+    /// <summary>
+    /// The default config with a copy of its first (Mild Steel 1/4) row, edited, ahead of it.
+    /// </summary>
+    private static PhoenixPostConfig ConfigWithRow(Action<PhoenixProcess> edit)
+    {
+        var config = new PhoenixPostConfig();
+        var row = JsonSerializer.Deserialize<PhoenixProcess>(
+            JsonSerializer.Serialize(config.Processes[0]))!;
+        edit(row);
+        config.Processes.Insert(0, row);
+        return config;
+    }
+
+    private static string PostText(PhoenixPostConfig config, Nest nest)
+    {
+        using var ms = new MemoryStream();
+        new PhoenixPostProcessor(config) { Clock = () => Date }.Post(nest, ms);
+        return Encoding.ASCII.GetString(ms.ToArray());
+    }
+
+    [Fact]
+    public void Numbers_RoundHalfAwayFromZero()
+    {
+        var config = ConfigWithRow(p => p.Thickness = 0.3125);
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1.0625, 1)));
+        nest.Thickness = 0.3125;
+
+        var text = PostText(config, nest);
+
+        Assert.Contains("\r\n(THICKNESS = .313)\r\n", text);
+        Assert.Contains("\r\nG00X6.063Y6.\r\n", text);
+    }
+
+    [Fact]
+    public void ThicknessComment_IsTheProcessRowsThickness()
+    {
+        var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+        nest.Thickness = 0.2509;
+
+        Assert.Contains("\r\n(THICKNESS = .25)\r\n", PostText(nest));
+    }
+
+    [Fact]
+    public void Comments_CannotBeClosedEarlyOrCarryNonAscii()
+    {
+        var config = ConfigWithRow(p => p.MaterialName = "Mild (A36) Steel");
+        var nest = NestOf("Mild (A36) Steel", PlateOf(new Vector(1, 1)));
+        nest.Name = "JOB (A) \u00e9";
+
+        var text = PostText(config, nest);
+
+        Assert.StartsWith("(JOB [A] -)\r\n", text);
+        Assert.Contains("\r\n(MATERIAL = Mild [A36] Steel, 1/4)\r\n", text);
+    }
+
+    [Fact]
+    public void Feeds_KeepOneDecimal()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.ExternalFeed = 52.8;
+            p.InternalFeed = 79.25;
+        });
+        config.MarkFeed = 120.25;
+        var drawing = MarkedSquare();
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(drawing, new Vector(1, 1)));
+
+        var lines = PostText(config, NestOf("Mild Steel", plate)).Split("\r\n");
+
+        Assert.Contains("F120.3", lines);
+        Assert.Contains("F79.3 (Contour 1 Internal Feedrate)", lines);
+        Assert.Contains("F52.8 (External Lead-in Feedrate)", lines);
+        Assert.Contains("F52.8 (Contour 2 External Feedrate)", lines);
     }
 
     [Fact]

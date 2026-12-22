@@ -10,7 +10,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
     {
         public const int Decimals = 3;
 
-        public static double Round(double value) => System.Math.Round(value, Decimals);
+        // The machine's programs round half away from zero (0.3125 is .313, 0.0625 is .063);
+        // Math.Round's default, half to even, would write .312 and .062.
+        private static double RoundAway(double value, int decimals) =>
+            System.Math.Round(value, decimals, System.MidpointRounding.AwayFromZero);
+
+        public static double Round(double value) => RoundAway(value, Decimals);
 
         /// <summary>
         /// A coordinate (X, Y, I, J): at most 3 decimals, a leading zero dropped and a whole
@@ -35,15 +40,36 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <c>34</c>, <c>1.99</c>, <c>0.11</c>.
         /// </summary>
         public static string Value(double value) =>
-            value.ToString("0.####", CultureInfo.InvariantCulture);
+            RoundAway(value, 4).ToString("0.####", CultureInfo.InvariantCulture);
 
         /// <summary>A plate dimension: <c>120</c>, <c>120.5</c>.</summary>
         public static string Size(double value) =>
-            value.ToString("0.###", CultureInfo.InvariantCulture);
+            RoundAway(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
 
-        /// <summary>A feed rate, a whole number.</summary>
+        /// <summary>A feed rate, at most one decimal: <c>150</c>, <c>52.8</c>.</summary>
         public static string Feed(double value) =>
-            System.Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+            RoundAway(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Text safe inside a <c>( ... )</c> comment: <c>(</c> and <c>)</c> become <c>[</c> and
+        /// <c>]</c> so the comment cannot end early, and any character that is not printable
+        /// ASCII becomes <c>-</c>.
+        /// </summary>
+        public static string Comment(string text)
+        {
+            var chars = (text ?? "").ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                chars[i] = chars[i] switch
+                {
+                    '(' => '[',
+                    ')' => ']',
+                    < ' ' or > '~' => '-',
+                    _ => chars[i],
+                };
+            }
+            return new string(chars);
+        }
 
         public static void Line(TextWriter writer, string text)
         {

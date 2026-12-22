@@ -129,11 +129,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private static void WriteHeader(Nest nest, Plate plate, PhoenixProcess process,
             DateTime date, TextWriter w)
         {
-            Line(w, $"({nest.Name})");
+            Line(w, $"({Comment(nest.Name)})");
             Line(w, $"(DATE : {date.ToString("MM-dd-yy", CultureInfo.InvariantCulture)})");
-            Line(w, $"(MATERIAL = {process.MaterialName}, {process.ThicknessLabel})");
-            Line(w, $"(THICKNESS = {Coordinate(nest.Thickness)})");
-            Line(w, $"(PLATE SIZE = {Size(plate.Size.Length)} X {Size(plate.Size.Width)} )");
+            var material = Comment($"{process.MaterialName}, {process.ThicknessLabel}");
+            Line(w, $"(MATERIAL = {material})");
+            // The process row's thickness: the one the cut chart runs.
+            Line(w, $"(THICKNESS = {Coordinate(process.Thickness)})");
+            var size = $"{Size(plate.Size.Length)} X {Size(plate.Size.Width)}";
+            Line(w, $"(PLATE SIZE = {size} )");
             Line(w, $"(AMPERAGE = {Value(process.Amps)})");
             Line(w, "G20");
             Line(w, "G91");

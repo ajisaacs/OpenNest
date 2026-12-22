@@ -18,7 +18,7 @@ driving an HPR260XD plasma. This page describes what the post writes today.
 (N26-0001)                       nest name
 (DATE : 12-21-26)                MM-DD-YY
 (MATERIAL = Mild Steel, 1/4)     process material name and thickness label
-(THICKNESS = .25)
+(THICKNESS = .25)                the process row's thickness (what the cut chart runs)
 (PLATE SIZE = 120 X 60 )         plate length X width, with a space before ')'
 (AMPERAGE = 130)
 G20
@@ -27,6 +27,11 @@ M19 (Cancel All Stations)
 G92X0.Y0.
 M51 (HEIGHT SENSOR ON)
 ```
+
+Text from names (the nest name, the material name and thickness label) is cleaned before it
+goes into a comment: `(` and `)` become `[` and `]`, so the comment cannot end early, and any
+character that is not printable ASCII (accented letters, tabs) becomes `-`. A nest named
+`JOB (A) é` is written `(JOB [A] -)`.
 
 A plate with etch marks adds, after `M51 (HEIGHT SENSOR ON)`, the process selection and the
 plasma station, then its marks (see [Etch marks](#etch-marks)):
@@ -119,7 +124,10 @@ M51 (HS ON)                      holes only
 - Coordinates (X, Y, I, J, header thickness): at most 3 decimals, trailing zeros trimmed, a
   leading zero dropped and a whole number keeping its dot: `X0.`, `Y59.`, `.125`, `-.25`.
 - Process values (G59 F words, G43 kerf): leading zero kept and no forced dot: `F34`, `F1.99`,
-  `F0.11`, `G43X0.071`. Feed words are whole numbers (`F150`).
+  `F0.11`, `G43X0.071`. Feed words have at most one decimal, trailing zeros trimmed (`F150`,
+  `F52.8`); so does the mark feed.
+- Every number rounds half away from zero, as the machine's own programs do: a thickness of
+  0.3125 is written `.313` and 0.0625 is `.063`.
 
 ## Process table
 
