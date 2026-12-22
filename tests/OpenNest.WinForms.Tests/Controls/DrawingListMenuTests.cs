@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
 using OpenNest.Controls;
@@ -59,6 +60,33 @@ public class DrawingListMenuTests
         Assert.Equal(1, raised);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RightPressSelectsTheRowTheMenuActsOn(bool anotherIsSelected) => RunSta(() =>
+    {
+        using var list = new PressableDrawingListBox { Size = new Size(260, 400) };
+        var other = new Drawing("a", new CNC.Program());
+        var pressed = new Drawing("b", new CNC.Program());
+        list.Items.Add(other);
+        list.Items.Add(pressed);
+        _ = list.Handle;
+        if (anotherIsSelected)
+            list.SelectedItem = other;
+        Drawing? deleted = null;
+        list.DeleteRequested += (_, drawing) => deleted = drawing;
+
+        var row = list.GetItemRectangle(1);
+        list.Press(new MouseEventArgs(MouseButtons.Right, 1, row.Left + 20, row.Top + 20, 0));
+
+        Assert.Same(pressed, list.SelectedItem);
+        Assert.False(Open(list));
+        var delete = Assert.Single(Shown(list));
+        Assert.Equal("Delete", delete.Text);
+        delete.PerformClick();
+        Assert.Same(pressed, deleted);
+    });
+
     /// <summary>Runs the menu's Opening handlers and returns whether they cancelled it.</summary>
     private static bool Open(DrawingListBox list)
     {
@@ -74,4 +102,9 @@ public class DrawingListMenuTests
 
     private static void RunSta(System.Action action) =>
         StaTestThread.Run(action, TimeSpan.FromMinutes(3), "The STA test did not complete.");
+
+    private sealed class PressableDrawingListBox : DrawingListBox
+    {
+        public void Press(MouseEventArgs e) => OnMouseDown(e);
+    }
 }

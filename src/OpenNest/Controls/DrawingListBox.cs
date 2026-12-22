@@ -353,6 +353,11 @@ namespace OpenNest.Controls
             base.OnMouseDown(e);
             lastClickLocation = e.Location;
 
+            // A list box selects only on a left press; the context menu acts on the selected
+            // drawing, so select the row under the pointer before the menu opens.
+            if (e.Button == MouseButtons.Right && DrawingAt(e.Location) is Drawing rightPressed)
+                SelectedItem = rightPressed;
+
             // Pick the part up on the press. Waiting for Click loses the pickup
             // whenever the mouse moves a few pixels first: the drag that starts
             // takes mouse capture and the list never raises Click.
