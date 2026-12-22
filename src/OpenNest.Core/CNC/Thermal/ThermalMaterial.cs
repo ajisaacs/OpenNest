@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 
 namespace OpenNest.CNC.Thermal
 {
@@ -21,32 +20,27 @@ namespace OpenNest.CNC.Thermal
             if (string.IsNullOrWhiteSpace(name))
                 return MildSteel;
 
-            var words = Words(name);
-            if (IsStainless(name, words))
+            var text = name.Trim();
+            if (IsStainless(text))
                 return StainlessSteel;
-            return IsAluminum(name, words) ? Aluminum : MildSteel;
+            return IsAluminum(text) ? Aluminum : MildSteel;
         }
 
         // SS400 is a structural carbon steel, and 6XN (AL-6XN) a stainless alloy.
-        private static bool IsStainless(string name, string[] words) =>
+        // SS counts only at the front: "A1011 SS" is structural steel.
+        private static bool IsStainless(string name) =>
             Has(name, "stainless") || Has(name, "304") || Has(name, "316") || Has(name, "430") || Has(name, "6XN")
-            || LeadsWith(words, "SS") && !LeadsWith(words, "SS400");
+            || Starts(name, "SS") && !string.Equals(name.Split(' ')[0], "SS400", StringComparison.OrdinalIgnoreCase);
 
-        // Alloy steel and aluminized steel are steels whose names only begin like aluminum.
-        private static bool IsAluminum(string name, string[] words) =>
+        private static bool IsAluminum(string name) =>
             Has(name, "5052") || Has(name, "6061") || Has(name, "3003")
-            || words.Any(word => Starts(word, "alum") && !Starts(word, "aluminiz"))
-            || LeadsWith(words, "AL") && !LeadsWith(words, "alloy") && !LeadsWith(words, "aluminiz");
+            || (Has(name, "alum") || Starts(name, "AL")) && !IsSteelNamedLikeAluminum(name);
 
-        private static string[] Words(string name) =>
-            name.Split([' ', '-', '/', ',', '.', '(', ')', '_'], StringSplitOptions.RemoveEmptyEntries);
+        private static bool IsSteelNamedLikeAluminum(string name) =>
+            Has(name, "alloy steel") || Has(name, "aluminiz") || Has(name, "galvalume");
 
-        // Abbreviations count only at the front: "A1011 SS" is structural steel.
-        private static bool LeadsWith(string[] words, string value) =>
-            words.Length > 0 && Starts(words[0], value);
-
-        private static bool Starts(string word, string value) =>
-            word.StartsWith(value, StringComparison.OrdinalIgnoreCase);
+        private static bool Starts(string text, string value) =>
+            text.StartsWith(value, StringComparison.OrdinalIgnoreCase);
 
         private static bool Has(string text, string value) =>
             text.Contains(value, StringComparison.OrdinalIgnoreCase);

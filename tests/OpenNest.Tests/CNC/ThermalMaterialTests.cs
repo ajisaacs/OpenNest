@@ -16,6 +16,7 @@ public class ThermalMaterialTests
     [InlineData("316L")]
     [InlineData("430")]
     [InlineData("Alloy 316")]
+    [InlineData("SS4003")]
     [InlineData("AL6XN")]
     [InlineData("AL-6XN")]
     [InlineData("AL 6XN")]
@@ -35,6 +36,10 @@ public class ThermalMaterialTests
     [InlineData("6061-T6")]
     [InlineData("3003")]
     [InlineData("Alloy 6061")]
+    [InlineData("Alloy 5083")]
+    [InlineData("Alloy 7075-T6")]
+    [InlineData("6063ALUM")]
+    [InlineData("1/8\"Aluminum")]
     public void AluminumNames(string name) => AssertPreset(ThermalMaterial.Aluminum, name);
 
     [Theory]
@@ -45,6 +50,7 @@ public class ThermalMaterialTests
     [InlineData("Galvalume")]
     [InlineData("SS400")]
     [InlineData("ss400 ")]
+    [InlineData("SS400 1/4")]
     [InlineData("Mild Steel SS400")]
     [InlineData("A1011 SS 36")] // SS is structural steel in this grade
     [InlineData("A36")]
