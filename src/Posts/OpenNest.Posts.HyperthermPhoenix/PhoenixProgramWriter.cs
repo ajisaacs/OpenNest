@@ -25,6 +25,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private Vector _source;
         private int _contourNumber;
         private bool _previousWasHole;
+        // Whether height control is on: an M50 turns it off, an M51 back on.
+        private bool _heightOn;
 
         public PhoenixProgramWriter(PhoenixPostConfig config)
         {
@@ -111,6 +113,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _source = Vector.Zero;
             _contourNumber = 0;
             _previousWasHole = false;
+            _heightOn = true;
 
             WriteHeader(nest, plate, process, date, w);
             var contours = plate.CutParts.SelectMany(PartCuts).ToList();
@@ -207,7 +210,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, $"G00{Delta(contour.Pierce)}");
             // A hole after a hole: the height sensor is turned off before the process block too.
             if (isHole && _previousWasHole)
-                Line(w, "M50 (HS OFF)");
+                HeightOff("M50 (HS OFF)", w);
             _previousWasHole = isHole;
             WriteProcess(posted, w);
             if (compensation != null)
@@ -215,9 +218,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "M07");
             if (isHole)
             {
-                Line(w, "M50 (HS OFF)");
+                HeightOff("M50 (HS OFF)", w);
                 if (posted.FreezeHoles)
-                    Line(w, "M50 N");
+                    HeightOff("M50 N", w);
             }
 
             var externalFeed = external && feeds;
@@ -258,13 +261,18 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 if (i == closed)
                 {
                     if (isHole && feeds && Round(earlyOff) > 0)
-                        Line(w, $"M50 H-{Value(earlyOff)} (Early Off)");
+                        HeightOff($"M50 H-{Value(earlyOff)} (Early Off)", w);
                     if (freeze)
-                        Line(w, "M50 (Head Freeze External)");
+                        HeightOff("M50 (Head Freeze External)", w);
                 }
                 // A cut-off's overcut past the plate edge runs with the head height frozen.
                 foreach (var (_, locks) in contour.HeadLocks.Where(change => change.Before == i))
-                    Line(w, locks ? "M50 N" : "M51(FREEZE OFF)");
+                {
+                    if (locks)
+                        HeightOff("M50 N", w);
+                    else
+                        HeightOn("M51(FREEZE OFF)", w);
+                }
                 if (i == contour.Cuts.Count)
                     break;
                 WriteMotion(contour.Cuts[i], w);
@@ -272,12 +280,28 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             Line(w, retract && !open && !cutOff ? "M08 RT" : "M08");
             Line(w, "G40");
+            // A cut that turned height control off turns it back on after its M08 / G40, once,
+            // as ProNest's post does (CFF torch off, kerf off, then [FORCE AHCON]: l.10897-10908,
+            // l.8157-8168). A head-locked cut-off already did, after its locked stretch.
             if (isHole && posted.FreezeHoles)
-                Line(w, "M51(FREEZE OFF)");
-            // Every cut that turned the height control off turns it back on, as ProNest does. A
-            // head-locked cut-off already did, after its locked stretch.
-            if (isHole || freeze)
-                Line(w, "M51 (HS ON)");
+                HeightOn("M51(FREEZE OFF)", w);
+            HeightOn("M51 (HS ON)", w);
+        }
+
+        /// <summary>Writes an M50 variant: height control is off until the next M51.</summary>
+        private void HeightOff(string code, TextWriter w)
+        {
+            Line(w, code);
+            _heightOn = false;
+        }
+
+        /// <summary>Writes the M51 only when height control is off; never two in a row.</summary>
+        private void HeightOn(string code, TextWriter w)
+        {
+            if (_heightOn)
+                return;
+            Line(w, code);
+            _heightOn = true;
         }
 
         /// <summary>The cut as the retract planner sees it: pierce, end, flattened path.</summary>

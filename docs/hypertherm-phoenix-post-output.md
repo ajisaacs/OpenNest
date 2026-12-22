@@ -112,10 +112,14 @@ M51(FREEZE OFF)                  holes, when the process has Freeze holes
 M51 (HS ON)                      holes, and outsides that got Head Freeze
 ```
 
-Every cut that turns the height control off with an `M50` (a hole's `M50 (HS OFF)`, Head
-Freeze, Early Off) turns it back on with `M51 (HS ON)` after its `M08` / `G40`, as ProNest's
-Phoenix post does; a closed outside without a Head Freeze, an open cut and a cut-off write none
-(a head-locked cut-off's `M51(FREEZE OFF)` already follows its locked stretch).
+The post tracks the height control's state as ProNest's Phoenix post does (CFF `[AHCON]`,
+`[FORCE AHCON]`, `[AHCOFF]`, l.8143-8183): every `M50` variant (`M50 (HS OFF)`, `M50 N`, Early
+Off, Head Freeze) turns it off, and a cut that left it off turns it back on with exactly one
+`M51` after its `M08` / `G40` (CFF torch off, kerf off, then `[FORCE AHCON]`, l.10897-10908). It
+is never written when height control is already on, so there are never two `M51`s in a row: a
+Freeze-holes hole ends with `M51(FREEZE OFF)` alone, a closed outside without a Head Freeze, an
+open cut and a cut-off write none, and a head-locked cut-off's `M51(FREEZE OFF)` after its
+locked stretch is its only one.
 
 A hole that follows another hole also gets `M50 (HS OFF)` right after its `G00`, before the
 process block, as the machine's own programs write it. The first hole after the header, the
@@ -173,7 +177,7 @@ marks or any other cut does not.
   none; cut-offs and open cuts never do.
 - **Freeze holes.** With the process's **Freeze holes** on, every hole gets `M50 N` right after
   its `M07` / `M50 (HS OFF)`, holding the torch height for the whole hole, and
-  `M51(FREEZE OFF)` (no space) after its `G40`, before `M51 (HS ON)`.
+  `M51(FREEZE OFF)` (no space) after its `G40` as its one `M51`.
 - **Head-locked cut-offs.** A cut-off whose overcut past the plate edge runs with the head
   height locked gets `M50 N` before the locked stretch and `M51(FREEZE OFF)` (no space) after
   it, before `M08`. Like every cut-off it has no compensation and no feed word.
@@ -257,7 +261,8 @@ Outside feed; a process with no rows cuts holes at its Hole feed.
 Each row holds the True Hole cut-chart values for one material, thickness and amps:
 **Material code**, **Gas code**, **Kerf (in)**, **Arc voltage**, **Pierce time (s)**,
 **Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed**, **Lead-in feed**
-(optional: the feed before the hole's lead-in; empty uses Feed) and **Max diameter (in)**. The first row matching the process row is used, and only when that process row's
+(optional: the feed before the hole's lead-in; empty uses Feed) and **Max diameter (in)**.
+The first row matching the process row is used, and only when that process row's
 **True Hole** box is ticked: then a round hole no larger than Max diameter gets these values in
 its process block and the row's Feed (no feed word when Feed is empty). Non-round holes and
 larger holes keep the process row's values. A process with no row here has no True Hole.
@@ -297,5 +302,6 @@ The post refuses, before writing anything:
   Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
   Hole row needs a Material code; a Gas code, Kerf, Arc voltage, Pierce height %, Cut height,
   Transfer height % and Max diameter above 0; a Pierce time of 0 or more (and a Feed and a
-  Lead-in feed above 0 or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
+  Lead-in feed above 0 or empty). A plate with etch marks needs a Mark feed above 0. The
+  message names the process,
   the table and the column to fix.

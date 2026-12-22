@@ -959,8 +959,10 @@ public class PhoenixPostProcessorTests
                 + "G03X-.094Y.094I-.094J0.\r\nG03X-.094Y-.094I0.J-.094\r\n"
                 + "G03X.094Y-.094I.094J0.\r\nG03X.094Y.094I0.J.094\r\n"
                 + "M50 H-0.053 (Early Off)\r\nM50 (Head Freeze External)\r\nG01X-.094Y0.\r\n"
-                + "M08\r\nG40\r\nM51(FREEZE OFF)\r\nM51 (HS ON)\r\n",
+                // One M51 turns height control back on (CFF [FORCE AHCON], l.8157-8168).
+                + "M08\r\nG40\r\nM51(FREEZE OFF)\r\nG00",
             text);
+        Assert.DoesNotContain("M51 (HS ON)", text);
         // The outside is not frozen.
         Assert.Single(Regex.Matches(text, "\r\nM50 N\r\n"));
         Assert.Single(Regex.Matches(text, @"\r\nM51\(FREEZE OFF\)\r\n"));
