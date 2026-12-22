@@ -93,11 +93,18 @@ G41 or G42                       closed contours only
 M07
 M50 (HS OFF)                     holes only
 F<feed> (...)                    see below; none on cut-offs and open cuts
-G01/G02/G03 ...                  lead-in, contour, overcut, lead-out
+G01/G02/G03 ...                  lead-in, contour
+M50 H-<early off> (Early Off)    holes, when the process has Early Off
+M50 (Head Freeze External)       before a lead-out, see below
+G01/G02/G03 ...                  overcut, lead-out
 M08
 G40                              after every cut, compensated or not
 M51 (HS ON)                      holes only
 ```
+
+A hole that follows another hole also gets `M50 (HS OFF)` right after its `G00`, before the
+process block, as the machine's own programs write it. The first hole after the header, the
+marks or any other cut does not.
 
 - **Compensation.** G41 leaves the part right of travel, G42 left of it. The side comes from the
   contour's actual winding, so the kerf is always in the scrap. Open cuts (cut-offs, common-line
@@ -108,7 +115,25 @@ M51 (HS ON)                      holes only
   closed outside contour gets `F<external feed> (External Lead-in Feedrate)` before its lead-in
   and `F<external feed> (Contour <n> External Feedrate)` before the contour itself. Cut-offs and
   other open cuts get no feed word at all: the control runs them at its cut-chart feed, as the
-  machine's own programs do. `<n>` counts contours from 1 within the program.
+  machine's own programs do. `<n>` counts contours from 1 within the program. A process with
+  **Write feeds** off writes no feed words on any cut, and no Early Off or Head Freeze either.
+- **Hole size.** A round hole (its contour, lead-in and lead-out aside, is arcs about one centre
+  turning a full 360 degrees) is sized by its diameter; any other hole by the longer side of its
+  bounding box.
+- **Hole feed classes.** With the process's **Hole feed classes** empty a hole cuts at the
+  internal feed. Otherwise the first class whose maximum size is at least the hole's size sets
+  the feed to the external feed times its factor (a hole exactly at a class's maximum belongs
+  to that class); a hole larger than every class cuts at the external feed.
+- **True Hole.** With **Use True Hole** on and a True Hole entry set, a round hole no larger
+  than its maximum diameter is posted with the True Hole values: its process block carries the
+  True Hole V503, V505, V600-V604 and G43 kerf, and its feed is the True Hole feed (no feed word
+  when that feed is empty). Larger holes and non-round holes keep the process's own values.
+- **Early Off.** When the process has an Early Off distance and writes feeds, every hole gets
+  `M50 H-<distance> (Early Off)` after its last contour move, before its lead-out (or at the
+  end of the hole when it has none). Outside contours never get it.
+- **Head Freeze.** When the process writes feeds, a hole or closed outside contour that has a
+  lead-out gets `M50 (Head Freeze External)` just before its first lead-out move (after Early
+  Off on a hole). A contour with no lead-out gets none; cut-offs and open cuts never do.
 - **Tail.** `M19`, `M50`, `M02`.
 
 ## Motion and numbers

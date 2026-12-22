@@ -590,6 +590,193 @@ public class PhoenixPostProcessorTests
             error.Message);
     }
 
+    /// <summary>
+    /// Adds a counterclockwise round hole: pierce at the centre, a radial line lead-in to the
+    /// right, one full circle and, optionally, a 45-degree 0.125 in lead-out.
+    /// </summary>
+    private static void AddHole(Program program, Vector center, double radius, bool leadOut)
+    {
+        var start = new Vector(center.X + radius, center.Y);
+        program.Codes.Add(new RapidMove(center));
+        program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(start, center, RotationType.CCW));
+        if (leadOut)
+        {
+            var end = new Vector(start.X - 0.088, start.Y + 0.088);
+            program.Codes.Add(new LinearMove(end) { Layer = LayerType.Leadout });
+        }
+    }
+
+    /// <summary>Adds the clockwise 10 x 10 outside of <see cref="SquareWithHole"/>.</summary>
+    private static void AddOutside(Program program, bool leadOut)
+    {
+        program.Codes.Add(new RapidMove(new Vector(-0.25, 5)));
+        program.Codes.Add(new LinearMove(new Vector(0, 5)) { Layer = LayerType.Leadin });
+        var corners = new[]
+        {
+            new Vector(0, 10), new Vector(10, 10), new Vector(10, 0), Vector.Zero, new Vector(0, 5),
+        };
+        foreach (var corner in corners)
+            program.Codes.Add(new LinearMove(corner) { Layer = LayerType.Cut });
+        if (leadOut)
+            program.Codes.Add(new LinearMove(new Vector(0.088, 5.088)) { Layer = LayerType.Leadout });
+    }
+
+    /// <summary>A nest of one part with the given round holes (centre, diameter) and outside.</summary>
+    private static Nest HolesNest(bool leadOuts, params (double X, double Y, double D)[] holes)
+    {
+        var program = new Program(Mode.Absolute);
+        foreach (var (x, y, d) in holes)
+            AddHole(program, new Vector(x, y), d / 2, leadOuts);
+        AddOutside(program, leadOuts);
+        return NestOfProgram(program);
+    }
+
+    [Fact]
+    public void Hole_WithEarlyOffAndLeadOut_FreezesTheHeadBeforeTheLeadOut()
+    {
+        var config = ConfigWithRow(p => p.EarlyOff = 0.083);
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(5, 5), 0.25, leadOut: true);
+        AddOutside(program, leadOut: false);
+        var nest = NestOfProgram(program);
+
+        var text = PostText(config, nest);
+
+        var expected =
+            "M51 (HEIGHT SENSOR ON)\r\nG00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
+            + "F150 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\n"
+            + "G03X-.25Y.25I-.25J0.\r\nG03X-.25Y-.25I0.J-.25\r\n"
+            + "G03X.25Y-.25I.25J0.\r\nG03X.25Y.25I0.J.25\r\n"
+            + "M50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\nG01X-.088Y.088\r\n"
+            + "M08\r\nG40\r\nM51 (HS ON)\r\n"
+            + "G00X-5.412Y-.088\r\n" + Process + "G41\r\nM07\r\n"
+            + "F150 (External Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+            + "F150 (Contour 2 External Feedrate)\r\n"
+            + "G01X0.Y5.\r\nG01X10.Y0.\r\nG01X0.Y-10.\r\nG01X-10.Y0.\r\nG01X0.Y5.\r\n"
+            + "M08\r\nG40\r\nM19\r\nM50\r\nM02\r\n";
+        Assert.EndsWith(expected, text);
+    }
+
+    [Fact]
+    public void External_FreezesTheHeadOnlyWhenItHasALeadOut()
+    {
+        var withLeadOut = PostText(HolesNest(true, (5, 5, 0.5)));
+        var without = PostText(HolesNest(false, (5, 5, 0.5)));
+
+        Assert.EndsWith(
+            "G01X0.Y5.\r\nG01X10.Y0.\r\nG01X0.Y-10.\r\nG01X-10.Y0.\r\nG01X0.Y5.\r\n"
+                + "M50 (Head Freeze External)\r\nG01X.088Y.088\r\nM08\r\nG40\r\nM19\r\nM50\r\nM02\r\n",
+            withLeadOut);
+        // No Early Off without a process setting; the hole's lead-out is frozen too.
+        Assert.Equal(2, Regex.Matches(withLeadOut, @"\r\nM50 \(Head Freeze External\)").Count);
+        Assert.DoesNotContain("Early Off", withLeadOut);
+        Assert.DoesNotContain("Head Freeze", without);
+    }
+
+    [Fact]
+    public void SecondHoleInARow_TurnsTheHeightSensorOffBeforeItsProcessBlock()
+    {
+        var text = PostText(HolesNest(false, (3, 5, 0.5), (7, 5, 0.5)));
+
+        Assert.Contains("M51 (HEIGHT SENSOR ON)\r\nG00X4.Y6.\r\nG59 V502 F34\r\n", text);
+        Assert.Contains("M51 (HS ON)\r\nG00X3.75Y0.\r\nM50 (HS OFF)\r\nG59 V502 F34\r\n", text);
+        Assert.Contains("M51 (HS ON)\r\nG00X-7.5Y0.\r\nG59 V502 F34\r\n", text);
+        Assert.Single(Regex.Matches(text, @"Y0\.\r\nM50 \(HS OFF\)\r\nG59"));
+    }
+
+    [Fact]
+    public void HoleFeedClasses_PickTheFirstClassAtOrAboveTheHoleSize()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.InternalFeed = 99;
+            p.InternalFeedClasses = new List<PhoenixFeedClass>
+            {
+                new() { MaxSize = 0.5, Factor = 0.4 },
+                new() { MaxSize = 1.0, Factor = 0.8 },
+            };
+        });
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(3, 3), 0.25, false);
+        AddHole(program, new Vector(7, 3), 0.251, false);
+        // A 1.2 x 0.6 slot: sized by its longer side, above every class.
+        program.Codes.Add(new RapidMove(new Vector(4.4, 7)));
+        foreach (var corner in new[]
+        {
+            new Vector(5.6, 7), new Vector(5.6, 7.6), new Vector(4.4, 7.6), new Vector(4.4, 7),
+        })
+            program.Codes.Add(new LinearMove(corner));
+        AddOutside(program, false);
+
+        var lines = PostText(config, NestOfProgram(program)).Split("\r\n");
+
+        Assert.Contains("F60 (Contour 1 Internal Feedrate)", lines);
+        Assert.Contains("F120 (Contour 2 Internal Feedrate)", lines);
+        Assert.Contains("F150 (Contour 3 Internal Feedrate)", lines);
+    }
+
+    [Fact]
+    public void WriteFeedsOff_WritesNoFeedEarlyOffOrHeadFreeze()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.WriteFeeds = false;
+            p.EarlyOff = 0.083;
+        });
+
+        var text = PostText(config, HolesNest(true, (5, 5, 0.5)));
+
+        Assert.EndsWith(
+            "G41\r\nM07\r\nG01X.25Y0.\r\nG01X0.Y5.\r\nG01X10.Y0.\r\nG01X0.Y-10.\r\nG01X-10.Y0.\r\n"
+                + "G01X0.Y5.\r\nG01X.088Y.088\r\nM08\r\nG40\r\nM19\r\nM50\r\nM02\r\n",
+            text);
+        Assert.Contains("M07\r\nM50 (HS OFF)\r\nG01X.25Y0.\r\n", text);
+        Assert.DoesNotContain(text.Split("\r\n"), l => l.StartsWith('F'));
+        Assert.DoesNotContain("Early Off", text);
+        Assert.DoesNotContain("Head Freeze", text);
+    }
+
+    [Fact]
+    public void TrueHole_SwitchesTheProcessForSmallRoundHolesOnly()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.EarlyOff = 0.083;
+            p.UseTrueHole = true;
+            p.TrueHole = new PhoenixTrueHole
+            {
+                MaterialCode = "1.99",
+                GasCode = 3,
+                Kerf = 0.127,
+                ArcVoltage = 120,
+                PierceTime = 0.2,
+                PierceHeightPercent = 250,
+                CutHeight = 0.1,
+                TransferHeightPercent = 150,
+                Feed = 54,
+                MaxDiameter = 0.626,
+            };
+        });
+
+        var text = PostText(config, HolesNest(true, (3, 5, 0.5), (7, 5, 1.0)));
+
+        var trueHole =
+            "G59 V502 F34\r\nG59 V503 F1.99\r\nG59 V504 F130\r\nG59 V505 F3\r\nG59 V506 F1\r\n"
+            + "G59 V507 F29\r\nG43X0.127 (Kerf)\r\nG59 V600 F120\r\nG59 V601 F0.2\r\n"
+            + "G59 V602 F250\r\nG59 V603 F0.1\r\nG59 V604 F150\r\n";
+        Assert.Contains(
+            "G00X4.Y6.\r\n" + trueHole + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
+                + "F54 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\n",
+            text);
+        Assert.Contains(
+            "G03X.25Y.25I0.J.25\r\nM50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\n"
+                + "G01X-.088Y.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\n"
+                + "G00X3.838Y-.088\r\nM50 (HS OFF)\r\n" + Process + "G41\r\nM07\r\n"
+                + "M50 (HS OFF)\r\nF150 (Contour 2 Internal Feedrate)\r\nG01X.5Y0.\r\n",
+            text);
+    }
+
     [Fact]
     public void Config_RoundTripsThroughJson()
     {

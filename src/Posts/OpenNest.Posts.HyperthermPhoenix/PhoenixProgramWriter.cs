@@ -24,6 +24,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private Vector _position;
         private Vector _source;
         private int _contourNumber;
+        private bool _previousWasHole;
 
         public PhoenixProgramWriter(PhoenixPostConfig config)
         {
@@ -101,6 +102,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _position = Vector.Zero;
             _source = Vector.Zero;
             _contourNumber = 0;
+            _previousWasHole = false;
 
             WriteHeader(nest, plate, process, date, w);
             var contours = plate.CutParts
@@ -176,20 +178,36 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var open = IsOpen(contour);
             var compensation = open ? null : CompensationCode(contour.Kerf);
             var isHole = compensation != null && !contour.IsPerimeter;
-            var externalFeed = !isHole && !open && !cutOff;
+            var external = !isHole && !open && !cutOff;
+
+            // A hole may switch to the True Hole process; its feed follows its size class.
+            var posted = process;
+            var holeFeed = 0.0;
+            if (isHole)
+            {
+                var (isCircle, size) = HoleSize(contour);
+                posted = process.ForHole(isCircle, size);
+                holeFeed = posted == process ? process.InternalFeedFor(size) : posted.InternalFeed;
+            }
+            var feeds = posted.WriteFeeds;
 
             Line(w, $"G00{Delta(contour.Pierce)}");
-            WriteProcess(process, w);
+            // A hole after a hole: the height sensor is turned off before the process block too.
+            if (isHole && _previousWasHole)
+                Line(w, "M50 (HS OFF)");
+            _previousWasHole = isHole;
+            WriteProcess(posted, w);
             if (compensation != null)
                 Line(w, compensation);
             Line(w, "M07");
             if (isHole)
             {
                 Line(w, "M50 (HS OFF)");
-                var feed = Feed(process.InternalFeed);
-                Line(w, $"F{feed} (Contour {_contourNumber} Internal Feedrate)");
+                if (feeds)
+                    Line(w, $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)");
             }
 
+            var externalFeed = external && feeds;
             var leadIns = LeadIns(contour).ToList();
             if (externalFeed && leadIns.Count > 0)
                 Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
@@ -201,13 +219,104 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 var feed = Feed(process.ExternalFeed);
                 Line(w, $"F{feed} (Contour {_contourNumber} External Feedrate)");
             }
-            foreach (var motion in contour.Cuts)
-                WriteMotion(motion, w);
+
+            var leadOut = FirstLeadOut(contour);
+            var freeze = (isHole || external) && feeds && leadOut < contour.Cuts.Count;
+            for (var i = 0; i <= contour.Cuts.Count; i++)
+            {
+                if (i == leadOut)
+                {
+                    if (isHole && feeds && posted.EarlyOff is { } earlyOff)
+                        Line(w, $"M50 H-{Value(System.Math.Abs(earlyOff))} (Early Off)");
+                    if (freeze)
+                        Line(w, "M50 (Head Freeze External)");
+                }
+                if (i == contour.Cuts.Count)
+                    break;
+                WriteMotion(contour.Cuts[i], w);
+            }
 
             Line(w, "M08");
             Line(w, "G40");
             if (isHole)
                 Line(w, "M51 (HS ON)");
+        }
+
+        /// <summary>The index of the contour's first lead-out move, or the move count.</summary>
+        private static int FirstLeadOut(PostContour contour)
+        {
+            for (var i = 0; i < contour.Cuts.Count; i++)
+            {
+                if (LayerOf(contour.Cuts[i]) == LayerType.Leadout)
+                    return i;
+            }
+            return contour.Cuts.Count;
+        }
+
+        /// <summary>
+        /// Whether the hole is a full circle (one centre, 360 degrees, lead-in and lead-out
+        /// aside) and its size: the diameter for a circle, else the larger side of its bounds.
+        /// </summary>
+        private static (bool IsCircle, double Size) HoleSize(PostContour contour)
+        {
+            var start = LeadIns(contour).LastOrDefault()?.EndPoint ?? contour.Pierce;
+            var moves = contour.Cuts.Where(m => LayerOf(m) != LayerType.Leadout).ToList();
+            if (moves.Count > 0 && moves.All(m => m is ArcMove))
+            {
+                var center = ((ArcMove)moves[0]).CenterPoint;
+                var from = start;
+                var sweep = 0.0;
+                foreach (ArcMove arc in moves)
+                {
+                    if (arc.CenterPoint.DistanceTo(center) > 0.001)
+                    {
+                        sweep = double.NaN;
+                        break;
+                    }
+                    sweep += Sweep(from, arc);
+                    from = arc.EndPoint;
+                }
+                if (System.Math.Abs(sweep - 2 * System.Math.PI) <= 1e-3)
+                    return (true, 2 * start.DistanceTo(center));
+            }
+
+            var points = Flatten(start, moves).ToList();
+            var width = points.Max(p => p.X) - points.Min(p => p.X);
+            var height = points.Max(p => p.Y) - points.Min(p => p.Y);
+            return (false, System.Math.Max(width, height));
+        }
+
+        private const double ChordAngle = System.Math.PI / 18;
+
+        /// <summary>
+        /// The points a run of moves passes from <paramref name="start"/>, arcs sampled every
+        /// 10 degrees at most.
+        /// </summary>
+        private static IEnumerable<Vector> Flatten(Vector start, IEnumerable<Motion> moves)
+        {
+            yield return start;
+            var from = start;
+            foreach (var motion in moves)
+            {
+                if (motion is ArcMove arc)
+                {
+                    var sweep = Sweep(from, arc);
+                    var steps = System.Math.Max(1, (int)System.Math.Ceiling(sweep / ChordAngle));
+                    var radius = from.DistanceTo(arc.CenterPoint);
+                    var offset = from - arc.CenterPoint;
+                    var angle = OpenNest.Math.PortableMath.Atan2(offset.Y, offset.X);
+                    var turn = arc.Rotation == RotationType.CW ? -sweep : sweep;
+                    for (var k = 1; k < steps; k++)
+                    {
+                        var a = angle + turn * k / steps;
+                        yield return arc.CenterPoint + new Vector(
+                            radius * OpenNest.Math.PortableMath.Cos(a),
+                            radius * OpenNest.Math.PortableMath.Sin(a));
+                    }
+                }
+                yield return motion.EndPoint;
+                from = motion.EndPoint;
+            }
         }
 
         /// <summary>
