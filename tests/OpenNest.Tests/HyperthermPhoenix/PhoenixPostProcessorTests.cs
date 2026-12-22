@@ -908,6 +908,53 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void FreezeHoles_HoldsTheTorchHeightForTheWholeHole()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.FreezeHoles = true;
+            p.WriteHoleFeeds = false;
+            p.EarlyOff = 0.053;
+        });
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(5, 5), 0.094, leadOut: false);
+        program.Codes.Add(new LinearMove(new Vector(5, 5)) { Layer = LayerType.Leadout });
+        AddOutside(program, leadOut: false);
+
+        var text = PostText(config, NestOfProgram(program));
+
+        Assert.Contains(
+            "G41\r\nM07\r\nM50 (HS OFF)\r\nM50 N\r\nG01X.094Y0.\r\n"
+                + "G03X-.094Y.094I-.094J0.\r\nG03X-.094Y-.094I0.J-.094\r\n"
+                + "G03X.094Y-.094I.094J0.\r\nG03X.094Y.094I0.J.094\r\n"
+                + "M50 H-0.053 (Early Off)\r\nM50 (Head Freeze External)\r\nG01X-.094Y0.\r\n"
+                + "M08\r\nG40\r\nM51(FREEZE OFF)\r\nM51 (HS ON)\r\n",
+            text);
+        // The outside is not frozen.
+        Assert.Single(Regex.Matches(text, "\r\nM50 N\r\n"));
+        Assert.Single(Regex.Matches(text, @"\r\nM51\(FREEZE OFF\)\r\n"));
+    }
+
+    [Fact]
+    public void HoleFeedsNotWritten_KeepsOutsideFeedsEarlyOffAndHeadFreeze()
+    {
+        var config = ConfigWithRow(p =>
+        {
+            p.WriteHoleFeeds = false;
+            p.EarlyOff = 0.083;
+        });
+
+        var text = PostText(config, HolesNest(true, (5, 5, 0.5)));
+
+        Assert.DoesNotContain("Internal Feedrate", text);
+        Assert.Contains("\r\nF150 (External Lead-in Feedrate)\r\n", text);
+        Assert.Contains("\r\nF150 (Contour 2 External Feedrate)\r\n", text);
+        Assert.Contains("\r\nM50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\n", text);
+        Assert.Equal(2, Regex.Matches(text, @"\r\nM50 \(Head Freeze External\)").Count);
+        Assert.DoesNotContain("M50 N", text);
+    }
+
+    [Fact]
     public void TrueHole_SwitchesTheProcessForSmallRoundHolesOnly()
     {
         var config = ConfigWithRow(p =>

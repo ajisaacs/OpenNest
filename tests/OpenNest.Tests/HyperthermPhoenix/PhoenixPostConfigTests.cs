@@ -279,6 +279,39 @@ public class PhoenixPostConfigTests
     }
 
     [Fact]
+    public void HoleSwitches_DefaultToFeedsWrittenAndNoFreeze()
+    {
+        var process = new PhoenixProcess();
+
+        Assert.False(process.FreezeHoles);
+        Assert.True(process.WriteHoleFeeds);
+    }
+
+    [Fact]
+    public void ShippedRows_FreezeHolesAndSkipHoleFeedsWhereProductionDoes()
+    {
+        var shipped = PhoenixPostConfig.FromJson(ShippedJson());
+        PhoenixProcess Row(string material, double thickness, double amps) =>
+            shipped.Processes.Single(p => p.MaterialName == material
+                && p.Thickness == thickness && p.Amps == amps);
+
+        var frozen = shipped.Processes.Where(p => p.FreezeHoles)
+            .Select(p => (p.MaterialName, p.Thickness, p.Amps));
+        Assert.Equal(
+            new[]
+            {
+                ("Mild Steel", 0.12, 80.0), ("Mild Steel", 0.625, 130.0),
+                ("Stainless Steel", 0.75, 130.0),
+            },
+            frozen);
+        var noHoleFeeds = shipped.Processes.Where(p => !p.WriteHoleFeeds)
+            .Select(p => (p.MaterialName, p.Thickness, p.Amps));
+        Assert.Equal(new[] { ("Mild Steel", 0.12, 80.0), ("Mild Steel", 0.5, 260.0) },
+            noHoleFeeds);
+        Assert.True(Row("Mild Steel", 0.12, 80).WriteFeeds);
+    }
+
+    [Fact]
     public void CodeDefaults_MatchTheShippedJson()
     {
         var shipped = PhoenixPostConfig.FromJson(ShippedJson());

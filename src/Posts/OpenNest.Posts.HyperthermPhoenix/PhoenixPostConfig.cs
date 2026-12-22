@@ -156,6 +156,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     ExternalFeed = 217,
                     InternalFeed = 217,
                     EarlyOff = 0.053,
+                    FreezeHoles = true,
+                    WriteHoleFeeds = false,
                 },
                 new PhoenixProcess
                 {
@@ -344,6 +346,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     TransferHeightPercent = 300,
                     ExternalFeed = 145,
                     InternalFeed = 145,
+                    WriteHoleFeeds = false,
                 },
                 new PhoenixProcess
                 {
@@ -381,6 +384,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     ExternalFeed = 60,
                     InternalFeed = 24,
                     EarlyOff = 0.083,
+                    FreezeHoles = true,
                 },
                 new PhoenixProcess
                 {
@@ -566,6 +570,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     TransferHeightPercent = 180,
                     ExternalFeed = 15,
                     InternalFeed = 9,
+                    FreezeHoles = true,
                 },
             };
 
@@ -1070,6 +1075,25 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public bool UseTrueHole { get; set; }
 
         /// <summary>
+        /// Writes <c>M50 N</c> after a hole's height-sensor off and <c>M51(FREEZE OFF)</c> after
+        /// its <c>G40</c>: the torch height is held for the whole hole.
+        /// </summary>
+        [DisplayName("Freeze holes")]
+        [Description("Hold torch height for the whole hole (M50 N).")]
+        public bool FreezeHoles { get; set; }
+
+        /// <summary>
+        /// False: with <see cref="WriteFeeds"/> on, outside cuts keep their F words but holes
+        /// get none (Early Off and Head Freeze are still written).
+        /// </summary>
+        [DisplayName("Hole feeds written")]
+        [Description(
+            "Write a feed on each hole. Off: only outside cuts get feeds and holes cut at the "
+                + "control's cut-chart feed; Early Off and Head Freeze are still written."
+        )]
+        public bool WriteHoleFeeds { get; set; } = true;
+
+        /// <summary>
         /// Hole feed by size, in order: the first class whose maximum size is at least the hole's
         /// size sets the hole feed to the external feed times its factor. Not stored on the row:
         /// <see cref="PhoenixPostConfig.Find"/> fills it from the Hole feeds table.
@@ -1132,6 +1156,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 WriteFeeds = WriteFeeds && hole.Feed != null,
                 EarlyOff = EarlyOff,
                 RetractToTransferHeight = RetractToTransferHeight,
+                FreezeHoles = FreezeHoles,
+                WriteHoleFeeds = WriteHoleFeeds,
             };
         }
 

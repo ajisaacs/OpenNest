@@ -196,6 +196,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 holeFeed = posted == process ? process.InternalFeedFor(size) : posted.InternalFeed;
             }
             var feeds = posted.WriteFeeds;
+            var holeFeeds = feeds && posted.WriteHoleFeeds;
 
             Line(w, $"G00{Delta(contour.Pierce)}");
             // A hole after a hole: the height sensor is turned off before the process block too.
@@ -207,7 +208,11 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, compensation);
             Line(w, "M07");
             if (isHole)
+            {
                 Line(w, "M50 (HS OFF)");
+                if (posted.FreezeHoles)
+                    Line(w, "M50 N");
+            }
 
             var externalFeed = external && feeds;
             var leadIns = LeadIns(contour).ToList();
@@ -217,7 +222,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 WriteMotion(motion, w);
 
             // A hole's feed comes after its lead-in, as production writes it.
-            if (isHole && feeds)
+            if (isHole && holeFeeds)
                 Line(w, $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)");
 
             if (externalFeed)
@@ -250,6 +255,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             Line(w, retract && !open && !cutOff ? "M08 RT" : "M08");
             Line(w, "G40");
+            if (isHole && posted.FreezeHoles)
+                Line(w, "M51(FREEZE OFF)");
             if (isHole)
                 Line(w, "M51 (HS ON)");
         }
