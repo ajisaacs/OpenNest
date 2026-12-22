@@ -159,7 +159,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 );
 
             _contourNumber++;
-            var compensation = CompensationCode(contour.Kerf);
+            // An open cut has no inside: no compensation and never a hole, whatever side the
+            // contour's kerf names (an open contour has no winding to choose one from).
+            var compensation = IsOpen(contour) ? null : CompensationCode(contour.Kerf);
             var isHole = compensation != null && !contour.IsPerimeter;
 
             Line(w, $"G00{Delta(contour.Pierce)}");
@@ -194,6 +196,26 @@ namespace OpenNest.Posts.HyperthermPhoenix
             if (isHole)
                 Line(w, "M51 (HS ON)");
         }
+
+        /// <summary>
+        /// True when the contour's cut path (lead-in and lead-out excluded) never returns to
+        /// where it starts, within the 0.001 in the program resolves.
+        /// </summary>
+        private static bool IsOpen(PostContour contour)
+        {
+            var start = LeadIns(contour).LastOrDefault()?.EndPoint ?? contour.Pierce;
+            return !contour.Cuts
+                .Where(m => LayerOf(m) != LayerType.Leadout)
+                .Any(m => m.EndPoint.DistanceTo(start) <= 0.001);
+        }
+
+        private static LayerType LayerOf(Motion motion) =>
+            motion switch
+            {
+                LinearMove line => line.Layer,
+                ArcMove arc => arc.Layer,
+                _ => LayerType.Cut,
+            };
 
         private static IEnumerable<Motion> LeadIns(PostContour contour)
         {

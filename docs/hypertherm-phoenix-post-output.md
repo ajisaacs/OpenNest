@@ -96,7 +96,9 @@ M51 (HS ON)                      holes only
 
 - **Compensation.** G41 leaves the part right of travel, G42 left of it. The side comes from the
   contour's actual winding, so the kerf is always in the scrap. Open cuts (cut-offs, common-line
-  shared cuts) get no compensation.
+  shared cuts, open slits and open-outline parts: any cut whose path does not return to its
+  start within 0.001 in, lead-in and lead-out aside) get no compensation and are never treated
+  as holes (no `M50 (HS OFF)`, no internal feed).
 - **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in. An
   outside contour or open cut gets `F<external feed> (External Lead-in Feedrate)` before its
   lead-in and `F<external feed> (Contour <n> External Feedrate)` before the contour itself.

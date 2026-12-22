@@ -394,6 +394,40 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void OpenPolylinePart_GetsNoCompensationOrHoleHandling()
+    {
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(0, 0)));
+        program.Codes.Add(new LinearMove(new Vector(4, 0)));
+        program.Codes.Add(new LinearMove(new Vector(4, 3)));
+
+        var lines = PostText(NestOfProgram(program)).Split("\r\n");
+
+        Assert.DoesNotContain("G41", lines);
+        Assert.DoesNotContain("G42", lines);
+        Assert.DoesNotContain("M50 (HS OFF)", lines);
+        Assert.DoesNotContain(lines, l => l.Contains("Internal"));
+    }
+
+    [Fact]
+    public void OpenSlitInsideAPart_IsNotCompensatedOrCutAsAHole()
+    {
+        var program = SquareWithHole().Program;
+        program.Codes.Add(new RapidMove(new Vector(3, 3)));
+        program.Codes.Add(new LinearMove(new Vector(3, 7)));
+
+        var lines = PostText(NestOfProgram(program)).Split("\r\n");
+
+        // Only the round hole and the outside are compensated; only the hole is a hole.
+        Assert.Equal(2, lines.Count(l => l == "G41"));
+        Assert.Single(lines, "M50 (HS OFF)");
+        Assert.Single(lines, l => l.Contains("Internal Feedrate"));
+        var slit = Array.IndexOf(lines, "G00X3.Y-2.");
+        Assert.True(slit > 0);
+        Assert.Equal("M07", lines[slit + 13]);
+    }
+
+    [Fact]
     public void ReversedWinding_IsCompensatedOnTheOtherSide()
     {
         var drawing = SquareWithHole(reversed: true);
