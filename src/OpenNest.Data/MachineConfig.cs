@@ -42,6 +42,13 @@ public class MachineConfig
     public MachineClamps? Clamps { get; set; }
 
     /// <summary>
+    /// The type name of the post processor that writes this machine's programs, e.g.
+    /// <c>OpenNest.Posts.CincinnatiCIFiber.CIFiberPostProcessor</c>: the key its shared settings
+    /// use, so renaming a post's display name keeps the pick. Null until one is picked.
+    /// </summary>
+    public string? PostProcessor { get; set; }
+
+    /// <summary>
     /// How the table is fed, for the machine idle in cost estimates: two pallets with a shuttle
     /// (the default) or a single table with no pallet changer. A missing or unknown value reads as
     /// <see cref="MachineTableType.TwoPallet"/>.

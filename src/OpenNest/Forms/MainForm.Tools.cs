@@ -285,7 +285,7 @@ namespace OpenNest.Forms
         {
             var provider = MachineSettings.CreateMachineProvider(refresh: true);
             SharedSettings.WarnIfOffline(this);
-            using (var form = new MachineConfigForm(provider))
+            using (var form = new MachineConfigForm(provider, loadedPosts))
             {
                 var source = SharedSettings.MachineSource(provider);
                 if (source.Length > 0)

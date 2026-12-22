@@ -263,6 +263,13 @@ public sealed class MachineSettingsSource
         return MachineCuttingDefaults.PostValuesFor(nest, FindSavedMachine(nest.Machine), LoadSavedMaterials());
     }
 
+    /// <summary>The post <paramref name="nest"/>'s machine is posted with, among <paramref name="posts"/>.</summary>
+    public MachinePost PostFor(Nest nest, IEnumerable<IPostProcessor> posts)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return MachinePost.Find(nest.Machine, FindSavedMachine(nest.Machine), posts);
+    }
+
     /// <summary>
     /// <see cref="LoadMaterials"/> that writes no machine (as <see cref="FindSavedMachine"/>):
     /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the

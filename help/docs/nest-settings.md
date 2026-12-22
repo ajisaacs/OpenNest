@@ -101,7 +101,8 @@ to skip it. Leave them as they are unless you're asked to change them.
 **Post Processors**: the posts on **Nest > Post** and the toolbar's **Post** button.
 Clear a post's box to take it off both on this PC, for a machine your shop doesn't run
 or a post that isn't ready yet. It still loads, so its materials stay available;
-tick it again to bring it back. New posts show until you hide them.
+tick it again to bring it back. New posts show until you hide them. A hidden post is still
+used, and listed, for nests on a machine [set to post with it](machines.md#machine-post).
 
 **Nest Server**: the [nest servers](nest-server.md#change-server-address) this PC uses.
 

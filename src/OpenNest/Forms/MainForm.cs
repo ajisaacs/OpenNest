@@ -33,11 +33,11 @@ namespace OpenNest.Forms
         // Every post that loaded, hidden ones included: hiding changes only the menus.
         private IReadOnlyList<IPostProcessor> loadedPosts = Array.Empty<IPostProcessor>();
 
-        private readonly ToolStripDropDownButton postButton = new()
+        private readonly ToolStripSplitButton postButton = new()
         {
             Name = "btnPost",
             Text = "Post",
-            ToolTipText = "Post CNC program",
+            ToolTipText = "Post with the machine's post",
             DisplayStyle = ToolStripItemDisplayStyle.Image,
             Image = Resources.post,
             ImageScaling = ToolStripItemImageScaling.None,
@@ -137,6 +137,9 @@ namespace OpenNest.Forms
             toolStrip1.Items.Add(btnCutPlanner);
             toolStrip1.Items.Add(btnSimulateCutting);
             toolStrip1.Items.Add(postButton);
+            postButton.ButtonClick += PostButton_Click;
+            postButton.DropDownOpening += PostMenu_Opening;
+            mnuNestPost.DropDownOpening += PostMenu_Opening;
             storageModeMenu.Click += StorageMode_Click;
             exportNestMenu.Click += ExportNest_Click;
             // A local .nest copy is a save, not a plate export, so it sits with Save and Save As.
@@ -249,24 +252,36 @@ namespace OpenNest.Forms
         /// <summary>Fills Nest &gt; Post and the toolbar's Post button with the posts not hidden in Options.</summary>
         private void BuildPostMenus()
         {
-            mnuNestPost.DropDownItems.Clear();
-            postButton.DropDownItems.Clear();
-            var hidden = PostProcessorVisibility.ParseHidden(Settings.Default.HiddenPostProcessors);
-            foreach (var postProcessor in PostProcessorVisibility.Shown(loadedPosts, hidden))
-            {
-                mnuNestPost.DropDownItems.Add(NewPostMenuItem(postProcessor));
-                postButton.DropDownItems.Add(NewPostMenuItem(postProcessor));
-            }
-
+            FillPostMenu(mnuNestPost, ShownPosts(), null);
+            FillPostMenu(postButton, ShownPosts(), null);
             mnuNestPost.Visible = mnuNestPost.DropDownItems.Count > 0;
             postButton.Visible = postButton.DropDownItems.Count > 0;
         }
 
-        private ToolStripMenuItem NewPostMenuItem(IPostProcessor postProcessor)
+        private IReadOnlyList<IPostProcessor> ShownPosts() =>
+            PostProcessorVisibility.Shown(loadedPosts, PostProcessorVisibility.ParseHidden(Settings.Default.HiddenPostProcessors));
+
+        // The post of the active nest's machine is checked, and listed even when hidden in Options.
+        private void PostMenu_Opening(object sender, EventArgs e)
         {
-            var item = new ToolStripMenuItem(postProcessor.Name) { Tag = postProcessor };
-            item.Click += PostProcessor_Click;
-            return item;
+            if (activeForm == null)
+            {
+                FillPostMenu((ToolStripDropDownItem)sender, ShownPosts(), null);
+                return;
+            }
+            var machinePost = FindMachinePost(activeForm.Nest);
+            FillPostMenu((ToolStripDropDownItem)sender, machinePost.AddTo(ShownPosts()), machinePost.Post);
+        }
+
+        private void FillPostMenu(ToolStripDropDownItem menu, IReadOnlyList<IPostProcessor> posts, IPostProcessor machinePost)
+        {
+            menu.DropDownItems.Clear();
+            foreach (var post in posts)
+            {
+                var item = new ToolStripMenuItem(post.Name) { Tag = post, Checked = post == machinePost };
+                item.Click += PostProcessor_Click;
+                menu.DropDownItems.Add(item);
+            }
         }
 
         #region Overrides

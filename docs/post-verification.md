@@ -59,6 +59,12 @@ editor use the shared `PostVerificationAnalyzer`, which has no editor UI depende
 
 ## Posting workflow
 
+The toolbar's **Post** button posts with the post of the nest's machine
+(`MachineConfig.PostProcessor`, a post type name, resolved by `MachinePost`). When the machine has
+none, or it is not installed, nothing is guessed: the button opens the list and the status bar says
+why. Picking a post other than the machine's asks first, on every attempt. MCP and the console still
+name the post.
+
 The desktop's **Nest > Post > (post processor)** workflow checks every plate after
 post settings are accepted and before asking where to save CNC output. Before any of it,
 a nest whose plates carry MaterialLedger item codes has them

@@ -236,7 +236,7 @@ In Database mode the server also keeps one copy of the settings that decide how 
 are made and posted, so every PC nests and posts the same way:
 
 - the machines in **Tools > Machine Configuration** (materials, thicknesses, lead-ins,
-  kerf, cut-offs, support bed, clamps)
+  kerf, cut-offs, support bed, clamps, which post each uses)
 - each post processor's settings
 - **Tools > Nest Defaults**
 - **Tools > Shop Rates**

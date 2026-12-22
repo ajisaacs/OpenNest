@@ -180,6 +180,9 @@ cut.
 2. Pick the machine's post processor. If one you need isn't listed, it may be hidden in
    [**Tools > Options > Post Processors**](nest-settings.md#options).
 
+Once the machine has [its own post](machines.md#machine-post), just click **Post**: there's
+nothing to pick.
+
 ![Post processor settings](images/first-nest-post-settings.png)
 
 1. The post's settings. Pick a section on the left (program output, sheets, libraries,

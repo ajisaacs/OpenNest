@@ -27,7 +27,7 @@ public class NestReportExportTests
             Assert.Equal(24, item.Image.Height);
         }
 
-        var post = Assert.IsType<ToolStripDropDownButton>(toolbar.Items["btnPost"]);
+        var post = Assert.IsType<ToolStripSplitButton>(toolbar.Items["btnPost"]);
         var menu = Menu(host, "mnuNestPost");
         Assert.Equal(menu.Visible, post.Visible);
         Assert.Equal(menu.DropDownItems.Count, post.DropDownItems.Count);

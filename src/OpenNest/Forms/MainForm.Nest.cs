@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Collections;
 using OpenNest.Data;
@@ -283,13 +284,44 @@ namespace OpenNest.Forms
 
         private bool checkingPostLedgerCodes;
 
+        // The Post button posts with the post of the nest's machine; without one it says why and
+        // opens the list to pick from.
+        private async void PostButton_Click(object sender, EventArgs e)
+        {
+            var editForm = activeForm;
+            if (editForm == null)
+                return;
+
+            var machinePost = FindMachinePost(editForm.Nest);
+            if (machinePost.Post == null)
+            {
+                statusLabel1.Text = machinePost.Problem;
+                postButton.ShowDropDown();
+                return;
+            }
+            await PostNestAsync(editForm, machinePost.Post);
+        }
+
         private async void PostProcessor_Click(object sender, EventArgs e)
         {
-            var menuItem = (ToolStripMenuItem)sender;
-            var postProcessor = menuItem.Tag as IPostProcessor;
-
             var editForm = activeForm;
-            if (postProcessor == null || editForm == null || checkingPostLedgerCodes)
+            if (editForm == null || ((ToolStripMenuItem)sender).Tag is not IPostProcessor postProcessor)
+                return;
+
+            var question = FindMachinePost(editForm.Nest).MismatchQuestion(postProcessor);
+            if (question == null || ConfirmOtherPost(question))
+                await PostNestAsync(editForm, postProcessor);
+        }
+
+        internal virtual MachinePost FindMachinePost(Nest nest) => MachineSettings.Source.PostFor(nest, loadedPosts);
+
+        internal virtual bool ConfirmOtherPost(string question) =>
+            MessageBox.Show(this, question, "Post", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+        internal virtual async Task PostNestAsync(EditNestForm editForm, IPostProcessor postProcessor)
+        {
+            if (checkingPostLedgerCodes)
                 return;
 
             // Item codes another nest took since Auto Nest are asked about on every post.

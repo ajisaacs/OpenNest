@@ -163,6 +163,21 @@ raised. Time it on the machine: run the same long rapid with and without a head 
 the difference. Leave it blank to add nothing. With a heat start limit set, Plan Cutting also uses it
 to choose which part to cut next.
 
+## The machine's post {#machine-post}
+
+**Post**, on the machine's **General** tab, is the post processor that writes this machine's
+programs. Pick it once and click **Save**. After that:
+
+- The toolbar's **Post** button posts every nest on this machine with it.
+- The arrow beside **Post**, and **Nest > Post**, still list the other posts. The machine's own
+  is checked, and is listed even when it's hidden in
+  [**Tools > Options > Post Processors**](nest-settings.md#options).
+- Picking a different post asks first, so a nest isn't posted for the wrong machine by mistake.
+
+While it's **Not set**, the **Post** button opens the list for you to pick from, and the status
+bar says why. The same happens when the nest has no machine, or when this PC doesn't have the
+machine's post, shown as **(not installed)**.
+
 ## Table: two pallets or single table {#table-type}
 
 **Table**, on the machine's **General** tab, says how sheets get onto the machine. The

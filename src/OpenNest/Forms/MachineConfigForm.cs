@@ -26,6 +26,7 @@ namespace OpenNest.Forms
         private static readonly string[] CutOffDirectionOptions = Enum.GetNames<CutDirection>();
 
         private readonly IDataProvider _provider;
+        private readonly IReadOnlyList<IPostProcessor> _posts;
         private readonly HashSet<Guid> _pendingDeletes = new();
 
         private MachineConfig _currentMachine;
@@ -44,10 +45,13 @@ namespace OpenNest.Forms
             _tree.MouseDown += Tree_MouseDown;
         }
 
-        public MachineConfigForm(IDataProvider provider)
+        /// <param name="provider">The machines to edit.</param>
+        /// <param name="posts">The posts a machine can be given: every one loaded, hidden or not.</param>
+        public MachineConfigForm(IDataProvider provider, IReadOnlyList<IPostProcessor> posts = null)
             : this()
         {
             _provider = provider;
+            _posts = posts ?? Array.Empty<IPostProcessor>();
             LoadTree();
         }
 
@@ -335,6 +339,7 @@ namespace OpenNest.Forms
                 unitsCombo.Tag = after;
             };
             AddField(layout, ref row, "Units:", unitsCombo);
+            AddField(layout, ref row, "Post:", CreatePostCombo(machine));
             AddField(layout, ref row, "Table:", CreateDropdown(TableLabels[(int)machine.TableType], TableLabels, v =>
             {
                 // Picking the shown value again keeps a table type a newer OpenNest stored.
@@ -375,6 +380,35 @@ namespace OpenNest.Forms
             var host = new Panel { Dock = DockStyle.Fill, Height = 420 };
             host.Controls.Add(tabs);
             _detailPanel.Controls.Add(host);
+        }
+
+        // The post the toolbar's Post button uses for nests on this machine. One that is not
+        // installed on this PC stays listed, so opening the machine here never loses the pick.
+        private ComboBox CreatePostCombo(MachineConfig machine)
+        {
+            var keys = new List<string> { null };
+            var combo = new ComboBox { Name = "postCombo", DropDownStyle = ComboBoxStyle.DropDownList, Width = InputWidth };
+            combo.Items.Add("Not set");
+            foreach (var post in _posts)
+            {
+                keys.Add(SharedSettings.PostKey(post));
+                combo.Items.Add(post.Name);
+            }
+
+            var stored = string.IsNullOrWhiteSpace(machine.PostProcessor) ? null : machine.PostProcessor;
+            if (!keys.Contains(stored))
+            {
+                keys.Add(stored);
+                combo.Items.Add($"{MachinePost.ShortName(stored)} (not installed)");
+            }
+
+            combo.SelectedIndex = keys.IndexOf(stored);
+            combo.SelectedIndexChanged += (s, e) =>
+            {
+                machine.PostProcessor = keys[combo.SelectedIndex];
+                MarkDirty();
+            };
+            return combo;
         }
 
         // The machine's edge-clamp rail, which new nests assigned the machine copy. The first edit
