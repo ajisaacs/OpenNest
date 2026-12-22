@@ -301,6 +301,33 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void ZeroOutsideFeed_IsRefusedAndLeavesTheExistingFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("phoenix-post-").FullName;
+        try
+        {
+            var existing = Path.Combine(dir, "JOB_001.CNC");
+            var old = Encoding.ASCII.GetBytes("OLD PROGRAM\r\n");
+            File.WriteAllBytes(existing, old);
+            var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
+            var post = new PhoenixPostProcessor(ConfigWithRow(p => p.ExternalFeed = 0))
+            {
+                Clock = () => Date,
+            };
+
+            var error = Assert.Throws<InvalidOperationException>(
+                () => post.Post(nest, Path.Combine(dir, "JOB.CNC")));
+
+            Assert.Contains("Outside feed", error.Message);
+            Assert.Equal(old, File.ReadAllBytes(existing));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void MetricNest_IsRefused()
     {
         var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));

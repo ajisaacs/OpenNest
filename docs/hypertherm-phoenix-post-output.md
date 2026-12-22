@@ -270,4 +270,11 @@ The post refuses, before writing anything:
   that field under Head raise to 0 (Plan Cutting > Leads & Tabs…), then Replan and Apply. For a
   rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
   rapids avoid cut parts;
-- a nest with no parts to cut.
+- a nest with no parts to cut;
+- a process row whose values cannot be written as they are: a blank Material code; a Gas code,
+  Thickness code, Kerf, Arc voltage, Pierce height %, Cut height or Transfer height % of 0 or
+  less; a negative Pierce time or Early Off; and, when Write feeds is ticked, an Outside feed,
+  Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
+  Hole row needs a Material code and a Gas code, Kerf and Max diameter above 0 (and a Feed above
+  0 or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
+  the table and the column to fix.

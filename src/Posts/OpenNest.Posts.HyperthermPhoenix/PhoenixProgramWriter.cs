@@ -56,13 +56,19 @@ namespace OpenNest.Posts.HyperthermPhoenix
             CommonLineCuts.EnsurePostable(nest, new PhoenixPostProcessor(_config));
 
             var material = nest.Material?.Name ?? "";
-            return _config.Find(material, nest.Thickness)
+            var process = _config.Find(material, nest.Thickness)
                 ?? throw new InvalidOperationException(
                     $"No Hypertherm Phoenix process for {Describe(material)} at "
                         + $"{nest.Thickness.ToString("0.####", CultureInfo.InvariantCulture)} in. "
                         + "Add a process for this material and thickness to the Hypertherm "
                         + "Phoenix post's process table in the post settings."
                 );
+            var hasMarks = PostedPlates(nest)
+                .SelectMany(p => p.CutParts)
+                .SelectMany(PartCuts)
+                .Any(c => c.Contour.IsMark);
+            PhoenixProcessCheck.EnsurePostable(process, _config, hasMarks);
+            return process;
         }
 
         /// <summary>
