@@ -80,7 +80,8 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   of the outline). A gap, as a tab leaves, counts as closed up to 0.25 in (6 mm) and up to 10% of
   the contour's cut length, so a tiny open contour is not taken for a closed one.
 - Material: the preset for the nest's material name and grade (`ThermalMaterial.ForName`:
-  stainless, aluminum, otherwise mild steel), with any thermal conductivity (W/m·K), specific heat
+  stainless, aluminum, otherwise mild steel; alloy and aluminized steel and SS400 are mild steel,
+  AL-6XN is stainless), with any thermal conductivity (W/m·K), specific heat
   (J/kg·K) and density (entered in lb/in³, or kg/m³ for a millimeter machine) set on that grade in Tools > Machine Configuration
   replacing the preset's (`ThermalMaterialLookup`: the nest's machine, then any machine; another
   grade's values are never borrowed). Thickness from the nest. A nest with no thickness has no
