@@ -73,6 +73,43 @@ public sealed class CutSimulationPlaybackTests : IDisposable
     }
 
     [Fact]
+    public void Advance_SkippingPierces_PlaysTheCutInItsTimeLessThePierces()
+    {
+        var playback = Loaded(TwoSquares());
+        var sim = playback.Simulation;
+        var pierceTime = TimeSpan.FromTicks(sim.Steps
+            .Where(s => s.Kind == CutSimulationStepKind.Pierce).Sum(s => s.Duration.Ticks));
+        Assert.True(pierceTime > TimeSpan.Zero);
+        playback.Speed = 1;
+        playback.SkipPierces = true;
+        playback.Play();
+
+        playback.Advance(sim.TotalTime - pierceTime - TimeSpan.FromMilliseconds(10));
+        Assert.True(playback.IsPlaying);
+        Assert.True(playback.Time < sim.TotalTime);
+
+        playback.Advance(TimeSpan.FromMilliseconds(10));
+        Assert.Equal(sim.TotalTime, playback.Time);
+        Assert.False(playback.IsPlaying);
+    }
+
+    [Fact]
+    public void Advance_SkippingPierces_NeverStopsInsideAPierce()
+    {
+        var playback = Loaded(TwoSquares());
+        var pierces = playback.Simulation.Steps.Where(s => s.Kind == CutSimulationStepKind.Pierce).ToList();
+        playback.Speed = 1;
+        playback.SkipPierces = true;
+        playback.Play();
+
+        while (playback.IsPlaying)
+        {
+            playback.Advance(TimeSpan.FromMilliseconds(50));
+            Assert.DoesNotContain(pierces, p => playback.Time >= p.StartTime && playback.Time < p.EndTime);
+        }
+    }
+
+    [Fact]
     public void Play_AtTheEnd_StartsOver()
     {
         var playback = Loaded(TwoSquares());

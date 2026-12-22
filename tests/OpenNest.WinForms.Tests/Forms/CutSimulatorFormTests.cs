@@ -30,7 +30,7 @@ public class CutSimulatorFormTests
             var tabs = Field<TabControl>(simulator, "tabs");
             Assert.Equal(new[] { "Status", "Settings" }, tabs.TabPages.Cast<TabPage>().Select(p => p.Text));
             var settings = tabs.TabPages[1];
-            foreach (var input in new[] { "feedBox", "holeFeedBox", "rapidBox", "pierceBox", "heatPowerBox", "skipEtchBox", "machineLabel" })
+            foreach (var input in new[] { "feedBox", "holeFeedBox", "rapidBox", "pierceBox", "heatPowerBox", "skipEtchBox", "skipPiercesBox", "machineLabel" })
                 Assert.Same(settings, PageOf(Field<Control>(simulator, input)));
             Assert.Same(tabs.TabPages[0], PageOf(Field<Control>(simulator, "heatBox")));
             // The time stays above the tabs so it can be read while settings change.

@@ -244,6 +244,18 @@ namespace OpenNest.Properties {
                 this["CutTimeSkipEtch"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool CutSimulatorSkipPierces {
+            get {
+                return ((bool)(this["CutSimulatorSkipPierces"]));
+            }
+            set {
+                this["CutSimulatorSkipPierces"] = value;
+            }
+        }
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

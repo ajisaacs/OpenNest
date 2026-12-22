@@ -69,6 +69,9 @@ dash-dot line, so raised travel stands out.
   part; **◀ Cutout** and **Cutout ▶** (++ctrl+left++, ++ctrl+right++) go to the previous
   and next cutout or perimeter. ++left++ and ++right++ step one move.
 - Drag the slider to scrub through the cut. **Speed** sets how fast it plays.
+- **Skip pierces in playback**, on the **Settings** tab, plays straight past each pierce
+  so the head keeps moving on thick plate. The time still counts every pierce, and the
+  choice is remembered.
 - The window shows the time so far and the total, which part is being cut, and its
   drawing.
 

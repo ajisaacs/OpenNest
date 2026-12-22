@@ -6,6 +6,11 @@ and the [nest report](nest-reports.md) share one timing model
 both desktop apps read and write in the user settings. Both apps word the timing through
 `CutTimeReport` and play the simulator through `CutSimulationPlayback`.
 
+The simulator's **Skip pierces in playback** (`CutSimulationPlayback.SkipPierces`, remembered as the
+`CutSimulatorSkipPierces` user setting, off by default) only changes how playing spends wall time: the
+playhead jumps over each pierce step. The timeline, the shown time and total, scrubbing and the heat
+model are unchanged.
+
 In the WinForms app, while the simulator is open, a left click on the plate (with the Select tool, in place of
 selecting parts) pauses at the time the tool passes nearest the click (`CutSimulation.TimeNearest`,
 within 6 pixels). Cuts, scribes and pierces win over travel; where passes overlap (common lines,

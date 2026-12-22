@@ -34,7 +34,7 @@ namespace OpenNest.Forms
         private readonly TrackBar trackBar;
         private readonly Label timeLabel, partLabel, drawingLabel, stateLabel;
         private readonly NumericUpDown feedBox, holeFeedBox, rapidBox, pierceBox;
-        private readonly CheckBox skipEtchBox;
+        private readonly CheckBox skipEtchBox, skipPiercesBox;
         private readonly MachineConfig machine;
         private readonly CutTimeProcess process;
         // The exact values the rate boxes were filled with; a box rounds what it shows (see CutTimeEntry.Entered).
@@ -181,6 +181,13 @@ namespace OpenNest.Forms
                 AutoSize = true,
                 Margin = new Padding(3, 6, 3, 3),
             };
+            skipPiercesBox = new CheckBox
+            {
+                Text = "Skip pierces in playback",
+                Checked = Properties.Settings.Default.CutSimulatorSkipPierces,
+                AutoSize = true,
+                Margin = new Padding(3, 6, 3, 3),
+            };
             var settings = new TableLayoutPanel { AutoSize = true, ColumnCount = 4, Padding = new Padding(3, 6, 3, 3) };
             settings.Controls.Add(RateLabel("Machine"));
             settings.Controls.Add(machineLabel);
@@ -195,6 +202,8 @@ namespace OpenNest.Forms
             });
             settings.Controls.Add(skipEtchBox);
             settings.SetColumnSpan(skipEtchBox, 2);
+            settings.Controls.Add(skipPiercesBox);
+            settings.SetColumnSpan(skipPiercesBox, 2);
             if (process != null)
             {
                 // Wraps rather than widening the Settings tab.
@@ -242,6 +251,7 @@ namespace OpenNest.Forms
             feedBox.ValueChanged += (_, _) => Rebuild();
             holeFeedBox.ValueChanged += (_, _) => Rebuild();
             skipEtchBox.CheckedChanged += (_, _) => Rebuild();
+            skipPiercesBox.CheckedChanged += (_, _) => overlay.Playback.SkipPierces = skipPiercesBox.Checked;
             rapidBox.ValueChanged += (_, _) => Rebuild();
             pierceBox.ValueChanged += (_, _) => Rebuild();
             heatBox.SelectedIndexChanged += (_, _) =>
@@ -262,12 +272,14 @@ namespace OpenNest.Forms
             tips.SetToolTip(feedBox, "Feed for outside contours and cut-offs");
             tips.SetToolTip(holeFeedBox, "Feed for holes and other interior contours");
             tips.SetToolTip(skipEtchBox, "Leave out contours that only etch, as the CI Fiber post does by default");
+            tips.SetToolTip(skipPiercesBox, "Play past each pierce so the torch keeps moving; the time still counts it");
             tips.SetToolTip(machineLabel, "The nest's machine, whose acceleration limits time the moves (Nest > Machine)");
             tips.SetToolTip(heatBox, "Estimated heat in the sheet: now, or the hottest each area has been so far");
             tips.SetToolTip(heatPowerBox, "Torch power that stays in the sheet as heat (an estimate; most of the beam leaves with the melt)");
             tips.SetToolTip(trackBar, "Drag to scrub through the cut (Left/Right step one move), or click the plate to jump to when the torch passes there");
 
             overlay.Speed = Speeds[speedBox.SelectedIndex];
+            overlay.Playback.SkipPierces = skipPiercesBox.Checked;
             overlay.Changed += Overlay_Changed;
             nestForm.PlateChanged += NestForm_PlateChanged;
             nestForm.FormClosed += NestForm_FormClosed;
@@ -677,6 +689,9 @@ namespace OpenNest.Forms
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             SavedCutParameters.Save(GetCutParameters(), process, machine);
+            Properties.Settings.Default.CutSimulatorSkipPierces = skipPiercesBox.Checked;
+            Properties.Settings.Default.Save();
+            overlay.Playback.SkipPierces = false;
 
             overlay.Changed -= Overlay_Changed;
             heatRun?.Cancel();

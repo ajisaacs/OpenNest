@@ -59,6 +59,9 @@
     <Setting Name="CutTimeSkipEtch" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
+    <Setting Name="CutSimulatorSkipPierces" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
     <Setting Name="DisabledStrategies" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

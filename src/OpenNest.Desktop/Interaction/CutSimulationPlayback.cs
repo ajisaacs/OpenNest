@@ -40,6 +40,15 @@ public sealed class CutSimulationPlayback
     /// <summary>Simulated time per wall-clock time.</summary>
     public double Speed { get; set; } = 10;
 
+    /// <summary>The user setting both desktops remember <see cref="SkipPierces"/> under.</summary>
+    public const string SkipPiercesSettingName = "CutSimulatorSkipPierces";
+
+    /// <summary>
+    /// When set, playing passes each pierce in no wall time, so the torch keeps moving. The
+    /// timeline is unchanged: the time, the total and the heat still count every pierce.
+    /// </summary>
+    public bool SkipPierces { get; set; }
+
     /// <summary>The playhead, kept within the timeline; nothing changes without one.</summary>
     public TimeSpan Time
     {
@@ -118,18 +127,45 @@ public sealed class CutSimulationPlayback
     }
 
     /// <summary>
-    /// Moves the playhead by <paramref name="wallElapsed"/> times <see cref="Speed"/>, pausing at
-    /// the end.
+    /// Moves the playhead by <paramref name="wallElapsed"/> times <see cref="Speed"/> (passing
+    /// pierces in no time with <see cref="SkipPierces"/>), pausing at the end.
     /// </summary>
     public void Advance(TimeSpan wallElapsed)
     {
         if (simulation == null)
             return;
-        var next = time + TimeSpan.FromTicks((long)(wallElapsed.Ticks * Speed));
+        var played = TimeSpan.FromTicks((long)(wallElapsed.Ticks * Speed));
+        var next = SkipPierces ? PlayPastPierces(played) : time + played;
         time = next > simulation.TotalTime ? simulation.TotalTime : next;
         Changed?.Invoke(this, EventArgs.Empty);
         if (time >= simulation.TotalTime)
             Pause();
+    }
+
+    /// <summary>
+    /// Where the playhead lands after <paramref name="played"/> of motion: the time is spent on
+    /// every step but a pierce, which the playhead jumps to the end of.
+    /// </summary>
+    private TimeSpan PlayPastPierces(TimeSpan played)
+    {
+        var steps = simulation.Steps;
+        var at = time;
+        var remaining = played;
+        for (var index = System.Math.Max(simulation.IndexAt(at), 0); index < steps.Count; index++)
+        {
+            var step = steps[index];
+            if (step.Kind == CutSimulationStepKind.Pierce)
+            {
+                at = step.EndTime;
+                continue;
+            }
+            var left = step.EndTime - at;
+            if (remaining < left)
+                return at + remaining;
+            at = step.EndTime;
+            remaining -= left;
+        }
+        return at + remaining;
     }
 
     /// <summary>

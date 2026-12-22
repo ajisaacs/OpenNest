@@ -38,7 +38,7 @@ namespace OpenNest.Avalonia
         private readonly NumberField feed, holeFeed, rapid, pierce;
         private readonly MachineConfig machine;
         private readonly CutTimeProcess process;
-        private readonly CheckBox skipEtch;
+        private readonly CheckBox skipEtch, skipPierces;
         private readonly Units units;
         private Plate plate;
         private bool updatingTrack;
@@ -137,9 +137,16 @@ namespace OpenNest.Avalonia
             ToolTip.SetTip(skipEtch, "Leave out contours that only etch, as the CI Fiber post does by default");
             var motion = Row(new TextBlock { Text = "Machine", VerticalAlignment = VerticalAlignment.Center },
                 machineText, skipEtch);
+            skipPierces = new CheckBox
+            {
+                Name = "SkipPierces",
+                Content = "Skip pierces in playback",
+                IsChecked = ReadSkipPierces(),
+            };
+            ToolTip.SetTip(skipPierces, "Play past each pierce so the torch keeps moving; the time still counts it");
 
             var layout = new StackPanel { Margin = new Thickness(10), Spacing = 8 };
-            foreach (var part in new Control[] { transport, jumps, track, status, rates, motion })
+            foreach (var part in new Control[] { transport, jumps, track, status, rates, motion, skipPierces })
                 layout.Children.Add(part);
             if (process != null)
             {
@@ -171,6 +178,8 @@ namespace OpenNest.Avalonia
             foreach (var field in new[] { feed, holeFeed, rapid, pierce })
                 field.Changed += (_, _) => Rebuild();
             skipEtch.IsCheckedChanged += (_, _) => Rebuild();
+            skipPierces.IsCheckedChanged += (_, _) => playback.SkipPierces = skipPierces.IsChecked == true;
+            playback.SkipPierces = skipPierces.IsChecked == true;
 
             timer.Tick += (_, _) => playback.Advance();
             playback.Changed += OnPlaybackChanged;
@@ -190,6 +199,14 @@ namespace OpenNest.Avalonia
         private CutParameters GetCutParameters() =>
             CutTimeEntry.Parameters(feed.Value, holeFeed.Value, rapid.Value, pierce.Value, skipEtch.IsChecked == true,
                 units, machine, process?.EtchFeedrate);
+
+        private static bool ReadSkipPierces() =>
+            UserSettingText.ReadBool(UserSettingsFile.Read(UserSettingsFile.DefaultPath),
+                CutSimulationPlayback.SkipPiercesSettingName, false);
+
+        private void SaveSkipPierces() =>
+            UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>
+                settings[CutSimulationPlayback.SkipPiercesSettingName] = UserSettingText.Format(playback.SkipPierces));
 
         private void ApplySpeed()
         {
@@ -323,6 +340,7 @@ namespace OpenNest.Avalonia
         private void OnClosed(object sender, EventArgs e)
         {
             CutTimeSettingsFile.Save(GetCutParameters(), process, machine);
+            SaveSkipPierces();
             timer.Stop();
             playback.Changed -= OnPlaybackChanged;
             playback.Clear();
