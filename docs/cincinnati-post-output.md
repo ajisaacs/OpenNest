@@ -128,7 +128,8 @@ values are validated and saved only when OK is pressed.
 
 A "feature" is a single contour: lead-in → cut moves → lead-out. Each feature
 block in a sheet or sub-program output follows this order
-(`CincinnatiFeatureWriter.Write`):
+(`CincinnatiFeatureWriter.Write`). A lead's Feed % is not written: the machine's lead
+macros set lead feeds. The cut-time estimate still uses it.
 
 1. `G0 X_ Y_` — rapid to the pierce point (§1.00).
 2. Optional part-name comment, only on the first feature of each part.

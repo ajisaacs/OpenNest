@@ -192,7 +192,7 @@ lead-in and lead-out, unavailable for type None and kept when the type changes;
 Phoenix post writes it as lead feed words
 ([Phoenix output](../hypertherm-phoenix-post-output.md)), and the
 [cut-time estimate](../cut-time-estimates.md) times each lead at its Feed % of the contour's
-feed. The other posts do not use it yet.
+feed. The Cincinnati posts ignore it by design (the machine's lead macros set lead feeds).
 
 ## Regression checks
 

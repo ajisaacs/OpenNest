@@ -27,7 +27,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Each contour: `/L "L0"` (pierce), restart number, rapid to pierce, the cutting condition for the
   contour's size (`/L "L4"`, `"L3"` or `"L2"`, see [cutting conditions](#cutting-conditions)),
   `G41` or `G42`, linear lead-in, `/L "L6"` (nozzle cooling), cutting moves, and `/L "ZHSOFF"`
-  (laser off, height sensing off). See [macro meanings](#macro-meanings).
+  (laser off, height sensing off). See [macro meanings](#macro-meanings). A lead's Feed % is not
+  written: the machine's lead macros set lead feeds. The cut-time estimate still uses it.
 - Etch marks are left out by default; see [etch marks](#etch-marks).
 - The perimeter is the part's contour with the largest bounding box, as
   `ShapeProfile` picks it; the others are holes. Compensation follows the
