@@ -1326,7 +1326,14 @@ namespace OpenNest.Forms
         }
 
         private static LeadConfig Copy(LeadConfig lead) =>
-            new() { Type = lead.Type, Length = lead.Length, Angle = lead.Angle, Radius = lead.Radius };
+            new()
+            {
+                Type = lead.Type,
+                Length = lead.Length,
+                Angle = lead.Angle,
+                Radius = lead.Radius,
+                FeedPercent = lead.FeedPercent,
+            };
 
         private static Label CreateTabNote(string text) =>
             new()
