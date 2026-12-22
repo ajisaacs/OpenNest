@@ -120,6 +120,28 @@ public sealed class CuttingSettingsValues
     /// mm.</summary>
     public decimal BendLabelMinimum => (decimal)Labels.BendLabels.MinimumHeight(lengthUnits);
 
+    /// <summary>
+    /// Why the values cannot be saved, or null when they can: a lead whose Feed % is outside
+    /// 10-100.
+    /// </summary>
+    public string Validate()
+    {
+        (string Lead, double? Percent)[] feeds =
+        [
+            ("outside lead-in", ExternalLeadIn?.FeedPercent),
+            ("outside lead-out", ExternalLeadOut?.FeedPercent),
+            ("hole lead-in", InternalLeadIn?.FeedPercent),
+            ("hole lead-out", InternalLeadOut?.FeedPercent),
+        ];
+        foreach (var (lead, percent) in feeds)
+        {
+            if (percent is { } value && !LeadFeed.IsValid(value))
+                return $"The {lead}'s Feed % is {value:0.##}. Enter a value from "
+                    + $"{LeadFeed.Minimum:0} to {LeadFeed.Full:0}.";
+        }
+        return null;
+    }
+
     /// <summary>Shows a copy of <paramref name="parameters"/>; the caller's are never
     /// changed.</summary>
     public void Load(CuttingParameters parameters)

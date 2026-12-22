@@ -59,6 +59,17 @@ public static class LeadChoices
     private const string Length2 = "Length2";
     private const string Angle2 = "Angle2";
 
+    /// <summary>
+    /// The key of a lead's Feed % in <see cref="Values(LeadIn)"/> and in the values
+    /// <see cref="BuildLeadIn"/> reads. No type lists it as a field: each host shows one Feed %
+    /// box per lead, whatever its type.
+    /// </summary>
+    public const string FeedPercent = "FeedPercent";
+
+    /// <summary>A lead's Feed % box: 10-100 in steps of 5.</summary>
+    public static readonly NumberSpec FeedPercentSpec =
+        new((decimal)LeadFeed.Minimum, (decimal)LeadFeed.Full, 5, 0);
+
     private static readonly string[] AllLeadInTypes =
         [None, Line, Arc, LineArc, CleanHole, LineLine];
 
@@ -125,13 +136,14 @@ public static class LeadChoices
 
     /// <summary>
     /// A lead-in of <paramref name="type"/> from its fields' values; a field the host does not
-    /// show (<paramref name="value"/> returns null) takes its default.
+    /// show (<paramref name="value"/> returns null) takes its default, and no
+    /// <see cref="FeedPercent"/> value is <see cref="LeadFeed.Full"/>.
     /// </summary>
     public static LeadIn BuildLeadIn(string type, Func<string, double?> value)
     {
         double Field(string key) =>
             value(key) ?? LeadInFields(type, LeadOptions.All).First(f => f.Key == key).Default;
-        return type switch
+        LeadIn lead = type switch
         {
             Line => new LineLeadIn { Length = Field(Length), ApproachAngle = Field(ApproachAngle) },
             Arc => new ArcLeadIn { Radius = Field(Radius), SweepAngle = Field(SweepAngle) },
@@ -156,6 +168,8 @@ public static class LeadChoices
             },
             _ => new NoLeadIn(),
         };
+        lead.FeedPercent = value(FeedPercent) ?? LeadFeed.Full;
+        return lead;
     }
 
     /// <summary>
@@ -166,7 +180,7 @@ public static class LeadChoices
     {
         double Field(string key) =>
             value(key) ?? LeadOutFields(type).First(f => f.Key == key).Default;
-        return type switch
+        LeadOut lead = type switch
         {
             Line => new LineLeadOut
             {
@@ -176,10 +190,18 @@ public static class LeadChoices
             Arc => new ArcLeadOut { Radius = Field(Radius) },
             _ => new NoLeadOut(),
         };
+        lead.FeedPercent = value(FeedPercent) ?? LeadFeed.Full;
+        return lead;
     }
 
-    /// <summary>The field values of <paramref name="leadIn"/>, by field key.</summary>
-    public static IReadOnlyDictionary<string, double> Values(LeadIn leadIn) => leadIn switch
+    /// <summary>
+    /// The field values of <paramref name="leadIn"/>, by field key, with its
+    /// <see cref="FeedPercent"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, double> Values(LeadIn leadIn) =>
+        WithFeed(ShapeValues(leadIn), leadIn?.FeedPercent);
+
+    private static Dictionary<string, double> ShapeValues(LeadIn leadIn) => leadIn switch
     {
         LineLeadIn line => new Dictionary<string, double>
         {
@@ -213,8 +235,14 @@ public static class LeadChoices
         _ => new Dictionary<string, double>(),
     };
 
-    /// <summary>The field values of <paramref name="leadOut"/>, by field key.</summary>
-    public static IReadOnlyDictionary<string, double> Values(LeadOut leadOut) => leadOut switch
+    /// <summary>
+    /// The field values of <paramref name="leadOut"/>, by field key, with its
+    /// <see cref="FeedPercent"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, double> Values(LeadOut leadOut) =>
+        WithFeed(ShapeValues(leadOut), leadOut?.FeedPercent);
+
+    private static Dictionary<string, double> ShapeValues(LeadOut leadOut) => leadOut switch
     {
         LineLeadOut line => new Dictionary<string, double>
         {
@@ -224,6 +252,13 @@ public static class LeadChoices
         ArcLeadOut arc => new Dictionary<string, double> { [Radius] = arc.Radius },
         _ => new Dictionary<string, double>(),
     };
+
+    private static IReadOnlyDictionary<string, double> WithFeed(
+        Dictionary<string, double> values, double? feedPercent)
+    {
+        values[FeedPercent] = feedPercent ?? LeadFeed.Full;
+        return values;
+    }
 
     // A line lead-in or lead-out.
     private static IReadOnlyList<LeadField> LineFields() =>
