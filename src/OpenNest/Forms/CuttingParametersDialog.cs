@@ -57,6 +57,20 @@ namespace OpenNest.Forms
 
         private readonly FlowLayoutPanel buttonPanel;
 
+        // OK with a value that cannot be saved names it and keeps the dialog open.
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (DialogResult == DialogResult.OK
+                && cuttingPanel.TryBuildParameters(out _) is { } problem)
+            {
+                e.Cancel = true;
+                DialogResult = DialogResult.None;
+                MessageBox.Show(this, problem, Text, MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            base.OnFormClosing(e);
+        }
+
         // Sized again once shown, since the source line set after construction adds a row.
         protected override void OnLoad(System.EventArgs e)
         {

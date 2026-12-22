@@ -78,6 +78,23 @@ public class LeadFeedSettingsTests
     }
 
     [Fact]
+    public void Accepting_WithAnInvalidFeed_ReturnsTheMessageAndNoParameters()
+    {
+        var values = new CuttingSettingsValues(TemperatureUnit.Celsius);
+        values.Load(new CuttingParameters { InternalLeadIn = new ArcLeadIn { Radius = 0.2 } });
+        values.InternalLeadIn.FeedPercent = 5;
+
+        var problem = values.TryBuild(out var parameters);
+
+        Assert.Null(parameters);
+        Assert.Equal("The hole lead-in's Feed % is 5. Enter a value from 10 to 100.", problem);
+
+        values.InternalLeadIn.FeedPercent = 62.5;
+        Assert.Null(values.TryBuild(out parameters));
+        Assert.Equal(62.5, parameters.InternalLeadIn.FeedPercent);
+    }
+
+    [Fact]
     public void FractionalFeed_ShowsInTheBoxAndSavesUnchanged()
     {
         // A box rounding to whole numbers would turn a stored 37.5 into 38 on OK.

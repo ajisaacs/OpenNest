@@ -142,6 +142,17 @@ public sealed class CuttingSettingsValues
         return null;
     }
 
+    /// <summary>
+    /// What a dialog's OK returns: the built parameters and a null problem, or no parameters
+    /// and the <see cref="Validate"/> message to show while the dialog stays open.
+    /// </summary>
+    public string TryBuild(out CuttingParameters parameters)
+    {
+        var problem = Validate();
+        parameters = problem == null ? Build() : null;
+        return problem;
+    }
+
     /// <summary>Shows a copy of <paramref name="parameters"/>; the caller's are never
     /// changed.</summary>
     public void Load(CuttingParameters parameters)

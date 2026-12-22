@@ -444,6 +444,16 @@ namespace OpenNest.Controls
             return values.Build();
         }
 
+        /// <summary>
+        /// The shown parameters, or null with the message to show when a value cannot be saved
+        /// (see <see cref="CuttingSettingsValues.Validate"/>).
+        /// </summary>
+        public string TryBuildParameters(out CuttingParameters parameters)
+        {
+            ReadControls();
+            return values.TryBuild(out parameters);
+        }
+
         public void LoadFromParameters(CuttingParameters p)
         {
             suppressEvents = true;

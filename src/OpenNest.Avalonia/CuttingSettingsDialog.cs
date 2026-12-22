@@ -165,7 +165,24 @@ namespace OpenNest.Avalonia
             SetTips();
 
             var ok = new Button { Name = "Ok", Content = "OK", IsDefault = true, MinWidth = 80 };
-            ok.Click += (_, _) => Close(Build());
+            // OK with a value that cannot be saved names it and keeps the dialog open.
+            var problem = new TextBlock
+            {
+                Name = "Problem",
+                Foreground = Brushes.Firebrick,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 480,
+                IsVisible = false,
+            };
+            ok.Click += (_, _) =>
+            {
+                ReadControls();
+                var message = values.TryBuild(out var parameters);
+                problem.Text = message;
+                problem.IsVisible = message != null;
+                if (message == null)
+                    Close(parameters);
+            };
             var cancel = new Button
             {
                 Name = "Cancel",
@@ -186,6 +203,7 @@ namespace OpenNest.Avalonia
                     Foreground = HintBrush
                 });
             content.Children.Add(columns);
+            content.Children.Add(problem);
             content.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal,
