@@ -134,6 +134,9 @@ marks or any other cut does not.
 - **Head Freeze.** When the process writes feeds, a hole or closed outside contour that has a
   lead-out gets `M50 (Head Freeze External)` just before its first lead-out move (after Early
   Off on a hole). A contour with no lead-out gets none; cut-offs and open cuts never do.
+- **Head-locked cut-offs.** A cut-off whose overcut past the plate edge runs with the head
+  height locked gets `M50 N` before the locked stretch and `M51(FREEZE OFF)` (no space) after
+  it, before `M08`. Like every cut-off it has no compensation and no feed word.
 - **Tail.** `M19`, `M50`, `M02`.
 
 ## Motion and numbers
@@ -175,7 +178,6 @@ The post refuses, before writing anything:
 - a nest whose material and thickness have no row in the process table (the message names them
   and points to the process table in the post settings);
 - a millimeter nest (inch programs only);
-- a cut-off with a head-locked overcut (no code for it yet);
 - a rapid Plan Cutting marked to raise the head: this control's programs have no head raise.
   For a safety raise (a rapid longer than "Safety raise rapids over:"), the message says to set
   that field under Head raise to 0 (Plan Cutting > Leads & Tabs…), then Replan and Apply. For a

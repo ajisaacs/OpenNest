@@ -462,6 +462,24 @@ public class PhoenixPostProcessorTests
         Assert.Equal(2, Regex.Matches(text, @"\r\nF150 \(Contour").Count);
     }
 
+    [Fact]
+    public void HeadLockedCutOff_FreezesTheHeadForTheOvercut()
+    {
+        var plate = PlateOf(new Vector(1, 1));
+        plate.CutOffs.Add(new CutOff(new Vector(40, 0), CutOffAxis.Vertical)
+        {
+            HeadLockOvercut = 1.5,
+        });
+        plate.RegenerateCutOffs(new CutOffSettings());
+
+        var text = PostText(NestOf("Mild Steel", plate));
+
+        Assert.Equal(
+            "M07\r\nG01X0.Y60.\r\nM50 N\r\nG01X0.Y1.5\r\nM51(FREEZE OFF)\r\nM08\r\nG40\r\n"
+                + "M19\r\nM50\r\nM02\r\n",
+            LastContour(text));
+    }
+
     /// <summary>
     /// The default config with a copy of its first (Mild Steel 1/4) row, edited, ahead of it.
     /// </summary>

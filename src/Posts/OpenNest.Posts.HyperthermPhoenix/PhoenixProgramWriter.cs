@@ -166,12 +166,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private void WriteContour(PostContour contour, bool cutOff, PhoenixProcess process,
             TextWriter w)
         {
-            if (contour.HeadLocks.Count > 0)
-                throw new InvalidOperationException(
-                    "The Hypertherm Phoenix post cannot lock the head height yet; remove the "
-                        + "head-locked overcut from the cut-off before posting."
-                );
-
             _contourNumber++;
             // An open cut has no inside: no compensation and never a hole, whatever side the
             // contour's kerf names (an open contour has no winding to choose one from).
@@ -231,6 +225,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     if (freeze)
                         Line(w, "M50 (Head Freeze External)");
                 }
+                // A cut-off's overcut past the plate edge runs with the head height frozen.
+                foreach (var (_, locks) in contour.HeadLocks.Where(change => change.Before == i))
+                    Line(w, locks ? "M50 N" : "M51(FREEZE OFF)");
                 if (i == contour.Cuts.Count)
                     break;
                 WriteMotion(contour.Cuts[i], w);
