@@ -853,15 +853,18 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
-    public void External_FreezesTheHeadOnlyWhenItHasALeadOut()
+    public void External_FreezesTheHeadOnlyWhenItHasALeadOutAndTurnsItBackOnAfter()
     {
         var withLeadOut = PostText(HolesNest(true, (5, 5, 0.5)));
         var without = PostText(HolesNest(false, (5, 5, 0.5)));
 
+        // Every M50 is paired with an M51 after the cut's M08 / G40, as ProNest writes it.
         Assert.EndsWith(
             "G01X0.Y5.\r\nG01X10.Y0.\r\nG01X0.Y-10.\r\nG01X-10.Y0.\r\nG01X0.Y5.\r\n"
-                + "M50 (Head Freeze External)\r\nG01X.088Y.088\r\nM08\r\nG40\r\nM19\r\nM50\r\nM02\r\n",
+                + "M50 (Head Freeze External)\r\nG01X.088Y.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\n"
+                + "M19\r\nM50\r\nM02\r\n",
             withLeadOut);
+        Assert.EndsWith("G01X0.Y5.\r\nM08\r\nG40\r\nM19\r\nM50\r\nM02\r\n", without);
         // No Early Off without a process setting; the hole's lead-out is frozen too.
         Assert.Equal(2, Regex.Matches(withLeadOut, @"\r\nM50 \(Head Freeze External\)").Count);
         Assert.DoesNotContain("Early Off", withLeadOut);

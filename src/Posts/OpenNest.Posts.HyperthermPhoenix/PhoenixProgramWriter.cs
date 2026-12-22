@@ -267,7 +267,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "G40");
             if (isHole && posted.FreezeHoles)
                 Line(w, "M51(FREEZE OFF)");
-            if (isHole)
+            // Every cut that turned the height control off turns it back on, as ProNest does. A
+            // head-locked cut-off already did, after its locked stretch.
+            if (isHole || freeze)
                 Line(w, "M51 (HS ON)");
         }
 

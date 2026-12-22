@@ -109,8 +109,13 @@ G01/G02/G03 ...                  overcut, lead-out
 M08 or M08 RT                    see Retract to transfer height
 G40                              after every cut, compensated or not
 M51(FREEZE OFF)                  holes, when the process has Freeze holes
-M51 (HS ON)                      holes only
+M51 (HS ON)                      holes, and outsides that got Head Freeze
 ```
+
+Every cut that turns the height control off with an `M50` (a hole's `M50 (HS OFF)`, Head
+Freeze, Early Off) turns it back on with `M51 (HS ON)` after its `M08` / `G40`, as ProNest's
+Phoenix post does; a closed outside without a Head Freeze, an open cut and a cut-off write none
+(a head-locked cut-off's `M51(FREEZE OFF)` already follows its locked stretch).
 
 A hole that follows another hole also gets `M50 (HS OFF)` right after its `G00`, before the
 process block, as the machine's own programs write it. The first hole after the header, the
