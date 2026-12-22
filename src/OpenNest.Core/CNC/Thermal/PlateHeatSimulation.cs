@@ -34,7 +34,6 @@ namespace OpenNest.CNC.Thermal
     public sealed class PlateHeatSimulation
     {
         private const int Removed = HeatPieces.Removed;
-        private const double ArcStepRadians = System.Math.PI / 18;
         private const int MaxCells = 700_000;
         private const int MaxSamplesPerStep = 10_000;
 
@@ -921,59 +920,18 @@ namespace OpenNest.CNC.Thermal
             deposits.Add((at, new HeatSample(cell, left, lower, (float)(x - left), (float)(y - lower), (float)rise)));
         }
 
-        // Each closed contour changes the pieces when it finishes: a cutout drops its slug, an
-        // outside contour (a part's perimeter) cuts the part free of the skeleton.
+        // Each closed contour changes the pieces when it finishes (HeatPieceCut).
         private void BuildPieceEvents()
         {
-            var steps = Simulation.Steps;
-            var i = 0;
-            while (i < steps.Count)
+            foreach (var cut in HeatPieceCut.Find(Simulation, Parameters.Units))
             {
-                var contour = steps[i].ContourIndex;
-                if (contour < 0)
-                {
-                    i++;
-                    continue;
-                }
-
-                var points = new List<Vector>();
-                var isCutout = false;
-                var end = TimeSpan.Zero;
-                for (; i < steps.Count && steps[i].ContourIndex == contour; i++)
-                {
-                    var step = steps[i];
-                    end = step.EndTime;
-                    if (step.Kind != CutSimulationStepKind.Cut
-                        || step.Layer is not (LayerType.Cut or LayerType.Display))
-                        continue;
-                    isCutout |= step.IsHole;
-                    AddPoints(points, step);
-                }
-
-                if (points.Count < 3 || points[0].DistanceTo(points[^1]) > CellSize / 2)
-                    continue;
-                var cells = CellsInside(points);
+                var cells = CellsInside(cut.Outline);
                 if (cells.Length > 0)
-                    events.Add(new PieceEvent(end.TotalSeconds, cells, isCutout));
+                    events.Add(new PieceEvent(cut.Time, cells, cut.IsCutout));
             }
-            events.Sort((a, b) => a.Time.CompareTo(b.Time));
         }
 
-        private static void AddPoints(List<Vector> points, CutSimulationStep step)
-        {
-            if (points.Count == 0)
-                points.Add(step.Start);
-            if (!step.IsArc)
-            {
-                points.Add(step.End);
-                return;
-            }
-            var segments = System.Math.Max(1, (int)System.Math.Ceiling(System.Math.Abs(step.Sweep) / ArcStepRadians));
-            for (var k = 1; k <= segments; k++)
-                points.Add(step.PointAt((double)k / segments));
-        }
-
-        private int[] CellsInside(List<Vector> polygon)
+        private int[] CellsInside(IReadOnlyList<Vector> polygon)
         {
             double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
             foreach (var p in polygon)

@@ -610,6 +610,152 @@ public class PlateHeatSimulationTests
         AssertSameState(straight, heat);
     }
 
+    private static double HeatInside(PlateHeatSimulation heat, IReadOnlyList<Vector> outline)
+    {
+        var sum = 0.0;
+        for (var i = 0; i < heat.Temperatures.Length; i++)
+        {
+            if (RingContainment.Contains(outline, heat.CellCenter(i)))
+                sum += heat.Temperatures[i];
+        }
+        return sum;
+    }
+
+    private static Vector[] SquareAt(double x, double y, double size) =>
+        [new(x, y), new(x + size, y), new(x + size, y + size), new(x, y + size)];
+
+    // The share of the heat inside the outline that leaves it in a minute with no surface loss:
+    // nothing when the kerf cut it free.
+    private static double HeatLeaving(PlateHeatSimulation heat, IReadOnlyList<Vector> outline)
+    {
+        heat.RunToEnd();
+        var before = HeatInside(heat, outline);
+        Assert.True(before > 0);
+        heat.RunToEnd(TimeSpan.FromSeconds(60));
+        return System.Math.Abs(1 - HeatInside(heat, outline) / before);
+    }
+
+    private static PlateHeatSimulation OnSmallPlate(Program program, double cell)
+    {
+        var plate = new Plate(12, 12);
+        plate.Parts.Add(new Part(new Drawing("part", program), new Vector(3, 3)));
+        return new PlateHeatSimulation(plate, CutSimulation.Build(plate, Cutting), new ThermalParameters
+        {
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = cell,
+            SurfaceCoefficient = 0,
+        });
+    }
+
+    [Theory]
+    [InlineData(0.05, 0.5, true)]
+    [InlineData(0.05, 0.25, true)]
+    [InlineData(0.05, 0.0625, true)]
+    [InlineData(0.24, 0.5, true)]
+    [InlineData(0.24, 0.25, true)]
+    [InlineData(0.24, 0.0625, true)]
+    [InlineData(0.3, 1, false)]
+    [InlineData(0.3, 0.25, false)]
+    [InlineData(0.3, 0.0625, false)]
+    public void ATabGapClosesTheSameAtEveryCellSize(double gap, double cell, bool separates)
+    {
+        var heat = OnSmallPlate(Frame(6, 3, gap), cell);
+
+        var leaving = HeatLeaving(heat, SquareAt(3, 3, 6));
+
+        Assert.True(leaving < 1e-4 == separates, $"{leaving:P2} of the part's heat left it");
+    }
+
+    // A square cut from the middle of its bottom edge and on past its start.
+    private static Program Overcut(double size, double overcut)
+    {
+        Vector[] corners = [new(size, 0), new(size, size), new(0, size), new(0, 0), new(size, 0), new(size, size)];
+        var at = new Vector(size / 2, 0);
+        var left = 4 * size + overcut;
+        var program = new Program();
+        program.Codes.Add(new RapidMove(at));
+        foreach (var corner in corners)
+        {
+            var length = at.DistanceTo(corner);
+            var end = left < length ? at + (corner - at) * (left / length) : corner;
+            program.Codes.Add(new LinearMove(end));
+            left -= length;
+            at = end;
+            if (left <= 0)
+                break;
+        }
+        return program;
+    }
+
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.5)]
+    [InlineData(2)]
+    [InlineData(5)] // on round the first corner
+    public void AnOvercutContourIsClosed(double overcut)
+    {
+        foreach (var cell in new[] { 0.5, 0.125 })
+        {
+            var leaving = HeatLeaving(OnSmallPlate(Overcut(6, overcut), cell), SquareAt(3, 3, 6));
+            Assert.True(leaving < 1e-4, $"{leaving:P2} of the part's heat left it at {cell} in cells");
+        }
+    }
+
+    // A round hole in a 6 in square, cut on past its start by this many degrees.
+    private static Program RoundHole(double overcutDegrees)
+    {
+        var center = new Vector(3, 3);
+        var program = new Program();
+        program.Codes.Add(new RapidMove(5, 3));
+        program.Codes.Add(new ArcMove(new Vector(5, 3), center, RotationType.CCW));
+        if (overcutDegrees > 0)
+        {
+            var angle = overcutDegrees * System.Math.PI / 180;
+            var end = center + new Vector(System.Math.Cos(angle), System.Math.Sin(angle)) * 2;
+            program.Codes.Add(new ArcMove(end, center, RotationType.CCW));
+        }
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.AddRange(Square(6).Codes.Skip(1));
+        return program;
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(37)]
+    [InlineData(140)]
+    public void AnOvercutDoesNotChangeTheSlug(double degrees)
+    {
+        var plain = OnSmallPlate(RoundHole(0), 0.125);
+        var overcut = OnSmallPlate(RoundHole(degrees), 0.125);
+        plain.RunToEnd();
+        overcut.RunToEnd();
+
+        var cells = Enumerable.Range(0, plain.Temperatures.Length).ToArray();
+        Assert.Contains(cells, plain.IsRemoved);
+        Assert.Equal(cells.Where(plain.IsRemoved), cells.Where(overcut.IsRemoved));
+    }
+
+    [Fact]
+    public void ATinyOpenCutIsNoSlug()
+    {
+        // Three sides of a 0.2 in square: the gap is short, but a third of the cut.
+        var program = new Program();
+        program.Codes.Add(new RapidMove(3, 3));
+        program.Codes.Add(new LinearMove(3.2, 3));
+        program.Codes.Add(new LinearMove(3.2, 3.2));
+        program.Codes.Add(new LinearMove(3, 3.2));
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.AddRange(Square(6).Codes.Skip(1));
+
+        foreach (var cell in new[] { 0.4, 0.0625 })
+        {
+            var heat = OnSmallPlate(program, cell);
+            heat.RunToEnd();
+            Assert.False(heat.IsRemoved(heat.CellAt(new Vector(6.1, 6.1))), $"{cell} in cells");
+        }
+    }
+
     // Slats along X, one every 4 in, 1 in wide, centered at 2, 6, 10... in from the origin.
     private static readonly SupportSlats Slats = new(SlatAxis.X, pitch: 4, thickness: 1, offset: 2);
 
