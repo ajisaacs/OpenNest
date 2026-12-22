@@ -48,7 +48,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 throw new InvalidOperationException("The nest has no parts to cut.");
 
             DisplayPerimeterTail.EnsurePostable(nest);
-            HeadRaise.EnsurePostable(nest, false, PostName);
+            // Checks the markers are well formed; this post has no raise code to write for them.
+            HeadRaise.EnsurePostable(nest, true, PostName);
+            EnsureNoHeadRaise(nest);
 
             var material = nest.Material?.Name ?? "";
             return _config.Find(material, nest.Thickness)
@@ -58,6 +60,36 @@ namespace OpenNest.Posts.HyperthermPhoenix
                         + "Add a process for this material and thickness to the Hypertherm "
                         + "Phoenix post's process table in the post settings."
                 );
+        }
+
+        /// <summary>
+        /// Refuses a rapid Plan Cutting marked to raise the head: the control's programs have no
+        /// head raise, so the message names what made the mark and the setting that avoids it.
+        /// </summary>
+        private static void EnsureNoHeadRaise(Nest nest)
+        {
+            foreach (var part in nest.Plates.SelectMany(p => p.CutParts))
+            {
+                var codes = part?.Program?.Codes;
+                if (codes == null || !codes.Any(HeadRaise.IsMarker))
+                    continue;
+
+                var name = DisplayPerimeterTail.PartName(part);
+                if (codes.Any(HeadRaise.IsSafetyMarker))
+                    throw new InvalidOperationException(
+                        $"{name} has rapids Plan Cutting marked for the safety head raise "
+                            + "(longer than \"Safety raise rapids over:\"), but the "
+                            + $"{PostName} post cannot raise the head. In Plan Cutting, click "
+                            + "Leads & Tabs\u2026, set \"Safety raise rapids over:\" under Head "
+                            + "raise to 0, then Replan and Apply."
+                    );
+                throw new InvalidOperationException(
+                    $"{name} has a rapid Plan Cutting marked to raise the head over parts "
+                        + $"already cut, but the {PostName} post cannot raise the head. In Plan "
+                        + "Cutting, clear \"Keep current part order\" and Replan so the rapids "
+                        + "avoid cut parts, then Apply."
+                );
+            }
         }
 
         private static string Describe(string material) =>

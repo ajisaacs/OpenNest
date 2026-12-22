@@ -104,8 +104,12 @@ The post refuses, before writing anything:
 - a nest whose material and thickness have no row in the process table (the message names them
   and points to the process table in the post settings);
 - a millimeter nest (inch programs only);
-- a cut-off with a head-locked overcut, and a rapid marked to raise the head (no codes for
-  either yet);
+- a cut-off with a head-locked overcut (no code for it yet);
+- a rapid Plan Cutting marked to raise the head: this control's programs have no head raise.
+  For a safety raise (a rapid longer than "Safety raise rapids over:"), the message says to set
+  that field under Head raise to 0 (Plan Cutting > Leads & Tabs…), then Replan and Apply. For a
+  rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
+  rapids avoid cut parts;
 - a nest with no parts to cut.
 
 Etch marks are not written yet.

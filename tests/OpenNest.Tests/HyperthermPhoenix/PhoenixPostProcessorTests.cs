@@ -301,6 +301,45 @@ public class PhoenixPostProcessorTests
         Assert.Equal(2, lines.Count(l => l == "G42"));
     }
 
+    /// <summary>The square with <paramref name="marker"/> before the rapid to its outside.</summary>
+    private static Nest HeadRaisedNest(string marker)
+    {
+        var program = SquareWithHole().Program;
+        var rapid = program.Codes.FindIndex(c => c is RapidMove r && r.EndPoint.X < 0);
+        program.Codes.Insert(rapid, new Comment(marker));
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(new Drawing("SYN-SQUARE", program), new Vector(1, 1)));
+        return NestOf("Mild Steel", plate);
+    }
+
+    [Fact]
+    public void SafetyHeadRaise_IsRefusedWithThePlanCuttingSetting()
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => PostBytes(HeadRaisedNest(HeadRaise.SafetyMarker)));
+
+        Assert.Equal(
+            "Part 'SYN-SQUARE' has rapids Plan Cutting marked for the safety head raise "
+                + "(longer than \"Safety raise rapids over:\"), but the Hypertherm Phoenix "
+                + "post cannot raise the head. In Plan Cutting, click Leads & Tabs\u2026, set "
+                + "\"Safety raise rapids over:\" under Head raise to 0, then Replan and Apply.",
+            error.Message);
+    }
+
+    [Fact]
+    public void HeadRaiseOverCutParts_IsRefusedWithThePartOrderRemedy()
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => PostBytes(HeadRaisedNest(HeadRaise.Marker)));
+
+        Assert.Equal(
+            "Part 'SYN-SQUARE' has a rapid Plan Cutting marked to raise the head over parts "
+                + "already cut, but the Hypertherm Phoenix post cannot raise the head. In Plan "
+                + "Cutting, clear \"Keep current part order\" and Replan so the rapids avoid cut "
+                + "parts, then Apply.",
+            error.Message);
+    }
+
     [Fact]
     public void Config_RoundTripsThroughJson()
     {
