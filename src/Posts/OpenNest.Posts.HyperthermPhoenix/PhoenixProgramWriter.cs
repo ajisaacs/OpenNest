@@ -225,14 +225,17 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, $"F{feed} (Contour {_contourNumber} External Feedrate)");
             }
 
-            var leadOut = FirstLeadOut(contour);
-            var freeze = (isHole || external) && feeds && leadOut < contour.Cuts.Count;
+            // Early Off and Head Freeze go where the path returns to the contour's start, ahead
+            // of any overcut and the lead-out. An Early Off of 0 is off.
+            var closed = ClosingIndex(contour);
+            var freeze = (isHole || external) && feeds && closed < contour.Cuts.Count;
+            var earlyOff = System.Math.Abs(posted.EarlyOff ?? 0);
             for (var i = 0; i <= contour.Cuts.Count; i++)
             {
-                if (i == leadOut)
+                if (i == closed)
                 {
-                    if (isHole && feeds && posted.EarlyOff is { } earlyOff)
-                        Line(w, $"M50 H-{Value(System.Math.Abs(earlyOff))} (Early Off)");
+                    if (isHole && feeds && Round(earlyOff) > 0)
+                        Line(w, $"M50 H-{Value(earlyOff)} (Early Off)");
                     if (freeze)
                         Line(w, "M50 (Head Freeze External)");
                 }
@@ -431,13 +434,20 @@ namespace OpenNest.Posts.HyperthermPhoenix
             (points.Max(p => p.X) - points.Min(p => p.X))
             * (points.Max(p => p.Y) - points.Min(p => p.Y));
 
-        /// <summary>The index of the contour's first lead-out move, or the move count.</summary>
-        private static int FirstLeadOut(PostContour contour)
+        /// <summary>
+        /// The index of the move after the one that first returns the path to the contour's
+        /// start (an overcut or the lead-out follows it); for a path that never returns, the
+        /// first lead-out move, or the move count.
+        /// </summary>
+        private static int ClosingIndex(PostContour contour)
         {
+            var start = ContourStart(contour);
             for (var i = 0; i < contour.Cuts.Count; i++)
             {
                 if (LayerOf(contour.Cuts[i]) == LayerType.Leadout)
                     return i;
+                if (contour.Cuts[i].EndPoint.DistanceTo(start) <= 0.001)
+                    return i + 1;
             }
             return contour.Cuts.Count;
         }

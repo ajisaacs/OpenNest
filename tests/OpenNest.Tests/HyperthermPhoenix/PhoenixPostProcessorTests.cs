@@ -785,6 +785,38 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void Hole_WithAnOvercut_StopsEarlyAndFreezesWhereTheContourCloses()
+    {
+        var config = ConfigWithRow(p => p.EarlyOff = 0.083);
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(5, 5), 0.25, leadOut: false);
+        // A quarter-turn overcut past the hole's start, then the lead-out.
+        program.Codes.Add(new ArcMove(new Vector(5, 5.25), new Vector(5, 5), RotationType.CCW));
+        program.Codes.Add(new LinearMove(new Vector(4.912, 5.162)) { Layer = LayerType.Leadout });
+        AddOutside(program, leadOut: false);
+
+        var text = PostText(config, NestOfProgram(program));
+
+        Assert.Contains(
+            "G03X.25Y-.25I.25J0.\r\nG03X.25Y.25I0.J.25\r\n"
+                + "M50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\n"
+                + "G03X-.25Y.25I-.25J0.\r\nG01X-.088Y-.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\n",
+            text);
+    }
+
+    [Fact]
+    public void EarlyOffOfZero_IsOff()
+    {
+        var config = ConfigWithRow(p => p.EarlyOff = 0);
+
+        var text = PostText(config, HolesNest(true, (5, 5, 0.5)));
+
+        Assert.DoesNotContain("Early Off", text);
+        Assert.DoesNotContain("M50 H", text);
+        Assert.Equal(2, Regex.Matches(text, @"\r\nM50 \(Head Freeze External\)").Count);
+    }
+
+    [Fact]
     public void External_FreezesTheHeadOnlyWhenItHasALeadOut()
     {
         var withLeadOut = PostText(HolesNest(true, (5, 5, 0.5)));
