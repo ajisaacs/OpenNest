@@ -47,7 +47,7 @@ namespace OpenNest.Mcp.Tools
         public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
 
         [McpServerTool(Name = "print_nest", Title = "Print Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > View Nest Report and Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
+        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > Nest Report and File > Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
         public Task<string> PrintNest(
             [Description("Nest ids or exact names (e.g. N26-0001), in the order to print them")] string[] nest,
             [Description("'nest' (the nest report), 'parts' (one printout page per drawing), 'both', or 'labels' (part labels on label sheets, one per part in unload order, or box labels per drawing for parts too small to take one, split by maxBoxWeight)")] string what,

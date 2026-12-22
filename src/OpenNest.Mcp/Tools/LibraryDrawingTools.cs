@@ -186,7 +186,7 @@ namespace OpenNest.Mcp.Tools
                     if (found == null)
                         return Error(reviseError);
                     if (found.Archived)
-                        return Error($"'{found.Name}' is archived; restore it on the desktop before revising it.");
+                        return Error($"'{found.Name}' is archived, and an archived library drawing cannot be revised. Omit revise to add the file as a new drawing.");
                     target = found;
                 }
 
