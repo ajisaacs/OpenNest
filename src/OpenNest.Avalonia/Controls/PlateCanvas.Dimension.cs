@@ -75,11 +75,15 @@ namespace OpenNest.Avalonia.Controls
             private const float SnapMark = 4;
             // The WinForms 9 pt label.
             private const float DimensionTextSize = 12;
-            private static readonly SKColor PlacedDimension = new(120, 220, 160);
-            private static readonly SKColor PreviewDimension = new(255, 200, 90);
-            // The CAD Converter's dark label box, which keeps the light value readable on the
-            // white sheet as on the view's background.
-            private static readonly SKColor DimensionLabelBack = new(33, 40, 48);
+            private static readonly SKColor PlacedDimension = ToSk(PlateDimensionColors.Placed);
+            private static readonly SKColor PreviewDimension = ToSk(PlateDimensionColors.Preview);
+            // A white box outlined in the dimension's color keeps the value readable on the
+            // light sheet as on the gray background.
+            private static readonly SKColor DimensionLabelBack =
+                ToSk(PlateDimensionColors.LabelBack);
+
+            private static SKColor ToSk(System.Drawing.Color color) =>
+                new(color.R, color.G, color.B, color.A);
 
             private void DrawDimensions()
             {
@@ -185,7 +189,8 @@ namespace OpenNest.Avalonia.Controls
                     new SKPoint(label.X + outward.X * reach, label.Y + outward.Y * reach), text);
             }
 
-            // The value centered on a box of the background, so lines under it do not cross it.
+            // The value centered on a white box outlined in its color, so lines under it do not
+            // cross it.
             private void DrawDimensionLabel(string value, SKPoint center, SKPaint text)
             {
                 var metrics = text.FontMetrics;
@@ -194,6 +199,8 @@ namespace OpenNest.Avalonia.Controls
                 var box = SKRect.Create(center.X - width / 2, center.Y - height / 2, width, height);
                 using var back = Fill(DimensionLabelBack);
                 canvas.DrawRect(box, back);
+                using var outline = Stroke(text.Color);
+                canvas.DrawRect(box, outline);
                 canvas.DrawText(value, box.Left, box.Top - metrics.Ascent, text);
             }
 

@@ -322,7 +322,8 @@ are left as drawn.
       line, extended past its end when needed.
     - Click a circle for its diameter (Ø) or an arc for its radius (R).
 
-    The dimension then follows the pointer; click to place it. Values show three decimals in
+    The dimension then follows the pointer in orange; click to place it, and it turns blue.
+    Each value sits on a white box. Values show three decimals in
     the nest's units. ++ctrl+z++ removes the last dimension, ++esc++ cancels a pick and
     ++esc++ again ends the tool. Dimensions are only measurements: they are never saved, they
     disappear when the tool ends or you show another plate, and they are cleared whenever the
@@ -331,7 +332,7 @@ are left as drawn.
     with ++esc++, it picks up any changes you made to the plate meanwhile. In the Windows
     desktop the selected parts stay selected while you dimension, and the tool, like
     Measure Area, does not respond to the mouse while Auto Nest runs. In the cross-platform
-    desktop (Avalonia) the same dimensions are drawn on a dark label box, ++ctrl+z++ goes
+    desktop (Avalonia) ++ctrl+z++ goes
     to the tool before the nest's Undo, and starting the tool clears the selection.
 - **View** turns on extra drawing: **Draw Rapids**, **Draw Pierce Points**, **Draw
   Bounds** (each part's box), **Draw Offset** (the part spacing around each part),

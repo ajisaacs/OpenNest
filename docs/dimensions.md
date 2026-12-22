@@ -58,8 +58,10 @@ printouts draw the saved radius and diameter dimensions (see
 **Tools > Dimension** (or the toolbar's **Dimension** button) on the plate view measures the
 plate shown, without storing anything. The shared logic is `DimensionTool`
 (`OpenNest.Desktop/Interaction`). WinForms draws it with the converter's `DimensionPainter`
-(`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia, on the
-converter's dark label box. Both take the toolkit-neutral drawing rules (value turn, extension
+(`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia. Both use the
+colors in `PlateDimensionColors` (placed blue, preview orange, each value on a white box
+outlined in its color, readable on the light sheet and the gray background) and take the
+toolkit-neutral drawing rules (value turn, extension
 line gap and overshoot, radial label reach) from `DimensionGeometry`
 (`OpenNest.Desktop/Rendering`).
 

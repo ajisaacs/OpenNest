@@ -37,14 +37,15 @@ namespace OpenNest.Controls
         public void Dispose() => Font.Dispose();
 
         /// <summary>
-        /// Draws one valid dimension, its value back-filled with <paramref name="labelBack"/>.
+        /// Draws one valid dimension, its value back-filled with <paramref name="labelBack"/>
+        /// and, when <paramref name="outlineLabel"/>, boxed with <paramref name="pen"/>.
         /// </summary>
         internal void Draw(Graphics g, DimensionLayout layout, Pen pen, Brush brush,
-            Brush labelBack)
+            Brush labelBack, bool outlineLabel = false)
         {
             if (layout.IsRadial)
             {
-                DrawRadial(g, layout, pen, brush, labelBack);
+                DrawRadial(g, layout, pen, brush, labelBack, outlineLabel);
                 return;
             }
 
@@ -73,6 +74,8 @@ namespace OpenNest.Controls
                 g.RotateTransform(angle);
             var corner = new PointF(-size.Width / 2f, -size.Height / 2f);
             g.FillRectangle(labelBack, new RectangleF(corner, size));
+            if (outlineLabel)
+                g.DrawRectangle(pen, corner.X, corner.Y, size.Width, size.Height);
             g.DrawString(layout.DisplayText, Font, brush, corner);
             g.Restore(state);
         }
@@ -168,8 +171,8 @@ namespace OpenNest.Controls
 
         // A leader from the center (radius) or the far side of the curve (diameter) out to the
         // label, with arrows on the curve pointing at it from the label's side.
-        private void DrawRadial(
-            Graphics g, DimensionLayout layout, Pen pen, Brush brush, Brush labelBack)
+        private void DrawRadial(Graphics g, DimensionLayout layout, Pen pen, Brush brush,
+            Brush labelBack, bool outlineLabel)
         {
             var start = worldToGraph(layout.LineStart);
             var label = worldToGraph(layout.LineEnd);
@@ -193,6 +196,8 @@ namespace OpenNest.Controls
 
             var box = LabelBounds(g, layout);
             g.FillRectangle(labelBack, box);
+            if (outlineLabel)
+                g.DrawRectangle(pen, box.X, box.Y, box.Width, box.Height);
             g.DrawString(layout.DisplayText, Font, brush, box.Left, box.Top);
         }
 

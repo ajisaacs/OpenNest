@@ -19,8 +19,8 @@ namespace OpenNest.Actions
     [DisplayName("Dimension")]
     public class ActionDimension : Action
     {
-        private static readonly Color PreviewColor = Color.FromArgb(255, 200, 90);
-        private static readonly Color PlacedColor = Color.FromArgb(120, 220, 160);
+        private static readonly Color PreviewColor = PlateDimensionColors.Preview;
+        private static readonly Color PlacedColor = PlateDimensionColors.Placed;
         private const float SnapMarkPixels = 4;
 
         private readonly DimensionTool tool;
@@ -115,7 +115,8 @@ namespace OpenNest.Actions
             painter ??= new DimensionPainter(
                 plateView.PointWorldToGraph, pixels => plateView.LengthGuiToWorld(pixels));
 
-        // Placed dimensions in green; the hover, first line, snap point and preview in amber.
+        // Placed dimensions in blue; the hover, first line, snap point and preview in orange;
+        // each value on a white box outlined in its color (PlateDimensionColors).
         private void OnPaint(object sender, PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -124,10 +125,10 @@ namespace OpenNest.Actions
             using var previewPen = new Pen(PreviewColor);
             using var previewBrush = new SolidBrush(PreviewColor);
             using var highlight = new Pen(PreviewColor, 2f);
-            using var labelBack = new SolidBrush(plateView.BackColor);
+            using var labelBack = new SolidBrush(PlateDimensionColors.LabelBack);
 
             foreach (var layout in tool.Placed)
-                Painter.Draw(g, layout, placedPen, placedBrush, labelBack);
+                Painter.Draw(g, layout, placedPen, placedBrush, labelBack, outlineLabel: true);
 
             if (tool.First != null)
                 DrawEntity(g, tool.First, highlight);
@@ -136,7 +137,7 @@ namespace OpenNest.Actions
             if (tool.HoverSnap is { } snap)
                 DrawSnap(g, snap.Point, highlight);
             if (tool.Preview is { IsValid: true } preview)
-                Painter.Draw(g, preview, previewPen, previewBrush, labelBack);
+                Painter.Draw(g, preview, previewPen, previewBrush, labelBack, outlineLabel: true);
         }
 
         private void DrawEntity(Graphics g, Entity entity, Pen pen)
