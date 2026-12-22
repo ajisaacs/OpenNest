@@ -286,6 +286,7 @@ The post refuses, before writing anything:
   Thickness code, Kerf, Arc voltage, Pierce height %, Cut height or Transfer height % of 0 or
   less; a negative Pierce time or Early Off; and, when Write feeds is ticked, an Outside feed,
   Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
-  Hole row needs a Material code and a Gas code, Kerf and Max diameter above 0 (and a Feed above
-  0 or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
+  Hole row needs a Material code; a Gas code, Kerf, Arc voltage, Pierce height %, Cut height,
+  Transfer height % and Max diameter above 0; a Pierce time of 0 or more (and a Feed above 0
+  or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
   the table and the column to fix.

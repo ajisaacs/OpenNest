@@ -87,6 +87,26 @@ public class PhoenixProcessCheckTests
             ["TrueHoleKerfZero"] = (p => p.TrueHole.Kerf = 0, "\"Kerf (in)\" in the True Hole"),
             ["HoleMaxDiameterZero"] = (p => p.TrueHole.MaxDiameter = 0, "\"Max diameter (in)\""),
             ["TrueHoleFeedZero"] = (p => p.TrueHole.Feed = 0, "\"Feed\" in the True Hole"),
+            ["TrueHoleArcVoltageZero"] = (
+                p => p.TrueHole.ArcVoltage = 0,
+                "\"Arc voltage\" in the True Hole"
+            ),
+            ["TrueHolePierceTimeNegative"] = (
+                p => p.TrueHole.PierceTime = -1,
+                "\"Pierce time (s)\" in the True Hole"
+            ),
+            ["TrueHolePierceHeightZero"] = (
+                p => p.TrueHole.PierceHeightPercent = 0,
+                "\"Pierce height %\" in the True Hole"
+            ),
+            ["TrueHoleCutHeightZero"] = (
+                p => p.TrueHole.CutHeight = 0,
+                "\"Cut height (in)\" in the True Hole"
+            ),
+            ["TrueHoleTransferHeightZero"] = (
+                p => p.TrueHole.TransferHeightPercent = 0,
+                "\"Transfer height %\" in the True Hole"
+            ),
         };
 
     public static IEnumerable<object[]> CaseNames() => Cases.Keys.Select(k => new object[] { k });

@@ -89,6 +89,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Refuse(process, TrueHole, "Material code", "is blank");
             RequirePositive(process, TrueHole, "Gas code", hole.GasCode);
             RequirePositive(process, TrueHole, "Kerf (in)", hole.Kerf);
+            RequirePositive(process, TrueHole, "Arc voltage", hole.ArcVoltage);
+            if (!NonNegative(hole.PierceTime))
+                Refuse(process, TrueHole, "Pierce time (s)", "cannot be negative");
+            RequirePositive(process, TrueHole, "Pierce height %", hole.PierceHeightPercent);
+            RequirePositive(process, TrueHole, "Cut height (in)", hole.CutHeight);
+            RequirePositive(process, TrueHole, "Transfer height %", hole.TransferHeightPercent);
             RequirePositive(process, TrueHole, "Max diameter (in)", hole.MaxDiameter);
             if (process.WriteFeeds && hole.Feed is { } feed && !IsPositive(feed))
                 Refuse(process, TrueHole, "Feed", Positive + " (or empty for no feed)");
