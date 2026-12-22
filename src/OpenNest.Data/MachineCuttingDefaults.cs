@@ -208,11 +208,37 @@ public static class MachineCuttingDefaults
         };
         return (!length || a.Length.Equals(b.Length))
             && (!angle || a.Angle.Equals(b.Angle))
-            && (!radius || a.Radius.Equals(b.Radius));
+            && (!radius || a.Radius.Equals(b.Radius))
+            && FeedOf(a).Equals(FeedOf(b));
     }
 
-    // A lead with its lengths converted; angles and the arc sweep are not lengths.
-    private static LeadIn Scaled(LeadIn leadIn, double scale) => scale == 1 ? leadIn : leadIn switch
+    // The feed a configuration gives its lead: its own when valid, else the full cut feed.
+    private static double FeedOf(LeadConfig? lead) =>
+        lead?.FeedPercent is { } percent && LeadFeed.IsValid(percent) ? percent : LeadFeed.Full;
+
+    // The configuration's form of a lead's feed: null at the default (not written) or when
+    // invalid.
+    private static double? FeedConfig(double percent) =>
+        LeadFeed.IsValid(percent) && !percent.Equals(LeadFeed.Full) ? percent : null;
+
+    private static LeadIn WithFeed(LeadIn lead, double percent)
+    {
+        lead.FeedPercent = percent;
+        return lead;
+    }
+
+    private static LeadOut WithFeed(LeadOut lead, double percent)
+    {
+        lead.FeedPercent = percent;
+        return lead;
+    }
+
+    // A lead with its lengths converted; angles and the arc sweep are not lengths. It keeps its
+    // feed.
+    private static LeadIn Scaled(LeadIn leadIn, double scale) =>
+        scale == 1 ? leadIn : WithFeed(ScaledShape(leadIn, scale), leadIn.FeedPercent);
+
+    private static LeadIn ScaledShape(LeadIn leadIn, double scale) => leadIn switch
     {
         LineLeadIn line => new LineLeadIn { Length = line.Length * scale, ApproachAngle = line.ApproachAngle },
         ArcLeadIn arc => new ArcLeadIn { Radius = arc.Radius * scale, SweepAngle = arc.SweepAngle },
@@ -238,7 +264,10 @@ public static class MachineCuttingDefaults
         _ => leadIn,
     };
 
-    private static LeadOut Scaled(LeadOut leadOut, double scale) => scale == 1 ? leadOut : leadOut switch
+    private static LeadOut Scaled(LeadOut leadOut, double scale) =>
+        scale == 1 ? leadOut : WithFeed(ScaledShape(leadOut, scale), leadOut.FeedPercent);
+
+    private static LeadOut ScaledShape(LeadOut leadOut, double scale) => leadOut switch
     {
         LineLeadOut line => new LineLeadOut { Length = line.Length * scale, ApproachAngle = line.ApproachAngle },
         ArcLeadOut arc => new ArcLeadOut { Radius = arc.Radius * scale },
@@ -464,6 +493,7 @@ public static class MachineCuttingDefaults
                 config.Type = "None";
                 break;
         }
+        config.FeedPercent = FeedConfig(leadIn.FeedPercent);
         return config;
     }
 
@@ -483,15 +513,30 @@ public static class MachineCuttingDefaults
                 config.Type = "None";
                 break;
         }
+        config.FeedPercent = FeedConfig(leadOut.FeedPercent);
         return config;
     }
 
     private static LeadConfig Copy(LeadConfig? lead) => lead == null
         ? new LeadConfig()
-        : new LeadConfig { Type = lead.Type, Length = lead.Length, Angle = lead.Angle, Radius = lead.Radius };
+        : new LeadConfig
+        {
+            Type = lead.Type,
+            Length = lead.Length,
+            Angle = lead.Angle,
+            Radius = lead.Radius,
+            FeedPercent = lead.FeedPercent,
+        };
 
     // Lead types are the names Tools > Machine Configuration offers; null when one cannot be built.
-    private static LeadIn? ToLeadIn(LeadConfig? lead, double scale, double kerf) => lead?.Type switch
+    // A lead takes the configuration's feed when valid, else the full cut feed.
+    private static LeadIn? ToLeadIn(LeadConfig? lead, double scale, double kerf) =>
+        InShape(lead, scale, kerf) is { } leadIn ? WithFeed(leadIn, FeedOf(lead)) : null;
+
+    private static LeadOut ToLeadOut(LeadConfig? lead, double scale) =>
+        WithFeed(OutShape(lead, scale), FeedOf(lead));
+
+    private static LeadIn? InShape(LeadConfig? lead, double scale, double kerf) => lead?.Type switch
     {
         null or "None" => new NoLeadIn(),
         "Line" => new LineLeadIn { Length = lead.Length * scale, ApproachAngle = lead.Angle },
@@ -506,7 +551,7 @@ public static class MachineCuttingDefaults
         _ => null,
     };
 
-    private static LeadOut ToLeadOut(LeadConfig? lead, double scale) => lead?.Type switch
+    private static LeadOut OutShape(LeadConfig? lead, double scale) => lead?.Type switch
     {
         "Line" => new LineLeadOut { Length = lead.Length * scale, ApproachAngle = lead.Angle },
         "Arc" => new ArcLeadOut { Radius = lead.Radius * scale },

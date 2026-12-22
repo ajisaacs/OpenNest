@@ -393,6 +393,79 @@ public class MachineCuttingDefaultsTests
     }
 
     [Fact]
+    public void WriteTo_ScalingBetweenUnits_KeepsEachLeadsFeed()
+    {
+        var machine = Machine(LineArc);
+        var nest = NestOf(6.35, "A36", Units.Millimeters);
+        var parameters = new CuttingParameters
+        {
+            ExternalLeadIn = new LineArcLeadIn
+            {
+                LineLength = 3.175,
+                ArcRadius = 1.5875,
+                ApproachAngle = 90,
+                FeedPercent = 40,
+            },
+            ExternalLeadOut = new LineLeadOut
+            {
+                Length = 1.5875,
+                ApproachAngle = 80,
+                FeedPercent = 60,
+            },
+            InternalLeadIn = new ArcLeadIn { Radius = 1.5875, FeedPercent = 30 },
+            InternalLeadOut = new ArcLeadOut { Radius = 1.5875 },
+        };
+
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, nest, parameters));
+
+        var thickness = machine.Materials[0].Thicknesses[0];
+        Assert.Equal(0.125, thickness.LeadIn!.Length, 6);
+        Assert.Equal(40, thickness.LeadIn.FeedPercent);
+        Assert.Equal(60, thickness.LeadOut!.FeedPercent);
+        Assert.Equal(30, thickness.InsideLeadIn!.FeedPercent);
+        Assert.Null(thickness.InsideLeadOut!.FeedPercent); // 100 is the default and not written.
+
+        var applied = new CuttingParameters();
+        Assert.True(MachineCuttingDefaults.ApplyTo(applied, machine, nest));
+        Assert.Equal(3.175, ((LineArcLeadIn)applied.ExternalLeadIn).LineLength, 6);
+        Assert.Equal(40, applied.ExternalLeadIn.FeedPercent);
+        Assert.Equal(60, applied.ExternalLeadOut.FeedPercent);
+        Assert.Equal(30, applied.InternalLeadIn.FeedPercent);
+        Assert.Equal(100, applied.InternalLeadOut.FeedPercent);
+    }
+
+    [Fact]
+    public void LeadFeed_SurvivesTheMachineJson_AndIsLeftOutAtFull()
+    {
+        var lead = new LeadConfig { Type = "Line", Length = 0.125, FeedPercent = 25 };
+        var machine = Machine(lead);
+
+        var json = SharedMachineProvider.Serialize(machine);
+        var read = System.Text.Json.JsonSerializer.Deserialize<MachineConfig>(
+            json, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+            })!;
+
+        Assert.Equal(25, read.Materials[0].Thicknesses[0].LeadIn!.FeedPercent);
+        Assert.Null(read.Materials[0].Thicknesses[0].LeadOut!.FeedPercent);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(json, "\"feedPercent\""));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5.0)]
+    [InlineData(150.0)]
+    public void LeadFeed_MissingOrOutOfRange_ReadsAsFull(double? percent)
+    {
+        var lead = new LeadConfig { Type = "Line", Length = 0.125, FeedPercent = percent };
+
+        Assert.Equal(LeadFeed.Full, MachineCuttingDefaults.LeadInOf(lead, 0.01)!.FeedPercent);
+        Assert.Equal(LeadFeed.Full, MachineCuttingDefaults.LeadOutOf(lead).FeedPercent);
+    }
+
+    [Fact]
     public void PostValuesFor_GivesTheThicknessGasAndTheMaterialDensity()
     {
         var machine = Machine(LineArc);
