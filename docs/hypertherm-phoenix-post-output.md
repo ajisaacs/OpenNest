@@ -123,7 +123,14 @@ marks or any other cut does not.
   as holes (no `M50 (HS OFF)`, no internal feed). A closed contour that tabs split into open
   pieces is not an open cut: every piece keeps the closed contour's G41/G42 side and is posted
   as part of the outside or the hole it came from (a tabbed hole's pieces never use True
-  Hole).
+  Hole). The pieces are rejoined in program order, each tab bridging the end of one piece to
+  the start of the next; a tab on the contour's closing edge (the last edge, back to where the
+  contour starts after its lead-in) closes the contour too, and tabs inside a hole call are
+  rejoined the same way. Only the piece that reaches the end of the contour gets the Early Off
+  (holes) or Head Freeze (before the lead-out). When a closing-edge tab is followed by a
+  lead-out, the lead-out alone cuts nothing of the part and is not pierced; a piece that is
+  only a lead-in is cut with no compensation and no feed words. A tabbed piece the post cannot
+  rejoin into its closed contour is refused (see [Refusals](#refusals)).
 - **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` after its lead-in,
   as the machine's own programs write it (the lead-in runs at the feed already in effect). A
   closed outside contour gets `F<external feed> (External Lead-in Feedrate)` before its lead-in
@@ -271,6 +278,10 @@ The post refuses, before writing anything:
   rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
   rapids avoid cut parts;
 - a nest with no parts to cut;
+- a part with a tabbed closed contour whose pieces the post cannot rejoin (for example a tab
+  followed by a new lead-in): it cannot tell which side to compensate the pieces, so rather
+  than post them uncompensated or on a guessed side it names the part and asks to move the tab
+  off the contour's closing edge or out of the hole call, or to remove it;
 - a process row whose values cannot be written as they are: a blank Material code; a Gas code,
   Thickness code, Kerf, Arc voltage, Pierce height %, Cut height or Transfer height % of 0 or
   less; a negative Pierce time or Early Off; and, when Write feeds is ticked, an Outside feed,

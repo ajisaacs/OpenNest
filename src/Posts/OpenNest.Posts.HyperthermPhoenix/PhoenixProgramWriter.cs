@@ -239,8 +239,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             // Early Off and Head Freeze go where the path returns to the contour's start, ahead
             // of any overcut and the lead-out. An Early Off of 0 is off.
-            var closed = ClosingIndex(contour);
-            var freeze = (isHole || external) && feeds && closed < contour.Cuts.Count;
+            // A tab piece short of the contour's end gets neither.
+            var closed = role == null ? ClosingIndex(contour, ContourStart(contour))
+                : role.Last ? ClosingIndex(contour, role.LoopStart ?? ContourStart(contour))
+                : -1;
+            var freeze = (isHole || external) && feeds && closed >= 0
+                && closed < contour.Cuts.Count;
             var earlyOff = System.Math.Abs(posted.EarlyOff ?? 0);
             for (var i = 0; i <= contour.Cuts.Count; i++)
             {
@@ -280,71 +284,94 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// The side and role a contour is posted with when they differ from Core's: a piece a
         /// tab split from a closed contour, or a closed contour that a tabbed outline outranks
         /// as the perimeter. <see cref="Size"/> is the whole hole's size for a tabbed hole piece.
+        /// A piece's <see cref="LoopStart"/> is where its closed contour starts; only the
+        /// <see cref="Last"/> piece (the one whose path reaches the contour's end) gets Early
+        /// Off and Head Freeze.
         /// </summary>
-        private sealed record Role(KerfType Kerf, bool IsPerimeter, double? Size);
+        private sealed record Role(KerfType Kerf, bool IsPerimeter, double? Size,
+            Vector? LoopStart = null, bool Last = false);
 
         private sealed record Cut(PostContour Contour, bool CutOff, Role Role)
         {
-            /// <summary>An open cut: not closed and not a piece of a closed contour.</summary>
-            public bool IsOpen => Role == null && PhoenixProgramWriter.IsOpen(Contour);
+            /// <summary>
+            /// An open cut: not closed and not a piece of a closed contour, or a tab piece that
+            /// is only a lead-in (it cuts nothing of the part, so it gets no side).
+            /// </summary>
+            public bool IsOpen => Role == null
+                ? PhoenixProgramWriter.IsOpen(Contour)
+                : !HasCutMoves(Contour);
         }
+
+        /// <summary>Whether the contour has a move beyond its lead-in and lead-out.</summary>
+        private static bool HasCutMoves(PostContour contour) =>
+            contour.Cuts.Any(m => LayerOf(m) != LayerType.Leadout);
 
         private static IEnumerable<Cut> PartCuts(Part part)
         {
             var contours = PostContours.Extract(part);
             var cutOff = part.BaseDrawing?.IsCutOff == true;
             var roles = cutOff ? new Dictionary<PostContour, Role>() : TabRoles(part, contours);
-            return contours.Select(c => new Cut(c, cutOff, roles.GetValueOrDefault(c)));
+            // A tab piece that is only a lead-out (a tab on the closing edge ahead of the
+            // lead-out) cuts nothing new: it is not pierced at all.
+            return contours
+                .Where(c => !roles.ContainsKey(c) || c.LeadIn != null || HasCutMoves(c))
+                .Select(c => new Cut(c, cutOff, roles.GetValueOrDefault(c)));
         }
 
         /// <summary>
         /// Roles for the pieces tabs split the part's closed contours into. Pieces run in
         /// program order: each ends where a tab (a run of suppressed moves) starts and the next
         /// is pierced, with no lead-in, where that tab ends; a run whose last piece ends at the
-        /// first piece's start is one closed contour. Its winding gives every piece the side, and
-        /// it is the perimeter when it is the largest closed contour of the part (a closed
-        /// contour Core took for the perimeter is then a hole).
+        /// first piece's start, or at a tab on the contour's closing edge, is one closed
+        /// contour. Its winding gives every piece the side, and it is the perimeter when it is
+        /// the largest closed contour of the part (a closed contour Core took for the perimeter
+        /// is then a hole). A piece of a closed contour that cannot be rejoined is refused: its
+        /// side cannot be proven.
         /// </summary>
         private static Dictionary<PostContour, Role> TabRoles(Part part,
             List<PostContour> contours)
         {
             var roles = new Dictionary<PostContour, Role>();
-            var (stops, resumes) = TabGaps(part);
-            if (resumes.Count == 0)
+            var gaps = new TabGapSet();
+            if (part.Program != null)
+                TabGaps(part.Program, part.Location, gaps);
+            if (gaps.Stops.Count == 0)
                 return roles;
 
             static bool Near(List<Vector> points, Vector v) =>
                 points.Any(p => p.DistanceTo(v) <= 0.001);
+            bool Closes(List<PostContour> run) =>
+                gaps.Closings.Any(c => c.Stop.DistanceTo(ContourEnd(run[^1])) <= 0.001
+                    && c.Start.DistanceTo(ContourStart(run[0])) <= 0.001);
 
             var runs = new List<List<PostContour>>();
             List<PostContour> run = null;
             foreach (var contour in contours.Where(c => !c.IsMark && c.Kerf != KerfType.None))
             {
                 var resumed = run != null && contour.LeadIn == null
-                    && Near(resumes, contour.Pierce);
+                    && Near(gaps.Resumes, contour.Pierce);
                 if (!resumed)
                 {
                     run = new List<PostContour>();
                     runs.Add(run);
                 }
                 run.Add(contour);
-                if (!Near(stops, ContourEnd(contour)))
+                if (!Near(gaps.Stops, ContourEnd(contour)) || Closes(run))
                     run = null;
             }
 
             var loops = runs
-                .Where(r => r.Count > 1
+                .Where(r => Closes(r) || r.Count > 1
                     && ContourStart(r[0]).DistanceTo(ContourEnd(r[^1])) <= 0.001)
                 .Select(r => (Pieces: r, Points: r.SelectMany(LoopPoints).ToList()))
                 .Where(l => System.Math.Abs(SignedArea(l.Points)) > 1e-9)
                 .ToList();
-            if (loops.Count == 0)
-                return roles;
 
             var closedAreas = contours
                 .Where(c => !c.IsMark && c.Kerf != KerfType.None && !IsOpen(c))
                 .Select(c => BoxArea(LoopPoints(c).ToList()));
-            var largest = loops.Select(l => BoxArea(l.Points)).Concat(closedAreas).Max();
+            var largest = loops.Select(l => BoxArea(l.Points)).Concat(closedAreas)
+                .DefaultIfEmpty(0).Max();
             var outline = false;
             foreach (var (pieces, points) in loops)
             {
@@ -355,9 +382,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 var width = points.Max(p => p.X) - points.Min(p => p.X);
                 var height = points.Max(p => p.Y) - points.Min(p => p.Y);
                 var size = perimeter ? (double?)null : System.Math.Max(width, height);
+                var start = ContourStart(pieces[0]);
+                var last = pieces.LastOrDefault(HasCutMoves) ?? pieces[^1];
                 foreach (var piece in pieces)
-                    roles[piece] = new Role(kerf, perimeter, size);
+                    roles[piece] = new Role(kerf, perimeter, size, start, piece == last);
             }
+
+            EnsureTabsResolved(part, contours, roles, gaps);
 
             if (outline)
             {
@@ -372,16 +403,51 @@ namespace OpenNest.Posts.HyperthermPhoenix
         }
 
         /// <summary>
-        /// Where each tab of the part starts and ends: the position before a run of suppressed
-        /// moves and the end of the run, when a cut (not a rapid) follows it; sheet coordinates.
+        /// Refuses the part when a piece a tab split from a closed contour was not rejoined into
+        /// that contour: the post cannot tell which side to compensate it.
         /// </summary>
-        private static (List<Vector> Stops, List<Vector> Resumes) TabGaps(Part part)
+        private static void EnsureTabsResolved(Part part, List<PostContour> contours,
+            Dictionary<PostContour, Role> roles, TabGapSet gaps)
         {
-            var stops = new List<Vector>();
-            var resumes = new List<Vector>();
-            var program = part.Program;
+            static bool Near(List<Vector> points, Vector v) =>
+                points.Any(p => p.DistanceTo(v) <= 0.001);
+            var unresolved = contours.Any(c => !c.IsMark && c.Kerf != KerfType.None
+                && !roles.ContainsKey(c) && IsOpen(c)
+                && (Near(gaps.ClosedTabPoints, ContourEnd(c))
+                    || c.LeadIn == null && Near(gaps.ClosedTabPoints, c.Pierce)));
+            if (unresolved)
+                throw new InvalidOperationException(
+                    $"{DisplayPerimeterTail.PartName(part)} has a tabbed contour the {PostName} "
+                        + "post cannot rejoin, so it cannot tell which side to compensate the "
+                        + "contour's pieces. Move the tab off the contour's closing edge or out "
+                        + "of the hole call, or remove it, then post again."
+                );
+        }
+
+        /// <summary>
+        /// Where the part's tabs start and end, sheet coordinates: the position before a run of
+        /// suppressed moves (<see cref="Stops"/>) and the end of the run when a cut follows it
+        /// (<see cref="Resumes"/>). A run on a contour's closing edge, followed by a rapid or
+        /// nothing, is a <see cref="Closings"/> gap back to the contour's start (its first point
+        /// after the lead-in). <see cref="ClosedTabPoints"/> are the tab ends of contours whose
+        /// path, tabs included, returns to its start.
+        /// </summary>
+        private sealed class TabGapSet
+        {
+            public List<Vector> Stops { get; } = new();
+            public List<Vector> Resumes { get; } = new();
+            public List<(Vector Stop, Vector Start)> Closings { get; } = new();
+            public List<Vector> ClosedTabPoints { get; } = new();
+        }
+
+        /// <summary>
+        /// Walks the program as <see cref="PostContours"/> does, hole calls recursing with their
+        /// offset added, and records the tab gaps in <paramref name="gaps"/>.
+        /// </summary>
+        private static void TabGaps(Program program, Vector origin, TabGapSet gaps)
+        {
             if (program == null)
-                return (stops, resumes);
+                return;
             var codes = program.Codes;
             if (program.Mode == Mode.Incremental)
             {
@@ -391,31 +457,69 @@ namespace OpenNest.Posts.HyperthermPhoenix
             }
 
             var position = Vector.Zero;
+            Vector? start = null;
+            var stop = Vector.Zero;
             var inTab = false;
+            var closed = false;
+            var points = new List<Vector>();
+
+            void EndContour()
+            {
+                if (inTab && start is { } s && position.DistanceTo(s) <= 0.001)
+                {
+                    gaps.Closings.Add((stop, s + origin));
+                    closed = true;
+                }
+                if (closed)
+                    gaps.ClosedTabPoints.AddRange(points);
+                points.Clear();
+                start = null;
+                inTab = false;
+                closed = false;
+            }
+
             foreach (var code in codes)
             {
-                if (code is SubProgramCall)
+                if (code is SubProgramCall call)
                 {
-                    inTab = false;
+                    EndContour();
+                    TabGaps(call.Program, origin + call.Offset, gaps);
                     continue;
                 }
                 if (code is not Motion motion)
                     continue;
+                if (motion is RapidMove)
+                {
+                    EndContour();
+                    position = motion.EndPoint;
+                    continue;
+                }
+
+                var layer = LayerOf(motion);
+                if (start == null && layer != LayerType.Leadin)
+                    start = position;
                 if (motion.Suppressed)
                 {
                     if (!inTab)
-                        stops.Add(position + part.Location);
+                    {
+                        stop = position + origin;
+                        gaps.Stops.Add(stop);
+                        points.Add(stop);
+                    }
                     inTab = true;
                 }
                 else if (inTab)
                 {
-                    if (motion is not RapidMove)
-                        resumes.Add(position + part.Location);
+                    gaps.Resumes.Add(position + origin);
+                    points.Add(position + origin);
                     inTab = false;
                 }
+                if (layer != LayerType.Leadin && layer != LayerType.Leadout
+                    && start is { } first && motion.EndPoint.DistanceTo(first) <= 0.001)
+                    closed = true;
                 position = motion.EndPoint;
             }
-            return (stops, resumes);
+            EndContour();
         }
 
         /// <summary>Where the contour's cut path starts: the lead-in end, or the pierce.</summary>
@@ -449,13 +553,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
             * (points.Max(p => p.Y) - points.Min(p => p.Y));
 
         /// <summary>
-        /// The index of the move after the one that first returns the path to the contour's
-        /// start (an overcut or the lead-out follows it); for a path that never returns, the
-        /// first lead-out move, or the move count.
+        /// The index of the move after the one that first returns the path to
+        /// <paramref name="start"/>, the contour's start (an overcut or the lead-out follows
+        /// it); for a path that never returns, the first lead-out move, or the move count.
         /// </summary>
-        private static int ClosingIndex(PostContour contour)
+        private static int ClosingIndex(PostContour contour, Vector start)
         {
-            var start = ContourStart(contour);
             for (var i = 0; i < contour.Cuts.Count; i++)
             {
                 if (LayerOf(contour.Cuts[i]) == LayerType.Leadout)
