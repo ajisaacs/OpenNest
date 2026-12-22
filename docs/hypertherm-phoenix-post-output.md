@@ -25,7 +25,7 @@ driving an HPR260XD plasma. This page describes what the post writes today.
 (DATE : 12-21-26)                MM-DD-YY
 (MATERIAL = Mild Steel, 1/4)     process material name and thickness label
 (THICKNESS = .25)                the process row's thickness (what the cut chart runs)
-(PLATE SIZE = 120 X 60 )         plate length X width, with a space before ')'
+(PLATE SIZE = 60 X 120 )         plate Y extent X its X extent, with a space before ')'
 (AMPERAGE = 130)
 G20
 G91
@@ -98,13 +98,17 @@ G59 V604 F<transfer height %>
 G41 or G42                       closed contours only
 M07
 M50 (HS OFF)                     holes only
-F<feed> (...)                    see below; none on cut-offs and open cuts
-G01/G02/G03 ...                  lead-in, contour
+M50 N                            holes, when the process has Freeze holes
+F<feed> (External Lead-in ...)   closed outside contours, see below
+G01/G02/G03 ...                  lead-in
+F<feed> (Contour <n> ...)        see below; none on cut-offs and open cuts
+G01/G02/G03 ...                  contour
 M50 H-<early off> (Early Off)    holes, when the process has Early Off
-M50 (Head Freeze External)       before a lead-out, see below
+M50 (Head Freeze External)       where the contour closes, see below
 G01/G02/G03 ...                  overcut, lead-out
 M08 or M08 RT                    see Retract to transfer height
 G40                              after every cut, compensated or not
+M51(FREEZE OFF)                  holes, when the process has Freeze holes
 M51 (HS ON)                      holes only
 ```
 
@@ -116,13 +120,19 @@ marks or any other cut does not.
   contour's actual winding, so the kerf is always in the scrap. Open cuts (cut-offs, common-line
   shared cuts, open slits and open-outline parts: any cut whose path does not return to its
   start within 0.001 in, lead-in and lead-out aside) get no compensation and are never treated
-  as holes (no `M50 (HS OFF)`, no internal feed).
-- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in. A
+  as holes (no `M50 (HS OFF)`, no internal feed). A closed contour that tabs split into open
+  pieces is not an open cut: every piece keeps the closed contour's G41/G42 side and is posted
+  as part of the outside or the hole it came from (a tabbed hole's pieces never use True
+  Hole).
+- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` after its lead-in,
+  as the machine's own programs write it (the lead-in runs at the feed already in effect). A
   closed outside contour gets `F<external feed> (External Lead-in Feedrate)` before its lead-in
   and `F<external feed> (Contour <n> External Feedrate)` before the contour itself. Cut-offs and
   other open cuts get no feed word at all: the control runs them at its cut-chart feed, as the
   machine's own programs do. `<n>` counts contours from 1 within the program. A process with
   **Write feeds** off writes no feed words on any cut, and no Early Off or Head Freeze either.
+  A process with **Hole feeds written** off (and Write feeds on) writes the outside feeds but
+  no feed word on holes; Early Off and Head Freeze are still written.
 - **Hole size.** A round hole (its contour, lead-in and lead-out aside, is arcs about one centre
   turning a full 360 degrees) is sized by its diameter; any other hole by the longer side of its
   bounding box.
@@ -137,12 +147,17 @@ marks or any other cut does not.
   G43 kerf, and its feed is the True Hole feed (no feed word when that feed is empty). Larger
   holes, non-round holes and every hole of a process whose box is not ticked keep the process's
   own values. See [True Hole](#true-hole).
-- **Early Off.** When the process has an Early Off distance and writes feeds, every hole gets
-  `M50 H-<distance> (Early Off)` after its last contour move, before its lead-out (or at the
-  end of the hole when it has none). Outside contours never get it.
-- **Head Freeze.** When the process writes feeds, a hole or closed outside contour that has a
-  lead-out gets `M50 (Head Freeze External)` just before its first lead-out move (after Early
-  Off on a hole). A contour with no lead-out gets none; cut-offs and open cuts never do.
+- **Early Off.** When the process has an Early Off distance (not empty, not 0) and writes
+  feeds, every hole gets `M50 H-<distance> (Early Off)` where its path first returns to the
+  hole's start: after the last contour move, before any overcut and the lead-out (or at the end
+  of the hole when it has neither). Outside contours never get it.
+- **Head Freeze.** When the process writes feeds, a hole or closed outside contour with an
+  overcut or a lead-out gets `M50 (Head Freeze External)` at the same point, where the path
+  returns to the contour's start (right after Early Off on a hole). A contour with neither gets
+  none; cut-offs and open cuts never do.
+- **Freeze holes.** With the process's **Freeze holes** on, every hole gets `M50 N` right after
+  its `M07` / `M50 (HS OFF)`, holding the torch height for the whole hole, and
+  `M51(FREEZE OFF)` (no space) after its `G40`, before `M51 (HS ON)`.
 - **Head-locked cut-offs.** A cut-off whose overcut past the plate edge runs with the head
   height locked gets `M50 N` before the locked stretch and `M51(FREEZE OFF)` (no space) after
   it, before `M08`. Like every cut-off it has no compensation and no feed word.
@@ -192,14 +207,24 @@ first. The columns:
   be slowed further by the [Hole feeds](#hole-feeds) table.
 - **Write feeds**: off writes no feed words at all, so the control cuts at its cut-chart feed;
   Early Off and Head Freeze are left out too.
-- **Early Off**: stops the arc this far before the end of each hole. Empty is off.
+- **Hole feeds written**: off leaves the feed word off holes only; outside cuts keep theirs.
+- **Early Off**: stops the arc this far before the end of each hole. Empty or 0 is off.
+- **Freeze holes**: holds the torch height for the whole hole (`M50 N` ... `M51(FREEZE OFF)`).
 - **Retract to transfer height**: ends a cut with `M08 RT` when the rapid to the next cut
   crosses nothing already cut (see Retract to transfer height above).
 - **True Hole**: tick it to cut small round holes with the [True Hole](#true-hole) row for this
-  material, thickness and amps. Unticked, the True Hole row is ignored.
+  material, thickness and amps. Unticked, the True Hole row is ignored. Ticked on a process
+  with no matching True Hole row, it has no effect.
 
 The shipped table has 23 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
-open the post settings for their values.
+open the post settings for their values. Freeze holes ships on for Mild Steel 11GA 80 A, Mild
+Steel 5/8 130 A and Stainless Steel 3/4 130 A; Hole feeds written ships off for Mild Steel
+11GA 80 A and Mild Steel 1/2 260 A, as the machine's own programs cut them.
+
+The shipped thickness codes (V507) follow what the machine has run, not the Phoenix V9.76
+manual's table: 11GA posts `V507 F27` (the manual lists 48) and 1 3/8 posts `V507 F42` (the
+manual lists 41). The thickness code, like every process value, must match the control's cut
+chart: check it there before the first job on a new process.
 
 ### Hole feeds
 
@@ -238,6 +263,8 @@ The post refuses, before writing anything:
 - a nest whose material and thickness have no row in the process table (the message names them
   and points to the process table in the post settings);
 - a millimeter nest (inch programs only);
+- a plate that cuts a common line once: this post cannot write single-pass common lines, so
+  the message says to set the plate to cut its common lines twice, replan, then post;
 - a rapid Plan Cutting marked to raise the head: this control's programs have no head raise.
   For a safety raise (a rapid longer than "Safety raise rapids over:"), the message says to set
   that field under Head raise to 0 (Plan Cutting > Leads & Tabs…), then Replan and Apply. For a
