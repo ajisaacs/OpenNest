@@ -19,7 +19,7 @@ code (`src/OpenNest.Engine/Fill/`, `src/OpenNest.Engine/Strategies/`) that whole
 | Default | Any job; used when no engine is named | Runs Irregular, Rectangles, Circles and Raster, plus Vertical Remnant and Horizontal Remnant on a job of one part type, checks each layout with the layout check and keeps the best: valid first, then fewest unplaced parts, then lowest salvage-credited cost, then the largest compactness offcut, then the largest free strip at any size; remaining ties go to the earlier candidate in the order Irregular, Rectangles, Circles, Raster, Vertical Remnant, Horizontal Remnant |
 | Rectangles | Plain and near-rectangular plates | Each part packed as the box of its material at its minimum-area rotation, using a maximal-rectangles free list, plus packings seeded with a pinwheel of one part type when it holds more than any grid or guillotine layout; the sheet that finishes the job is also squeezed into a shorter or narrower bin; stock chosen sheet by sheet by salvage-credited look-ahead cost, and the whole job also run large parts first with the small parts filling their sheets' gaps |
 | Circles | Round parts: blanks, washers, flanges, gears by their tip circle | Each part packed as its minimum enclosing circle at centers tangent to two of walls, placed discs and clamp keep-outs, with hexagonal and square lattice seeds; bids only when every part is round; stock chosen as Rectangles does, plus whole-job runs preferring each stock and a tail re-plan |
-| Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling, best-fit pairs and Lattice blocks, searched over six whole-job strategy variants and a tail re-plan, then rationed-block, [large-first](#large-first-variants), [grouped](#grouped-variants) and [banded](#banded-variant) variants, [sheet reduction](#sheet-reduction) and a [last-sheet squeeze](#last-sheet-squeeze), with each new best plan's [last sheet banded](#last-sheet-bands); under a [time limit](#time-limits) a quick plan first and seeded variants until the limit (see [Irregular search order](#irregular-search-order)) |
+| Irregular | Irregular profiles | No-fit-polygon frontier packing with gap filling, best-fit pairs and Lattice blocks, searched over six whole-job strategy variants and a tail re-plan, then rationed-block, [large-first](#large-first-variants), [grouped](#grouped-variants) and [banded](#banded-variant) variants, the [thinnest sheets again](#thin-sheets), [value correction](#value-correction), [sheet reduction](#sheet-reduction) and a [last-sheet squeeze](#last-sheet-squeeze), with each new best plan's [last sheet banded](#last-sheet-bands); under a [time limit](#time-limits) a quick plan first and seeded variants until the limit (see [Irregular search order](#irregular-search-order)) |
 | Raster | A fast first plan of irregular parts | Each part rotation rasterized as a bit mask of its material grown by half the part spacing; coarse raster no-fit maps propose positions over the sheet and a grid four times finer settles each one; the job decoded greedily in 48 variants (orders, rotation sets, leftmost or frontier positions) and once offering every variant's sheet each round, stock chosen as Rectangles does, best by Default's ranking kept; in Default it runs second and ranks after Irregular, Rectangles and Circles, ahead of the remnant strategies |
 | FlatBar | Flat bar: parts about as wide as the bar | Each stock read as a bar and cut in one row: the CutList packer and a best-fill search on part lengths less their self-nesting gain, then a slide-left pass that nests shaped ends and refills freed length; stock chosen bar by bar by whole-plan cost |
 | Lattice, Strip, Vertical Remnant, Horizontal Remnant | Many copies of a few parts | The fixed placement strategies behind interactive fill; Lattice is the multi-phase lattice fill (linear, pairs, rectangle best-fit, remainder; rectangle best-fit also tries Rectangles' unequal-block pinwheels; the pairs phase fills the strip its grid leaves with rows of pairs when they hold more than single parts, and also tiles herringbone pairs: the part turned so a hull edge lies along a sheet axis, nested into its own row, with every other row reversed), and the remnant strategies run it ranked to keep the largest drop. In whole jobs, all four place a plate with any fixed or bounded part rotation by the rotation-aware ordered placer instead |
@@ -488,9 +488,11 @@ after the strategy variants replaces the best plan only by beating it:
 4. [Large-first variants](#large-first-variants).
 5. [Grouped variants](#grouped-variants).
 6. The [banded variant](#banded-variant).
-7. [Sheet reduction](#sheet-reduction).
-8. The [last-sheet squeeze](#last-sheet-squeeze).
-9. Under a time limit, seeded variants until the limit (see [time limits](#time-limits)).
+7. The [thinnest sheets again](#thin-sheets).
+8. [Value correction](#value-correction).
+9. [Sheet reduction](#sheet-reduction).
+10. The [last-sheet squeeze](#last-sheet-squeeze).
+11. Under a time limit, seeded variants until the limit (see [time limits](#time-limits)).
 
 Each plan that becomes the best also has its last sheet packed again as bands, beside the search
 (see [last-sheet bands](#last-sheet-bands)).
@@ -688,6 +690,33 @@ On the large-first job above, the nine-sheet plan reported 80 s into the solve e
 sheet (six 43 x 6 strips, 27 small plates and 106 triangles on 48 x 144) at 120.8, the triangles
 scattered over the last 45 inches; banded 22 s later it ends at 114.6. The tail re-plan that
 follows moves those small plates and triangles to a 48 x 96 ending at 95.8, which bands to 76.4.
+
+### Thin sheets
+
+The decode commits sheet after sheet, so the parts it leaves for last fill their sheets badly, and
+the tail re-plan takes up only the last three. On a job of many parts those sheets also go without
+Lattice blocks: a type gets eight block preparations a solve and none once the work budget is spent,
+so its last copies go down one at a time. So on a complete plan, Irregular takes the parts off every
+sheet filled below the plan's average, and off the last sheet, and decodes them again under the six
+variants as a job of their own, on a work meter and Lattice catalogs of their own, within the stock
+and plate limit the other sheets leave. Then it tries the thinner half of those sheets, and so on
+while there are four or more: on production jobs fewer never saved material, only time. Sheets that
+beat the plan's replace them and the sets start over from the new plan; two sets in a row that save
+no material end the pass.
+
+On a job of 700 parts of four types on 60 x 120, one type packs 14 to a sheet alone, but its last 16
+sheets held 12 each; packed again, the job takes 48 sheets rather than 50.
+
+### Value correction
+
+Then Irregular decodes the variants again, two rounds of six, each with per-type weights on the
+placement rule corrected by the plan before it (sequential value correction). A copy costs the sheet
+area its sheet spends per unit of part area; a type whose copies cost more than the plan's average
+gains weight and one packed densely loses it, within a factor of ten either way. So a type left on
+thin sheets is favored in the next decode while there are still other parts to fill its gaps. The
+pass needs three sheets and two part types, runs on a work meter of its own with at most one work
+budget, and prepares no Lattice blocks. Four part types of 6 to 35 copies on 48 x 96 took 10 sheets
+rather than 11.
 
 ### Sheet reduction
 

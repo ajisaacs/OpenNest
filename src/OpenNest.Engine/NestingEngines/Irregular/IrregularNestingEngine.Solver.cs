@@ -578,11 +578,14 @@ public sealed partial class IrregularNestingEngine
         private BlockCatalog BlocksFor(NestPlateStock stock)
         {
             var spacing = Clearance(stock);
+            if (freshBlocks != null)
+                return FreshBlocksFor(stock, freshBlocks);
             if (rationed)
             {
                 if (!rationedBlocks.TryGetValue(spacing, out var own))
                     rationedBlocks[spacing] = own = new BlockCatalog(spacing, types, PairsFor(stock), Work, workBudget,
-                        engine.DrawingFor, RationedOrientations) { Rationed = true };
+                        engine.DrawingFor, RationedOrientations)
+                    { Rationed = true };
                 return own;
             }
             if (!blocks.TryGetValue(spacing, out var found))

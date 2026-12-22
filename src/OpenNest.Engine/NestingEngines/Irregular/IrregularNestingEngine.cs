@@ -104,6 +104,12 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// off only in tests of the search without it.</summary>
     internal bool RationedBlocks { get; init; } = true;
 
+    /// <summary>Whether the thinnest sheets are packed again; off only in tests of the search without it.</summary>
+    internal bool RebuildThinSheets { get; init; } = true;
+
+    /// <summary>Whether the value-correction pass runs; off only in tests of the search without it.</summary>
+    internal bool CorrectValues { get; init; } = true;
+
     /// <summary>Whether the sheet-reduction pass runs; off only in tests of the search before it.</summary>
     internal bool ReduceSheets { get; init; } = true;
 
@@ -250,6 +256,17 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         if (BandLikeParts && groups)
             search.Traced("BandedVariant", search.BandedVariant);
 
+        // Then the thinnest sheets again, wherever they are in the plan, as a job of their own: the
+        // decode commits sheet after sheet, so the parts it leaves for last fill theirs badly, and
+        // on a job of many parts they go down one by one, the Lattice blocks' allowance long spent.
+        if (RebuildThinSheets)
+            search.Traced("ThinSheets", search.ThinSheets);
+
+        // Then the variants again on type weights corrected plan by plan: a type the last decode
+        // left on thin sheets is favored in the next, so it meets the parts that fill its gaps.
+        if (CorrectValues)
+            search.Traced("ValueCorrection", search.ValueCorrection);
+
         // Then try to drop a sheet: split the parts over one sheet fewer and pack each sheet edge
         // first, the key part turned by its contacts. Replaces the result only by beating it.
         if (ReduceSheets)
@@ -272,7 +289,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// One solve's passes, in the order <see cref="Solve"/> runs them. Each keeps the best plan so
     /// far and reports what it finds; reporting never changes the search.
     /// </summary>
-    private sealed class Search(
+    private sealed partial class Search(
         IrregularNestingEngine engine,
         NestJob job,
         IReadOnlyList<PartType> types,
