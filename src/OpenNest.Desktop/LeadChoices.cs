@@ -66,9 +66,12 @@ public static class LeadChoices
     /// </summary>
     public const string FeedPercent = "FeedPercent";
 
-    /// <summary>A lead's Feed % box: 10-100 in steps of 5.</summary>
+    /// <summary>
+    /// A lead's Feed % box: 10-100 in steps of 5, with one decimal place so a stored fractional
+    /// value such as 37.5 is not rounded when a dialog is opened and saved unchanged.
+    /// </summary>
     public static readonly NumberSpec FeedPercentSpec =
-        new((decimal)LeadFeed.Minimum, (decimal)LeadFeed.Full, 5, 0);
+        new((decimal)LeadFeed.Minimum, (decimal)LeadFeed.Full, 5, 1);
 
     private static readonly string[] AllLeadInTypes =
         [None, Line, Arc, LineArc, CleanHole, LineLine];

@@ -77,6 +77,29 @@ public class LeadFeedSettingsTests
         Assert.EndsWith("Enter a value from 10 to 100.", problem);
     }
 
+    [Fact]
+    public void FractionalFeed_ShowsInTheBoxAndSavesUnchanged()
+    {
+        // A box rounding to whole numbers would turn a stored 37.5 into 38 on OK.
+        Assert.Equal(1, LeadChoices.FeedPercentSpec.Decimals);
+        Assert.Equal(37.5m, LeadChoices.FeedPercentSpec.Clamp(37.5));
+
+        var values = new CuttingSettingsValues(TemperatureUnit.Celsius);
+        values.Load(new CuttingParameters
+        {
+            ExternalLeadIn = new LineLeadIn { Length = 0.25, FeedPercent = 37.5 },
+            InternalLeadOut = new LineLeadOut { Length = 0.1, FeedPercent = 12.5 },
+        });
+        var box = (double)System.Math.Round(LeadChoices.FeedPercentSpec.Clamp(
+            values.ExternalLeadIn.FeedPercent), LeadChoices.FeedPercentSpec.Decimals);
+        values.ExternalLeadIn.FeedPercent = box;
+
+        Assert.Null(values.Validate());
+        var built = values.Build();
+        Assert.Equal(37.5, built.ExternalLeadIn.FeedPercent);
+        Assert.Equal(12.5, built.InternalLeadOut.FeedPercent);
+    }
+
     [Theory]
     [InlineData(10)]
     [InlineData(100)]
