@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Posting;
 using OpenNest.CutOffs;
 using OpenNest.Geometry;
@@ -1135,6 +1136,135 @@ public class PhoenixPostProcessorTests
         // The 2 in hole is a normal hole: no Early Off, and its feed as the process says.
         Assert.Single(Regex.Matches(text, "Early Off"));
         Assert.Equal(normalHoleFeed, text.Contains("(Contour 2 Internal Feedrate)"));
+    }
+
+    /// <summary>Sets the feed % of the <paramref name="skip"/>-th lead move on the layer.</summary>
+    private static void SetLeadFeed(Program program, LayerType layer, double percent, int skip = 0)
+    {
+        var move = program.Codes.OfType<LinearMove>().Where(m => m.Layer == layer).ElementAt(skip);
+        move.FeedPercent = percent;
+    }
+
+    private static PhoenixPostConfig LeadFeedConfig() =>
+        ConfigWithRow(p =>
+        {
+            p.ExternalFeed = 150;
+            p.InternalFeed = 80;
+        });
+
+    [Fact]
+    public void OutsideLeads_BelowFullFeed_RunAtTheirShareOfTheOutsideFeed()
+    {
+        var program = new Program(Mode.Absolute);
+        AddOutside(program, leadOut: true);
+        SetLeadFeed(program, LayerType.Leadin, 50);
+        SetLeadFeed(program, LayerType.Leadout, 60);
+
+        var text = PostText(LeadFeedConfig(), NestOfProgram(program));
+
+        Assert.Contains(
+            "M07\r\nF75 (External Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+                + "F150 (Contour 1 External Feedrate)\r\nG01X0.Y5.\r\n",
+            text);
+        Assert.Contains(
+            "G01X0.Y5.\r\nM50 (Head Freeze External)\r\nF90 (Lead-out Feedrate)\r\n"
+                + "G01X.088Y.088\r\nM08\r\n",
+            text);
+    }
+
+    [Fact]
+    public void HoleLeads_BelowFullFeed_RunAtTheirShareOfTheHoleFeed()
+    {
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(5, 5), 0.25, leadOut: true);
+        AddOutside(program, leadOut: false);
+        SetLeadFeed(program, LayerType.Leadin, 50);
+        SetLeadFeed(program, LayerType.Leadout, 60);
+
+        var text = PostText(LeadFeedConfig(), NestOfProgram(program));
+
+        Assert.Contains(
+            "M50 (HS OFF)\r\nF40 (Internal Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+                + "F80 (Contour 1 Internal Feedrate)\r\nG03",
+            text);
+        Assert.Contains(
+            "M50 (Head Freeze External)\r\nF48 (Lead-out Feedrate)\r\nG01X-.088Y.088\r\nM08\r\n",
+            text);
+        // The outside's leads stay at full feed.
+        Assert.Contains("M07\r\nF150 (External Lead-in Feedrate)\r\nG01X.25Y0.\r\n", text);
+        Assert.Single(Regex.Matches(text, "Lead-out Feedrate"));
+    }
+
+    [Fact]
+    public void TrueHoleLeadInFeed_WinsOverTheLeadInFeedPercent()
+    {
+        var config = ConfigWithRow(p => p.UseTrueHole = true);
+        config.TrueHoles.Add(new PhoenixTrueHoleRow
+        {
+            MaterialName = "Mild Steel",
+            Thickness = 0.25,
+            Amps = 130,
+            MaterialCode = "1.99",
+            GasCode = 3,
+            Kerf = 0.127,
+            ArcVoltage = 127,
+            PierceTime = 0.3,
+            PierceHeightPercent = 200,
+            CutHeight = 0.11,
+            TransferHeightPercent = 200,
+            Feed = 54,
+            LeadInFeed = 31,
+            MaxDiameter = 0.626,
+        });
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(3, 5), 0.25, leadOut: false);
+        AddHole(program, new Vector(7, 5), 0.5, leadOut: false);
+        AddOutside(program, leadOut: false);
+        SetLeadFeed(program, LayerType.Leadin, 50, 0);
+        SetLeadFeed(program, LayerType.Leadin, 50, 1);
+
+        var text = PostText(config, NestOfProgram(program));
+
+        Assert.Contains(
+            "M07\r\nM50 N\r\nF31 (Internal Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+                + "F54 (Contour 1 Internal Feedrate)\r\n",
+            text);
+        Assert.DoesNotContain("F27 ", text);
+        // The standard hole runs its lead-in at half its own feed.
+        Assert.Contains(
+            "F75 (Internal Lead-in Feedrate)\r\nG01X.5Y0.\r\n"
+                + "F150 (Contour 2 Internal Feedrate)\r\n",
+            text);
+    }
+
+    [Fact]
+    public void LeadFeedPercent_WritesNoFeedWordWhenTheProcessWritesNone()
+    {
+        var program = new Program(Mode.Absolute);
+        AddHole(program, new Vector(5, 5), 0.25, leadOut: true);
+        AddOutside(program, leadOut: true);
+        foreach (var lead in program.Codes.OfType<LinearMove>().Where(LeadFeed.IsLeadMove))
+            lead.FeedPercent = 50;
+
+        var text = PostText(ConfigWithRow(p => p.WriteFeeds = false), NestOfProgram(program));
+
+        Assert.DoesNotContain("Feedrate", text);
+    }
+
+    [Theory]
+    [InlineData(LayerType.Leadin, 5)]
+    [InlineData(LayerType.Leadout, 101)]
+    [InlineData(LayerType.Leadin, double.NaN)]
+    public void LeadWithAnInvalidFeedPercent_IsRefused(LayerType layer, double percent)
+    {
+        var program = new Program(Mode.Absolute);
+        AddOutside(program, leadOut: true);
+        SetLeadFeed(program, layer, percent);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => PostText(LeadFeedConfig(), NestOfProgram(program)));
+
+        Assert.Contains("10-100 %", error.Message);
     }
 
     [Fact]

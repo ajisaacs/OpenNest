@@ -185,8 +185,9 @@ Every lead-in and lead-out holds a Feed %: the share of its contour's cut feed t
 runs on the lead, 10-100 %, default 100. The cutting settings hold one per lead type (outside
 lead-in, outside lead-out, hole lead-in, hole lead-out), and the machine's thickness keeps
 them as its [cutting defaults](../machine-cutting-defaults.md). Each placed lead keeps its
-value, and it saves with the nest. Not yet used by the posts, the cut-time estimate or the
-Cutting Settings dialog.
+value, and it saves with the nest. The Hypertherm Phoenix post writes it as lead feed words
+([Phoenix output](../hypertherm-phoenix-post-output.md)). Not yet used by the other posts, the
+cut-time estimate or the Cutting Settings dialog.
 
 ## Regression checks
 

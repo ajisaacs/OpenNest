@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
 using static OpenNest.Posts.HyperthermPhoenix.PhoenixFormatter;
@@ -54,6 +55,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             // Checks the markers are well formed; this post has no raise code to write for them.
             HeadRaise.EnsurePostable(nest, true, PostName);
             EnsureNoHeadRaise(nest);
+            EnsureLeadFeeds(nest);
             // Shared cuts and remainders need per-contour handling this post does not write.
             CommonLineCuts.EnsurePostable(nest, new PhoenixPostProcessor(_config));
 
@@ -105,6 +107,45 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         private static string Describe(string material) =>
             string.IsNullOrWhiteSpace(material) ? "a nest with no material" : $"'{material}'";
+
+        /// <summary>
+        /// Refuses a lead whose feed % is outside 10-100 % (only a hand-edited nest holds one):
+        /// the post cannot tell what feed the operator meant for it.
+        /// </summary>
+        private static void EnsureLeadFeeds(Nest nest)
+        {
+            foreach (var part in nest.Plates.SelectMany(p => p.CutParts))
+            {
+                var lead = AllCodes(part?.Program)
+                    .Where(LeadFeed.IsLeadMove)
+                    .Cast<Motion>()
+                    .FirstOrDefault(m => !LeadFeed.IsValid(m.FeedPercent));
+                if (lead == null)
+                    continue;
+                var percent = lead.FeedPercent.ToString("0.###", CultureInfo.InvariantCulture);
+                throw new InvalidOperationException(
+                    $"{DisplayPerimeterTail.PartName(part)} has a lead at {percent} % feed, but a "
+                        + "lead's feed must be 10-100 %. In Plan Cutting, Replan and Apply to "
+                        + "place its leads again."
+                );
+            }
+        }
+
+        private static IEnumerable<ICode> AllCodes(Program program)
+        {
+            if (program == null)
+                yield break;
+            foreach (var code in program.Codes)
+            {
+                if (code is SubProgramCall { Program: { } sub })
+                {
+                    foreach (var inner in AllCodes(sub))
+                        yield return inner;
+                }
+                else
+                    yield return code;
+            }
+        }
 
         public void Write(Nest nest, Plate plate, PhoenixProcess process, DateTime date,
             TextWriter w)
@@ -233,12 +274,21 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             var externalFeed = external && feeds;
             var leadIns = LeadIns(contour).ToList();
+            // A lead held below full feed runs at that share of its contour's own cut feed: the
+            // outside feed, or the hole's (size-class or True Hole) feed.
+            var leadInPercent = leadIns.Count > 0 ? leadIns[0].FeedPercent : LeadFeed.Full;
             if (externalFeed && leadIns.Count > 0)
-                Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
+            {
+                var leadFeed = Feed(LeadFeedOf(process.ExternalFeed, leadInPercent));
+                Line(w, $"F{leadFeed} (External Lead-in Feedrate)");
+            }
             // A hole's feed comes before its lead-in, as ProNest writes it: the lead-in runs at
             // the cut chart's Lead In Feedrate, else the profile's feed (CFF [GET FEEDRATE],
-            // l.7694-7736). A True Hole with its own lead-in feed gets the hole feed after it.
-            var leadInFeed = isHole && holeFeeds && leadIns.Count > 0 ? posted.LeadInFeed : null;
+            // l.7694-7736). A True Hole with its own lead-in feed gets the hole feed after it,
+            // as does a lead-in held below full feed (a True Hole's own lead-in feed wins).
+            var leadInFeed = isHole && holeFeeds && leadIns.Count > 0
+                ? posted.LeadInFeed ?? SlowLeadFeed(holeFeed, leadInPercent)
+                : null;
             var holeFeedWord = $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)";
             if (leadInFeed is { } leadIn)
                 Line(w, $"F{Feed(leadIn)} (Internal Lead-in Feedrate)");
@@ -264,6 +314,19 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var freeze = (isHole || external) && feeds && closed >= 0
                 && closed < contour.Cuts.Count;
             var earlyOff = System.Math.Abs(posted.EarlyOff ?? 0);
+            // A lead-out held below full feed gets its own feed word before its first move.
+            var leadOut = -1;
+            for (var i = 0; i < contour.Cuts.Count && leadOut < 0; i++)
+            {
+                if (LayerOf(contour.Cuts[i]) == LayerType.Leadout)
+                    leadOut = i;
+            }
+            var cutFeed = externalFeed ? process.ExternalFeed
+                : isHole && holeFeeds ? holeFeed
+                : (double?)null;
+            var leadOutFeed = cutFeed is { } contourFeed && leadOut >= 0
+                ? SlowLeadFeed(contourFeed, contour.Cuts[leadOut].FeedPercent)
+                : null;
             for (var i = 0; i <= contour.Cuts.Count; i++)
             {
                 if (i == closed)
@@ -283,6 +346,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 }
                 if (i == contour.Cuts.Count)
                     break;
+                if (i == leadOut && leadOutFeed is { } slow)
+                    Line(w, $"F{Feed(slow)} (Lead-out Feedrate)");
                 WriteMotion(contour.Cuts[i], w);
             }
 
@@ -295,6 +360,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 HeightOn("M51(FREEZE OFF)", w);
             HeightOn("M51 (HS ON)", w);
         }
+
+        /// <summary>The feed a lead held at <paramref name="percent"/> runs at.</summary>
+        private static double LeadFeedOf(double cutFeed, double percent) =>
+            SlowLeadFeed(cutFeed, percent) ?? cutFeed;
+
+        /// <summary>A slower lead's feed; null at full feed (the cut feed applies).</summary>
+        private static double? SlowLeadFeed(double cutFeed, double percent) =>
+            percent < LeadFeed.Full ? cutFeed * percent / 100 : null;
 
         /// <summary>Writes an M50 variant: height control is off until the next M51.</summary>
         private void HeightOff(string code, TextWriter w)

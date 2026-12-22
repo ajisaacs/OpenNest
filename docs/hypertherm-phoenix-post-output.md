@@ -154,6 +154,14 @@ marks or any other cut does not.
   A process with **Hole feeds written** off (and Write feeds on) writes the outside feeds but
   no feed word on holes; Early Off and Head Freeze are still written. A True Hole is the
   exception: its row's Feed is written even when the process has **Hole feeds written** off.
+- **Lead feed.** A lead whose Feed % is below 100 runs at that share of its contour's own cut
+  feed: the outside feed on an outside, the hole's feed (size class or True Hole Feed) on a
+  hole. An outside's lead-in gets `F<outside feed x %> (External Lead-in Feedrate)`; a hole's
+  lead-in gets `F<hole feed x %> (Internal Lead-in Feedrate)` before it and the hole feed after
+  it, as a True Hole lead-in feed does (a True Hole row's filled **Lead-in feed** wins over the
+  %). A lead-out gets `F<cut feed x %> (Lead-out Feedrate)` before its first move. At 100 % a
+  lead writes exactly what it did before, and no lead feed word is written where the cut gets
+  no feed words (Write feeds or Hole feeds written off, cut-offs and open cuts).
 - **M07 HS.** With the process's **M07 HS on new part** ticked (off by default), the first cut
   of each part (a cut-off counts as a part) gets `M07 HS`, forcing an initial height sense,
   as ProNest's post does on a part change (CFF `[HS CODE]`, l.10677); every other cut gets
@@ -324,6 +332,8 @@ The post refuses, before writing anything:
   rapid over parts already cut, it says to clear "Keep current part order" and Replan so the
   rapids avoid cut parts;
 - a nest with no parts to cut;
+- a lead whose Feed % is outside 10-100 % (only a hand-edited nest holds one): the message names
+  the part and says to Replan and Apply in Plan Cutting to place its leads again;
 - a part with a tabbed closed contour whose pieces the post cannot rejoin (for example a tab
   followed by a new lead-in): it cannot tell which side to compensate the pieces, so rather
   than post them uncompensated or on a guessed side it names the part and asks to move the tab
