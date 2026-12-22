@@ -17,6 +17,9 @@ Plan Cutting's opt-in heat start limit orders parts with a cheaper estimate of t
   area. Automatic grids have at most 700,000 cells, and any size asked for is made coarser past
   that. Each cell holds its temperature rise above ambient. Finer cells hold the torch's heat in
   less metal, so cells along the cut read hotter; compare cut orders at one cell size.
+- Irregular sheets: on a plate with an [outline](irregular-stock.md), cells whose centers lie
+  outside it or in one of its obstacles hold no metal from the start (`IsRemoved`): they take no
+  heat and conduct none.
 - Heat in: while the torch is on (cuts and pierces), `AbsorbedPower` watts go into the sheet at
   the torch, in proportion to the time spent there. The path is sampled four times per cell, and
   each sample is shared between the four cells whose centers surround it, by closeness, among
@@ -122,6 +125,10 @@ with the same moves and settings keeps the model it has.
 Measured on a Ryzen 7 3700X, 5×10 ft nests, 0.25 in and 16 gauge mild steel at 100 to 1600 in/min,
 whole run: 0.25 in cells took 0.9-2.9 s before the window and take 0.23-0.45 s with it; a cut of
 several hours takes about 3 s. 0.125 in cells take 1.3-6.2 s (11-22 s before).
+
+Playback in 31 ms frames over 115,200 cells (578 framed squares, 0.12 in mild steel, 200 and
+1000 in/min, on a four-core machine) takes 0.1-0.3 ms a frame at the median and under 0.5 ms at
+the 95th percentile.
 
 A graphics card version (ILGPU, every cell taking the short steps) was built and measured on an
 RTX 4060, then removed: at 0.25 in cells it took 0.45-1.0 s, slower than the processor, since

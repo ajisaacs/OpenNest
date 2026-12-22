@@ -23,19 +23,23 @@ namespace OpenNest.CNC.Thermal
 
         private readonly IReadOnlyList<PieceEvent> events;
         private readonly int columns;
+        private readonly int[] cellsOffSheet;
         private readonly int[] region;
         private int lastPiece;
 
-        public HeatPieces(IReadOnlyList<PieceEvent> events, int columns, int rows)
+        /// <param name="cellsOffSheet">The cells the sheet never had metal in.</param>
+        public HeatPieces(IReadOnlyList<PieceEvent> events, int columns, int rows, int[] cellsOffSheet)
         {
             this.events = events;
             this.columns = columns;
+            this.cellsOffSheet = cellsOffSheet;
             var count = columns * rows;
             region = new int[count];
             LeftLink = new float[count];
             RightLink = new float[count];
             BelowLink = new float[count];
             AboveLink = new float[count];
+            RestoreSheet();
             LinkAll();
         }
 
@@ -90,9 +94,7 @@ namespace OpenNest.CNC.Thermal
                 return;
             if (eventCount < EventCount)
             {
-                Array.Clear(region);
-                EventCount = 0;
-                lastPiece = Skeleton;
+                RestoreSheet();
             }
             while (EventCount < eventCount)
                 ApplyNext();
@@ -108,6 +110,16 @@ namespace OpenNest.CNC.Thermal
             other.AboveLink.CopyTo(AboveLink, 0);
             EventCount = other.EventCount;
             lastPiece = other.lastPiece;
+        }
+
+        // The sheet before any event: one piece wherever it has metal.
+        private void RestoreSheet()
+        {
+            Array.Clear(region);
+            foreach (var cell in cellsOffSheet)
+                region[cell] = Removed;
+            EventCount = 0;
+            lastPiece = Skeleton;
         }
 
         // Only skeleton cells change: a part cut free earlier (one nested in this cutout) stays

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Clipper2Lib;
 using OpenNest.Geometry;
 using OpenNest.Support;
 using FloatVector = System.Numerics.Vector<float>;
@@ -101,6 +102,7 @@ namespace OpenNest.CNC.Thermal
 
         private readonly List<(double Time, HeatSample Sample)> deposits = new();
         private readonly List<PieceEvent> events = new();
+        private readonly int[] cellsOffSheet;
         // The straight run from the start. It only moves by whole intervals, each the same for
         // every run, so it never depends on the times asked for.
         private readonly HeatState run;
@@ -198,7 +200,8 @@ namespace OpenNest.CNC.Thermal
             BuildDeposits(parameters.AbsorbedPower / (volumetricHeat * thickness * dx * dx));
             BuildPieceEvents(plate);
             windowed = !parameters.WholePlateSteps;
-            run = new HeatState(count, new HeatPieces(events, Columns, Rows));
+            cellsOffSheet = CellsOffSheet(plate);
+            run = new HeatState(count, new HeatPieces(events, Columns, Rows, cellsOffSheet));
             shown = run;
         }
 
@@ -221,7 +224,7 @@ namespace OpenNest.CNC.Thermal
         /// <summary>How far the model has run.</summary>
         public TimeSpan Time => TimeSpan.FromSeconds(shown.Time);
 
-        /// <summary>Temperature rise of each cell now, row by row from the bottom; zero where material fell away.</summary>
+        /// <summary>Temperature rise of each cell now, row by row from the bottom; zero where there is no metal.</summary>
         public ReadOnlySpan<float> Temperatures => shown.Temperature;
 
         /// <summary>The highest rise each cell has reached so far.</summary>
@@ -236,7 +239,10 @@ namespace OpenNest.CNC.Thermal
         /// </summary>
         public ReadOnlySpan<float> SupportFractions => contactFraction;
 
-        /// <summary>True for a cell whose material fell away as a slug.</summary>
+        /// <summary>
+        /// True for a cell with no metal: it fell away as a slug, or the sheet's
+        /// <see cref="Plate.Outline"/> never had any there.
+        /// </summary>
         public bool IsRemoved(int index) => shown.Pieces[index] == Removed;
 
         /// <summary>The cell holding <paramref name="point"/>, or -1 off the grid.</summary>
@@ -312,7 +318,7 @@ namespace OpenNest.CNC.Thermal
             partial.CopyFrom(run);
             if (run.Pieces.ChangesBy(seconds))
             {
-                partialPieces ??= new HeatPieces(events, Columns, Rows);
+                partialPieces ??= new HeatPieces(events, Columns, Rows, cellsOffSheet);
                 partialPieces.CopyFrom(run.Pieces);
                 partial.Pieces = partialPieces;
             }
@@ -929,6 +935,51 @@ namespace OpenNest.CNC.Thermal
                 if (cells.Length > 0)
                     events.Add(new PieceEvent(cut.Time, cells, cut.IsCutout));
             }
+        }
+
+        // The cells whose centers lie outside an irregular sheet's outline or in one of its
+        // obstacles; none on a rectangular sheet.
+        private int[] CellsOffSheet(Plate plate)
+        {
+            if (plate.Outline is not { } outline)
+                return [];
+
+            var material = outline.Material(outline.PlacementOrigin(plate.Quadrant));
+            var cells = new List<int>();
+            for (var row = 0; row < Rows; row++)
+            {
+                var crossings = Crossings(material, OriginY + (row + 0.5) * CellSize);
+                var passed = 0;
+                for (var column = 0; column < Columns; column++)
+                {
+                    var index = row * Columns + column;
+                    var x = CellCenter(index).X;
+                    while (passed < crossings.Count && crossings[passed] <= x)
+                        passed++;
+                    if (passed % 2 == 0)
+                        cells.Add(index);
+                }
+            }
+            return cells.ToArray();
+        }
+
+        // Where the paths' edges cross a height, left to right: metal lies between each odd
+        // crossing and the next, holes being paths of their own.
+        private static List<double> Crossings(PathsD paths, double y)
+        {
+            var crossings = new List<double>();
+            foreach (var path in paths)
+            {
+                for (int i = 0, j = path.Count - 1; i < path.Count; j = i++)
+                {
+                    var a = path[i];
+                    var b = path[j];
+                    if ((a.y > y) != (b.y > y))
+                        crossings.Add((b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x);
+                }
+            }
+            crossings.Sort();
+            return crossings;
         }
 
         private int[] CellsInside(IReadOnlyList<Vector> polygon)

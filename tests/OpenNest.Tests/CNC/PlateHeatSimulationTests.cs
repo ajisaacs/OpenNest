@@ -885,6 +885,83 @@ public class PlateHeatSimulationTests
         AssertPartsSeparateAsTheirCutsEnd(plate, Planned(plate));
     }
 
+    // A 40 x 20 sheet with its upper right quarter gone and a 4 in square burned out of it.
+    private static SheetOutline CutUpSheet() => new(
+        [new(0, 0), new(40, 0), new(40, 10), new(20, 10), new(20, 20), new(0, 20)], [SquareAt(8, 12, 4)]);
+
+    private static bool IsOnCutUpSheet(Vector point) =>
+        point.X is > 0 and < 40 && point.Y is > 0 and < 20 && !(point.X > 20 && point.Y > 10)
+        && !(point.X is > 8 and < 12 && point.Y is > 12 and < 16);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void AnOutlinedSheetHoldsHeatOnlyWhereItHasMetal(int quadrant)
+    {
+        var outline = CutUpSheet();
+        var plate = new Plate(20, 40) { Quadrant = quadrant, Outline = outline };
+        var origin = outline.PlacementOrigin(quadrant);
+        plate.Parts.Add(new Part(new Drawing("part", Frame(6, 2)), origin + new Vector(1, 1)));
+        plate.Parts.Add(new Part(new Drawing("line", Line(16)), origin + new Vector(14, 9.2)));
+        var simulation = CutSimulation.Build(plate, Cutting);
+        // Quarter-inch cells make a run long enough to leave checkpoints.
+        var p = new ThermalParameters
+        {
+            Thickness = 0.25,
+            Units = Units.Inches,
+            CellSize = 0.25,
+            SurfaceCoefficient = 0,
+        };
+        var heat = new PlateHeatSimulation(plate, simulation, p);
+
+        void AssertOnlyMetal()
+        {
+            var wrong = 0;
+            for (var i = 0; i < heat.Temperatures.Length; i++)
+            {
+                var center = heat.CellCenter(i) - origin;
+                var isSlug = center.X is > 3 and < 5 && center.Y is > 3 and < 5;
+                if (!IsOnCutUpSheet(center) && (!heat.IsRemoved(i) || heat.Temperatures[i] != 0 || heat.Peaks[i] != 0)
+                    || IsOnCutUpSheet(center) && !isSlug && heat.IsRemoved(i))
+                    wrong++;
+            }
+            Assert.True(wrong == 0, $"{wrong} of {heat.Temperatures.Length} cells wrong at {heat.Time}");
+        }
+
+        AssertOnlyMetal();
+        heat.RunToEnd(TimeSpan.FromSeconds(60));
+        AssertOnlyMetal();
+        var after = TotalHeat(heat, p);
+        heat.RunToEnd(TimeSpan.FromSeconds(120));
+        Assert.Equal(after, TotalHeat(heat, p), after * 1e-4);
+        foreach (var fraction in new[] { 0.9, 0.3, 0.05, 0.6 })
+        {
+            heat.AdvanceTo(simulation.TotalTime * fraction);
+            AssertOnlyMetal();
+            var straight = new PlateHeatSimulation(plate, simulation, p);
+            straight.AdvanceTo(simulation.TotalTime * fraction);
+            AssertSameState(straight, heat);
+        }
+        heat.Reset();
+        AssertOnlyMetal();
+    }
+
+    [Fact]
+    public void ARectangularOutlineChangesNothing()
+    {
+        var (plate, simulation) = Cut(Frame(10, 6), new Vector(8, 8));
+        var plain = new PlateHeatSimulation(plate, simulation, Thermal(20));
+        plate.Outline = new SheetOutline([new(0, 0), new(96, 0), new(96, 48), new(0, 48)]);
+        var outlined = new PlateHeatSimulation(plate, simulation, Thermal(20));
+
+        plain.RunToEnd();
+        outlined.RunToEnd();
+
+        AssertSameState(plain, outlined);
+    }
+
     [Fact]
     public void AnOpenOutsideOffACommonLineChangesNothing()
     {
