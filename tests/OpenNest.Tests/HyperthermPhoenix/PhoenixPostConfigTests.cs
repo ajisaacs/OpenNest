@@ -266,6 +266,7 @@ public class PhoenixPostConfigTests
         Assert.True(fields["Processes"].Columns.Single(c => c.Name == "EarlyOff").IsOptional);
         Assert.Equal(PostSettingKind.Boolean, fields["Processes"].Columns.Single(c => c.Name == "UseTrueHole").Kind);
         Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "Feed").IsOptional);
+        Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "LeadInFeed").IsOptional);
     }
 
     private static void AssertColumns<TRow>(PostSettingsField field)

@@ -1111,6 +1111,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public PhoenixTrueHole TrueHole { get; set; }
 
         /// <summary>
+        /// Feed for a True Hole's lead-in, inches per minute, or null for the hole feed. Not
+        /// stored on the row: <see cref="ForHole"/> sets it from the True Hole row.
+        /// </summary>
+        [Browsable(false)]
+        [JsonIgnore]
+        public double? LeadInFeed { get; set; }
+
+        /// <summary>
         /// The hole feed for a hole of this size (diameter, or longest side), inches per minute.
         /// </summary>
         public double InternalFeedFor(double holeSize)
@@ -1158,6 +1166,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 RetractToTransferHeight = RetractToTransferHeight,
                 FreezeHoles = FreezeHoles,
                 WriteHoleFeeds = WriteHoleFeeds,
+                LeadInFeed = hole.LeadInFeed,
             };
         }
 
@@ -1236,6 +1245,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <summary>Feed for True Hole holes, inches per minute, or null for no F word.</summary>
         public double? Feed { get; set; }
 
+        /// <summary>Feed for a True Hole's lead-in, inches per minute, or null for Feed.</summary>
+        public double? LeadInFeed { get; set; }
+
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
         public double MaxDiameter { get; set; }
     }
@@ -1291,6 +1303,14 @@ namespace OpenNest.Posts.HyperthermPhoenix
         [DisplayName("Feed")]
         public double? Feed { get; set; }
 
+        /// <summary>Feed for a True Hole's lead-in, inches per minute, or null for Feed.</summary>
+        [DisplayName("Lead-in feed")]
+        [Description(
+            "Feed written before a True Hole's lead-in (the cut chart's Lead In Feedrate). "
+                + "Empty = the True Hole Feed."
+        )]
+        public double? LeadInFeed { get; set; }
+
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
         [DisplayName("Max diameter (in)")]
         public double MaxDiameter { get; set; }
@@ -1307,6 +1327,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 CutHeight = CutHeight,
                 TransferHeightPercent = TransferHeightPercent,
                 Feed = Feed,
+                LeadInFeed = LeadInFeed,
                 MaxDiameter = MaxDiameter,
             };
     }

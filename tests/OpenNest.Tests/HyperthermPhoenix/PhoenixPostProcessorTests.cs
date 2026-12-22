@@ -97,8 +97,9 @@ public class PhoenixPostProcessorTests
             + "M51 (HEIGHT SENSOR ON)\r\n"
             // The hole: compensated, height sensor off, four quarter arcs.
             + "G00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-            + "G01X.5Y0.\r\n"
+            // The hole's feed comes before its lead-in, as ProNest writes it.
             + "F150 (Contour 1 Internal Feedrate)\r\n"
+            + "G01X.5Y0.\r\n"
             + "G03X-.5Y.5I-.5J0.\r\nG03X-.5Y-.5I0.J-.5\r\n"
             + "G03X.5Y-.5I.5J0.\r\nG03X.5Y.5I0.J.5\r\n"
             + "M08\r\nG40\r\nM51 (HS ON)\r\n"
@@ -807,7 +808,7 @@ public class PhoenixPostProcessorTests
 
         var expected =
             "M51 (HEIGHT SENSOR ON)\r\nG00X6.Y6.\r\n" + Process + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-            + "G01X.25Y0.\r\nF150 (Contour 1 Internal Feedrate)\r\n"
+            + "F150 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\n"
             + "G03X-.25Y.25I-.25J0.\r\nG03X-.25Y-.25I0.J-.25\r\n"
             + "G03X.25Y-.25I.25J0.\r\nG03X.25Y.25I0.J.25\r\n"
             + "M50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\nG01X-.088Y.088\r\n"
@@ -1017,14 +1018,50 @@ public class PhoenixPostProcessorTests
             + "G59 V602 F250\r\nG59 V603 F0.1\r\nG59 V604 F150\r\n";
         Assert.Contains(
             "G00X4.Y6.\r\n" + trueHole + "G41\r\nM07\r\nM50 (HS OFF)\r\n"
-                + "G01X.25Y0.\r\nF54 (Contour 1 Internal Feedrate)\r\n",
+                + "F54 (Contour 1 Internal Feedrate)\r\nG01X.25Y0.\r\nG03",
             text);
         Assert.Contains(
             "G03X.25Y.25I0.J.25\r\nM50 H-0.083 (Early Off)\r\nM50 (Head Freeze External)\r\n"
                 + "G01X-.088Y.088\r\nM08\r\nG40\r\nM51 (HS ON)\r\n"
                 + "G00X3.838Y-.088\r\nM50 (HS OFF)\r\n" + Process + "G41\r\nM07\r\n"
-                + "M50 (HS OFF)\r\nG01X.5Y0.\r\nF150 (Contour 2 Internal Feedrate)\r\n",
+                + "M50 (HS OFF)\r\nF150 (Contour 2 Internal Feedrate)\r\nG01X.5Y0.\r\nG03",
             text);
+    }
+
+    [Fact]
+    public void TrueHoleLeadInFeed_GoesBeforeTheLeadInAndTheHoleFeedAfterIt()
+    {
+        var config = ConfigWithRow(p => p.UseTrueHole = true);
+        config.TrueHoles.Add(new PhoenixTrueHoleRow
+        {
+            MaterialName = "Mild Steel",
+            Thickness = 0.25,
+            Amps = 130,
+            MaterialCode = "1.99",
+            GasCode = 3,
+            Kerf = 0.127,
+            ArcVoltage = 127,
+            PierceTime = 0.3,
+            PierceHeightPercent = 200,
+            CutHeight = 0.11,
+            TransferHeightPercent = 200,
+            Feed = 54,
+            LeadInFeed = 31,
+            MaxDiameter = 0.626,
+        });
+
+        var text = PostText(config, HolesNest(false, (3, 5, 0.5), (7, 5, 1.0)));
+
+        // The True Hole: its lead-in feed, the lead-in as drawn, then its feed for the circle.
+        Assert.Contains(
+            "M07\r\nM50 (HS OFF)\r\nF31 (Internal Lead-in Feedrate)\r\nG01X.25Y0.\r\n"
+                + "F54 (Contour 1 Internal Feedrate)\r\nG03X-.25Y.25I-.25J0.\r\n",
+            text);
+        // A standard hole has one feed, before its lead-in.
+        Assert.Contains(
+            "M50 (HS OFF)\r\nF150 (Contour 2 Internal Feedrate)\r\nG01X.5Y0.\r\nG03",
+            text);
+        Assert.Single(Regex.Matches(text, "Internal Lead-in Feedrate"));
     }
 
     [Fact]

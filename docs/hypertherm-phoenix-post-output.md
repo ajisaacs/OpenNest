@@ -99,7 +99,7 @@ G41 or G42                       closed contours only
 M07
 M50 (HS OFF)                     holes only
 M50 N                            holes, when the process has Freeze holes
-F<feed> (External Lead-in ...)   closed outside contours, see below
+F<feed> (... Lead-in ...)        outsides; holes, see below
 G01/G02/G03 ...                  lead-in
 F<feed> (Contour <n> ...)        see below; none on cut-offs and open cuts
 G01/G02/G03 ...                  contour
@@ -136,8 +136,12 @@ marks or any other cut does not.
   lead-out, the lead-out alone cuts nothing of the part and is not pierced; a piece that is
   only a lead-in is cut with no compensation and no feed words. A tabbed piece the post cannot
   rejoin into its closed contour is refused (see [Refusals](#refusals)).
-- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` after its lead-in,
-  as the machine's own programs write it (the lead-in runs at the feed already in effect). A
+- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in,
+  so the lead-in runs at the hole's feed, as ProNest's Phoenix post writes it (its lead-in feed
+  is the cut chart's Lead In Feedrate, else the profile's feed: CFF `[GET FEEDRATE]`,
+  l.7694-7736). A True Hole whose row has a **Lead-in feed** gets
+  `F<lead-in feed> (Internal Lead-in Feedrate)` before the lead-in and the hole feed after it,
+  at the start of the circle. The lead-in moves themselves are written as drawn. A
   closed outside contour gets `F<external feed> (External Lead-in Feedrate)` before its lead-in
   and `F<external feed> (Contour <n> External Feedrate)` before the contour itself. Cut-offs and
   other open cuts get no feed word at all: the control runs them at its cut-chart feed, as the
@@ -252,8 +256,8 @@ Outside feed; a process with no rows cuts holes at its Hole feed.
 
 Each row holds the True Hole cut-chart values for one material, thickness and amps:
 **Material code**, **Gas code**, **Kerf (in)**, **Arc voltage**, **Pierce time (s)**,
-**Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed** and **Max diameter
-(in)**. The first row matching the process row is used, and only when that process row's
+**Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed**, **Lead-in feed**
+(optional: the feed before the hole's lead-in; empty uses Feed) and **Max diameter (in)**. The first row matching the process row is used, and only when that process row's
 **True Hole** box is ticked: then a round hole no larger than Max diameter gets these values in
 its process block and the row's Feed (no feed word when Feed is empty). Non-round holes and
 larger holes keep the process row's values. A process with no row here has no True Hole.
@@ -292,6 +296,6 @@ The post refuses, before writing anything:
   less; a negative Pierce time or Early Off; and, when Write feeds is ticked, an Outside feed,
   Hole feed, hole feed Factor or Max size of 0 or less. With True Hole ticked, the matching True
   Hole row needs a Material code; a Gas code, Kerf, Arc voltage, Pierce height %, Cut height,
-  Transfer height % and Max diameter above 0; a Pierce time of 0 or more (and a Feed above 0
-  or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
+  Transfer height % and Max diameter above 0; a Pierce time of 0 or more (and a Feed and a
+  Lead-in feed above 0 or empty). A plate with etch marks needs a Mark feed above 0. The message names the process,
   the table and the column to fix.

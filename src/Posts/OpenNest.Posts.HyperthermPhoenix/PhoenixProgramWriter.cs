@@ -224,12 +224,19 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var leadIns = LeadIns(contour).ToList();
             if (externalFeed && leadIns.Count > 0)
                 Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
+            // A hole's feed comes before its lead-in, as ProNest writes it: the lead-in runs at
+            // the cut chart's Lead In Feedrate, else the profile's feed (CFF [GET FEEDRATE],
+            // l.7694-7736). A True Hole with its own lead-in feed gets the hole feed after it.
+            var leadInFeed = isHole && holeFeeds && leadIns.Count > 0 ? posted.LeadInFeed : null;
+            var holeFeedWord = $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)";
+            if (leadInFeed is { } leadIn)
+                Line(w, $"F{Feed(leadIn)} (Internal Lead-in Feedrate)");
+            else if (isHole && holeFeeds)
+                Line(w, holeFeedWord);
             foreach (var motion in leadIns)
                 WriteMotion(motion, w);
-
-            // A hole's feed comes after its lead-in, as production writes it.
-            if (isHole && holeFeeds)
-                Line(w, $"F{Feed(holeFeed)} (Contour {_contourNumber} Internal Feedrate)");
+            if (leadInFeed != null)
+                Line(w, holeFeedWord);
 
             if (externalFeed)
             {

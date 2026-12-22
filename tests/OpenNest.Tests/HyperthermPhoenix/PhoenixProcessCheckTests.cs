@@ -181,6 +181,19 @@ public class PhoenixProcessCheckTests
     }
 
     [Fact]
+    public void TrueHoleLeadInFeed_IsOptionalButPositive()
+    {
+        var process = Valid();
+        process.TrueHole.LeadInFeed = 31;
+        PhoenixProcessCheck.EnsurePostable(process, new PhoenixPostConfig(), false);
+
+        process.TrueHole.LeadInFeed = 0;
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            PhoenixProcessCheck.EnsurePostable(process, new PhoenixPostConfig(), false));
+        Assert.Contains("\"Lead-in feed\" in the True Hole", error.Message);
+    }
+
+    [Fact]
     public void TrueHoleValues_AreIgnoredWhenTrueHoleIsOff()
     {
         var process = Valid();
