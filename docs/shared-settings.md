@@ -12,9 +12,14 @@ building nests and posts the same way:
 | `nest-defaults` | `default` | Tools > Nest Defaults: units, sheet size, quadrant, spacing, default machine, common-line usage, part orientation | `%APPDATA%\OpenNest\defaults.json` |
 | `shop-rates` | `default` | The rates [nest estimates](nest-estimates.md#money) turn into money: per machine name, the hourly rate, packing rate per pound and setup minutes; material prices per pound, material markup, labor rate, shop-wide setup minutes, remnant credit, handling (minutes to load a sheet and unload a part, and the weight and length-to-thickness limits that pick each part's unload class), and the weight unit that prices and weights are typed and shown in (pounds or kilograms; stored values are always pounds) | `%APPDATA%\OpenNest\shop-rates.json` |
 
-File mode and the API front end use only this PC's copies. The console (to post) and MCP read the
-machines as the desktop does, but post with this PC's own post settings. Both desktop apps
-read these settings through `OpenNest.Desktop` (`SharedSettingsSource`, `MachineSettingsSource`); the
+File mode and the API front end use only this PC's copies. The console and MCP read the machines and a
+post's settings as the desktop does, but never write or upload any: the settings are re-read before each
+post, and before a [posted program is read back](posted-program-import.md), so it is read with the
+settings it is posted with. A post the server holds nothing for keeps this PC's settings. When the
+server's settings for a post cannot be parsed, nothing is saved, posted or read with that post. While
+the server cannot be reached the last copy read is used and a `Warning:` line says so: once per run on
+the console's standard error, and first in every MCP answer that posted or read a program. Both desktop
+apps read these settings through `OpenNest.Desktop` (`SharedSettingsSource`, `MachineSettingsSource`); the
 Avalonia app follows the storage mode in `storage.json` but does not offer uploads yet.
 
 Shop rates are read through `MachineSettingsSource.LoadShopRates` (estimates read them only, so a

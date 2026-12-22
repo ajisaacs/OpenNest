@@ -1,4 +1,5 @@
 using System.Reflection;
+using OpenNest.Desktop;
 
 namespace OpenNest.FrontEnd.Tests;
 
@@ -6,10 +7,12 @@ namespace OpenNest.FrontEnd.Tests;
 internal static class ConsoleHost
 {
     /// <summary>Calls <c>NestConsole.Run</c> and returns its exit code.</summary>
-    public static int RunConsole(params string[] args)
-    {
-        var method = Assembly.Load("OpenNest.Console").GetType("NestConsole")!
-            .GetMethod("Run", BindingFlags.Static | BindingFlags.Public)!;
-        return (int)method.Invoke(null, new object[] { args })!;
-    }
+    public static int RunConsole(params string[] args) => (int)Method("Run").Invoke(null, [args])!;
+
+    /// <summary>Calls <c>NestConsole.RunWith</c>, so the run uses <paramref name="shared"/> as its shared settings.</summary>
+    public static int RunConsoleWith(SharedSettingsSource shared, params string[] args) =>
+        (int)Method("RunWith").Invoke(null, [args, () => shared])!;
+
+    private static MethodInfo Method(string name) => Assembly.Load("OpenNest.Console").GetType("NestConsole")!
+        .GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
 }

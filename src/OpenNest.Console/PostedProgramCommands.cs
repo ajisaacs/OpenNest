@@ -6,6 +6,7 @@ using System.Threading;
 using OpenNest;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Reading;
+using OpenNest.Desktop;
 using OpenNest.IO;
 
 /// <summary>
@@ -58,14 +59,34 @@ static partial class NestConsole
         ? null
         : $"--compare-program reads back the program --post writes, and '{post.Name}' does not read programs back.";
 
-    /// <summary>Reads <paramref name="path"/> with the named or recognizing post; null after printing why not.</summary>
+    /// <summary>
+    /// Gives the posts that read programs back the settings they post with, before any program is
+    /// read. A post whose settings are unusable is refused by <see cref="ReadProgram"/>.
+    /// </summary>
+    static void PrepareReaders(Options options)
+    {
+        if (!options.ProgramInput && options.CompareProgram == null)
+            return;
+        options.LoadedPosts ??= LoadPostProcessors(ResolvePostsDir(options));
+        options.ReaderProblems = options.Machines.Shared.LoadReaderSettings(options.LoadedPosts);
+        WarnIfOffline(options);
+    }
+
+    /// <summary>
+    /// Reads <paramref name="path"/> with the named or recognizing post, after
+    /// <see cref="PrepareReaders"/>; null after printing why not.
+    /// </summary>
     static PostedProgram ReadProgram(string path, Options options)
     {
-        options.LoadedPosts ??= LoadPostProcessors(ResolvePostsDir(options));
         var reader = PostedProgramFiles.FindReader(options.LoadedPosts, path, options.ReadWith, out var error);
         if (reader == null)
         {
             Console.Error.WriteLine($"Error: cannot read '{path}': {error}");
+            return null;
+        }
+        if (options.ReaderProblems.TryGetValue(reader, out var problem))
+        {
+            Console.Error.WriteLine($"Error: cannot read '{path}': {SharedSettingsSource.OneLine(problem)}");
             return null;
         }
 

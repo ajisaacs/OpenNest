@@ -26,7 +26,8 @@ namespace OpenNest.Mcp.Tools
         /// <param name="session">The open nest.</param>
         /// <param name="machines">
         /// The saved machines, for the nest's machine's post and the assist gas and density a post
-        /// reads from it; null posts without them, with the post a call names.
+        /// reads from it, and the nest server's post settings. Null posts without them: with the
+        /// post a call names and its settings on this PC.
         /// </param>
         public OutputTools(NestSession session, MachineSettingsSource machines = null)
         {
@@ -208,7 +209,9 @@ namespace OpenNest.Mcp.Tools
                 + "the nest's machine unless post names one. Pre-post "
                 + "verification runs first, as on the desktop: with any warning nothing is written unless "
                 + "acknowledgeRisks is true for this call. Plan cutting (plan_cutting, apply_cutting_plan) first so "
-                + "parts have lead-ins and a cut order. The post uses its saved settings on this PC."
+                + "parts have lead-ins and a cut order. In Database mode the post uses the settings the nest server "
+                + "holds for it (the last copy read, with a warning, while the server cannot be reached); otherwise "
+                + "its saved settings on this PC. No settings are changed."
         )]
         public string PostNest(
             [Description("Absolute path of the CNC file to write; a multi-file post derives its files from it")]
@@ -228,6 +231,13 @@ namespace OpenNest.Mcp.Tools
             if (string.IsNullOrWhiteSpace(outputPath) || !Path.IsPathFullyQualified(outputPath))
                 return "Error: outputPath must be an absolute path";
 
+            var answer = ChooseAndPost(outputPath, post, acknowledgeRisks, allowOtherPost, overwrite, postsDir, cancellationToken);
+            return OfflineNotice.AddTo(answer, _machines);
+        }
+
+        private string ChooseAndPost(string outputPath, string post, bool acknowledgeRisks, bool allowOtherPost,
+            bool overwrite, string postsDir, CancellationToken cancellationToken)
+        {
             var directory = postsDir ?? DefaultPostsDirectory;
             var loaded = PostProcessorLoader.Load(directory);
             var machinePost = _machines?.PostFor(_session.Nest, loaded.PostProcessors);
@@ -250,22 +260,34 @@ namespace OpenNest.Mcp.Tools
                 return $"Posting blocked: {mismatch} No output was written. To post it with {processor.Name} anyway, "
                     + "call post_nest again with allowOtherPost=true.";
 
+            if (!_session.Nest.Plates.Any(p => p.Parts.Count != 0))
+                return "Error: no plate has parts; nothing to post";
+
+            return PreparePost(processor)
+                ?? Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
+        }
+
+        // Gives the post the nest server's settings for it, when the server holds them, and then what
+        // it reads from the nest and its machine, as the desktop does before each post. Returns why
+        // the server's settings are unusable, or null.
+        private string PreparePost(IPostProcessor processor)
+        {
+            // First: PrepareForNest may choose from the settings, such as Cincinnati CL's cut library.
+            if (processor is IJsonConfigPostProcessor json && _machines?.Shared.LoadPostSettings(json) is { } problem)
+                return $"Error: {SharedSettingsSource.OneLine(problem)}";
+
+            if (processor is IPostProcessorNestAware nestAware)
+                nestAware.PrepareForNest(_session.Nest);
+
             // The assist gas and density the nest's machine holds, which a post cannot look up.
             if (_machines != null && processor is IPostProcessorMachineAware machineAware)
                 machineAware.UseMachineValues(_session.Nest, _machines.SavedPostValuesFor(_session.Nest));
-
-            return Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
+            return null;
         }
 
         private static string Post(Nest nest, IPostProcessor processor, string outputPath, bool acknowledgeRisks,
             bool overwrite, CancellationToken cancellationToken)
         {
-            if (!nest.Plates.Any(p => p.Parts.Count != 0))
-                return "Error: no plate has parts; nothing to post";
-
-            if (processor is IPostProcessorNestAware nestAware)
-                nestAware.PrepareForNest(nest);
-
             // A common line cut once needs a post that writes it; none falls back to cutting it twice.
             try
             {

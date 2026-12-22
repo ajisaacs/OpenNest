@@ -140,6 +140,9 @@ unmatched contour.
   nest or file, but is not marked read-only because it loads the post DLLs in `postsDir`, as
   `list_posts` does.
 
+In Database mode both read a program with the settings the nest server holds for the post, as they
+post with them ([shared settings](shared-settings.md)); otherwise with this PC's.
+
 ## Verification
 
 - [Builder tests](../tests/OpenNest.Tests/CNC/Reading/PostedNestBuilderTests.cs): shared drawings

@@ -245,19 +245,24 @@ Without `--post`, ordinary nest saving is unchanged; `--no-save` skips that save
 `--post` with no name posts with the post of the nest's machine, read from the saved machines as the
 desktop reads them (the server's in Database mode). With no machine, no post on it or the post not
 installed, the run stops with exit code 1 before nesting or saving anything. A named post that is not
-the machine's is used as asked, with a warning. Before the checks the console calls `PrepareForNest`
-and hands over the machine's gas and density, as the desktop does.
+the machine's is used as asked, with a warning. Before the checks the console gives the post the nest
+server's settings for it in Database mode ([shared settings](shared-settings.md)), calls
+`PrepareForNest` and hands over the machine's gas and density, as the desktop does. When the server's
+settings cannot be read, nothing is saved or posted and the exit code is 1.
 
 MCP's `post_nest` also posts with the machine's post unless `post` names one; naming another answers
 `Posting blocked:` until that call passes `allowOtherPost=true`, which `acknowledgeRisks` does not
-imply. It runs the same gate on every call: `PrepareForNest` (as the desktop does),
-the common-line check, then `AnalyzeForPost`. With any finding it writes nothing unless that
+imply. It runs the same gate on every call: the nest server's settings for the post in Database mode,
+`PrepareForNest` and the machine's gas and density (as the desktop does),
+the common-line check, then `AnalyzeForPost`. Server settings that cannot be read are an `Error:` and
+nothing is written. With any finding it writes nothing unless that
 call passes `acknowledgeRisks=true`; the next call is checked again. A `Posting blocked:`
 answer asks for consent and is not marked as a failed call (`isError`); a refusal after the
 report (an `Error:` line) is. It refuses to replace an
 existing output file unless asked (`overwrite=true`). Posts load from `Posts/` beside the
-server (the build and publish copy the shipped posts there) or a `postsDir` argument, and use
-their saved settings on that PC; there is no configuration dialog.
+server (the build and publish copy the shipped posts there) or a `postsDir` argument. In File mode, or
+when the nest server holds no settings for the post, it uses its saved settings on that PC; there is no
+configuration dialog.
 
 The raw `IPostProcessor` plugin interface remains a low-level writer. Third-party
 callers must apply their own review/consent flow using `PostVerificationAnalyzer`;

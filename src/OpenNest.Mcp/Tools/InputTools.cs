@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ModelContextProtocol.Server;
+using OpenNest.Desktop;
 using OpenNest.Engine.BestFit;
 using OpenNest.IO;
 using OpenNest.Mcp.Database;
@@ -22,10 +23,14 @@ namespace OpenNest.Mcp.Tools
         // The nest server load_nest reads saved nests from; null when the session has none.
         private readonly NestServerContext _server;
 
-        public InputTools(NestSession session, NestServerContext server = null)
+        // Gives the post reading a program the nest server's settings; null reads with this PC's.
+        private readonly MachineSettingsSource _machines;
+
+        public InputTools(NestSession session, NestServerContext server = null, MachineSettingsSource machines = null)
         {
             _session = session;
             _server = server;
+            _machines = machines;
         }
 
         [McpServerTool(Name = "load_nest", Title = "Load Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -54,7 +59,7 @@ namespace OpenNest.Mcp.Tools
             if (nest.Length == 0)
                 return NestServerText.Error("give a .nest file's absolute path, or a saved nest's id or exact name.");
             if (Path.IsPathRooted(nest) && ProgramTools.IsProgramFile(nest, postsDir))
-                return LoadProgram(nest, readWith, postsDir);
+                return OfflineNotice.AddTo(LoadProgram(nest, readWith, postsDir), _machines);
             if (IsNestFile(nest))
                 return LoadFile(nest);
 
@@ -95,7 +100,7 @@ namespace OpenNest.Mcp.Tools
 
         private string LoadProgram(string path, string readWith, string postsDir)
         {
-            var program = ProgramTools.Read(path, readWith, postsDir, out var summary, out var error);
+            var program = ProgramTools.Read(path, readWith, postsDir, _machines, out var summary, out var error);
             if (program == null)
                 return error + " The session is unchanged.";
 

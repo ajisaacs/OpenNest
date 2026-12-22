@@ -19,6 +19,7 @@ static partial class NestConsole
     {
         options.LoadedPosts ??= LoadPostProcessors(ResolvePostsDir(options));
         var machinePost = options.Machines.PostFor(nest, options.LoadedPosts);
+        WarnIfOffline(options);
         if (options.PostName != null)
         {
             if (FindPost(options) is { } named && machinePost.Mismatch(named) is { } mismatch)
@@ -43,13 +44,34 @@ static partial class NestConsole
         return true;
     }
 
-    /// <summary>Hands <paramref name="post"/> what it reads from the nest and its machine, as the desktop does before each post.</summary>
-    static void PreparePost(Nest nest, IPostProcessor post, Options options)
+    /// <summary>
+    /// Gives <paramref name="post"/> the nest server's settings for it, when the server holds them,
+    /// and then what it reads from the nest and its machine, as the desktop does before each post.
+    /// False after printing why the server's settings are unusable.
+    /// </summary>
+    static bool PreparePost(Nest nest, IPostProcessor post, Options options)
     {
+        // First: PrepareForNest may choose from the settings, such as Cincinnati CL's cut library.
+        var problem = post is IJsonConfigPostProcessor json ? options.Machines.Shared.LoadPostSettings(json) : null;
+        WarnIfOffline(options);
+        if (problem != null)
+        {
+            Console.Error.WriteLine($"Error: {SharedSettingsSource.OneLine(problem)} Nothing saved.");
+            return false;
+        }
+
         if (post is IPostProcessorNestAware nestAware)
             nestAware.PrepareForNest(nest);
         if (post is IPostProcessorMachineAware machineAware)
             machineAware.UseMachineValues(nest, options.Machines.SavedPostValuesFor(nest));
+        return true;
+    }
+
+    /// <summary>Says, once per run, that the nest server could not be reached and what is used instead.</summary>
+    static void WarnIfOffline(Options options)
+    {
+        if (options.Machines.Shared.TakeOfflineWarning() is { } warning)
+            Console.Error.WriteLine($"Warning: {SharedSettingsSource.OneLine(warning)}");
     }
 
     static void PrintAvailablePosts(Options options)

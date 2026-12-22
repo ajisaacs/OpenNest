@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using OpenNest.CNC.Reading;
 using OpenNest.Data;
 
 namespace OpenNest.Desktop;
@@ -166,16 +167,34 @@ public sealed class SharedSettingsSource : IDisposable
     /// </summary>
     public string TakeOfflineWarning()
     {
-        var current = store;
-        if (current is not { IsOffline: true } || offlineWarned)
+        if (offlineWarned || OfflineWarning is not { } warning)
             return null;
         offlineWarned = true;
-        var copy = current.ReadAt is { } readAt
-            ? $"the copy read {readAt:g}"
-            : "this PC's own settings (no copy of the shared ones has been read yet)";
-        return $"The nest server could not be reached, so machines, post settings, clamps, nest defaults and shop rates come from {copy}. "
-            + "They cannot be changed until the server is back.\n\n" + current.LastError?.Message;
+        return warning;
     }
+
+    /// <summary>
+    /// The text of <see cref="TakeOfflineWarning"/> whenever the last read of the server failed,
+    /// for a front end that says so with each answer; null otherwise.
+    /// </summary>
+    public string OfflineWarning
+    {
+        get
+        {
+            var current = store;
+            if (current is not { IsOffline: true })
+                return null;
+            var copy = current.ReadAt is { } readAt
+                ? $"the copy read {readAt:g}"
+                : "this PC's own settings (no copy of the shared ones has been read yet)";
+            return $"The nest server could not be reached, so machines, post settings, clamps, nest defaults and shop rates come from {copy}. "
+                + "They cannot be changed until the server is back.\n\n" + current.LastError?.Message;
+        }
+    }
+
+    /// <summary>A text of this source on one line, for a front end that prints lines.</summary>
+    public static string OneLine(string text) =>
+        string.Join(" ", text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Where Tools > Machine Configuration reads and saves, for its title.</summary>
     public string MachineSource(IDataProvider provider)
@@ -217,9 +236,35 @@ public sealed class SharedSettingsSource : IDisposable
     /// Gives a post that shares its settings the server's, re-read for this post, when the
     /// server holds them. Returns why they are unusable (nothing may be posted), or null.
     /// </summary>
-    public string LoadPostSettings(IJsonConfigPostProcessor post)
+    public string LoadPostSettings(IJsonConfigPostProcessor post) =>
+        LoadPostSettings(Current(refresh: true), post, "nothing was posted");
+
+    /// <summary>
+    /// Gives those of <paramref name="posts"/> that read programs back the server's settings,
+    /// re-read once, when the server holds them, so a program is recognized and read with the
+    /// settings it is posted with. Returns, by post, why its settings are unusable (it may read
+    /// nothing); empty when there is no problem.
+    /// </summary>
+    public IReadOnlyDictionary<IPostProcessor, string> LoadReaderSettings(IEnumerable<IPostProcessor> posts)
     {
-        var record = Find(SharedSettingKinds.Post, PostKey(post), refresh: true);
+        var problems = new Dictionary<IPostProcessor, string>();
+        var readers = posts.Where(post => post is IPostedProgramReader).OfType<IJsonConfigPostProcessor>().ToList();
+        if (readers.Count == 0)
+            return problems;
+
+        var current = Current(refresh: true);
+        foreach (var reader in readers)
+        {
+            if (LoadPostSettings(current, reader, "the program was not read") is { } problem)
+                problems[reader] = problem;
+        }
+        return problems;
+    }
+
+    // Null when the post took the settings, or keeps its own because current holds none for it.
+    private static string LoadPostSettings(SharedSettingsStore current, IJsonConfigPostProcessor post, string consequence)
+    {
+        var record = current?.Get(SharedSettingKinds.Post, PostKey(post));
         if (record == null)
             return null;
         try
@@ -229,7 +274,7 @@ public sealed class SharedSettingsSource : IDisposable
         }
         catch (System.Text.Json.JsonException ex)
         {
-            return $"The shared {post.Name} settings on the nest server could not be read, so nothing was posted.\n\n{ex.Message}";
+            return $"The shared {post.Name} settings on the nest server could not be read, so {consequence}.\n\n{ex.Message}";
         }
     }
 

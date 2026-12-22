@@ -29,14 +29,20 @@ static partial class NestConsole
     private const string OutlinedSheetMessage =
         "Error: Fill strategies need a rectangular sheet. Use --autonest --engine Irregular.";
 
-    public static int Run(string[] args)
+    public static int Run(string[] args) => RunWith(args, () => SharedSettingsSource.FromStorageFile());
+
+    /// <summary>
+    /// <see cref="Run"/> with the shared settings <paramref name="openShared"/> gives, which the
+    /// run disposes; tests pass one that never reaches a nest server.
+    /// </summary>
+    internal static int RunWith(string[] args, Func<SharedSettingsSource> openShared)
     {
         using var cancellation = new CancellationTokenSource();
         ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
         Console.CancelKeyPress += cancel;
         try
         {
-            return RunCore(args, cancellation.Token);
+            return RunCore(args, openShared, cancellation.Token);
         }
         catch (OperationCanceledException)
         {
@@ -54,7 +60,7 @@ static partial class NestConsole
         }
     }
 
-    static int RunCore(string[] args, CancellationToken token)
+    static int RunCore(string[] args, Func<SharedSettingsSource> openShared, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         NestingEngineRegistry.LoadPlugins(Path.Combine(AppContext.BaseDirectory, "Engines"));
@@ -213,18 +219,18 @@ static partial class NestConsole
             }
         }
 
+        // The nest server is contacted only to read a program back or to post.
+        using var shared = openShared();
+        options.Machines = new MachineSettingsSource(shared, new MachineUserSettingsFile(UserSettingsFile.DefaultPath));
+        PrepareReaders(options);
+
         var nest = LoadOrCreateNest(options);
 
         if (nest == null)
             return 1;
 
-        using var shared = options.PostRequested ? SharedSettingsSource.FromStorageFile() : null;
-        if (shared != null)
-        {
-            options.Machines = new MachineSettingsSource(shared, new MachineUserSettingsFile(UserSettingsFile.DefaultPath));
-            if (!ChoosePost(nest, options))
-                return 1;
-        }
+        if (options.PostRequested && !ChoosePost(nest, options))
+            return 1;
 
         var plate = nest.Plates[options.PlateIndex];
         IReadOnlyList<Plate> plates = new[] { plate };
@@ -1051,7 +1057,8 @@ static partial class NestConsole
             PrintAvailablePosts(options);
             return false;
         }
-        PreparePost(nest, post, options);
+        if (!PreparePost(nest, post, options))
+            return false;
 
         // A common line cut once needs a post that writes it; none falls back to cutting it twice.
         try
@@ -1169,7 +1176,8 @@ static partial class NestConsole
               --check-overlaps       Run overlap detection after fill (exit code 1 if found)
               --no-save              Skip saving output file
               --post [name]          Run a post processor after nesting: the one named, or with no name the
-                                     one set on the nest's machine (put input files before a bare --post)
+                                     one set on the nest's machine (put input files before a bare --post);
+                                     in Database mode with the nest server's settings for that post
               --post-output <path>   Output file for post processor (default: <input>.cnc)
               --acknowledge-post-risks  Explicitly accept displayed verification risks for this invocation
               --posts-dir <path>     Directory containing post processor DLLs (default: Posts/)
@@ -1228,6 +1236,7 @@ static partial class NestConsole
         // Set while running.
         public MachineSettingsSource Machines;
         public List<IPostProcessor> LoadedPosts;
+        public IReadOnlyDictionary<IPostProcessor, string> ReaderProblems; // posts that may read no program, and why
         public IReadOnlyList<string> PostedFiles;
         public OpenNest.CNC.Reading.PostedProgram InputProgram;
     }

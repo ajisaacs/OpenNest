@@ -1,5 +1,6 @@
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Desktop.Tests;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Tools;
 
@@ -292,17 +293,150 @@ public sealed class McpOutputToolsTests : IDisposable
         return posts;
     }
 
+    [Fact]
+    public void PostUsesTheServersSettingsBeforeItPreparesForTheNest_AndSavesNone()
+    {
+        var server = new FakeSettingsServer();
+        server.Hold(SharedSettingKinds.Post, FakeJsonPost.Key, "{\"feed\":7}");
+        var (session, _) = FilledSession();
+        var output = new OutputTools(session, SettingsFrom(server.Source(CachePath)));
+        var cnc = Path.Combine(directory, "job.cnc");
+
+        var posted = output.PostNest(cnc, FakeJsonPost.PostName, acknowledgeRisks: true, postsDir: PostsWithFakes());
+
+        Assert.True(File.Exists(cnc), posted);
+        Assert.Equal("prepared={\"feed\":7} posted={\"feed\":7}", File.ReadAllText(cnc));
+        Assert.DoesNotContain("could not be reached", posted);
+        var held = Assert.Single(server.Records);
+        Assert.Equal("{\"feed\":7}", held.Json);
+        Assert.Equal(1, held.Revision);
+
+        // Re-read for each post, not only when the copy is stale.
+        server.Records.Clear();
+        server.Hold(SharedSettingKinds.Post, FakeJsonPost.Key, "{\"feed\":8}");
+        output.PostNest(cnc, FakeJsonPost.PostName, acknowledgeRisks: true, overwrite: true, postsDir: PostsDirectory);
+        Assert.Equal("prepared={\"feed\":8} posted={\"feed\":8}", File.ReadAllText(cnc));
+    }
+
+    [Fact]
+    public void PostKeepsThisPcsSettingsInFileModeAndWhenTheServerHoldsNone()
+    {
+        var server = new FakeSettingsServer();
+        var (session, _) = FilledSession();
+        var posts = PostsWithFakes();
+
+        foreach (var shared in new[] { FileMode(), server.Source(CachePath) })
+        {
+            var cnc = Path.Combine(directory, Guid.NewGuid() + ".cnc");
+            var posted = new OutputTools(session, SettingsFrom(shared))
+                .PostNest(cnc, FakeJsonPost.PostName, acknowledgeRisks: true, postsDir: posts);
+            Assert.True(File.Exists(cnc), posted);
+            Assert.Equal("prepared=this PC posted=this PC", File.ReadAllText(cnc));
+            Assert.DoesNotContain("nest server", posted);
+        }
+        Assert.Empty(server.Records);
+    }
+
+    [Fact]
+    public void PostWritesNothingWhenTheServersSettingsCannotBeRead()
+    {
+        var server = new FakeSettingsServer();
+        server.Hold(SharedSettingKinds.Post, FakeJsonPost.Key, FakeJsonPost.Unreadable);
+        var (session, _) = FilledSession();
+        var cnc = Path.Combine(directory, "job.cnc");
+
+        var refused = new OutputTools(session, SettingsFrom(server.Source(CachePath)))
+            .PostNest(cnc, FakeJsonPost.PostName, acknowledgeRisks: true, postsDir: PostsWithFakes());
+
+        Assert.Equal($"Error: The shared {FakeJsonPost.PostName} settings on the nest server could not be read, "
+            + "so nothing was posted. Not this post's settings.", refused);
+        Assert.True(ToolErrorResults.IsErrorText(refused));
+        Assert.False(File.Exists(cnc));
+    }
+
+    [Fact]
+    public void PostUsesTheLastCopyReadWhileTheServerIsOffline_AndEveryAnswerSaysSo()
+    {
+        var server = new FakeSettingsServer();
+        server.Hold(SharedSettingKinds.Post, FakeJsonPost.Key, "{\"feed\":7}");
+        // An earlier session read the server, leaving its copy on this PC.
+        Assert.NotNull(server.Source(CachePath).Current(refresh: true));
+        server.Online = false;
+        var (session, _) = FilledSession();
+        var output = new OutputTools(session, SettingsFrom(server.Source(CachePath)));
+        var posts = PostsWithFakes();
+
+        foreach (var name in new[] { "first.cnc", "second.cnc" })
+        {
+            var cnc = Path.Combine(directory, name);
+            var posted = output.PostNest(cnc, FakeJsonPost.PostName, acknowledgeRisks: true, postsDir: posts);
+            Assert.True(File.Exists(cnc), posted);
+            Assert.Equal("prepared={\"feed\":7} posted={\"feed\":7}", File.ReadAllText(cnc));
+            var warning = posted.Split('\n')[0];
+            Assert.StartsWith("Warning: The nest server could not be reached", warning);
+            Assert.Contains("come from the copy read", warning);
+            Assert.EndsWith("No route to the nest server.", warning);
+            Assert.False(ToolErrorResults.IsErrorText(posted));
+        }
+    }
+
+    private string PostsDirectory => Path.Combine(directory, "Posts");
+
+    private string CachePath => Path.Combine(directory, "shared.json");
+
+    private static SharedSettingsSource FileMode() => new(() => new NestStorageSettings(),
+        _ => throw new InvalidOperationException("File mode never reaches the server."));
+
     // The machine alone, in File mode, in this test's own folder.
     private MachineSettingsSource SettingsWith(MachineConfig machine)
     {
-        var machines = Path.Combine(directory, "Machines");
-        new LocalJsonProvider(machines).SaveMachine(machine);
-        return new MachineSettingsSource(
-            new SharedSettingsSource(() => new NestStorageSettings(),
-                _ => throw new InvalidOperationException("File mode never reaches the server.")),
-            new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
-            machines, Path.Combine(directory, "defaults.json"), Path.Combine(directory, "clamps.json"),
-            Path.Combine(directory, "grid.json"));
+        new LocalJsonProvider(Path.Combine(directory, "Machines")).SaveMachine(machine);
+        return SettingsFrom(FileMode());
+    }
+
+    private MachineSettingsSource SettingsFrom(SharedSettingsSource shared) =>
+        new(shared, new MachineUserSettingsFile(Path.Combine(directory, "user-settings.json")),
+            Path.Combine(directory, "Machines"), Path.Combine(directory, "defaults.json"),
+            Path.Combine(directory, "clamps.json"), Path.Combine(directory, "grid.json"));
+
+    /// <summary>Writes the settings it held when it prepared for the nest and when it posted.</summary>
+    internal sealed class FakeJsonPost : IJsonConfigPostProcessor, IPostProcessorNestAware
+    {
+        public const string PostName = "MCP Json Test Post";
+        public const string Unreadable = "{\"unreadable\":true}";
+
+        private string settings = "this PC";
+        private string prepared = "";
+
+        /// <summary>The key of its shared settings.</summary>
+        public static string Key => typeof(FakeJsonPost).FullName!;
+
+        public string Name => PostName;
+        public string Author => "Tests";
+        public string Description => "Writes the settings it was given";
+        public object Config => settings;
+
+        public void SaveConfig() => throw new InvalidOperationException("Posting saves no settings.");
+
+        public string SerializeConfig() => throw new InvalidOperationException("Posting uploads no settings.");
+
+        public void LoadConfig(string json) => settings = json == Unreadable
+            ? throw new System.Text.Json.JsonException("Not this post's settings.")
+            : json;
+
+        public void PrepareForNest(Nest nest) => prepared = settings;
+
+        public void Post(Nest nest, Stream outputStream)
+        {
+            using var writer = new StreamWriter(outputStream);
+            writer.Write($"prepared={prepared} posted={settings}");
+        }
+
+        public void Post(Nest nest, string outputFile)
+        {
+            using var stream = File.Create(outputFile);
+            Post(nest, stream);
+        }
     }
 
     private static CNC.Program Square(double size)

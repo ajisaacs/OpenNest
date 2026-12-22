@@ -17,7 +17,7 @@ namespace OpenNest.FrontEnd.Tests;
 /// </summary>
 // Captures the process's console output, which any console run beside it would write into.
 [Collection("FrontEndRegistry")]
-public class PostedProgramFrontEndTests : IDisposable
+public partial class PostedProgramFrontEndTests : IDisposable
 {
     private const string PostName = "Cincinnati CI Fiber";
 

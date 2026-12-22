@@ -532,8 +532,9 @@ public class NestingPipelineTests : IDisposable
         cts.Cancel();
         var run = Assembly.Load("OpenNest.Console").GetType("NestConsole")!
             .GetMethod("RunCore", BindingFlags.Static | BindingFlags.NonPublic)!;
+        Func<OpenNest.Desktop.SharedSettingsSource> fileMode = () => new(() => new OpenNest.Data.NestStorageSettings());
         var error = Assert.Throws<TargetInvocationException>(() => run.Invoke(null,
-            new object[] { new[] { input, "--quantity", "1", "--output", output }, cts.Token }));
+            new object[] { new[] { input, "--quantity", "1", "--output", output }, fileMode, cts.Token }));
         Assert.IsAssignableFrom<OperationCanceledException>(error.InnerException);
         Assert.Equal("existing output", File.ReadAllText(output));
     }

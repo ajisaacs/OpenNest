@@ -17,4 +17,8 @@
     <!-- Copied to a Posts folder by PostedProgramFrontEndTests; never loaded from here. -->
     <ProjectReference Include="../../src/Posts/OpenNest.Posts.CincinnatiCIFiber/OpenNest.Posts.CincinnatiCIFiber.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The nest server's shared settings in memory. -->
+    <Compile Include="../OpenNest.Desktop.Tests/FakeSettingsServer.cs" Link="FakeSettingsServer.cs" />
+  </ItemGroup>
 </Project>

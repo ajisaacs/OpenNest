@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
 using OpenNest.CNC.Reading;
+using OpenNest.Desktop;
 using OpenNest.IO;
 
 namespace OpenNest.Mcp.Tools
@@ -20,7 +21,14 @@ namespace OpenNest.Mcp.Tools
 
         private readonly NestSession _session;
 
-        public ProgramTools(NestSession session = null) => _session = session;
+        // Gives the reading posts the nest server's settings; null reads with this PC's.
+        private readonly MachineSettingsSource _machines;
+
+        public ProgramTools(NestSession session = null, MachineSettingsSource machines = null)
+        {
+            _session = session;
+            _machines = machines;
+        }
 
         [McpServerTool(Name = "compare_programs", Title = "Compare Posted Programs", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
@@ -37,12 +45,14 @@ namespace OpenNest.Mcp.Tools
             [Description("Post that reads both files, as list_posts shows it (default: the one that recognizes each)")]
                 string readWith = null,
             [Description("Folder holding post processor DLLs (default: Posts beside this server)")] string postsDir = null
-        )
+        ) => OfflineNotice.AddTo(Compare(programA, programB, readWith, postsDir), _machines);
+
+        private string Compare(string programA, string programB, string readWith, string postsDir)
         {
-            var a = Read(programA, readWith, postsDir, out var summaryA, out var errorA);
+            var a = Read(programA, readWith, postsDir, _machines, out var summaryA, out var errorA);
             if (a == null)
                 return errorA;
-            var b = Read(programB, readWith, postsDir, out var summaryB, out var errorB);
+            var b = Read(programB, readWith, postsDir, _machines, out var summaryB, out var errorB);
             if (b == null)
                 return errorB;
 
@@ -87,11 +97,13 @@ namespace OpenNest.Mcp.Tools
         }
 
         /// <summary>
-        /// Reads <paramref name="path"/>; null with the reason as an error text when it cannot.
-        /// <paramref name="summary"/> says what was read, with its notes and first warnings.
+        /// Reads <paramref name="path"/> with the settings its post posts with: the nest server's from
+        /// <paramref name="machines"/> when it holds them, else this PC's. Null with the reason as an
+        /// error text when it cannot. <paramref name="summary"/> says what was read, with its notes and
+        /// first warnings.
         /// </summary>
-        internal static PostedProgram Read(string path, string readWith, string postsDir, out string summary,
-            out string error)
+        internal static PostedProgram Read(string path, string readWith, string postsDir, MachineSettingsSource machines,
+            out string summary, out string error)
         {
             summary = null;
             if (ToolRefusals.MissingFile(path) is { } missing)
@@ -101,10 +113,16 @@ namespace OpenNest.Mcp.Tools
             }
 
             var posts = Posts(postsDir);
+            var problems = machines?.Shared.LoadReaderSettings(posts);
             var reader = PostedProgramFiles.FindReader(posts, path, readWith, out var reason);
             if (reader == null)
             {
                 error = $"Error: cannot read '{path}': {reason}";
+                return null;
+            }
+            if (problems != null && problems.TryGetValue(reader, out var problem))
+            {
+                error = $"Error: cannot read '{path}': {SharedSettingsSource.OneLine(problem)}";
                 return null;
             }
 

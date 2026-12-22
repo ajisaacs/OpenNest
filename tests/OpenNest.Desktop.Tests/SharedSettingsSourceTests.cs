@@ -161,6 +161,13 @@ public sealed class SharedSettingsSourceTests : IDisposable
         Assert.Contains("the copy read", warning);
         Assert.Contains("cannot be changed", warning);
         Assert.Null(shared.TakeOfflineWarning());
+
+        // Still there for a front end that says so with each answer, until the server is back.
+        Assert.Equal(warning, shared.OfflineWarning);
+        Assert.DoesNotContain("\n", SharedSettingsSource.OneLine(warning));
+        server.Online = true;
+        shared.Current(refresh: true);
+        Assert.Null(shared.OfflineWarning);
     }
 
     [Fact]
