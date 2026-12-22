@@ -52,6 +52,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
             // Checks the markers are well formed; this post has no raise code to write for them.
             HeadRaise.EnsurePostable(nest, true, PostName);
             EnsureNoHeadRaise(nest);
+            // Shared cuts and remainders need per-contour handling this post does not write.
+            CommonLineCuts.EnsurePostable(nest, new PhoenixPostProcessor(_config));
 
             var material = nest.Material?.Name ?? "";
             return _config.Find(material, nest.Thickness)
@@ -105,10 +107,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _previousWasHole = false;
 
             WriteHeader(nest, plate, process, date, w);
-            var contours = plate.CutParts
-                .SelectMany(part => PostContours.Extract(part)
-                    .Select(c => (Contour: c, CutOff: part.BaseDrawing?.IsCutOff == true)))
-                .ToList();
+            var contours = plate.CutParts.SelectMany(PartCuts).ToList();
             var marks = contours.Select(c => c.Contour).Where(c => c.IsMark).ToList();
             if (marks.Count > 0)
             {
@@ -123,10 +122,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var cuts = contours.Where(c => !c.Contour.IsMark).ToList();
             var retracts = process.RetractToTransferHeight
                 ? PhoenixRetractPlanner.Plan(
-                    cuts.Select(c => CutPath(c.Contour, c.CutOff)).ToList())
+                    cuts.Select(CutPath).ToList())
                 : new bool[cuts.Count];
             for (var i = 0; i < cuts.Count; i++)
-                WriteContour(cuts[i].Contour, cuts[i].CutOff, process, retracts[i], w);
+                WriteContour(cuts[i], process, retracts[i], w);
 
             Line(w, "M19");
             Line(w, "M50");
@@ -169,21 +168,27 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// <c>M08 RT</c>: the control runs them at its cut-chart feed, as the machine's own
         /// programs do.
         /// </summary>
-        private void WriteContour(PostContour contour, bool cutOff, PhoenixProcess process,
-            bool retract, TextWriter w)
+        private void WriteContour(Cut cut, PhoenixProcess process, bool retract, TextWriter w)
         {
+            var (contour, cutOff, role) = cut;
             _contourNumber++;
             // An open cut has no inside: no compensation and never a hole, whatever side the
-            // contour's kerf names (an open contour has no winding to choose one from).
-            var open = IsOpen(contour);
-            var compensation = open ? null : CompensationCode(contour.Kerf);
-            var isHole = compensation != null && !contour.IsPerimeter;
+            // contour's kerf names (an open contour has no winding to choose one from). A piece
+            // a tab split from a closed contour keeps that contour's side and role.
+            var open = cut.IsOpen;
+            var compensation = open ? null : CompensationCode(role?.Kerf ?? contour.Kerf);
+            var isHole = compensation != null && !(role?.IsPerimeter ?? contour.IsPerimeter);
             var external = !isHole && !open && !cutOff;
 
             // A hole may switch to the True Hole process; its feed follows its size class.
             var posted = process;
             var holeFeed = 0.0;
-            if (isHole)
+            if (isHole && role?.Size is { } pieceSize)
+            {
+                // A tabbed hole's piece is never a True Hole; its feed follows the whole hole.
+                holeFeed = process.InternalFeedFor(pieceSize);
+            }
+            else if (isHole)
             {
                 var (isCircle, size) = HoleSize(contour);
                 posted = process.ForHole(isCircle, size);
@@ -246,12 +251,185 @@ namespace OpenNest.Posts.HyperthermPhoenix
         }
 
         /// <summary>The cut as the retract planner sees it: pierce, end, flattened path.</summary>
-        private static PhoenixCutPath CutPath(PostContour contour, bool cutOff)
+        private static PhoenixCutPath CutPath(Cut cut)
         {
+            var contour = cut.Contour;
             var path = Flatten(contour.Pierce, LeadIns(contour).Concat(contour.Cuts)).ToList();
-            return new PhoenixCutPath(contour.Pierce, path[path.Count - 1], path, cutOff,
-                IsOpen(contour));
+            return new PhoenixCutPath(contour.Pierce, path[path.Count - 1], path, cut.CutOff,
+                cut.IsOpen);
         }
+
+        /// <summary>
+        /// The side and role a contour is posted with when they differ from Core's: a piece a
+        /// tab split from a closed contour, or a closed contour that a tabbed outline outranks
+        /// as the perimeter. <see cref="Size"/> is the whole hole's size for a tabbed hole piece.
+        /// </summary>
+        private sealed record Role(KerfType Kerf, bool IsPerimeter, double? Size);
+
+        private sealed record Cut(PostContour Contour, bool CutOff, Role Role)
+        {
+            /// <summary>An open cut: not closed and not a piece of a closed contour.</summary>
+            public bool IsOpen => Role == null && PhoenixProgramWriter.IsOpen(Contour);
+        }
+
+        private static IEnumerable<Cut> PartCuts(Part part)
+        {
+            var contours = PostContours.Extract(part);
+            var cutOff = part.BaseDrawing?.IsCutOff == true;
+            var roles = cutOff ? new Dictionary<PostContour, Role>() : TabRoles(part, contours);
+            return contours.Select(c => new Cut(c, cutOff, roles.GetValueOrDefault(c)));
+        }
+
+        /// <summary>
+        /// Roles for the pieces tabs split the part's closed contours into. Pieces run in
+        /// program order: each ends where a tab (a run of suppressed moves) starts and the next
+        /// is pierced, with no lead-in, where that tab ends; a run whose last piece ends at the
+        /// first piece's start is one closed contour. Its winding gives every piece the side, and
+        /// it is the perimeter when it is the largest closed contour of the part (a closed
+        /// contour Core took for the perimeter is then a hole).
+        /// </summary>
+        private static Dictionary<PostContour, Role> TabRoles(Part part,
+            List<PostContour> contours)
+        {
+            var roles = new Dictionary<PostContour, Role>();
+            var (stops, resumes) = TabGaps(part);
+            if (resumes.Count == 0)
+                return roles;
+
+            static bool Near(List<Vector> points, Vector v) =>
+                points.Any(p => p.DistanceTo(v) <= 0.001);
+
+            var runs = new List<List<PostContour>>();
+            List<PostContour> run = null;
+            foreach (var contour in contours.Where(c => !c.IsMark && c.Kerf != KerfType.None))
+            {
+                var resumed = run != null && contour.LeadIn == null
+                    && Near(resumes, contour.Pierce);
+                if (!resumed)
+                {
+                    run = new List<PostContour>();
+                    runs.Add(run);
+                }
+                run.Add(contour);
+                if (!Near(stops, ContourEnd(contour)))
+                    run = null;
+            }
+
+            var loops = runs
+                .Where(r => r.Count > 1
+                    && ContourStart(r[0]).DistanceTo(ContourEnd(r[^1])) <= 0.001)
+                .Select(r => (Pieces: r, Points: r.SelectMany(LoopPoints).ToList()))
+                .Where(l => System.Math.Abs(SignedArea(l.Points)) > 1e-9)
+                .ToList();
+            if (loops.Count == 0)
+                return roles;
+
+            var closedAreas = contours
+                .Where(c => !c.IsMark && c.Kerf != KerfType.None && !IsOpen(c))
+                .Select(c => BoxArea(LoopPoints(c).ToList()));
+            var largest = loops.Select(l => BoxArea(l.Points)).Concat(closedAreas).Max();
+            var outline = false;
+            foreach (var (pieces, points) in loops)
+            {
+                var perimeter = BoxArea(points) >= largest;
+                outline |= perimeter;
+                var clockwise = SignedArea(points) < 0;
+                var kerf = clockwise == perimeter ? KerfType.Left : KerfType.Right;
+                var width = points.Max(p => p.X) - points.Min(p => p.X);
+                var height = points.Max(p => p.Y) - points.Min(p => p.Y);
+                var size = perimeter ? (double?)null : System.Math.Max(width, height);
+                foreach (var piece in pieces)
+                    roles[piece] = new Role(kerf, perimeter, size);
+            }
+
+            if (outline)
+            {
+                foreach (var contour in contours.Where(c => c.IsPerimeter && !roles.ContainsKey(c)
+                    && !IsOpen(c)))
+                {
+                    var flipped = contour.Kerf == KerfType.Left ? KerfType.Right : KerfType.Left;
+                    roles[contour] = new Role(flipped, false, null);
+                }
+            }
+            return roles;
+        }
+
+        /// <summary>
+        /// Where each tab of the part starts and ends: the position before a run of suppressed
+        /// moves and the end of the run, when a cut (not a rapid) follows it; sheet coordinates.
+        /// </summary>
+        private static (List<Vector> Stops, List<Vector> Resumes) TabGaps(Part part)
+        {
+            var stops = new List<Vector>();
+            var resumes = new List<Vector>();
+            var program = part.Program;
+            if (program == null)
+                return (stops, resumes);
+            var codes = program.Codes;
+            if (program.Mode == Mode.Incremental)
+            {
+                var clone = (Program)program.Clone();
+                clone.Mode = Mode.Absolute;
+                codes = clone.Codes;
+            }
+
+            var position = Vector.Zero;
+            var inTab = false;
+            foreach (var code in codes)
+            {
+                if (code is SubProgramCall)
+                {
+                    inTab = false;
+                    continue;
+                }
+                if (code is not Motion motion)
+                    continue;
+                if (motion.Suppressed)
+                {
+                    if (!inTab)
+                        stops.Add(position + part.Location);
+                    inTab = true;
+                }
+                else if (inTab)
+                {
+                    if (motion is not RapidMove)
+                        resumes.Add(position + part.Location);
+                    inTab = false;
+                }
+                position = motion.EndPoint;
+            }
+            return (stops, resumes);
+        }
+
+        /// <summary>Where the contour's cut path starts: the lead-in end, or the pierce.</summary>
+        private static Vector ContourStart(PostContour contour) =>
+            LeadIns(contour).LastOrDefault()?.EndPoint ?? contour.Pierce;
+
+        /// <summary>Where the contour's cut path ends, its lead-out aside.</summary>
+        private static Vector ContourEnd(PostContour contour) =>
+            contour.Cuts.LastOrDefault(m => LayerOf(m) != LayerType.Leadout)?.EndPoint
+            ?? ContourStart(contour);
+
+        /// <summary>The points of the contour's cut path, lead-in and lead-out aside.</summary>
+        private static IEnumerable<Vector> LoopPoints(PostContour contour) =>
+            Flatten(ContourStart(contour),
+                contour.Cuts.Where(m => LayerOf(m) != LayerType.Leadout));
+
+        private static double SignedArea(List<Vector> points)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var a = points[i];
+                var b = points[(i + 1) % points.Count];
+                sum += a.X * b.Y - b.X * a.Y;
+            }
+            return sum / 2;
+        }
+
+        private static double BoxArea(List<Vector> points) =>
+            (points.Max(p => p.X) - points.Min(p => p.X))
+            * (points.Max(p => p.Y) - points.Min(p => p.Y));
 
         /// <summary>The index of the contour's first lead-out move, or the move count.</summary>
         private static int FirstLeadOut(PostContour contour)

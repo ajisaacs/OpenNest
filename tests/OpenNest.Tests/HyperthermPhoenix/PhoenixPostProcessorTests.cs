@@ -455,6 +455,45 @@ public class PhoenixPostProcessorTests
         Assert.Equal("M07", lines[slit + 13]);
     }
 
+    [Fact]
+    public void TabbedOutside_KeepsCompensationOnBothPieces()
+    {
+        // The 10 x 10 outside with a 2 in tab (suppressed move) on its top edge: the tab splits
+        // it into two open pieces that are still the part's outline.
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(-0.25, 5)));
+        program.Codes.Add(new LinearMove(new Vector(0, 5)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new LinearMove(new Vector(0, 10)));
+        program.Codes.Add(new LinearMove(new Vector(4, 10)));
+        program.Codes.Add(new LinearMove(new Vector(6, 10)) { Suppressed = true });
+        foreach (var corner in new[]
+        {
+            new Vector(10, 10), new Vector(10, 0), Vector.Zero, new Vector(0, 5),
+        })
+            program.Codes.Add(new LinearMove(corner));
+
+        var lines = PostText(NestOfProgram(program)).Split("\r\n");
+
+        Assert.Equal(2, lines.Count(l => l == "G41"));
+        Assert.DoesNotContain("G42", lines);
+        Assert.DoesNotContain("M50 (HS OFF)", lines);
+        // The tab is crossed with the beam off.
+        Assert.Contains("G00X2.Y0.", lines);
+    }
+
+    [Fact]
+    public void SinglePassCommonLine_IsRefused()
+    {
+        var program = SquareWithHole().Program;
+        program.Codes.Add(new RapidMove(new Vector(12, 0)));
+        program.Codes.Add(new LinearMove(new Vector(12, 10)) { Layer = LayerType.CommonLine });
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => PostBytes(NestOfProgram(program)));
+
+        Assert.Contains("cuts a common line once", error.Message);
+    }
+
     /// <summary>The text after the last contour's process block.</summary>
     private static string LastContour(string text) =>
         text.Substring(text.LastIndexOf("G59 V604 F200\r\n") + "G59 V604 F200\r\n".Length);
