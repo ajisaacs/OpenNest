@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.Posting;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Posts.HyperthermPhoenix;
 
@@ -425,6 +426,39 @@ public class PhoenixPostProcessorTests
         var slit = Array.IndexOf(lines, "G00X3.Y-2.");
         Assert.True(slit > 0);
         Assert.Equal("M07", lines[slit + 13]);
+    }
+
+    /// <summary>The text after the last contour's process block.</summary>
+    private static string LastContour(string text) =>
+        text.Substring(text.LastIndexOf("G59 V604 F200\r\n") + "G59 V604 F200\r\n".Length);
+
+    [Fact]
+    public void OpenCut_GetsNoFeedAndEndsWithG40()
+    {
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(0, 0)));
+        program.Codes.Add(new LinearMove(new Vector(4, 0)));
+        program.Codes.Add(new LinearMove(new Vector(4, 3)));
+
+        var text = PostText(NestOfProgram(program));
+
+        Assert.Equal("M07\r\nG01X4.Y0.\r\nG01X0.Y3.\r\nM08\r\nG40\r\nM19\r\nM50\r\nM02\r\n",
+            LastContour(text));
+    }
+
+    [Fact]
+    public void CutOff_GetsNoFeedNoCompensationAndEndsWithG40()
+    {
+        var plate = PlateOf(new Vector(1, 1));
+        var cutOff = new CutOff(new Vector(20, 0), CutOffAxis.Vertical);
+        cutOff.Regenerate(plate, new CutOffSettings());
+        plate.Parts.Add(new Part(cutOff.Drawing, Vector.Zero));
+
+        var text = PostText(NestOf("Mild Steel", plate));
+
+        Assert.Matches(@"^M07\r\n(G01X[^\r\n]+\r\n)+M08\r\nG40\r\nM19\r\nM50\r\nM02\r\n$",
+            LastContour(text));
+        Assert.Equal(2, Regex.Matches(text, @"\r\nF150 \(Contour").Count);
     }
 
     [Fact]

@@ -103,8 +103,11 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _contourNumber = 0;
 
             WriteHeader(nest, plate, process, date, w);
-            var contours = plate.CutParts.SelectMany(PostContours.Extract).ToList();
-            var marks = contours.Where(c => c.IsMark).ToList();
+            var contours = plate.CutParts
+                .SelectMany(part => PostContours.Extract(part)
+                    .Select(c => (Contour: c, CutOff: part.BaseDrawing?.IsCutOff == true)))
+                .ToList();
+            var marks = contours.Select(c => c.Contour).Where(c => c.IsMark).ToList();
             if (marks.Count > 0)
             {
                 WriteStation(process, w);
@@ -115,8 +118,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, "G40");
             }
 
-            foreach (var contour in contours.Where(c => !c.IsMark))
-                WriteContour(contour, process, w);
+            foreach (var (contour, cutOff) in contours.Where(c => !c.Contour.IsMark))
+                WriteContour(contour, cutOff, process, w);
 
             Line(w, "M19");
             Line(w, "M50");
@@ -150,7 +153,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "M10");
         }
 
-        private void WriteContour(PostContour contour, PhoenixProcess process, TextWriter w)
+        /// <summary>
+        /// One cut, always ended by <c>M08</c> / <c>G40</c>. Cut-offs and other open cuts get
+        /// no feed words: the control runs them at its cut-chart feed, as the machine's own
+        /// programs do.
+        /// </summary>
+        private void WriteContour(PostContour contour, bool cutOff, PhoenixProcess process,
+            TextWriter w)
         {
             if (contour.HeadLocks.Count > 0)
                 throw new InvalidOperationException(
@@ -161,8 +170,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _contourNumber++;
             // An open cut has no inside: no compensation and never a hole, whatever side the
             // contour's kerf names (an open contour has no winding to choose one from).
-            var compensation = IsOpen(contour) ? null : CompensationCode(contour.Kerf);
+            var open = IsOpen(contour);
+            var compensation = open ? null : CompensationCode(contour.Kerf);
             var isHole = compensation != null && !contour.IsPerimeter;
+            var externalFeed = !isHole && !open && !cutOff;
 
             Line(w, $"G00{Delta(contour.Pierce)}");
             WriteProcess(process, w);
@@ -177,12 +188,12 @@ namespace OpenNest.Posts.HyperthermPhoenix
             }
 
             var leadIns = LeadIns(contour).ToList();
-            if (!isHole && leadIns.Count > 0)
+            if (externalFeed && leadIns.Count > 0)
                 Line(w, $"F{Feed(process.ExternalFeed)} (External Lead-in Feedrate)");
             foreach (var motion in leadIns)
                 WriteMotion(motion, w);
 
-            if (!isHole)
+            if (externalFeed)
             {
                 var feed = Feed(process.ExternalFeed);
                 Line(w, $"F{feed} (Contour {_contourNumber} External Feedrate)");
@@ -191,8 +202,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 WriteMotion(motion, w);
 
             Line(w, "M08");
-            if (compensation != null)
-                Line(w, "G40");
+            Line(w, "G40");
             if (isHole)
                 Line(w, "M51 (HS ON)");
         }

@@ -87,10 +87,10 @@ G59 V604 F<transfer height %>
 G41 or G42                       closed contours only
 M07
 M50 (HS OFF)                     holes only
-F<feed> (...)                    see below
+F<feed> (...)                    see below; none on cut-offs and open cuts
 G01/G02/G03 ...                  lead-in, contour, overcut, lead-out
 M08
-G40                              only after G41/G42
+G40                              after every cut, compensated or not
 M51 (HS ON)                      holes only
 ```
 
@@ -99,10 +99,11 @@ M51 (HS ON)                      holes only
   shared cuts, open slits and open-outline parts: any cut whose path does not return to its
   start within 0.001 in, lead-in and lead-out aside) get no compensation and are never treated
   as holes (no `M50 (HS OFF)`, no internal feed).
-- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in. An
-  outside contour or open cut gets `F<external feed> (External Lead-in Feedrate)` before its
-  lead-in and `F<external feed> (Contour <n> External Feedrate)` before the contour itself.
-  `<n>` counts contours from 1 within the program.
+- **Feeds.** A hole gets `F<internal feed> (Contour <n> Internal Feedrate)` before its lead-in. A
+  closed outside contour gets `F<external feed> (External Lead-in Feedrate)` before its lead-in
+  and `F<external feed> (Contour <n> External Feedrate)` before the contour itself. Cut-offs and
+  other open cuts get no feed word at all: the control runs them at its cut-chart feed, as the
+  machine's own programs do. `<n>` counts contours from 1 within the program.
 - **Tail.** `M19`, `M50`, `M02`.
 
 ## Motion and numbers
