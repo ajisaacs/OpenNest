@@ -3,29 +3,47 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenNest.PostSettings;
 
 namespace OpenNest.Posts.HyperthermPhoenix
 {
     /// <summary>
     /// Settings for the Hypertherm Phoenix post: the plasma process (cut-chart values) written
-    /// before every contour, chosen by the nest's material and thickness.
+    /// before every contour, chosen by the nest's material and thickness, plus the hole feeds and
+    /// True Hole values that belong to each process's material, thickness and amps.
     /// </summary>
     [PostSettingsSection(
         ProcessSection,
         0,
-        Description = "The HPR260XD process for each material and thickness. A nest with no "
-            + "matching row is refused."
+        Description = "The HPR260XD process for each material and thickness. The first row for "
+            + "the nest's material and thickness is posted; a nest with no matching row is "
+            + "refused."
+    )]
+    [PostSettingsSection(
+        HoleFeedSection,
+        1,
+        Description = "Hole feed = outside feed × Factor for holes up to Max size (in). The first "
+            + "matching row wins; larger holes use the outside feed. A process with no rows here "
+            + "cuts every hole at its Hole feed."
+    )]
+    [PostSettingsSection(
+        TrueHoleSection,
+        2,
+        Description = "Used for round holes up to Max diameter when the process row has True "
+            + "Hole ticked."
     )]
     [PostSettingsSection(
         MarkingSection,
-        1,
+        3,
         Description = "How etch marks are written. Every mark on a plate is etched before its "
             + "first cut."
     )]
     public class PhoenixPostConfig
     {
         private const string ProcessSection = "Processes";
+        private const string HoleFeedSection = "Hole feeds";
+        private const string TrueHoleSection = "True Hole";
         private const string MarkingSection = "Marking";
 
         /// <summary>Thickness difference, in inches, still treated as the same thickness.</summary>
@@ -48,20 +66,51 @@ namespace OpenNest.Posts.HyperthermPhoenix
         [PostSetting(ProcessSection, 0)]
         public List<PhoenixProcess> Processes { get; set; } = DefaultProcesses();
 
+        [DisplayName("Hole feeds")]
+        [Description(
+            "Hole feed by hole size for a material, thickness and amps: holes up to Max size "
+                + "(diameter, or longest side, in) cut at the outside feed × Factor."
+        )]
+        [PostSetting(HoleFeedSection, 0)]
+        public List<PhoenixHoleFeedClass> HoleFeedClasses { get; set; } = DefaultHoleFeedClasses();
+
+        [DisplayName("True Hole")]
+        [Description(
+            "True Hole cut-chart values for a material, thickness and amps. A process with no "
+                + "row here has no True Hole."
+        )]
+        [PostSetting(TrueHoleSection, 0)]
+        public List<PhoenixTrueHoleRow> TrueHoles { get; set; } = DefaultTrueHoles();
+
         /// <summary>
-        /// The material and thickness's first process in table order, or null. Rows that share a
-        /// material and thickness (other amps or a Fine Feature entry) are never chosen by Find.
+        /// A copy of the material and thickness's first process in table order, with its
+        /// <see cref="PhoenixProcess.InternalFeedClasses"/> and
+        /// <see cref="PhoenixProcess.TrueHole"/>
+        /// taken from <see cref="HoleFeedClasses"/> and <see cref="TrueHoles"/> by material,
+        /// thickness and amps; or null. Rows that share a material and thickness (other amps or a
+        /// Fine Feature entry) are never chosen by Find.
         /// </summary>
-        public PhoenixProcess Find(string materialName, double thickness) =>
-            Processes?.FirstOrDefault(p =>
-                p != null
-                && string.Equals(
-                    p.MaterialName?.Trim(),
-                    materialName?.Trim(),
-                    StringComparison.OrdinalIgnoreCase
-                )
-                && System.Math.Abs(p.Thickness - thickness) <= ThicknessTolerance
+        public PhoenixProcess Find(string materialName, double thickness)
+        {
+            var row = Processes?.FirstOrDefault(p =>
+                p != null && SameMaterial(p.MaterialName, materialName)
+                && SameThickness(p.Thickness, thickness)
             );
+            if (row == null)
+                return null;
+
+            var process = row.Copy();
+            process.InternalFeedClasses = (HoleFeedClasses ?? new List<PhoenixHoleFeedClass>())
+                .Where(c => c != null && Matches(row, c.MaterialName, c.Thickness, c.Amps))
+                .Select(c => new PhoenixFeedClass { MaxSize = c.MaxSize, Factor = c.Factor })
+                .ToList();
+            process.TrueHole = TrueHoles
+                ?.FirstOrDefault(t =>
+                    t != null && Matches(row, t.MaterialName, t.Thickness, t.Amps)
+                )
+                ?.ToTrueHole();
+            return process;
+        }
 
         public static PhoenixPostConfig FromJson(
             string json,
@@ -69,27 +118,101 @@ namespace OpenNest.Posts.HyperthermPhoenix
         ) =>
             JsonSerializer.Deserialize<PhoenixPostConfig>(json, options);
 
-        /// <summary>The HPR260XD 130 A processes shipped with the post.</summary>
+        private static bool Matches(
+            PhoenixProcess process,
+            string materialName,
+            double thickness,
+            double amps
+        ) =>
+            SameMaterial(process.MaterialName, materialName)
+            && SameThickness(process.Thickness, thickness)
+            && process.Amps == amps;
+
+        private static bool SameMaterial(string a, string b) =>
+            string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        private static bool SameThickness(double a, double b) =>
+            System.Math.Abs(a - b) <= ThicknessTolerance;
+
+        /// <summary>The HPR260XD processes shipped with the post.</summary>
         public static List<PhoenixProcess> DefaultProcesses() =>
             new()
             {
                 new PhoenixProcess
                 {
                     MaterialName = "Mild Steel",
-                    Thickness = 0.25,
-                    ThicknessLabel = "1/4",
-                    Amps = 130,
+                    Thickness = 0.12,
+                    ThicknessLabel = "11GA",
+                    Amps = 80,
                     MaterialCode = "1",
                     GasCode = 2,
-                    ThicknessCode = 29,
-                    Kerf = 0.071,
-                    ArcVoltage = 127,
-                    PierceTime = 0.3,
+                    ThicknessCode = 27,
+                    Kerf = 0.05,
+                    ArcVoltage = 116,
+                    PierceTime = 0.2,
+                    PierceHeightPercent = 150,
+                    CutHeight = 0.1,
+                    TransferHeightPercent = 150,
+                    ExternalFeed = 217,
+                    InternalFeed = 217,
+                    EarlyOff = 0.053,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.12,
+                    ThicknessLabel = "11GA",
+                    Amps = 50,
+                    MaterialCode = "1",
+                    GasCode = 3,
+                    ThicknessCode = 27,
+                    Kerf = 0.064,
+                    ArcVoltage = 119,
+                    PierceTime = 0.2,
                     PierceHeightPercent = 200,
-                    CutHeight = 0.11,
+                    CutHeight = 0.06,
                     TransferHeightPercent = 200,
-                    ExternalFeed = 150,
-                    InternalFeed = 150,
+                    ExternalFeed = 0,
+                    InternalFeed = 0,
+                    WriteFeeds = false,
+                    EarlyOff = 0.053,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.135,
+                    ThicknessLabel = "10GA",
+                    Amps = 50,
+                    MaterialCode = "1",
+                    GasCode = 3,
+                    ThicknessCode = 26,
+                    Kerf = 0.063,
+                    ArcVoltage = 120,
+                    PierceTime = 0.2,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.06,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 0,
+                    InternalFeed = 0,
+                    WriteFeeds = false,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.135,
+                    ThicknessLabel = "10GA",
+                    Amps = 50,
+                    MaterialCode = "1",
+                    GasCode = 3,
+                    ThicknessCode = 26,
+                    Kerf = 0.063,
+                    ArcVoltage = 120,
+                    PierceTime = 0.2,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.06,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 60,
+                    InternalFeed = 48,
                 },
                 new PhoenixProcess
                 {
@@ -108,6 +231,230 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     TransferHeightPercent = 200,
                     ExternalFeed = 190,
                     InternalFeed = 76,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.1875,
+                    ThicknessLabel = "3/16",
+                    Amps = 80,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 28,
+                    Kerf = 0.056,
+                    ArcVoltage = 120,
+                    PierceTime = 0.2,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.08,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 155,
+                    InternalFeed = 155,
+                    EarlyOff = 0.053,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    ThicknessLabel = "1/4",
+                    Amps = 130,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 29,
+                    Kerf = 0.071,
+                    ArcVoltage = 127,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 150,
+                    InternalFeed = 150,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.3125,
+                    ThicknessLabel = "5/16",
+                    Amps = 130,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 30,
+                    Kerf = 0.092,
+                    ArcVoltage = 129,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.12,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 132,
+                    InternalFeed = 132,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    ThicknessLabel = "3/8",
+                    Amps = 260,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 31,
+                    Kerf = 0.1,
+                    ArcVoltage = 150,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 300,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 300,
+                    ExternalFeed = 180,
+                    InternalFeed = 72,
+                    EarlyOff = 0.111,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    ThicknessLabel = "3/8",
+                    Amps = 130,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 31,
+                    Kerf = 0.08,
+                    ArcVoltage = 130,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.12,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 110,
+                    InternalFeed = 110,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    ThicknessLabel = "1/2",
+                    Amps = 260,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 33,
+                    Kerf = 0.11,
+                    ArcVoltage = 150,
+                    PierceTime = 0.4,
+                    PierceHeightPercent = 300,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 300,
+                    ExternalFeed = 145,
+                    InternalFeed = 145,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    ThicknessLabel = "1/2",
+                    Amps = 130,
+                    MaterialCode = "1.97",
+                    GasCode = 2,
+                    ThicknessCode = 33,
+                    Kerf = 0.109,
+                    ArcVoltage = 132,
+                    PierceTime = 0.5,
+                    PierceHeightPercent = 260,
+                    CutHeight = 0.1,
+                    TransferHeightPercent = 260,
+                    ExternalFeed = 70,
+                    InternalFeed = 70,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    ThicknessLabel = "5/8",
+                    Amps = 130,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 35,
+                    Kerf = 0.089,
+                    ArcVoltage = 135,
+                    PierceTime = 1,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.15,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 60,
+                    InternalFeed = 24,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    ThicknessLabel = "5/8",
+                    Amps = 260,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 35,
+                    Kerf = 0.115,
+                    ArcVoltage = 155,
+                    PierceTime = 0.5,
+                    PierceHeightPercent = 250,
+                    CutHeight = 0.14,
+                    TransferHeightPercent = 250,
+                    ExternalFeed = 115,
+                    InternalFeed = 115,
+                    EarlyOff = 0.111,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    ThicknessLabel = "3/4",
+                    Amps = 260,
+                    MaterialCode = "1.97",
+                    GasCode = 2,
+                    ThicknessCode = 36,
+                    Kerf = 0.163,
+                    ArcVoltage = 158,
+                    PierceTime = 0.6,
+                    PierceHeightPercent = 389,
+                    CutHeight = 0.09,
+                    TransferHeightPercent = 389,
+                    ExternalFeed = 80,
+                    InternalFeed = 64,
+                    EarlyOff = 0.111,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 1.375,
+                    ThicknessLabel = "1 3/8",
+                    Amps = 260,
+                    MaterialCode = "1",
+                    GasCode = 2,
+                    ThicknessCode = 42,
+                    Kerf = 0.175,
+                    ArcVoltage = 165,
+                    PierceTime = 3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.19,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 35,
+                    InternalFeed = 28,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.1875,
+                    ThicknessLabel = "3/16",
+                    Amps = 80,
+                    MaterialCode = "2",
+                    GasCode = 22,
+                    ThicknessCode = 28,
+                    Kerf = 0.044,
+                    ArcVoltage = 110,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 150,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 150,
+                    ExternalFeed = 60,
+                    InternalFeed = 36,
                 },
                 new PhoenixProcess
                 {
@@ -127,6 +474,502 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     ExternalFeed = 75,
                     InternalFeed = 75,
                 },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.375,
+                    ThicknessLabel = "3/8",
+                    Amps = 130,
+                    MaterialCode = "2",
+                    GasCode = 23,
+                    ThicknessCode = 31,
+                    Kerf = 0.107,
+                    ArcVoltage = 153,
+                    PierceTime = 0.8,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.12,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 50,
+                    InternalFeed = 40,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.5,
+                    ThicknessLabel = "1/2",
+                    Amps = 130,
+                    MaterialCode = "2",
+                    GasCode = 23,
+                    ThicknessCode = 33,
+                    Kerf = 0.109,
+                    ArcVoltage = 160,
+                    PierceTime = 1.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.14,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 30,
+                    InternalFeed = 24,
+                    EarlyOff = 0.084,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    ThicknessLabel = "5/8",
+                    Amps = 130,
+                    MaterialCode = "2",
+                    GasCode = 23,
+                    ThicknessCode = 35,
+                    Kerf = 0.123,
+                    ArcVoltage = 168,
+                    PierceTime = 0.8,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.15,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 25,
+                    InternalFeed = 20,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    ThicknessLabel = "5/8",
+                    Amps = 130,
+                    MaterialCode = "2.00",
+                    GasCode = 23,
+                    ThicknessCode = 35,
+                    Kerf = 0.123,
+                    ArcVoltage = 168,
+                    PierceTime = 0.8,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.15,
+                    TransferHeightPercent = 200,
+                    ExternalFeed = 25,
+                    InternalFeed = 25,
+                    EarlyOff = 0.083,
+                },
+                new PhoenixProcess
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.75,
+                    ThicknessLabel = "3/4",
+                    Amps = 130,
+                    MaterialCode = "2",
+                    GasCode = 23,
+                    ThicknessCode = 36,
+                    Kerf = 0.114,
+                    ArcVoltage = 176,
+                    PierceTime = 0.5,
+                    PierceHeightPercent = 180,
+                    CutHeight = 0.17,
+                    TransferHeightPercent = 180,
+                    ExternalFeed = 15,
+                    InternalFeed = 9,
+                },
+            };
+
+        /// <summary>The hole feeds shipped with the post.</summary>
+        public static List<PhoenixHoleFeedClass> DefaultHoleFeedClasses() =>
+            new()
+            {
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.135,
+                    Amps = 50,
+                    MaxSize = 1000,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.1875,
+                    Amps = 130,
+                    MaxSize = 1.155,
+                    Factor = 0.4,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.1875,
+                    Amps = 130,
+                    MaxSize = 2.125,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.1875,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.1875,
+                    Amps = 80,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    Amps = 130,
+                    MaxSize = 0.703,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    Amps = 130,
+                    MaxSize = 2.03,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.3125,
+                    Amps = 130,
+                    MaxSize = 0.5935,
+                    Factor = 0.4,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.3125,
+                    Amps = 130,
+                    MaxSize = 1.663,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.3125,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 260,
+                    MaxSize = 1.125,
+                    Factor = 0.4,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 260,
+                    MaxSize = 26.1615,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 260,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 130,
+                    MaxSize = 1.281,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 130,
+                    MaxSize = 2.375,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    Amps = 130,
+                    MaxSize = 2.75,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 1.813,
+                    Factor = 0.4,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 4.08,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    Amps = 260,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    Amps = 260,
+                    MaxSize = 3.03,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    Amps = 260,
+                    MaxSize = 4.6165,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    Amps = 260,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 1.375,
+                    Amps = 260,
+                    MaxSize = 1000,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.1875,
+                    Amps = 80,
+                    MaxSize = 1.469,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.1875,
+                    Amps = 80,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.5,
+                    Amps = 130,
+                    MaxSize = 3.75,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.5,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 0.875,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 23.937,
+                    Factor = 0.8,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.625,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.75,
+                    Amps = 130,
+                    MaxSize = 40.5,
+                    Factor = 0.6,
+                },
+                new PhoenixHoleFeedClass
+                {
+                    MaterialName = "Stainless Steel",
+                    Thickness = 0.75,
+                    Amps = 130,
+                    MaxSize = 1000,
+                    Factor = 1,
+                },
+            };
+
+        /// <summary>The True Hole values shipped with the post.</summary>
+        public static List<PhoenixTrueHoleRow> DefaultTrueHoles() =>
+            new()
+            {
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    Amps = 130,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.127,
+                    ArcVoltage = 127,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 200,
+                    Feed = 54,
+                    MaxDiameter = 0.626,
+                },
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.375,
+                    Amps = 130,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.132,
+                    ArcVoltage = 130,
+                    PierceTime = 0.3,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.12,
+                    TransferHeightPercent = 200,
+                    Feed = 45,
+                    MaxDiameter = 0.782,
+                },
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    Amps = 260,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.185,
+                    ArcVoltage = 150,
+                    PierceTime = 0.4,
+                    PierceHeightPercent = 300,
+                    CutHeight = 0.11,
+                    TransferHeightPercent = 300,
+                    MaxDiameter = 0.876,
+                },
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.5,
+                    Amps = 130,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.111,
+                    ArcVoltage = 132,
+                    PierceTime = 0.5,
+                    PierceHeightPercent = 200,
+                    CutHeight = 0.13,
+                    TransferHeightPercent = 200,
+                    Feed = 38,
+                    MaxDiameter = 0.876,
+                },
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.625,
+                    Amps = 260,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.206,
+                    ArcVoltage = 155,
+                    PierceTime = 0.5,
+                    PierceHeightPercent = 250,
+                    CutHeight = 0.14,
+                    TransferHeightPercent = 250,
+                    Feed = 35,
+                    MaxDiameter = 1.0,
+                },
+                new PhoenixTrueHoleRow
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.75,
+                    Amps = 260,
+                    MaterialCode = "1.99",
+                    GasCode = 3,
+                    Kerf = 0.186,
+                    ArcVoltage = 159,
+                    PierceTime = 0.6,
+                    PierceHeightPercent = 250,
+                    CutHeight = 0.14,
+                    TransferHeightPercent = 250,
+                    Feed = 35,
+                    MaxDiameter = 1.648,
+                },
             };
     }
 
@@ -135,49 +978,64 @@ namespace OpenNest.Posts.HyperthermPhoenix
     /// </summary>
     public class PhoenixProcess
     {
+        [DisplayName("Material")]
         public string MaterialName { get; set; } = "";
 
         /// <summary>Thickness in inches.</summary>
+        [DisplayName("Thickness (in)")]
         public double Thickness { get; set; }
 
         /// <summary>The thickness as the header names it, such as "1/4" or "11GA".</summary>
+        [DisplayName("Thickness label")]
         public string ThicknessLabel { get; set; } = "";
 
+        [DisplayName("Amps")]
         public double Amps { get; set; }
 
         /// <summary>V503: 1 mild steel, 2 stainless; may carry a suffix such as "1.99".</summary>
+        [DisplayName("Material code")]
         public string MaterialCode { get; set; } = "";
 
         /// <summary>V505.</summary>
+        [DisplayName("Gas code")]
         public double GasCode { get; set; }
 
         /// <summary>V507.</summary>
+        [DisplayName("Thickness code")]
         public double ThicknessCode { get; set; }
 
         /// <summary>G43 kerf, inches.</summary>
+        [DisplayName("Kerf (in)")]
         public double Kerf { get; set; }
 
         /// <summary>V600.</summary>
+        [DisplayName("Arc voltage")]
         public double ArcVoltage { get; set; }
 
         /// <summary>V601, seconds.</summary>
+        [DisplayName("Pierce time (s)")]
         public double PierceTime { get; set; }
 
         /// <summary>V602.</summary>
+        [DisplayName("Pierce height %")]
         public double PierceHeightPercent { get; set; }
 
         /// <summary>V603, inches.</summary>
+        [DisplayName("Cut height (in)")]
         public double CutHeight { get; set; }
 
         /// <summary>V604.</summary>
+        [DisplayName("Transfer height %")]
         public double TransferHeightPercent { get; set; }
 
         /// <summary>Feed for outside contours and open cuts, inches per minute.</summary>
+        [DisplayName("Outside feed")]
         public double ExternalFeed { get; set; }
 
         /// <summary>
         /// Feed for holes, inches per minute, used when <see cref="InternalFeedClasses"/> is empty.
         /// </summary>
+        [DisplayName("Hole feed")]
         public double InternalFeed { get; set; }
 
         /// <summary>False: no F words; the control's cut-chart feed is used.</summary>
@@ -195,19 +1053,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
         )]
         public double? EarlyOff { get; set; }
 
-        /// <summary>
-        /// Hole feed by size, in order: the first class whose maximum size is at least the hole's
-        /// size sets the hole feed to the external feed times its factor.
-        /// </summary>
-        [DisplayName("Hole feed classes")]
-        [Description(
-            "Hole feed by hole size (in): the first row whose maximum size is at least the "
-                + "hole's diameter (or longest side) cuts it at the external feed times the "
-                + "factor. A larger hole cuts at the external feed. Empty = every hole cuts at "
-                + "the internal feed."
-        )]
-        public List<PhoenixFeedClass> InternalFeedClasses { get; set; } = new();
-
         /// <summary>Writes <c>M08 RT</c> when the next rapid crosses nothing already cut.</summary>
         [DisplayName("Retract to transfer height")]
         [Description(
@@ -218,16 +1063,27 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public bool RetractToTransferHeight { get; set; }
 
         /// <summary>Cut small round holes with the <see cref="TrueHole"/> process.</summary>
-        [DisplayName("Use True Hole")]
+        [DisplayName("True Hole")]
         [Description(
-            "Cut round holes up to the True Hole maximum diameter with the True Hole process."
+            "Cut round holes up to the True Hole Max diameter with the True Hole process."
         )]
         public bool UseTrueHole { get; set; }
 
-        /// <summary>The True Hole process for this material, thickness and amps, or null.</summary>
-        [DisplayName("True Hole")]
-        [Description("The True Hole cut-chart values. Empty = this process has no True Hole.")]
-        [TypeConverter(typeof(ExpandableObjectConverter))]
+        /// <summary>
+        /// Hole feed by size, in order: the first class whose maximum size is at least the hole's
+        /// size sets the hole feed to the external feed times its factor. Not stored on the row:
+        /// <see cref="PhoenixPostConfig.Find"/> fills it from the Hole feeds table.
+        /// </summary>
+        [Browsable(false)]
+        [JsonIgnore]
+        public List<PhoenixFeedClass> InternalFeedClasses { get; set; } = new();
+
+        /// <summary>
+        /// The True Hole process for this material, thickness and amps, or null. Not stored on
+        /// the row: <see cref="PhoenixPostConfig.Find"/> fills it from the True Hole table.
+        /// </summary>
+        [Browsable(false)]
+        [JsonIgnore]
         public PhoenixTrueHole TrueHole { get; set; }
 
         /// <summary>
@@ -278,19 +1134,47 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 RetractToTransferHeight = RetractToTransferHeight,
             };
         }
+
+        /// <summary>A copy of this row with its own hole feed list.</summary>
+        internal PhoenixProcess Copy()
+        {
+            var copy = (PhoenixProcess)MemberwiseClone();
+            copy.InternalFeedClasses = InternalFeedClasses?.ToList();
+            return copy;
+        }
     }
 
     /// <summary>One hole feed class: holes up to <see cref="MaxSize"/> cut at a factor.</summary>
     public class PhoenixFeedClass
     {
         /// <summary>Largest hole size in the class, inches.</summary>
-        [DisplayName("Maximum size")]
-        [Description("Largest hole diameter (or longest side) in this class (in).")]
         public double MaxSize { get; set; }
 
         /// <summary>Hole feed as a fraction of the external feed.</summary>
+        public double Factor { get; set; } = 1.0;
+    }
+
+    /// <summary>
+    /// One Hole feeds row: holes up to <see cref="MaxSize"/> of the process with this material,
+    /// thickness and amps cut at the outside feed times <see cref="Factor"/>.
+    /// </summary>
+    public class PhoenixHoleFeedClass
+    {
+        [DisplayName("Material")]
+        public string MaterialName { get; set; } = "";
+
+        [DisplayName("Thickness (in)")]
+        public double Thickness { get; set; }
+
+        [DisplayName("Amps")]
+        public double Amps { get; set; }
+
+        /// <summary>Largest hole size in the class, inches.</summary>
+        [DisplayName("Max size (in)")]
+        public double MaxSize { get; set; }
+
+        /// <summary>Hole feed as a fraction of the outside feed.</summary>
         [DisplayName("Factor")]
-        [Description("Hole feed as a fraction of the external feed, such as 0.6.")]
         public double Factor { get; set; } = 1.0;
     }
 
@@ -300,18 +1184,61 @@ namespace OpenNest.Posts.HyperthermPhoenix
     public class PhoenixTrueHole
     {
         /// <summary>V503, such as "1.99".</summary>
-        [DisplayName("Material code")]
-        [Description("V503 for True Hole, such as 1.99.")]
         public string MaterialCode { get; set; } = "1.99";
 
         /// <summary>V505.</summary>
-        [DisplayName("Gas code")]
-        [Description("V505 for True Hole.")]
         public double GasCode { get; set; }
 
         /// <summary>G43 kerf, inches.</summary>
-        [DisplayName("Kerf")]
-        [Description("Kerf for True Hole (in).")]
+        public double Kerf { get; set; }
+
+        /// <summary>V600.</summary>
+        public double ArcVoltage { get; set; }
+
+        /// <summary>V601, seconds.</summary>
+        public double PierceTime { get; set; }
+
+        /// <summary>V602.</summary>
+        public double PierceHeightPercent { get; set; }
+
+        /// <summary>V603, inches.</summary>
+        public double CutHeight { get; set; }
+
+        /// <summary>V604.</summary>
+        public double TransferHeightPercent { get; set; }
+
+        /// <summary>Feed for True Hole holes, inches per minute, or null for no F word.</summary>
+        public double? Feed { get; set; }
+
+        /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
+        public double MaxDiameter { get; set; }
+    }
+
+    /// <summary>
+    /// One True Hole row: the True Hole values of the process with this material, thickness and
+    /// amps.
+    /// </summary>
+    public class PhoenixTrueHoleRow
+    {
+        [DisplayName("Material")]
+        public string MaterialName { get; set; } = "";
+
+        [DisplayName("Thickness (in)")]
+        public double Thickness { get; set; }
+
+        [DisplayName("Amps")]
+        public double Amps { get; set; }
+
+        /// <summary>V503, such as "1.99".</summary>
+        [DisplayName("Material code")]
+        public string MaterialCode { get; set; } = "";
+
+        /// <summary>V505.</summary>
+        [DisplayName("Gas code")]
+        public double GasCode { get; set; }
+
+        /// <summary>G43 kerf, inches.</summary>
+        [DisplayName("Kerf (in)")]
         public double Kerf { get; set; }
 
         /// <summary>V600.</summary>
@@ -319,7 +1246,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public double ArcVoltage { get; set; }
 
         /// <summary>V601, seconds.</summary>
-        [DisplayName("Pierce time")]
+        [DisplayName("Pierce time (s)")]
         public double PierceTime { get; set; }
 
         /// <summary>V602.</summary>
@@ -327,7 +1254,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public double PierceHeightPercent { get; set; }
 
         /// <summary>V603, inches.</summary>
-        [DisplayName("Cut height")]
+        [DisplayName("Cut height (in)")]
         public double CutHeight { get; set; }
 
         /// <summary>V604.</summary>
@@ -336,12 +1263,25 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         /// <summary>Feed for True Hole holes, inches per minute, or null for no F word.</summary>
         [DisplayName("Feed")]
-        [Description("Feed for True Hole holes (in/min). Empty = the control's cut-chart feed.")]
         public double? Feed { get; set; }
 
         /// <summary>Largest hole diameter cut with True Hole, inches.</summary>
-        [DisplayName("Maximum diameter")]
-        [Description("Largest round hole cut with True Hole (in).")]
+        [DisplayName("Max diameter (in)")]
         public double MaxDiameter { get; set; }
+
+        internal PhoenixTrueHole ToTrueHole() =>
+            new()
+            {
+                MaterialCode = MaterialCode,
+                GasCode = GasCode,
+                Kerf = Kerf,
+                ArcVoltage = ArcVoltage,
+                PierceTime = PierceTime,
+                PierceHeightPercent = PierceHeightPercent,
+                CutHeight = CutHeight,
+                TransferHeightPercent = TransferHeightPercent,
+                Feed = Feed,
+                MaxDiameter = MaxDiameter,
+            };
     }
 }

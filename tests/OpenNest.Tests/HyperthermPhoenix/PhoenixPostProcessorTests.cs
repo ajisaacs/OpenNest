@@ -519,13 +519,16 @@ public class PhoenixPostProcessorTests
     }
 
     /// <summary>
-    /// The default config with a copy of its first (Mild Steel 1/4) row, edited, ahead of it.
+    /// The default config with a copy of its Mild Steel 1/4 row, edited, ahead of it, and no hole
+    /// feeds or True Hole rows, so holes cut at the row's own Hole feed.
     /// </summary>
     private static PhoenixPostConfig ConfigWithRow(Action<PhoenixProcess> edit)
     {
         var config = new PhoenixPostConfig();
+        config.HoleFeedClasses.Clear();
+        config.TrueHoles.Clear();
         var row = JsonSerializer.Deserialize<PhoenixProcess>(
-            JsonSerializer.Serialize(config.Processes[0]))!;
+            JsonSerializer.Serialize(config.Find("Mild Steel", 0.25)))!;
         edit(row);
         config.Processes.Insert(0, row);
         return config;
@@ -841,10 +844,12 @@ public class PhoenixPostProcessorTests
 
         post.LoadConfig(json);
 
-        Assert.Equal(3, post.Config.Processes.Count);
+        Assert.Equal(23, post.Config.Processes.Count);
         var thin = post.Config.Find("mild steel", 0.1875);
         Assert.NotNull(thin);
         Assert.Equal(76, thin!.InternalFeed);
-        Assert.Null(post.Config.Find("Mild Steel", 0.5));
+        Assert.Equal(3, thin.InternalFeedClasses.Count);
+        Assert.Equal(0.876, post.Config.Find("Mild Steel", 0.5)!.TrueHole!.MaxDiameter);
+        Assert.Null(post.Config.Find("Mild Steel", 0.4));
     }
 }

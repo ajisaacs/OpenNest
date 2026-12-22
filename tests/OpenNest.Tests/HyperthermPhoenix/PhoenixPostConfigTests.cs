@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using OpenNest.Posts.HyperthermPhoenix;
+using OpenNest.PostSettings;
 
 namespace OpenNest.Tests.HyperthermPhoenix;
 
@@ -160,13 +162,33 @@ public class PhoenixPostConfigTests
         var config = new PhoenixPostConfig
         {
             Processes = new List<PhoenixProcess> { WithTrueHole() },
+            HoleFeedClasses = new List<PhoenixHoleFeedClass>
+            {
+                new() { MaterialName = "Mild Steel", Thickness = 0.25, Amps = 130, MaxSize = 0.703, Factor = 0.6 },
+                new() { MaterialName = "Mild Steel", Thickness = 0.25, Amps = 130, MaxSize = 2.03, Factor = 0.8 },
+            },
+            TrueHoles = new List<PhoenixTrueHoleRow>
+            {
+                new()
+                {
+                    MaterialName = "Mild Steel",
+                    Thickness = 0.25,
+                    Amps = 130,
+                    MaterialCode = "1.99",
+                    CutHeight = 0.12,
+                    Feed = 54,
+                    MaxDiameter = 0.626,
+                },
+            },
         };
         var process = config.Processes[0];
         process.WriteFeeds = false;
         process.RetractToTransferHeight = true;
-        process.InternalFeedClasses = Classed().InternalFeedClasses;
 
-        var back = PhoenixPostConfig.FromJson(JsonSerializer.Serialize(config)).Processes[0];
+        var json = JsonSerializer.Serialize(config);
+        Assert.DoesNotContain("\"TrueHole\"", json);
+        Assert.DoesNotContain("InternalFeedClasses", json);
+        var back = PhoenixPostConfig.FromJson(json).Find("Mild Steel", 0.25);
 
         Assert.False(back.WriteFeeds);
         Assert.Equal(0.083, back.EarlyOff);
@@ -179,6 +201,92 @@ public class PhoenixPostConfigTests
         Assert.Equal(54, back.TrueHole.Feed);
         Assert.Equal(0.626, back.TrueHole.MaxDiameter);
         Assert.Equal(0.12, back.TrueHole.CutHeight);
+    }
+
+    [Fact]
+    public void Find_FillsHoleFeedsAndTrueHoleByMaterialThicknessAndAmps_OnACopy()
+    {
+        var config = new PhoenixPostConfig
+        {
+            Processes = new List<PhoenixProcess>
+            {
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 260 },
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 130 },
+            },
+            HoleFeedClasses = new List<PhoenixHoleFeedClass>
+            {
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 130, MaxSize = 1 },
+                new() { MaterialName = " mild steel ", Thickness = 0.3755, Amps = 260, MaxSize = 2, Factor = 0.4 },
+                new() { MaterialName = "Mild Steel", Thickness = 0.377, Amps = 260, MaxSize = 3 },
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 260, MaxSize = 4, Factor = 0.6 },
+            },
+            TrueHoles = new List<PhoenixTrueHoleRow>
+            {
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 130, MaxDiameter = 0.5 },
+                new() { MaterialName = "MILD STEEL", Thickness = 0.375, Amps = 260, MaxDiameter = 0.8 },
+                new() { MaterialName = "Mild Steel", Thickness = 0.375, Amps = 260, MaxDiameter = 0.9 },
+            },
+        };
+
+        var process = config.Find("Mild Steel", 0.375);
+
+        Assert.NotSame(config.Processes[0], process);
+        Assert.Equal(new[] { 2.0, 4.0 }, process.InternalFeedClasses.Select(c => c.MaxSize));
+        Assert.Equal(new[] { 0.4, 0.6 }, process.InternalFeedClasses.Select(c => c.Factor));
+        Assert.Equal(0.8, process.TrueHole.MaxDiameter);
+        Assert.Empty(config.Processes[0].InternalFeedClasses);
+        Assert.Null(config.Processes[0].TrueHole);
+
+        config.TrueHoles.Clear();
+        config.HoleFeedClasses = null;
+        process = config.Find("Mild Steel", 0.375);
+        Assert.Null(process.TrueHole);
+        Assert.Empty(process.InternalFeedClasses);
+    }
+
+    [Fact]
+    public void Settings_OpenInTheSectionedEditorWithEveryEditableProperty()
+    {
+        var sections = PostSettingsLayout.TryBuild(typeof(PhoenixPostConfig));
+
+        Assert.NotNull(sections);
+        Assert.Equal(
+            new[] { "Processes", "Hole feeds", "True Hole", "Marking" },
+            sections.Select(s => s.Name)
+        );
+        var fields = sections.SelectMany(s => s.Fields).ToDictionary(f => f.Name);
+        Assert.Equal(
+            new[] { "MarkFeed", "Processes", "HoleFeedClasses", "TrueHoles" }.OrderBy(n => n),
+            fields.Keys.OrderBy(n => n)
+        );
+        AssertColumns<PhoenixProcess>(fields["Processes"]);
+        AssertColumns<PhoenixHoleFeedClass>(fields["HoleFeedClasses"]);
+        AssertColumns<PhoenixTrueHoleRow>(fields["TrueHoles"]);
+        Assert.DoesNotContain(fields["Processes"].Columns, c => c.Name is "TrueHole" or "InternalFeedClasses");
+        Assert.True(fields["Processes"].Columns.Single(c => c.Name == "EarlyOff").IsOptional);
+        Assert.Equal(PostSettingKind.Boolean, fields["Processes"].Columns.Single(c => c.Name == "UseTrueHole").Kind);
+        Assert.True(fields["TrueHoles"].Columns.Single(c => c.Name == "Feed").IsOptional);
+    }
+
+    private static void AssertColumns<TRow>(PostSettingsField field)
+    {
+        var editable = typeof(TRow)
+            .GetProperties()
+            .Where(p => p.GetSetMethod() != null)
+            .Where(p => p.GetCustomAttribute<System.ComponentModel.BrowsableAttribute>()?.Browsable != false)
+            .Select(p => p.Name);
+        Assert.Equal(editable, field.Columns.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void CodeDefaults_MatchTheShippedJson()
+    {
+        var shipped = PhoenixPostConfig.FromJson(ShippedJson());
+
+        Assert.Equal(JsonSerializer.Serialize(shipped), JsonSerializer.Serialize(new PhoenixPostConfig()));
+        Assert.Equal(23, shipped.Processes.Count);
+        Assert.Equal(37, shipped.HoleFeedClasses.Count);
+        Assert.Equal(6, shipped.TrueHoles.Count);
     }
 
     [Fact]
@@ -239,7 +347,11 @@ public class PhoenixPostConfigTests
         var config = PhoenixPostConfig.FromJson(json);
 
         Assert.Equal(23, config.Processes.Count);
-        Assert.Equal(6, config.Processes.Count(p => p.TrueHole != null));
+        Assert.Equal(6, config.TrueHoles.Count);
+        Assert.All(config.TrueHoles, t => Assert.Contains(config.Processes, p =>
+            p.MaterialName == t.MaterialName && p.Thickness == t.Thickness && p.Amps == t.Amps));
+        Assert.All(config.HoleFeedClasses, c => Assert.Contains(config.Processes, p =>
+            p.MaterialName == c.MaterialName && p.Thickness == c.Thickness && p.Amps == c.Amps));
         Assert.All(
             config.Processes,
             p =>
@@ -261,18 +373,20 @@ public class PhoenixPostConfigTests
     public void ShippedTable_KeepsTheSliceOneRowsAndSpotValues()
     {
         var config = PhoenixPostConfig.FromJson(ShippedJson());
-        var defaults = new PhoenixPostConfig();
-        foreach (var expected in defaults.Processes)
+        var sliceOne = new[]
         {
-            var row = config.Find(expected.MaterialName, expected.Thickness);
-            Assert.Equal(expected.Amps, row.Amps);
-            Assert.Equal(expected.MaterialCode, row.MaterialCode);
-            Assert.Equal(expected.Kerf, row.Kerf);
-            Assert.Equal(expected.ArcVoltage, row.ArcVoltage);
-            Assert.Equal(expected.PierceTime, row.PierceTime);
-            Assert.Equal(expected.ExternalFeed, row.ExternalFeed);
-            Assert.Equal(expected.InternalFeed, row.InternalFeed);
-            Assert.Equal(expected.Thickness, row.Thickness);
+            ("Mild Steel", 0.25, 130.0, 0.071, 150.0, 150.0),
+            ("Mild Steel", 0.1875, 130.0, 0.071, 190.0, 76.0),
+            ("Stainless Steel", 0.25, 130.0, 0.072, 75.0, 75.0),
+        };
+        foreach (var (material, thickness, amps, kerf, external, internalFeed) in sliceOne)
+        {
+            var row = config.Find(material, thickness);
+            Assert.Equal(amps, row.Amps);
+            Assert.Equal(kerf, row.Kerf);
+            Assert.Equal(external, row.ExternalFeed);
+            Assert.Equal(internalFeed, row.InternalFeed);
+            Assert.Equal(thickness, row.Thickness);
         }
 
         var fine = config.Find("Mild Steel", 0.75);
@@ -295,11 +409,11 @@ public class PhoenixPostConfigTests
         var mild = config.Find("Mild Steel", 0.375);
         Assert.Equal(260, mild.Amps);
         Assert.Null(mild.TrueHole);
-        var mild130 = config.Processes.Single(p =>
-            p.MaterialName == "Mild Steel" && p.Thickness == 0.375 && p.Amps == 130
+        var mild130 = config.TrueHoles.Single(t =>
+            t.MaterialName == "Mild Steel" && t.Thickness == 0.375 && t.Amps == 130
         );
-        Assert.Equal(0.132, mild130.TrueHole.Kerf);
-        Assert.Equal(45, mild130.TrueHole.Feed);
+        Assert.Equal(0.132, mild130.Kerf);
+        Assert.Equal(45, mild130.Feed);
 
         var plain = config.Find("Mild Steel", 0.12);
         Assert.Equal(80, plain.Amps);
