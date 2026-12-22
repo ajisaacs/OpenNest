@@ -327,6 +327,28 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void EmptyPlate_IsSkippedAndTakesNoNumber()
+    {
+        var dir = Directory.CreateTempSubdirectory("phoenix-post-").FullName;
+        try
+        {
+            var nest = NestOf("Mild Steel",
+                PlateOf(new Vector(1, 1)), new Plate(60, 120), PlateOf(new Vector(2, 2)));
+
+            Post().Post(nest, Path.Combine(dir, "JOB.cnc"));
+
+            var files = Directory.GetFiles(dir).Select(Path.GetFileName).Order().ToArray();
+            Assert.Equal(new[] { "JOB_001.CNC", "JOB_002.CNC" }, files);
+            Assert.Contains("\r\nG00X6.Y6.\r\n", File.ReadAllText(Path.Combine(dir, files[0])));
+            Assert.Contains("\r\nG00X7.Y7.\r\n", File.ReadAllText(Path.Combine(dir, files[1])));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void OnePlate_StillGetsTheFirstNumber()
     {
         var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));

@@ -7,6 +7,12 @@ driving an HPR260XD plasma. This page describes what the post writes today.
 
 - One program per plate that has parts to cut. Posting to `dir/JOB.CNC` writes
   `dir/JOB_001.CNC`, `dir/JOB_002.CNC`, ...; a one-plate nest still gets `_001`.
+- The `_NNN` number counts posted plates, not plate positions in the nest: empty plates are
+  skipped and take no number. A nest of a plate with parts, an empty plate and another plate
+  with parts writes `JOB_001.CNC` and `JOB_002.CNC` only.
+- The post only writes its own files. Posting the same name again with fewer plates leaves the
+  older, higher-numbered files in the folder (`JOB_003.CNC` from an earlier three-plate post
+  stays); delete them by hand before running the job.
 - Every program is rendered in memory and every refusal is checked before any file is opened,
   so a refused post leaves existing programs unchanged.
 - Posting to a stream works only for a one-plate nest.
@@ -120,14 +126,17 @@ marks or any other cut does not.
 - **Hole size.** A round hole (its contour, lead-in and lead-out aside, is arcs about one centre
   turning a full 360 degrees) is sized by its diameter; any other hole by the longer side of its
   bounding box.
-- **Hole feed classes.** With the process's **Hole feed classes** empty a hole cuts at the
-  internal feed. Otherwise the first class whose maximum size is at least the hole's size sets
-  the feed to the external feed times its factor (a hole exactly at a class's maximum belongs
-  to that class); a hole larger than every class cuts at the external feed.
-- **True Hole.** With **Use True Hole** on and a True Hole entry set, a round hole no larger
-  than its maximum diameter is posted with the True Hole values: its process block carries the
-  True Hole V503, V505, V600-V604 and G43 kerf, and its feed is the True Hole feed (no feed word
-  when that feed is empty). Larger holes and non-round holes keep the process's own values.
+- **Hole feeds.** With no **Hole feeds** row for the process's material, thickness and amps a
+  hole cuts at the process's Hole feed. Otherwise the first row, in table order, whose Max size
+  is at least the hole's size sets the feed to the Outside feed times its Factor (a hole exactly
+  at a row's Max size belongs to that row); a hole larger than every row cuts at the Outside
+  feed. See [Hole feeds](#hole-feeds).
+- **True Hole.** With the process's **True Hole** box ticked and a **True Hole** row for its
+  material, thickness and amps, a round hole no larger than the row's Max diameter is posted
+  with the True Hole values: its process block carries the True Hole V503, V505, V600-V604 and
+  G43 kerf, and its feed is the True Hole feed (no feed word when that feed is empty). Larger
+  holes, non-round holes and every hole of a process whose box is not ticked keep the process's
+  own values. See [True Hole](#true-hole).
 - **Early Off.** When the process has an Early Off distance and writes feeds, every hole gets
   `M50 H-<distance> (Early Off)` after its last contour move, before its lead-out (or at the
   end of the hole when it has none). Outside contours never get it.
@@ -161,19 +170,66 @@ marks or any other cut does not.
 - Every number rounds half away from zero, as the machine's own programs do: a thickness of
   0.3125 is written `.313` and 0.0625 is `.063`.
 
-## Process table
+## Post settings
 
-The post settings hold a process table. Each row has the material name, thickness (inches),
-thickness label, amps, material code (V503, text so it can carry a suffix such as `1.99`), gas
-code (V505), thickness code (V507), kerf, V600-V604 and the external and internal feeds. The
-first row whose material matches the nest's material name (ignoring case) and whose thickness
-is within 0.001 in is posted. The shipped rows:
+The post settings have four sections: **Processes**, **Hole feeds**, **True Hole** and
+**Marking**. Thicknesses, sizes and the kerf are in inches; feeds in inches per minute.
 
-| Material | Thickness | Amps | V503 | V505 | V507 | Kerf | V600 | V601 | V602 | V603 | V604 | External / internal feed |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mild Steel | 1/4 | 130 | 1 | 2 | 29 | 0.071 | 127 | 0.3 | 200 | 0.11 | 200 | 150 / 150 |
-| Mild Steel | 3/16 | 130 | 1 | 2 | 28 | 0.071 | 126 | 0.2 | 200 | 0.11 | 200 | 190 / 76 |
-| Stainless Steel | 1/4 | 130 | 2 | 12 | 29 | 0.072 | 153 | 0.4 | 200 | 0.12 | 200 | 75 / 75 |
+### Processes
+
+The **Process table** holds one row per cut-chart process. The first row whose Material matches
+the nest's material name (ignoring case) and whose Thickness is within 0.001 in is posted; when
+several rows share a material and thickness (two amperages, for example), move the one you want
+first. The columns:
+
+- **Material**, **Thickness (in)**, **Thickness label**: what the row matches and what the
+  `(MATERIAL = ...)` and `(THICKNESS = ...)` header comments show.
+- **Amps** (V504), **Material code** (V503, text so it can carry a suffix such as `1.99`),
+  **Gas code** (V505), **Thickness code** (V507), **Kerf (in)** (G43), **Arc voltage** (V600),
+  **Pierce time (s)** (V601), **Pierce height %** (V602), **Cut height (in)** (V603) and
+  **Transfer height %** (V604): written in the process block before every contour.
+- **Outside feed** and **Hole feed**: the feed for outside contours and for holes. Holes can
+  be slowed further by the [Hole feeds](#hole-feeds) table.
+- **Write feeds**: off writes no feed words at all, so the control cuts at its cut-chart feed;
+  Early Off and Head Freeze are left out too.
+- **Early Off**: stops the arc this far before the end of each hole. Empty is off.
+- **Retract to transfer height**: ends a cut with `M08 RT` when the rapid to the next cut
+  crosses nothing already cut (see Retract to transfer height above).
+- **True Hole**: tick it to cut small round holes with the [True Hole](#true-hole) row for this
+  material, thickness and amps. Unticked, the True Hole row is ignored.
+
+The shipped table has 23 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
+open the post settings for their values.
+
+### Hole feeds
+
+Each row is a hole-size class for one material, thickness and amps: **Material**, **Thickness
+(in)**, **Amps**, **Max size (in)** and **Factor**. A row applies to the process row with the
+same material (ignoring case), thickness (within 0.001 in) and amps. For a hole, the first such
+row in table order whose Max size is at least the hole's size (diameter for a round hole,
+longer bounding-box side otherwise) wins, and the hole cuts at the Outside feed times its
+Factor. Keep each process's rows in rising Max size. A hole larger than every row cuts at the
+Outside feed; a process with no rows cuts holes at its Hole feed.
+
+### True Hole
+
+Each row holds the True Hole cut-chart values for one material, thickness and amps:
+**Material code**, **Gas code**, **Kerf (in)**, **Arc voltage**, **Pierce time (s)**,
+**Pierce height %**, **Cut height (in)**, **Transfer height %**, **Feed** and **Max diameter
+(in)**. The first row matching the process row is used, and only when that process row's
+**True Hole** box is ticked: then a round hole no larger than Max diameter gets these values in
+its process block and the row's Feed (no feed word when Feed is empty). Non-round holes and
+larger holes keep the process row's values. A process with no row here has no True Hole.
+
+### Marking
+
+**Mark feed** is the feed written before each etch mark.
+
+## Pre-post checks
+
+The post does not yet declare which pre-post verification it supports, so the checks before
+posting still run but report the posted rapid sequence as unverified for this post, and posting
+needs that acknowledged. Output is the same either way.
 
 ## Refusals
 
