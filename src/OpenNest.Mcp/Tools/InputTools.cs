@@ -39,7 +39,8 @@ namespace OpenNest.Mcp.Tools
                 + "or export it. Also rebuilds the nest a posted CNC program (.cnc, .nc) cuts, read back by the post "
                 + "that recognizes it: sheets, material, parts in the program's cut order and each part's own "
                 + "pierce, lead-in and cut moves. Replaces the whole session: the nest and any plates and drawings "
-                + "created in it. The server copy and the program are never changed; save_nest writes a .nest file. "
+                + "created in it. Changes nothing on the server or in the program; save_server_nest saves the session's nest "
+                + "to the server and save_nest to a .nest file. "
                 + "Returns the nest's material, plates and drawings."
         )]
         public async Task<string> LoadNest(
@@ -74,7 +75,10 @@ namespace OpenNest.Mcp.Tools
                 var (loaded, record, error) = await new NestServerLookup(_server).ReadNestAsync(nest, cancellationToken);
                 if (loaded == null)
                     return NestServerText.Error(error);
-                return Replace(loaded, $"id {record.Id} | revision {record.Revision} | {record.Status}");
+                var answer = Replace(loaded, $"id {record.Id} | revision {record.Revision} | {record.Status}");
+                // save_server_nest saves over this revision only.
+                _session.ServerSave.Bind(record.Id, _server.ServerUrl, record.Revision);
+                return answer;
             });
         }
 
@@ -124,8 +128,6 @@ namespace OpenNest.Mcp.Tools
             var replacedDrawings = _session.Nest.Drawings.Count;
             var replacedPlates = _session.Nest.Plates.Count;
             _session.Nest = loaded;
-            _session.CuttingProposal = null;
-            _session.ProgramSource = null;
 
             var sb = new StringBuilder();
             sb.AppendLine($"Loaded nest: {(string.IsNullOrWhiteSpace(loaded.Name) ? "(unnamed)" : loaded.Name)} | {source}");

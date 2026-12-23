@@ -121,6 +121,14 @@ public sealed class NestServerLookup
         };
     }
 
+    /// <summary>Another live nest already holding this name, ignoring case; null when none does.</summary>
+    public async Task<NestRecord> FindNestNamedAsync(string name, Guid exceptId, CancellationToken cancellationToken)
+    {
+        var page = await _server.Nests.QueryAsync(new NestQuery { Search = name, Limit = NestQuery.MaxLimit }, cancellationToken);
+        return page.Items.FirstOrDefault(n => !n.Deleted && n.Id != exceptId
+            && string.Equals(n.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// The nest with this id or exact name, read from its archive with the record's fields
     /// applied to it (the archive can lag the record, which is authoritative). Null and an error

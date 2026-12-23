@@ -4,8 +4,8 @@
 "these sets × these quantities" to saved, nested Draft nests on the nest server in one or two
 calls, the same nests the desktop's **Make Nests** makes ([release panel](nest-storage.md#make-nests-the-release-panel-desktop)).
 They live in `src/OpenNest.Mcp/Tools/`, one class per thing they act on: `LibraryDrawingTools.cs`
-(the drawing library), `DrawingSetTools.cs` (drawing sets), `ReleaseTools.cs` (releases) and
-`ServerNestTools.cs` (saved nests). The id-or-name lookups and the answer text they share are
+(the drawing library), `DrawingSetTools.cs` (drawing sets), `ReleaseTools.cs` (releases),
+`ServerNestTools.cs` (saved nests) and `SessionServerTools.cs` (between the session's nest and the server). The id-or-name lookups and the answer text they share are
 `NestServerLookup` and `NestServerText` in `src/OpenNest.Mcp/Database/`; the release itself is
 `OpenNest.Data.SetReleaseSession`, unchanged.
 
@@ -92,7 +92,8 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 | `update_server_nest_drawings` | server, replaces | Updates a saved nest's drawings to their latest library revision and keeps the layout; a dry run unless `save: true`. See below. |
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
-| `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Nothing goes back to the server; `save_nest` writes a file. |
+| `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Loading changes nothing on the server; `save_server_nest` saves the session's nest back there and `save_nest` writes a file. |
+| `save_server_nest` | server, replaces | Saves the session's nest to the nest server, as the next revision of the nest it was loaded from or as a new nest; see below. |
 | `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF, or their part labels; see below. |
 | `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
@@ -119,6 +120,39 @@ true), `useLedger` (default true), `skipRefusedGroups` (default false) and `engi
 - The result gives the release id (or why it was not recorded), and per group its outcome,
   nest name, id and revision, new or merged, each plate's size, count, parts and
   utilization, parts required and nested, unplaced parts, sheet trials and notes.
+
+### save_server_nest
+
+`save_server_nest` saves the session's nest, layout and applied cutting plans included, through the
+desktop's own `NestSaveSession`. With `load_nest`, `plan_cutting` and `apply_cutting_plan` it plans a
+saved nest and puts the plan back.
+
+- **A nest loaded from the server** is saved as that nest's next revision, with If-Match on the revision
+  `load_nest` read. A save made since, by someone else or by another tool here such as
+  `update_server_nest`, refuses it, naming the newer revision, and nothing is overwritten:
+  `load_nest` it again and redo the change, or keep the session's nest with `asNew`. After a save the
+  session is on the new revision, so it can be changed and saved again.
+- **Any other nest** (made in the session with `new_nest`, or loaded from a `.nest` file or a posted
+  program) becomes a new nest, which the session then holds. It is saved under `name`, else its own name. With
+  neither, or with an empty `name`, it gets the server's next nest number, as File > New does; when
+  the server gives none the save is refused, and this PC's counter is never used. Whatever replaces
+  the nest in the session starts without a record on the server.
+- `asNew: true` saves a loaded nest as a new one under the `name` it then needs; the original is
+  unchanged and the session goes on with the new nest, as with Save As.
+- `name` also renames a loaded nest and `notes` replaces its notes. A name another live nest has is
+  refused, case ignored.
+- Refused as well: a nest with no drawings, no material or no thickness (`update_nest` sets them), and
+  one that [Has Been Cut](cut-nests.md) on the server, until `update_server_nest` changes its status
+  and it is loaded again.
+- **Lost replies.** A save that fails is looked up on the server at once and reported as saved when
+  the server holds exactly what was sent. When the server cannot be asked, the error says that the
+  nest may or may not be there, and the next call looks first. If it finds the save it says so and saves
+  nothing more, since the session's nest may have changed meanwhile; otherwise it goes on, sending a new nest
+  under the same id, so there is never a second one.
+- The result gives the name, id, new and old revision, plates and parts, and each plate's
+  [plan status](cutting-planner.md#plan-status-after-apply), numbered as the session tools number plates.
+
+Tests: `tests/OpenNest.Server.Tests/McpSaveServerNestTests.cs`.
 
 ### Sheet sizes
 
@@ -281,11 +315,11 @@ does:
   - on the nest server: `add_library_drawing` (with `revise`), `update_library_drawing`,
     `update_set`, `update_server_nest`, `update_server_nest_drawings` and `renest_server_nest` (a
     dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
-    merges into a Draft) and `undo_release`.
+    merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
   `fill_plate`, `pack_plate`, `add_library_drawing` (`allowDuplicate` adds another),
-  `make_nests`, `renest_server_nest`, `test_engine` and `export_package` (generic names record
+  `make_nests`, `renest_server_nest`, `save_server_nest` (each call saves a revision), `test_engine` and `export_package` (generic names record
   a past package each time). A repeat is refused (a drawing or set of that name exists, the
   plate is occupied, the proposal was used, the release is already
   undone), finds nothing to change, or writes the same thing again (a saved or posted file
@@ -333,6 +367,9 @@ make_nests {"sets": [{"set": "1001 A01 Rack", "quantity": 12}],
 get_server_nest {"nest": "N26-0001"}
 print_nest {"nest": ["N26-0001"], "what": "parts"}
 load_nest {"nest": "N26-0001"}
+plan_cutting {}
+apply_cutting_plan {}
+save_server_nest {}
 renest_server_nest {"nest": "N26-0001", "sheetSizes": ["72x144"]}
 update_server_nest_drawings {"nest": "N26-0001", "drawings": ["1001 A01 PT01"]}
 update_server_nest_drawings {"nest": "N26-0001", "drawings": ["1001 A01 PT01"],

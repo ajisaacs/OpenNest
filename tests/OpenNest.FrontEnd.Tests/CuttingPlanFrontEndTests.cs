@@ -168,7 +168,7 @@ public class CuttingPlanFrontEndTests : IDisposable
 
         session.Nest = Fixture(Square(), new Vector(1, 1));
 
-        Assert.Contains("no longer in the session", tools.ApplyCuttingPlan());
+        Assert.StartsWith("Error: no cutting plan to apply", tools.ApplyCuttingPlan());
         Assert.False(part.HasManualLeadIns);
     }
 

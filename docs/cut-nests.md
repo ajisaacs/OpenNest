@@ -56,5 +56,6 @@ Not covered: the Avalonia desktop gets only the second layer. It rolls refused e
 without saying why (an Auto Nest still reports its result). Its Edit Nest dialog has a
 **Status** box, and setting another status there unlocks a cut nest, but unlike WinForms it
 does not apply that change first: the dialog's other edits made at the same time are rolled
-back without a word, so set the status, click Done, then edit again. The MCP tools and nest
-server do not check the status.
+back without a word, so set the status, click Done, then edit again. The nest server
+does not check the status, and of the MCP tools only `save_server_nest` does: it refuses to save over
+a nest that Has Been Cut on the server.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Engine.CuttingPlanning;
+using OpenNest.Mcp.Database;
 
 namespace OpenNest.Mcp
 {
@@ -14,7 +15,16 @@ namespace OpenNest.Mcp
     {
         private Nest nest = new();
 
-        /// <summary>The session's nest; never null. Assigning one replaces the whole session.</summary>
+        public NestSession()
+        {
+            ServerSave = new SessionNestSave(nest);
+        }
+
+        /// <summary>
+        /// The session's nest; never null. Assigning one replaces the whole session: a cutting
+        /// proposal, the program the old nest was read from and its place on the nest server go
+        /// with the old nest.
+        /// </summary>
         public Nest Nest
         {
             get => nest;
@@ -22,9 +32,18 @@ namespace OpenNest.Mcp
             {
                 ArgumentNullException.ThrowIfNull(value);
                 nest = value;
+                ServerSave = new SessionNestSave(value);
+                CuttingProposal = null;
+                ProgramSource = null;
                 ReconcileStockReservations();
             }
         }
+
+        /// <summary>
+        /// Which nest server record the session's nest is, for save_server_nest: none until
+        /// load_nest reads it from the server or a save creates it there.
+        /// </summary>
+        internal SessionNestSave ServerSave { get; private set; }
 
         /// <summary>
         /// The program file load_nest rebuilt the session's nest from, and the SHA-256 of what it

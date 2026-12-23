@@ -20,7 +20,8 @@ namespace OpenNest.Mcp.Tools
     /// <summary>
     /// Database-mode tools for the nests saved on the nest server: changing a nest's fields,
     /// updating its drawings from the library, re-nesting it and summarizing it. <c>load_nest</c>
-    /// (<see cref="InputTools"/>) loads one into the session.
+    /// (<see cref="InputTools"/>) loads one into the session, and <c>save_server_nest</c>
+    /// (<see cref="SessionServerTools"/>) saves the session's nest back.
     /// </summary>
     [McpServerToolType]
     public class ServerNestTools
@@ -95,7 +96,7 @@ namespace OpenNest.Mcp.Tools
                 }
                 if (newName != null && !string.Equals(newName, record.Name, StringComparison.OrdinalIgnoreCase))
                 {
-                    var clash = await FindNestNamedAsync(newName, record.Id, cancellationToken);
+                    var clash = await _lookup.FindNestNamedAsync(newName, record.Id, cancellationToken);
                     if (clash != null)
                         return Error($"Another nest is already named '{clash.Name}' (id {clash.Id}); nothing was changed.");
                 }
@@ -400,14 +401,6 @@ namespace OpenNest.Mcp.Tools
             if (current.Split('\n').Any(l => string.Equals(l.Trim(), line, StringComparison.OrdinalIgnoreCase)))
                 return notes;
             return current.Length == 0 ? line : current + Environment.NewLine + line;
-        }
-
-        // Another live nest already holding this name, ignoring case; null when none does.
-        private async Task<NestRecord> FindNestNamedAsync(string name, Guid exceptId, CancellationToken cancellationToken)
-        {
-            var page = await _server.Nests.QueryAsync(new NestQuery { Search = name, Limit = NestQuery.MaxLimit }, cancellationToken);
-            return page.Items.FirstOrDefault(n => !n.Deleted && n.Id != exceptId
-                && string.Equals(n.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
