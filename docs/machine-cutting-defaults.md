@@ -44,7 +44,9 @@ user-settings.json), with the machine's leads and kerf laid over them, and its r
 pierce when the thickness sets them (a thickness whose Tabs & Pierce box is unchecked keeps this
 PC's), and the machine, material, grade and thickness recorded on the parameters. A plate's own
 parameters are used only when no user parameters are saved or readable, so an edit reaches nests
-already planned.
+already planned. MCP `plan_cutting` starts from the same settings, but only when the machine has the
+thickness, and a planned plate's own come first there unless `settings` is `machine`
+([session setup](mcp-nest-server-tools.md#session-setup)).
 
 The dialog saves when it is accepted and when a plan is applied, and Place Lead-in when its panel
 closes after an edit. With a matching thickness the settings are written to the machine

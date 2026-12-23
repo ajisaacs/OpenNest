@@ -443,10 +443,12 @@ public sealed class MachineSettingsSource
     /// parameters already taken from that machine, material and thickness keep the user's
     /// edits to them.
     /// </summary>
-    public CuttingParameters DefaultCuttingParameters(Nest nest)
+    public CuttingParameters DefaultCuttingParameters(Nest nest) =>
+        DefaultCuttingParameters(nest, FindMachine(nest.Machine));
+
+    private CuttingParameters DefaultCuttingParameters(Nest nest, MachineConfig saved)
     {
         var parameters = LastCuttingParameters();
-        var saved = FindMachine(nest.Machine);
         var choices = saved == null ? null : LinkedChoices(saved, nest);
         var machine = MachineProcessRates.Link(saved, nest, choices);
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
@@ -456,6 +458,44 @@ public sealed class MachineSettingsSource
             // setting to keep.
             parameters.Kerf = MachineCuttingDefaults.KerfFor(machine, nest) ?? parameters.Kerf;
         return parameters;
+    }
+
+    /// <summary>
+    /// <see cref="DefaultCuttingParameters(Nest)"/> for a front end that cannot show them before
+    /// they are used: only when the nest's saved machine has its material and thickness, and with
+    /// what the machine does not set named. Null, with the cause in <paramref name="missing"/>,
+    /// when it has not. Writes no machine (as <see cref="FindSavedMachine"/>).
+    /// </summary>
+    public MachineCuttingSettings SavedMachineCuttingSettings(Nest nest, out string missing)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var saved = FindSavedMachine(nest.Machine);
+        missing = MissingCuttingSettings(nest, saved);
+        return missing != null
+            ? null
+            : new MachineCuttingSettings(DefaultCuttingParameters(nest, saved), CuttingSourceName(nest, saved),
+                NotFromMachine(nest, saved));
+    }
+
+    // The settings DefaultCuttingParameters takes from this PC although the machine has the thickness.
+    private string NotFromMachine(Nest nest, MachineConfig machine)
+    {
+        var last = ReadLastCuttingParameters();
+        if (last != null && MachineCuttingDefaults.IsRecordedFor(last, machine, nest))
+            return "every setting but a process's kerf is as last edited on this PC for this job";
+
+        var thickness = MachineCuttingDefaults.Find(machine, nest);
+        var unset = new List<string>();
+        if (MachineCuttingDefaults.LeadInOf(thickness.LeadIn, thickness.Kerf) is null or CleanHoleLeadIn)
+            unset.Add("the outside lead-in");
+        if (MachineCuttingDefaults.LeadInOf(thickness.InsideLeadIn ?? thickness.LeadIn, thickness.Kerf) == null)
+            unset.Add("the inside lead-in");
+        if (thickness.Cutting == null)
+            unset.Add("tabs, pierce, labels and lead-in rounding");
+        if (unset.Count == 0)
+            return null;
+        var source = last == null ? "the built-in defaults" : "this PC's last cutting settings";
+        return $"the machine does not set {string.Join(" or ", unset)}, taken from {source}";
     }
 
     /// <summary>
@@ -490,6 +530,8 @@ public sealed class MachineSettingsSource
     /// </summary>
     public static string MissingCuttingSettings(Nest nest, MachineConfig machine)
     {
+        if (machine == null && nest?.Machine is { } assigned)
+            return $"the nest's machine {assigned.Name} is not on file.";
         if (nest == null || machine == null)
             return "the nest has no machine.";
         if (string.IsNullOrWhiteSpace(nest.Material?.Name) || !double.IsFinite(nest.Thickness) || nest.Thickness <= 0)
@@ -718,6 +760,13 @@ public sealed class MachineSettingsSource
     private SharedSettingRecord SharedShopRates() =>
         Shared.Find(SharedSettingKinds.ShopRates, SharedSettingKinds.DefaultKey);
 }
+
+/// <summary>
+/// Cutting parameters from a machine's thickness: the machine, material and thickness they are for
+/// (<see cref="MachineSettingsSource.CuttingSourceName"/>), and what in them the machine did not
+/// give, null when it gave everything.
+/// </summary>
+public sealed record MachineCuttingSettings(CuttingParameters Parameters, string Source, string NotFromMachine);
 
 /// <summary>
 /// <see cref="IMachineUserSettings"/> kept in the desktop user-settings file

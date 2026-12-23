@@ -9,8 +9,10 @@ using System.Threading;
 using ModelContextProtocol.Server;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.IO;
+using OpenNest.Mcp.Database;
 
 namespace OpenNest.Mcp.Tools
 {
@@ -22,28 +24,37 @@ namespace OpenNest.Mcp.Tools
     public class CuttingTools
     {
         private readonly NestSession _session;
+        private readonly MachineSettingsSource _machines;
 
-        public CuttingTools(NestSession session)
+        /// <param name="machines">Where the machine's cutting settings come from; null plans without them.</param>
+        public CuttingTools(NestSession session, MachineSettingsSource machines = null)
         {
             _session = session;
+            _machines = machines;
         }
 
         [McpServerTool(Name = "plan_cutting", Title = "Plan Cutting", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Plan cutting for one plate or every occupied plate: whole-part order, contour order, entries and "
                 + "lead-ins regenerated from confirmed cutting settings. Locked parts keep their programs. Nothing "
-                + "changes until apply_cutting_plan. Settings come from cuttingParametersPath, else from the plates' "
-                + "own saved settings, which must agree; defaults are never assumed. Part numbers in the report are "
+                + "changes until apply_cutting_plan. Settings come from cuttingParametersPath, else the plates' "
+                + "own saved settings when they agree, else the nest's machine for its material and thickness (see "
+                + "update_nest); without any of them it is refused. The first line names the source. Part numbers in the report are "
                 + "1-based positions in the plate's part list."
         )]
         public string PlanCutting(
             [Description("Index of the plate to plan, or -1 for every occupied plate")] int plateIndex = -1,
             [Description("Keep the current whole-part order (contour order and entries are still planned)")]
                 bool keepPartOrder = false,
-            [Description("Absolute path to a cutting settings JSON file (the desktop's cutting settings format); omit to use the plates' saved settings")]
+            [Description("Absolute path to a cutting settings JSON file (the desktop's cutting settings format); omit to use saved settings")]
                 string cuttingParametersPath = null,
+            [Description("Which saved settings: auto (default: the plates' own when they agree, else the machine's), machine (the machine's, even on planned plates) or plate (only the plates' own). Not with cuttingParametersPath")]
+                string settings = "auto",
             CancellationToken cancellationToken = default
-        )
+        ) => OfflineNotice.AddTo(Plan(plateIndex, keepPartOrder, cuttingParametersPath, settings, cancellationToken), _machines);
+
+        private string Plan(int plateIndex, bool keepPartOrder, string cuttingParametersPath, string settings,
+            CancellationToken cancellationToken)
         {
             // A new attempt replaces the previous proposal, whatever its outcome.
             _session.CuttingProposal = null;
@@ -65,26 +76,8 @@ namespace OpenNest.Mcp.Tools
                     ? "Error: no occupied plates to plan cutting for"
                     : $"Error: plate {plateIndex} has no parts to plan cutting for";
 
-            CuttingParameters parameters;
-            if (cuttingParametersPath != null)
-            {
-                try
-                {
-                    parameters = CuttingParametersSerializer.DeserializeExplicit(File.ReadAllText(cuttingParametersPath));
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                    or NotSupportedException or ArgumentException)
-                {
-                    return $"Error: cannot read cutting settings '{cuttingParametersPath}': {ex.Message}";
-                }
-            }
-            else
-            {
-                parameters = SavedCuttingParameters(scope);
-                if (parameters == null)
-                    return "Error: no confirmed cutting settings. Pass cuttingParametersPath, or plan plates that all "
-                        + "carry the same saved settings. Nothing changed.";
-            }
+            if (!TryFindSettings(scope, cuttingParametersPath, settings, out var parameters, out var source, out var error))
+                return error;
 
             var batch = CuttingPlanBatch.Capture(scope, parameters, keepPartOrder,
                 scope.Select(p => all.FindIndex(candidate => ReferenceEquals(candidate, p))).ToArray(),
@@ -93,7 +86,7 @@ namespace OpenNest.Mcp.Tools
             cancellationToken.ThrowIfCancellationRequested();
 
             var sb = new StringBuilder();
-            sb.AppendLine($"Cutting settings: {cuttingParametersPath ?? "saved with the plates"}");
+            sb.AppendLine($"Cutting settings: {source}");
             foreach (var line in proposal.Describe(UnitsHelper.GetShortString(_session.Nest.Units),
                 "Pass cuttingParametersPath settings that select"))
                 sb.AppendLine(line);
@@ -155,7 +148,71 @@ namespace OpenNest.Mcp.Tools
                 + "Save with save_nest to keep it.";
         }
 
-        private static CuttingParameters SavedCuttingParameters(IReadOnlyList<Plate> plates) =>
-            CuttingParametersSerializer.SharedBy(plates);
+        /// <summary>
+        /// The settings to plan <paramref name="scope"/> with and where they came from; false with
+        /// the refusal when none are confirmed.
+        /// </summary>
+        private bool TryFindSettings(IReadOnlyList<Plate> scope, string path, string choice,
+            out CuttingParameters parameters, out string source, out string error)
+        {
+            parameters = null;
+            source = null;
+            error = null;
+            var wanted = (choice ?? "auto").Trim().ToLowerInvariant();
+            if (wanted is not ("auto" or "machine" or "plate"))
+                error = $"Error: unknown settings {NestServerText.Quoted(choice)}. Use auto, machine or plate. Nothing changed.";
+            else if (path != null && wanted != "auto")
+                error = "Error: cuttingParametersPath cannot be combined with settings. Nothing changed.";
+            if (error != null)
+                return false;
+
+            if (path != null)
+            {
+                source = path;
+                return TryReadSettings(path, out parameters, out error);
+            }
+
+            if (wanted != "machine" && CuttingParametersSerializer.SharedBy(scope) is { } own)
+            {
+                (parameters, source) = (own, "saved with the plates");
+                return true;
+            }
+            if (wanted == "plate")
+            {
+                error = "Error: no confirmed cutting settings: the plates do not all carry the same saved settings. "
+                    + "Use settings=machine or pass cuttingParametersPath. Nothing changed.";
+                return false;
+            }
+
+            var missing = "no machines are available.";
+            if (_machines?.SavedMachineCuttingSettings(_session.Nest, out missing) is { } machine)
+            {
+                parameters = machine.Parameters;
+                source = $"machine {machine.Source}"
+                    + (machine.NotFromMachine is { } note ? $"{Environment.NewLine}Note: {note}." : "");
+                return true;
+            }
+            var plates = wanted == "auto" ? "the plates do not all carry the same saved settings, and " : "";
+            error = $"Error: no confirmed cutting settings: {plates}{missing} Set the machine, material and thickness "
+                + "with update_nest, or pass cuttingParametersPath. Nothing changed.";
+            return false;
+        }
+
+        private static bool TryReadSettings(string path, out CuttingParameters parameters, out string error)
+        {
+            parameters = null;
+            error = null;
+            try
+            {
+                parameters = CuttingParametersSerializer.DeserializeExplicit(File.ReadAllText(path));
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or NotSupportedException or ArgumentException)
+            {
+                error = $"Error: cannot read cutting settings '{path}': {ex.Message}";
+                return false;
+            }
+        }
     }
 }

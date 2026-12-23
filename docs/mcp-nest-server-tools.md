@@ -374,11 +374,27 @@ before anything changes.
   or an outline, and every change on a sheet a repeated layout used up. Unlike the desktop, an empty
   plate's new settings do not become the nest's defaults; `update_nest` changes those.
 
+`plan_cutting` takes its settings from the first of these it finds, and its first line names the one
+used:
+
+1. `cuttingParametersPath`, a cutting settings JSON file.
+2. The planned plates' own saved settings, when they all carry the same ones.
+3. The nest's machine, when it has the nest's material and thickness
+   (`MachineSettingsSource.SavedMachineCuttingSettings`: "machine Fiber 1 · Mild Steel A36 0.25 in").
+
+`settings` forces the machine's (`machine`, even on planned plates) or the plates' own (`plate`)
+and cannot be combined with a file. A machine thickness can leave settings such as tabs and pierce
+unset; those come from this PC's last cutting settings, or the built-in defaults when it has none.
+Edits the desktop kept on this PC for the same machine, material and thickness win over the
+machine's, as they do there. A note under the first line says when either applies. With none of the
+three, planning is refused with the cause.
+
 `autonest_job` keeps clear of the template plate's clamps on every sheet: each offered size gets the
 clamp rail resolved for it, sheets it adds carry the clamps, and an empty plate with other clamps is
 not used as stock. Clamps taken off as a last resort are recorded on the plate and named in the answer.
 
-Tests: `tests/OpenNest.FrontEnd.Tests/McpSessionSetupToolsTests.cs` and `McpClampNestingTests.cs`.
+Tests: `tests/OpenNest.FrontEnd.Tests/McpSessionSetupToolsTests.cs`,
+`McpClampNestingTests.cs` and `McpPlanCuttingSettingsTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 

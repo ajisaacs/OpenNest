@@ -1219,8 +1219,10 @@ cut-offs; plan those in the desktop.
 
 Settings are never invented. They come from an explicit cutting settings JSON file (the
 format `CuttingParametersSerializer` writes, as stored in `.nest` plates), or else from the
-plates' own saved settings, which must be identical across the plates in scope. A JSON
-`null` is refused rather than read as the defaults. Without either source, planning is refused.
+plates' own saved settings, which must be identical across the plates in scope. MCP then falls back
+to the nest's machine when it has the nest's material and thickness, naming it and anything it does
+not set ([session setup](mcp-nest-server-tools.md#session-setup)); the console does not. A JSON
+`null` is refused rather than read as the defaults. Without a source, planning is refused.
 
 - Console: `--plan-cutting` plans the plates the run produced (the target plate, or every
   sheet `--autonest` added) after filling and before saving or posting; `--no-fill` plans a
@@ -1229,7 +1231,7 @@ plates' own saved settings, which must be identical across the plates in scope. 
   A blocked or canceled plan exits 2 and saves or posts nothing. An unverified plan is
   applied only with `--accept-unverified-plan` for that invocation; posting still runs its own
   verification and needs `--acknowledge-post-risks` separately.
-- MCP: `plan_cutting(plateIndex = -1, keepPartOrder, cuttingParametersPath)` reports the
+- MCP: `plan_cutting(plateIndex = -1, keepPartOrder, cuttingParametersPath, settings = auto)` reports the
   proposal without changing anything and keeps it in the session when it can be applied;
   `-1` plans every occupied plate. `apply_cutting_plan(acceptWarnings)` applies that exact
   proposal once. `load_nest` (a file or a server nest) replaces the session's nest and drops the proposal.
