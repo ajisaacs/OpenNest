@@ -10,7 +10,6 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenNest.Data;
 using OpenNest.Desktop;
-using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.Mcp.Database;
 using static OpenNest.Mcp.Database.NestServerText;
@@ -281,8 +280,8 @@ namespace OpenNest.Mcp.Tools
                 var engineName = _server.ResolveEngine(engine, out var engineError);
                 if (engineName == null)
                     return Error(engineError);
-                if (timeLimitSeconds is double seconds && !(seconds > 0 && seconds <= DeadlineNestingEngine.MaxLimit.TotalSeconds))
-                    return Error("timeLimitSeconds must be a positive number of seconds.");
+                if (TimeLimitRefusal(timeLimitSeconds) is { } limitError)
+                    return limitError;
                 var sizes = SheetSizes.Parse(sheetSizes, out var sizeError);
                 if (sizes == null)
                     return Error(sizeError);

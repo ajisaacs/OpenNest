@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using OpenNest.Data;
+using OpenNest.Engine.NestingEngines;
 
 namespace OpenNest.Mcp.Database;
 
@@ -22,6 +23,11 @@ internal static class NestServerText
     /// <summary>The refusal for a thickness that is given but is not a number greater than zero; null otherwise.</summary>
     public static string ThicknessRefusal(double? thickness) =>
         thickness is { } t && (!double.IsFinite(t) || t <= 0) ? Error("thickness must be a number greater than zero.") : null;
+
+    /// <summary>The refusal for a time limit that is given but is not a usable number of seconds; null otherwise.</summary>
+    public static string TimeLimitRefusal(double? seconds) =>
+        seconds is { } s && !(s > 0 && s <= DeadlineNestingEngine.MaxLimit.TotalSeconds)
+            ? Error("timeLimitSeconds must be a positive number of seconds.") : null;
 
     /// <summary>The refusal for a name that is given but blank; null otherwise.</summary>
     public static string BlankNameRefusal(string name) =>

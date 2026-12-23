@@ -6,6 +6,7 @@ using mcp::OpenNest.Mcp.Tools;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
 using OpenNest.Desktop;
+using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.Shapes;
@@ -311,6 +312,80 @@ public sealed class McpNestServerToolsTests
 
         // Nothing went back to the server.
         Assert.Equal(record.Revision, (await server.Nests.GetMetadataAsync(record.Id))!.Revision);
+    }
+
+    private sealed class Notes : IProgress<ModelContextProtocol.ProgressNotificationValue>
+    {
+        private readonly List<string> messages = new();
+
+        public string[] Messages
+        {
+            get
+            {
+                lock (messages)
+                    return messages.ToArray();
+            }
+        }
+
+        public void Report(ModelContextProtocol.ProgressNotificationValue value)
+        {
+            lock (messages)
+                messages.Add(value.Message!);
+        }
+    }
+
+    /// <summary>Searches until it is stopped and never finds a layout.</summary>
+    private sealed class EndlessEngine : INestingEngine
+    {
+        public NestJobResult Solve(NestJob job, IProgress<NestJobProgress>? progress = null, CancellationToken token = default)
+        {
+            token.WaitHandle.WaitOne();
+            throw new OperationCanceledException(token);
+        }
+    }
+
+    [Fact]
+    public async Task MakeNests_ReportsEachGroupsProgress_UnderATimeLimit()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-C", 6, "Synthetic Aluminum");
+        var drawings = new[] { Member("SYN-A", 2), Member("SYN-C", 2) };
+        var notes = new Notes();
+
+        Assert.StartsWith("Error: timeLimitSeconds must be", await server.ReleaseTools.MakeNests(drawings: drawings, timeLimitSeconds: 0));
+        Assert.Empty(await server.Nests.ListAsync());
+        var made = await server.ReleaseTools.MakeNests(drawings: drawings, sheetSizes: new[] { "24x24", "48x48" },
+            timeLimitSeconds: 60, progress: notes);
+
+        Assert.Contains("recorded (2 nest(s))", made);
+        Assert.DoesNotContain("No layout was kept", made);
+        Assert.Contains(notes.Messages, m => m.Contains("(group 1 of 2), 24x24 (1 of 4)") && m.Contains("of 60 s"));
+        Assert.Contains(notes.Messages, m => m.Contains("(group 2 of 2), ") && m.Contains("(4 of 4)"));
+        Assert.Contains(notes.Messages, m => m.Contains("best plan 1 sheet(s)"));
+    }
+
+    [Fact]
+    public async Task MakeNests_SavesAGroupWithNoLayoutByItsDeadline_AndSaysSo()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.StoreAsync("SYN-C", 6, "Synthetic Aluminum");
+        var engine = "Endless-" + Guid.NewGuid();
+        NestingEngineRegistry.Register(engine, "never finds a layout", () => new EndlessEngine());
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var made = await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 2), Member("SYN-C", 2) },
+            engine: engine, timeLimitSeconds: 4);
+
+        // The two groups share the limit; one each would take twice as long.
+        Assert.InRange(clock.Elapsed.TotalSeconds, 3, 7.5);
+        Assert.Contains("recorded (2 nest(s))", made);
+        Assert.Equal(3, made.Split("No layout was kept within its share of the 4 s limit").Length);
+        Assert.Contains("SYN-A x2", made);
+        var saved = await server.Nests.ListAsync();
+        Assert.Equal(2, saved.Count);
+        Assert.All(saved, nest => Assert.Equal(0, nest.PlateCount));
     }
 
     [Fact]

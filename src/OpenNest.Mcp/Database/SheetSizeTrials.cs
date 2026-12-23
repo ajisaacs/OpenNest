@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -112,6 +113,30 @@ public static class SheetSizes
 }
 
 /// <summary>
+/// A time limit shared by several solves (or groups of them) run one after another: each gets an
+/// equal share of what is left when it starts, at least <see cref="MinimumShare"/>.
+/// </summary>
+internal sealed class SolveBudget(TimeSpan? limit, int solves, Stopwatch started = null)
+{
+    public static readonly TimeSpan MinimumShare = TimeSpan.FromSeconds(1);
+
+    private readonly Stopwatch clock = started ?? Stopwatch.StartNew();
+    private int taken;
+
+    public int Solves => solves;
+
+    /// <summary>The next solve's limit; null without a limit.</summary>
+    public TimeSpan? Next()
+    {
+        if (limit is not TimeSpan total)
+            return null;
+        var left = total - clock.Elapsed;
+        var share = left / System.Math.Max(1, solves - taken++);
+        return share > MinimumShare ? share : MinimumShare;
+    }
+}
+
+/// <summary>
 /// Auto Nest of a nest no one is looking at, as Make Nests runs it (<see cref="ReleaseRenest"/>),
 /// on the best of several sheet sizes: each size alone and, for two or more, all of them as
 /// plate options, keeping the layout that leaves the fewest copies unplaced, then uses the
@@ -123,22 +148,26 @@ public static class SheetSizeTrials
 {
     /// <summary>
     /// Nests <paramref name="nest"/> in place on the best choice from <paramref name="sizes"/>
-    /// (empty: the nest's own plate defaults and options).
+    /// (empty: the nest's own plate defaults and options). The limit and progress work as in
+    /// <see cref="NestCopyAsync"/>; the last solve, on the nest itself, has its own share.
     /// </summary>
     public static async Task<SheetTrialOutcome> NestAsync(Nest nest, IReadOnlyList<Size> sizes,
-        ReleaseLedgerStock ledger, string engineName, CancellationToken token)
+        ReleaseLedgerStock ledger, string engineName, CancellationToken token, TimeSpan? limit = null,
+        JobProgressNotifier progress = null, string stagePrefix = "")
     {
         ArgumentNullException.ThrowIfNull(nest);
         var trials = new List<SheetTrial>();
         SheetChoice chosen = null;
         var choices = Choices(sizes);
+        var budget = new SolveBudget(limit, choices.Count > 1 ? choices.Count + 1 : 1);
         if (choices.Count > 1)
         {
             var archive = Write(nest);
             foreach (var choice in choices)
             {
                 var copy = Read(archive);
-                trials.Add(await RunAsync(copy, choice, null, engineName, token));
+                progress?.Stage($"{stagePrefix}{choice} ({trials.Count + 1} of {budget.Solves})");
+                trials.Add(await RunAsync(copy, choice, null, engineName, token, budget.Next(), progress));
             }
             trials.Sort(SheetTrial.Compare);
             chosen = trials[0].Choice;
@@ -148,7 +177,8 @@ public static class SheetSizeTrials
             chosen = choices[0];
         }
 
-        var final = await RunAsync(nest, chosen, ledger, engineName, token);
+        progress?.Stage($"{stagePrefix}{chosen?.ToString() ?? "the nest's sheets"} ({budget.Solves} of {budget.Solves})");
+        var final = await RunAsync(nest, chosen, ledger, engineName, token, budget.Next(), progress);
         if (trials.Count == 0 && chosen != null)
             trials.Add(final);
         return new SheetTrialOutcome(final.Kept, final.Note, final, trials);
@@ -218,30 +248,6 @@ public static class SheetSizeTrials
         catch (TimeoutException ex) when (!token.IsCancellationRequested)
         {
             return Measure(nest, choice, false, ex.Message);
-        }
-    }
-
-    /// <summary>
-    /// A time limit shared by several solves run one after another: each gets an equal share of
-    /// what is left when it starts, at least <see cref="MinimumShare"/>.
-    /// </summary>
-    private sealed class SolveBudget(TimeSpan? limit, int solves)
-    {
-        public static readonly TimeSpan MinimumShare = TimeSpan.FromSeconds(1);
-
-        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-        private int started;
-
-        public int Solves => solves;
-
-        /// <summary>The next solve's limit; null without a limit.</summary>
-        public TimeSpan? Next()
-        {
-            if (limit is not TimeSpan total)
-                return null;
-            var left = total - clock.Elapsed;
-            var share = left / System.Math.Max(1, solves - started++);
-            return share > MinimumShare ? share : MinimumShare;
         }
     }
 

@@ -105,7 +105,7 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 
 Takes the same `sets` and `drawings` as `plan_release`, plus `notes`, `sheetSizes`, `merge`,
 `includeArchived` (default false: archived drawings are skipped), `nestAfterRelease` (default
-true), `useLedger` (default true), `skipRefusedGroups` (default false) and `engine`.
+true), `useLedger` (default true), `skipRefusedGroups` (default false), `engine` and `timeLimitSeconds`.
 
 - It makes one Draft nest per material group, new (named by the server and set up as File > New
   sets one up, see Setup) or merged into a named Draft, nested with the desktop's engine
@@ -119,6 +119,13 @@ true), `useLedger` (default true), `skipRefusedGroups` (default false) and `engi
 - With `nestAfterRelease`, each nest is nested before anything is uploaded, as
   `ReleaseRenest.RunHeadlessAsync` does for the desktop (ledger first, then the plate
   defaults). A nest is saved even with parts unplaced, as on the desktop; the result lists them.
+- `timeLimitSeconds` bounds the nesting of the whole call, counted from its start. Each group in turn gets
+  an equal share of the time left, so what a quick one leaves goes to those after it, and splits it
+  among its solves (each sheet size alone, all together, then the chosen one on the release's nest) as
+  [renest_server_nest](#renest_server_nest) does, each solve getting at least a second. Reading
+  the library counts against the limit, but saving comes after it. A group with no valid layout by its
+  deadline is still saved and released, without sheets, and the result says so; `renest_server_nest` nests it
+  later. Progress notifications name the group, the trial and the best plan so far.
 - The result gives the release id (or why it was not recorded), and per group its outcome,
   nest name, id and revision, new or merged, each plate's size, count, parts and
   utilization, parts required and nested, unplaced parts, sheet trials and notes.

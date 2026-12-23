@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenNest.Data;
 using OpenNest.Mcp.Database;
@@ -46,7 +48,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "make_nests", Title = "Make Nests", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-        [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
+        [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. With timeLimitSeconds it stops searching in time. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
         public Task<string> MakeNests(
             [Description("Sets to release, by id or exact name; quantity counts kits")] ReleaseSetInput[] sets = null,
             [Description("Library drawings to release on their own, by id or exact name")] DrawingQuantityInput[] drawings = null,
@@ -58,9 +60,17 @@ namespace OpenNest.Mcp.Tools
             [Description("Offer MaterialLedger stock first when it is set up on this PC (default true)")] bool useLedger = true,
             [Description("Release the groups that can be and leave out the refused ones")] bool skipRefusedGroups = false,
             [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
+            [Description("Optional wall-clock limit in seconds for the whole call, shared by its groups: each gets an equal share "
+                + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then. A group "
+                + "with none by then is still saved, without sheets. Omit to run every search to the end, which for a "
+                + "few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
+            IProgress<ProgressNotificationValue> progress = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
+                var clock = Stopwatch.StartNew();
+                if (TimeLimitRefusal(timeLimitSeconds) is { } limitError)
+                    return limitError;
                 var engineName = _server.ResolveEngine(engine, out var engineError);
                 if (engineName == null)
                     return Error(engineError);
@@ -106,6 +116,10 @@ namespace OpenNest.Mcp.Tools
 
                 var ledger = nestAfterRelease && useLedger ? _server.CreateLedger(Guid.Empty) : null;
                 var trials = new Dictionary<Nest, SheetTrialOutcome>(ReferenceEqualityComparer.Instance);
+                var limit = timeLimitSeconds is { } total ? TimeSpan.FromSeconds(total) : (TimeSpan?)null;
+                var groupBudget = new SolveBudget(limit, chosen.Count, clock);
+                var groupsStarted = 0;
+                using var notifier = nestAfterRelease ? new JobProgressNotifier(progress, "Make Nests", limit) : null;
                 var session = new SetReleaseSession(_server.Sets, _server.Library, _server.Nests, _server.ServerUrl,
                     NestServerLookup.ReadPackage, SheetSizeTrials.Write,
                     async (group, _) =>
@@ -118,7 +132,10 @@ namespace OpenNest.Mcp.Tools
                     SheetSizeTrials.Read,
                     !nestAfterRelease ? null : async (nest, token) =>
                     {
-                        var outcome = await SheetSizeTrials.NestAsync(nest, sizes, ledger, engineName, token);
+                        // The session nests the chosen groups one at a time, in this order.
+                        var group = $"{chosen[groupsStarted].Key} (group {++groupsStarted} of {chosen.Count}), ";
+                        var outcome = await SheetSizeTrials.NestAsync(nest, sizes, ledger, engineName, token,
+                            groupBudget.Next(), notifier, group);
                         trials[nest] = outcome;
                         return new SetReleaseRenest(outcome.Nested, outcome.Note);
                     });
@@ -146,7 +163,11 @@ namespace OpenNest.Mcp.Tools
                     if (group.Nest != null)
                     {
                         AppendLayout(sb, group.Nest, "  ");
-                        if (trials.TryGetValue(group.Nest, out var outcome) && outcome.Trials.Count > 1)
+                        trials.TryGetValue(group.Nest, out var outcome);
+                        if (outcome is { Nested: false })
+                            sb.AppendLine("  No layout was kept" + (limit is { } l ? $" within its share of the {l.TotalSeconds:0.###} s limit" : "")
+                                + ", so its parts are not nested; renest_server_nest nests them.");
+                        if (outcome is { Trials.Count: > 1 })
                         {
                             sb.AppendLine($"  Sheet sizes tried (chose {outcome.Chosen.Name}):");
                             foreach (var trial in outcome.Trials)
