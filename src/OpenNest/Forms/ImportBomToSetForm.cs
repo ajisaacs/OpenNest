@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Controls;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.IO;
 using OpenNest.IO.Bom;
 
@@ -110,8 +111,8 @@ namespace OpenNest.Forms
                 if (IsDisposed)
                     return;
                 summaryLabel.Text = "Matching the drawings to the library...";
-                plan = await DrawingSetImport.PlanAsync(library, drawings.Drawings.Select(d => ImportItem(d, customer)),
-                    DrawingPackage.GeometryKey);
+                plan = await DrawingSetImport.PlanAsync(library,
+                    BomSetItems.From(drawings, customer, units, cutType, savedBy), DrawingPackage.GeometryKey);
             }
             catch (Exception ex) when (ex is IOException || ex is HttpRequestException || ex is TaskCanceledException)
             {
@@ -131,20 +132,6 @@ namespace OpenNest.Forms
             plannedBom = bomName ?? "";
             Populate();
         }
-
-        private DrawingSetImportItem ImportItem(BomSetDrawing drawing, string customer) =>
-            new(drawing.Label, new DrawingLibraryRecord
-            {
-                Name = drawing.Name,
-                Customer = customer,
-                MaterialName = drawing.Material,
-                Thickness = drawing.Thickness,
-                Units = units,
-                CutType = cutType,
-                Settings = DrawingNestingSettings.FromDrawing(drawing.Drawing),
-                SavedBy = savedBy,
-            }, drawing.Package, drawing.Quantity)
-            { Drawing = drawing.Drawing };
 
         private void Populate()
         {
@@ -227,7 +214,7 @@ namespace OpenNest.Forms
             {
                 Name = nameBox.Text.Trim(),
                 Customer = customerBox.Text.Trim(),
-                Notes = plannedBom.Length == 0 ? "" : $"Imported from BOM {plannedBom}.",
+                Notes = BomSetItems.Notes(plannedBom),
             };
             writing = true;
             SetBusy(true, plan.HasWrites ? "Storing the drawings in the library..." : null);

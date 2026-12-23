@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Controls;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.IO;
 using OpenNest.IO.Bom;
 
@@ -109,7 +110,7 @@ namespace OpenNest.Forms
             dgvGroups.DataSource = _groups;
 
             _machines = _loadMachines() ?? new List<MachineConfig>();
-            _materialNames.AddRange(BomMaterial.Names(Catalog(_machines)).ToArray());
+            _materialNames.AddRange(BomMaterial.Names(BomGroupNests.Catalog(_machines)).ToArray());
 
             // Only the operator's own click is remembered, so a test or a host setting it is not.
             chkNestAfter.Checked = Properties.Settings.Default.BomNestAfterCreate;
@@ -124,9 +125,6 @@ namespace OpenNest.Forms
             lblEmpty.Text = Guide;
             RefreshAll();
         }
-
-        private static IEnumerable<MaterialConfig> Catalog(IEnumerable<MachineConfig> machines) =>
-            machines.Where(m => m != null).SelectMany(m => m.Materials ?? new List<MaterialConfig>());
 
         #region BOM and Folder
 
@@ -619,7 +617,7 @@ namespace OpenNest.Forms
         private void FillSetMenus()
         {
             var rows = SelectedEditableParts();
-            var catalog = Catalog(_machines).ToList();
+            var catalog = BomGroupNests.Catalog(_machines).ToList();
             var any = rows.Count > 0;
 
             FillSetMenu(
@@ -786,43 +784,13 @@ namespace OpenNest.Forms
         // material and thickness; the nest defaults' plate when the machine lists no sizes.
         private BomGroupPlateSettings PlateSettings(BomImportGroup group, MachineConfig machine)
         {
-            var nest = new Nest { Thickness = group.Thickness, Material = GroupMaterial(group, _machines) };
-            _defaults.ApplyTo(nest);
-            MachineCuttingDefaults.ApplySpacingTo(nest, machine);
-            var listed = MachineCuttingDefaults.PlateOptionsFor(machine, nest);
+            var material = BomGroupNests.MaterialOf(group, _machines);
+            var plate = BomGroupNests.PlateSettings(group, material, _defaults, machine, out var listed);
             _machineSizes[group.Key] = BomPlateSizes.Format(listed);
-
-            if (_groupSettings.TryGetValue(group.Key, out var typed))
-                return typed;
-
-            var defaults = NestDefaults.FromNest(nest);
-            return WithSizes(
-                new BomGroupPlateSettings
-                {
-                    PartSpacing = defaults.PartSpacing,
-                    EdgeLeft = defaults.EdgeSpacing.Left,
-                    EdgeBottom = defaults.EdgeSpacing.Bottom,
-                    EdgeRight = defaults.EdgeSpacing.Right,
-                    EdgeTop = defaults.EdgeSpacing.Top,
-                },
-                listed.Count > 0 ? listed : new List<PlateOption> { DefaultPlate() }
-            );
+            return _groupSettings.TryGetValue(group.Key, out var typed) ? typed : plate;
         }
 
-        private PlateOption DefaultPlate() => new() { Width = _defaults.Size.Width, Length = _defaults.Size.Length };
-
-        // The first size is the nest's own plate; Auto Nest chooses among them all.
-        private static BomGroupPlateSettings WithSizes(BomGroupPlateSettings settings, List<PlateOption> sizes)
-        {
-            settings.PlateSizes = sizes;
-            settings.PlateWidth = sizes[0].Width;
-            settings.PlateLength = sizes[0].Length;
-            return settings;
-        }
-
-        // "Steel A36" is the material Steel of grade A36 when the machines have it so.
-        private static Material GroupMaterial(BomImportGroup group, IEnumerable<MachineConfig> machines) =>
-            BomMaterial.Resolve(group.Material, Catalog(machines));
+        private PlateOption DefaultPlate() => BomGroupNests.DefaultPlate(_defaults);
 
         // Settings stay for a group that leaves the list, so they are there when it returns.
         private void SaveGroupSettings()
@@ -840,7 +808,7 @@ namespace OpenNest.Forms
                 else if (!BomPlateSizes.TryParse(text, out sizes))
                     sizes = new List<PlateOption> { DefaultPlate() };
 
-                _groupSettings[key] = WithSizes(
+                _groupSettings[key] = BomGroupNests.WithSizes(
                     new BomGroupPlateSettings
                     {
                         PartSpacing = row["Part Spacing"] is double ps ? ps : _defaults.PartSpacing,
@@ -986,23 +954,19 @@ namespace OpenNest.Forms
             // Read when the nests are created, like New does.
             var machines = _loadMachines() ?? new List<MachineConfig>();
             var machine = MachineSettings.DefaultMachine(_defaults, machines);
-            var clamps = MachineSettings.LoadClampSettings(machine);
+            var supportGrid = MachineSettings.LoadSupportGridSettings(machine);
 
             foreach (var group in groups)
             {
-                var result = BomNestBuilder.Build(
+                var result = BomGroupNests.Build(
                     group,
+                    BomGroupNests.MaterialOf(group, machines),
                     PlateSettings(group, machine),
                     jobName,
-                    nest =>
-                    {
-                        // As New does: saved defaults, then the machine clamps and grid in those units.
-                        _defaults.ApplyTo(nest);
-                        clamps.ApplyToNewNest(nest);
-                        MachineSettings.AssignMachine(nest, machine);
-                        nest.MadeBy = NewNestFactory.DefaultMadeBy;
-                    },
-                    GroupMaterial(group, machines)
+                    _defaults,
+                    machine,
+                    supportGrid,
+                    NewNestFactory.DefaultMadeBy
                 );
                 importErrors.AddRange(result.Errors);
 
