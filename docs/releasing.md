@@ -85,8 +85,8 @@ Publication requires an explicit, owner-approved `Server image` dispatch **from
 `master`**, naming an existing strict `vX.Y.Z` tag (no prerelease suffix, leading
 zero, or extra suffix). Publishing a GitHub Release, stable or pre-release, starts
 the workflow but runs none of its jobs; it never builds, validates or publishes an
-image, so a desktop release and a server image
-release are separate decisions. The tag must resolve to a full commit already on
+image. Every desktop release includes the matching server image: dispatch it from the same tag and
+wait for `verify-published` before making the desktop release public. The tag must resolve to a full commit already on
 `master`. The dispatch intentionally resolves the approved existing tag, not the
 workflow's `master` SHA. The job checks out that exact source, reruns all
 server/image gates, and pushes the *same smoked image* to
