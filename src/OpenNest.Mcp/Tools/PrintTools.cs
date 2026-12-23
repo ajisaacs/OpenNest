@@ -164,7 +164,8 @@ namespace OpenNest.Mcp.Tools
                         if (report)
                         {
                             var file = Path.Combine(work, $"{sections.Count}.pdf");
-                            NestReportExport.Write(NestReportExport.Capture(read, now, machines, settings), file);
+                            NestReportExport.Write(NestReportExport.Capture(
+                                read, now, _machines.LinkedMachines(machines, read), settings), file);
                             sections.Add(new Section(record.Name, $"{record.Name} nest report", file, null));
                         }
                         if (parts && chosen[i].Count > 0)

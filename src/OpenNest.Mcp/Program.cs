@@ -3,12 +3,14 @@ using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenNest;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Packaging;
 using OpenNest.Engine.Jobs;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Database;
+using OpenNest.Mcp.Tools;
 
 NestingEngineRegistry.LoadPlugins(Path.Combine(AppContext.BaseDirectory, "Engines"));
 var builder = Host.CreateApplicationBuilder(args);
@@ -25,7 +27,11 @@ builder.Services.AddSingleton(_ => NestServerContext.Load());
 // shared settings is re-read only when stale, not on every call.
 builder.Services.AddSingleton(_ => SharedSettingsSource.FromStorageFile());
 builder.Services.AddSingleton(services => new MachineSettingsSource(services.GetRequiredService<SharedSettingsSource>(),
-    new MachineUserSettingsFile(UserSettingsFile.DefaultPath)));
+    new MachineUserSettingsFile(UserSettingsFile.DefaultPath))
+{
+    // Their processes give nests their kerf, feeds and pierce time, as in the desktop.
+    Posts = PostProcessorLoader.Load(OutputTools.DefaultPostsDirectory).PostProcessors,
+});
 // export_package keeps what generic part names stand for where the desktop does.
 builder.Services.AddSingleton(_ =>
 {

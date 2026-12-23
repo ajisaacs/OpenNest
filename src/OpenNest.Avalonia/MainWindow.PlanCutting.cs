@@ -168,7 +168,7 @@ namespace OpenNest.Avalonia
         private static PlanInputs ReadPlanInputs(Nest nest, Plate plate)
         {
             var machines = DesktopSettings.Machines;
-            var machine = machines.FindMachine(nest.Machine);
+            var machine = machines.LinkedMachine(machines.FindMachine(nest.Machine), nest);
             var settings = UserSettingsFile.Read(UserSettingsFile.DefaultPath);
             return new PlanInputs(
                 machines.CuttingParametersFor(plate, nest),

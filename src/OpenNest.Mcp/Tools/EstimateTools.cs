@@ -90,7 +90,7 @@ namespace OpenNest.Mcp.Tools
                 return error;
 
             var warnings = new List<string>();
-            var machine = _machines?.Find(nest.Machine);
+            var machine = _machines?.Find(nest);
             if (nest.Machine != null && machine == null)
                 warnings.Add($"Machine '{nest.Machine.Name}' is not on file: no process rates, rapid speed, acceleration or head raise time were used.");
             else if (nest.Machine == null)

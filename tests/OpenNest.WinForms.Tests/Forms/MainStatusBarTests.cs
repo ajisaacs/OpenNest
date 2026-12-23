@@ -42,6 +42,34 @@ public class MainStatusBarTests
     }
 
     [Fact]
+    public void ShowProcess_ShowsTheAmperage_WarnsWithoutAPost_AndHidesForALaser()
+    {
+        var label = MainStatusBar.CreateProcessLabel();
+        Assert.False(label.Available);
+        var nest = new Nest { Material = new Material("Mild Steel"), Thickness = 0.5 };
+        var plasma = new Data.MachineConfig { Name = "Plasma", Type = Data.MachineType.Plasma, PostProcessor = "Post" };
+
+        MainStatusBar.ShowProcess(label, CutProcessStatus.For(nest, plasma, new OneAmperage()));
+        Assert.True(label.Available);
+        Assert.Equal("130 A", label.Text);
+        Assert.Equal(System.Drawing.SystemColors.ControlText, label.ForeColor);
+
+        plasma.PostProcessor = null;
+        MainStatusBar.ShowProcess(label, CutProcessStatus.For(nest, plasma, null));
+        Assert.Equal("No post", label.Text);
+        Assert.Equal(MainStatusBar.WarningColor, label.ForeColor);
+
+        MainStatusBar.ShowProcess(label, CutProcessStatus.For(nest, new Data.MachineConfig(), null));
+        Assert.False(label.Available);
+    }
+
+    private sealed class OneAmperage : IPostProcessChoices
+    {
+        public System.Collections.Generic.IReadOnlyList<PostProcessChoice> ProcessChoices(string material, double thickness, Units units) =>
+            [new PostProcessChoice("130/1", "130 A")];
+    }
+
+    [Fact]
     public void FormatMachine_ShowsTheNestsMachine()
     {
         Assert.Equal("Machine: CL-980", MainStatusBar.FormatMachine(new NestMachine(Guid.NewGuid(), " CL-980 ")));

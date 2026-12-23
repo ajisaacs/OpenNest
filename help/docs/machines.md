@@ -166,6 +166,23 @@ raised. Time it on the machine: run the same long rapid with and without a head 
 the difference. Leave it blank to add nothing. With a heat start limit set, Plan Cutting also uses it
 to choose which part to cut next.
 
+## Amperage {#amperage}
+
+On a plasma machine whose post has more than one amperage for the nest's material and
+thickness, the status bar shows the one the nest is cut with, such as **130 A**. To cut the
+nest with the consumables already on the machine:
+
+1. Click the amperage in the status bar and pick another.
+2. Post the nest again.
+
+The amperage brings its own kerf, feeds and pierce time, from the post's settings, so cut
+times follow it and there's nothing to change in Machine Configuration. Parts and lead-ins
+stay where they are. If common lines or the part spacing no longer fit the new kerf, a
+message says which plates to nest again.
+
+A laser never shows an amperage. **No post** means the plasma machine has no
+[post](#machine-post) set.
+
 ## The machine's post {#machine-post}
 
 **Post**, on the machine's **General** tab, is the post processor that writes this machine's

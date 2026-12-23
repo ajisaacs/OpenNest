@@ -46,10 +46,14 @@ namespace OpenNest.Forms
         }
 
         /// <summary>The posts loaded at startup.</summary>
-        internal static IReadOnlyList<IPostProcessor> Posts { get; set; } = Array.Empty<IPostProcessor>();
+        internal static IReadOnlyList<IPostProcessor> Posts
+        {
+            get => Source.Posts;
+            set => Source.Posts = value;
+        }
 
         /// <summary>See <see cref="MachineSettingsSource.ProcessPostFor"/>.</summary>
-        public static IPostProcessChoices ProcessPostFor(Nest nest) => Source.ProcessPostFor(nest, Posts);
+        public static IPostProcessChoices ProcessPostFor(Nest nest) => Source.ProcessPostFor(nest);
 
         /// <summary>Every readable machine configuration on this PC, shared or not, for uploading.</summary>
         public static List<MachineConfig> LoadLocalMachines() => Source.LoadLocalMachines();
@@ -112,6 +116,12 @@ namespace OpenNest.Forms
 
         /// <summary>The configuration of <paramref name="machine"/>, or null when none is assigned or it is not on file.</summary>
         public static MachineConfig FindMachine(NestMachine machine) => Source.FindMachine(machine);
+
+        /// <summary>
+        /// The nest's machine with the kerf, feeds and pierce time of the process the nest is cut
+        /// with, for cut times and estimates; never save it (<see cref="MachineSettingsSource.LinkedMachine"/>).
+        /// </summary>
+        public static MachineConfig FindLinkedMachine(Nest nest) => Source.LinkedMachine(FindMachine(nest.Machine), nest);
 
         /// <summary>Assigns <paramref name="machine"/> and its support grid to <paramref name="nest"/>.</summary>
         public static void AssignMachine(Nest nest, MachineConfig machine) => Source.AssignMachine(nest, machine);

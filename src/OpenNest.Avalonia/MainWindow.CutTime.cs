@@ -1,6 +1,8 @@
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using OpenNest.Data;
 
 namespace OpenNest.Avalonia
 {
@@ -24,17 +26,25 @@ namespace OpenNest.Avalonia
             NestCutTimeMenuItem.IsEnabled = ActiveView != null;
         }
 
+        // The nest's machine, read again, with the rates of the process the nest is cut with. The
+        // post's settings may come from the server too, so they are read off the UI thread.
+        private static async Task<MachineConfig> LinkedMachineAsync(Nest nest)
+        {
+            var machines = await DesktopSettings.RefreshMachinesAsync();
+            var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m.Id == nest.Machine.Id);
+            return await Task.Run(() => DesktopSettings.Machines.LinkedMachine(machine, nest));
+        }
+
         private async void OnCalculateNestCutTime(object sender, RoutedEventArgs e)
         {
             var view = ActiveView;
             if (view == null || simulator != null || IsNesting(view.Tab, "calculating its cut time"))
                 return;
             // As the WinForms app, the machines are read each time it opens.
-            var machines = await DesktopSettings.RefreshMachinesAsync();
+            var nest = view.Tab.Document.Nest;
+            var machine = await LinkedMachineAsync(nest);
             if (closed || ActiveView != view)
                 return;
-            var nest = view.Tab.Document.Nest;
-            var machine = nest.Machine == null ? null : machines.FirstOrDefault(m => m.Id == nest.Machine.Id);
             await TimingDialog.ShowAsync(this, nest, machine, saveSettings: !snapshotMode);
         }
 
@@ -55,7 +65,7 @@ namespace OpenNest.Avalonia
             view.CancelPickup();
             var opening = new InspectionLock(this, view.PlateView, view.InspectionControls);
             inspection = opening;
-            var machines = await DesktopSettings.RefreshMachinesAsync();
+            var machine = await LinkedMachineAsync(view.Tab.Document.Nest);
             // The window may have closed, or the user switched tabs, while the machines were read.
             if (closed || ActiveView != view || view.PlateView.Plate == null)
             {
@@ -64,8 +74,6 @@ namespace OpenNest.Avalonia
                     inspection = null;
                 return;
             }
-            var nestMachine = view.Tab.Document.Nest.Machine;
-            var machine = nestMachine == null ? null : machines.FirstOrDefault(m => m.Id == nestMachine.Id);
             simulator = new CutSimulatorWindow(view, machine);
             simulator.Closed += (_, _) =>
             {

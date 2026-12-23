@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -151,6 +152,7 @@ namespace OpenNest.Avalonia
                 Show(SelectionStatusText, "");
                 Show(MachineStatusText, "");
                 Show(MaterialStatusText, "");
+                Show(ProcessStatusText, "");
                 Show(UtilizationStatusText, "");
                 return;
             }
@@ -180,7 +182,79 @@ namespace OpenNest.Avalonia
                 MainStatusText.MachineToolTip, MainStatusText.MachineNotSetToolTip);
             ShowSetting(MaterialStatus, MaterialStatusText, MainStatusText.IsMaterialSet(nest),
                 MainStatusText.MaterialToolTip, MainStatusText.MaterialNotSetToolTip);
+            ShowProcess(ProcessStatusOf(nest));
             Show(UtilizationStatusText, UtilizationText(plate));
+        }
+
+        private static readonly IBrush ProcessWarning = new SolidColorBrush(Color.FromRgb(176, 96, 0));
+
+        // Looking the process up reads the machine and the post's settings, so while the mouse moves
+        // the last answer stands for a second unless the nest's own choice changed.
+        private (Nest Nest, string Key, long At, CutProcessStatus Status) lastProcess;
+
+        private CutProcessStatus ProcessStatusOf(Nest nest)
+        {
+            var key = $"{nest.Machine?.Id}|{nest.Material?.Name}|{nest.Thickness}|{nest.Units}|{nest.CutProcess}";
+            var now = Environment.TickCount64;
+            if (!ReferenceEquals(lastProcess.Nest, nest) || lastProcess.Key != key || now - lastProcess.At > 1000)
+                lastProcess = (nest, key, now, DesktopSettings.Machines.ProcessStatusFor(nest));
+            return lastProcess.Status;
+        }
+
+        private void ShowProcess(CutProcessStatus shown)
+        {
+            Show(ProcessStatusText, shown.Text);
+            ToolTip.SetTip(ProcessStatus, shown.ToolTip);
+            if (shown.NeedsAttention)
+                ProcessStatusText.Foreground = ProcessWarning;
+            else
+                ProcessStatusText.ClearValue(TextBlock.ForegroundProperty);
+        }
+
+        // Either button lists the processes (amperages) of the nest's post above the label.
+        private void OnProcessStatusReleased(object sender, PointerReleasedEventArgs e)
+        {
+            var view = ActiveView;
+            if (view == null || view.Tab == nestingTab
+                || e.InitialPressMouseButton is not (MouseButton.Left or MouseButton.Right))
+                return;
+            var items = DesktopSettings.Machines.ProcessStatusFor(view.Tab.Document.Nest).Items;
+            if (items.Count == 0)
+                return;
+            e.Handled = true;
+            var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
+            foreach (var entry in items)
+            {
+                var item = new MenuItem
+                {
+                    Header = entry.Text,
+                    ToggleType = MenuItemToggleType.CheckBox,
+                    IsChecked = entry.Checked,
+                };
+                item.Click += (_, _) => ChangeProcess(view, entry.Key);
+                flyout.Items.Add(item);
+            }
+            flyout.ShowAt(ProcessStatus);
+        }
+
+        // The parts, lead-ins and plan stay: the control applies the process's kerf. What no
+        // longer fits it is said here and again by the post.
+        private async void ChangeProcess(NestView view, string key)
+        {
+            var tab = view.Tab;
+            if (!tabs.Tabs.Contains(tab))
+                return;
+            if (PlateWorkGuard.IsBusy(tab == nestingTab, new[] { view.PlateView.Tools.Current }))
+            {
+                await ConfirmDialog.ShowAsync(this, CutProcessSwitch.ChangeName, PlateWorkGuard.BusyMessage);
+                return;
+            }
+            var nest = tab.Document.Nest;
+            if (!CutProcessSwitch.Apply(nest, key, label => tab.Undo.BeginChange(label)))
+                return;
+            UpdateStatus();
+            if (await Task.Run(() => DesktopSettings.Machines.ProcessProblem(nest)) is { } problem)
+                await ConfirmDialog.ShowAsync(this, CutProcessSwitch.ChangeName, problem);
         }
 
         // A missing machine or material shows in red, its tooltip saying what is missing.
@@ -218,7 +292,7 @@ namespace OpenNest.Avalonia
             string.Join("   ", new[]
                 {
                     Status, LocationStatusText, SelectionStatusText, MachineStatusText,
-                    MaterialStatusText, UtilizationStatusText, VersionStatusText,
+                    MaterialStatusText, ProcessStatusText, UtilizationStatusText, VersionStatusText,
                 }
                 .Select(label => label.Text)
                 .Where(text => !string.IsNullOrEmpty(text)));
@@ -235,6 +309,7 @@ namespace OpenNest.Avalonia
             var canAssign = view != null && view.Tab != nestingTab;
             NestMachineMenuItem.IsEnabled = canAssign;
             MachineStatus.IsEnabled = canAssign;
+            ProcessStatus.IsEnabled = canAssign;
         }
 
         // Nest > Machine lists the machines each time it opens.

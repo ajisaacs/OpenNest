@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Forms;
 using OpenNest.Collections;
+using OpenNest.Desktop;
 
 namespace OpenNest.Forms
 {
@@ -128,6 +129,36 @@ namespace OpenNest.Forms
                 (_, _) => ShowMachineConfig(nest));
             showConfig.Enabled = nest.Machine != null;
             ShowAboveStatusLabel(menu, materialStatusLabel);
+        }
+
+        // Either button lists the processes (amperages) of the nest's post above the label.
+        private void ProcessStatusLabel_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (activeForm == null || nestingInProgress || e.Button is not (MouseButtons.Left or MouseButtons.Right))
+                return;
+
+            var items = MachineSettings.Source.ProcessStatusFor(activeForm.Nest).Items;
+            if (items.Count == 0)
+                return;
+            var menu = new ContextMenuStrip();
+            foreach (var item in items)
+                menu.Items.Add(new ToolStripMenuItem(item.Text, null, (_, _) => ChangeProcess(item.Key)) { Checked = item.Checked });
+            ShowAboveStatusLabel(menu, processStatusLabel);
+        }
+
+        // The parts, lead-ins and plan stay: the control applies the process's kerf. What no
+        // longer fits it is said here and again by the post.
+        private void ChangeProcess(string key)
+        {
+            var editForm = activeForm;
+            if (editForm == null || editForm.RefuseIfReadOnly(CutProcessSwitch.ChangeName)
+                || WarnIfPlateWorkBusy(ViewsOf(editForm.Nest), CutProcessSwitch.ChangeName))
+                return;
+            if (!CutProcessSwitch.Apply(editForm.Nest, key, label => editForm.BeginChange(label)))
+                return;
+            statusBar.UpdatePlate();
+            if (MachineSettings.Source.ProcessProblem(editForm.Nest) is { } problem)
+                MessageBox.Show(this, problem, "Process", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // Holds are read only on open, save and here; the status bar never polls.

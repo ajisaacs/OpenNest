@@ -15,7 +15,7 @@ namespace OpenNest.Forms
         /// choice, with the acceleration and head raise time of the nest's machine, and its rapid speed and the rates it sets
         /// for the nest's thickness in place of the saved ones. A nest with no machine on file has no acceleration.
         /// </summary>
-        public static CutParameters Load(Nest nest) => Load(nest, MachineSettings.FindMachine(nest.Machine));
+        public static CutParameters Load(Nest nest) => Load(nest, MachineSettings.FindLinkedMachine(nest));
 
         /// <summary>As <see cref="Load(Nest)"/>, with the nest's <paramref name="machine"/> already found.</summary>
         public static CutParameters Load(Nest nest, MachineConfig machine) => Current().ToCutParameters(nest, machine);

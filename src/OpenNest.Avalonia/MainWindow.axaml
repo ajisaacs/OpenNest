@@ -185,7 +185,7 @@
           <Setter Property="Background" Value="Transparent" />
         </Style>
       </Border.Styles>
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
         <Border Grid.Column="0" Padding="6,2">
           <TextBlock x:Name="Status" Text="Create a new nest or open a .nest file to begin."
                      MaxWidth="640" TextTrimming="CharacterEllipsis" />
@@ -205,10 +205,14 @@
                 PointerReleased="OnMaterialStatusReleased">
           <TextBlock x:Name="MaterialStatusText" />
         </Border>
-        <Border Grid.Column="6" Classes="status">
-          <TextBlock x:Name="UtilizationStatusText" />
+        <Border Grid.Column="6" x:Name="ProcessStatus" Classes="status" Cursor="Hand"
+                PointerReleased="OnProcessStatusReleased">
+          <TextBlock x:Name="ProcessStatusText" />
         </Border>
         <Border Grid.Column="7" Classes="status">
+          <TextBlock x:Name="UtilizationStatusText" />
+        </Border>
+        <Border Grid.Column="8" Classes="status">
           <TextBlock x:Name="VersionStatusText" Foreground="#6D6D6D" />
         </Border>
       </Grid>

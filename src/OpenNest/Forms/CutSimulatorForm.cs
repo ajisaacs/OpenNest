@@ -156,7 +156,7 @@ namespace OpenNest.Forms
             var units = nestForm.Nest.Units;
             var rateSuffix = " " + UnitsHelper.GetShortTimeUnitPair(units);
             // The rates the machine sets for the nest's thickness fill the boxes in place of the saved ones.
-            machine = MachineSettings.FindMachine(nestForm.Nest.Machine);
+            machine = MachineSettings.FindLinkedMachine(nestForm.Nest);
             process = CutTimeProcess.For(machine, nestForm.Nest);
             var saved = SavedCutParameters.Load(nestForm.Nest, machine);
             machineLabel = new Label

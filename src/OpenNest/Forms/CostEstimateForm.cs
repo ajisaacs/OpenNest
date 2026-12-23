@@ -150,7 +150,7 @@ namespace OpenNest.Forms
             var options = new NestEstimateOptions
             {
                 CutParameters = SavedCutParameters.Load(nest),
-                Machine = MachineSettings.FindMachine(nest.Machine),
+                Machine = MachineSettings.FindLinkedMachine(nest),
                 ShopRates = rates,
                 Materials = MachineSettings.LoadMaterials().ToList(),
             };

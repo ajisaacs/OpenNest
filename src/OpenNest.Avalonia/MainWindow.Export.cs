@@ -379,7 +379,7 @@ namespace OpenNest.Avalonia
             var snapshot = NestReportExport.Capture(
                 tab.Document.Nest,
                 DateTimeOffset.Now,
-                DesktopSettings.MachineConfigs,
+                DesktopSettings.Machines.LinkedMachines(DesktopSettings.MachineConfigs, tab.Document.Nest),
                 UserSettingsFile.Read(UserSettingsFile.DefaultPath));
             return Task.Run(() => NestReportExport.Write(snapshot, path));
         }

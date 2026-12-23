@@ -6,6 +6,7 @@ using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Thermal;
 using OpenNest.CutOffs;
 using OpenNest.Data;
+using OpenNest.Forms;
 using OpenNest.IO;
 
 namespace OpenNest.Desktop;
@@ -71,6 +72,12 @@ public sealed class MachineSettingsSource
 
     /// <summary>Where shared copies come from.</summary>
     public SharedSettingsSource Shared { get; }
+
+    /// <summary>
+    /// The loaded posts, whose processes give nests their kerf, feeds and pierce time
+    /// (<see cref="LinkedMachine"/>). A front end that loads posts sets it.
+    /// </summary>
+    public IReadOnlyList<IPostProcessor> Posts { get; set; } = [];
 
     /// <summary>This PC's nest defaults file.</summary>
     public string NestDefaultsPath => nestDefaultsPath;
@@ -283,6 +290,53 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
+    /// <see cref="ProcessPostFor(Nest, IEnumerable{IPostProcessor})"/> among <see cref="Posts"/>.
+    /// </summary>
+    public IPostProcessChoices ProcessPostFor(Nest nest) => ProcessPostFor(nest, Posts);
+
+    /// <summary>
+    /// <paramref name="machine"/>, the nest's own, with the kerf, feeds and pierce time of the
+    /// process the nest is cut with (<see cref="MachineProcessRates.Link"/>); as it is when its
+    /// post has no processes. For planning and cut times only: never save it.
+    /// </summary>
+    public MachineConfig LinkedMachine(MachineConfig machine, Nest nest) =>
+        machine == null || Posts.Count == 0 ? machine : MachineProcessRates.Link(machine, nest, ProcessPostFor(nest));
+
+    /// <summary><paramref name="machines"/> with the nest's own as <see cref="LinkedMachine"/> gives it.</summary>
+    public IReadOnlyList<MachineConfig> LinkedMachines(IEnumerable<MachineConfig> machines, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return machines.Select(machine => machine.Id == nest.Machine?.Id ? LinkedMachine(machine, nest) : machine).ToList();
+    }
+
+    /// <summary>
+    /// The status bar's process label for <paramref name="nest"/>, from the settings last read:
+    /// it runs on every plate change, so it never waits on the server.
+    /// </summary>
+    public CutProcessStatus ProcessStatusFor(Nest nest)
+    {
+        if (nest?.Machine == null)
+            return CutProcessStatus.Hidden;
+        var machine = FindSavedMachine(nest.Machine, cachedOnly: true);
+        var post = MachinePost.Find(nest.Machine, machine, Posts).Post as IPostProcessChoices;
+        if (post is IJsonConfigPostProcessor json)
+            Shared.LoadCachedPostSettings(json);
+        return CutProcessStatus.For(nest, machine, post);
+    }
+
+    /// <summary>
+    /// What no longer fits the process the nest is now cut with
+    /// (<see cref="CutProcessSwitch.Problem"/>), or null.
+    /// </summary>
+    public string ProcessProblem(Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var rates = ProcessPostFor(nest)?.ProcessRates(
+            nest.Material?.Name ?? "", nest.Thickness, nest.Units, nest.CutProcess);
+        return CutProcessSwitch.Problem(nest, rates);
+    }
+
+    /// <summary>
     /// <see cref="LoadMaterials"/> that writes no machine (as <see cref="FindSavedMachine"/>):
     /// every material and grade of the saved machines. <paramref name="cachedOnly"/> reads the
     /// shared copy as last read, never waiting on the server.
@@ -362,9 +416,13 @@ public sealed class MachineSettingsSource
     public CuttingParameters DefaultCuttingParameters(Nest nest)
     {
         var parameters = LastCuttingParameters();
-        var machine = FindMachine(nest.Machine);
+        var saved = FindMachine(nest.Machine);
+        var machine = LinkedMachine(saved, nest);
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
             MachineCuttingDefaults.ApplyTo(parameters, machine, nest);
+        else if (!ReferenceEquals(machine, saved))
+            // The user's own lead edits stay, but the kerf is the process's, not a setting to keep.
+            parameters.Kerf = MachineCuttingDefaults.KerfFor(machine, nest) ?? parameters.Kerf;
         return parameters;
     }
 

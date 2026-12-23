@@ -35,6 +35,7 @@ namespace OpenNest.Forms
         private readonly ToolStripStatusLabel plateUtil;
         private readonly ToolStripStatusLabel ledger;
         private readonly ToolStripStatusLabel layout;
+        private readonly ToolStripStatusLabel process;
         private readonly Timer locationSettleTimer;
 
         private EditNestForm form;
@@ -44,8 +45,9 @@ namespace OpenNest.Forms
         public MainStatusBar(ToolStripStatusLabel status, ToolStripStatusLabel location,
             ToolStripStatusLabel selection, ToolStripStatusLabel machine, ToolStripStatusLabel material,
             ToolStripStatusLabel plateUtil, ToolStripStatusLabel ledger = null,
-            ToolStripStatusLabel layout = null)
+            ToolStripStatusLabel layout = null, ToolStripStatusLabel process = null)
         {
+            this.process = process;
             this.ledger = ledger;
             this.layout = layout;
             this.status = status;
@@ -163,6 +165,26 @@ namespace OpenNest.Forms
             ledger.ToolTipText = tip + Environment.NewLine + (holds.IsRefreshing ? "Refreshing…" : "Click to refresh.");
         }
 
+        /// <summary>The process label MainForm inserts after the material; hidden until a nest has processes.</summary>
+        internal static ToolStripStatusLabel CreateProcessLabel() => new()
+        {
+            Name = "processStatusLabel",
+            BorderSides = ToolStripStatusLabelBorderSides.Left,
+            Padding = new Padding(5, 0, 5, 0),
+            Visible = false,
+        };
+
+        /// <summary>Shows the process, such as the amperage, the nest is cut with.</summary>
+        internal static void ShowProcess(ToolStripStatusLabel label, CutProcessStatus shown)
+        {
+            if (label == null)
+                return;
+            label.Visible = shown.IsShown;
+            label.Text = shown.Text;
+            label.ToolTipText = shown.ToolTip;
+            label.ForeColor = shown.NeedsAttention ? WarningColor : SystemColors.ControlText;
+        }
+
         /// <summary>The layout check label MainForm inserts after utilization; hidden without a nest.</summary>
         internal static ToolStripStatusLabel CreateLayoutLabel() => new()
         {
@@ -219,6 +241,7 @@ namespace OpenNest.Forms
 
         public void UpdatePlate()
         {
+            ShowProcess(process, form == null ? CutProcessStatus.Hidden : MachineSettings.Source.ProcessStatusFor(form.Nest));
             if (form == null)
             {
                 machine.Text = string.Empty;

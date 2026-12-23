@@ -384,6 +384,11 @@ public sealed class SharedSettingsSourceTests : IDisposable
         public IReadOnlyList<PostProcessChoice> ProcessChoices(string material, double thickness, Units units) =>
             [new(Loaded ?? "this PC's", "")];
 
+        public Dictionary<string, double> Kerfs { get; } = new();
+
+        public PostProcessRates? ProcessRates(string material, double thickness, Units units, string key) =>
+            Kerfs.TryGetValue(key, out var kerf) ? new(kerf, null, null, null) : null;
+
         public string Json { get; set; } = "{}";
 
         public string? Loaded { get; private set; }

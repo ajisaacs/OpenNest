@@ -1270,7 +1270,7 @@ namespace OpenNest.Forms
         /// </summary>
         public void CalculateNestCutTime()
         {
-            using var form = new TimingForm(Nest, MachineSettings.FindMachine(Nest.Machine));
+            using var form = new TimingForm(Nest, MachineSettings.FindLinkedMachine(Nest));
             form.ShowDialog(DialogOwner);
         }
 

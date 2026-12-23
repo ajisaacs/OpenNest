@@ -222,7 +222,8 @@ namespace OpenNest.Mcp.Tools
                 estimate = NestEstimator.EstimateSet(items, library, new SetEstimateOptions
                 {
                     NestDefaults = defaults,
-                    Machines = machines,
+                    // The throwaway nests are cut with each post's default process.
+                    Machines = machines.Select(m => _settings.LinkedMachine(m, new Nest { Machine = new NestMachine(m.Id, m.Name) })).ToList(),
                     SupportGrid = _settings.LoadSupportGridSettings,
                     EngineName = engineName,
                     TimeLimit = timeLimitSeconds is double seconds ? TimeSpan.FromSeconds(seconds) : null,

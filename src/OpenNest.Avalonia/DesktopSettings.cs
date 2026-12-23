@@ -73,6 +73,7 @@ namespace OpenNest.Avalonia
         {
             var result = PostProcessorLoader.Load(directory);
             PostProcessors = result.PostProcessors;
+            Machines.Posts = result.PostProcessors;
             return result.Failures.Count == 0
                 ? null
                 : "These post processors could not be loaded: " + string.Join("; ", result.Failures);

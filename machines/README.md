@@ -20,10 +20,10 @@ times include cooling and the dwell before the cut.
   EM-512 too. No sheet sizes are listed, so add the ones you stock.
 - **CL-960:** mild steel is set up for nitrogen up to 1/4" and oxygen above that. The acceleration is
   for the 6 x 12 ft machine; the 5 x 10 ft one is faster (1.35 G, or 521 in/s²).
-- **HPR260XD:** each thickness is set up for the first amperage in the Hypertherm Phoenix post's cut
-  table. If you move a different amperage to the top there, change the kerf and feeds here to
-  match. Part and edge spacing follow Hypertherm's separations. Enter your
-  table's rapid speed and acceleration, which depend on the table, and set up its slats.
+- **HPR260XD:** kerf, feeds and pierce times come from the Hypertherm Phoenix post for the amperage
+  each nest is cut with, so pick the amperage in the status bar; the values here are the post's
+  defaults. Part and edge spacing follow Hypertherm's separations. Enter your table's rapid speed
+  and acceleration, and set up its slats.
 - **Both lasers:** the cut-off settings and densities, and the CL-960's leads and sheet sizes, are typical
   values, not Cincinnati's. The HPR260XD's leads, cut-off settings and densities are typical values too.
 

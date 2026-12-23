@@ -240,6 +240,23 @@ public sealed class SharedSettingsSource : IDisposable
         LoadPostSettings(Current(refresh: true), post, "nothing was posted");
 
     /// <summary>
+    /// Gives <paramref name="post"/> the server's settings as last read (<see cref="Cached"/>),
+    /// when they are not the ones it has; settings that cannot be read leave it as it is.
+    /// </summary>
+    public void LoadCachedPostSettings(IJsonConfigPostProcessor post)
+    {
+        var json = Cached()?.Get(SharedSettingKinds.Post, PostKey(post))?.Json;
+        if (json == null || (cachedPostSettings.TryGetValue(post, out var loaded) && loaded == json))
+            return;
+        cachedPostSettings.AddOrUpdate(post, json);
+        LoadPostSettings(Cached(), post, "");
+    }
+
+    // The settings each post was last given from the cached copy, so a status bar refresh does
+    // not load the same ones again.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IJsonConfigPostProcessor, string> cachedPostSettings = new();
+
+    /// <summary>
     /// Gives those of <paramref name="posts"/> that read programs back the server's settings,
     /// re-read once, when the server holds them, so a program is recognized and read with the
     /// settings it is posted with. Returns, by post, why its settings are unusable (it may read

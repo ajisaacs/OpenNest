@@ -67,6 +67,10 @@ public static class MachineCuttingDefaults
             .FirstOrDefault();
     }
 
+    /// <summary>The machine's kerf for the nest, in the nest's units; null when it has no settings for it.</summary>
+    public static double? KerfFor(MachineConfig? machine, Nest nest) =>
+        Find(machine, nest) is { } settings ? settings.Kerf * Scale(machine!.Units, nest.Units) : null;
+
     /// <summary>
     /// Replaces the lead-ins, lead-outs and kerf of <paramref name="parameters"/> with the
     /// machine's for the nest, and its lead-in angle rounding, tabs and pierce when the thickness

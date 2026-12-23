@@ -111,6 +111,15 @@ with no material or thickness gives it the record's (`LibraryDrawingInsert`), an
 spacing. Drawings from files carry no thickness, so they leave the nest blank. Plates are kept as they are, except
 an untouched trailing empty sheet, which follows the plate defaults.
 
+## Rates from the post's process
+
+When the machine's post has processes to choose from (`IPostProcessChoices`, such as the Hypertherm
+Phoenix post's amperages), the nest's process (`Nest.CutProcess`) supplies the kerf, feeds and pierce
+time in place of the thickness's, so they are kept once, in the post's settings.
+`MachineSettingsSource.LinkedMachine` returns a copy of the machine with those values filled in, for
+planning and cut times only; it is never saved. A value the process does not give, and every machine
+whose post has no processes, keeps the thickness's own.
+
 ## Process rates
 
 Each thickness's Process tab can set the rates cut-time estimates use for it

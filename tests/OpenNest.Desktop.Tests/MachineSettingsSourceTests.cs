@@ -93,6 +93,39 @@ public sealed class MachineSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void DefaultCuttingParameters_TakeTheKerfOfTheNestsProcess_AndKeepTheUsersLeads()
+    {
+        var post = new SharedSettingsSourceTests.JsonPost { Kerfs = { [""] = 0.1, ["80"] = 0.068 } };
+        var machine = new MachineConfig
+        {
+            Name = "Plasma",
+            PostProcessor = SharedSettingsSource.PostKey(post),
+            Materials = [new MaterialConfig { Name = "Mild Steel", Thicknesses = [new ThicknessConfig { Value = 0.25, Kerf = 0.01 }] }],
+        };
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(machine);
+        var machines = Machines();
+        machines.Posts = [post];
+        var nest = new Nest("N")
+        {
+            Machine = new NestMachine(machine.Id, machine.Name),
+            Units = Units.Inches,
+            Thickness = 0.25,
+            Material = new Material("Mild Steel"),
+        };
+        Assert.Equal(0.1, machines.DefaultCuttingParameters(nest).Kerf);
+
+        // Settings last used for this machine and thickness keep the user's leads, not their kerf.
+        var edited = machines.DefaultCuttingParameters(nest);
+        edited.ExternalLeadIn = new CNC.CuttingStrategy.LineLeadIn { Length = 0.77 };
+        user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(edited);
+        nest.CutProcess = "80";
+        var parameters = machines.DefaultCuttingParameters(nest);
+        Assert.Equal(0.068, parameters.Kerf);
+        Assert.Equal(0.77, Assert.IsType<CNC.CuttingStrategy.LineLeadIn>(parameters.ExternalLeadIn).Length);
+        Assert.Equal(0.01, Reload(machine).Materials[0].Thicknesses[0].Kerf);
+    }
+
+    [Fact]
     public void ProcessPostFor_OffersTheProcessesOfTheServersPostSettings()
     {
         var post = new SharedSettingsSourceTests.JsonPost();
