@@ -161,9 +161,6 @@ internal sealed class BomImportPlan
 
     public Material MaterialOf(BomImportGroup group) => BomGroupNests.MaterialOf(group, Machines);
 
-    /// <summary>The name and grade a BOM's material text stands for.</summary>
-    public Material Resolve(string material) => BomMaterial.Resolve(material, BomGroupNests.Catalog(Machines));
-
     public BomGroupPlateSettings PlateSettings(BomImportGroup group, out List<PlateOption> listed) =>
         BomGroupNests.PlateSettings(group, MaterialOf(group), Defaults, Machine, out listed);
 

@@ -130,10 +130,11 @@ drawings folder and every option are checked before anything is written.
 - `setName` makes a [drawing set](nest-storage.md#import-bom-to-a-set-desktop) on the nest server
   through the desktop's `BomSetDrawings` and `DrawingSetImport`: a library drawing of the same details
   and geometry is reused, one of other geometry gets a new revision, any other is new. The set is
-  saved at once, without the desktop's confirmation and set editor, and its name must be free. It
-  differs from the desktop in two ways. Rows with no material or thickness are refused or left out
-  like the others. And a material that names a grade on file ("Mild Steel A36") is stored as name and
-  grade, so the released nest finds the machine's settings; the desktop stores the text as the name
-  with no grade, so a drawing it imported that way is not matched and a new one is added.
+  saved at once, without the desktop's confirmation and set editor, and its name must be free. Rows
+  with no material or thickness are refused or left out like the others, where the desktop keeps them to
+  fix in the set editor. The BOM's whole material text ("Mild Steel A36") is stored as the material's
+  name with no grade, as the desktop stores it, so drawings either of them imported are found again and
+  none is added twice; `.nest` files and the session's nest take the name and grade it stands for, as the
+  dialog's nests do.
 - With neither, a BOM that makes one nest puts it in the session, replacing the nest there; more than
   one is refused.

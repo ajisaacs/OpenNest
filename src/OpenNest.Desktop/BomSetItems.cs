@@ -12,37 +12,33 @@ namespace OpenNest.Desktop;
 /// </summary>
 public static class BomSetItems
 {
+    /// <remarks>
+    /// The BOM's whole material text is stored as the material's name, with no grade: the library
+    /// matches drawings by both, so every import must store it alike to find the ones before it.
+    /// </remarks>
     /// <param name="units">Units new library drawings are packaged in.</param>
     /// <param name="cutType">Cut type of new library drawings, and part of each drawing's identity.</param>
-    /// <param name="material">
-    /// The name and grade a BOM's material text stands for; null keeps the text as the name.
-    /// </param>
     public static List<DrawingSetImportItem> From(
         BomSetDrawings drawings,
         string customer,
         Units units,
         CutType cutType,
-        string savedBy,
-        Func<string, Material> material = null)
+        string savedBy)
     {
         ArgumentNullException.ThrowIfNull(drawings);
         return drawings.Drawings.Select(drawing =>
-        {
-            var resolved = material?.Invoke(drawing.Material) ?? new Material(drawing.Material);
-            return new DrawingSetImportItem(drawing.Label, new DrawingLibraryRecord
+            new DrawingSetImportItem(drawing.Label, new DrawingLibraryRecord
             {
                 Name = drawing.Name,
                 Customer = customer,
-                MaterialName = resolved.Name,
-                MaterialGrade = resolved.Grade ?? "",
+                MaterialName = drawing.Material,
                 Thickness = drawing.Thickness,
                 Units = units,
                 CutType = cutType,
                 Settings = DrawingNestingSettings.FromDrawing(drawing.Drawing),
                 SavedBy = savedBy,
             }, drawing.Package, drawing.Quantity)
-            { Drawing = drawing.Drawing };
-        }).ToList();
+            { Drawing = drawing.Drawing }).ToList();
     }
 
     /// <summary>The notes a set imported from the BOM file <paramref name="bomName"/> gets.</summary>

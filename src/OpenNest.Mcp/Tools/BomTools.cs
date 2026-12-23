@@ -248,7 +248,7 @@ namespace OpenNest.Mcp.Tools
                 var ready = plan.Rows.Except(plan.Unresolved);
                 var drawings = BomSetDrawings.Build(ready, plan.Units);
                 var import = await DrawingSetImport.PlanAsync(_server.Library,
-                    BomSetItems.From(drawings, customer, plan.Units, cutType, _server.UserName, plan.Resolve),
+                    BomSetItems.From(drawings, customer, plan.Units, cutType, _server.UserName),
                     DrawingPackage.GeometryKey, token);
                 return SetRefusal(import, drawings, skipUnresolved) is { } refusal
                     ? Unchanged(refusal)

@@ -6,6 +6,8 @@ using mcp::OpenNest.Mcp.Tools;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.FrontEnd.Tests;
+using OpenNest.IO;
+using OpenNest.IO.Bom;
 
 namespace OpenNest.Server.Tests;
 
@@ -81,7 +83,8 @@ public sealed class McpImportBomTests : IDisposable
         Assert.Equal(("Acme", "Imported from BOM 1001-88R BOM.xlsx."), (set.Customer, set.Notes));
         Assert.Equal(new[] { ("1001 A01 PT01", 5), ("1001 A01 PT02", 1) }, set.Members.Select(m => (m.Drawing!.Name, m.Quantity)));
         var steel = set.Members[0].Drawing!;
-        Assert.Equal(("Mild Steel", "A36", 0.25, "Acme"), (steel.MaterialName, steel.MaterialGrade, steel.Thickness, steel.Customer));
+        // The desktop's set import keeps the whole text as the name; a grade there would miss its drawings.
+        Assert.Equal(("Mild Steel A36", "", 0.25, "Acme"), (steel.MaterialName, steel.MaterialGrade, steel.Thickness, steel.Customer));
 
         var release = await new ReleaseTools(context).PlanRelease([new ReleaseSetInput { Set = "1001-88R Rack", Quantity = 2 }]);
         Assert.Contains("1001 A01 PT01 x 10", release);
@@ -94,6 +97,22 @@ public sealed class McpImportBomTests : IDisposable
         Assert.Contains("1001 A01 PT01: In the library (revision 1)", again);
         Assert.Contains("1001 A01 PT02: New revision 2 (geometry changed)", again);
         Assert.Equal(2, (await LibraryAsync()).Count);
+    }
+
+    [Fact]
+    public async Task SetName_ReusesTheDrawingsTheDesktopImported()
+    {
+        var path = bom.Drawing("1001 A01 PT01");
+        bom.Bom(("1001 A01 PT01", 2, "Mild Steel A36", 0.25));
+        var rows = BomImportRows.Build(new BomReader(bom.BomPath).GetItems(), Path.GetDirectoryName(path));
+        var items = BomSetItems.From(BomSetDrawings.Build(rows, Units.Inches), "Acme", Units.Inches, CutType.Laser, "Desktop operator");
+        var desktop = await DrawingSetImport.PlanAsync(library, items, DrawingPackage.GeometryKey);
+        await desktop.ApplyAsync(library, new DrawingSetEditSession(sets, null, "Desktop operator") { Name = "Desktop" });
+
+        var text = await tools.ImportBom(bom.BomPath, setName: "Agent", customer: "Acme");
+
+        Assert.Contains("1001 A01 PT01: In the library (revision 1)", text);
+        Assert.Single(await LibraryAsync());
     }
 
     [Fact]
