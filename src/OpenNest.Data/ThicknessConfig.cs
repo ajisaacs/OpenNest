@@ -48,6 +48,13 @@ public class ThicknessConfig
     /// </summary>
     public ProcessConfig? Process { get; set; }
 
+    /// <summary>
+    /// The ways a laser cuts this thickness (lens, nozzle, gas), the default first; a nest picks
+    /// one (<see cref="MachineCutProfiles"/>). Null or empty when there is one way, set by the
+    /// values above.
+    /// </summary>
+    public List<CutProfileConfig>? Profiles { get; set; }
+
     /// <summary>Fields a newer OpenNest wrote, kept so saving here does not drop them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; set; }

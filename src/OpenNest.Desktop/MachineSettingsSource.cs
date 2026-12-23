@@ -278,16 +278,31 @@ public sealed class MachineSettingsSource
     }
 
     /// <summary>
-    /// The post of <paramref name="nest"/>'s machine when it offers processes to choose between,
-    /// with the settings it posts with (the server's when it holds them); null when the machine
-    /// has no such post or those settings cannot be read.
+    /// What <paramref name="nest"/> chooses its process from: the post of its machine when it
+    /// offers processes, with the settings it posts with (the server's when it holds them), else
+    /// the machine's own cut profiles (<see cref="MachineCutProfiles"/>). Null when the machine is
+    /// not on file, or its post offers processes but its settings cannot be read.
     /// </summary>
     public IPostProcessChoices ProcessPostFor(Nest nest, IEnumerable<IPostProcessor> posts)
     {
-        if (PostFor(nest, posts).Post is not IPostProcessChoices choices)
-            return null;
+        ArgumentNullException.ThrowIfNull(nest);
+        var machine = FindSavedMachine(nest.Machine);
+        if (MachinePost.Find(nest.Machine, machine, posts).Post is not IPostProcessChoices choices)
+            return ProfileChoices(machine, nest);
         return choices is IJsonConfigPostProcessor json && Shared.LoadPostSettings(json) != null ? null : choices;
     }
+
+    /// <summary>
+    /// <paramref name="machine"/>'s cut profiles read for <paramref name="nest"/>'s grade; null for
+    /// no machine, a plasma machine (whose amperages come from its post, installed or not) and a
+    /// machine that lists no profiles, so those behave as they did before profiles.
+    /// </summary>
+    private static IPostProcessChoices ProfileChoices(MachineConfig machine, Nest nest) =>
+        machine == null
+        || machine.Type == MachineType.Plasma
+        || !machine.Materials.SelectMany(m => m.Thicknesses).Any(t => t.Profiles is { Count: > 0 })
+            ? null
+            : new MachineCutProfiles(machine, nest.Material?.Grade);
 
     /// <summary>
     /// <see cref="ProcessPostFor(Nest, IEnumerable{IPostProcessor})"/> among <see cref="Posts"/>.
@@ -300,7 +315,22 @@ public sealed class MachineSettingsSource
     /// post has no processes. For planning and cut times only: never save it.
     /// </summary>
     public MachineConfig LinkedMachine(MachineConfig machine, Nest nest) =>
-        machine == null || Posts.Count == 0 ? machine : MachineProcessRates.Link(machine, nest, ProcessPostFor(nest));
+        machine == null
+            ? null
+            : MachineProcessRates.Link(machine, nest, LinkedChoices(machine, nest));
+
+    /// <summary>
+    /// What <see cref="LinkedMachine"/> links <paramref name="machine"/> to for
+    /// <paramref name="nest"/>: its post's processes, else its own cut profiles.
+    /// </summary>
+    private IPostProcessChoices LinkedChoices(MachineConfig machine, Nest nest)
+    {
+        var choices = Posts.Count == 0 ? null : ProcessPostFor(nest);
+        // The machine handed in holds the profiles, which may be newer than the saved copy.
+        return choices == null || choices is MachineCutProfiles
+            ? ProfileChoices(machine, nest)
+            : choices;
+    }
 
     /// <summary><paramref name="machines"/> with the nest's own as <see cref="LinkedMachine"/> gives it.</summary>
     public IReadOnlyList<MachineConfig> LinkedMachines(IEnumerable<MachineConfig> machines, Nest nest)
@@ -321,7 +351,7 @@ public sealed class MachineSettingsSource
         var post = MachinePost.Find(nest.Machine, machine, Posts).Post as IPostProcessChoices;
         if (post is IJsonConfigPostProcessor json)
             Shared.LoadCachedPostSettings(json);
-        return CutProcessStatus.For(nest, machine, post);
+        return CutProcessStatus.For(nest, machine, post ?? ProfileChoices(machine, nest));
     }
 
     /// <summary>
@@ -417,11 +447,13 @@ public sealed class MachineSettingsSource
     {
         var parameters = LastCuttingParameters();
         var saved = FindMachine(nest.Machine);
-        var machine = LinkedMachine(saved, nest);
+        var choices = saved == null ? null : LinkedChoices(saved, nest);
+        var machine = MachineProcessRates.Link(saved, nest, choices);
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
             MachineCuttingDefaults.ApplyTo(parameters, machine, nest);
-        else if (!ReferenceEquals(machine, saved))
-            // The user's own lead edits stay, but the kerf is the process's, not a setting to keep.
+        else if (MachineProcessRates.NestRates(saved, nest, choices)?.Kerf != null)
+            // The user's own lead edits stay, but a kerf the process gives is the process's, not a
+            // setting to keep.
             parameters.Kerf = MachineCuttingDefaults.KerfFor(machine, nest) ?? parameters.Kerf;
         return parameters;
     }

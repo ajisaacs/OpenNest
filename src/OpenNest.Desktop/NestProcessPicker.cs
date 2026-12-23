@@ -85,7 +85,7 @@ public sealed class NestProcessPicker
         };
         entries.AddRange(offered);
         if (missing)
-            entries.Add(new PostProcessChoice(Key, $"{Key} (not in the post's settings)"));
+            entries.Add(new PostProcessChoice(Key, $"{Key} (not in the settings)"));
         Entries = entries;
     }
 }

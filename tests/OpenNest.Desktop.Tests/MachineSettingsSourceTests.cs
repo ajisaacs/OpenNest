@@ -139,11 +139,74 @@ public sealed class MachineSettingsSourceTests : IDisposable
         var offered = machines.ProcessPostFor(nest, [post]);
         Assert.Equal("{\"rows\":2}", offered!.ProcessChoices("", 0, Units.Inches).Single().Key);
 
-        // Settings that cannot be read offer nothing, and neither does another post or no machine.
+        // Settings that cannot be read offer nothing, and neither does another post (this machine
+        // lists no cut profiles) or no machine.
         post.Refuse = true;
         Assert.Null(machines.ProcessPostFor(nest, [post]));
         Assert.Null(machines.ProcessPostFor(nest, [new PostProcessorLoaderTests.MaterialPost()]));
         Assert.Null(machines.ProcessPostFor(new Nest("N"), [post]));
+    }
+
+    [Fact]
+    public void ProcessPostFor_OffersALasersCutProfiles_ButNotForAPlasmaWithoutAPost()
+    {
+        var laser = new MachineConfig
+        {
+            Name = "Laser",
+            Materials =
+            [
+                new MaterialConfig
+                {
+                    Name = "Mild Steel", Grade = "A36",
+                    Thicknesses = [new ThicknessConfig { Value = 0.25, Kerf = 0.01, Profiles = [new() { AssistGas = "N2", Kerf = 0.008 }] }],
+                },
+            ],
+        };
+        var plasma = laser.Copy("Plasma");
+        plasma.Type = MachineType.Plasma;
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(laser);
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(plasma);
+        var machines = Machines();
+        Nest NestOn(MachineConfig machine) => new("N")
+        {
+            Machine = new NestMachine(machine.Id, machine.Name),
+            Units = Units.Inches,
+            Thickness = 0.25,
+            Material = new Material("Mild Steel", "A36", 0),
+        };
+
+        var offered = machines.ProcessPostFor(NestOn(laser), []);
+        Assert.Equal("N2", offered!.ProcessChoices("Mild Steel", 0.25, Units.Inches).Single().Key);
+        Assert.Null(machines.ProcessPostFor(NestOn(plasma), []));
+        // Cut times and planning read the profile's kerf, with or without installed posts.
+        Assert.Equal(0.008, machines.LinkedMachine(laser, NestOn(laser)).Materials[0].Thicknesses[0].Kerf);
+        Assert.Equal(0.008, machines.DefaultCuttingParameters(NestOn(laser)).Kerf);
+    }
+
+    [Fact]
+    public void ALaserWithoutProfiles_IsNotLinked_AndKeepsTheUsersKerf()
+    {
+        var laser = new MachineConfig
+        {
+            Name = "Laser",
+            Materials = [new MaterialConfig { Name = "Mild Steel", Thicknesses = [new ThicknessConfig { Value = 0.25, Kerf = 0.01 }] }],
+        };
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(laser);
+        var machines = Machines();
+        var nest = new Nest("N")
+        {
+            Machine = new NestMachine(laser.Id, laser.Name),
+            Units = Units.Inches,
+            Thickness = 0.25,
+            Material = new Material("Mild Steel"),
+        };
+        var edited = machines.DefaultCuttingParameters(nest);
+        edited.Kerf = 0.033;
+        user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(edited);
+
+        Assert.Equal(0.033, machines.DefaultCuttingParameters(nest).Kerf);
+        Assert.Same(laser, machines.LinkedMachine(laser, nest));
+        Assert.Null(machines.ProcessPostFor(nest, []));
     }
 
     [Fact]

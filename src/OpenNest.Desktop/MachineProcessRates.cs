@@ -4,7 +4,8 @@ using OpenNest.Data;
 namespace OpenNest.Desktop;
 
 /// <summary>
-/// Links a machine's thicknesses to the processes (such as amperages) of its post: the kerf,
+/// Links a machine's thicknesses to the processes (such as amperages) of its post, or to its own
+/// cut profiles (<see cref="MachineCutProfiles"/>): the kerf,
 /// feeds and pierce time come from the process the nest is cut with, so they are kept once, in
 /// the post's settings, and changing the process changes them all. A value the process leaves to
 /// the control stays the machine's.
@@ -32,12 +33,40 @@ public static class MachineProcessRates
             foreach (var thickness in material.Thicknesses)
             {
                 var key = ReferenceEquals(thickness, own) ? nest.CutProcess : "";
-                if (post.ProcessRates(material.Name, thickness.Value, units, key) is { } rates)
+                if (Rates(post, material.Name, thickness, key, units) is { } rates)
                     Apply(thickness, rates);
             }
         }
         return linked;
     }
+
+    /// <summary>
+    /// The rates <paramref name="post"/> gives <paramref name="nest"/>'s own thickness on
+    /// <paramref name="machine"/>, in the machine's units; null when either is missing, the
+    /// machine has no settings for the nest, or the process gives none.
+    /// </summary>
+    public static PostProcessRates? NestRates(
+        MachineConfig machine, Nest nest, IPostProcessChoices post)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        if (machine == null || post == null)
+            return null;
+        if (MachineCuttingDefaults.Find(machine, nest) is not { } own)
+            return null;
+        var units = machine.Units == UnitSystem.Millimeters ? Units.Millimeters : Units.Inches;
+        return Rates(post, nest.Material?.Name, own, nest.CutProcess, units);
+    }
+
+    // Machine profiles belong to this grade's thickness, not to the first grade's.
+    private static PostProcessRates? Rates(
+        IPostProcessChoices post,
+        string? material,
+        ThicknessConfig thickness,
+        string? key,
+        Units units) =>
+        post is MachineCutProfiles profiles
+            ? profiles.Rates(thickness, key, units)
+            : post.ProcessRates(material ?? "", thickness.Value, units, key ?? "");
 
     private static void Apply(ThicknessConfig thickness, PostProcessRates rates)
     {

@@ -6,9 +6,9 @@ using OpenNest.Data;
 namespace OpenNest.Forms;
 
 /// <summary>
-/// The status bar's process label and its menu: the process, such as the amperage, the nest is
-/// cut with. Only a machine whose post has processes shows it, so a laser nest never does; a
-/// plasma machine without a post shows that it needs one.
+/// The status bar's process label and its menu: the process the nest is cut with, such as a
+/// plasma post's amperage or a laser's cut profile (lens, nozzle, gas). Only a nest with
+/// processes to choose shows it; a plasma machine without a post shows that it needs one.
 /// </summary>
 public sealed class CutProcessStatus
 {
@@ -60,11 +60,11 @@ public sealed class CutProcessStatus
             ? choices.Select(choice => new CutProcessMenuItem(choice.Text, choice.Key, choice == current)).ToList()
             : [];
         if (isMissing)
-            return new(nest.CutProcess, "The post's settings have no such process for this material and thickness, "
-                + "so the nest cannot be posted. Click to pick another.", true, items);
+            return new(nest.CutProcess, "The settings have no such process for this material and "
+                + "thickness, so the nest cannot be posted. Click to pick another.", true, items);
         return new(current.Text, items.Count > 0
             ? "Click to change the process this nest is cut with"
-            : "The only process the post has for this material and thickness", false, items);
+            : "The only process on file for this material and thickness", false, items);
     }
 }
 

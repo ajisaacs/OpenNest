@@ -33,16 +33,29 @@ public static class MachineCuttingDefaults
 
     /// <summary>
     /// What a post reads from the nest's machine (<see cref="IPostProcessorMachineAware"/>): the
-    /// assist gas of <paramref name="machine"/>'s thickness for the nest's material, and the
-    /// material's density from <paramref name="machine"/>, then from <paramref name="catalog"/>
+    /// assist gas of <paramref name="machine"/>'s thickness for the nest's material, the cut
+    /// profile the nest is cut with (whose gas wins) and the material's density from
+    /// <paramref name="machine"/>, then from <paramref name="catalog"/>
     /// (<see cref="MaterialDensityLookup"/>). Blank and zero where nothing is on file.
     /// </summary>
     public static PostMachineValues PostValuesFor(Nest nest, MachineConfig? machine, IEnumerable<MaterialConfig>? catalog)
     {
         ArgumentNullException.ThrowIfNull(nest);
-        var gas = Find(machine, nest)?.AssistGas?.Trim() ?? "";
+        var thickness = Find(machine, nest);
+        var gas = thickness?.AssistGas?.Trim() ?? "";
         var density = MaterialDensityLookup.Resolve(nest.Material?.Name, nest.Material?.Grade, machine, catalog);
-        return new PostMachineValues(gas, density);
+        var key = nest.CutProcess?.Trim() ?? "";
+
+        // The nest's profile, never another: a picked one the machine lacks (no thickness on file
+        // for the nest included) is refused by the laser posts. Plasma posts read their own.
+        if (MachineCutProfiles.Pick(thickness, key) is not { } profile)
+            return new PostMachineValues(gas, density) { MissingCutProfile = key };
+        var profileGas = profile.AssistGas.Trim();
+        return new PostMachineValues(profileGas.Length > 0 ? profileGas : gas, density)
+        {
+            CutProfile = new PostCutProfile(profile.Key, profile.Lens.Trim(), profile.Nozzle.Trim(),
+                profileGas, profile.Library.Trim()),
+        };
     }
 
     /// <summary>

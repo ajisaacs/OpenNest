@@ -117,6 +117,54 @@ public class CutProcessLinkTests
         Assert.False(CutProcessStatus.For(null, null, null).IsShown);
     }
 
+    private static MachineConfig Laser()
+    {
+        var machine = Plasma();
+        machine.Type = MachineType.Laser;
+        machine.Materials[0].Thicknesses[1].Profiles =
+        [
+            new CutProfileConfig { AssistGas = "O2", Lens = "7.5", Kerf = 0.012, Feedrate = 90 },
+            new CutProfileConfig { AssistGas = "N2", Lens = "5", Kerf = 0.008, PierceSeconds = 0.2 },
+        ];
+        machine.Materials.Add(new MaterialConfig
+        {
+            Name = "Mild Steel",
+            Grade = "1018",
+            Thicknesses = [Thickness(0.5)],
+        });
+        machine.Materials[1].Thicknesses[0].Profiles = [new CutProfileConfig { AssistGas = "Air", Kerf = 0.02 }];
+        return machine;
+    }
+
+    [Fact]
+    public void Link_GivesEachGradesThicknessItsOwnCutProfile()
+    {
+        var machine = Laser();
+        var nest = NestOn(machine, "N2, 5 lens");
+
+        var linked = MachineProcessRates.Link(machine, nest, new MachineCutProfiles(machine, "A36"));
+
+        var half = linked.Materials[0].Thicknesses[1];
+        Assert.Equal((0.008, 11d, 0.2), (half.Kerf, half.Process!.Feedrate, half.Process.PierceSeconds));
+        // The other grade's thickness takes its own default profile, not this grade's.
+        Assert.Equal(0.02, linked.Materials[1].Thicknesses[0].Kerf);
+        Assert.Equal((0.01, 11d), (linked.Materials[0].Thicknesses[0].Kerf, linked.Materials[0].Thicknesses[0].Process!.Feedrate));
+    }
+
+    [Fact]
+    public void Status_ListsALasersCutProfiles()
+    {
+        var machine = Laser();
+
+        var status = CutProcessStatus.For(NestOn(machine), machine, new MachineCutProfiles(machine, "A36"));
+
+        Assert.Equal(("O2, 7.5 lens", false), (status.Text, status.NeedsAttention));
+        Assert.Equal(["O2, 7.5 lens", "N2, 5 lens"], status.Items.Select(item => item.Key));
+        // A choice the machine does not have (kept from a plasma) is shown as a warning to pick another.
+        var kept = CutProcessStatus.For(NestOn(machine, "130/1"), machine, new MachineCutProfiles(machine, "A36"));
+        Assert.Equal(("130/1", true), (kept.Text, kept.NeedsAttention));
+    }
+
     [Fact]
     public void Status_WarnsOfAPlasmaWithoutAPost_AndOfAProcessThePostLacks()
     {

@@ -69,7 +69,7 @@ public class NestProcessPickerTests
         var picker = Picker(0.5, "80/1");
 
         Assert.Equal("80/1", picker.Key);
-        Assert.Equal("80/1 (not in the post's settings)", picker.Entries[picker.SelectedIndex].Text);
+        Assert.Equal("80/1 (not in the settings)", picker.Entries[picker.SelectedIndex].Text);
 
         picker.Pick(0);
         picker.Refresh("Mild Steel", 0.5, Units.Inches);
