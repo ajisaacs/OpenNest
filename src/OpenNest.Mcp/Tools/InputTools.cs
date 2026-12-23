@@ -165,6 +165,7 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine(
                     $"  {dwg.Name}: bbox={bbox.Width:F2} x {bbox.Length:F2}, "
                         + $"required={dwg.Quantity.Required}, nested={dwg.Quantity.Nested}"
+                        + (RotationLimits.Describe(dwg) is var limits && limits != "any" ? $", rotation={limits}" : "")
                 );
             }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenNest.CommonLines;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
@@ -30,6 +31,7 @@ namespace OpenNest.Mcp
         public string ThicknessName { get; init; }
         public string CutProcess { get; init; }
         public PartOrientation? PartOrientation { get; init; }
+        public CommonLineUsage? CommonLineUsage { get; init; }
         public Size? PlateSize { get; init; }
         public double? PartSpacing { get; init; }
 
@@ -62,6 +64,7 @@ namespace OpenNest.Mcp
                 MachineCuttingDefaults.ApplySpacingAfter(nest, machine, () => InfoOf(nest, machine, catalog).ApplyTo(nest));
                 PlateDefaultsOf(nest).ApplyTo(nest);
                 nest.PartOrientation = PartOrientation ?? nest.PartOrientation;
+                nest.CommonLineUsage = CommonLineUsage ?? nest.CommonLineUsage;
             });
 
         private NestInfoValues InfoOf(Nest nest, MachineConfig machine, IReadOnlyList<MaterialConfig> catalog)
@@ -157,6 +160,7 @@ namespace OpenNest.Mcp
                 ("Process", nest.CutProcess.Length > 0 ? Line(nest.CutProcess) : "(the post's default)"),
                 ("Units", UnitsHelper.GetLongString(nest.Units)),
                 ("Part orientation", nest.PartOrientation == OpenNest.PartOrientation.OneWay ? "oneWay" : "any"),
+                ("Common lines", CommonLineUsageNames.Format(nest.CommonLineUsage) ?? "off"),
                 ("Default plate size", SheetSizes.Format(defaults.Size)),
                 ("Default part spacing", NestServerText.Number(defaults.PartSpacing)),
                 ("Default edge spacing", EdgeText(defaults.EdgeSpacing)),

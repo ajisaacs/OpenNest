@@ -52,7 +52,6 @@ public class McpToolRegistrationTests
     [InlineData("import_dxf", "import_drawing")]
     [InlineData("search_drawings", "search_library_drawings")]
     [InlineData("get_drawing", "get_library_drawing")]
-    [InlineData("update_drawing", "update_library_drawing")]
     [InlineData("add_drawing", "add_library_drawing")]
     [InlineData("nest_summary", "get_server_nest")]
     [InlineData("renest_nest", "renest_server_nest")]

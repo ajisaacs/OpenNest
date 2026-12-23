@@ -122,15 +122,7 @@ namespace OpenNest.Mcp.Tools
                 return refusal;
 
             var countBefore = plate.Parts.Count;
-            var item = new NestItem { Drawing = drawing, Quantity = quantity };
-            var parts = PlateFillService.FillItem(
-                strategy,
-                plate,
-                item,
-                area(plate),
-                null,
-                CancellationToken.None
-            );
+            var parts = FillWithinLimits(strategy, plate, drawing, quantity, area(plate), out var overruled);
             plate.Parts.AddRange(parts);
 
             var sb = new StringBuilder();
@@ -140,8 +132,70 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"  Parts added: {plate.Parts.Count - countBefore}");
             sb.AppendLine($"  Total parts: {plate.Parts.Count}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
+            AppendOverruled(sb, overruled);
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// A strategy's fill, held to the drawing's rotation limits. The strategies also place pairs
+        /// and quick layouts that ignore the limits; when that breaks them, the parts that keep them
+        /// or a plain lattice that does is placed, whichever holds more. <paramref name="overruled"/>
+        /// counts the strategy's parts that broke the limits.
+        /// </summary>
+        private static List<Part> FillWithinLimits(string strategy, Plate plate, Drawing drawing, int quantity, Box area, out int overruled)
+        {
+            var item = Limited(new NestItem { Drawing = drawing, Quantity = quantity });
+            var allowed = WithinLimits(
+                PlateFillService.FillItem(strategy, plate, item, area, null, CancellationToken.None), out overruled);
+            if (overruled == 0)
+                return allowed;
+            var lattice = PlateFillService.FillWithinRotation(
+                plate, item, RotationLimits.Of(drawing), area, Array.Empty<Part>(), CancellationToken.None);
+            return lattice.Count > allowed.Count ? lattice : allowed;
+        }
+
+        /// <summary>As <see cref="FillWithinLimits"/> for a pack: copies that broke the limits go in lattices beside the rest.</summary>
+        private static List<Part> PackWithinLimits(string strategy, Plate plate, List<NestItem> items, out int overruled)
+        {
+            var parts = WithinLimits(
+                PlateFillService.PackArea(strategy, plate, plate.WorkArea(), items, null, CancellationToken.None), out overruled);
+            if (overruled == 0)
+                return parts;
+            foreach (var item in items.Where(item => RotationLimits.Of(item.Drawing).Kind != RotationPolicyKind.Automatic))
+            {
+                var missing = item.Quantity - parts.Count(part => ReferenceEquals(part.BaseDrawing, item.Drawing));
+                if (missing > 0)
+                    parts.AddRange(PlateFillService.FillWithinRotation(plate, item.WithQuantity(missing),
+                        RotationLimits.Of(item.Drawing), plate.WorkArea(), parts, CancellationToken.None));
+            }
+            return parts;
+        }
+
+        private static List<Part> WithinLimits(List<Part> parts, out int overruled)
+        {
+            var allowed = parts.Where(part => RotationLimits.Of(part.BaseDrawing).Allows(part.Rotation)).ToList();
+            overruled = parts.Count - allowed.Count;
+            return allowed;
+        }
+
+        // The strategies read a range of 0 to 0 as free to turn; a full turn is the same pose and is not.
+        private static NestItem Limited(NestItem item)
+        {
+            if (item.Drawing.Constraints is not { StepAngle: not 0 } limits)
+                return item;
+            var turn = limits.StartAngle == 0 && limits.EndAngle == 0 ? OpenNest.Math.Angle.TwoPI : 0;
+            item.StepAngle = limits.StepAngle;
+            item.RotationStart = limits.StartAngle + turn;
+            item.RotationEnd = limits.EndAngle + turn;
+            return item;
+        }
+
+        private static void AppendOverruled(StringBuilder sb, int overruled)
+        {
+            if (overruled > 0)
+                sb.AppendLine("  Rotation limits ruled out the strategy's own layout, so a simpler one that keeps them was placed. "
+                    + "On an empty plate autonest_plate may place more.");
         }
 
         private string FillRemnants(int plateIndex, string drawingName, int quantity, string engine)
@@ -166,20 +220,14 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"Found {remnants.Count} remnant area(s) on plate {plateIndex}");
 
             var totalAdded = 0;
+            var totalOverruled = 0;
 
             for (var i = 0; i < remnants.Count; i++)
             {
                 var remnant = remnants[i];
                 var countBefore = plate.Parts.Count;
-                var item = new NestItem { Drawing = drawing, Quantity = quantity };
-                var parts = PlateFillService.FillItem(
-                    strategy,
-                    plate,
-                    item,
-                    remnant,
-                    null,
-                    CancellationToken.None
-                );
+                var parts = FillWithinLimits(strategy, plate, drawing, quantity, remnant, out var overruled);
+                totalOverruled += overruled;
                 plate.Parts.AddRange(parts);
                 var added = plate.Parts.Count - countBefore;
                 totalAdded += added;
@@ -191,6 +239,7 @@ namespace OpenNest.Mcp.Tools
 
             sb.AppendLine($"Total parts added: {totalAdded}");
             sb.AppendLine($"Utilization: {plate.Utilization():P1}");
+            AppendOverruled(sb, totalOverruled);
 
             return sb.ToString();
         }
@@ -225,14 +274,7 @@ namespace OpenNest.Mcp.Tools
                 return parsed.error;
 
             var countBefore = plate.Parts.Count;
-            var parts = PlateFillService.PackArea(
-                strategy,
-                plate,
-                plate.WorkArea(),
-                parsed.items,
-                null,
-                CancellationToken.None
-            );
+            var parts = PackWithinLimits(strategy, plate, parsed.items, out var overruled);
             plate.Parts.AddRange(parts);
             var success = parts.Count > 0;
             var countAfter = plate.Parts.Count;
@@ -243,6 +285,7 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"  Parts added: {added}");
             sb.AppendLine($"  Total parts: {countAfter}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
+            AppendOverruled(sb, overruled);
 
             AppendMixSummary(sb, parsed.items, parts);
 

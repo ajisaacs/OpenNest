@@ -78,7 +78,7 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine("  Drawings:");
                 var groups = produced.GroupBy(p => p.BaseDrawing.Name);
                 foreach (var group in groups)
-                    sb.AppendLine($"    {group.Key}: {group.Count()}");
+                    sb.AppendLine($"    {group.Key}: {group.Count()}{Rotation(group.First().BaseDrawing)}");
             }
 
             sb.AppendLine($"  Cut-offs: {plate.CutOffs.Count}");
@@ -129,6 +129,9 @@ namespace OpenNest.Mcp.Tools
 
             return sb.ToString();
         }
+
+        private static string Rotation(Drawing drawing) =>
+            RotationLimits.Describe(drawing) is var limits && limits != "any" ? $" (rotation {limits})" : "";
 
         private static string Kind(Plate plate, Part part) =>
             part.BaseDrawing.IsCutOff ? " (cut-off piece)"

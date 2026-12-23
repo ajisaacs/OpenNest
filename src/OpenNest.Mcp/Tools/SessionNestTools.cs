@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
+using OpenNest.CommonLines;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
@@ -132,9 +133,13 @@ namespace OpenNest.Mcp.Tools
             [Description("any, or oneWay to keep copies of a part turned the same way in Auto Nest")] string partOrientation = null,
             [Description("Default size of new plates, WIDTHxLENGTH, e.g. 60x120")] string plateSize = null,
             [Description("Default spacing between parts")] double? partSpacing = null,
-            [Description("Default edge spacing, all sides")] double? edgeSpacing = null
+            [Description("Default edge spacing, all sides")] double? edgeSpacing = null,
+            [Description("When the desktop's Auto Nest and renest_server_nest may put drawings that allow it on common lines, once the nest is saved: off, whenItAddsParts or whenever. This session's nesting tools never do")]
+                string commonLineUsage = null
         )
         {
+            if (!TryParseCommonLines(commonLineUsage, out var commonLines, out var refusal))
+                return Unchanged(refusal);
             var edit = new NestInfoEdit
             {
                 Name = name,
@@ -146,6 +151,7 @@ namespace OpenNest.Mcp.Tools
                 Thickness = thickness,
                 ThicknessName = thicknessName,
                 CutProcess = cutProcess,
+                CommonLineUsage = commonLines,
                 PartSpacing = partSpacing,
                 EdgeSpacing = edgeSpacing,
             };
@@ -378,6 +384,19 @@ namespace OpenNest.Mcp.Tools
             error = text == null || orientation != null
                 ? null
                 : $"Error: unknown partOrientation {NestServerText.Quoted(text)}. Use any or oneWay.";
+            return error == null;
+        }
+
+        private static bool TryParseCommonLines(string text, out CommonLineUsage? usage, out string error)
+        {
+            usage = null;
+            error = null;
+            if (text == null)
+                return true;
+            if (NestServerText.TryParseName<CommonLineUsage>(text, out var parsed))
+                usage = parsed;
+            else
+                error = $"Error: unknown commonLineUsage {NestServerText.Quoted(text)}. Use off, whenItAddsParts or whenever.";
             return error == null;
         }
 

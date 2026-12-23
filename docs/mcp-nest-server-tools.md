@@ -320,7 +320,7 @@ does:
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
     empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
     `auto_cutoffs`, `add_cutoff` and `place_part` (they trim the plate's cut-offs again), `remove_cutoffs`,
-    `move_part`, `remove_parts`,
+    `move_part`, `remove_parts`, `update_drawing`, `remove_drawing`,
     `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
@@ -332,7 +332,7 @@ does:
     merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`, `remove_cutoffs`, `remove_parts`,
-  `move_part`, `place_part`,
+  `move_part`, `place_part`, `remove_drawing`,
   `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing`
   (`allowDuplicate` adds another), `make_nests`, `renest_server_nest`, `save_server_nest` (each
   call saves a revision), `test_engine` and `export_package` (generic names record
@@ -370,6 +370,8 @@ before anything changes.
   the machine's post offers for the material and thickness. Units change, converting the plate
   defaults, clamps and thickness, only while the nest has no drawings, plates or plate options. A
   changed machine, material, thickness or process drops a pending `plan_cutting` proposal.
+  `commonLineUsage` sets when the desktop's Auto Nest and `renest_server_nest` may use
+  [common lines](common-line-cutting.md) once the nest is saved; the session's nesting tools place none.
 - `create_plate` takes every omitted setting from the nest's plate defaults, with the clamp rail
   resolved for the plate's size.
 - `update_plate` changes one plate as Edit Plate does (`PlateEditValues`), plus its grain angle in
@@ -451,6 +453,29 @@ keeps that corner, as on the desktop.
   last in the cut order.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpPartToolsTests.cs`.
+
+### Drawings
+
+`update_drawing` and `remove_drawing` (`DrawingTools.cs`) change the nest's drawings, never the library.
+
+- `update_drawing` sets what the desktop's Drawing Properties sets (`DrawingProperties`: required quantity,
+  priority, cut first, allow common line, formed, name, customer) and the rotation limits Auto Nest's grid
+  shows. Without fields to change it shows the current ones. A name another drawing has is refused. A
+  changed cut-first setting drops a pending cutting plan; as on the desktop, no setting puts an applied
+  plan out of date.
+- **Rotation limits** are in degrees counterclockwise from the drawing as imported. `rotationStart` alone
+  allows that one rotation; with `rotationEnd` and `rotationStep`, every step from the start through the
+  end. `allow180` also allows each of those turned half way. `anyRotation` removes the limits (in the file,
+  a zero step means any rotation). Placed parts are not turned; the answer counts those outside new limits.
+  `load_nest` and `inspect_plate` show the limits of drawings that have them.
+- **The nesting tools keep the limits.** `autonest_plate` and `autonest_job` plan with them. The strategies
+  behind `fill_plate` and `pack_plate` also try pairs that ignore them, so when their layout breaks the
+  limits the tool places a plain lattice within them instead (`PlateFillService.FillWithinRotation`), or the
+  parts that kept them when those are more, and says so.
+- `remove_drawing` deletes a drawing. While plates hold its parts it asks for `removeParts=true`, which
+  stands for the desktop's confirmation, and then removes them from every plate as Delete Drawing does.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpDrawingToolsTests.cs`.
 
 ### Checking the nest
 
