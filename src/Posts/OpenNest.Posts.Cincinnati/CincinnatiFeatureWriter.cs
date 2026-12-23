@@ -452,16 +452,21 @@ public sealed class CincinnatiFeatureWriter
     }
 
     /// <summary>
-    /// Whether a sliver of an arc would end, once rounded, where it starts: the control would cut
-    /// a full circle. It is posted as a line instead.
+    /// Whether rounding would turn a sliver of an arc into a full circle; it is posted as a line
+    /// instead. An arc posted through variables is left alone.
     /// </summary>
-    private bool RoundsToFullCircle(ArcMove arc, Vector start, Vector offset) =>
-        arc.VariableRefs is not { Count: > 0 }
-        && SamePosted(arc.EndPoint.X + offset.X, start.X + offset.X)
-        && SamePosted(arc.EndPoint.Y + offset.Y, start.Y + offset.Y)
-        && arc.SweepFrom(start) <= System.Math.PI;
+    private bool RoundsToFullCircle(ArcMove arc, Vector start, Vector offset)
+    {
+        if (arc.VariableRefs is { Count: > 0 } || arc.SweepFrom(start) > System.Math.PI)
+            return false;
 
-    private bool SamePosted(double a, double b) => _fmt.FormatCoord(a) == _fmt.FormatCoord(b);
+        var postedStart = Rounded(start + offset);
+        var center = postedStart + Rounded(arc.CenterPoint - start);
+        var posted = new ArcMove(Rounded(arc.EndPoint + offset), center, arc.Rotation);
+        return !arc.SurvivesRounding(start, posted, postedStart);
+    }
+
+    private Vector Rounded(Vector point) => new(_fmt.Round(point.X), _fmt.Round(point.Y));
 
     private static bool IsFullCircle(Vector start, Vector end)
     {

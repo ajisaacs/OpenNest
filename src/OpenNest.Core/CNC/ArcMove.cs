@@ -57,6 +57,22 @@ namespace OpenNest.CNC
             return sweep <= 0 ? sweep + Angle.TwoPI : sweep;
         }
 
+        /// <summary>
+        /// Whether the arc still turns as far as it should once a post has rounded it to
+        /// <paramref name="posted"/>. Rounding can put a very short arc's end on, or level with,
+        /// its start, which a control may cut as a full circle; and it can pull a full circle's
+        /// ends apart, which a control may cut as next to nothing.
+        /// </summary>
+        public bool SurvivesRounding(Vector start, ArcMove posted, Vector postedStart)
+        {
+            var ends = posted.EndPoint - posted.CenterPoint;
+            var starts = postedStart - posted.CenterPoint;
+            var sameAngle = PortableMath.Atan2(ends.Y, ends.X) == PortableMath.Atan2(starts.Y, starts.X);
+            if (sameAngle && posted.EndPoint != postedStart)
+                return false;
+            return System.Math.Abs(posted.SweepFrom(postedStart) - SweepFrom(start)) <= System.Math.PI;
+        }
+
         public override void Rotate(double angle)
         {
             base.Rotate(angle);

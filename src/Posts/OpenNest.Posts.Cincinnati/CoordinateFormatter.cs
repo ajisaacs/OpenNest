@@ -11,9 +11,12 @@ namespace OpenNest.Posts.Cincinnati
             _format = "0." + new string('#', accuracy);
         }
 
+        /// <summary>The value a coordinate is posted as.</summary>
+        public double Round(double value) => System.Math.Round(value, _accuracy);
+
         public string FormatCoord(double value)
         {
-            var rounded = System.Math.Round(value, _accuracy);
+            var rounded = Round(value);
 
             // A tiny negative value rounds to -0, which .NET formats as "-0"; post plain 0.
             if (rounded == 0)

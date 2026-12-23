@@ -1,6 +1,9 @@
+using System.IO;
 using System.Linq;
+using System.Text;
 using OpenNest.CNC;
 using OpenNest.Geometry;
+using OpenNest.Posts.HyperthermPhoenix;
 using OpenNest.Tests.Cincinnati;
 using OpenNest.Tests.CincinnatiCIFiber;
 
@@ -42,6 +45,65 @@ public class ShortArcPostTests
         Assert.Equal(7, run.Moves.Count);
     }
 
+    /// <summary>
+    /// A short arc that starts just past a rounding tie and ends just before it, straight out from
+    /// its center: rounded, it starts and ends at the same angle.
+    /// </summary>
+    private static Nest LevelArc(double tie, double shift, double sweep, double centerY)
+    {
+        var center = new Vector(tie + shift - 0.5, centerY);
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(3, 3)));
+        program.Codes.Add(new LinearMove(center + new Vector(0.5, 0)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(
+            center + new Vector(0.5 * System.Math.Cos(sweep), 0.5 * System.Math.Sin(sweep)), center, RotationType.CCW));
+        program.Codes.Add(new LinearMove(new Vector(8, 8)) { Layer = LayerType.Cut });
+        return NestOf(program);
+    }
+
+    [Fact]
+    public void ArcThatRoundsLevelWithItsStart_IsPostedAsALine()
+    {
+        var coarse = LevelArc(5.0625, 1e-8, 0.0006, 5.0001);
+        coarse.Thickness = 0.25;
+        var fine = LevelArc(5.06255, 5e-10, 0.00007, 5.00001);
+
+        Assert.Contains("\r\nG01X-.001Y0.\r\n", PostPhoenix(coarse));
+        Assert.Contains("\nG1X5.0625Y5\n", CIFiberReplay.Post(fine));
+        Assert.DoesNotContain("G3 X", CincinnatiReplay.Post(fine, false));
+    }
+
+    private static string PostPhoenix(Nest nest)
+    {
+        using var stream = new MemoryStream();
+        new PhoenixPostProcessor(new PhoenixPostConfig { MaxTableX = 0 }).Post(nest, stream);
+        return Encoding.ASCII.GetString(stream.ToArray());
+    }
+
+    [Theory]
+    [InlineData(5.0625, 1e-12)]
+    [InlineData(5.0625, -1e-12)]
+    public void Phoenix_PostsAFullCircleWhoseEndsRoundApart_AsAFullCircle(double x, double gap)
+    {
+        // 5.0625 is a tie at three decimals.
+        var program = new Program(Mode.Absolute);
+        program.Codes.Add(new RapidMove(new Vector(4.5, 5)));
+        program.Codes.Add(new LinearMove(new Vector(x, 5)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(new Vector(x - gap, 5), new Vector(4.5, 5), RotationType.CCW));
+        var nest = NestOf(program);
+        nest.Thickness = 0.25;
+
+        Assert.Equal(4, PostPhoenix(nest).Split("\r\n").Count(line => line.StartsWith("G03")));
+    }
+
+    private static Nest NestOf(Program program)
+    {
+        var nest = NestWithArc(0.01);
+        nest.Plates[0].Parts.Clear();
+        nest.Plates[0].Parts.Add(new Part(new Drawing("1001-88R", program), Vector.Zero));
+        return nest;
+    }
+
     [Fact]
     public void CIFiber_PostsAFullCircleWhoseEndsRoundApart_AsAFullCircle()
     {
@@ -50,9 +112,7 @@ public class ShortArcPostTests
         program.Codes.Add(new RapidMove(new Vector(4.5, 5)));
         program.Codes.Add(new LinearMove(new Vector(5.03125, 5)) { Layer = LayerType.Leadin });
         program.Codes.Add(new ArcMove(new Vector(5.03125 - 1e-12, 5), new Vector(4.5, 5), RotationType.CCW));
-        var nest = NestWithArc(0.01);
-        nest.Plates[0].Parts.Clear();
-        nest.Plates[0].Parts.Add(new Part(new Drawing("1001-88R", program), Vector.Zero));
+        var nest = NestOf(program);
 
         Assert.Contains("G3X5.0313Y5I-0.5313J0", CIFiberReplay.Post(nest));
     }

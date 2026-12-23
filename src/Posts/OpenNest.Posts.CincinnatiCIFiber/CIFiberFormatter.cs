@@ -22,13 +22,16 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             _fixedFormat = _accuracy == 0 ? "0" : "0." + new string('0', _accuracy);
         }
 
+        /// <summary>The value a coordinate is posted as.</summary>
+        public double Round(double value) => System.Math.Round(value, _accuracy, MidpointRounding.AwayFromZero);
+
         /// <summary>
         /// Variable-trim coordinate/number format: rounded to the accuracy,
         /// trailing zeros removed, "0" for zero, never "-0".
         /// </summary>
         public string Coord(double value)
         {
-            var rounded = System.Math.Round(value, _accuracy, MidpointRounding.AwayFromZero);
+            var rounded = Round(value);
             if (rounded == 0.0)
                 rounded = 0.0; // collapse -0
 

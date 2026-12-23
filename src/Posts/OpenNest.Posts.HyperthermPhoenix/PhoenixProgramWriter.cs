@@ -862,22 +862,23 @@ namespace OpenNest.Posts.HyperthermPhoenix
         }
 
         /// <summary>
-        /// One arc block. An arc whose rounded end is its rounded start would read as a full
-        /// circle on the control: a real full or near-full circle (sweep over half a turn)
-        /// becomes four 90-degree blocks, and a sliver of an arc is dropped.
+        /// One arc block. An arc that rounding turns into something else (its rounded end is its
+        /// rounded start, or level with it) is written another way: a real full or near-full
+        /// circle (sweep over half a turn) as four 90-degree blocks, a sliver of an arc as a line.
         /// </summary>
         private void WriteArc(ArcMove arc, TextWriter w)
         {
             var code = arc.Rotation == RotationType.CW ? "G02" : "G03";
             var start = _position;
-            if (Rounded(arc.EndPoint) != start)
+            var posted = new ArcMove(Rounded(arc.EndPoint), Rounded(arc.CenterPoint), arc.Rotation);
+            if (posted.EndPoint != start && arc.SurvivesRounding(_source, posted, start))
             {
                 Line(w, $"{code}{ArcWords(arc.EndPoint, arc.CenterPoint)}");
                 return;
             }
             if (arc.SweepFrom(_source) <= System.Math.PI)
             {
-                _source = arc.EndPoint;
+                WriteMotion(new LinearMove(arc.EndPoint), w);
                 return;
             }
 

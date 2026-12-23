@@ -8,7 +8,6 @@ using OpenNest.CNC;
 using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
 using OpenNest.Labels;
-using OpenNest.Math;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
 {
@@ -766,12 +765,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         private string FormatMotion(Motion motion, Vector arcStart)
         {
-            if (motion is ArcMove sliver && RoundsToFullCircle(sliver, arcStart))
-                motion = new LinearMove(sliver.EndPoint);
-
-            // A full circle ends exactly where it starts, even when its two ends round apart.
-            var isFullCircle = motion is ArcMove && motion.EndPoint.DistanceTo(arcStart) <= Tolerance.Epsilon;
-            var end = isFullCircle ? arcStart : motion.EndPoint;
+            var end = motion.EndPoint;
+            if (motion is ArcMove rounded && !SurvivesRounding(rounded, arcStart))
+            {
+                // A sliver is posted as a line, and a full circle ending exactly where it starts.
+                if (rounded.SweepFrom(arcStart) <= System.Math.PI)
+                    motion = new LinearMove(end);
+                else
+                    end = arcStart;
+            }
 
             var prefix = MovePrefix(motion);
             var line = $"{prefix}X{Fmt(end.X)}Y{Fmt(end.Y)}";
@@ -786,14 +788,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             return line;
         }
 
-        /// <summary>
-        /// Whether a sliver of an arc would end, once rounded, where it starts: the control would
-        /// cut a full circle. It is posted as a line instead.
-        /// </summary>
-        private bool RoundsToFullCircle(ArcMove arc, Vector start) =>
-            Fmt(arc.EndPoint.X) == Fmt(start.X)
-            && Fmt(arc.EndPoint.Y) == Fmt(start.Y)
-            && arc.SweepFrom(start) <= System.Math.PI;
+        /// <summary>Whether the arc's posted words, I/J from its start, still make the same arc.</summary>
+        private bool SurvivesRounding(ArcMove arc, Vector start)
+        {
+            var postedStart = Rounded(start);
+            var posted = new ArcMove(Rounded(arc.EndPoint), postedStart + Rounded(arc.CenterPoint - start), arc.Rotation);
+            return arc.SurvivesRounding(start, posted, postedStart);
+        }
+
+        private Vector Rounded(Vector point) => new(_fmt.Round(point.X), _fmt.Round(point.Y));
 
         private static string SkippableLine(string macroName) => $"/L \"{macroName}\"";
 
