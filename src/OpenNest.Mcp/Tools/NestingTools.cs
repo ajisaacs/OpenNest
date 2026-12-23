@@ -78,6 +78,8 @@ namespace OpenNest.Mcp.Tools
                 bool remnants = false
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (area != null && remnants)
                 return FillRegionConflictMessage;
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var error)
@@ -310,6 +312,8 @@ namespace OpenNest.Mcp.Tools
                 string engine = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
 
@@ -348,6 +352,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
             if (plate.CutOffs.Count > 0)
@@ -421,6 +427,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (timeLimitSeconds is double seconds && !(seconds > 0 && seconds <= DeadlineNestingEngine.MaxLimit.TotalSeconds))
                 return "Error: timeLimitSeconds must be a positive number of seconds. Nothing committed.";
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var template, out var plateError))

@@ -115,6 +115,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             var proposal = _session.CuttingProposal;
             if (proposal == null)
                 return "Error: no cutting plan to apply. Call plan_cutting first.";

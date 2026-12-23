@@ -35,6 +35,8 @@ namespace OpenNest.Mcp.Tools
                 string material = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             var edit = new PlateEdit
             {
                 Width = width,
@@ -79,6 +81,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Material grain direction in degrees; 0 runs along the plate's length")] double? grainAngle = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
 
@@ -151,6 +155,8 @@ namespace OpenNest.Mcp.Tools
         [Description("Delete an empty plate without parts or cutoff definitions. Later plate indices shift down by one.")]
         public string DeletePlate([Description("Index of the empty plate to delete")] int plateIndex)
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             var oldCount = _session.AllPlates().Count;
             if (!_session.TryDeleteEmptyPlate(plateIndex, out var reason))
                 return $"Error: {reason}; no plates changed";
@@ -167,6 +173,8 @@ namespace OpenNest.Mcp.Tools
         [Description("Remove all parts from a plate. Its cut-offs stay and are cut whole again. Returns how many parts were removed.")]
         public string ClearPlate([Description("Index of the plate to clear")] int plateIndex)
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
 

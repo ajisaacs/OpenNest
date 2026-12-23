@@ -54,6 +54,8 @@ namespace OpenNest.Mcp.Tools
                 double? svgUnitsPerInch = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
             if (plate.Parts.Count != 0)

@@ -411,6 +411,12 @@ plan [out of date](cutting-planner.md#plan-status-after-apply) where it would on
 pending `plan_cutting` proposal for the plate. The session has no undo. Plates, parts and cut-offs are
 numbered from 0, as `inspect_plate` lists them, and coordinates are the ones it shows.
 
+The setup, nesting and cutting tools refuse a cut nest too: `update_nest`, `create_plate`, `update_plate`,
+`delete_plate`, `clear_plate`, `set_plate_outline`, `fill_plate`, `pack_plate`, `autonest_plate`, `autonest_job` and
+`apply_cutting_plan`. Change its status in the desktop, or with `update_server_nest` and load it again.
+`new_nest` and `load_nest` still replace it. Tests:
+`tests/OpenNest.FrontEnd.Tests/McpCutNestRefusalTests.cs`.
+
 ### Cut-offs
 
 The rules are those of [automatic cutoffs](automatic-scrap-cutoffs.md); the tools are in `CutOffTools.cs`.

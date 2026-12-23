@@ -127,6 +127,8 @@ namespace OpenNest.Mcp.Tools
                 string commonLineUsage = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (!TryParseCommonLines(commonLineUsage, out var commonLines, out var refusal))
                 return Unchanged(refusal);
             var edit = new NestInfoEdit
