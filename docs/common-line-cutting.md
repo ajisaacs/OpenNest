@@ -216,7 +216,8 @@ Auto Nest, the server's nesting worker and Fill Area can place parts on common l
   (`NestJobOptions.CommonLineUsage`, `CommonLineKerf`, `NestJobPart.AllowCommonLine`). Committing
   adds the groups to `Plate.CommonLines`. Engines themselves are unchanged, and `FillScore` and
   every engine comparer still rank their own layouts. MCP `autonest_job` and `autonest_plate` pass the
-  session nest's level, with the kerf of the template plate's cutting settings or else its machine's.
+  session nest's level, with the kerf of the template plate's cutting settings or else its machine's;
+  `renest_server_nest` does so with the saved nest's, read before its plates are removed.
 - **Fill Area** (`PlateFillService.FillItem` with a level and kerf) also fills the area with
   pairs and keeps that fill when it places more parts, or, at "Whenever available", as many and
   the strategy's own ranking does not prefer the plain fill. Other interactive fills, the console

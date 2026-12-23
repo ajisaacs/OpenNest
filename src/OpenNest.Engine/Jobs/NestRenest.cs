@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenNest.CommonLines;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -72,6 +73,7 @@ public static class NestRenest
         ArgumentNullException.ThrowIfNull(engine);
         token.ThrowIfCancellationRequested();
 
+        var commonLineKerf = CommonLineKerfOf(nest);
         nest.Plates.Clear();
         nest.UpdateDrawingQuantities();
         // Solved synchronously: the returned task has already completed.
@@ -79,7 +81,7 @@ public static class NestRenest
                 request => Task.FromResult(
                     NestPipeline.Run(engine, engineName, request, progress, token)),
                 kept => NestPipelineCommit.ApplyToPlates(kept, nest.CreatePlate, token: token),
-                token)
+                token, commonLineKerf)
             .GetAwaiter().GetResult();
     }
 
@@ -95,15 +97,21 @@ public static class NestRenest
     /// nested, which is how the next stage asks only for the rest. Each stage may use up to
     /// <see cref="MaxPlates"/> sheets.
     /// </summary>
+    /// <param name="commonLineKerf">
+    /// The kerf of every stage's common lines, read with <see cref="CommonLineKerfOf"/> before
+    /// the caller removed the plates; null reads it from the plates the nest has now.
+    /// </param>
     public static async Task<NestRenestResult> RunStagedAsync(Nest nest, string engineName,
         IReadOnlyList<PlateOption> firstStock, double minimumSalvageDimension,
         Func<NestPipelineRequest, Task<NestPipelineResult>> solve,
-        Func<NestPipelineResult, IReadOnlyList<Plate>> commit, CancellationToken token = default)
+        Func<NestPipelineResult, IReadOnlyList<Plate>> commit, CancellationToken token = default,
+        double? commonLineKerf = null)
     {
         ArgumentNullException.ThrowIfNull(nest);
         ArgumentNullException.ThrowIfNull(solve);
         ArgumentNullException.ThrowIfNull(commit);
         token.ThrowIfCancellationRequested();
+        var kerf = commonLineKerf ?? CommonLineKerfOf(nest);
 
         var applied = new List<Plate>();
         var committed = new List<(Plate Plate, string StockId)>();
@@ -116,7 +124,7 @@ public static class NestRenest
         foreach (var stock in stages)
         {
             var request = CreateRequest(nest, engineName, minimumSalvageDimension, stock,
-                remainingOnly: true);
+                remainingOnly: true, kerf);
             if (request == null)
                 break;
             anyRequest = true;
@@ -161,12 +169,24 @@ public static class NestRenest
     /// </summary>
     public static NestPipelineRequest CreateRequest(Nest nest, string engineName,
         double minimumSalvageDimension = 0) =>
-        CreateRequest(nest, engineName, minimumSalvageDimension, null, remainingOnly: false);
+        CreateRequest(nest, engineName, minimumSalvageDimension, null, remainingOnly: false, CommonLineKerfOf(nest));
+
+    /// <summary>
+    /// The kerf a renest makes common lines at: the first the plates' cutting settings give, or
+    /// zero (no common lines) when none does; the engine has no machine defaults. Read it before
+    /// removing the plates.
+    /// </summary>
+    public static double CommonLineKerfOf(Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        return nest.Plates.Select(p => CommonLineKerf.Of(p.CuttingParameters)).FirstOrDefault(kerf => kerf > 0);
+    }
 
     // stock: offered instead of the nest's plate-size options; remainingOnly: copies already
     // placed are not asked for again.
     private static NestPipelineRequest CreateRequest(Nest nest, string engineName,
-        double minimumSalvageDimension, IReadOnlyList<PlateOption> stock, bool remainingOnly)
+        double minimumSalvageDimension, IReadOnlyList<PlateOption> stock, bool remainingOnly,
+        double commonLineKerf)
     {
         ArgumentNullException.ThrowIfNull(nest);
         int Wanted(Drawing d) => remainingOnly ? d.Quantity.Remaining : d.Quantity.Required;
@@ -192,11 +212,9 @@ public static class NestRenest
                 salvageRate: options.Count > 0 ? nest.SalvageRate : 0,
                 minimumSalvageDimension: options.Count > 0 ? minimumSalvageDimension : 0)
             {
-                // The engine has no machine defaults: a plate's saved cutting kerf, if any.
                 CommonLineUsage = nest.CommonLineUsage,
                 PartOrientation = nest.PartOrientation,
-                CommonLineKerf = nest.Plates.Select(p => p.CuttingParameters?.Kerf ?? 0)
-                    .FirstOrDefault(k => double.IsFinite(k) && k > 0),
+                CommonLineKerf = commonLineKerf,
             });
     }
 

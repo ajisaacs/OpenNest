@@ -1,3 +1,5 @@
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CommonLines;
 using OpenNest.Engine;
 using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
@@ -149,5 +151,23 @@ public class NestRenestTests
                 .Select(_ => (job.Parts[0].Id, 5.0, 5.0, 0.0)).ToArray());
             return builder.Build(NestJobStopReason.Completed);
         }
+    }
+
+    [Theory]
+    [InlineData(CommonLineUsage.Whenever, true)]
+    [InlineData(CommonLineUsage.Off, false)]
+    public void Run_PairsOnCommonLinesAtTheOldPlatesKerf_UnlessOff(CommonLineUsage usage, bool pairs)
+    {
+        var nest = NestOf(("SYN-A", 10, 10, 8));
+        nest.CommonLineUsage = usage;
+        nest.PlateDefaults.PartSpacing = 0.375;
+        nest.Drawings.Single().AllowCommonLine = true;
+        nest.CreatePlate().CuttingParameters = new CuttingParameters { Kerf = 0.03 };
+
+        var result = NestRenest.Run(nest, "Rectangles");
+
+        Assert.True(result.Nested, result.Note);
+        Assert.Equal(pairs, nest.Plates.Any(p => p.CommonLines.Count > 0));
+        Assert.All(nest.Plates.SelectMany(p => p.CommonLines), group => Assert.Equal(0.03, group.Kerf));
     }
 }

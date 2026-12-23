@@ -240,7 +240,8 @@ required quantity nested again on `sheetSizes` (or its own defaults), ledger sto
 when `useLedger` and set up (codes on this nest are not counted as in use). It saves a new
 revision only when a layout was kept and every part is placed, with
 `UpdateFileAsync(id, archive, record, expectedRevision)`, so a nest saved since it was read
-is not overwritten. `save: false` only reports.
+is not overwritten. `save: false` only reports. When the nest wants common lines, the kerf is read
+before its plates are removed.
 
 `timeLimitSeconds` bounds the whole re-nest: the sheet-size trials (each size alone, all together,
 then the chosen size again on ledger stock) share it, each solve getting an equal share of the time
@@ -394,7 +395,8 @@ before anything changes.
   names the plates whose applied plan was made for the old one. A new `material` in `create_plate` does both too.
   `commonLineUsage` sets when `autonest_job`, `autonest_plate`, the desktop's Auto Nest and
   `renest_server_nest` may use [common lines](common-line-cutting.md). The session's two tools take the kerf
-  from the template plate's cutting settings, unless those are for another job, else from the nest's machine,
+  from the template plate's cutting settings, and `renest_server_nest` from the first of the saved plates' that
+  has one, unless those are for another job, else from the nest's machine (`CommonLineSettings`),
   and answer with the number of groups made or that no kerf is known. `fill_plate` and `pack_plate` place none.
 - `create_plate` takes every omitted setting from the nest's plate defaults, with the clamp rail
   resolved for the plate's size.

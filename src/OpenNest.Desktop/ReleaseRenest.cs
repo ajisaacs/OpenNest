@@ -36,10 +36,11 @@ namespace OpenNest.Desktop
         /// stock (null: the plate defaults only) and then its plate defaults. The ledger is not
         /// read when nothing has a quantity to nest.
         /// </summary>
+        /// <param name="commonLineKerf">As <see cref="NestRenest.RunStagedAsync"/>: the kerf of the plates the caller removed.</param>
         public static async Task<ReleaseRenestResult> RunAsync(Nest nest, ReleaseLedgerStock ledger,
             string engineName, double minimumSalvageDimension,
             Func<NestPipelineRequest, Task<NestPipelineResult>> solve, Commit commit,
-            CancellationToken token)
+            CancellationToken token, double? commonLineKerf = null)
         {
             ArgumentNullException.ThrowIfNull(nest);
             ArgumentNullException.ThrowIfNull(solve);
@@ -74,7 +75,7 @@ namespace OpenNest.Desktop
                             "A release commit did not finish its plates, so they have no codes.");
                     return plates;
                 },
-                token);
+                token, commonLineKerf);
 
             var ledgerNote = offer == null
                 ? null
@@ -85,7 +86,8 @@ namespace OpenNest.Desktop
 
         /// <summary>
         /// <see cref="RunAsync"/> for a nest no one is looking at: every plate is removed, the
-        /// layouts are solved on the calling thread and attached as new plates.
+        /// layouts are solved on the calling thread and attached as new plates. Common lines take
+        /// the kerf of the removed plates' cutting settings.
         /// </summary>
         public static Task<ReleaseRenestResult> RunHeadlessAsync(Nest nest,
             ReleaseLedgerStock ledger, INestingEngine engine, string engineName,
@@ -103,6 +105,7 @@ namespace OpenNest.Desktop
             ArgumentNullException.ThrowIfNull(nest);
             ArgumentNullException.ThrowIfNull(engine);
             token.ThrowIfCancellationRequested();
+            var commonLineKerf = NestRenest.CommonLineKerfOf(nest);
             nest.Plates.Clear();
             nest.UpdateDrawingQuantities();
             return RunAsync(nest, ledger, engineName, minimumSalvageDimension,
@@ -115,7 +118,7 @@ namespace OpenNest.Desktop
                     finish(plates);
                     return plates;
                 },
-                token);
+                token, commonLineKerf);
         }
 
         /// <summary>Auto Nest's note, then what MaterialLedger stock the nest used.</summary>

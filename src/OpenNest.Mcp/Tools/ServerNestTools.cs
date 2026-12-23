@@ -31,10 +31,13 @@ namespace OpenNest.Mcp.Tools
 
         private readonly NestServerContext _server;
         private readonly NestServerLookup _lookup;
+        private readonly MachineSettingsSource _machines;
 
-        public ServerNestTools(NestServerContext server)
+        /// <param name="machines">Gives a re-nest the kerf of the nest's machine for common lines; null when there is none.</param>
+        public ServerNestTools(NestServerContext server, MachineSettingsSource machines = null)
         {
             _server = server;
+            _machines = machines;
             _lookup = new NestServerLookup(server);
         }
 
@@ -308,8 +311,13 @@ namespace OpenNest.Mcp.Tools
                 var ledger = useLedger ? _server.CreateLedger(record.Id) : null;
                 var limit = timeLimitSeconds is double total ? TimeSpan.FromSeconds(total) : (TimeSpan?)null;
                 using var notifier = new JobProgressNotifier(progress, $"Re-nest {record.Name}", limit);
-                var (renested, outcome) = await SheetSizeTrials.NestCopyAsync(archive,
-                    copy => NestRecordFactory.ApplyMetadata(copy, record), sizes, ledger, engineName, cancellationToken,
+                var kerf = 0.0;
+                void Prepare(Nest copy)
+                {
+                    NestRecordFactory.ApplyMetadata(copy, record);
+                    kerf = CommonLineSettings.GiveToRenest(copy, _machines);
+                }
+                var (renested, outcome) = await SheetSizeTrials.NestCopyAsync(archive, Prepare, sizes, ledger, engineName, cancellationToken,
                     limit, notifier);
 
                 var sb = new StringBuilder();
@@ -323,6 +331,9 @@ namespace OpenNest.Mcp.Tools
                 }
                 if (outcome.Note.Length > 0)
                     sb.AppendLine($"Auto Nest: {outcome.Note}");
+                if (outcome.Nested
+                    && CommonLineSettings.Describe(renested, renested.Drawings, renested.Plates, kerf) is { } commonLines)
+                    sb.AppendLine(commonLines);
                 AppendLayout(sb, renested, "");
 
                 if (!save)

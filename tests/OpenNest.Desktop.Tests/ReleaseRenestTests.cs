@@ -1,3 +1,5 @@
+using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CommonLines;
 using OpenNest.Data;
 using OpenNest.Data.MaterialLedger;
 using OpenNest.Engine;
@@ -342,5 +344,23 @@ public class ReleaseRenestTests
                 return plates;
             },
             CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EveryStagePairsOnCommonLines_AtTheKerfThePlatesHadBeforeTheyWereCleared()
+    {
+        var ledger = new FakeLedger { Stock = Stock(Sheet("S-1", 48, 48)) };
+        var nest = NestOf(10, 24);
+        nest.CommonLineUsage = CommonLineUsage.Whenever;
+        nest.PlateDefaults.PartSpacing = 0.375;
+        nest.Drawings.Single().AllowCommonLine = true;
+        nest.CreatePlate().CuttingParameters = new CuttingParameters { Kerf = 0.03 };
+
+        var result = await Release(ledger.Create(), nest);
+
+        Assert.True(result.Nested, result.Note);
+        Assert.Contains(nest.Plates, plate => plate.StockItemCodes.Count > 0 && plate.CommonLines.Count > 0);
+        Assert.Contains(nest.Plates, plate => plate.StockItemCodes.Count == 0 && plate.CommonLines.Count > 0);
+        Assert.All(nest.Plates.SelectMany(plate => plate.CommonLines), group => Assert.Equal(0.03, group.Kerf));
     }
 }

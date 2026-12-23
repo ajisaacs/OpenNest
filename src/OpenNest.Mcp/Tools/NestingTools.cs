@@ -696,24 +696,13 @@ namespace OpenNest.Mcp.Tools
         /// cutting settings', unless they are for another job, else the machine's for this one.
         /// Zero, for no common lines, when the nest wants none or neither gives a kerf.
         /// </summary>
-        private double CommonLineKerfFor(Plate template)
-        {
-            if (_session.Nest.CommonLineUsage == CommonLineUsage.Off)
-                return 0;
-            var own = template.CuttingParameters;
-            if (own != null && _machines?.CuttingSettingsMismatch(own, _session.Nest) == null && CommonLineKerf.Of(own) is > 0 and var kerf)
-                return kerf;
-            return CommonLineKerf.Of(_machines?.SavedMachineCuttingSettings(_session.Nest, out _)?.Parameters);
-        }
+        private double CommonLineKerfFor(Plate template) =>
+            CommonLineKerf.Of(CommonLineSettings.For(_session.Nest, new[] { template.CuttingParameters }, _machines));
 
         private void AppendCommonLines(StringBuilder sb, IEnumerable<NestItem> items, IEnumerable<Plate> plates, double kerf)
         {
-            if (_session.Nest.CommonLineUsage == CommonLineUsage.Off || !items.Any(item => item.Drawing.AllowCommonLine))
-                return;
-            sb.AppendLine(kerf > 0
-                ? $"  Common lines: {plates.Sum(plate => plate.CommonLines.Count)} group(s) at kerf {NestServerText.Number(kerf)}"
-                : "  Common lines: none, because no kerf is known: neither the plate's cutting settings nor the nest's machine "
-                    + "gives one for this material and thickness.");
+            if (CommonLineSettings.Describe(_session.Nest, items.Select(item => item.Drawing), plates, kerf) is { } line)
+                sb.AppendLine($"  {line}");
         }
 
         // Nothing fit with every clamp in place, so the operator has to pull these before cutting.
