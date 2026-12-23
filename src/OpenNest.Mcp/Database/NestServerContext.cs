@@ -75,6 +75,12 @@ public sealed class NestServerContext : IDisposable
     /// <summary>True when MaterialLedger stock is offered before the sheet sizes.</summary>
     public bool HasLedger => _createLedger != null;
 
+    /// <summary>
+    /// How a save re-checks a nest's ledger codes; null when the ledger is not set up, so only
+    /// the codes on other nests are checked.
+    /// </summary>
+    public LedgerReaders LedgerReaders { get; init; }
+
     public Task<NewNest> CreateNestAsync(SetReleaseGroup group) => _createNest(group);
 
     /// <summary>The ledger stock for one run, or null when the ledger is not set up.</summary>
@@ -158,15 +164,22 @@ public sealed class NestServerContext : IDisposable
         var newNests = new NewNestSource(machines, new NewNestUserSettingsFile(UserSettingsFile.DefaultPath), () => nests);
 
         var ledgerSettings = MaterialLedgerSettings.Load(MaterialLedgerSettings.DefaultPath, UnprotectLedgerKey);
-        Func<Guid, ReleaseLedgerStock> ledger = !ledgerSettings.IsConfigured
+        var readers = !ledgerSettings.IsConfigured
             ? null
-            : exclude => new ReleaseLedgerStock(
+            : new LedgerReaders(
                 (material, grade, thicknessIn, token) => new MaterialLedgerClient(LedgerHttp, ledgerSettings)
                     .GetStockAsync(material, grade, thicknessIn, token),
+                (id, token) => new MaterialLedgerClient(LedgerHttp, ledgerSettings).GetHoldsAsync(id, token));
+        Func<Guid, ReleaseLedgerStock> ledger = readers == null
+            ? null
+            : exclude => new ReleaseLedgerStock(readers.ReadStock,
                 token => LedgerCodesInUse.ReadAsync(nests, exclude, token));
 
         return new NestServerContext(url, library, sets, nests, group => newNests.CreateAsync(group),
-            SavedEngine, ledger, Environment.UserName, library, sets, nests, shared);
+            SavedEngine, ledger, Environment.UserName, library, sets, nests, shared)
+        {
+            LedgerReaders = readers,
+        };
     }
 
     /// <summary>The engine the desktop last used, resolved against the loaded engines.</summary>

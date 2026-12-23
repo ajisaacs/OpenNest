@@ -34,16 +34,19 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "save_server_nest", Title = "Save Nest to Server", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-        [Description("Save the session's nest, with its layout and applied cutting plans, to the nest server. A nest loaded from the server is saved as its next revision; any other becomes a new nest. Refused when the nest was saved on the server since the session read it, when it is Has Been Cut there, when another nest has the name, or when the nest has no drawings, material or thickness. Returns the name, id, revision, and each plate's plan status.")]
+        [Description("Save the session's nest, with its layout and applied cutting plans, to the nest server. A nest loaded from the server is saved as its next revision; any other becomes a new nest. Refused when the nest was saved on the server since the session read it, when it is Has Been Cut there, when another nest has the name, when a MaterialLedger stock code on its plates is on another open nest or no longer free (unless stockCodes says what to do), or when the nest has no drawings, material or thickness. Returns the name, id, revision, and each plate's plan status.")]
         public Task<string> SaveServerNest(
             [Description("Name to save it under (default: the nest's own). A new nest with no name, or given an empty one, gets the server's next nest number")] string name = null,
             [Description("New notes, replacing the current ones; empty string clears them")] string notes = null,
-            [Description("Save a nest loaded from the server as a new nest instead, leaving the original as it is; needs a name no other nest has")] bool asNew = false,
+            [Description("Save a nest loaded from the server as a new nest instead, leaving the original as it is; needs a name no other nest has. A copy of a Has Been Cut nest starts as Draft")] bool asNew = false,
+            [Description("What to do with MaterialLedger stock codes another nest holds or the ledger no longer has free: remove takes them off the plates, keep saves with them. Omit to be refused with the list")] string stockCodes = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
                 if (SaveRefusal(_session.Nest) is { } refusal)
                     return Error(refusal);
+                if (SaveStockCodes.ChoiceRefusal(stockCodes) is { } choiceError)
+                    return Error(choiceError);
                 var (earlier, settleError) = await SettleEarlierSaveAsync(cancellationToken);
                 if (settleError != null)
                     return Error(settleError);
@@ -58,8 +61,18 @@ namespace OpenNest.Mcp.Tools
                 if (nameError != null)
                     return Error(nameError);
 
+                var nest = _session.Nest;
+                // A cut nest cannot be saved again, so its copy is a new one to work on.
+                var reopened = asNew && NestStatuses.IsReadOnly(nest.Status);
+                var status = reopened ? NestStatus.Draft : nest.Status;
+                var codes = await SaveStockCodes.ReviewAsync(_server, nest, isNew ? Guid.Empty : save.Id, status, stockCodes,
+                    cancellationToken);
+                if (codes.Refusal != null)
+                    return Error(codes.Refusal);
+
                 var (oldId, oldRevision) = (save.Id, save.Revision);
-                var (saved, error) = await save.SaveAsync(_server, saveName, notes ?? _session.Nest.Notes, asNew, cancellationToken);
+                var values = new SaveValues(saveName, notes ?? nest.Notes, status, codes.Removed);
+                var (saved, error) = await save.SaveAsync(_server, values, asNew, cancellationToken);
                 if (saved == null)
                     return Error(error);
 
@@ -69,6 +82,9 @@ namespace OpenNest.Mcp.Tools
                     : $"Saved {saved.Name} revision {saved.Revision} (was {oldRevision}).");
                 if (isNew && oldId != Guid.Empty)
                     sb.AppendLine($"The session now holds this new nest; the one it came from (id {oldId}) is unchanged.");
+                if (reopened)
+                    sb.AppendLine("It starts as Draft: the nest it was copied from Has Been Cut, which is read-only.");
+                sb.Append(codes.Report);
                 AppendSaved(sb, saved);
                 return sb.ToString();
             });

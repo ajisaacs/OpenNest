@@ -148,7 +148,16 @@ saved nest and puts the plan back.
   the server gives none the save is refused, and this PC's counter is never used. Whatever replaces
   the nest in the session starts without a record on the server.
 - `asNew: true` saves a loaded nest as a new one under the `name` it then needs; the original is
-  unchanged and the session goes on with the new nest, as with Save As.
+  unchanged and the session goes on with the new nest, as with Save As. A copy of a nest that
+  [Has Been Cut](cut-nests.md) starts as Draft, since it could not be saved again otherwise.
+- **MaterialLedger stock codes** on the plates are re-checked before every save as the desktop's save does
+  (`LedgerCodeReview`): against the codes on other open nests and, when the ledger is set up on this PC, its
+  free stock and this nest's own holds. For a new nest or an `asNew` copy, the original counts as another
+  nest, a cut one included. A code that is not the nest's to use refuses the save, naming the code, the plate and why (such as
+  the nest holding it), unless `stockCodes` is `remove`, which takes those codes off the plates and keeps the
+  layout, or `keep`, which saves with them; both list them. A ledger that is set up but cannot be read never
+  blocks: as on the desktop the codes are then not checked at all, other nests included, and the answer says so.
+  Without a ledger the other nests are still checked. A nest saved as Has Been Cut is not checked.
 - `name` also renames a loaded nest and `notes` replaces its notes. A name another live nest has is
   refused, case ignored.
 - Refused as well: a nest with no drawings, no material or no thickness (`update_nest` sets them), and

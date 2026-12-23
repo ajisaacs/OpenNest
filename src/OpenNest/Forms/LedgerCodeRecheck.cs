@@ -71,47 +71,16 @@ namespace OpenNest.Forms
             // and the nest cannot change them anyway.
             if (form.IsReadOnly || !LedgerCodeCheck.HasCodes(nest.Plates) || !ledgerConfigured())
                 return true;
-            var material = nest.Material?.Name?.Trim() ?? "";
-            if (material.Length == 0 || !(nest.Thickness > 0))
-                return true;
 
-            var remoteId = asCopy ? Guid.Empty : form.Document.RemoteId;
-            LedgerStockResult stock;
-            LedgerHoldsResult holds;
-            LedgerCodesInUse inUse;
-            try
-            {
-                var stockTask = fetchStock(material, nest.Material.Grade?.Trim() ?? "",
-                    LedgerStockMapper.ThicknessInches(nest.Thickness, nest.Units), CancellationToken.None);
-                var holdsTask = remoteId == Guid.Empty
-                    ? Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>()))
-                    : fetchHolds(remoteId, CancellationToken.None);
-                var inUseTask = fetchCodesInUse(remoteId, CancellationToken.None);
-                await Task.WhenAll(stockTask, holdsTask, inUseTask);
-                (stock, holds, inUse) = (stockTask.Result, holdsTask.Result, inUseTask.Result);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                showStatus($"Ledger codes not re-checked: {ex.Message}");
-                return !form.IsDisposed;
-            }
+            var review = await LedgerCodeReview.RunAsync(nest, asCopy ? Guid.Empty : form.Document.RemoteId,
+                new LedgerReaders(fetchStock.Invoke, fetchHolds), fetchCodesInUse, CancellationToken.None);
             if (form.IsDisposed)
                 return false;
-
-            // The nest's own holds tell its sheets from ones taken by other work; without them
-            // every held sheet would look taken.
-            if (stock is not LedgerStockResult.Ok ok || holds is not LedgerHoldsResult.Ok held)
-            {
-                if ((Unavailable(stock) ?? Unavailable(holds)) is { } reason)
-                    showStatus($"Ledger codes not re-checked: {reason}");
-                return true;
-            }
-
-            var conflicts = LedgerCodeCheck.Find(nest.Plates, ok.Items, held.Holds, inUse);
+            var conflicts = review.Conflicts;
             if (conflicts.Count == 0)
             {
-                if (!inUse.IsKnown)
-                    showStatus($"Ledger codes checked against MaterialLedger only; other nests not checked: {inUse.Unavailable}");
+                if (review.Note != null)
+                    showStatus(review.Note);
                 return true;
             }
 
@@ -131,25 +100,6 @@ namespace OpenNest.Forms
                     return false;
             }
         }
-
-        private static string Unavailable(LedgerStockResult result) => result switch
-        {
-            LedgerStockResult.Ok => null,
-            LedgerStockResult.NotConfigured => null,
-            LedgerStockResult.Unmapped => "MaterialLedger has no mapping for this material",
-            LedgerStockResult.Unauthorized => "MaterialLedger rejected the API key",
-            LedgerStockResult.Unreachable unreachable => $"MaterialLedger unreachable ({unreachable.Reason})",
-            _ => "MaterialLedger did not answer",
-        };
-
-        private static string Unavailable(LedgerHoldsResult result) => result switch
-        {
-            LedgerHoldsResult.Ok => null,
-            LedgerHoldsResult.NotConfigured => null,
-            LedgerHoldsResult.Unauthorized => "MaterialLedger rejected the API key",
-            LedgerHoldsResult.Unreachable unreachable => $"MaterialLedger unreachable ({unreachable.Reason})",
-            _ => "MaterialLedger did not answer",
-        };
 
         private static Choice Ask(IWin32Window owner, string action, IReadOnlyList<LedgerCodeConflict> conflicts)
         {

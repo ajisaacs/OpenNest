@@ -5,6 +5,7 @@ using mcp::OpenNest.Mcp.Database;
 using mcp::OpenNest.Mcp.Tools;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
+using OpenNest.Data.MaterialLedger;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
 using OpenNest.IO;
@@ -323,6 +324,131 @@ public sealed class McpSaveServerNestTests : IDisposable
 
         Assert.StartsWith("Saved N26-0001 revision 2 (was 1).", await tools.SaveServerNest());
         Assert.Single(await nests.ListAsync());
+    }
+
+    /// <summary>A stored nest whose sheet is the ledger's SYN-1.</summary>
+    private async Task<NestRecord> StoreCodedAsync(string name, NestStatus status = NestStatus.Draft)
+    {
+        var nest = TwoSquares(name);
+        nest.Status = status;
+        nest.Plates[0].StockItemCodes = ["SYN-1"];
+        var bytes = SheetSizeTrials.Write(nest);
+        return await nests.UploadAsync(bytes, NestRecordFactory.FromNest(nest, Guid.NewGuid(), bytes.LongLength));
+    }
+
+    private async Task<string[]> NestsHoldingAsync(string code) =>
+        (await nests.GetStockCodesInUseAsync(Guid.Empty)).Where(use => use.ItemCode == code).Select(use => use.NestName).Order().ToArray();
+
+    [Fact]
+    public async Task ACopyOfANestOnALedgerSheet_IsRefused()
+    {
+        await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+
+        var refused = await tools.SaveServerNest(name: "N26-0002", asNew: true);
+
+        Assert.StartsWith("Error:", refused);
+        Assert.Contains("plate 0: SYN-1", refused);
+        Assert.Contains("n nest N26-0001", refused);
+        Assert.Contains("stockCodes", refused);
+        Assert.Single(await nests.ListAsync());
+        // The nest's own code is no conflict in a plain save.
+        Assert.StartsWith("Saved N26-0001 revision 2", await tools.SaveServerNest());
+    }
+
+    [Fact]
+    public async Task ASheetAnotherNestTookSinceTheLoad_IsRefused()
+    {
+        var stored = await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        await StoreCodedAsync("N26-0002");
+
+        var refused = await tools.SaveServerNest();
+
+        Assert.StartsWith("Error:", refused);
+        Assert.Contains("n nest N26-0002", refused);
+        Assert.Equal(1, (await CurrentAsync(stored.Id)).Revision);
+        Assert.Equal(["SYN-1"], session.Nest.Plates[0].StockItemCodes);
+    }
+
+    [Theory]
+    [InlineData("keep", new[] { "N26-0001", "N26-0002" })]
+    [InlineData("remove", new[] { "N26-0001" })]
+    public async Task StockCodes_SaysWhatBecomesOfATakenSheet(string choice, string[] holders)
+    {
+        await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        Assert.StartsWith("Error: unknown stockCodes", await tools.SaveServerNest(name: "N26-0002", asNew: true, stockCodes: "drop"));
+
+        var created = await tools.SaveServerNest(name: "N26-0002", asNew: true, stockCodes: choice);
+
+        Assert.StartsWith("Created N26-0002 revision 1.", created);
+        Assert.Contains("- plate 0: SYN-1: On nest N26-0001", created);
+        Assert.Equal(holders, await NestsHoldingAsync("SYN-1"));
+        Assert.Equal(2, session.Nest.Plates[0].Parts.Count);
+    }
+
+    [Fact]
+    public async Task ARemovedCode_ComesBackWhenTheSaveFails()
+    {
+        await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        network.DropNextWrite = true;
+
+        Assert.StartsWith("Error: Nothing was saved.", await tools.SaveServerNest(name: "N26-0002", asNew: true, stockCodes: "remove"));
+
+        Assert.Equal(["SYN-1"], session.Nest.Plates[0].StockItemCodes);
+    }
+
+    [Fact]
+    public async Task ACopyOfACutNest_DoesNotClaimTheSheetsItUsed()
+    {
+        await StoreCodedAsync("N26-0001", NestStatus.HasBeenCut);
+        await input.LoadNest("N26-0001");
+
+        Assert.Contains("SYN-1: On nest N26-0001 (Has Been Cut)", await tools.SaveServerNest(name: "N26-0002", asNew: true));
+        Assert.StartsWith("Created", await tools.SaveServerNest(name: "N26-0002", asNew: true, stockCodes: "remove"));
+        Assert.Empty(session.Nest.Plates[0].StockItemCodes);
+    }
+
+    [Theory]
+    [InlineData(true, true, "Error: MaterialLedger stock codes", "Not free in MaterialLedger")]
+    [InlineData(false, true, "Saved N26-0001 revision 2", "Note: Ledger codes not re-checked: MaterialLedger unreachable (no answer).")]
+    [InlineData(true, false, "Saved N26-0001 revision 2", "Plates: 1")]
+    public async Task ASave_AsksAConfiguredLedger_WhichNeverBlocksWhenUnreachable(bool reachable, bool gone, string start, string says)
+    {
+        await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        LedgerStockItem[] free = gone ? [] : [new LedgerStockItem("SYN-1", 1, LedgerItemKinds.FullSheet, 48, 96, 1,
+            LedgerItemShapes.Rectangular, "R1", "Rack 1", null, null, DateTime.UnixEpoch)];
+        LedgerStockResult stock = reachable
+            ? new LedgerStockResult.Ok(Array.Empty<LedgerStockSpec>(), free)
+            : new LedgerStockResult.Unreachable("no answer");
+        using var withLedger = new NestServerContext(context.ServerUrl, library, sets, nests,
+            _ => throw new InvalidOperationException("No new nests here."), () => "Rectangles", null, "Synthetic operator")
+        {
+            LedgerReaders = new LedgerReaders((_, _, _, _) => Task.FromResult(stock),
+                (_, _) => Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>()))),
+        };
+
+        var answer = await new SessionServerTools(session, withLedger).SaveServerNest();
+
+        Assert.StartsWith(start, answer);
+        Assert.Contains(says, answer);
+    }
+
+    [Fact]
+    public async Task ACopyOfACutNest_StartsAsADraft_ThatCanBeSavedAgain()
+    {
+        var stored = await StoreAsync("N26-0001", NestStatus.HasBeenCut);
+        await input.LoadNest("N26-0001");
+
+        var created = await tools.SaveServerNest(name: "N26-0002", asNew: true);
+
+        Assert.StartsWith("Created N26-0002 revision 1.", created);
+        Assert.Contains("starts as Draft", created);
+        Assert.Equal(NestStatus.HasBeenCut, (await CurrentAsync(stored.Id)).Status);
+        Assert.StartsWith("Saved N26-0002 revision 2 (was 1).", await tools.SaveServerNest());
     }
 
     private async Task LoadOrMakeAsync(bool loaded)

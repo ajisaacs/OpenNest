@@ -50,13 +50,36 @@ public static class LedgerCodeCheck
                 parts.Add("not free in MaterialLedger");
             else if (free < count)
                 parts.Add($"only {free} of the {count} sheets needed free in MaterialLedger");
-            var nests = inUse.NestsUsing(code);
-            if (nests.Count > 0)
-                parts.Add((nests.Count == 1 ? "on nest " : "on nests ") + string.Join(", ", nests));
+            if (OnOtherNests(code, inUse) is { } nests)
+                parts.Add(nests);
             if (parts.Count > 0)
                 reasons[code] = Capitalize(string.Join("; ", parts));
         }
+        return PerPlate(plates, reasons);
+    }
 
+    /// <summary><see cref="Find"/> without a ledger to ask: only the codes other open nests hold.</summary>
+    public static IReadOnlyList<LedgerCodeConflict> FindOnOtherNests(IList<Plate> plates, LedgerCodesInUse inUse)
+    {
+        ArgumentNullException.ThrowIfNull(plates);
+        ArgumentNullException.ThrowIfNull(inUse);
+        var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var code in plates.SelectMany(plate => plate.StockItemCodes).Distinct(StringComparer.Ordinal))
+        {
+            if (OnOtherNests(code, inUse) is { } nests)
+                reasons[code] = Capitalize(nests);
+        }
+        return PerPlate(plates, reasons);
+    }
+
+    private static string? OnOtherNests(string code, LedgerCodesInUse inUse)
+    {
+        var nests = inUse.NestsUsing(code);
+        return nests.Count == 0 ? null : (nests.Count == 1 ? "on nest " : "on nests ") + string.Join(", ", nests);
+    }
+
+    private static List<LedgerCodeConflict> PerPlate(IList<Plate> plates, IReadOnlyDictionary<string, string> reasons)
+    {
         var conflicts = new List<LedgerCodeConflict>();
         for (var i = 0; i < plates.Count; i++)
         {

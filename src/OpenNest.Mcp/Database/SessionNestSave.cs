@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenNest.Data;
+using OpenNest.Data.MaterialLedger;
 
 namespace OpenNest.Mcp.Database;
 
@@ -15,9 +18,9 @@ internal sealed class SessionNestSave
     private readonly Nest _nest;
     private readonly NestSaveSession _session = new();
 
-    // What an unconfirmed save sent: a new revision's archive, and the name and notes it set.
+    // What an unconfirmed save sent: a new revision's archive, and what it changed in the nest.
     private byte[] _sentRevision;
-    private SentText _sentText;
+    private AppliedSave _applied;
 
     public SessionNestSave(Nest nest)
     {
@@ -48,35 +51,33 @@ internal sealed class SessionNestSave
             ? await _session.ReconcilePendingCreateAsync(server.Nests, server.ServerUrl, token)
             : await FindSentRevisionAsync(server, token);
         if (found == null)
-            _sentText?.Undo(_nest);
-        _sentText = null;
+            _applied?.Undo(_nest);
+        _applied = null;
         return found;
     }
 
     /// <summary>
-    /// Saves the nest under this name and notes: as its record's next revision, or as a new
+    /// Saves the nest with <paramref name="values"/>: as its record's next revision, or as a new
     /// record when it has none or <paramref name="asNew"/>. A failed save is looked up on the
     /// server at once. Null and an error saying what the server holds when it was not stored
-    /// or that cannot be told; the nest then keeps its name and notes unless it may be stored.
+    /// or that cannot be told; the nest is then as it was before unless it may be stored.
     /// </summary>
-    public async Task<(NestRecord Saved, string Error)> SaveAsync(NestServerContext server, string name,
-        string notes, bool asNew, CancellationToken token)
+    public async Task<(NestRecord Saved, string Error)> SaveAsync(NestServerContext server, SaveValues values,
+        bool asNew, CancellationToken token)
     {
         var copy = asNew && IsBound;
         // A copy that never reached the server must not hold up a save of the nest itself.
         if (_session.PendingCreateWasCopy && !copy)
             _session.Bind(Id, _session.ServerUrl, Revision);
 
-        _sentText = new SentText(_nest.Name, name, _nest.Notes, notes);
-        _nest.Name = name;
-        _nest.Notes = notes;
+        _applied = new AppliedSave(_nest, values);
         var archive = SheetSizeTrials.Write(_nest);
         _sentRevision = IsBound && !copy ? archive : null;
         try
         {
             var saved = await _session.SaveAsync(server.Nests, server.ServerUrl, _nest, archive, copy, token);
             _sentRevision = null;
-            _sentText = null;
+            _applied = null;
             return (saved, null);
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
@@ -115,15 +116,43 @@ internal sealed class SessionNestSave
         return isOurs ? now : null;
     }
 
-    private sealed record SentText(string OldName, string Name, string OldNotes, string Notes)
+    /// <summary>A save's values put into the nest, and what they replaced.</summary>
+    private sealed class AppliedSave
     {
-        /// <summary>Puts back the old name and notes, except one changed since.</summary>
+        private readonly SaveValues _values;
+        private readonly (string Name, string Notes, NestStatus Status) _old;
+        private readonly List<(Plate Plate, IReadOnlyList<string> Old, IReadOnlyList<string> Kept)> _codes = new();
+
+        public AppliedSave(Nest nest, SaveValues values)
+        {
+            _values = values;
+            _old = (nest.Name, nest.Notes, nest.Status);
+            (nest.Name, nest.Notes, nest.Status) = (values.Name, values.Notes, values.Status);
+            foreach (var plate in nest.Plates)
+            {
+                var old = plate.StockItemCodes.ToList();
+                if (LedgerCodeCheck.Remove(new[] { plate }, values.RemovedStockCodes) > 0)
+                    _codes.Add((plate, old, plate.StockItemCodes.ToList()));
+            }
+        }
+
+        /// <summary>Puts back what was replaced, except a value changed since.</summary>
         public void Undo(Nest nest)
         {
-            if (nest.Name == Name)
-                nest.Name = OldName;
-            if (nest.Notes == Notes)
-                nest.Notes = OldNotes;
+            if (nest.Name == _values.Name)
+                nest.Name = _old.Name;
+            if (nest.Notes == _values.Notes)
+                nest.Notes = _old.Notes;
+            if (nest.Status == _values.Status)
+                nest.Status = _old.Status;
+            foreach (var (plate, old, kept) in _codes)
+            {
+                if (plate.StockItemCodes.SequenceEqual(kept))
+                    plate.StockItemCodes = old;
+            }
         }
     }
 }
+
+/// <summary>What a save sets in the nest it saves: its text, its status and the ledger codes it takes off the plates.</summary>
+internal sealed record SaveValues(string Name, string Notes, NestStatus Status, IReadOnlyList<string> RemovedStockCodes);
