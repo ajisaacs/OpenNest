@@ -58,7 +58,7 @@ public static class ReportPdf
 
     /// <summary>
     /// Each summary part card's text, lines joined by '\n', in reading order (page, row, column).
-    /// A card ends with its "Plates:" line; header, footer and the weight note are excluded.
+    /// A card ends with its "Plates" line; header, footer and the weight note are excluded.
     /// </summary>
     public static List<string> PartCards(string path)
     {
@@ -95,9 +95,10 @@ public static class ReportPdf
                 {
                     if (lines.Count == 0)
                         start = row.Top;
-                    var text = Join(row.Words);
+                    // Poppler reads the narrow spaces around a count's slash as a space or as none.
+                    var text = Regex.Replace(Join(row.Words), @"(\d) ?/ ?(\d)", "$1 / $2");
                     lines.Add(text);
-                    if (text.StartsWith("Plates:", StringComparison.Ordinal))
+                    if (text.StartsWith("Plates ", StringComparison.Ordinal))
                     {
                         cards.Add((page, start, column, string.Join("\n", lines)));
                         lines.Clear();

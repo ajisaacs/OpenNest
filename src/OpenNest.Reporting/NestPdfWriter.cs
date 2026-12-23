@@ -28,6 +28,8 @@ public static class NestPdfWriter
     private const double CardWidth = (PortraitWidth - (CardsPerRow - 1) * CardGap) / CardsPerRow;
     private const double CardThumbnailHeight = 50;
     private const double CardFontSize = 8;
+    // Between a card's ID and name, and at least this between a label and its value.
+    private const double CardTextGap = 5;
     private const double PortraitWidth = 540;
     // Letter, landscape.
     private const double PageHeight = 612;
@@ -311,6 +313,7 @@ public static class NestPdfWriter
         }
 
         Row? row = null;
+        var nameLines = 1;
         for (var index = 0; index < snapshot.Drawings.Length; index++)
         {
             if (index % CardsPerRow == 0)
@@ -329,33 +332,34 @@ public static class NestPdfWriter
                 table.Format.Font.Size = CardFontSize;
                 row = table.AddRow();
                 row.VerticalAlignment = VerticalAlignment.Top;
+                // Every card in the row leaves room for its longest name, so the pictures line up.
+                nameLines = snapshot.Drawings.Skip(index).Take(CardsPerRow).Max(drawing => CardName(drawing).Count);
             }
-            AddPartCard(row!.Cells[index % CardsPerRow * 2], snapshot, snapshot.Drawings[index]);
+            AddPartCard(row!.Cells[index % CardsPerRow * 2], snapshot, snapshot.Drawings[index], nameLines);
         }
     }
 
-    private static void AddPartCard(Cell cell, NestReportSnapshot snapshot, ReportDrawing drawing)
+    private static void AddPartCard(Cell cell, NestReportSnapshot snapshot, ReportDrawing drawing, int nameLines)
     {
         var context = $"Drawing {drawing.Id}";
-        var inner = CardWidth - 2 * CellPadding;
+        const double inner = CardWidth - 2 * CellPadding;
         cell.Borders.Visible = true;
         cell.Borders.Width = 0.5;
         cell.Borders.Color = Colors.Gray;
 
-        // ID on the left; a shortage or extra on the right. Complete parts show no status.
+        // The ID, then the name beside it; a wrapped name stays clear of the ID.
         var title = cell.AddParagraph();
         title.Format.Font.Bold = true;
-        title.Format.Font.Size = BodyFontSize;
-        title.Format.TabStops.AddTabStop(Unit.FromPoint(inner - 1), TabAlignment.Right);
-        title.AddText(drawing.Id);
-        if (drawing.Shortage > 0 || drawing.Extra > 0)
+        title.Format.TabStops.AddTabStop(Unit.FromPoint(CardNameLeft(drawing)));
+        title.AddFormattedText(drawing.Id).Font.Size = BodyFontSize;
+        var name = CardName(drawing);
+        for (var line = 0; line < nameLines; line++)
         {
+            if (line > 0)
+                title.AddLineBreak();
             title.AddTab();
-            var status = title.AddFormattedText(drawing.Shortage > 0
-                ? $"SHORT {drawing.Shortage.ToString(Invariant)}"
-                : $"EXTRA {drawing.Extra.ToString(Invariant)}");
-            status.Color = drawing.Shortage > 0 ? Colors.DarkRed : Colors.Black;
-            status.Font.Size = CardFontSize;
+            // MigraDoc drops an empty last line, so a shorter name is padded with a blank that prints.
+            title.AddText(line < name.Count ? name[line] : "\u00a0");
         }
 
         var picture = cell.AddParagraph();
@@ -366,22 +370,56 @@ public static class NestPdfWriter
         image.Width = Unit.FromPoint(inner);
         image.Height = Unit.FromPoint(CardThumbnailHeight);
 
-        var name = cell.AddParagraph();
-        name.Format.Font.Bold = true;
-        AddLines(name, ReportText.Cell(drawing.Name, CardFont(true), inner, context));
-
-        var details = cell.AddParagraph();
-        details.Format.SpaceBefore = Unit.FromPoint(1);
-        string[] lines =
-        [
-            $"Size: {PartSize(snapshot, drawing.Geometry.Bounds)}",
-            $"Weight: {PartWeight(snapshot, drawing)}",
-            .. TotalWeight(snapshot, drawing),
-            $"Required {drawing.Required.ToString(Invariant)}, nested {drawing.Nested.ToString(Invariant)}",
-            $"Plates: {ReportText.Ranges(drawing.Plates)}",
-        ];
-        AddLines(details, lines.SelectMany(line => ReportText.Cell(line, CardFont(false), inner, context)).ToList());
+        AddCardQuantity(cell, drawing, context);
+        AddCardFact(cell, "Size", PartSize(snapshot, drawing.Geometry.Bounds), context);
+        AddCardFact(cell, "Weight (each)", PartWeight(snapshot, drawing.Weight), context);
+        // All nested copies; omitted when it would repeat the single-part weight.
+        if (drawing.Weight is { } each && drawing.Nested > 1)
+            AddCardFact(cell, "Weight (total)", PartWeight(snapshot, each * drawing.Nested), context);
+        AddCardFact(cell, "Plates", ReportText.Ranges(drawing.Plates), context);
     }
+
+    private static double CardNameLeft(ReportDrawing drawing) =>
+        ReportText.Size(drawing.Id, BodyFont(true)).Width + CardTextGap;
+
+    private static List<string> CardName(ReportDrawing drawing) => ReportText.Cell(drawing.Name, CardFont(true),
+        CardWidth - 2 * CellPadding - CardNameLeft(drawing), $"Drawing {drawing.Id}");
+
+    /// <summary>
+    /// Nested over required, the one bold value. A shortage or extra is named on its own line below,
+    /// so its count is not read as part of the others; complete parts show no status.
+    /// </summary>
+    private static void AddCardQuantity(Cell cell, ReportDrawing drawing, string context)
+    {
+        var value = $"{drawing.Nested.ToString(Invariant)} / {drawing.Required.ToString(Invariant)}";
+        if (drawing.Shortage > 0)
+            value += $"\nSHORT {drawing.Shortage.ToString(Invariant)}";
+        else if (drawing.Extra > 0)
+            value += $"\nEXTRA {drawing.Extra.ToString(Invariant)}";
+        AddCardFact(cell, "Nested", value, context, true, drawing.Shortage > 0 ? Colors.DarkRed : Colors.Black);
+    }
+
+    /// <summary>One card line: a gray label on the left, its value against the right edge.</summary>
+    private static void AddCardFact(Cell cell, string label, string value, string context, bool bold = false,
+        Color? color = null)
+    {
+        var lines = ReportText.Cell(value, CardFont(bold), CardValueWidth(label), context);
+        for (var line = 0; line < lines.Count; line++)
+        {
+            // A paragraph per line: MigraDoc ignores a right tab after a line break.
+            var paragraph = cell.AddParagraph();
+            paragraph.Format.TabStops.AddTabStop(Unit.FromPoint(CardWidth - 2 * CellPadding - 1), TabAlignment.Right);
+            if (line == 0)
+                paragraph.AddFormattedText(label).Color = Colors.DimGray;
+            paragraph.AddTab();
+            var text = paragraph.AddFormattedText(lines[line]);
+            text.Bold = bold;
+            text.Color = color ?? Colors.Black;
+        }
+    }
+
+    private static double CardValueWidth(string label) =>
+        CardWidth - 2 * CellPadding - ReportText.Size(label, CardFont(false)).Width - CardTextGap;
 
     private static string PartSize(NestReportSnapshot snapshot, ReportBounds bounds) =>
         $"{Dimension(bounds.Width)} x {Dimension(bounds.Length)} {snapshot.Units}";
@@ -389,14 +427,8 @@ public static class NestPdfWriter
     /// <summary>Bounding-box sizes to shop precision; sheet sizes keep <see cref="Number"/>.</summary>
     private static string Dimension(double value) => value.ToString("0.###", Invariant);
 
-    private static string PartWeight(NestReportSnapshot snapshot, ReportDrawing drawing) =>
-        drawing.Weight is { } each ? $"{Weight(each)} {snapshot.WeightUnits} ea" : "-";
-
-    /// <summary>All nested copies; omitted when it would repeat the single-part weight.</summary>
-    private static string[] TotalWeight(NestReportSnapshot snapshot, ReportDrawing drawing) =>
-        drawing.Weight is { } each && drawing.Nested > 1
-            ? [$"Total weight: {Weight(each * drawing.Nested)} {snapshot.WeightUnits}"]
-            : [];
+    private static string PartWeight(NestReportSnapshot snapshot, double? weight) =>
+        weight is { } value ? $"{Weight(value)} {snapshot.WeightUnits}" : "-";
 
     private static string WeightNote(NestReportSnapshot snapshot) => snapshot.Thickness > 0
         ? "Weights need a material density; parts without one show \"-\"."

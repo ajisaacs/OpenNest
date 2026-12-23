@@ -37,10 +37,10 @@ public sealed class NestPdfLayoutTests : IDisposable
         // Weights: net area x 0.125 in x 0.2836 lb/in^3; the 10 x 10 bracket has a 1 in radius hole.
         Assert.Equal(new[]
         {
-            "1 EXTRA 3\nBracket\nSize: 10 x 10 in\nWeight: 3.43 lb ea\nTotal weight: 27.5 lb\nRequired 5, nested 8\nPlates: 1-2, 4",
-            "2 EXTRA 2\nRotated\nSize: 2 x 4 in\nWeight: 0.28 lb ea\nTotal weight: 0.85 lb\nRequired 1, nested 3\nPlates: 1, 3",
-            "3 SHORT 4\nBracket\nSize: 2 x 3 in\nWeight: 0.21 lb ea\nTotal weight: 0.64 lb\nRequired 7, nested 3\nPlates: 1, 3",
-            "4 SHORT 3\nUnplaced\nSize: 1 x 2 in\nWeight: 0.07 lb ea\nRequired 3, nested 0\nPlates: -",
+            "1 Bracket\nNested 8 / 5\nEXTRA 3\nSize 10 x 10 in\nWeight (each) 3.43 lb\nWeight (total) 27.5 lb\nPlates 1-2, 4",
+            "2 Rotated\nNested 3 / 1\nEXTRA 2\nSize 2 x 4 in\nWeight (each) 0.28 lb\nWeight (total) 0.85 lb\nPlates 1, 3",
+            "3 Bracket\nNested 3 / 7\nSHORT 4\nSize 2 x 3 in\nWeight (each) 0.21 lb\nWeight (total) 0.64 lb\nPlates 1, 3",
+            "4 Unplaced\nNested 0 / 3\nSHORT 3\nSize 1 x 2 in\nWeight (each) 0.07 lb\nPlates -",
         }, ReportPdf.PartCards(path));
         Assert.DoesNotContain("Weights need", summary);
         Assert.Matches(@"3\s+30 x 60 in\s+1\s+2", summary);
@@ -80,9 +80,9 @@ public sealed class NestPdfLayoutTests : IDisposable
         Assert.Equal(Enumerable.Range(1, 74).Select(id => id.ToString()),
             cards.Select(card => card.Split(' ', '\n')[0]));
         // Placements first (4-43 on plate 1), then unplaced demand by ordinal name.
-        Assert.Matches(@"^43 SHORT 38\nDemand 39\nSize: 1 x 1 in\n(?:.*\n)+Required 40, nested 2\nPlates: 1$", cards[42]);
-        Assert.Matches(@"^73 SHORT 70\nDemand 69\n(?:.*\n)+Required 70, nested 0\nPlates: -$", cards[72]);
-        Assert.Matches(@"^74 SHORT 3\nUnplaced\n(?:.*\n)+Required 3, nested 0\nPlates: -$", cards[73]);
+        Assert.Matches(@"^43 Demand 39\nNested 2 / 40\nSHORT 38\nSize 1 x 1 in\n(?:.*\n)+Plates 1$", cards[42]);
+        Assert.Matches(@"^73 Demand 69\nNested 0 / 70\nSHORT 70\n(?:.*\n)+Plates -$", cards[72]);
+        Assert.Matches(@"^74 Unplaced\nNested 0 / 3\nSHORT 3\n(?:.*\n)+Plates -$", cards[73]);
 
         var platePages = pages.Where(page => page.Contains("Plate 1 of 4")).ToList();
         Assert.True(platePages.Count >= 2, $"plate 1 pages: {platePages.Count}");
@@ -181,12 +181,50 @@ public sealed class NestPdfLayoutTests : IDisposable
         // The long drawing name wraps inside its card (words past the card edge are not
         // collected) and inside its plate-table column.
         var card = ReportPdf.PartCards(path)[1].Split('\n');
-        Assert.Equal("2 EXTRA 2", card[0]);
-        var size = Array.FindIndex(card, line => line.StartsWith("Size:", StringComparison.Ordinal));
-        Assert.True(size > 2, "the long name should need several card lines");
-        Assert.Equal(longName.Replace(" ", ""), string.Concat(card[1..size]).Replace(" ", ""));
+        var nested = Array.IndexOf(card, "Nested 3 / 1");
+        Assert.True(nested > 1, "the long name should need several card lines");
+        Assert.Equal("2" + longName.Replace(" ", ""), string.Concat(card[..nested]).Replace(" ", ""));
+        // The other cards in the row leave the same room, so their details stay level.
+        var labels = ReportPdf.Words(path, Array.FindIndex(pages, page => page.Contains("EXTRA 2")) + 1)
+            .Where(word => word.Text == "Nested").ToList();
+        Assert.Equal(4, labels.Count);
+        Assert.All(labels, label => Assert.Equal(labels[0].Top, label.Top, 1));
         var platePage = Array.FindIndex(pages, page => page.Contains("Plate 1 of 4"));
         Assert.Equal(longName.Replace(" ", ""), ColumnText(path, platePage + 1, "Drawing", "Parts", "2"));
+    }
+
+    [SkippableFact]
+    public void Write_PartCardsShowACompletePartWithoutStatusAndAlignValuesRight()
+    {
+        var nest = new Nest("Card facts") { Units = Units.Inches };
+        var complete = NestReportTestData.Rectangle("Complete", 2, 3, 1);
+        var large = NestReportTestData.Rectangle("Large order", 1, 1, 123456);
+        nest.Drawings.Add(complete);
+        nest.Drawings.Add(large);
+        var plate = new Plate(24, 48) { Quantity = 1 };
+        plate.Parts.Add(new Part(complete, new Vector(1, 1)));
+        nest.Plates.Add(plate);
+        var path = Write(nest);
+
+        Assert.Equal(new[]
+        {
+            "1 Complete\nNested 1 / 1\nSize 3 x 2 in\nWeight (each) -\nPlates 1",
+            "2 Large order\nNested 0 / 123456\nSHORT 123456\nSize 1 x 1 in\nWeight (each) -\nPlates -",
+        }, ReportPdf.PartCards(path));
+        // Each line's last word ends at its card's right edge: the text starts at CardLeft and
+        // the card's width includes 3 pt of padding on both sides.
+        const double right = ReportPdf.CardLeft + ReportPdf.CardWidth - 6;
+        var words = ReportPdf.Words(path, 1).Where(word => word.Right <= right + 1).ToList();
+        foreach (var label in new[] { "Nested", "Size", "Weight", "Plates" })
+        {
+            var top = words.Last(word => word.Text == label && word.Left < ReportPdf.CardLeft + 5).Top;
+            Assert.InRange(words.Where(word => System.Math.Abs(word.Top - top) < 1).Max(word => word.Right), right - 2, right);
+        }
+        // A value's second line keeps to the right edge too.
+        var counts = ReportPdf.Words(path, 1).Where(word => word.Text.EndsWith("123456", StringComparison.Ordinal))
+            .MaxBy(word => word.Top);
+        const double secondRight = right + ReportPdf.CardWidth + ReportPdf.CardGap;
+        Assert.InRange(counts.Right, secondRight - 2, secondRight);
     }
 
     [SkippableTheory]

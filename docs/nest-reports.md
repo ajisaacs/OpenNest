@@ -182,11 +182,14 @@ plate's part table across pages with the heading row repeated, the summary's
 part cards continue row by row, and notes flow as an ordinary paragraph. No
 row, card, table or note text is ever dropped or truncated to fit a page.
 
-The summary shows each drawing as a card, four to a row: its ID, a thumbnail,
-the drawing name, its bounding-box size (width x length, to three decimals),
-the weight of one part and of all nested copies, required and nested counts,
-and its plates. A shortage (**SHORT n**, in red) or extra (**EXTRA n**) sits
-beside the ID; complete drawings show no status. Cards without a weight show
+The summary shows each drawing as a card, four to a row: its ID and name, a
+thumbnail, then one line per fact with a gray label on the left and the value
+against the right edge. **Nested** comes first, in bold, as nested / required
+counts; a shortage (**SHORT n**, in red with the counts) or extra (**EXTRA n**)
+has its own line below them, and complete drawings show no status. Next are the
+bounding-box size (width x length, to three decimals), the weight of one part
+and of all nested copies, and the plates. A name that wraps makes the whole row
+leave room for it, so the pictures line up. Cards without a weight show
 "-" with a note under the Parts heading saying what is missing. A card row is
 a one-row table, so a card never splits across pages, and the thumbnail is
 short enough (50 pt) that a full page holds five rows of typical cards. Each
@@ -379,7 +382,7 @@ dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedNa
 The writer tests read page sizes and content streams with PDFsharp. Text
 assertions use Poppler's `pdftotext -bbox` coordinates to rebuild visual rows;
 `-layout` can return columns in a different order on Windows. Part cards are
-read column by column (`ReportPdf.PartCards`), each ending at its "Plates:" line. They are skipped,
+read column by column (`ReportPdf.PartCards`), each ending at its "Plates" line. They are skipped,
 not passed, when poppler-utils is absent. The tests run the first `pdftotext` on
 `PATH` whose help offers `-bbox`, so an older one listed first (Git for Windows
 ships Xpdf's) does not hide Poppler's; they fail, naming what they found, when
