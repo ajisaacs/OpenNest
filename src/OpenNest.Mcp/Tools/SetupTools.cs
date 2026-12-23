@@ -109,9 +109,8 @@ namespace OpenNest.Mcp.Tools
             values.ApplyTo(plate);
             if (grainAngle is { } degrees)
                 plate.GrainAngle = Angle.ToRadians(degrees);
-            // The empty sheets a repeated layout stood for are free again once it is cut once.
-            if (plate.Quantity == 1)
-                _session.ReleaseStockCopies(plate);
+            // A repeated layout cut fewer times no longer uses all the empty sheets it stood for.
+            _session.TrimStockCopies(plate);
             _session.Nest.UpdateDrawingQuantities();
 
             var changes = before.Zip(PlateEdit.Describe(plate))

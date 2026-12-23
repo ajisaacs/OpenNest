@@ -378,7 +378,8 @@ before anything changes.
   resolved for the plate's size.
 - `update_plate` changes one plate as Edit Plate does (`PlateEditValues`), plus its grain angle in
   degrees. Size and quadrant are refused on a plate with parts, cut-offs, grain marks placed by hand
-  or an outline, and every change on a sheet a repeated layout used up. Unlike the desktop, an empty
+  or an outline, and every change on a sheet a repeated layout used up. Lowering a repeated layout's
+  quantity frees the empty sheets it no longer uses. Unlike the desktop, an empty
   plate's new settings do not become the nest's defaults; `update_nest` changes those.
 
 `plan_cutting` takes its settings from the first of these it finds, and its first line names the one

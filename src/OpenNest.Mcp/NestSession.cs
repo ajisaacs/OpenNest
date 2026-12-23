@@ -84,6 +84,19 @@ namespace OpenNest.Mcp
                 stockReservations[owner] = reserved;
         }
 
+        /// <summary>
+        /// Frees the sheets <paramref name="owner"/>'s repeated layout no longer uses once it is cut
+        /// fewer times: it keeps one reserved sheet, the first in the nest, for each copy but its own.
+        /// </summary>
+        internal void TrimStockCopies(Plate owner)
+        {
+            if (!stockReservations.TryGetValue(owner, out var copies))
+                return;
+            var kept = Nest.Plates.Where(copies.Contains).Take(System.Math.Max(owner.Quantity - 1, 0)).ToList();
+            ReleaseStockCopies(owner);
+            ReserveStockCopies(owner, kept);
+        }
+
         internal void ReleaseStockCopies(Plate owner) => stockReservations.Remove(owner);
 
         private void ReconcileStockReservations()

@@ -56,6 +56,21 @@ public class McpRepeatReservationLifecycleTests : IDisposable
     }
 
     [Fact]
+    public void LoweringARepeatedLayoutsQuantityFreesTheSheetsItNoLongerUses()
+    {
+        var session = Session(3);
+        Assert.Contains("3 sheet(s) placed in 1 layout(s)", Repeat(session, quantity: 3));
+
+        new SetupTools(session).UpdatePlate(0, quantity: 2);
+
+        Assert.False(session.TryGetUnconsumedPlate(1, out _, out _));
+        Assert.True(session.TryGetUnconsumedPlate(2, out _, out _));
+        Assert.Contains("Parts placed: 1", new NestingTools(session).AutoNestPlate(2, McpItems.Of(("B", 1)), "Rectangles"));
+        new SetupTools(session).UpdatePlate(0, quantity: 1);
+        Assert.True(session.TryGetUnconsumedPlate(1, out _, out _));
+    }
+
+    [Fact]
     public void ClearingPlaceholderDoesNotReleasePopulatedOwnersPhysicalStock()
     {
         var session = Session(3);
