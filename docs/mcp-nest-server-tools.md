@@ -373,8 +373,10 @@ before anything changes.
   defaults, clamps and thickness, only while the nest has no drawings, plates or plate options. A
   changed machine, material, thickness or process drops a pending `plan_cutting` proposal, and the answer
   names the plates whose applied plan was made for the old one. A new `material` in `create_plate` does both too.
-  `commonLineUsage` sets when the desktop's Auto Nest and `renest_server_nest` may use
-  [common lines](common-line-cutting.md) once the nest is saved; the session's nesting tools place none.
+  `commonLineUsage` sets when `autonest_job`, `autonest_plate`, the desktop's Auto Nest and
+  `renest_server_nest` may use [common lines](common-line-cutting.md). The session's two tools take the kerf
+  from the template plate's cutting settings, unless those are for another job, else from the nest's machine,
+  and answer with the number of groups made or that no kerf is known. `fill_plate` and `pack_plate` place none.
 - `create_plate` takes every omitted setting from the nest's plate defaults, with the clamp rail
   resolved for the plate's size.
 - `update_plate` changes one plate as Edit Plate does (`PlateEditValues`), plus its grain angle in
@@ -409,7 +411,7 @@ clamp rail resolved for it, sheets it adds carry the clamps, and an empty plate 
 not used as stock. Clamps taken off as a last resort are recorded on the plate and named in the answer.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpSessionSetupToolsTests.cs`,
-`McpClampNestingTests.cs` and `McpPlanCuttingSettingsTests.cs`.
+`McpClampNestingTests.cs`, `McpCommonLineNestingTests.cs` and `McpPlanCuttingSettingsTests.cs`.
 
 ## Editing the layout
 

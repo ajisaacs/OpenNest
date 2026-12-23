@@ -124,7 +124,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Default size of new plates, WIDTHxLENGTH, e.g. 60x120")] string plateSize = null,
             [Description("Default spacing between parts")] double? partSpacing = null,
             [Description("Default edge spacing, all sides")] double? edgeSpacing = null,
-            [Description("When the desktop's Auto Nest and renest_server_nest may put drawings that allow it on common lines, once the nest is saved: off, whenItAddsParts or whenever. This session's nesting tools never do")]
+            [Description("When autonest_job, autonest_plate, the desktop's Auto Nest and renest_server_nest may put drawings that allow it on common lines: off, whenItAddsParts or whenever. fill_plate and pack_plate never do")]
                 string commonLineUsage = null
         )
         {

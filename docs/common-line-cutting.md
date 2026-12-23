@@ -215,11 +215,12 @@ Auto Nest, the server's nesting worker and Fill Area can place parts on common l
   by `NestLayoutCheck` again, and `CommonLineRanking` chooses at the job's level
   (`NestJobOptions.CommonLineUsage`, `CommonLineKerf`, `NestJobPart.AllowCommonLine`). Committing
   adds the groups to `Plate.CommonLines`. Engines themselves are unchanged, and `FillScore` and
-  every engine comparer still rank their own layouts.
+  every engine comparer still rank their own layouts. MCP `autonest_job` and `autonest_plate` pass the
+  session nest's level, with the kerf of the template plate's cutting settings or else its machine's.
 - **Fill Area** (`PlateFillService.FillItem` with a level and kerf) also fills the area with
   pairs and keeps that fill when it places more parts, or, at "Whenever available", as many and
   the strategy's own ranking does not prefer the plain fill. Other interactive fills, the console
-  and MCP fills do not pair.
+  and MCP `fill_plate` and `pack_plate` do not pair.
 - **Benchmark:** `--common-lines off|when-it-adds-parts|whenever --kerf <k>` runs each job through
   the pipeline with every part allowed to pair; `off` is the baseline to compare the levels with
   (see [engine benchmarking](performance/engine-benchmarking.md)).

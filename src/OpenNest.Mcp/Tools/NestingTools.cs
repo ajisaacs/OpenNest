@@ -7,6 +7,8 @@ using System.Threading;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.CommonLines;
+using OpenNest.Desktop;
 using OpenNest.Engine;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Jobs;
@@ -23,6 +25,7 @@ namespace OpenNest.Mcp.Tools
     public class NestingTools
     {
         private readonly NestSession _session;
+        private readonly MachineSettingsSource _machines;
 
         private const string FillStrategies =
             "Placement strategy: Lattice (default; lattice fill of repeated copies), Strip, "
@@ -50,9 +53,11 @@ namespace OpenNest.Mcp.Tools
             + "or top-side drop. "
             + "Plug-ins loaded from Engines/ use their class name.";
 
-        public NestingTools(NestSession session)
+        /// <param name="machines">Where the machine's kerf for common lines comes from; null knows only the plates' own.</param>
+        public NestingTools(NestSession session, MachineSettingsSource machines = null)
         {
             _session = session;
+            _machines = machines;
         }
 
         internal const string FillRegionConflictMessage =
@@ -372,10 +377,12 @@ namespace OpenNest.Mcp.Tools
                 return "Error: autonest quantities must be positive";
 
             NestPipelineResult result;
+            var kerf = CommonLineKerfFor(plate);
             try
             {
                 result = NestPipeline.Run(new NestPipelineRequest(
-                    engineName, parsed.items, NestStockBuilder.SinglePlate(plate)), token: cancellationToken);
+                    engineName, parsed.items, NestStockBuilder.SinglePlate(plate),
+                    new NestJobOptions { CommonLineUsage = _session.Nest.CommonLineUsage, CommonLineKerf = kerf }), token: cancellationToken);
             }
             catch (NotSupportedException)
             {
@@ -408,6 +415,7 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
             if (totalPlaced > 0)
                 AppendRemovedClamps(sb, plate);
+            AppendCommonLines(sb, parsed.items, new[] { plate }, kerf);
             AppendMixSummary(sb, parsed.items, proposed == null ? Enumerable.Empty<Part>() : proposed.Parts);
             return sb.Append(after).ToString();
         }
@@ -478,6 +486,7 @@ namespace OpenNest.Mcp.Tools
             if (NestingEngineRegistry.ResolveName(engineName) == null)
                 return $"Error: unknown whole-job engine '{engineName}'. Nothing committed. Available: {string.Join(", ", NestingEngineRegistry.AvailableEngines.Select(e => e.Name))}";
             NestPipelineResult result;
+            var kerf = CommonLineKerfFor(template);
             var timeLimit = timeLimitSeconds is double limitSeconds ? TimeSpan.FromSeconds(limitSeconds) : (TimeSpan?)null;
             try
             {
@@ -489,8 +498,10 @@ namespace OpenNest.Mcp.Tools
                     noNewPlates ? NestStockBuilder.FromTemplate(template, null, available.Count) : offered,
                     new NestJobOptions(maxPlates: limit)
                     {
-                        // The loaded nest's choice, as Auto Nest in the desktops uses it.
-                        PartOrientation = _session.Nest?.PartOrientation ?? PartOrientation.Any,
+                        // The nest's choices, as Auto Nest in the desktops uses them.
+                        PartOrientation = _session.Nest.PartOrientation,
+                        CommonLineUsage = _session.Nest.CommonLineUsage,
+                        CommonLineKerf = kerf,
                     }), notifier, cancellationToken);
             }
             catch (NotSupportedException ex)
@@ -597,6 +608,7 @@ namespace OpenNest.Mcp.Tools
             }
             foreach (var (target, _, _) in targets)
                 AppendRemovedClamps(lines, target);
+            AppendCommonLines(lines, parsed.items, targets.Select(t => t.plate), kerf);
             foreach (var item in parsed.items)
                 lines.AppendLine($"  {item.Drawing.Name}: requested={item.Quantity}, already={counts[item.Drawing]}, newly placed={placed.GetValueOrDefault(item.Drawing)}, remaining=0");
             lines.Append(SessionEdits.Finish(_session, targets.Select(t => t.plate).ToList()));
@@ -678,6 +690,31 @@ namespace OpenNest.Mcp.Tools
                 ? a == null && b == null
                 : string.Equals(CuttingParametersSerializer.Serialize(a), CuttingParametersSerializer.Serialize(b),
                     StringComparison.Ordinal);
+
+        /// <summary>
+        /// The kerf common lines on sheets like <paramref name="template"/> are cut with: its own
+        /// cutting settings', unless they are for another job, else the machine's for this one.
+        /// Zero, for no common lines, when the nest wants none or neither gives a kerf.
+        /// </summary>
+        private double CommonLineKerfFor(Plate template)
+        {
+            if (_session.Nest.CommonLineUsage == CommonLineUsage.Off)
+                return 0;
+            var own = template.CuttingParameters;
+            if (own != null && _machines?.CuttingSettingsMismatch(own, _session.Nest) == null && CommonLineKerf.Of(own) is > 0 and var kerf)
+                return kerf;
+            return CommonLineKerf.Of(_machines?.SavedMachineCuttingSettings(_session.Nest, out _)?.Parameters);
+        }
+
+        private void AppendCommonLines(StringBuilder sb, IEnumerable<NestItem> items, IEnumerable<Plate> plates, double kerf)
+        {
+            if (_session.Nest.CommonLineUsage == CommonLineUsage.Off || !items.Any(item => item.Drawing.AllowCommonLine))
+                return;
+            sb.AppendLine(kerf > 0
+                ? $"  Common lines: {plates.Sum(plate => plate.CommonLines.Count)} group(s) at kerf {NestServerText.Number(kerf)}"
+                : "  Common lines: none, because no kerf is known: neither the plate's cutting settings nor the nest's machine "
+                    + "gives one for this material and thickness.");
+        }
 
         // Nothing fit with every clamp in place, so the operator has to pull these before cutting.
         private void AppendRemovedClamps(StringBuilder sb, Plate plate)
