@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Engine;
 using OpenNest.Engine.Fill;
 using OpenNest.Engine.Jobs;
@@ -13,6 +14,7 @@ using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.Labels;
 
 namespace OpenNest.Mcp.Tools
 {
@@ -302,32 +304,26 @@ namespace OpenNest.Mcp.Tools
             cancellationToken.ThrowIfCancellationRequested();
             var proposed = result.Plates.SingleOrDefault();
             var totalPlaced = proposed?.Parts.Count ?? 0;
-            if (totalPlaced > 0)
-            {
-                plate.Size = proposed.Stock.Size;
-                plate.PartSpacing = proposed.Stock.PartSpacing;
-                plate.EdgeSpacing = proposed.Stock.EdgeSpacing;
-                plate.Quadrant = proposed.Stock.Quadrant;
-                plate.Quantity = 1;
-                plate.Parts.AddRange(proposed.Parts);
-            }
+            NestPipelineCommit.ApplyToPlates(result, () => plate, allowInvalid, cancellationToken);
             sb.AppendLine($"AutoNest plate {plateIndex} ({engineName} engine): {(totalPlaced > 0 ? "success" : "no parts placed")}");
             sb.AppendLine($"  Parts placed: {totalPlaced}");
             sb.AppendLine($"  Total parts: {plate.Parts.Count}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
+            if (totalPlaced > 0)
+                AppendRemovedClamps(sb, plate);
             AppendMixSummary(sb, parsed.items, proposed == null ? Enumerable.Empty<Part>() : proposed.Parts);
             return sb.ToString();
         }
 
         [McpServerTool(Name = "autonest_job", Title = "Auto Nest Job", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Complete requested drawing quantities across physical sheets. Each item's quantity is the total wanted in the whole session, not how many to add: copies already nested on any plate are subtracted and only the rest is placed. The selected empty plate supplies common settings; optional sheets offer finite sizes and quantities. An incomplete or invalid proposal changes nothing.")]
+        [Description("Complete requested drawing quantities across physical sheets. Each item's quantity is the total wanted in the whole session, not how many to add: copies already nested on any plate are subtracted and only the rest is placed. The selected empty plate supplies common settings and its clamps, kept clear on every sheet; optional sheets offer finite sizes and quantities. An incomplete or invalid proposal changes nothing.")]
         public string AutoNestJob(
             [Description("Index of an empty plate to use as the stock template")] int plateIndex,
             [Description("Drawings to complete: [{\"drawing\": exact session drawing name, \"quantity\": total wanted in "
                 + "the whole session, 1 or more (default 1); copies already nested are subtracted}]")]
                 SessionDrawingInput[] items,
             [Description(JobEngines)] string engine = null,
-            [Description("Use only already-created empty plates with matching dimensions and spacing; do not add sheets")] bool noNewPlates = false,
+            [Description("Use only already-created empty plates with matching dimensions, spacing and clamps; do not add sheets")] bool noNewPlates = false,
             [Description("Optional finite physical sheet stock: width, length, available quantity and optional positive per-sheet cost in common units. Specify costs for every row or omit all. Incompatible with noNewPlates.")] SheetStockInput[] sheets = null,
             [Description(TimeLimitHelp)] double? timeLimitSeconds = null,
             IProgress<ProgressNotificationValue> progress = null,
@@ -342,9 +338,9 @@ namespace OpenNest.Mcp.Tools
                 return "Error: stock template must be empty and have no cutoff definitions or grain marks placed by hand (every sheet copies its stock; use autonest_plate to nest around a plate's marks). Nothing committed.";
             if (sheets != null && noNewPlates)
                 return "Error: sheets cannot be combined with noNewPlates. Nothing committed.";
-            var offeredStock = BuildSheetStock(template, sheets);
-            if (offeredStock.error != null)
-                return offeredStock.error;
+            var (offered, inventory, sheetsError) = BuildStock(template, sheets);
+            if (sheetsError != null)
+                return sheetsError;
             if (items == null || items.Length == 0)
                 return ItemsRequiredMessage;
             var parsed = ParseItems(items);
@@ -373,12 +369,12 @@ namespace OpenNest.Mcp.Tools
             var available = new List<Plate> { template };
             available.AddRange(existing.Where(p => !ReferenceEquals(p, template)
                 && !_session.IsConsumedStockPlate(p)
-                && p.IsBlank && p.CutOffs.Count == 0 && SameStock(p, template)));
+                && p.IsBlank && p.CutOffs.Count == 0 && SameStock(p, template, offered[0])));
             var demand = remaining.Sum(item => (long)item.Quantity);
             if (demand > int.MaxValue)
                 return "Error: total remaining demand exceeds the supported sheet limit. Nothing committed.";
             var limit = noNewPlates ? System.Math.Min(available.Count, (int)demand)
-                : sheets != null ? (int)System.Math.Min(offeredStock.total, demand) : (int)demand;
+                : sheets != null ? (int)System.Math.Min(inventory, demand) : (int)demand;
             var engineName = string.IsNullOrWhiteSpace(engine) ? _session.DefaultEngineName : engine.Trim();
             if (NestingEngineRegistry.ResolveName(engineName) == null)
                 return $"Error: unknown whole-job engine '{engineName}'. Nothing committed. Available: {string.Join(", ", NestingEngineRegistry.AvailableEngines.Select(e => e.Name))}";
@@ -391,7 +387,7 @@ namespace OpenNest.Mcp.Tools
                 if (timeLimit is TimeSpan bound)
                     solver = new DeadlineNestingEngine(solver, bound);
                 result = NestPipeline.Run(solver, engineName, new NestPipelineRequest(engineName, remaining,
-                    sheets == null ? NestStockBuilder.FromTemplate(template, null, noNewPlates ? available.Count : null) : offeredStock.stock,
+                    noNewPlates ? NestStockBuilder.FromTemplate(template, null, available.Count) : offered,
                     new NestJobOptions(maxPlates: limit)
                     {
                         // The loaded nest's choice, as Auto Nest in the desktops uses it.
@@ -429,14 +425,16 @@ namespace OpenNest.Mcp.Tools
             // Build the entire target map before attaching a single part. Indexes in a mixed
             // stock proposal are solver ordinals, not indexes into the session's empty plates.
             var usedTargets = new HashSet<Plate>(ReferenceEqualityComparer.Instance);
+            var layouts = result.Plates.Where(p => p.Parts.Count > 0).ToList();
             var targets = new List<(Plate plate, bool created, string stockId)>();
-            foreach (var proposed in result.Plates)
+            foreach (var proposed in layouts)
             {
+                var stock = OfferedFor(proposed, offered);
                 var target = new[] { template }.Concat(existing.Where(p => !ReferenceEquals(p, template)))
                     .FirstOrDefault(p => !usedTargets.Contains(p)
                         && !_session.IsConsumedStockPlate(p)
                         && p.IsBlank && p.CutOffs.Count == 0
-                        && SameStock(p, template, proposed.Stock.Size));
+                        && SameStock(p, template, stock));
                 var created = target == null;
                 if (created && noNewPlates)
                     return "Error: no compatible empty target for the proposed layout. Nothing committed.";
@@ -446,18 +444,19 @@ namespace OpenNest.Mcp.Tools
                     CuttingParameters = template.CuttingParameters,
                 };
                 usedTargets.Add(target);
-                targets.Add((target, created, proposed.Stock.Id));
+                targets.Add((target, created, stock.Id));
             }
             // Reserve physical copies separately from display-layout targets. Do this
             // only after mapping every layout, so a repeat cannot steal a residual's
             // target. A rejected/canceled proposal reserves nothing and deletes nothing.
             var reservations = new List<List<Plate>>();
-            foreach (var proposed in result.Plates)
+            foreach (var proposed in layouts)
             {
+                var stock = OfferedFor(proposed, offered);
                 var copies = existing.Where(p => !usedTargets.Contains(p)
                     && !_session.IsConsumedStockPlate(p)
                     && p.IsBlank && p.CutOffs.Count == 0
-                    && SameStock(p, template, proposed.Stock.Size))
+                    && SameStock(p, template, stock))
                     .Take(proposed.Quantity - 1).ToList();
                 if (noNewPlates && copies.Count != proposed.Quantity - 1)
                     return "Error: insufficient unused physical stock for the repeated layout. Nothing committed.";
@@ -465,26 +464,21 @@ namespace OpenNest.Mcp.Tools
                 reservations.Add(copies);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            for (var i = 0; i < result.Plates.Count; i++)
+            var next = 0;
+            NestPipelineCommit.ApplyToPlates(result, () =>
             {
-                var proposed = result.Plates[i];
-                var (target, created, _) = targets[i];
-                target.Size = proposed.Stock.Size;
-                target.PartSpacing = proposed.Stock.PartSpacing;
-                target.EdgeSpacing = proposed.Stock.EdgeSpacing;
-                target.Quadrant = proposed.Stock.Quadrant;
-                target.Quantity = proposed.Quantity;
+                var (target, created, _) = targets[next++];
                 if (created)
                     _session.Nest.Plates.Add(target);
-                target.Parts.AddRange(proposed.Parts);
-            }
+                return target;
+            }, token: cancellationToken);
             for (var i = 0; i < targets.Count; i++)
                 _session.ReserveStockCopies(targets[i].plate, reservations[i]);
             foreach (var item in parsed.items)
                 item.Drawing.Quantity.Required = item.Quantity;
             if (sheets != null)
             {
-                _session.Nest.PlateOptions = offeredStock.stock.Select(s => new PlateOption
+                _session.Nest.PlateOptions = offered.Select(s => new PlateOption
                 { Width = s.Size.Width, Length = s.Size.Length, Cost = s.Cost ?? 0 }).ToList();
             }
             var lines = new StringBuilder();
@@ -494,7 +488,7 @@ namespace OpenNest.Mcp.Tools
             lines.AppendLine($"Whole job complete: {result.Raw.Plates.Count} sheet(s) placed in {result.Plates.Count} layout(s), {targets.Count(t => t.created)} new layout(s) created.");
             if (sheets != null)
             {
-                foreach (var stock in offeredStock.stock)
+                foreach (var stock in offered)
                 {
                     var used = targets.Where(t => t.stockId == stock.Id).Sum(t => t.plate.Quantity);
                     lines.AppendLine($"  {stock.Id} ({stock.Size.Width}x{stock.Size.Length}): used={used}, remaining={stock.Quantity - used}, reused={targets.Count(t => !t.created && t.stockId == stock.Id)}, created={targets.Count(t => t.created && t.stockId == stock.Id)} (layout counts)");
@@ -502,18 +496,25 @@ namespace OpenNest.Mcp.Tools
                 foreach (var (target, _, stockId) in targets)
                     lines.AppendLine($"  plate {_session.AllPlates().FindIndex(p => ReferenceEquals(p, target))} -> {stockId}");
             }
+            foreach (var (target, _, _) in targets)
+                AppendRemovedClamps(lines, target);
             foreach (var item in parsed.items)
                 lines.AppendLine($"  {item.Drawing.Name}: requested={item.Quantity}, already={counts[item.Drawing]}, newly placed={placed.GetValueOrDefault(item.Drawing)}, remaining=0");
             return lines.ToString();
         }
 
-        private static (List<NestPlateStock> stock, long total, string error) BuildSheetStock(Plate template, SheetStockInput[] sheets)
+        /// <summary>
+        /// The stock a job offers: the template itself without limit, or each of
+        /// <paramref name="sheets"/> with the template's settings and its clamps for that size.
+        /// </summary>
+        private static (IReadOnlyList<NestPlateStock> stock, long total, string error) BuildStock(
+            Plate template, SheetStockInput[] sheets)
         {
             if (sheets == null)
-                return (null, 0, null);
+                return (NestStockBuilder.FromTemplate(template, null), 0, null);
             if (sheets.Length == 0)
                 return (null, 0, "Error: sheets must contain at least one stock size. Nothing committed.");
-            var stock = new List<NestPlateStock>(sheets.Length);
+            var options = new List<PlateOption>(sheets.Length);
             var priced = sheets.Any(s => s?.Cost != null);
             long total = 0;
             for (var i = 0; i < sheets.Length; i++)
@@ -528,28 +529,65 @@ namespace OpenNest.Mcp.Tools
                 if (row.Cost is double cost && (!double.IsFinite(cost) || cost <= 0)
                     || priced && row.Cost == null)
                     return (null, 0, $"Error: sheets[{i}] requires a finite positive cost; specify costs on every row or omit all. Nothing committed.");
-                var duplicate = stock.FindIndex(s => s.Size.Width == row.Width && s.Size.Length == row.Length);
+                var duplicate = options.FindIndex(o => o.Width == row.Width && o.Length == row.Length);
                 if (duplicate >= 0)
                     return (null, 0, $"Error: sheets[{i}] duplicates sheets[{duplicate}] size. Nothing committed.");
                 total += row.Quantity;
                 if (total > int.MaxValue)
                     return (null, 0, "Error: total sheet inventory exceeds the supported sheet limit. Nothing committed.");
-                stock.Add(new NestPlateStock($"stock-{i}", new Size(row.Width, row.Length), row.Quantity,
-                    template.PartSpacing, template.EdgeSpacing, template.Quadrant, row.Cost));
+                options.Add(new PlateOption
+                {
+                    Id = $"stock-{i}",
+                    Width = row.Width,
+                    Length = row.Length,
+                    Quantity = row.Quantity,
+                    Cost = row.Cost ?? 0,
+                });
             }
-            return (stock, total, null);
+            return (NestStockBuilder.FromTemplate(template, options), total, null);
         }
 
-        private static bool SameStock(Plate a, Plate b) => SameStock(a, b, b.Size);
+        /// <summary>
+        /// The stock <paramref name="proposed"/> was cut from, by size (no two offered sizes are the
+        /// same): a sheet whose clamps were taken off as a last resort has a stock id of its own.
+        /// </summary>
+        private static NestPlateStock OfferedFor(ProposedPlate proposed, IReadOnlyList<NestPlateStock> offered) =>
+            offered.First(stock => SameSize(stock.Size, proposed.Stock.Size));
 
-        private static bool SameStock(Plate a, Plate b, Size size) =>
-            a.Size.Width == size.Width && a.Size.Length == size.Length
-            && a.PartSpacing == b.PartSpacing && a.EdgeSpacing.Equals(b.EdgeSpacing)
-            && a.Quadrant == b.Quadrant && a.GrainAngle == b.GrainAngle
-            && (a.CuttingParameters == null && b.CuttingParameters == null
-                || a.CuttingParameters != null && b.CuttingParameters != null
-                && string.Equals(CuttingParametersSerializer.Serialize(a.CuttingParameters),
-                    CuttingParametersSerializer.Serialize(b.CuttingParameters), StringComparison.Ordinal));
+        /// <summary>
+        /// Whether <paramref name="plate"/> is a sheet of <paramref name="stock"/>, offered from
+        /// <paramref name="template"/>: a plate with other clamps, another outline or other
+        /// settings would lose them to the layout.
+        /// </summary>
+        private static bool SameStock(Plate plate, Plate template, NestPlateStock stock)
+        {
+            var own = NestStockBuilder.FromTemplate(plate, null)[0];
+            return SameSize(own.Size, stock.Size)
+                && own.PartSpacing == stock.PartSpacing && own.EdgeSpacing.Equals(stock.EdgeSpacing)
+                && own.Quadrant == stock.Quadrant && Equals(own.Outline, stock.Outline)
+                && Equals(plate.ClampRail, template.ClampRail)
+                && GrainMarks.SameKeepOuts(own.ClampZones, stock.ClampZones)
+                && plate.GrainAngle == template.GrainAngle
+                && SameCuttingParameters(plate.CuttingParameters, template.CuttingParameters);
+        }
+
+        private static bool SameSize(Size a, Size b) => a.Width == b.Width && a.Length == b.Length;
+
+        private static bool SameCuttingParameters(CuttingParameters a, CuttingParameters b) =>
+            a == null || b == null
+                ? a == null && b == null
+                : string.Equals(CuttingParametersSerializer.Serialize(a), CuttingParametersSerializer.Serialize(b),
+                    StringComparison.Ordinal);
+
+        // Nothing fit with every clamp in place, so the operator has to pull these before cutting.
+        private void AppendRemovedClamps(StringBuilder sb, Plate plate)
+        {
+            if (plate.RemovedClamps.Count == 0)
+                return;
+            var index = _session.AllPlates().FindIndex(p => ReferenceEquals(p, plate));
+            sb.AppendLine($"  Clamps taken off plate {index} so its parts fit: "
+                + string.Join(", ", plate.RemovedClamps.OrderBy(id => id, StringComparer.Ordinal)));
+        }
 
         private static void AppendMixSummary(StringBuilder sb, IReadOnlyList<NestItem> items, IEnumerable<Part> newlyPlaced)
         {
