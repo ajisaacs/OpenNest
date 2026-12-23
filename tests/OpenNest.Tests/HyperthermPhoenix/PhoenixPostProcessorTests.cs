@@ -1299,6 +1299,36 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void ProcessRates_AreTheRowsTheNestPostsWith()
+    {
+        var post = new PhoenixPostProcessor(new PhoenixPostConfig());
+
+        Assert.Equal(new PostProcessRates(0.071, 150, 150, 0.3), post.ProcessRates("Mild Steel", 0.25, Units.Inches, ""));
+        Assert.Equal(new PostProcessRates(0.068, 110, 110, 0.3), post.ProcessRates("Mild Steel", 0.25, Units.Inches, "80/1"));
+        // A row that leaves its feeds to the control gives none.
+        Assert.Equal(new PostProcessRates(0.063, null, null, 0.2), post.ProcessRates("Mild Steel", 0.135, Units.Inches, ""));
+        Assert.Null(post.ProcessRates("Mild Steel", 0.25, Units.Inches, "120/1"));
+        Assert.Null(post.ProcessRates("Mild Steel", 0.25, Units.Millimeters, ""));
+    }
+
+    [Fact]
+    public void CommonLines_PlacedForAnotherAmperagesKerf_AreRefused()
+    {
+        var plate = PlateOf(new Vector(1, 1), new Vector(11.071, 1));
+        plate.CommonLines.Add(new OpenNest.CommonLines.CommonLineGroup(plate.Parts.ToList(), 0.071));
+        plate.CutCommonLinesTwice = true;
+        var nest = NestOf("Mild Steel", plate);
+        nest.Thickness = 0.25;
+        Assert.Contains("(AMPERAGE = 130)", PostText(new PhoenixPostConfig(), nest));
+
+        nest.CutProcess = "260/1";
+        var error = Assert.Throws<InvalidOperationException>(() => PostText(new PhoenixPostConfig(), nest));
+
+        Assert.Contains("0.071 in kerf", error.Message);
+        Assert.Contains("260 A", error.Message);
+    }
+
+    [Fact]
     public void CutProcess_NotInTheTable_IsRefusedNotReplacedByTheDefault()
     {
         var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
@@ -1329,7 +1359,7 @@ public class PhoenixPostProcessorTests
 
         post.LoadConfig(json);
 
-        Assert.Equal(24, post.Config.Processes.Count);
+        Assert.Equal(35, post.Config.Processes.Count);
         var thin = post.Config.Find("mild steel", 0.1875);
         Assert.NotNull(thin);
         Assert.Equal(76, thin!.InternalFeed);

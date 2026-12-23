@@ -76,12 +76,32 @@ namespace OpenNest.Posts.HyperthermPhoenix
                         + "Add a process for this material and thickness to the Hypertherm "
                         + "Phoenix post's process table in the post settings."
                 );
+            EnsureCommonLinesFit(nest, process);
             var hasMarks = PostedPlates(nest)
                 .SelectMany(p => p.CutParts)
                 .SelectMany(PartCuts)
                 .Any(c => c.Contour.IsMark);
             PhoenixProcessCheck.EnsurePostable(process, _config, hasMarks);
             return process;
+        }
+
+        /// <summary>
+        /// Refuses common lines placed for another kerf than the process cuts: their parts sit one
+        /// kerf apart, so another amperage would cut them to the wrong size.
+        /// </summary>
+        private static void EnsureCommonLinesFit(Nest nest, PhoenixProcess process)
+        {
+            var group = nest.Plates.SelectMany(p => p.CommonLines).FirstOrDefault(g => !g.FitsKerf(process.Kerf));
+            if (group == null)
+                return;
+            var placed = group.Kerf.ToString("0.###", CultureInfo.InvariantCulture);
+            var cuts = process.Kerf.ToString("0.###", CultureInfo.InvariantCulture);
+            var amps = process.Amps.ToString("0.###", CultureInfo.InvariantCulture);
+            throw new InvalidOperationException(
+                $"The common lines were placed for a {placed} in kerf, but the {amps} A process cuts "
+                    + $"{cuts} in wide, so the parts would come out the wrong size. Pick the process they "
+                    + "were placed for in Nest > Edit, or place the common lines again."
+            );
         }
 
         /// <summary>

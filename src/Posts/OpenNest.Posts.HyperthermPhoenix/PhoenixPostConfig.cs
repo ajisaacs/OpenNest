@@ -167,12 +167,66 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public static List<PhoenixProcess> DefaultProcesses()
         {
             var rows = ShippedProcessRows();
+            rows.AddRange(ChartProcessRows());
             var trueHoles = DefaultTrueHoles();
             foreach (var row in rows)
                 row.UseTrueHole = trueHoles.Any(t =>
                     Matches(row, t.MaterialName, t.Thickness, t.Amps));
             return rows;
         }
+
+        // Hypertherm's cut chart (HPR260XD, O2/Air) for the amperages the machine has not run, so a
+        // nest can be cut with the consumables already on it. They follow the rows above, whose
+        // first row stays the default.
+        private static List<PhoenixProcess> ChartProcessRows() =>
+            new()
+            {
+                Chart(0.135, "10GA", 80, 26, kerf: 0.054, volts: 117, pierceTime: 0.2,
+                    heightPercent: 150, cutHeight: 0.1, feed: 180, earlyOff: 0.053),
+                Chart(0.135, "10GA", 130, 26, kerf: 0.066, volts: 124, pierceTime: 0.1,
+                    heightPercent: 200, cutHeight: 0.1, feed: 240, earlyOff: 0.083),
+                Chart(0.25, "1/4", 80, 29, kerf: 0.068, volts: 123, pierceTime: 0.3,
+                    heightPercent: 200, cutHeight: 0.08, feed: 110, earlyOff: 0.053),
+                Chart(0.25, "1/4", 260, 29, kerf: 0.1, volts: 150, pierceTime: 0.3,
+                    heightPercent: 300, cutHeight: 0.11, feed: 245, earlyOff: 0.111),
+                Chart(0.3125, "5/16", 80, 30, kerf: 0.07, volts: 125, pierceTime: 0.4,
+                    heightPercent: 200, cutHeight: 0.08, feed: 96, earlyOff: 0.053),
+                Chart(0.3125, "5/16", 260, 30, kerf: 0.1, volts: 150, pierceTime: 0.3,
+                    heightPercent: 300, cutHeight: 0.11, feed: 215, earlyOff: 0.111),
+                Chart(0.375, "3/8", 80, 31, kerf: 0.075, volts: 127, pierceTime: 0.5,
+                    heightPercent: 200, cutHeight: 0.08, feed: 75, earlyOff: 0.053),
+                Chart(0.5, "1/2", 80, 33, kerf: 0.08, volts: 130, pierceTime: 0.7,
+                    heightPercent: 250, cutHeight: 0.08, feed: 50, earlyOff: 0.053),
+                Chart(0.625, "5/8", 80, 35, kerf: 0.084, volts: 133, pierceTime: 0.8,
+                    heightPercent: 250, cutHeight: 0.08, feed: 37, earlyOff: 0.053),
+                Chart(0.75, "3/4", 80, 36, kerf: 0.102, volts: 135, pierceTime: 0.9,
+                    heightPercent: 250, cutHeight: 0.1, feed: 25, earlyOff: 0.053),
+                Chart(0.75, "3/4", 130, 36, kerf: 0.104, volts: 138, pierceTime: 1,
+                    heightPercent: 200, cutHeight: 0.15, feed: 45, earlyOff: 0.083),
+            };
+
+        private static PhoenixProcess Chart(double thickness, string label, double amps, int thicknessCode,
+            double kerf, double volts, double pierceTime, double heightPercent, double cutHeight, double feed,
+            double earlyOff) =>
+            new()
+            {
+                MaterialName = "Mild Steel",
+                Thickness = thickness,
+                ThicknessLabel = label,
+                Amps = amps,
+                MaterialCode = "1",
+                GasCode = 2,
+                ThicknessCode = thicknessCode,
+                Kerf = kerf,
+                ArcVoltage = volts,
+                PierceTime = pierceTime,
+                PierceHeightPercent = heightPercent,
+                CutHeight = cutHeight,
+                TransferHeightPercent = heightPercent,
+                ExternalFeed = feed,
+                InternalFeed = feed,
+                EarlyOff = earlyOff,
+            };
 
         private static List<PhoenixProcess> ShippedProcessRows() =>
             new()
@@ -636,6 +690,35 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         /// <summary>The hole feeds shipped with the post.</summary>
         public static List<PhoenixHoleFeedClass> DefaultHoleFeedClasses() =>
+            ShippedHoleFeedClasses().Concat(ChartHoleFeedClasses()).ToList();
+
+        private static List<PhoenixHoleFeedClass> ChartHoleFeedClasses() =>
+        [
+            .. ChartClasses(0.135, 80, (0.25, 0.2), (0.75, 0.4), (1.5, 0.6), (3, 0.8), (1000, 1)),
+            .. ChartClasses(0.135, 130, (0.25, 0.2), (0.75, 0.4), (1.5, 0.6), (3, 0.8), (1000, 1)),
+            .. ChartClasses(0.25, 80, (0.375, 0.4), (0.75, 0.6), (1.25, 0.8), (1000, 1)),
+            .. ChartClasses(0.25, 260, (0.375, 0.2), (0.75, 0.4), (1.25, 0.6), (1.75, 0.8), (1000, 1)),
+            .. ChartClasses(0.3125, 80, (0.46875, 0.4), (0.9375, 0.6), (1.5625, 0.8), (1000, 1)),
+            .. ChartClasses(0.3125, 260, (0.46875, 0.2), (0.9375, 0.4), (1.5625, 0.6), (2.1875, 0.8), (1000, 1)),
+            .. ChartClasses(0.375, 80, (0.5625, 0.4), (1.125, 0.6), (1.875, 0.8), (1000, 1)),
+            .. ChartClasses(0.5, 80, (0.75, 0.6), (1.5, 0.8), (1000, 1)),
+            .. ChartClasses(0.625, 80, (0.9375, 0.6), (1.875, 0.8), (1000, 1)),
+            .. ChartClasses(0.75, 80, (1.125, 0.6), (2.25, 0.8), (1000, 1)),
+            .. ChartClasses(0.75, 130, (1.125, 0.6), (2.25, 0.8), (1000, 1)),
+        ];
+
+        private static IEnumerable<PhoenixHoleFeedClass> ChartClasses(double thickness, double amps,
+            params (double MaxSize, double Factor)[] classes) =>
+            classes.Select(c => new PhoenixHoleFeedClass
+            {
+                MaterialName = "Mild Steel",
+                Thickness = thickness,
+                Amps = amps,
+                MaxSize = c.MaxSize,
+                Factor = c.Factor,
+            });
+
+        private static List<PhoenixHoleFeedClass> ShippedHoleFeedClasses() =>
             new()
             {
                 new PhoenixHoleFeedClass

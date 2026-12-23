@@ -66,6 +66,24 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 : Array.Empty<PostProcessChoice>();
 
         /// <summary>
+        /// The kerf, feeds and pierce time of the row the nest would post with; no feeds for a row
+        /// that leaves them to the control, and none in millimeters.
+        /// </summary>
+        public PostProcessRates ProcessRates(
+            string material, double thickness, Units units, string key)
+        {
+            if (units != Units.Inches || Config.Find(material, thickness, key) is not { } process)
+                return null;
+            return new PostProcessRates(
+                Positive(process.Kerf),
+                process.WriteFeeds ? Positive(process.ExternalFeed) : null,
+                process.WriteFeeds ? Positive(process.InternalFeed) : null,
+                process.PierceTime);
+        }
+
+        private static double? Positive(double value) => value > 0 ? value : null;
+
+        /// <summary>
         /// Writes a one-plate nest's program. A stream holds one program, so a nest with more
         /// plates is refused; post it to a file path instead.
         /// </summary>

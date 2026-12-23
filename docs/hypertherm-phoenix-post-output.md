@@ -264,7 +264,7 @@ picks none uses the first. The columns:
   material, thickness and amps. Unticked, the True Hole row is ignored. Ticked on a process
   with no matching True Hole row, it has no effect.
 
-The shipped table has 24 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
+The shipped table has 35 rows for Mild Steel (11GA to 1 3/8) and Stainless Steel (3/16 to 3/4);
 open the post settings for their values. Mild Steel 3/4 260 A has two rows: the cut chart's
 standard process first (Material code 1, kerf .135, cut height .14, arc voltage 159, pierce and
 transfer height 250 %, pierce time 0.6 s, 90 in/min, as ProNest posts 3/4), then the Fine
@@ -286,6 +286,16 @@ manual lists 41). The thickness code, like every process value, must match the c
 chart: check it there before the first job on a new process.
 
 ### Choosing the amperage
+
+Eleven of the mild steel rows (10GA to 3/4 at 80, 130 or 260 A) come from Hypertherm's cut chart
+for the HPR260XD and have not been run on the machine. They follow the machine's own rows, so no
+nest cuts with one unless it is picked.
+
+The process is chosen per nest, for all its sheets. The kerf, feeds and pierce time of the chosen row
+are what planning, common lines and cut times use too (`IPostProcessChoices.ProcessRates`,
+`MachineSettingsSource.LinkedMachine`); the nest's machine supplies only what the row leaves to the
+control. Changing it moves nothing: the control applies the kerf. The status bar's process label
+changes it too, and warns when common lines or the part spacing no longer fit the new kerf.
 
 **Nest > Edit** shows a **Process** list when the nest's machine posts with this post and the
 table has more than one process for the nest's material and thickness: *Default: 260 A*, *260 A*,
@@ -345,6 +355,8 @@ The post refuses, before writing anything:
 - a nest whose chosen process is not in the table for its material and thickness (see
   [Choosing the amperage](#choosing-the-amperage));
 - a millimeter nest (inch programs only);
+- common lines placed for another kerf than the nest's process cuts: the parts sit one kerf
+  apart, so another amperage would cut them to the wrong size;
 - a plate that cuts a common line once: this post cannot write single-pass common lines, so
   the message says to set the plate to cut its common lines twice, replan, then post;
 - a rapid Plan Cutting marked to raise the head: this control's programs have no head raise.

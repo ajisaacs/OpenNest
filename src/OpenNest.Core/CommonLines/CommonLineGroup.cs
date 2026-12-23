@@ -52,6 +52,9 @@ namespace OpenNest.CommonLines
         /// <summary>The tolerances its shared edges are held to, in <see cref="Units"/>.</summary>
         public CommonLineTolerances Tolerances => CommonLineTolerances.For(Units);
 
+        /// <summary>Whether a cut <paramref name="kerf"/> wide fits the gap the parts were placed at.</summary>
+        public bool FitsKerf(double kerf) => System.Math.Abs(kerf - Kerf) <= Tolerances.Gap;
+
         public bool Contains(Part part) => members.Any(member => ReferenceEquals(member, part));
 
         /// <summary>

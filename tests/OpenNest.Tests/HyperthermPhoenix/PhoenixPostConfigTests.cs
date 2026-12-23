@@ -391,9 +391,25 @@ public class PhoenixPostConfigTests
         var shipped = PhoenixPostConfig.FromJson(ShippedJson());
 
         Assert.Equal(JsonSerializer.Serialize(shipped), JsonSerializer.Serialize(new PhoenixPostConfig()));
-        Assert.Equal(24, shipped.Processes.Count);
-        Assert.Equal(37, shipped.HoleFeedClasses.Count);
+        Assert.Equal(35, shipped.Processes.Count);
+        Assert.Equal(81, shipped.HoleFeedClasses.Count);
         Assert.Equal(6, shipped.TrueHoles.Count);
+    }
+
+    [Theory]
+    [InlineData(0.135, 50, 80, 130)]
+    [InlineData(0.1875, 130, 80)]
+    [InlineData(0.25, 130, 80, 260)]
+    [InlineData(0.3125, 130, 80, 260)]
+    [InlineData(0.375, 260, 130, 80)]
+    [InlineData(0.5, 260, 130, 80)]
+    [InlineData(0.625, 130, 260, 80)]
+    [InlineData(0.75, 260, 260, 80, 130)]
+    public void ShippedMildSteel_OffersTheOtherAmperagesAfterTheDefault(double thickness, params int[] amps)
+    {
+        var offered = new PhoenixPostConfig().Choices("Mild Steel", thickness);
+
+        Assert.Equal(amps.Select(a => $"{a} A"), offered.Select(choice => choice.Text.Split(" (")[0]));
     }
 
     [Fact]
@@ -420,16 +436,23 @@ public class PhoenixPostConfigTests
         var config = PhoenixPostConfig.FromJson(ShippedJson());
 
         Assert.Equal(
-            new[] { new PostProcessChoice("260/1", "260 A"), new PostProcessChoice("130/1.97", "130 A") },
+            new[]
+            {
+                new PostProcessChoice("260/1", "260 A"), new PostProcessChoice("130/1.97", "130 A"),
+                new PostProcessChoice("80/1", "80 A"),
+            },
             config.Choices("mild steel", 0.5));
         Assert.Equal(
             new[]
             {
                 new PostProcessChoice("260/1", "260 A (material code 1)"),
                 new PostProcessChoice("260/1.97", "260 A (Fine Feature, material code 1.97)"),
+                new PostProcessChoice("80/1", "80 A"),
+                new PostProcessChoice("130/1", "130 A"),
             },
             config.Choices("Mild Steel", 0.75));
-        Assert.Single(config.Choices("Mild Steel", 0.135)); // two rows, one amperage and code
+        // Two of its rows share an amperage and code.
+        Assert.Equal(new[] { "50/1", "80/1", "130/1" }, config.Choices("Mild Steel", 0.135).Select(c => c.Key));
         Assert.Empty(config.Choices("Mild Steel", 0.4));
     }
 
@@ -488,7 +511,7 @@ public class PhoenixPostConfigTests
         var json = ShippedJson();
         var config = PhoenixPostConfig.FromJson(json);
 
-        Assert.Equal(24, config.Processes.Count);
+        Assert.Equal(35, config.Processes.Count);
         Assert.Equal(6, config.TrueHoles.Count);
         Assert.All(config.TrueHoles, t => Assert.Contains(config.Processes, p =>
             p.MaterialName == t.MaterialName && p.Thickness == t.Thickness && p.Amps == t.Amps));
