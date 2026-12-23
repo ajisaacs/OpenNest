@@ -167,6 +167,11 @@ saved nest and puts the plan back.
 - Refused as well: a nest with no drawings, no material or no thickness (`update_nest` sets them), and
   one that [Has Been Cut](cut-nests.md) on the server, until `update_server_nest` changes its status
   and it is loaded again.
+- **Read warnings.** `load_nest` lists what a nest or `.nest` file holds that could not be read, which the
+  session's nest then lacks. Saving over the record it was read from would lose that for good, so it is
+  refused, naming each warning, unless `acceptReadWarnings: true`; `asNew` leaves the record as it is and
+  needs no consent. `update_server_nest`, `update_server_nest_drawings` and `renest_server_nest` (when they
+  save) and a `make_nests` merge into a Draft refuse such a nest the same way and take the same option.
 - **Lost replies.** A save that fails is looked up on the server at once and reported as saved when
   the server holds exactly what was sent. When the server cannot be asked, the error says that the
   nest may or may not be there, and the next call looks first. If it finds the save it says so and saves

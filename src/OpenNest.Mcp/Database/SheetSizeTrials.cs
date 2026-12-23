@@ -317,9 +317,15 @@ public static class SheetSizeTrials
         return stream.ToArray();
     }
 
-    public static Nest Read(byte[] archive)
+    public static Nest Read(byte[] archive) => Read(archive, out _);
+
+    /// <param name="warnings">What the archive holds that could not be read, so the nest lacks it.</param>
+    public static Nest Read(byte[] archive, out IReadOnlyList<string> warnings)
     {
         using var stream = new MemoryStream(archive, writable: false);
-        return new NestReader(stream) { BestFitStore = BestFitCacheStore.Shared }.Read();
+        var reader = new NestReader(stream) { BestFitStore = BestFitCacheStore.Shared };
+        var nest = reader.Read();
+        warnings = reader.Warnings.ToList();
+        return nest;
     }
 }

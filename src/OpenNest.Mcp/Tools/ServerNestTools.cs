@@ -54,6 +54,7 @@ namespace OpenNest.Mcp.Tools
             [Description("New nest name")] string name = null,
             [Description("The revision you last read; refused if the nest has been saved since")] int? revision = null,
             [Description("Id or exact name of the live nest this one's parts were moved into: sets the status to Superseded and adds 'Superseded: merged into <name>' to the notes. Refused with any other status")] string mergedInto = null,
+            [Description(AcceptReadWarningsHelp)] bool acceptReadWarnings = false,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
@@ -106,7 +107,9 @@ namespace OpenNest.Mcp.Tools
                 var (archive, archiveError) = await _lookup.ReadArchiveAsync(record, cancellationToken);
                 if (archive == null)
                     return Error(archiveError);
-                var read = SheetSizeTrials.Read(archive);
+                var read = SheetSizeTrials.Read(archive, out var warnings);
+                if (ReadWarningsRefusal(record.Name, warnings, acceptReadWarnings) is { } lossError)
+                    return Error(lossError);
                 // The archive can lag the record (a metadata-only save); the record is authoritative.
                 var archived = NestInfoValues.FromNest(read);
                 NestRecordFactory.ApplyMetadata(read, record);
@@ -209,12 +212,15 @@ namespace OpenNest.Mcp.Tools
             [Description("Exact names of the nest's drawings to update; omit for every drawing with a newer library revision")] string[] drawings = null,
             [Description("Save the update to the nest server (default false: only report what it would do)")] bool save = false,
             [Description("The nest revision you last read, e.g. from the dry run; refused if the nest has been saved since")] int? revision = null,
+            [Description(AcceptReadWarningsHelp)] bool acceptReadWarnings = false,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
-                var (read, record, error) = await _lookup.ReadNestAsync(nest, cancellationToken);
+                var (read, record, warnings, error) = await _lookup.ReadNestAsync(nest, cancellationToken);
                 if (read == null)
                     return Error(error);
+                if (save && ReadWarningsRefusal(record.Name, warnings, acceptReadWarnings) is { } lossError)
+                    return Error(lossError);
                 if (revision is { } expected && expected != record.Revision)
                     return Error(SavedSince(record.Name, expected, record.Revision));
 
@@ -231,7 +237,7 @@ namespace OpenNest.Mcp.Tools
                 }
 
                 var update = await LibraryUpdateDownload.PlanAsync(read, _server.ServerUrl, _server.Library, chosen, cancellationToken);
-                var sb = new StringBuilder();
+                var sb = new StringBuilder(WarningLines(warnings));
                 sb.AppendLine("Drawings (revision in the nest, latest in the library, copies nested):");
                 // Listed before the update, which replaces the parts it counts.
                 foreach (var candidate in candidates)
@@ -273,6 +279,7 @@ namespace OpenNest.Mcp.Tools
                 + "alone, all together, then the chosen one again on MaterialLedger stock): each trial gets an equal share of the "
                 + "time left and keeps the best valid layout it found by then. Omit to run every trial to the end, which for a "
                 + "job of a few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
+            [Description(AcceptReadWarningsHelp)] bool acceptReadWarnings = false,
             IProgress<ProgressNotificationValue> progress = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
@@ -293,6 +300,10 @@ namespace OpenNest.Mcp.Tools
                 var (archive, archiveError) = await _lookup.ReadArchiveAsync(record, cancellationToken);
                 if (archive == null)
                     return Error(archiveError);
+                // Asked before the search, which can take minutes.
+                SheetSizeTrials.Read(archive, out var warnings);
+                if (save && ReadWarningsRefusal(record.Name, warnings, acceptReadWarnings) is { } lossError)
+                    return Error(lossError);
 
                 var ledger = useLedger ? _server.CreateLedger(record.Id) : null;
                 var limit = timeLimitSeconds is double total ? TimeSpan.FromSeconds(total) : (TimeSpan?)null;
@@ -303,6 +314,7 @@ namespace OpenNest.Mcp.Tools
 
                 var sb = new StringBuilder();
                 sb.AppendLine($"{record.Name} | id {record.Id} | revision {record.Revision} | engine {engineName}");
+                sb.Append(WarningLines(warnings));
                 if (outcome.Trials.Count > 1)
                 {
                     sb.AppendLine($"Sheet sizes tried (chose {outcome.Chosen.Name}):");

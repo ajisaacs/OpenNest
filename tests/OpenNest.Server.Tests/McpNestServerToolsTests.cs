@@ -9,6 +9,7 @@ using OpenNest.Desktop;
 using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.IO.Tests;
 using OpenNest.Shapes;
 
 namespace OpenNest.Server.Tests;
@@ -386,6 +387,27 @@ public sealed class McpNestServerToolsTests
         var saved = await server.Nests.ListAsync();
         Assert.Equal(2, saved.Count);
         Assert.All(saved, nest => Assert.Equal(0, nest.PlateCount));
+    }
+
+    [Fact]
+    public async Task MakeNests_MergesIntoADraftItCannotReadInFull_OnlyWhenAccepted()
+    {
+        using var server = new Server();
+        var drawing = await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 1) });
+        var draft = Assert.Single(await server.Nests.ListAsync());
+        var good = (await server.Nests.GetFileAsync(draft.Id))!;
+        var json = NestArchiveJson.NestJson(good);
+        json["drawings"]![0]!["cutPins"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject());
+        draft = await server.Nests.UpdateFileAsync(draft.Id, NestArchiveJson.ReplaceNestJson(good, json), draft, draft.Revision);
+        var merge = new[] { new MergeInput { Group = SetReleasePlan.GroupKey(drawing), Draft = draft.Name } };
+
+        var refused = await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 1) }, merge: merge);
+
+        Assert.StartsWith($"Error: parts of {draft.Name} could not be read", refused);
+        Assert.Equal(2, (await server.Nests.GetMetadataAsync(draft.Id))!.Revision);
+        Assert.Contains("merged into revision 2", await server.ReleaseTools.MakeNests(drawings: new[] { Member("SYN-A", 1) },
+            merge: merge, acceptReadWarnings: true));
     }
 
     [Fact]

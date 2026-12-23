@@ -1,5 +1,6 @@
 extern alias mcp;
 
+using System.Text.Json.Nodes;
 using mcp::OpenNest.Mcp;
 using mcp::OpenNest.Mcp.Database;
 using mcp::OpenNest.Mcp.Tools;
@@ -9,6 +10,7 @@ using OpenNest.Data.MaterialLedger;
 using OpenNest.Desktop;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.IO.Tests;
 using OpenNest.Shapes;
 
 namespace OpenNest.Server.Tests;
@@ -466,6 +468,55 @@ public sealed class McpSaveServerNestTests : IDisposable
 
         Assert.All(answers, answer => Assert.StartsWith("Error: this nest Has Been Cut", answer));
         Assert.Single(session.Nest.Drawings);
+    }
+
+    /// <summary>A stored nest whose drawing holds a library link the reader cannot read.</summary>
+    private async Task<(NestRecord Record, byte[] Archive)> StoreDamagedAsync(string name)
+    {
+        var nest = TwoSquares(name);
+        var good = SheetSizeTrials.Write(nest);
+        var json = NestArchiveJson.NestJson(good);
+        json["drawings"]![0]!["library"] = new JsonObject { ["serverKey"] = "" };
+        var archive = NestArchiveJson.ReplaceNestJson(good, json);
+        return (await nests.UploadAsync(archive, NestRecordFactory.FromNest(nest, Guid.NewGuid(), archive.LongLength)), archive);
+    }
+
+    [Fact]
+    public async Task ANestReadWithWarnings_IsNotSavedOverItsRecord_UnlessAccepted()
+    {
+        const string Lost = "Warning: Drawing '1001 A01 PT01': its drawing library link could not be read";
+        var (stored, archive) = await StoreDamagedAsync("N26-0001");
+        Assert.Contains(Lost, await input.LoadNest("N26-0001"));
+
+        var refused = await tools.SaveServerNest();
+        Assert.StartsWith("Error: parts of N26-0001 could not be read", refused);
+        Assert.Contains(Lost, refused);
+        Assert.Contains("acceptReadWarnings", refused);
+        Assert.StartsWith("Error: parts of N26-0001", await serverTools.UpdateServerNest("N26-0001", customer: "Acme West"));
+        Assert.StartsWith("Error: parts of N26-0001", await serverTools.UpdateServerNestDrawings("N26-0001", save: true));
+        Assert.StartsWith("Error: parts of N26-0001", await serverTools.RenestServerNest("N26-0001"));
+        Assert.Contains(Lost, await serverTools.RenestServerNest("N26-0001", save: false));
+        Assert.Equal(archive, await nests.GetFileAsync(stored.Id));
+
+        // A copy leaves the record as it is, and so needs no consent.
+        Assert.StartsWith("Created N26-0002", await tools.SaveServerNest(name: "N26-0002", asNew: true));
+        Assert.StartsWith("Saved N26-0002 revision 2", await tools.SaveServerNest());
+
+        await input.LoadNest("N26-0001");
+        Assert.StartsWith("Saved N26-0001 revision 2", await tools.SaveServerNest(acceptReadWarnings: true));
+        Assert.StartsWith("Saved N26-0001 revision 3", await tools.SaveServerNest());
+        Assert.DoesNotContain("Warning", await input.LoadNest("N26-0001"));
+    }
+
+    [Fact]
+    public async Task AFileReadWithWarnings_ListsThem()
+    {
+        var (_, archive) = await StoreDamagedAsync("N26-0001");
+        var file = Path.Combine(factory.DirectoryPath, "damaged.nest");
+        await File.WriteAllBytesAsync(file, archive);
+
+        Assert.Contains("Not everything could be read (1)", await input.LoadNest(file));
+        Assert.StartsWith("Created N26-0002", await tools.SaveServerNest(name: "N26-0002"));
     }
 
     private async Task LoadOrMakeAsync(bool loaded)

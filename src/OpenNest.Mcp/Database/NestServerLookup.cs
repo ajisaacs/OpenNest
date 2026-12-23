@@ -134,20 +134,21 @@ public sealed class NestServerLookup
     /// <summary>
     /// The nest with this id or exact name, read from its archive with the record's fields
     /// applied to it (the archive can lag the record, which is authoritative). Null and an error
-    /// when no single nest matches or it has no archive.
+    /// when no single nest matches or it has no archive. The warnings name what could not be read,
+    /// which a save over the record would lose.
     /// </summary>
-    public async Task<(Nest Nest, NestRecord Record, string Error)> ReadNestAsync(string nest,
+    public async Task<(Nest Nest, NestRecord Record, IReadOnlyList<string> Warnings, string Error)> ReadNestAsync(string nest,
         CancellationToken cancellationToken)
     {
         var (record, error) = await ResolveNestAsync(nest, cancellationToken);
         if (record == null)
-            return (null, null, error);
+            return (null, null, null, error);
         var (archive, archiveError) = await ReadArchiveAsync(record, cancellationToken);
         if (archive == null)
-            return (null, null, archiveError);
-        var read = SheetSizeTrials.Read(archive);
+            return (null, null, null, archiveError);
+        var read = SheetSizeTrials.Read(archive, out var warnings);
         NestRecordFactory.ApplyMetadata(read, record);
-        return (read, record, null);
+        return (read, record, warnings, null);
     }
 
     /// <summary>
@@ -177,7 +178,7 @@ public sealed class NestServerLookup
     private async Task<(Nest Nest, string Source, string Refusal)> ReadServerNestAsync(string name,
         CancellationToken cancellationToken)
     {
-        var (nest, record, error) = await ReadNestAsync(name, cancellationToken);
+        var (nest, record, _, error) = await ReadNestAsync(name, cancellationToken);
         return nest == null ? (null, null, Error(error)) : (nest, record.Id.ToString(), null);
     }
 

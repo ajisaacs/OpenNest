@@ -38,7 +38,18 @@ internal sealed class SessionNestSave
     /// <summary>The id a new nest was sent under when no reply confirmed it; empty otherwise.</summary>
     public Guid UnconfirmedNewId => _session.PendingCreateId;
 
-    public void Bind(Guid id, string serverUrl, int revision) => _session.Bind(id, serverUrl, revision);
+    /// <summary>
+    /// What the nest lacks because it could not be read from the record it would be saved over;
+    /// empty once a save has gone through.
+    /// </summary>
+    public IReadOnlyList<string> ReadWarnings { get; private set; } = Array.Empty<string>();
+
+    /// <summary>Makes the nest the record it was read from, with the warnings it was read with.</summary>
+    public void Bind(Guid id, string serverUrl, int revision, IReadOnlyList<string> readWarnings)
+    {
+        _session.Bind(id, serverUrl, revision);
+        ReadWarnings = readWarnings;
+    }
 
     /// <summary>
     /// Looks for an earlier save whose reply was lost. Its record, which the nest is then bound
@@ -52,6 +63,8 @@ internal sealed class SessionNestSave
             : await FindSentRevisionAsync(server, token);
         if (found == null)
             _applied?.Undo(_nest);
+        else
+            ReadWarnings = Array.Empty<string>();
         _applied = null;
         return found;
     }
@@ -78,6 +91,7 @@ internal sealed class SessionNestSave
             var saved = await _session.SaveAsync(server.Nests, server.ServerUrl, _nest, archive, copy, token);
             _sentRevision = null;
             _applied = null;
+            ReadWarnings = Array.Empty<string>();
             return (saved, null);
         }
         catch (Exception ex) when (!token.IsCancellationRequested)

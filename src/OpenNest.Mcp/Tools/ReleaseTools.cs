@@ -64,6 +64,7 @@ namespace OpenNest.Mcp.Tools
                 + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then, which may be partial. A group "
                 + "with none by then is still saved, without sheets. Omit to run every search to the end, which for a "
                 + "few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
+            [Description("Merge into a Draft although parts of it could not be read (the warnings load_nest lists), which loses them for good")] bool acceptReadWarnings = false,
             IProgress<ProgressNotificationValue> progress = null,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
@@ -102,6 +103,8 @@ namespace OpenNest.Mcp.Tools
                     var (draft, draftError) = await _lookup.ResolveNestAsync(target.Draft, cancellationToken);
                     if (draft == null)
                         return Error(draftError);
+                    if (!acceptReadWarnings && await DraftLossRefusalAsync(draft, cancellationToken) is { } lossError)
+                        return Error(lossError);
                     merges[group] = draft;
                 }
 
@@ -233,6 +236,16 @@ namespace OpenNest.Mcp.Tools
                     return sb.ToString();
                 }
             });
+
+        // Why a merge would lose part of the draft it saves over; null when all of it can be read.
+        private async Task<string> DraftLossRefusalAsync(NestRecord draft, CancellationToken cancellationToken)
+        {
+            var (archive, error) = await _lookup.ReadArchiveAsync(draft, cancellationToken);
+            if (archive == null)
+                return error;
+            SheetSizeTrials.Read(archive, out var warnings);
+            return ReadWarningsRefusal(draft.Name, warnings, accepted: false);
+        }
 
         // What a layout that does not place every part holds, so it is never taken for a finished one.
         private static void AppendPartialLayout(StringBuilder sb, Nest nest)

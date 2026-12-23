@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -41,7 +42,7 @@ namespace OpenNest.Mcp.Tools
                 + "pierce, lead-in and cut moves. Replaces the whole session: the nest and any plates and drawings "
                 + "created in it. Changes nothing on the server or in the program; save_server_nest saves the session's nest "
                 + "to the server and save_nest to a .nest file. "
-                + "Returns the nest's material, plates and drawings."
+                + "Returns the nest's material, plates and drawings, and warnings for anything that could not be read."
         )]
         public async Task<string> LoadNest(
             [Description(
@@ -72,12 +73,12 @@ namespace OpenNest.Mcp.Tools
 
             return await _server.RunAsync(async () =>
             {
-                var (loaded, record, error) = await new NestServerLookup(_server).ReadNestAsync(nest, cancellationToken);
+                var (loaded, record, warnings, error) = await new NestServerLookup(_server).ReadNestAsync(nest, cancellationToken);
                 if (loaded == null)
                     return NestServerText.Error(error);
-                var answer = Replace(loaded, $"id {record.Id} | revision {record.Revision} | {record.Status}");
+                var answer = Replace(loaded, $"id {record.Id} | revision {record.Revision} | {record.Status}", warnings);
                 // save_server_nest saves over this revision only.
-                _session.ServerSave.Bind(record.Id, _server.ServerUrl, record.Revision);
+                _session.ServerSave.Bind(record.Id, _server.ServerUrl, record.Revision, warnings);
                 return answer;
             });
         }
@@ -93,8 +94,9 @@ namespace OpenNest.Mcp.Tools
 
             try
             {
-                var loaded = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared }.Read();
-                return Replace(loaded, $"file {Path.GetFullPath(path)}");
+                var reader = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared };
+                var loaded = reader.Read();
+                return Replace(loaded, $"file {Path.GetFullPath(path)}", reader.Warnings);
             }
             catch (Exception ex)
             {
@@ -121,7 +123,7 @@ namespace OpenNest.Mcp.Tools
 
         // The one place a whole nest enters the session, from a file or from the server: it replaces
         // the session's nest with its plates and drawings, and drops a plan made for those plates.
-        private string Replace(Nest loaded, string source)
+        private string Replace(Nest loaded, string source, IReadOnlyList<string> warnings = null)
         {
             // Summarized before the swap, so a nest that cannot be read through leaves the session as it was.
             var summary = Summarize(loaded);
@@ -129,6 +131,9 @@ namespace OpenNest.Mcp.Tools
 
             var sb = new StringBuilder();
             sb.AppendLine($"Loaded nest: {(string.IsNullOrWhiteSpace(loaded.Name) ? "(unnamed)" : loaded.Name)} | {source}");
+            if (warnings is { Count: > 0 })
+                sb.AppendLine($"Not everything could be read ({warnings.Count}); the session's nest is without it:")
+                    .Append(NestServerText.WarningLines(warnings));
             return sb.Append(replaced).Append(summary).ToString();
         }
 

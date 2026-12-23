@@ -34,12 +34,13 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "save_server_nest", Title = "Save Nest to Server", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-        [Description("Save the session's nest, with its layout and applied cutting plans, to the nest server. A nest loaded from the server is saved as its next revision; any other becomes a new nest. Refused when the nest was saved on the server since the session read it, when it is Has Been Cut there, when another nest has the name, when a MaterialLedger stock code on its plates is on another open nest or no longer free (unless stockCodes says what to do), or when the nest has no drawings, material or thickness. Returns the name, id, revision, and each plate's plan status.")]
+        [Description("Save the session's nest, with its layout and applied cutting plans, to the nest server. A nest loaded from the server is saved as its next revision; any other becomes a new nest. Refused when the nest was saved on the server since the session read it, when it is Has Been Cut there, when load_nest could not read all of it (unless acceptReadWarnings), when another nest has the name, when a MaterialLedger stock code on its plates is on another open nest or no longer free (unless stockCodes says what to do), or when the nest has no drawings, material or thickness. Returns the name, id, revision, and each plate's plan status.")]
         public Task<string> SaveServerNest(
             [Description("Name to save it under (default: the nest's own). A new nest with no name, or given an empty one, gets the server's next nest number")] string name = null,
             [Description("New notes, replacing the current ones; empty string clears them")] string notes = null,
             [Description("Save a nest loaded from the server as a new nest instead, leaving the original as it is; needs a name no other nest has. A copy of a Has Been Cut nest starts as Draft")] bool asNew = false,
             [Description("What to do with MaterialLedger stock codes another nest holds or the ledger no longer has free: remove takes them off the plates, keep saves with them. Omit to be refused with the list")] string stockCodes = null,
+            [Description(AcceptReadWarningsHelp)] bool acceptReadWarnings = false,
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
@@ -60,6 +61,9 @@ namespace OpenNest.Mcp.Tools
                     : await NextRevisionNameAsync(name, cancellationToken);
                 if (nameError != null)
                     return Error(nameError);
+                // A new nest leaves the record the warnings came from as it is.
+                if (!isNew && ReadWarningsRefusal(saveName, save.ReadWarnings, acceptReadWarnings) is { } lossError)
+                    return Error(lossError + " Or pass asNew with a new name, which leaves the saved nest as it is.");
 
                 var nest = _session.Nest;
                 // A cut nest cannot be saved again, so its copy is a new one to work on.

@@ -29,6 +29,23 @@ internal static class NestServerText
         seconds is { } s && !(s > 0 && s <= DeadlineNestingEngine.MaxLimit.TotalSeconds)
             ? Error("timeLimitSeconds must be a positive number of seconds.") : null;
 
+    public const string AcceptReadWarningsHelp =
+        "Save although parts of the saved nest could not be read (the warnings load_nest lists), which loses them for good";
+
+    /// <summary>
+    /// Why a nest read with <paramref name="warnings"/> is not saved over the record it was read
+    /// from: what could not be read would be gone from it. Null without warnings or when
+    /// <paramref name="accepted"/>.
+    /// </summary>
+    public static string ReadWarningsRefusal(string name, IReadOnlyList<string> warnings, bool accepted) =>
+        accepted || warnings.Count == 0 ? null
+            : $"parts of {name} could not be read, and saving over it would lose them for good:{Environment.NewLine}"
+                + $"{WarningLines(warnings)}Nothing was saved. Pass acceptReadWarnings: true to save without them.";
+
+    /// <summary>One line for each warning a nest was read with.</summary>
+    public static string WarningLines(IEnumerable<string> warnings) =>
+        string.Concat(warnings.Select(warning => $"  Warning: {Echo(warning)}{Environment.NewLine}"));
+
     /// <summary>The refusal for a name that is given but blank; null otherwise.</summary>
     public static string BlankNameRefusal(string name) =>
         name != null && name.Trim().Length == 0 ? Error("name cannot be blank.") : null;

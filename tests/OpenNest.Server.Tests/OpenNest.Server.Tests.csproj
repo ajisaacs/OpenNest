@@ -34,6 +34,7 @@
   <ItemGroup>
     <!-- A made-up BOM workbook and its drawings. -->
     <Compile Include="..\OpenNest.FrontEnd.Tests\McpBomFolder.cs" Link="McpBomFolder.cs" />
+    <Compile Include="..\OpenNest.IO.Tests\NestArchiveJson.cs" Link="NestArchiveJson.cs" />
   </ItemGroup>
 
   <ItemGroup>
