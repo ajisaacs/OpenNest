@@ -164,17 +164,20 @@ namespace OpenNest.Mcp.Tools
         }
 
         [McpServerTool(Name = "clear_plate", Title = "Clear Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Remove all parts from a plate. Returns how many parts were removed.")]
+        [Description("Remove all parts from a plate. Its cut-offs stay and are cut whole again. Returns how many parts were removed.")]
         public string ClearPlate([Description("Index of the plate to clear")] int plateIndex)
         {
             if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
 
-            var count = plate.Parts.Count;
+            var count = plate.Parts.Count(part => !part.BaseDrawing.IsCutOff);
             plate.Parts.Clear();
-            _session.ReleaseStockCopies(plate);
-
-            return $"Cleared plate {plateIndex}: removed {count} parts";
+            SessionEdits.RebuildCutOffs(plate);
+            return $"Cleared plate {plateIndex}: removed {count} parts{Environment.NewLine}"
+                + (plate.CutOffs.Count > 0
+                    ? $"{plate.CutOffs.Count} cut-off(s) kept, cut whole again; remove_cutoffs takes them off.{Environment.NewLine}"
+                    : "")
+                + SessionEdits.Finish(_session, new[] { plate });
         }
     }
 }

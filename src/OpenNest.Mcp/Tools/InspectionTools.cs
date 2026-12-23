@@ -3,7 +3,9 @@ using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
 using OpenNest.Engine.Fill;
+using OpenNest.Geometry;
 using OpenNest.Math;
+using OpenNest.Mcp.Database;
 
 namespace OpenNest.Mcp.Tools
 {
@@ -86,17 +88,19 @@ namespace OpenNest.Mcp.Tools
                 sb.AppendLine($"    [{i}] {CutOffTools.DescribePlaced(plate, plate.CutOffs[i])}");
 
             // Remnants
-            sb.AppendLine($"  Remnants: {remnants.Count}");
+            sb.AppendLine($"  Remnants: {remnants.Count}{(remnants.Count > 0 ? " (x,y of the lower-left corner, width in Y x length in X)" : "")}");
             for (var i = 0; i < remnants.Count; i++)
             {
-                var r = remnants[i];
-                sb.AppendLine(
-                    $"    Remnant {i}: ({r.X:F1},{r.Y:F1}) {r.Width:F1}x{r.Length:F1}, area={r.Area():F1}"
-                );
+                sb.AppendLine($"    Remnant {i}: {DescribeArea(remnants[i])}, area={remnants[i].Area():F1}");
             }
 
             return sb.ToString();
         }
+
+        /// <summary>A rectangle as fill_plate's area takes it: "(x,y) width x length", exact enough to give back.</summary>
+        internal static string DescribeArea(Box area) =>
+            $"({NestServerText.Number(area.X)},{NestServerText.Number(area.Y)}) "
+            + $"{NestServerText.Number(area.Width)}x{NestServerText.Number(area.Length)}";
 
         private static string Parts(int plateIndex, Plate plate, int limit)
         {

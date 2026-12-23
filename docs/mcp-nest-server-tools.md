@@ -456,6 +456,26 @@ keeps that corner, as on the desktop.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpPartToolsTests.cs`.
 
+### Filling a plate
+
+`fill_plate` and `pack_plate` (`NestingTools.cs`) add parts to what a plate holds.
+
+- **Nothing is placed over anything.** The strategies do not look at the parts already on a plate, so every
+  layout is certified against them, the clamps, the grain marks placed by hand, the part spacing and the work
+  area (`PlateFillService.CertifyClear`). Parts that fail are left out and counted in the answer.
+  `pack_plate` then packs the copies left out into the free rectangles beside the plate's parts. When nothing
+  is left the answer says `nothing placed`.
+- **`area`** is in plate coordinates with a plate's axes: `x` and `y` of the lower-left corner, `width` along Y
+  and `length` along X. `inspect_plate` prints remnants the same way, so one can be given back unchanged. The
+  area is clipped to the work area and refused when none of it is inside.
+- **`remnants`** fills each empty region in turn. Regions overlap, so what is still free in one is found again
+  after every fill. `quantity` limits the parts per region.
+- **Cut-offs** are trimmed around the new parts, and a pending `plan_cutting` proposal for the plate is dropped.
+  `clear_plate` keeps a plate's cut-offs and cuts them whole again. `autonest_plate` and `autonest_job` refuse a
+  plate with cut-offs; `remove_cutoffs` takes them off.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpFillCertificationTests.cs` and `McpCutOffTrimTests.cs`.
+
 ### Drawings
 
 `update_drawing` and `remove_drawing` (`DrawingTools.cs`) change the nest's drawings, never the library.

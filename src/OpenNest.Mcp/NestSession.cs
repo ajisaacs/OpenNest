@@ -96,7 +96,7 @@ namespace OpenNest.Mcp
             var live = new HashSet<Plate>(Nest.Plates, ReferenceEqualityComparer.Instance);
             foreach (var (owner, copies) in stockReservations.ToArray())
             {
-                if (!live.Contains(owner) || owner.Parts.Count == 0)
+                if (!live.Contains(owner) || !SessionEdits.HoldsParts(owner))
                 {
                     stockReservations.Remove(owner);
                     continue;
@@ -160,7 +160,7 @@ namespace OpenNest.Mcp
                 return false;
             }
 
-            if (plate.Parts.Count != 0)
+            if (SessionEdits.HoldsParts(plate))
             {
                 reason = $"plate {index} is occupied";
                 return false;

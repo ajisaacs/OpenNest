@@ -54,11 +54,27 @@ namespace OpenNest.Mcp
         /// </summary>
         public static string Finish(NestSession session, IReadOnlyCollection<Plate> plates)
         {
-            foreach (var plate in plates.Where(plate => plate.Parts.Count == 0))
+            foreach (var plate in plates.Where(plate => !HoldsParts(plate)))
                 session.ReleaseStockCopies(plate);
             return session.CuttingProposal?.Plates.Any(planned => plates.Contains(planned.Plate)) == true
                 ? DropCuttingProposal(session)
                 : "";
+        }
+
+        /// <summary>Whether the plate holds any part; the pieces of its cut-offs are none.</summary>
+        public static bool HoldsParts(Plate plate) => plate.Parts.Any(part => !part.BaseDrawing.IsCutOff);
+
+        /// <summary>
+        /// Adds a fill's <paramref name="parts"/> to <paramref name="plate"/> and trims its cut-offs
+        /// around them. Returns what <see cref="Finish"/> does; nothing changes without parts.
+        /// </summary>
+        public static string AddParts(NestSession session, Plate plate, IReadOnlyCollection<Part> parts)
+        {
+            if (parts.Count == 0)
+                return "";
+            plate.Parts.AddRange(parts);
+            RebuildCutOffs(plate);
+            return Finish(session, new[] { plate });
         }
 
         /// <summary>Drops the pending cutting plan, if any, and returns the line that says so.</summary>

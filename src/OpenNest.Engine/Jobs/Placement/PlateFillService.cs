@@ -555,6 +555,20 @@ public static partial class PlateFillService
     }
 
     /// <summary>
+    /// The parts of <paramref name="proposed"/> that may be added to <paramref name="plate"/>: in
+    /// <paramref name="area"/>, at the part spacing from the plate's parts and each other, and clear
+    /// of its clamps and hand-placed grain marks. On a plate without clamps the strategies do not
+    /// look at what is already there, so a caller filling an occupied plate certifies their result.
+    /// <paramref name="accepted"/> are parts already chosen for the plate but not yet on it.
+    /// </summary>
+    public static List<Part> CertifyClear(Plate plate, Box area, List<Part> proposed, List<Part> accepted = null)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        ArgumentNullException.ThrowIfNull(area);
+        return CertifyClear(plate, area, proposed, accepted, null);
+    }
+
+    /// <summary>
     /// The parts of <paramref name="proposed"/> that lie in <paramref name="area"/>, keep the plate's
     /// part spacing from its parts, <paramref name="accepted"/> and each other, stay out of its
     /// clamp keep-outs and fit <paramref name="demand"/>: the same certification the clamp path

@@ -15,6 +15,7 @@ using OpenNest.Engine.NestingEngines;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.Labels;
+using OpenNest.Mcp.Database;
 
 namespace OpenNest.Mcp.Tools
 {
@@ -60,7 +61,8 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "fill_plate", Title = "Fill Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
             "Fill a plate with a single session drawing: the whole plate by default, one rectangle with area, "
-                + "or each empty remnant region with remnants (area and remnants cannot be combined). "
+                + "or each empty remnant region with remnants (area and remnants cannot be combined). Parts that would hit the "
+                + "plate's own parts, clamps, grain marks or edges are left out and counted. Cut-offs are trimmed again. "
                 + "Returns parts added and utilization."
         )]
         public string FillPlate(
@@ -70,7 +72,7 @@ namespace OpenNest.Mcp.Tools
                 int quantity = 0,
             [Description(FillStrategies)]
                 string engine = null,
-            [Description("Optional rectangle to fill instead of the whole plate: x, y origin, width and length")]
+            [Description("Optional rectangle to fill instead of the whole plate, as inspect_plate prints a remnant: x, y of its lower-left corner, width along Y and length along X, in nest units. Clipped to the work area")]
                 FillAreaInput area = null,
             [Description("Fill each empty remnant region the plate's parts leave instead of the whole plate")]
                 bool remnants = false
@@ -78,90 +80,105 @@ namespace OpenNest.Mcp.Tools
         {
             if (area != null && remnants)
                 return FillRegionConflictMessage;
-            if (remnants)
-                return FillRemnants(plateIndex, drawingName, quantity, engine);
-            if (area != null)
-            {
-                var (x, y, width, length) = (area.X, area.Y, area.Width, area.Length);
-                return FillWithDrawing(
-                    plateIndex,
-                    drawingName,
-                    quantity,
-                    engine,
-                    _ => new Box(x, y, width, length),
-                    $"area ({x:F1},{y:F1} {width:F1}x{length:F1}) on plate {plateIndex}"
-                );
-            }
-            return FillWithDrawing(
-                plateIndex,
-                drawingName,
-                quantity,
-                engine,
-                plate => plate.WorkArea(),
-                $"plate {plateIndex}"
-            );
-        }
-
-        private string FillWithDrawing(
-            int plateIndex,
-            string drawingName,
-            int quantity,
-            string engine,
-            Func<Plate, Box> area,
-            string target
-        )
-        {
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var error)
                 || !_session.TryGetDrawing(drawingName, out var drawing, out error))
                 return error;
-
             var strategy = ResolveStrategy(engine);
             if (strategy == null)
                 return EngineError(engine);
             if (OutlinedSheetRefusal(plate) is { } refusal)
                 return refusal;
 
-            var countBefore = plate.Parts.Count;
-            var parts = FillWithinLimits(strategy, plate, drawing, quantity, area(plate), out var overruled);
-            plate.Parts.AddRange(parts);
+            if (remnants)
+                return FillRemnants(plateIndex, plate, drawing, quantity, strategy);
+            if (area == null)
+                return FillRegion(plate, drawing, quantity, strategy, plate.WorkArea(), $"plate {plateIndex}");
+            if (!TryClip(area, plate.WorkArea(), out var region, out error))
+                return error;
+            return FillRegion(plate, drawing, quantity, strategy, region,
+                $"area ({region.X:F1},{region.Y:F1} {region.Width:F1}x{region.Length:F1}) on plate {plateIndex}");
+        }
+
+        /// <summary>The part of <paramref name="area"/> inside the work area; false with the refusal when there is none.</summary>
+        private static bool TryClip(FillAreaInput area, Box work, out Box region, out string error)
+        {
+            region = null;
+            error = null;
+            if (!new[] { area.X, area.Y, area.Width, area.Length }.All(double.IsFinite) || area.Width <= 0 || area.Length <= 0)
+            {
+                error = "Error: area needs numbers for x and y and a width and length greater than zero. Nothing committed.";
+                return false;
+            }
+            var left = System.Math.Max(area.X, work.Left);
+            var bottom = System.Math.Max(area.Y, work.Bottom);
+            var length = System.Math.Min(area.X + area.Length, work.Right) - left;
+            var width = System.Math.Min(area.Y + area.Width, work.Top) - bottom;
+            if (length > OpenNest.Math.Tolerance.Epsilon && width > OpenNest.Math.Tolerance.Epsilon)
+            {
+                region = new Box(left, bottom, length, width);
+                return true;
+            }
+            error = $"Error: the area lies outside the plate's work area, X {NestServerText.Number(work.Left)} to "
+                + $"{NestServerText.Number(work.Right)}, Y {NestServerText.Number(work.Bottom)} to "
+                + $"{NestServerText.Number(work.Top)}. Nothing committed.";
+            return false;
+        }
+
+        private string FillRegion(Plate plate, Drawing drawing, int quantity, string strategy, Box region, string target)
+        {
+            var layout = FillWithinLimits(strategy, plate, drawing, quantity, region);
+            var after = SessionEdits.AddParts(_session, plate, layout.Parts);
 
             var sb = new StringBuilder();
-            sb.AppendLine(
-                $"Fill {target} with '{drawingName}' ({strategy}): {(parts.Count > 0 ? "success" : "failed")}"
-            );
-            sb.AppendLine($"  Parts added: {plate.Parts.Count - countBefore}");
-            sb.AppendLine($"  Total parts: {plate.Parts.Count}");
-            sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
-            AppendOverruled(sb, overruled);
+            sb.AppendLine($"Fill {target} with '{drawing.Name}' ({strategy}): {Outcome(layout.Parts.Count)}");
+            AppendAdded(sb, plate, layout);
+            return sb.Append(after).ToString();
+        }
 
-            return sb.ToString();
+        private static string Outcome(int added) => added > 0 ? "success" : "nothing placed";
+
+        private static void AppendAdded(StringBuilder sb, Plate plate, CertifiedLayout layout)
+        {
+            sb.AppendLine($"  Parts added: {layout.Parts.Count}");
+            sb.AppendLine($"  Total parts: {plate.Parts.Count(part => !part.BaseDrawing.IsCutOff)}");
+            sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
+            AppendLeftOut(sb, layout.Overruled, layout.Dropped);
         }
 
         /// <summary>
-        /// A strategy's fill, held to the drawing's rotation limits. The strategies also place pairs
-        /// and quick layouts that ignore the limits; when that breaks them, the parts that keep them
-        /// or a plain lattice that does is placed, whichever holds more. <paramref name="overruled"/>
-        /// counts the strategy's parts that broke the limits.
+        /// Parts certified clear of everything on their plate, with how many of the strategy's own
+        /// broke the rotation limits and how many were dropped because they were not clear.
         /// </summary>
-        private static List<Part> FillWithinLimits(string strategy, Plate plate, Drawing drawing, int quantity, Box area, out int overruled)
+        private sealed record CertifiedLayout(List<Part> Parts, int Overruled, int Dropped);
+
+        /// <summary>
+        /// A strategy's fill, held to the drawing's rotation limits and to what is on the plate. The
+        /// strategies do not look at the parts there, and also place pairs and quick layouts that
+        /// ignore the limits; when that breaks them, the parts that keep them or a plain lattice
+        /// that does is placed, whichever holds more once certified.
+        /// </summary>
+        private static CertifiedLayout FillWithinLimits(string strategy, Plate plate, Drawing drawing, int quantity, Box area)
         {
             var item = Limited(new NestItem { Drawing = drawing, Quantity = quantity });
-            var allowed = WithinLimits(
-                PlateFillService.FillItem(strategy, plate, item, area, null, CancellationToken.None), out overruled);
-            if (overruled == 0)
-                return allowed;
+            var own = Certified(plate, area,
+                PlateFillService.FillItem(strategy, plate, item, area, null, CancellationToken.None));
+            if (own.Overruled == 0)
+                return own;
             var lattice = PlateFillService.FillWithinRotation(
                 plate, item, RotationLimits.Of(drawing), area, Array.Empty<Part>(), CancellationToken.None);
-            return lattice.Count > allowed.Count ? lattice : allowed;
+            return lattice.Count > own.Parts.Count ? new CertifiedLayout(lattice, own.Overruled, 0) : own;
         }
 
         /// <summary>As <see cref="FillWithinLimits"/> for a pack: copies that broke the limits go in lattices beside the rest.</summary>
-        private static List<Part> PackWithinLimits(string strategy, Plate plate, List<NestItem> items, out int overruled)
+        private static CertifiedLayout PackWithinLimits(string strategy, Plate plate, List<NestItem> items)
         {
-            var parts = WithinLimits(
-                PlateFillService.PackArea(strategy, plate, plate.WorkArea(), items, null, CancellationToken.None), out overruled);
-            if (overruled == 0)
-                return parts;
+            var packed = Certified(plate, plate.WorkArea(),
+                PlateFillService.PackArea(strategy, plate, plate.WorkArea(), items, null, CancellationToken.None));
+            var parts = packed.Parts;
+            if (packed.Dropped > 0)
+                PackFreeAreas(strategy, plate, items, parts);
+            if (packed.Overruled == 0)
+                return packed;
             foreach (var item in items.Where(item => RotationLimits.Of(item.Drawing).Kind != RotationPolicyKind.Automatic))
             {
                 var missing = item.Quantity - parts.Count(part => ReferenceEquals(part.BaseDrawing, item.Drawing));
@@ -169,7 +186,31 @@ namespace OpenNest.Mcp.Tools
                     parts.AddRange(PlateFillService.FillWithinRotation(plate, item.WithQuantity(missing),
                         RotationLimits.Of(item.Drawing), plate.WorkArea(), parts, CancellationToken.None));
             }
-            return parts;
+            return packed;
+        }
+
+        // A pack starts in the corner of its area, so on an occupied plate the missing copies are
+        // packed again into the free rectangles beside its parts, largest first.
+        private static void PackFreeAreas(string strategy, Plate plate, List<NestItem> items, List<Part> parts)
+        {
+            foreach (var area in FreeAreas(plate, plate.WorkArea()).ToList())
+            {
+                var missing = items
+                    .Select(item => item.WithQuantity(item.Quantity - parts.Count(part => ReferenceEquals(part.BaseDrawing, item.Drawing))))
+                    .Where(item => item.Quantity > 0)
+                    .ToList();
+                if (missing.Count == 0)
+                    return;
+                var packed = WithinLimits(PlateFillService.PackArea(strategy, plate, area, missing, null, CancellationToken.None), out _);
+                parts.AddRange(PlateFillService.CertifyClear(plate, area, packed, parts));
+            }
+        }
+
+        private static CertifiedLayout Certified(Plate plate, Box area, List<Part> proposed)
+        {
+            var allowed = WithinLimits(proposed, out var overruled);
+            var clear = PlateFillService.CertifyClear(plate, area, allowed);
+            return new CertifiedLayout(clear, overruled, allowed.Count - clear.Count);
         }
 
         private static List<Part> WithinLimits(List<Part> parts, out int overruled)
@@ -191,62 +232,74 @@ namespace OpenNest.Mcp.Tools
             return item;
         }
 
-        private static void AppendOverruled(StringBuilder sb, int overruled)
+        private static void AppendLeftOut(StringBuilder sb, int overruled, int dropped)
         {
             if (overruled > 0)
                 sb.AppendLine("  Rotation limits ruled out the strategy's own layout, so a simpler one that keeps them was placed. "
                     + "On an empty plate autonest_plate may place more.");
+            if (dropped > 0)
+                sb.AppendLine($"  Left out {dropped} part(s) of the strategy's layout that were not clear of the plate's parts, "
+                    + "clamps, grain marks or edges. fill_plate with remnants fills the free space around them.");
         }
 
-        private string FillRemnants(int plateIndex, string drawingName, int quantity, string engine)
+        private string FillRemnants(int plateIndex, Plate plate, Drawing drawing, int quantity, string strategy)
         {
-            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var error)
-                || !_session.TryGetDrawing(drawingName, out var drawing, out error))
-                return error;
-
-            var strategy = ResolveStrategy(engine);
-            if (strategy == null)
-                return EngineError(engine);
-            if (OutlinedSheetRefusal(plate) is { } refusal)
-                return refusal;
-
-            var finder = RemnantFinder.FromPlate(plate);
-            var remnants = finder.FindRemnants();
-
+            var remnants = RemnantFinder.FromPlate(plate).FindRemnants();
             if (remnants.Count == 0)
-                return $"No remnant areas found on plate {plateIndex}";
+                return $"No remnant areas found on plate {plateIndex}. Nothing placed.";
 
             var sb = new StringBuilder();
             sb.AppendLine($"Found {remnants.Count} remnant area(s) on plate {plateIndex}");
-
-            var totalAdded = 0;
-            var totalOverruled = 0;
-
+            var (added, overruled, dropped) = (0, 0, 0);
+            var after = "";
             for (var i = 0; i < remnants.Count; i++)
             {
-                var remnant = remnants[i];
-                var countBefore = plate.Parts.Count;
-                var parts = FillWithinLimits(strategy, plate, drawing, quantity, remnant, out var overruled);
-                totalOverruled += overruled;
-                plate.Parts.AddRange(parts);
-                var added = plate.Parts.Count - countBefore;
-                totalAdded += added;
-
-                sb.AppendLine(
-                    $"  Remnant {i}: ({remnant.X:F1},{remnant.Y:F1} {remnant.Width:F1}x{remnant.Length:F1}) -> {added} parts {(added > 0 ? "" : "(no fit)")}"
-                );
+                var layout = FillRemnant(plate, drawing, quantity, strategy, remnants[i], ref after);
+                added += layout.Parts.Count;
+                overruled += layout.Overruled;
+                dropped += layout.Dropped;
+                sb.AppendLine($"  Remnant {i}: {InspectionTools.DescribeArea(remnants[i])} -> "
+                    + (layout.Parts.Count > 0 ? $"{layout.Parts.Count} parts" : "0 parts (no fit left)"));
             }
-
-            sb.AppendLine($"Total parts added: {totalAdded}");
+            sb.AppendLine($"Total parts added: {added}{(added > 0 ? "" : ", nothing placed")}");
             sb.AppendLine($"Utilization: {plate.Utilization():P1}");
-            AppendOverruled(sb, totalOverruled);
-
-            return sb.ToString();
+            AppendLeftOut(sb, overruled, dropped);
+            return sb.Append(after).ToString();
         }
+
+        /// <summary>
+        /// Fills what is still free of <paramref name="remnant"/>, up to <paramref name="quantity"/>
+        /// parts (0 for no limit). Remnants overlap and each fill leaves smaller ones, so the free
+        /// rectangles are found again after every fill until none takes another part.
+        /// </summary>
+        private CertifiedLayout FillRemnant(Plate plate, Drawing drawing, int quantity, string strategy, Box remnant, ref string after)
+        {
+            var parts = new List<Part>();
+            var tried = new HashSet<(double, double, double, double)>();
+            var (overruled, dropped) = (0, 0);
+            while (quantity <= 0 || parts.Count < quantity)
+            {
+                var free = FreeAreas(plate, remnant).FirstOrDefault(box =>
+                    box.Area() >= drawing.Area && !tried.Contains((box.X, box.Y, box.Length, box.Width)));
+                if (free == null)
+                    break;
+                tried.Add((free.X, free.Y, free.Length, free.Width));
+                var layout = FillWithinLimits(strategy, plate, drawing, quantity > 0 ? quantity - parts.Count : 0, free);
+                overruled += layout.Overruled;
+                dropped += layout.Dropped;
+                parts.AddRange(layout.Parts);
+                after += SessionEdits.AddParts(_session, plate, layout.Parts);
+            }
+            return new CertifiedLayout(parts, overruled, dropped);
+        }
+
+        private static IEnumerable<Box> FreeAreas(Plate plate, Box region) =>
+            new RemnantFinder(region, RemnantFinder.FromPlate(plate).Obstacles).FindRemnants().OrderByDescending(box => box.Area());
 
         [McpServerTool(Name = "pack_plate", Title = "Pack Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
         [Description(
-            "Pack multiple session drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call."
+            "Pack multiple session drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call. "
+            + "Parts that would hit the plate's own parts, clamps, grain marks or edges are left out and counted. Cut-offs are trimmed again."
         )]
         public string PackPlate(
             [Description("Index of the plate")] int plateIndex,
@@ -273,27 +326,18 @@ namespace OpenNest.Mcp.Tools
             if (parsed.error != null)
                 return parsed.error;
 
-            var countBefore = plate.Parts.Count;
-            var parts = PackWithinLimits(strategy, plate, parsed.items, out var overruled);
-            plate.Parts.AddRange(parts);
-            var success = parts.Count > 0;
-            var countAfter = plate.Parts.Count;
-            var added = countAfter - countBefore;
+            var layout = PackWithinLimits(strategy, plate, parsed.items);
+            var after = SessionEdits.AddParts(_session, plate, layout.Parts);
 
             var sb = new StringBuilder();
-            sb.AppendLine($"Pack plate {plateIndex} ({strategy}): {(success ? "success" : "failed")}");
-            sb.AppendLine($"  Parts added: {added}");
-            sb.AppendLine($"  Total parts: {countAfter}");
-            sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
-            AppendOverruled(sb, overruled);
-
-            AppendMixSummary(sb, parsed.items, parts);
-
-            return sb.ToString();
+            sb.AppendLine($"Pack plate {plateIndex} ({strategy}): {Outcome(layout.Parts.Count)}");
+            AppendAdded(sb, plate, layout);
+            AppendMixSummary(sb, parsed.items, layout.Parts);
+            return sb.Append(after).ToString();
         }
 
         [McpServerTool(Name = "autonest_plate", Title = "Auto Nest Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Validated whole-job nesting onto an empty single sheet, clear of its clamps and of the grain marks placed by hand on it. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
+        [Description("Validated whole-job nesting onto an empty single sheet without cut-offs, clear of its clamps and of the grain marks placed by hand on it. Each item's quantity is how many to place in this call. Invalid results are discarded unless allowInvalid is explicitly true; unrepresentable or multiple-sheet results are always rejected.")]
         public string AutoNestPlate(
             [Description("Index of the empty plate")] int plateIndex,
             [Description("Drawings to nest: [{\"drawing\": exact session drawing name, \"quantity\": how many to place "
@@ -306,6 +350,9 @@ namespace OpenNest.Mcp.Tools
         {
             if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
+            if (plate.CutOffs.Count > 0)
+                return "Error: autonest needs a plate without cut-offs: they would be trimmed around a layout planned without them. "
+                    + "Take them off with remove_cutoffs first, or use fill_plate. Nothing committed.";
             if (plate.Parts.Count > 0)
                 return "Error: autonest cannot use an occupied plate. Use fill_plate with area or remnants for existing obstacles.";
             if (items == null || items.Length == 0)
@@ -348,6 +395,7 @@ namespace OpenNest.Mcp.Tools
             var proposed = result.Plates.SingleOrDefault();
             var totalPlaced = proposed?.Parts.Count ?? 0;
             NestPipelineCommit.ApplyToPlates(result, () => plate, allowInvalid, cancellationToken);
+            var after = SessionEdits.Finish(_session, new[] { plate });
             sb.AppendLine($"AutoNest plate {plateIndex} ({engineName} engine): {(totalPlaced > 0 ? "success" : "no parts placed")}");
             sb.AppendLine($"  Parts placed: {totalPlaced}");
             sb.AppendLine($"  Total parts: {plate.Parts.Count}");
@@ -355,7 +403,7 @@ namespace OpenNest.Mcp.Tools
             if (totalPlaced > 0)
                 AppendRemovedClamps(sb, plate);
             AppendMixSummary(sb, parsed.items, proposed == null ? Enumerable.Empty<Part>() : proposed.Parts);
-            return sb.ToString();
+            return sb.Append(after).ToString();
         }
 
         [McpServerTool(Name = "autonest_job", Title = "Auto Nest Job", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -543,6 +591,7 @@ namespace OpenNest.Mcp.Tools
                 AppendRemovedClamps(lines, target);
             foreach (var item in parsed.items)
                 lines.AppendLine($"  {item.Drawing.Name}: requested={item.Quantity}, already={counts[item.Drawing]}, newly placed={placed.GetValueOrDefault(item.Drawing)}, remaining=0");
+            lines.Append(SessionEdits.Finish(_session, targets.Select(t => t.plate).ToList()));
             return lines.ToString();
         }
 
