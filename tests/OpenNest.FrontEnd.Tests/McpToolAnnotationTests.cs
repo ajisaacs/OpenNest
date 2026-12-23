@@ -26,6 +26,7 @@ public class McpToolAnnotationTests
         "inspect_plate",
         "list_machines",
         "plan_release",
+        "read_bom",
         "search_library_drawings",
         "search_server_nests",
         "search_sets",

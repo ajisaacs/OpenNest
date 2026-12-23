@@ -46,6 +46,9 @@ public class BomPartRow : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler PropertyChanged;
 
+    /// <summary>The worksheet row this line was read from; the header is row 1.</summary>
+    public int SheetRow { get; set; }
+
     public int? ItemNum { get; set; }
 
     public string FileName { get; set; }

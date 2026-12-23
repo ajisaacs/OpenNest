@@ -49,7 +49,7 @@ namespace OpenNest.IO.Bom
                 if (columns.Values.All(column => worksheet.Cell(rowIndex, column).IsEmpty()))
                     continue;
 
-                var item = new BomItem();
+                var item = new BomItem { SheetRow = rowIndex };
                 foreach (var (property, column) in columns)
                     property.SetValue(item, Read(worksheet.Cell(rowIndex, column), property));
                 items.Add(item);

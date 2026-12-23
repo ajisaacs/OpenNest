@@ -301,8 +301,8 @@ does:
 - **Read-only** (`readOnlyHint: true`), changing nothing in the session, in a file a user keeps
   or on the nest server: `inspect_plate`, `check_nest`, `list_machines`, `estimate_nest`, `estimate_set`,
   `search_library_drawings`, `get_library_drawing`, `search_sets`, `get_set`, `plan_release`,
-  `get_release`, `search_server_nests` and `get_server_nest`. The two estimates and
-  `list_machines` count although reading the shared
+  `get_release`, `search_server_nests`, `get_server_nest` and `read_bom`. The two estimates,
+  `list_machines` and `read_bom` count although reading the shared
   settings in Database mode may refresh this PC's cached copy of them
   (`%APPDATA%\OpenNest\SharedSettings`): that file is a copy of what was read, not something a
   call changes, as an HTTP GET stays safe when a cache stores its answer.
@@ -489,6 +489,12 @@ order, overcuts it cannot write, rapids joined around skipped marks) are left to
 afresh on every call.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpCheckNestTests.cs`.
+
+## BOM import
+
+`read_bom` lists a BOM workbook's rows, matched to drawing files, and the nests they would make,
+without changing anything. It works in File and Database mode and needs no nest server. See
+[BOM import](bom-import.md#mcp). Tests: `tests/OpenNest.FrontEnd.Tests/McpBomToolsTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 

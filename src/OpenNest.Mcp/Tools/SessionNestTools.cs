@@ -20,7 +20,7 @@ namespace OpenNest.Mcp.Tools
     [McpServerToolType]
     public class SessionNestTools
     {
-        private const string MachineHelp = "Machine name or id from list_machines";
+        internal const string MachineHelp = "Machine name or id from list_machines";
 
         private const string MaterialHelp =
             "Material name, such as \"Mild Steel\"; without grade it may end with one the machines have (\"Mild Steel A36\")";
@@ -306,7 +306,7 @@ namespace OpenNest.Mcp.Tools
             saved.SelectMany(machine => machine.Materials).ToList();
 
         /// <summary>The machine <paramref name="text"/> names by id or name; true with null when it is omitted.</summary>
-        private static bool TryFindMachine(string text, IReadOnlyList<MachineConfig> saved, out MachineConfig machine, out string error)
+        internal static bool TryFindMachine(string text, IReadOnlyList<MachineConfig> saved, out MachineConfig machine, out string error)
         {
             machine = null;
             error = null;
@@ -361,7 +361,7 @@ namespace OpenNest.Mcp.Tools
         private static bool Offers(IPostProcessChoices post, Nest nest) =>
             post.ProcessChoices(nest.Material?.Name ?? "", nest.Thickness, nest.Units).Any(choice => choice.Key == nest.CutProcess);
 
-        private static bool TryParseUnits(string text, out Units? units, out string error)
+        internal static bool TryParseUnits(string text, out Units? units, out string error)
         {
             units = text?.Trim().ToLowerInvariant() switch
             {

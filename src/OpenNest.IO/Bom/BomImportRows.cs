@@ -26,6 +26,7 @@ public static class BomImportRows
         {
             var row = new BomPartRow
             {
+                SheetRow = item.SheetRow,
                 ItemNum = item.ItemNum,
                 FileName = item.FileName,
                 BomQty = item.Qty,

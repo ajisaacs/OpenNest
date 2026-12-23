@@ -93,3 +93,17 @@ the material's name.
   progress window does not block the menu) nothing is nested and the message says so.
   Nothing is saved either way.
 - Text a cell refuses is explained under the cell, and never keeps **Cancel** from closing.
+
+## MCP
+
+`read_bom` (`src/OpenNest.Mcp/Tools/BomTools.cs`) reads a workbook and its drawings folder (the
+workbook's own by default) with the same `BomReader`, `BomImportRows` and `BomImportGroups`, and
+changes nothing.
+
+- Each row is listed with its number in the worksheet (the header is row 1), name, quantity,
+  material, thickness, drawing file and status; an assumed quantity says so. Rows that cannot be
+  imported as they stand come first, with what each needs. A drawing is never guessed.
+- Each nest is listed with its name, material and grade, part types, copies, and the plate sizes and
+  spacing of the machine (`BomGroupNests` in `OpenNest.Desktop`, which the dialog uses too).
+- `units` are the nests' units, and so the unit of the BOM's thicknesses; the default is the nest
+  defaults'. `machine` replaces the nest defaults' machine. Machines and defaults are only read.

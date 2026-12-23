@@ -2,6 +2,9 @@ namespace OpenNest.IO.Bom
 {
     public class BomItem
     {
+        /// <summary>The worksheet row the item was read from; the header is row 1.</summary>
+        public int SheetRow { get; set; }
+
         [Column("Item #", "Item Number", "Item Num")]
         public int? ItemNum { get; set; }
 
