@@ -8,7 +8,7 @@ namespace OpenNest.WinForms.Tests.Forms;
 /// <summary>
 /// Save and post re-check a nest's ledger item codes: taken codes are listed and the
 /// programmer goes on, removes them (one undoable edit) or cancels; a ledger that cannot be
-/// read never blocks.
+/// read never blocks by itself, but the codes on other nests are still checked.
 /// </summary>
 // Undo reads Application.OpenForms for the busy guard, so it must not overlap fill-lifetime
 // tests that transiently open NestProgressForm.
@@ -60,19 +60,36 @@ public class LedgerCodeRecheckTests
     }, CodedNest);
 
     [Fact]
-    public void UnreachableLedger_SkipsTheCheckWithANote() => UndoTestEnv.Run(env =>
+    public void UnreachableLedger_StillAsksAboutCodesOnOtherNests() => UndoTestEnv.Run(env =>
     {
         var fake = new Fakes { Stock = new LedgerStockResult.Unreachable("No answer within 5 s.") };
 
-        Assert.True(Confirm(fake, env, "Save"));
+        Assert.False(Confirm(fake, env, "Save"));
 
-        Assert.Null(fake.Asked);
-        Assert.Equal("Ledger codes not re-checked: MaterialLedger unreachable (No answer within 5 s.)", fake.Status);
+        Assert.Equal([(2, "S-1", "On nest 2026-0042")], fake.Asked!.Select(c => (c.PlateNumber, c.ItemCode, c.Reason)));
+        Assert.Equal("Ledger codes checked on other nests only; the ledger was not checked: "
+            + "MaterialLedger unreachable (No answer within 5 s.)", fake.AskedNote);
 
-        var failing = new Fakes { StockError = new HttpRequestException("refused") };
+        var failing = new Fakes { StockError = new HttpRequestException("refused"), Answer = LedgerCodeRecheck.Choice.Proceed };
         Assert.True(Confirm(failing, env, "Post"));
-        Assert.Null(failing.Asked);
-        Assert.Equal("Ledger codes not re-checked: refused", failing.Status);
+        Assert.Single(failing.Asked!);
+        Assert.Equal("Ledger codes checked on other nests only; the ledger was not checked: refused", failing.AskedNote);
+    }, CodedNest);
+
+    [Fact]
+    public void UnreachableLedger_NeverBlocksWhenNoOtherNestHasTheCodes() => UndoTestEnv.Run(env =>
+    {
+        var unreachable = new LedgerStockResult.Unreachable("No answer within 5 s.");
+        var fake = new Fakes { Stock = unreachable, InUse = LedgerCodesInUse.Known([]) };
+        Assert.True(Confirm(fake, env, "Save"));
+        Assert.Null(fake.Asked);
+        Assert.Equal("Ledger codes checked on other nests only; the ledger was not checked: "
+            + "MaterialLedger unreachable (No answer within 5 s.)", fake.Status);
+
+        var neither = new Fakes { Stock = unreachable, InUse = LedgerCodesInUse.Unknown("nests are saved as files") };
+        Assert.True(Confirm(neither, env, "Save"));
+        Assert.Null(neither.Asked);
+        Assert.Equal("Ledger codes not re-checked: MaterialLedger unreachable (No answer within 5 s.)", neither.Status);
     }, CodedNest);
 
     [Fact]
@@ -109,9 +126,10 @@ public class LedgerCodeRecheckTests
     public void Dialog_GoesOnOnlyAfterTheAcknowledgement() => StaTestThread.Run(() =>
     {
         LedgerCodeConflict[] conflicts = [new(1, "B-1", "Not free in MaterialLedger")];
-        using (var form = new LedgerCodeConflictForm("Post", conflicts))
+        using (var form = new LedgerCodeConflictForm("Post", conflicts, "The ledger was not checked"))
         {
             form.Show();
+            Assert.EndsWith("The ledger was not checked", Find<Label>(form, "headline").Text);
             var proceed = Find<Button>(form, "proceedButton");
             Assert.Equal("Post Anyway", proceed.Text);
             Assert.False(proceed.Enabled);
@@ -176,6 +194,7 @@ public class LedgerCodeRecheckTests
         public int Fetches { get; private set; }
         public string? AskedAction { get; private set; }
         public IReadOnlyList<LedgerCodeConflict>? Asked { get; private set; }
+        public string? AskedNote { get; private set; }
         public string? Status { get; private set; }
 
         public LedgerCodeRecheck Create() => new(
@@ -187,10 +206,11 @@ public class LedgerCodeRecheckTests
             },
             (_, _) => Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>())),
             (_, _) => Task.FromResult(InUse),
-            (_, action, conflicts) =>
+            (_, action, review) =>
             {
                 AskedAction = action;
-                Asked = conflicts;
+                Asked = review.Conflicts;
+                AskedNote = review.Note;
                 return Answer;
             },
             text => Status = text);

@@ -439,11 +439,13 @@ dialog lists them by plate and offers:
 - **Cancel**, which stops this save or post.
 
 Like [pre-post verification](post-verification.md), the dialog is fresh on every attempt and
-its consent is never remembered. A PC without a ledger, a nest without a material or
-thickness, and a ledger that cannot be read (unreachable, key rejected, material unmapped)
-skip the check; the status bar says why it was skipped, and the save or post goes on. When
-only the other nests' codes cannot be read, the ledger is still checked and the status bar
-says other nests were not.
+its consent is never remembered. A PC without a ledger and a nest without a material or
+thickness skip the check. When the ledger cannot be read (unreachable, key rejected, material
+unmapped), the codes on other nests are still checked: one another nest has opens the dialog,
+which says the ledger was not checked; with none, the status bar says so and the save or post
+goes on. When only the other nests' codes cannot be read, the ledger is still checked and the
+status bar says other nests were not. With neither readable nothing is checked, and the status
+bar says why.
 
 **Cost.** Ledger rows load without cost. A ledger `CostPerUnit` is per lot unit, and a
 drop's is its source sheet's. While any ledger row is ticked, the run scores by area and

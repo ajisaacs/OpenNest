@@ -18,7 +18,8 @@ public sealed class LedgerCodeConflictForm : Form
     private readonly Button proceedButton;
     private readonly Button removeButton;
 
-    public LedgerCodeConflictForm(string action, IReadOnlyList<LedgerCodeConflict> conflicts)
+    /// <param name="note">What could not be checked, shown under the headline; null when everything was.</param>
+    public LedgerCodeConflictForm(string action, IReadOnlyList<LedgerCodeConflict> conflicts, string note = null)
     {
         ArgumentNullException.ThrowIfNull(conflicts);
         Text = "Ledger Stock Changed";
@@ -33,9 +34,11 @@ public sealed class LedgerCodeConflictForm : Form
         var codes = conflicts.Select(c => c.ItemCode).Distinct(StringComparer.Ordinal).Count();
         var headline = new Label
         {
+            Name = "headline",
             Text = (codes == 1 ? "1 item code on this nest is" : $"{codes} item codes on this nest are")
                 + " no longer free for it. Another job may cut the same sheet.\n"
-                + "Removing the codes keeps the layout; MaterialLedger then matches those sheets by size.",
+                + "Removing the codes keeps the layout; MaterialLedger then matches those sheets by size."
+                + (note == null ? "" : $"\n{note}"),
             Dock = DockStyle.Top,
             AutoSize = true,
             MaximumSize = new Size(536, 0),

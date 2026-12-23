@@ -12,7 +12,9 @@ namespace OpenNest.Forms
     /// Before a nest with ledger item codes is saved to the nest server or posted, rereads the
     /// ledger's free stock and the codes on other open nests and asks about any code that is no
     /// longer this nest's to use. The answer counts for this attempt only; nothing is persisted.
-    /// A ledger that is not set up or cannot be read skips the check: it never blocks a save.
+    /// A ledger that is not set up skips the check. One that cannot be read never blocks a save by
+    /// itself: the codes on other nests are still checked, and the dialog or status bar says the
+    /// ledger was not.
     /// </summary>
     internal sealed class LedgerCodeRecheck
     {
@@ -29,7 +31,7 @@ namespace OpenNest.Forms
         private readonly Func<string, string, double, CancellationToken, Task<LedgerStockResult>> fetchStock;
         private readonly Func<Guid, CancellationToken, Task<LedgerHoldsResult>> fetchHolds;
         private readonly Func<Guid, CancellationToken, Task<LedgerCodesInUse>> fetchCodesInUse;
-        private readonly Func<IWin32Window, string, IReadOnlyList<LedgerCodeConflict>, Choice> ask;
+        private readonly Func<IWin32Window, string, LedgerCodeReview, Choice> ask;
         private readonly Action<string> showStatus;
 
         public LedgerCodeRecheck(Action<string> showStatus)
@@ -46,7 +48,7 @@ namespace OpenNest.Forms
             Func<string, string, double, CancellationToken, Task<LedgerStockResult>> fetchStock,
             Func<Guid, CancellationToken, Task<LedgerHoldsResult>> fetchHolds,
             Func<Guid, CancellationToken, Task<LedgerCodesInUse>> fetchCodesInUse,
-            Func<IWin32Window, string, IReadOnlyList<LedgerCodeConflict>, Choice> ask,
+            Func<IWin32Window, string, LedgerCodeReview, Choice> ask,
             Action<string> showStatus)
         {
             this.ledgerConfigured = ledgerConfigured;
@@ -84,7 +86,7 @@ namespace OpenNest.Forms
                 return true;
             }
 
-            switch (ask(owner, action, conflicts))
+            switch (ask(owner, action, review))
             {
                 case Choice.Proceed:
                     return !form.IsDisposed;
@@ -101,10 +103,10 @@ namespace OpenNest.Forms
             }
         }
 
-        private static Choice Ask(IWin32Window owner, string action, IReadOnlyList<LedgerCodeConflict> conflicts)
+        private static Choice Ask(IWin32Window owner, string action, LedgerCodeReview review)
         {
             // A fresh dialog on every attempt: consent never outlives this call.
-            using var dialog = new LedgerCodeConflictForm(action, conflicts);
+            using var dialog = new LedgerCodeConflictForm(action, review.Conflicts, review.Note);
             dialog.ShowDialog(owner);
             return dialog.Choice;
         }

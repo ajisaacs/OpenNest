@@ -160,8 +160,8 @@ saved nest and puts the plan back.
   nest, a cut one included. A code that is not the nest's to use refuses the save, naming the code, the plate and why (such as
   the nest holding it), unless `stockCodes` is `remove`, which takes those codes off the plates and keeps the
   layout, or `keep`, which saves with them; both list them. A ledger that is set up but cannot be read never
-  blocks: as on the desktop the codes are then not checked at all, other nests included, and the answer says so.
-  Without a ledger the other nests are still checked. A nest saved as Has Been Cut is not checked.
+  blocks by itself: as on the desktop the codes on other nests are still checked, and the answer says the ledger was
+  not. Without a ledger the other nests are checked too. A nest saved as Has Been Cut is not checked.
 - `name` also renames a loaded nest and `notes` replaces its notes. A name another live nest has is
   refused, case ignored.
 - Refused as well: a nest with no drawings, no material or no thickness (`update_nest` sets them), and

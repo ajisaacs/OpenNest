@@ -338,6 +338,17 @@ public sealed class McpSaveServerNestTests : IDisposable
         return await nests.UploadAsync(bytes, NestRecordFactory.FromNest(nest, Guid.NewGuid(), bytes.LongLength));
     }
 
+    private const string OtherNestsOnly =
+        "Ledger codes checked on other nests only; the ledger was not checked: MaterialLedger unreachable (no answer).";
+
+    private NestServerContext WithLedger(Func<Task<LedgerStockResult>> readStock) =>
+        new(context.ServerUrl, library, sets, nests, _ => throw new InvalidOperationException("No new nests here."),
+            () => "Rectangles", null, "Synthetic operator")
+        {
+            LedgerReaders = new LedgerReaders((_, _, _, _) => readStock(),
+                (_, _) => Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>()))),
+        };
+
     private async Task<string[]> NestsHoldingAsync(string code) =>
         (await nests.GetStockCodesInUseAsync(Guid.Empty)).Where(use => use.ItemCode == code).Select(use => use.NestName).Order().ToArray();
 
@@ -415,7 +426,7 @@ public sealed class McpSaveServerNestTests : IDisposable
 
     [Theory]
     [InlineData(true, true, "Error: MaterialLedger stock codes", "Not free in MaterialLedger")]
-    [InlineData(false, true, "Saved N26-0001 revision 2", "Note: Ledger codes not re-checked: MaterialLedger unreachable (no answer).")]
+    [InlineData(false, true, "Saved N26-0001 revision 2", "Note: " + OtherNestsOnly)]
     [InlineData(true, false, "Saved N26-0001 revision 2", "Plates: 1")]
     public async Task ASave_AsksAConfiguredLedger_WhichNeverBlocksWhenUnreachable(bool reachable, bool gone, string start, string says)
     {
@@ -426,17 +437,47 @@ public sealed class McpSaveServerNestTests : IDisposable
         LedgerStockResult stock = reachable
             ? new LedgerStockResult.Ok(Array.Empty<LedgerStockSpec>(), free)
             : new LedgerStockResult.Unreachable("no answer");
-        using var withLedger = new NestServerContext(context.ServerUrl, library, sets, nests,
-            _ => throw new InvalidOperationException("No new nests here."), () => "Rectangles", null, "Synthetic operator")
-        {
-            LedgerReaders = new LedgerReaders((_, _, _, _) => Task.FromResult(stock),
-                (_, _) => Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>()))),
-        };
+        using var withLedger = WithLedger(() => Task.FromResult(stock));
 
         var answer = await new SessionServerTools(session, withLedger).SaveServerNest();
 
         Assert.StartsWith(start, answer);
         Assert.Contains(says, answer);
+    }
+
+    [Theory]
+    [InlineData(false, OtherNestsOnly)]
+    [InlineData(true, "Ledger codes checked on other nests only; the ledger was not checked: refused.")]
+    public async Task ACopyIsRefused_AlthoughTheLedgerCannotBeRead(bool throws, string says)
+    {
+        await StoreCodedAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        using var withLedger = WithLedger(() => throws
+            ? throw new HttpRequestException("refused")
+            : Task.FromResult<LedgerStockResult>(new LedgerStockResult.Unreachable("no answer")));
+
+        var refused = await new SessionServerTools(session, withLedger).SaveServerNest(name: "N26-0002", asNew: true);
+
+        Assert.StartsWith("Error: MaterialLedger stock codes", refused);
+        Assert.Contains("- plate 0: SYN-1: On nest N26-0001", refused);
+        Assert.Contains(says, refused);
+        Assert.Equal(["N26-0001"], await NestsHoldingAsync("SYN-1"));
+    }
+
+    [Fact]
+    public async Task WithNeitherTheLedgerNorTheOtherNests_NothingIsChecked()
+    {
+        var nest = new Nest("N26-0001") { Material = new Material("Synthetic Steel"), Thickness = 0.25 };
+        nest.CreatePlate().StockItemCodes = ["SYN-1"];
+        var ledger = new LedgerReaders(
+            (_, _, _, _) => Task.FromResult<LedgerStockResult>(new LedgerStockResult.Unreachable("no answer")),
+            (_, _) => Task.FromResult<LedgerHoldsResult>(new LedgerHoldsResult.Ok(Array.Empty<LedgerHold>())));
+
+        var review = await LedgerCodeReview.RunAsync(nest, Guid.Empty, ledger,
+            (_, _) => Task.FromResult(LedgerCodesInUse.Unknown("nests are saved as files")), CancellationToken.None);
+
+        Assert.Empty(review.Conflicts);
+        Assert.Equal("Ledger codes not re-checked: MaterialLedger unreachable (no answer)", review.Note);
     }
 
     [Fact]
