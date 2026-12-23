@@ -61,7 +61,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Release the groups that can be and leave out the refused ones")] bool skipRefusedGroups = false,
             [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
             [Description("Optional wall-clock limit in seconds for the whole call, shared by its groups: each gets an equal share "
-                + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then. A group "
+                + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then, which may be partial. A group "
                 + "with none by then is still saved, without sheets. Omit to run every search to the end, which for a "
                 + "few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
             IProgress<ProgressNotificationValue> progress = null,
@@ -167,6 +167,8 @@ namespace OpenNest.Mcp.Tools
                         if (outcome is { Nested: false })
                             sb.AppendLine("  No layout was kept" + (limit is { } l ? $" within its share of the {l.TotalSeconds:0.###} s limit" : "")
                                 + ", so its parts are not nested; renest_server_nest nests them.");
+                        if (outcome is { Nested: true, Chosen.Unplaced: > 0 })
+                            AppendPartialLayout(sb, group.Nest);
                         if (outcome is { Trials.Count: > 1 })
                         {
                             sb.AppendLine($"  Sheet sizes tried (chose {outcome.Chosen.Name}):");
@@ -231,6 +233,18 @@ namespace OpenNest.Mcp.Tools
                     return sb.ToString();
                 }
             });
+
+        // What a layout that does not place every part holds, so it is never taken for a finished one.
+        private static void AppendPartialLayout(StringBuilder sb, Nest nest)
+        {
+            sb.AppendLine("  Partial layout: saved with parts left to nest; renest_server_nest nests them all again.");
+            foreach (var drawing in nest.Drawings.Where(d => !d.IsCutOff && d.Quantity.Required > 0))
+                sb.AppendLine($"    {drawing.Name}: {drawing.Quantity.Required - drawing.Quantity.Remaining} placed, "
+                    + $"{drawing.Quantity.Remaining} unplaced");
+            var codes = nest.Plates.SelectMany(plate => plate.StockItemCodes).Distinct(StringComparer.Ordinal).ToList();
+            if (codes.Count > 0)
+                sb.AppendLine($"    MaterialLedger codes on its plates: {string.Join(", ", codes)}");
+        }
 
         private async Task AppendPlanAsync(StringBuilder sb, SetReleasePlan plan, CancellationToken cancellationToken)
         {

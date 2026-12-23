@@ -142,14 +142,15 @@ internal sealed class SolveBudget(TimeSpan? limit, int solves, Stopwatch started
 /// plate options, keeping the layout that leaves the fewest copies unplaced, then uses the
 /// fewest sheets, then the least sheet area. Trials run on copies read back from the nest's
 /// archive without MaterialLedger stock; the choice is then nested on the nest itself with the
-/// ledger first, as Make Nests does.
+/// ledger first, as Make Nests does, and the best trial's layout stands in when that falls short.
 /// </summary>
 public static class SheetSizeTrials
 {
     /// <summary>
     /// Nests <paramref name="nest"/> in place on the best choice from <paramref name="sizes"/>
     /// (empty: the nest's own plate defaults and options). The limit and progress work as in
-    /// <see cref="NestCopyAsync"/>; the last solve, on the nest itself, has its own share.
+    /// <see cref="NestCopyAsync"/>; the last solve, on the nest itself, has its own share, and
+    /// when it falls short of the best trial that trial's layout is put on the nest instead.
     /// </summary>
     public static async Task<SheetTrialOutcome> NestAsync(Nest nest, IReadOnlyList<Size> sizes,
         ReleaseLedgerStock ledger, string engineName, CancellationToken token, TimeSpan? limit = null,
@@ -157,6 +158,7 @@ public static class SheetSizeTrials
     {
         ArgumentNullException.ThrowIfNull(nest);
         var trials = new List<SheetTrial>();
+        Run best = null;
         SheetChoice chosen = null;
         var choices = Choices(sizes);
         var budget = new SolveBudget(limit, choices.Count > 1 ? choices.Count + 1 : 1);
@@ -167,10 +169,13 @@ public static class SheetSizeTrials
             {
                 var copy = Read(archive);
                 progress?.Stage($"{stagePrefix}{choice} ({trials.Count + 1} of {budget.Solves})");
-                trials.Add(await RunAsync(copy, choice, null, engineName, token, budget.Next(), progress));
+                var run = await RunAsync(copy, choice, null, engineName, token, budget.Next(), progress);
+                trials.Add(run.Trial);
+                if (best == null || SheetTrial.Compare(run.Trial, best.Trial) < 0)
+                    best = run;
             }
             trials.Sort(SheetTrial.Compare);
-            chosen = trials[0].Choice;
+            chosen = best.Trial.Choice;
         }
         else if (choices.Count == 1)
         {
@@ -178,7 +183,9 @@ public static class SheetSizeTrials
         }
 
         progress?.Stage($"{stagePrefix}{chosen?.ToString() ?? "the nest's sheets"} ({budget.Solves} of {budget.Solves})");
-        var final = await RunAsync(nest, chosen, ledger, engineName, token, budget.Next(), progress);
+        var final = (await RunAsync(nest, chosen, ledger, engineName, token, budget.Next(), progress)).Trial;
+        if (best != null && FallsShort(final, best.Trial))
+            final = await ReplayAsync(nest, best, final, ledger, engineName, token);
         if (trials.Count == 0 && chosen != null)
             trials.Add(final);
         return new SheetTrialOutcome(final.Kept, final.Note, final, trials);
@@ -207,8 +214,8 @@ public static class SheetSizeTrials
             var copy = Read(archive);
             prepare?.Invoke(copy);
             progress?.Stage($"{choice?.ToString() ?? "the nest's sheets"} ({runs.Count + 1} of {budget.Solves})");
-            runs.Add((copy, await RunAsync(copy, choice, choices.Count > 1 ? null : ledger, engineName, token,
-                budget.Next(), progress)));
+            runs.Add((copy, (await RunAsync(copy, choice, choices.Count > 1 ? null : ledger, engineName, token,
+                budget.Next(), progress)).Trial));
         }
         runs.Sort((a, b) => SheetTrial.Compare(a.Trial, b.Trial));
         var best = runs[0];
@@ -218,7 +225,14 @@ public static class SheetSizeTrials
             var copy = Read(archive);
             prepare?.Invoke(copy);
             progress?.Stage($"{best.Trial.Choice} with MaterialLedger stock ({budget.Solves} of {budget.Solves})");
-            best = (copy, await RunAsync(copy, best.Trial.Choice, ledger, engineName, token, budget.Next(), progress));
+            var final = (await RunAsync(copy, best.Trial.Choice, ledger, engineName, token, budget.Next(), progress)).Trial;
+            if (FallsShort(final, best.Trial))
+            {
+                ledger.Release(copy.Plates);
+                best = (best.Nest, best.Trial with { Note = TrialKeptNote(best.Trial, final) });
+            }
+            else
+                best = (copy, final);
         }
         var trials = runs.Select(r => r.Trial).Where(t => t.Choice != null).ToList();
         return (best.Nest, new SheetTrialOutcome(best.Trial.Kept, best.Trial.Note, best.Trial, trials));
@@ -232,23 +246,57 @@ public static class SheetSizeTrials
         return choices;
     }
 
-    private static async Task<SheetTrial> RunAsync(Nest nest, SheetChoice choice, ReleaseLedgerStock ledger,
+    /// <summary>One nesting of a nest, with the engine's answers when they may be used again.</summary>
+    private sealed record Run(SheetTrial Trial, TrialRecorder Answers);
+
+    // Fewer parts placed than a trial of the same choice managed, or none at all.
+    private static bool FallsShort(SheetTrial final, SheetTrial trial) =>
+        trial.Kept && (!final.Kept || final.Unplaced > trial.Unplaced);
+
+    private static string TrialKeptNote(SheetTrial trial, SheetTrial final) =>
+        $"{trial.Note} This is the trial's layout: the last run on it "
+        + (final.Kept ? $"left {final.Unplaced} part(s) unplaced." : "kept none.");
+
+    // Replaces what the last run left on the nest, giving back its ledger sheets.
+    private static async Task<SheetTrial> ReplayAsync(Nest nest, Run best, SheetTrial final, ReleaseLedgerStock ledger,
+        string engineName, CancellationToken token)
+    {
+        ledger?.Release(nest.Plates);
+        var replayed = await Task.Run(() => ReleaseRenest.RunHeadlessAsync(nest, null, best.Answers.Replay(), engineName,
+            Nest.DefaultMinimumRemnantDimension, token), token);
+        return Measure(nest, best.Trial.Choice, replayed.Nested,
+            replayed.Nested ? TrialKeptNote(best.Trial, final) : replayed.Note);
+    }
+
+    private static async Task<Run> RunAsync(Nest nest, SheetChoice choice, ReleaseLedgerStock ledger,
         string engineName, CancellationToken token, TimeSpan? limit = null, IProgress<NestJobProgress> progress = null)
     {
         choice?.ApplyTo(nest);
         INestingEngine engine = NestingEngineRegistry.Create(engineName);
-        if (limit is TimeSpan bound)
-            engine = new DeadlineNestingEngine(engine, bound);
+        var deadline = limit is TimeSpan bound ? new StagedDeadlineEngine(engine, bound) : null;
+        var answers = new TrialRecorder(deadline ?? engine);
         try
         {
             var result = await Task.Run(() => ReleaseRenest.RunHeadlessAsync(nest, ledger,
-                engine, engineName, Nest.DefaultMinimumRemnantDimension, progress, token), token);
-            return Measure(nest, choice, result.Nested, result.Note);
+                answers, engineName, Nest.DefaultMinimumRemnantDimension, progress, token), token);
+            var trial = Measure(nest, choice, result.Nested, result.Note);
+            return new Run(deadline is { TimedOut: true } ? WithTimeLimitNote(trial, deadline.Limit) : trial, answers);
         }
-        catch (TimeoutException ex) when (!token.IsCancellationRequested)
+        catch
         {
-            return Measure(nest, choice, false, ex.Message);
+            ledger?.Release(nest.Plates);
+            throw;
         }
+    }
+
+    private static SheetTrial WithTimeLimitNote(SheetTrial trial, TimeSpan limit)
+    {
+        var seconds = limit.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+        if (!trial.Kept)
+            return trial with { Note = $"No valid layout was found within the {seconds} s time limit." };
+        return trial.Unplaced > 0
+            ? trial with { Note = $"{trial.Note} The {seconds} s time limit ended the search for the rest." }
+            : trial;
     }
 
     /// <summary>The trial as the nest now stands.</summary>

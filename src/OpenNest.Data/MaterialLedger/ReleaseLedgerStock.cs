@@ -133,6 +133,22 @@ public sealed class ReleaseLedgerStock
     }
 
     /// <summary>
+    /// Gives back the sheets <see cref="AssignCodes"/> took for <paramref name="plates"/>, whose
+    /// layout is discarded, so later nests of this run are offered them again.
+    /// </summary>
+    public void Release(IEnumerable<Plate> plates)
+    {
+        ArgumentNullException.ThrowIfNull(plates);
+        foreach (var code in plates.SelectMany(plate => plate.StockItemCodes))
+        {
+            if (_taken.TryGetValue(code, out var count) && count > 1)
+                _taken[code] = count - 1;
+            else
+                _taken.Remove(code);
+        }
+    }
+
+    /// <summary>
     /// The release note for a nest nested on <paramref name="offer"/>: how many sheets came
     /// from the ledger, or why it was not used.
     /// </summary>

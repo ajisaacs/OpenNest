@@ -123,8 +123,12 @@ true), `useLedger` (default true), `skipRefusedGroups` (default false), `engine`
 - `timeLimitSeconds` bounds the nesting of the whole call, counted from its start. Each group in turn gets
   an equal share of the time left, so what a quick one leaves goes to those after it, and splits it
   among its solves (each sheet size alone, all together, then the chosen one on the release's nest) as
-  [renest_server_nest](#renest_server_nest) does, each solve getting at least a second. Reading
-  the library counts against the limit, but saving comes after it. A group with no valid layout by its
+  [renest_server_nest](#renest_server_nest) does, each solve getting at least a second. One solve's
+  share covers both its stages: ledger stock gets half of it, and the plate defaults the time then left. A
+  stage that runs out of time places nothing, and what the other stage placed is kept. Reading
+  the library counts against the limit, but saving comes after it. A group whose layout does not place every
+  part is saved with it, reported as a `Partial layout` with each drawing's placed and unplaced count and the
+  ledger codes on its plates. A group with no valid layout by its
   deadline is still saved and released, without sheets, and the result says so; `renest_server_nest` nests it
   later. Progress notifications name the group, the trial and the best plan so far.
 - The result gives the release id (or why it was not recorded), and per group its outcome,
@@ -184,8 +188,10 @@ which the engine may mix, without ledger stock. It keeps the layout that was kep
 then leaves the fewest copies unplaced, then uses the fewest physical sheets, then the least
 sheet area, and the result lists every trial. For `make_nests` the choice is then nested again
 on the release's own nest (with ledger stock first when set up); `renest_server_nest` nests it
-again only on ledger stock and otherwise keeps the trial's layout. A second run may differ
-slightly from its trial when the engine is not deterministic. The saved nest keeps the chosen size or options as its
+again only on ledger stock and otherwise keeps the trial's layout. When that last run keeps nothing
+(it ran out of time, say) or leaves more parts unplaced than the trial did, the trial's layout is kept
+instead, validated again on the nest, the note says so and the ledger sheets the run had taken are free
+again. A second run may otherwise differ slightly from its trial when the engine is not deterministic. The saved nest keeps the chosen size or options as its
 defaults. The engine's own stock choice with plate options minimizes net area, not sheet
 count, which is why sizes are also tried alone.
 
@@ -233,8 +239,8 @@ is not overwritten. `save: false` only reports.
 
 `timeLimitSeconds` bounds the whole re-nest: the sheet-size trials (each size alone, all together,
 then the chosen size again on ledger stock) share it, each solve getting an equal share of the time
-left (at least a second) under `DeadlineNestingEngine`, which keeps the best valid plan reported by
-then; a trial with none by its deadline is recorded as not kept. Omitted, every trial runs to the
+left (at least a second), its ledger and plate-default stages together (`StagedDeadlineEngine`), under
+`DeadlineNestingEngine`, which keeps the best valid plan reported by then; a trial with none by its deadline is recorded as not kept. Omitted, every trial runs to the
 end. Either way the tool sends MCP progress notifications when the client asks for them: the
 current trial and the best plan so far (sheets, unplaced parts, elapsed seconds), on every improved
 plan and at least every 15 seconds, so a long re-nest is not taken for a hung call.
