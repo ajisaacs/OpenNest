@@ -87,6 +87,8 @@ public sealed class McpCutOffTrimTests : IDisposable
         Assert.Contains("[0] vertical at X 40, from edge to edge, cut 0 to 48", new InspectionTools(session).InspectPlate(0));
         Assert.Contains("[1] vertical at X 5, from edge to edge, cut 0 to 48", new InspectionTools(session).InspectPlate(0));
         Assert.Contains("cutoff definitions", new SetupTools(session).DeletePlate(0));
+        Assert.Contains("cutoff definitions", new OutputTools(session).SetPlateOutline(0));
+        Assert.StartsWith("Error: no occupied plates", Cutting().PlanCutting());
     }
 
     [Fact]

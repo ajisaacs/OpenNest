@@ -58,7 +58,7 @@ namespace OpenNest.Mcp.Tools
                 return readOnly;
             if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))
                 return plateError;
-            if (plate.Parts.Count != 0)
+            if (SessionEdits.HoldsParts(plate))
                 return $"Error: plate {plateIndex} has parts; clear it first. Nothing changed.";
             if (plate.CutOffs.Count != 0)
                 return $"Error: plate {plateIndex} has cutoff definitions. Nothing changed.";

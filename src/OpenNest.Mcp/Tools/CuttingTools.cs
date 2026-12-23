@@ -62,7 +62,8 @@ namespace OpenNest.Mcp.Tools
             var all = _session.AllPlates();
             IEnumerable<Plate> candidates;
             if (plateIndex == -1)
-                candidates = all;
+                // A plate cleared down to its cut-offs is not occupied, but can be planned by its index.
+                candidates = all.Where(SessionEdits.HoldsParts);
             else
             {
                 if (!_session.TryGetPlate(plateIndex, out var plate, out var plateError))

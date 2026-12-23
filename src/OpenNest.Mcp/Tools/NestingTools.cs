@@ -63,7 +63,7 @@ namespace OpenNest.Mcp.Tools
         internal const string FillRegionConflictMessage =
             "Error: give either area or remnants, not both. Nothing committed.";
 
-        [McpServerTool(Name = "fill_plate", Title = "Fill Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+        [McpServerTool(Name = "fill_plate", Title = "Fill Plate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description(
             "Fill a plate with a single session drawing: the whole plate by default, one rectangle with area, "
                 + "or each empty remnant region with remnants (area and remnants cannot be combined). Parts that would hit the "
@@ -303,7 +303,7 @@ namespace OpenNest.Mcp.Tools
         private static IEnumerable<Box> FreeAreas(Plate plate, Box region) =>
             new RemnantFinder(region, RemnantFinder.FromPlate(plate).Obstacles).FindRemnants().OrderByDescending(box => box.Area());
 
-        [McpServerTool(Name = "pack_plate", Title = "Pack Plate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+        [McpServerTool(Name = "pack_plate", Title = "Pack Plate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description(
             "Pack multiple session drawings onto a plate using bin-packing. Each item's quantity is how many to place in this call. "
             + "Parts that would hit the plate's own parts, clamps, grain marks or edges are left out and counted. Cut-offs are trimmed again."

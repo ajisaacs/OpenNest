@@ -307,8 +307,7 @@ does:
   settings in Database mode may refresh this PC's cached copy of them
   (`%APPDATA%\OpenNest\SharedSettings`): that file is a copy of what was read, not something a
   call changes, as an HTTP GET stays safe when a cache stores its answer.
-- **Adds only** (`destructiveHint: false`): `create_drawing`, `import_drawing`, `fill_plate`,
-  `pack_plate`, `plan_cutting` (it changes no plate; a new proposal replaces only the pending
+- **Adds only** (`destructiveHint: false`): `create_drawing`, `import_drawing`, `plan_cutting` (it changes no plate; a new proposal replaces only the pending
   one), `create_set`, `list_posts` and `compare_programs`. `list_posts` and `compare_programs`
   change no nest, file or server record but are not read-only, because they load and construct
   every post processor DLL in the folder their `postsDir` names, and a client that runs read-only
@@ -320,7 +319,7 @@ does:
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
     empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
-    `auto_cutoffs`, `add_cutoff` and `place_part` (they trim the plate's cut-offs again), `remove_cutoffs`,
+    `auto_cutoffs`, `add_cutoff`, `place_part`, `fill_plate` and `pack_plate` (they trim the plate's cut-offs again), `remove_cutoffs`,
     `move_part`, `remove_parts`, `update_drawing`, `remove_drawing`,
     `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);

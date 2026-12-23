@@ -42,10 +42,8 @@ public class McpToolAnnotationTests
         "compare_programs",
         "create_drawing",
         "create_set",
-        "fill_plate",
         "import_drawing",
         "list_posts",
-        "pack_plate",
         "plan_cutting",
     ];
 
