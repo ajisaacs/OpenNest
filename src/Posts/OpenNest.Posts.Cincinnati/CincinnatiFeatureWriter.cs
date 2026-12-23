@@ -151,8 +151,12 @@ public sealed class CincinnatiFeatureWriter
         // already refused a segment that cannot be shortened that way).
         var hasLockCodes = _config.HasHeadHeightLockCodes();
         var skippingLockedLeg = false;
-        foreach (var code in codes)
+        foreach (var placed in codes)
         {
+            var code = placed is ArcMove sliver && RoundsToFullCircle(sliver, currentPos, offset)
+                ? new LinearMove(sliver.EndPoint) { Layer = sliver.Layer }
+                : placed;
+
             if (code is RapidMove)
                 continue; // skip rapids in contour (already handled above)
 
@@ -446,6 +450,18 @@ public sealed class CincinnatiFeatureWriter
             ? $"#{best.VariableNumber}"
             : $"[#148*{best.FeedratePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}]";
     }
+
+    /// <summary>
+    /// Whether a sliver of an arc would end, once rounded, where it starts: the control would cut
+    /// a full circle. It is posted as a line instead.
+    /// </summary>
+    private bool RoundsToFullCircle(ArcMove arc, Vector start, Vector offset) =>
+        arc.VariableRefs is not { Count: > 0 }
+        && SamePosted(arc.EndPoint.X + offset.X, start.X + offset.X)
+        && SamePosted(arc.EndPoint.Y + offset.Y, start.Y + offset.Y)
+        && arc.SweepFrom(start) <= System.Math.PI;
+
+    private bool SamePosted(double a, double b) => _fmt.FormatCoord(a) == _fmt.FormatCoord(b);
 
     private static bool IsFullCircle(Vector start, Vector end)
     {

@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using OpenNest.Geometry;
+using OpenNest.Math;
 
 namespace OpenNest.CNC
 {
@@ -37,6 +38,23 @@ namespace OpenNest.CNC
         public double Radius
         {
             get { return CenterPoint.DistanceTo(EndPoint); }
+        }
+
+        /// <summary>
+        /// The angle the arc turns through from <paramref name="start"/>, in (0, 2π]; an arc
+        /// ending where it starts is a full circle.
+        /// </summary>
+        public double SweepFrom(Vector start)
+        {
+            if (EndPoint.DistanceTo(start) <= Tolerance.Epsilon)
+                return Angle.TwoPI;
+
+            var from = start - CenterPoint;
+            var to = EndPoint - CenterPoint;
+            var sweep = PortableMath.Atan2(to.Y, to.X) - PortableMath.Atan2(from.Y, from.X);
+            if (Rotation == RotationType.CW)
+                sweep = -sweep;
+            return sweep <= 0 ? sweep + Angle.TwoPI : sweep;
         }
 
         public override void Rotate(double angle)

@@ -8,6 +8,7 @@ using OpenNest.CNC;
 using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
 using OpenNest.Labels;
+using OpenNest.Math;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
 {
@@ -765,8 +766,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         private string FormatMotion(Motion motion, Vector arcStart)
         {
+            if (motion is ArcMove sliver && RoundsToFullCircle(sliver, arcStart))
+                motion = new LinearMove(sliver.EndPoint);
+
+            // A full circle ends exactly where it starts, even when its two ends round apart.
+            var isFullCircle = motion is ArcMove && motion.EndPoint.DistanceTo(arcStart) <= Tolerance.Epsilon;
+            var end = isFullCircle ? arcStart : motion.EndPoint;
+
             var prefix = MovePrefix(motion);
-            var line = $"{prefix}X{Fmt(motion.EndPoint.X)}Y{Fmt(motion.EndPoint.Y)}";
+            var line = $"{prefix}X{Fmt(end.X)}Y{Fmt(end.Y)}";
 
             if (motion is ArcMove arc)
             {
@@ -777,6 +785,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             return line;
         }
+
+        /// <summary>
+        /// Whether a sliver of an arc would end, once rounded, where it starts: the control would
+        /// cut a full circle. It is posted as a line instead.
+        /// </summary>
+        private bool RoundsToFullCircle(ArcMove arc, Vector start) =>
+            Fmt(arc.EndPoint.X) == Fmt(start.X)
+            && Fmt(arc.EndPoint.Y) == Fmt(start.Y)
+            && arc.SweepFrom(start) <= System.Math.PI;
 
         private static string SkippableLine(string macroName) => $"/L \"{macroName}\"";
 

@@ -737,7 +737,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                         sweep = double.NaN;
                         break;
                     }
-                    sweep += Sweep(from, arc);
+                    sweep += arc.SweepFrom(from);
                     from = arc.EndPoint;
                 }
                 if (System.Math.Abs(sweep - 2 * System.Math.PI) <= 1e-3)
@@ -764,7 +764,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             {
                 if (motion is ArcMove arc)
                 {
-                    var sweep = Sweep(from, arc);
+                    var sweep = arc.SweepFrom(from);
                     var steps = System.Math.Max(1, (int)System.Math.Ceiling(sweep / ChordAngle));
                     var radius = from.DistanceTo(arc.CenterPoint);
                     var offset = from - arc.CenterPoint;
@@ -875,7 +875,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 Line(w, $"{code}{ArcWords(arc.EndPoint, arc.CenterPoint)}");
                 return;
             }
-            if (Sweep(_source, arc) <= System.Math.PI)
+            if (arc.SweepFrom(_source) <= System.Math.PI)
             {
                 _source = arc.EndPoint;
                 return;
@@ -890,25 +890,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 var end = quarter == 3 ? arc.EndPoint : Rounded(arc.CenterPoint) + radius;
                 Line(w, $"{code}{ArcWords(end, arc.CenterPoint)}");
             }
-        }
-
-        /// <summary>
-        /// The angle the arc turns through from <paramref name="start"/>, in (0, 2π]; an arc
-        /// ending where it starts is a full circle.
-        /// </summary>
-        private static double Sweep(Vector start, ArcMove arc)
-        {
-            if (arc.EndPoint.DistanceTo(start) <= OpenNest.Math.Tolerance.Epsilon)
-                return 2 * System.Math.PI;
-            var from = start - arc.CenterPoint;
-            var to = arc.EndPoint - arc.CenterPoint;
-            var sweep = OpenNest.Math.PortableMath.Atan2(to.Y, to.X)
-                - OpenNest.Math.PortableMath.Atan2(from.Y, from.X);
-            if (arc.Rotation == RotationType.CW)
-                sweep = -sweep;
-            while (sweep <= 0)
-                sweep += 2 * System.Math.PI;
-            return sweep;
         }
 
         private string ArcWords(Vector end, Vector center)
