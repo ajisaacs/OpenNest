@@ -27,6 +27,23 @@ internal static class NestServerText
     public static string BlankNameRefusal(string name) =>
         name != null && name.Trim().Length == 0 ? Error("name cannot be blank.") : null;
 
+    /// <summary>
+    /// A name of an enum such as a status, as the nest server's queries read one (letters only,
+    /// case ignored), after dropping spaces, dashes and underscores so "to be cut" reads as ToBeCut.
+    /// </summary>
+    public static bool TryParseName<T>(string text, out T value) where T : struct, Enum
+    {
+        value = default;
+        var letters = new string((text ?? "").Where(c => c is not (' ' or '-' or '_')).ToArray());
+        return letters.Length > 0
+            && letters.All(char.IsAsciiLetter)
+            && Enum.TryParse(letters, ignoreCase: true, out value)
+            && Enum.IsDefined(value);
+    }
+
+    public static string NotAStatus(string text) =>
+        $"'{text}' is not a status; use Draft, Quote, ToBeCut, HasBeenCut or Superseded.";
+
     public static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? "(none)" : text;
 
     public static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
@@ -71,6 +88,11 @@ internal static class NestServerText
     public static string DescribeSet(DrawingSetRecord s) =>
         $"{s.Name} | id {s.Id} rev {s.Revision} | customer {Blank(s.Customer)} | {s.MemberCount} member(s)"
         + (s.Archived ? " | archived" : "");
+
+    public static string DescribeNest(NestRecord n) =>
+        $"{n.Name} | id {n.Id} rev {n.Revision} | {NestStatuses.DisplayName(n.Status)} | customer {Blank(n.Customer)} | "
+        + $"job {Blank(n.JobNumber)} | {Material(n.Material, n.MaterialGrade, n.Thickness, n.Units)} | "
+        + $"{n.PlateCount} plate(s), {n.PartCount} part(s) | saved {n.SavedAt:yyyy-MM-dd HH:mm}";
 
     public static string FormatSet(DrawingSetRecord set)
     {

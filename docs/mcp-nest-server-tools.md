@@ -91,6 +91,7 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 | `make_nests` | server, replaces | The release; see below. |
 | `update_server_nest_drawings` | server, replaces | Updates a saved nest's drawings to their latest library revision and keeps the layout; a dry run unless `save: true`. See below. |
 | `renest_server_nest` | server, replaces | Re-nest a saved Draft or Quote nest; see below. |
+| `search_server_nests` | no | Saved-nest query (`NestQuery`, filtered and paged by the server): text, status, material, grade, thickness, `hideSuperseded`, `sort` and `descending` (newest saved first), paging. The text is matched against the name, customer, job number, material, grade, thickness name, made by, notes and status; there is no separate customer or job number filter. Status is read as in `update_server_nest`. |
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Loading changes nothing on the server; `save_server_nest` saves the session's nest back there and `save_nest` writes a file. |
 | `save_server_nest` | server, replaces | Saves the session's nest to the nest server, as the next revision of the nest it was loaded from or as a new nest; see below. |
@@ -291,7 +292,7 @@ does:
 - **Read-only** (`readOnlyHint: true`), changing nothing in the session, in a file a user keeps
   or on the nest server: `inspect_plate`, `estimate_nest`, `estimate_set`,
   `search_library_drawings`, `get_library_drawing`, `search_sets`, `get_set`, `plan_release`,
-  `get_release` and `get_server_nest`. The two estimates count although reading the shared
+  `get_release`, `search_server_nests` and `get_server_nest`. The two estimates count although reading the shared
   settings in Database mode may refresh this PC's cached copy of them
   (`%APPDATA%\OpenNest\SharedSettings`): that file is a copy of what was read, not something a
   call changes, as an HTTP GET stays safe when a cache stores its answer.
@@ -364,6 +365,7 @@ plan_release {"sets": [{"set": "1001 A01 Rack", "quantity": 12}]}
 make_nests {"sets": [{"set": "1001 A01 Rack", "quantity": 12}],
             "notes": "1001-88R: 12 racks",
             "sheetSizes": ["12x72", "48x96", "60x120"]}
+search_server_nests {"search": "1001-88R", "hideSuperseded": true}
 get_server_nest {"nest": "N26-0001"}
 print_nest {"nest": ["N26-0001"], "what": "parts"}
 load_nest {"nest": "N26-0001"}

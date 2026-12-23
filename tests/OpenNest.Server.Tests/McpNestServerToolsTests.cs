@@ -314,6 +314,53 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task SearchServerNests_FiltersSortsAndPagesOnTheServer()
+    {
+        using var server = new Server();
+        await SaveNestAsync(server, "N26-0001", "Acme", "1001-88R", "Synthetic Steel", "Grade A", 0.25, NestStatus.Draft);
+        await SaveNestAsync(server, "N26-0002", "Acme", "1002-02", "Synthetic Steel", "", 0.5, NestStatus.ToBeCut);
+        var other = await SaveNestAsync(server, "N26-0003", "", "", "Synthetic Aluminum", "", 0.25, NestStatus.Superseded);
+        var tools = server.NestTools;
+
+        var all = await tools.SearchServerNests(sort: "name", descending: false);
+        Assert.StartsWith("3 of 3 nests (offset 0):", all);
+        Assert.Equal(new[] { "N26-0001", "N26-0002", "N26-0003" },
+            all.Split('\n').Skip(1).Where(l => l.Length > 0).Select(l => l.Substring(2, 8)));
+        Assert.Contains($"- N26-0003 | id {other.Id} rev 1 | Superseded | customer (none) | job (none) | "
+            + $"Synthetic Aluminum 0.25 in | 0 plate(s), 0 part(s) | saved {other.SavedAt:yyyy-MM-dd HH:mm}", all);
+
+        Assert.StartsWith("1 of 1 nests", await tools.SearchServerNests("1001-88r"));
+        Assert.StartsWith("2 of 2 nests", await tools.SearchServerNests("acme"));
+        Assert.Contains("- N26-0002 |", await tools.SearchServerNests(status: "to be cut"));
+        Assert.StartsWith("2 of 2 nests", await tools.SearchServerNests(hideSuperseded: true));
+        Assert.StartsWith("1 of 1 nests", await tools.SearchServerNests(material: "synthetic steel", grade: "grade a", thickness: 0.25));
+        Assert.StartsWith("2 of 2 nests", await tools.SearchServerNests(grade: ""));
+
+        var second = await tools.SearchServerNests(sort: "Name", descending: false, offset: 1, limit: 1);
+        Assert.StartsWith("1 of 3 nests (offset 1):", second);
+        Assert.Contains("- N26-0002 |", second);
+
+        Assert.StartsWith("Error: 'cut' is not a status", await tools.SearchServerNests(status: "cut"));
+        Assert.StartsWith("Error: 'color' is not a column to sort by; use SavedAt", await tools.SearchServerNests(sort: "color"));
+        Assert.StartsWith("Error: thickness must be", await tools.SearchServerNests(thickness: -1));
+    }
+
+    private static async Task<NestRecord> SaveNestAsync(Server server, string name, string customer, string job,
+        string material, string grade, double thickness, NestStatus status)
+    {
+        var nest = new Nest(name)
+        {
+            Customer = customer,
+            JobNumber = job,
+            Material = new Material(material, grade),
+            Thickness = thickness,
+            Status = status,
+        };
+        var bytes = SheetSizeTrials.Write(nest);
+        return await server.Nests.UploadAsync(bytes, NestRecordFactory.FromNest(nest, Guid.NewGuid(), bytes.LongLength));
+    }
+
+    [Fact]
     public async Task UpdateLibraryDrawing_SavesANewRevisionInTheLibrarySpelling_AndRefusesUnknownMaterials()
     {
         using var server = new Server();

@@ -26,6 +26,10 @@ namespace OpenNest.Mcp.Tools
     [McpServerToolType]
     public class ServerNestTools
     {
+        private const string SortHelp =
+            "Column to sort by: SavedAt (default), Name, Customer, JobNumber, Status, Material, MaterialGrade, Thickness, "
+            + "PlateCount, PartCount, DateCreated, DateModified, MadeBy, Comments or FileSize";
+
         private readonly NestServerContext _server;
         private readonly NestServerLookup _lookup;
 
@@ -63,8 +67,8 @@ namespace OpenNest.Mcp.Tools
                 NestStatus? newStatus = null;
                 if (status != null)
                 {
-                    if (!TryParseStatus(status, out var parsed))
-                        return Error($"'{status}' is not a status; use Draft, Quote, ToBeCut, HasBeenCut or Superseded.");
+                    if (!TryParseName<NestStatus>(status, out var parsed))
+                        return Error(NotAStatus(status));
                     newStatus = parsed;
                 }
                 if (mergedInto != null)
@@ -323,6 +327,52 @@ namespace OpenNest.Mcp.Tools
                 return sb.AppendLine($"Saved revision {saved.Revision} ({saved.PlateCount} plate(s), {saved.PartCount} part(s)).").ToString();
             });
 
+        [McpServerTool(Name = "search_server_nests", Title = "Search Server Nests", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+        [Description("Search the nests saved on the nest server, newest saved first. Returns each nest's name, id, revision, status, customer, job number, material, plate and part counts and save date; load_nest and get_server_nest take the id or name. Deleted nests are left out.")]
+        public Task<string> SearchServerNests(
+            [Description("Text to find in the name, customer, job number, material, grade, thickness name, made by, notes or status (optional)")] string search = null,
+            [Description("Only this status: Draft, Quote, ToBeCut, HasBeenCut or Superseded (optional)")] string status = null,
+            [Description("Material name, e.g. 'Stainless' (optional)")] string material = null,
+            [Description("Material grade, e.g. '304'; empty string finds nests with none (optional)")] string grade = null,
+            [Description("Thickness in the nest's units (optional)")] double? thickness = null,
+            [Description("Leave out Superseded nests (default false)")] bool hideSuperseded = false,
+            [Description(SortHelp)] string sort = null,
+            [Description("Newest, largest or Z first (default true)")] bool descending = true,
+            [Description("Results to skip (default 0)")] int offset = 0,
+            [Description("Most results to return (default 50, at most 500)")] int limit = 50,
+            CancellationToken cancellationToken = default) =>
+            _server.RunAsync(async () =>
+            {
+                NestStatus? onlyStatus = null;
+                if (!string.IsNullOrWhiteSpace(status))
+                {
+                    if (!TryParseName<NestStatus>(status, out var parsed))
+                        return Error(NotAStatus(status));
+                    onlyStatus = parsed;
+                }
+                var sortField = NestSortField.SavedAt;
+                if (!string.IsNullOrWhiteSpace(sort) && !TryParseName(sort, out sortField))
+                    return Error($"'{sort}' is not a column to sort by; use {string.Join(", ", Enum.GetNames<NestSortField>())}.");
+
+                var query = new NestQuery
+                {
+                    Search = search ?? "",
+                    Status = onlyStatus,
+                    Material = string.IsNullOrWhiteSpace(material) ? null : material,
+                    MaterialGrade = grade,
+                    Thickness = thickness,
+                    HideSuperseded = hideSuperseded,
+                    Sort = sortField,
+                    Descending = descending,
+                    Offset = System.Math.Max(0, offset),
+                    Limit = System.Math.Clamp(limit, 1, NestQuery.MaxLimit),
+                };
+                if (query.GetValidationError() is { } invalid)
+                    return Error(invalid);
+                var page = await _server.Nests.QueryAsync(query, cancellationToken);
+                return FormatPage(page, page.Items, "nests", DescribeNest);
+            });
+
         [McpServerTool(Name = "get_server_nest", Title = "Get Server Nest", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description("A saved nest on the nest server: status, material, sheets with sizes and utilization, and each drawing's required and nested quantities.")]
         public Task<string> GetServerNest(
@@ -401,20 +451,6 @@ namespace OpenNest.Mcp.Tools
             if (current.Split('\n').Any(l => string.Equals(l.Trim(), line, StringComparison.OrdinalIgnoreCase)))
                 return notes;
             return current.Length == 0 ? line : current + Environment.NewLine + line;
-        }
-
-        /// <summary>
-        /// A status as the nest server's queries read one (letters only, case ignored), after
-        /// dropping spaces, dashes and underscores so "to be cut" reads as ToBeCut.
-        /// </summary>
-        private static bool TryParseStatus(string text, out NestStatus status)
-        {
-            status = default;
-            var letters = new string((text ?? "").Where(c => c is not (' ' or '-' or '_')).ToArray());
-            return letters.Length > 0
-                && letters.All(char.IsAsciiLetter)
-                && Enum.TryParse(letters, ignoreCase: true, out status)
-                && Enum.IsDefined(status);
         }
 
         private static bool SameMaterial(DrawingLibraryLink link, NestRecord nest) =>
