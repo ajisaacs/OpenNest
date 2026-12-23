@@ -143,8 +143,9 @@ another grade's. The key a nest stores is built from the gas, lens and nozzle (`
 nozzle`), never the row's position, so reordering never changes a saved nest; the first row is the
 default, and rows with the same key or none are flagged in the tab and never offered. A post's own
 processes win over the machine's profiles; a plasma machine, and a machine that lists no profiles,
-offer none and behave exactly as before (a saved kerf edit is replaced only by a kerf the nest's
-process gives).
+offer none and behave exactly as before: a saved kerf edit stays. With processes or profiles to
+choose from for the nest's thickness, the kerf always follows the nest's choice: its own, or the thickness's when it gives
+none, never the one saved with another choice.
 
 `MachineCuttingDefaults.PostValuesFor` hands the chosen profile to `IPostProcessorMachineAware` posts
 as `PostMachineValues.CutProfile`; its gas replaces the thickness's. A nest that names a profile the

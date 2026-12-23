@@ -410,7 +410,8 @@ used:
 1. `cuttingParametersPath`, a cutting settings JSON file.
 2. The planned plates' own saved settings, when they all carry the same ones and those are for the nest as
    it is now (`MachineSettingsSource.CuttingSettingsMismatch`): recorded for its machine, material, grade and
-   thickness, with the kerf its process gives, if it gives one. Settings that do not say what they were
+   thickness, with the kerf its process gives, or the machine's when there are processes to choose from and this one
+   gives none. Settings that do not say what they were
    recorded for, as from a file made by hand, are used too.
 3. The nest's machine, when it has the nest's material and thickness
    (`MachineSettingsSource.SavedMachineCuttingSettings`: "machine Fiber 1 · Mild Steel A36 0.25 in").

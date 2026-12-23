@@ -455,8 +455,8 @@ public sealed class MachineSettingsSource
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
             MachineCuttingDefaults.ApplyTo(parameters, machine, nest);
         else
-            // The user's own lead edits stay, but a kerf the process gives is the process's, not a
-            // setting to keep.
+            // The user's own lead edits stay, but the kerf follows the process: the last one's is
+            // not a setting to keep, even when this one leaves the kerf to the machine.
             parameters.Kerf = ProcessKerf(saved, nest) ?? parameters.Kerf;
         return parameters;
     }
@@ -481,8 +481,9 @@ public sealed class MachineSettingsSource
     /// <summary>
     /// Why cutting settings saved with a plate of <paramref name="nest"/> are not for the job it is
     /// now, continuing "the settings were not used:": they were recorded for another machine, material
-    /// or thickness, or hold a kerf other than the one the nest's process gives. Null when they fit,
-    /// and when they do not say what they were recorded for. Writes no machine.
+    /// or thickness, or hold a kerf other than the process's (the machine's, for a process that gives
+    /// none). Null when they fit, and when they do not say what they were recorded for. Writes no
+    /// machine.
     /// </summary>
     public string CuttingSettingsMismatch(CuttingParameters parameters, Nest nest)
     {
@@ -494,16 +495,21 @@ public sealed class MachineSettingsSource
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, saved?.Name ?? nest.Machine?.Name, nest))
             return $"they were recorded for {parameters.MachineName ?? "no machine"} · "
                 + CuttingJobName(parameters.MaterialName, parameters.Grade, parameters.Thickness, nest.Units);
-        return ProcessKerf(saved, nest) is { } kerf && !kerf.IsEqualTo(parameters.Kerf)
-            ? $"their kerf {parameters.Kerf:0.####} is not the process's {kerf:0.####}"
-            : null;
+        if (ProcessKerf(saved, nest) is not { } kerf || kerf.IsEqualTo(parameters.Kerf))
+            return null;
+        var owner = MachineProcessRates.NestRates(saved, nest, LinkedChoices(saved, nest))?.Kerf == null ? "machine" : "process";
+        return $"their kerf {parameters.Kerf:0.####} is not the {owner}'s {kerf:0.####}";
     }
 
-    // The kerf the nest's process gives, in the nest's units; null when the process gives none.
+    // The kerf the nest's process is cut with, in the nest's units: the process's own, else the one
+    // the machine has for the thickness. Null when there are no processes to choose from for it (a
+    // kerf edited by the user is then kept) or the machine has no settings for the nest.
     private double? ProcessKerf(MachineConfig saved, Nest nest)
     {
         var choices = saved == null ? null : LinkedChoices(saved, nest);
-        return MachineProcessRates.NestRates(saved, nest, choices)?.Kerf == null
+        var hasProcess = MachineProcessRates.NestRates(saved, nest, choices)?.Kerf != null
+            || choices?.ProcessChoices(nest.Material?.Name ?? "", nest.Thickness, nest.Units).Count > 0;
+        return !hasProcess
             ? null
             : MachineCuttingDefaults.KerfFor(MachineProcessRates.Link(saved, nest, choices), nest);
     }
@@ -513,7 +519,9 @@ public sealed class MachineSettingsSource
     {
         var last = ReadLastCuttingParameters();
         if (last != null && MachineCuttingDefaults.IsRecordedFor(last, machine, nest))
-            return "every setting but a process's kerf is as last edited on this PC for this job";
+            return ProcessKerf(machine, nest) == null
+                ? "every setting is as last edited on this PC for this job"
+                : "every setting but the kerf is as last edited on this PC for this job";
 
         var thickness = MachineCuttingDefaults.Find(machine, nest);
         var unset = new List<string>();

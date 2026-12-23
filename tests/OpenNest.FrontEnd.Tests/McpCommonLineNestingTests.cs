@@ -1,5 +1,6 @@
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CommonLines;
+using OpenNest.Data;
 using OpenNest.Engine.Jobs;
 using OpenNest.Mcp;
 using OpenNest.Mcp.Tools;
@@ -53,6 +54,27 @@ public sealed class McpCommonLineNestingTests : IDisposable
         Assert.Empty(Plate.CommonLines);
         Plate.CuttingParameters = new CuttingParameters { Kerf = 0.03 };
         AssertGroups(Nest(wholeJob), 0.03);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AProcessWithoutAKerf_PairsAtTheMachines_NotAtTheLastProcesses(bool wholeJob)
+    {
+        var machine = McpMachineFolder.Fiber();
+        machine.Id = session.Nest.Machine.Id;
+        machine.Materials[0].Thicknesses[0].Profiles =
+        [
+            new CutProfileConfig { AssistGas = "O2", Kerf = 0.03 }, new CutProfileConfig { AssistGas = "N2" },
+        ];
+        folder.Save(machine);
+        session.Nest.CommonLineUsage = CommonLineUsage.Whenever;
+        Plate.CuttingParameters = folder.Settings().SavedMachineCuttingSettings(session.Nest, out _).Parameters;
+        Assert.Equal(0.03, Plate.CuttingParameters.Kerf);
+
+        session.Nest.CutProcess = machine.Materials[0].Thicknesses[0].Profiles[1].Key;
+
+        AssertGroups(Nest(wholeJob), 0.012);
     }
 
     [Theory]

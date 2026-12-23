@@ -126,6 +126,44 @@ public sealed class MachineSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void AnAmperageWithoutAKerf_TakesTheMachines_NotTheLastAmperages()
+    {
+        var post = new SharedSettingsSourceTests.JsonPost { Kerfs = { [""] = 0.1, ["80"] = 0.068 } };
+        var machine = new MachineConfig
+        {
+            Name = "Plasma",
+            Type = MachineType.Plasma,
+            PostProcessor = SharedSettingsSource.PostKey(post),
+            Materials = [new MaterialConfig { Name = "Mild Steel", Thicknesses = [new ThicknessConfig { Value = 0.25, Kerf = 0.05 }] }],
+        };
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(machine);
+        var machines = Machines();
+        machines.Posts = [post];
+        var nest = new Nest("N")
+        {
+            Machine = new NestMachine(machine.Id, machine.Name),
+            Units = Units.Millimeters,
+            Thickness = 6.35,
+            Material = new Material("Mild Steel"),
+            CutProcess = "80",
+        };
+        var used = machines.DefaultCuttingParameters(nest);
+        used.ExternalLeadIn = new LineLeadIn { Length = 0.77 };
+        user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(used);
+        Assert.Equal(0.068 * 25.4, used.Kerf, 9);
+        Assert.Null(machines.CuttingSettingsMismatch(used, nest));
+
+        nest.CutProcess = "130";
+
+        Assert.Contains("kerf 1.7272 is not the machine's 1.27", machines.CuttingSettingsMismatch(used, nest));
+        var parameters = machines.DefaultCuttingParameters(nest);
+        Assert.Equal(0.05 * 25.4, parameters.Kerf, 9);
+        Assert.Equal(0.77, Assert.IsType<LineLeadIn>(parameters.ExternalLeadIn).Length);
+        Assert.Null(machines.CuttingSettingsMismatch(parameters, nest));
+        Assert.Null(machines.CuttingSettingsMismatch(new CuttingParameters { Kerf = 3 }, nest));
+    }
+
+    [Fact]
     public void ProcessPostFor_OffersTheProcessesOfTheServersPostSettings()
     {
         var post = new SharedSettingsSourceTests.JsonPost();
@@ -205,8 +243,45 @@ public sealed class MachineSettingsSourceTests : IDisposable
         user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(edited);
 
         Assert.Equal(0.033, machines.DefaultCuttingParameters(nest).Kerf);
+        Assert.Null(machines.CuttingSettingsMismatch(edited, nest));
         Assert.Same(laser, machines.LinkedMachine(laser, nest));
         Assert.Null(machines.ProcessPostFor(nest, []));
+    }
+
+    [Fact]
+    public void AThicknessWithoutProfiles_KeepsTheUsersKerf_AlthoughAnotherHasSome()
+    {
+        var laser = new MachineConfig
+        {
+            Name = "Laser",
+            Materials =
+            [
+                new MaterialConfig
+                {
+                    Name = "Mild Steel",
+                    Thicknesses =
+                    [
+                        new ThicknessConfig { Value = 0.25, Kerf = 0.01 },
+                        new ThicknessConfig { Value = 0.5, Kerf = 0.02, Profiles = [new() { AssistGas = "O2", Kerf = 0.03 }] },
+                    ],
+                },
+            ],
+        };
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(laser);
+        var machines = Machines();
+        var nest = new Nest("N")
+        {
+            Machine = new NestMachine(laser.Id, laser.Name),
+            Units = Units.Inches,
+            Thickness = 0.25,
+            Material = new Material("Mild Steel"),
+        };
+        var edited = machines.DefaultCuttingParameters(nest);
+        edited.Kerf = 0.033;
+        user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(edited);
+
+        Assert.Equal(0.033, machines.DefaultCuttingParameters(nest).Kerf);
+        Assert.Null(machines.CuttingSettingsMismatch(edited, nest));
     }
 
     [Fact]

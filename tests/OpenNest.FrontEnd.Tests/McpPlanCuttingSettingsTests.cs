@@ -240,6 +240,29 @@ public sealed class McpPlanCuttingSettingsTests : IDisposable
     }
 
     [Fact]
+    public void AProcessWithoutAKerfUsesTheMachinesRatherThanTheLastProcesses()
+    {
+        var machine = McpMachineFolder.Fiber();
+        machine.Type = MachineType.Laser;
+        machine.Materials[0].Thicknesses[0].Profiles =
+        [
+            new CutProfileConfig { AssistGas = "O2", Kerf = 0.03 }, new CutProfileConfig { AssistGas = "N2" },
+        ];
+        var plate = Applied(machine);
+        Assert.Equal(0.03, plate.CuttingParameters.Kerf);
+
+        Nests().UpdateNest(cutProcess: machine.Materials[0].Thicknesses[0].Profiles[1].Key);
+        var text = Cutting().PlanCutting();
+
+        Assert.Equal(MachineSource, FirstLine(text));
+        Assert.Contains("kerf 0.03 is not the machine's 0.012", text);
+        Assert.StartsWith("Applied", Cutting().ApplyCuttingPlan());
+        Assert.Equal(0.012, plate.CuttingParameters.Kerf);
+        // Those now match, so they are the plates' own to use again.
+        Assert.Equal("Cutting settings: saved with the plates", FirstLine(Cutting().PlanCutting()));
+    }
+
+    [Fact]
     public void SettingsWithNoRecordedSourceAreUsedWhenTheMachineHasNone()
     {
         var plate = PlateWithASquare();
