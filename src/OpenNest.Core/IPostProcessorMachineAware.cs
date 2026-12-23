@@ -37,8 +37,9 @@ namespace OpenNest
         public PostCutProfile CutProfile { get; init; }
 
         /// <summary>
-        /// The profile the nest names (<see cref="Nest.CutProcess"/>) when the machine's thickness
-        /// has no such profile, so the post must refuse rather than cut with another; blank otherwise.
+        /// The profile the nest names (<see cref="Nest.CutProcess"/>) when the machine has no such
+        /// profile for the nest's material, grade and thickness, so a laser post must refuse rather
+        /// than cut with another; blank otherwise. Plasma posts read their own processes instead.
         /// </summary>
         public string MissingCutProfile { get; init; } = "";
 
@@ -46,15 +47,53 @@ namespace OpenNest
         /// The refusal for <see cref="MissingCutProfile"/> in <paramref name="nest"/>, or null when
         /// the nest's profile is on file. Every post that reads profiles throws it before writing.
         /// </summary>
-        public string MissingCutProfileMessage(Nest nest) => string.IsNullOrEmpty(MissingCutProfile) ? null
-            : $"The nest is cut with \"{MissingCutProfile}\", which the machine has no cut profile for in "
-                + $"{nest?.Material?.Name} {nest?.Thickness:0.####}. Pick another in Nest > Edit or the status bar, "
-                + "or add the profile to the thickness in Tools > Machine Configuration.";
+        public string MissingCutProfileMessage(Nest nest) =>
+            string.IsNullOrEmpty(MissingCutProfile)
+                ? null
+                : $"The nest is cut with \"{MissingCutProfile}\", which the machine has no cut "
+                    + $"profile for in {nest?.Material?.Name} {nest?.Thickness:0.####}. Pick another "
+                    + "in Nest > Edit or the status bar, or add the profile to the thickness in "
+                    + "Tools > Machine Configuration.";
     }
 
     /// <summary>
     /// A machine's cut profile as a post reads it: what is loaded on the head, the assist gas and
     /// the control's cut library for it (blank to look it up as without a profile).
     /// </summary>
-    public sealed record PostCutProfile(string Name, string Lens, string Nozzle, string AssistGas, string Library);
+    public sealed record PostCutProfile(
+        string Name, string Lens, string Nozzle, string AssistGas, string Library)
+    {
+        /// <summary>
+        /// What the operator loads, for a program comment ("LENS 7.5 NOZZLE 2.0 GAS O2"), with
+        /// <paramref name="gas"/> as the gas posted; null when there is nothing to name. Typed
+        /// parentheses become brackets and other non-printing or non-ASCII characters are dropped,
+        /// so the note can never close the comment it is written in.
+        /// </summary>
+        public string OperatorNote(string gas)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            if (!string.IsNullOrWhiteSpace(Lens))
+                parts.Add($"LENS {Lens.Trim()}");
+            if (!string.IsNullOrWhiteSpace(Nozzle))
+                parts.Add($"NOZZLE {Nozzle.Trim()}");
+            if (!string.IsNullOrWhiteSpace(gas))
+                parts.Add($"GAS {gas.Trim()}");
+            return parts.Count == 0 ? null : CommentSafe(string.Join(" ", parts));
+        }
+
+        private static string CommentSafe(string text)
+        {
+            var safe = new System.Text.StringBuilder(text.Length);
+            foreach (var c in text)
+            {
+                if (c == '(')
+                    safe.Append('[');
+                else if (c == ')')
+                    safe.Append(']');
+                else if (c >= ' ' && c <= '~')
+                    safe.Append(c);
+            }
+            return safe.ToString();
+        }
+    }
 }

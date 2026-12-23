@@ -15,7 +15,8 @@ namespace OpenNest.Posts.Cincinnati
         : IJsonConfigPostProcessor,
             IPostProcessorNestAware,
             IMaterialProvidingPostProcessor,
-            IPostVerificationSupport
+            IPostVerificationSupport,
+            IPostProcessorMachineAware
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -42,6 +43,45 @@ namespace OpenNest.Posts.Cincinnati
 
         public CincinnatiPostConfig Config { get; private set; }
 
+        // The machine's values for one nest (see UseMachineValues); never used for another. Held
+        // weakly, so a post kept loaded does not keep a closed nest alive.
+        private WeakReference<Nest> _machineValuesNest;
+        private PostMachineValues _machineValues;
+
+        /// <summary>
+        /// Takes the nest's cut profile from its machine: its gas picks the cut library, its own
+        /// library (when it names one) is selected, and its lens and nozzle are noted in the
+        /// program. Without a profile the nest posts as before; the thickness's gas is not read.
+        /// </summary>
+        public void UseMachineValues(Nest nest, PostMachineValues values)
+        {
+            _machineValuesNest = nest == null ? null : new WeakReference<Nest>(nest);
+            _machineValues = values;
+            if (nest == null || values?.CutProfile is not { } profile)
+                return;
+            Config.SelectedLibrary = profile.Library.Length > 0
+                ? profile.Library
+                : MaterialLibraryResolver.FindCutEntry(
+                    Config.MaterialLibraries, nest.Material?.Name ?? "", nest.Thickness, Gas(nest))
+                    ?.Library ?? "";
+        }
+
+        private PostMachineValues MachineValues(Nest nest) =>
+            _machineValuesNest != null
+            && _machineValuesNest.TryGetTarget(out var known)
+            && ReferenceEquals(nest, known)
+                ? _machineValues ?? PostMachineValues.None
+                : PostMachineValues.None;
+
+        /// <summary>
+        /// The gas the nest is cut with: its cut profile's, else the nest's own, else the post's
+        /// default.
+        /// </summary>
+        private string Gas(Nest nest) =>
+            MachineValues(nest).CutProfile is { AssistGas.Length: > 0 } profile
+                ? profile.AssistGas
+                : MaterialLibraryResolver.ResolveGas(nest, Config);
+
         object IConfigurablePostProcessor.Config => Config;
 
         public IEnumerable<string> GetMaterialNames()
@@ -61,6 +101,9 @@ namespace OpenNest.Posts.Cincinnati
         /// </summary>
         public void PrepareForNest(Nest nest)
         {
+            // Machine values given for an earlier post may be out of date; the front end hands
+            // them over again after this.
+            _machineValuesNest = null;
             Config.SelectedLibrary = "";
             if (nest == null)
                 return;
@@ -136,7 +179,7 @@ namespace OpenNest.Posts.Cincinnati
 
             // 4. Resolve gas and library files
             var resolver = new MaterialLibraryResolver(Config);
-            var gas = MaterialLibraryResolver.ResolveGas(nest, Config);
+            var gas = Gas(nest);
             var etchLibrary = resolver.ResolveEtchLibrary(Config.DefaultEtchGas);
 
             // Resolve cut library from nest material/thickness for preamble
@@ -198,7 +241,8 @@ namespace OpenNest.Posts.Cincinnati
                 nest.Name ?? "NEST",
                 materialDesc,
                 plates,
-                initialCutLibrary
+                initialCutLibrary,
+                MachineValues(nest).CutProfile?.OperatorNote(gas)
             );
 
             // Variable declaration subprogram
@@ -311,12 +355,15 @@ namespace OpenNest.Posts.Cincinnati
         }
 
         /// <summary>
-        /// Refuses a nest the controller would cut with the wrong process: coordinates in other
+        /// Refuses a nest the controller would cut with the wrong process: a cut profile the
+        /// machine lacks, coordinates in other
         /// units than the G20/G21 the post declares, or features with no G89 library, which
         /// leave the controller on whatever library it loaded last.
         /// </summary>
         private void EnsureProcessResolvable(Nest nest)
         {
+            if (MachineValues(nest).MissingCutProfileMessage(nest) is { } missing)
+                throw new InvalidOperationException(missing);
             if (nest.Units != Config.PostedUnits)
                 throw new InvalidOperationException(
                     $"The nest is in {nest.Units} but the {Name} post writes {Config.PostedUnits}. "
@@ -330,7 +377,7 @@ namespace OpenNest.Posts.Cincinnati
                 return;
 
             var resolver = new MaterialLibraryResolver(Config);
-            var gas = MaterialLibraryResolver.ResolveGas(nest, Config);
+            var gas = Gas(nest);
             if (parts.Any(p => HasMoves(p.Program, etch: false))
                 && string.IsNullOrEmpty(resolver.ResolveCutLibrary(nest.Material?.Name ?? "", nest.Thickness, gas)))
                 throw new InvalidOperationException(

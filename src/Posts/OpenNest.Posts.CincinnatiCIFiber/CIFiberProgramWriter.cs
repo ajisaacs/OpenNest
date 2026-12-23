@@ -132,11 +132,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private static int Copies(Plate plate) => System.Math.Max(plate.Quantity, 1);
 
         /// <summary>
-        /// Refuses a material with no V.E.MATERIAL code: posting it under another material's
-        /// code would have the machine cut it with that material's technology.
+        /// Refuses a cut profile the machine lacks and a material with no V.E.MATERIAL code:
+        /// posting under another profile or material's code would have the machine cut it with
+        /// that gas or material's technology.
         /// </summary>
         private void EnsureMaterialMapped(Nest nest)
         {
+            if (_machine.MissingCutProfileMessage(nest) is { } missing)
+                throw new InvalidOperationException(missing);
             var materialName = nest.Material?.Name ?? "";
             var gas = AssistGas(nest);
             if (_config.ResolveMaterialCode(materialName, gas) == null)
@@ -144,11 +147,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         }
 
         /// <summary>
-        /// The gas the nest is cut with: the nest's own, else the one its machine holds for the
-        /// material and thickness; blank when neither names one.
+        /// The gas the nest is cut with: its cut profile's, else the nest's own, else the one its
+        /// machine holds for the material and thickness; blank when none names one.
         /// </summary>
-        private string AssistGas(Nest nest) =>
-            !string.IsNullOrWhiteSpace(nest.AssistGas) ? nest.AssistGas.Trim() : (_machine.AssistGas ?? "").Trim();
+        private string AssistGas(Nest nest)
+        {
+            if (!string.IsNullOrWhiteSpace(_machine.CutProfile?.AssistGas))
+                return _machine.CutProfile.AssistGas.Trim();
+            return !string.IsNullOrWhiteSpace(nest.AssistGas)
+                ? nest.AssistGas.Trim()
+                : (_machine.AssistGas ?? "").Trim();
+        }
 
         /// <summary>
         /// The weight of one whole sheet, in pounds for an inch nest and kilograms for a millimeter
@@ -373,6 +382,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             if (thickness.StartsWith("0"))
                 thickness = thickness.Substring(1); // sample posts ".060"
             CIFiberFormatter.Line(w, $"( Material = {materialName} {thickness} )".TrimEnd());
+            if (_machine.CutProfile?.OperatorNote(AssistGas(nest)) is { } note)
+                CIFiberFormatter.Line(w, $"( {note} )");
 
             if (runs.Count > 1)
                 CIFiberFormatter.Line(

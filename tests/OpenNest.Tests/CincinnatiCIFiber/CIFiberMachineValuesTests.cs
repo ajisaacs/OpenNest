@@ -250,4 +250,33 @@ public class CIFiberMachineValuesTests
         Assert.True(config.WriteSheetWeight);
         Assert.Equal(new[] { "V.E.SHEET_WEIGHT = 510.48" }, Weights(Post(NestOf(density: SteelDensity), null, config)));
     }
+
+    // ----- cut profiles -----
+
+    [Fact]
+    public void TheCutProfilesGas_PicksTheCode_AndItsLoadIsNoted()
+    {
+        var profile = new PostCutProfile("N2, 5 lens, 1.5 nozzle", "5", "1.5", "N2", "");
+        var config = WithCodes(("Mild Steel", "MSO"), ("Mild Steel, N2", "MSN"));
+
+        var lines = Post(NestOf(gas: "O2"), new PostMachineValues("N2", 0) { CutProfile = profile }, config);
+
+        Assert.Equal("V.E.MATERIAL = \"MSN\"", Material(lines));
+        Assert.Contains("( LENS 5 NOZZLE 1.5 GAS N2 )", lines);
+        Assert.DoesNotContain(Post(NestOf(gas: "O2"), new PostMachineValues("N2", 0), config), l => l.Contains("LENS"));
+    }
+
+    [Fact]
+    public void ACutProfileTheMachineLacks_IsRefused_BeforeAnythingIsWritten()
+    {
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+        var nest = NestOf();
+        post.UseMachineValues(nest, new PostMachineValues("O2", 0) { MissingCutProfile = "Ar, 5 lens" });
+        using var stream = new MemoryStream();
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => post.Post(nest, stream));
+
+        Assert.Contains("\"Ar, 5 lens\"", refusal.Message);
+        Assert.Equal(0, stream.Length);
+    }
 }

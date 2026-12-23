@@ -23,12 +23,16 @@ public sealed class CincinnatiPreambleWriter
     /// Writes the main program header block.
     /// </summary>
     /// <param name="initialLibrary">Resolved G89 library file for the initial process setup.</param>
+    /// <param name="operatorNote">
+    /// What to load on the head for the nest's cut profile; null for none.
+    /// </param>
     public void WriteMainProgram(
         TextWriter w,
         string nestName,
         string materialDescription,
         List<Plate> plates,
-        string initialLibrary
+        string initialLibrary,
+        string operatorNote = null
     )
     {
         w.WriteLine(CoordinateFormatter.Comment($"NEST {nestName}"));
@@ -44,6 +48,9 @@ public sealed class CincinnatiPreambleWriter
 
         if (!string.IsNullOrEmpty(materialDescription))
             w.WriteLine(CoordinateFormatter.Comment($"Material = {materialDescription}"));
+
+        if (!string.IsNullOrEmpty(operatorNote))
+            w.WriteLine(CoordinateFormatter.Comment(operatorNote));
 
         if (_config.UseExactStopMode)
             w.WriteLine("G61");
