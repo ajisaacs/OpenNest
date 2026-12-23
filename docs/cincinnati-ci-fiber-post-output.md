@@ -373,6 +373,25 @@ A post is given only the nest, and the assist gas per thickness and the material
 the machine. So the desktop app, the MCP server and the console hand both to the post before each
 post (`IPostProcessorMachineAware`, `MachineCuttingDefaults.PostValuesFor`).
 
+## Check before writing
+
+Every program is read back with the reader below and compared with the nest before any file is
+written (`CIFiberReadBackCheck`), so a program that would cut something else is refused and an
+existing file is left alone. For each sheet layout, in order, it compares the size and quantity,
+and for each cut the pierce, the compensation side, any planned head raise, and every move's end,
+arc center, direction and length, within the posted decimals. Units and thickness are compared once.
+
+The refusal names the sheet layout, cut and part. A setting that changes what the program means,
+such as a macro name used for two purposes, can cause it.
+
+It does not check the cutting conditions, the restart numbers, the lines between sheets or what
+the machine's macros do, and it takes each part's contours from the same `PostContours` the
+writer uses, so it proves the program was written as planned, not that the plan is right.
+
+An arc so short that its rounded end is its rounded start is written as a line: the control would
+read it as a full circle. A full circle is written ending exactly where it starts, even when the two
+points would round apart.
+
 ## Reading programs back
 
 The post also reads CI Fiber programs (`.cnc`, `.nc`) back into a posted program

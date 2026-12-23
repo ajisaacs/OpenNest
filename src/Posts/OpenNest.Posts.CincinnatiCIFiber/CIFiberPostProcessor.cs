@@ -115,7 +115,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     "\"One program per sheet\" writes several files; post this nest to a file path."
                 );
 
-            var program = Render(w => Writer(nest).Write(nest, w));
+            var program = Render(nest, CIFiberProgramWriter.PostedSheets(nest), w => Writer(nest).Write(nest, w));
             outputStream.Write(program, 0, program.Length);
         }
 
@@ -138,7 +138,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             if (files.Count == 1)
             {
-                programs.Add(Render(w => Writer(nest).Write(nest, w)));
+                programs.Add(Render(nest, CIFiberProgramWriter.PostedSheets(nest), w => Writer(nest).Write(nest, w)));
             }
             else
             {
@@ -149,7 +149,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 {
                     var sheetNumber = i + 1;
                     var sheet = sheets[i];
-                    programs.Add(Render(w => writer.WriteSheet(nest, sheet, sheetNumber, w)));
+                    programs.Add(Render(nest, new[] { sheet }, w => writer.WriteSheet(nest, sheet, sheetNumber, w)));
                 }
             }
 
@@ -191,6 +191,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// current settings' macro names, unit codes and material codes (see <see cref="CIFiberProgramReader"/>).
         /// </summary>
         public PostedProgram Read(TextReader text, string sourceName) => new CIFiberProgramReader(Config).Read(text, sourceName);
+
+        /// <summary>Renders a program and refuses it unless it reads back as <paramref name="sheets"/>.</summary>
+        private byte[] Render(Nest nest, IReadOnlyList<Plate> sheets, Action<TextWriter> write)
+        {
+            var program = Render(write);
+            new CIFiberReadBackCheck(Config).EnsureMatches(nest, sheets, Encoding.UTF8.GetString(program));
+            return program;
+        }
 
         // CRLF file, ASCII (UTF-8 without BOM), matching the machine sample.
         private static byte[] Render(Action<TextWriter> write)

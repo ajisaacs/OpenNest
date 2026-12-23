@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using OpenNest.CNC;
+using OpenNest.CNC.Posting;
+using OpenNest.CNC.Reading;
+using OpenNest.Geometry;
+using OpenNest.Labels;
+
+namespace OpenNest.Posts.CincinnatiCIFiber
+{
+    /// <summary>
+    /// Reads a finished program back and compares its motion with the plates it was posted from,
+    /// so a program that would cut something else is refused before it is written. What the plates
+    /// should cut is worked out here from their contours, not taken from the writer. It does not
+    /// check the cutting conditions, or what the machine's macros do.
+    /// </summary>
+    public sealed class CIFiberReadBackCheck
+    {
+        private const double HeaderTolerance = 0.001;
+
+        private readonly CIFiberPostConfig _config;
+        private readonly double _pointTolerance;
+        private readonly double _lengthTolerance;
+
+        public CIFiberReadBackCheck(CIFiberPostConfig config)
+        {
+            _config = config;
+            // A point is off by up to half the last decimal; an arc center also by its start's.
+            var lastDecimal = System.Math.Pow(10, -System.Math.Max(0, config.PostedAccuracy));
+            _pointTolerance = 2 * lastDecimal;
+            _lengthTolerance = 20 * lastDecimal;
+        }
+
+        private sealed record Move(Motion Motion, double Length);
+
+        private sealed record Cut(string PartName, Vector Pierce, PostedCompensation Compensation, bool Raised,
+            List<Move> Moves);
+
+        /// <summary>
+        /// Refuses <paramref name="program"/> unless it cuts <paramref name="plates"/>, in order,
+        /// each as often as its quantity.
+        /// </summary>
+        public void EnsureMatches(Nest nest, IReadOnlyList<Plate> plates, string program)
+        {
+            var expected = plates.Select(ExpectedCuts).ToList();
+            if (expected.All(cuts => cuts.Count == 0))
+                return;
+
+            var read = Read(program);
+            EnsureHeaderMatches(nest, read);
+            if (read.Sheets.Count != plates.Count)
+                throw Refusal($"it has {read.Sheets.Count} sheet layouts, not {plates.Count}");
+
+            for (var i = 0; i < plates.Count; i++)
+            {
+                EnsureSheetMatches(plates[i], read.Sheets[i], $"sheet layout {i + 1}");
+                EnsureCutsMatch(expected[i], ReadCuts(read.Sheets[i]), $"sheet layout {i + 1}");
+            }
+        }
+
+        private PostedProgram Read(string program)
+        {
+            try
+            {
+                return new CIFiberProgramReader(_config).Read(new StringReader(program), "");
+            }
+            catch (PostedProgramReadException ex)
+            {
+                throw Refusal(ex.Message.TrimEnd('.'));
+            }
+        }
+
+        private void EnsureHeaderMatches(Nest nest, PostedProgram read)
+        {
+            if (_config.InchUnitCode != _config.MetricUnitCode && read.Units != nest.Units)
+                throw Refusal($"it is in {read.Units}, not {nest.Units}");
+            if (!Same(read.Thickness, nest.Thickness, HeaderTolerance))
+                throw Refusal($"its thickness is {read.Thickness:0.####}, not {nest.Thickness:0.####}");
+        }
+
+        private static void EnsureSheetMatches(Plate plate, PostedSheet sheet, string where)
+        {
+            if (!Same(sheet.Length, plate.Size.Length, HeaderTolerance)
+                || !Same(sheet.Width, plate.Size.Width, HeaderTolerance))
+                throw Refusal($"{where} is {sheet.Length:0.###} x {sheet.Width:0.###}, "
+                    + $"not {plate.Size.Length:0.###} x {plate.Size.Width:0.###}");
+
+            var quantity = System.Math.Max(plate.Quantity, 1);
+            if (sheet.Quantity != quantity)
+                throw Refusal($"{where} is cut {sheet.Quantity} times, not {quantity}");
+        }
+
+        private void EnsureCutsMatch(List<Cut> expected, List<Cut> read, string where)
+        {
+            for (var i = 0; i < System.Math.Min(expected.Count, read.Count); i++)
+                if (Difference(expected[i], read[i]) is { } difference)
+                    throw Refusal($"{where}, cut {i + 1} (part \"{expected[i].PartName}\") {difference}");
+
+            if (expected.Count != read.Count)
+                throw Refusal($"{where} has {read.Count} cuts, not {expected.Count}");
+        }
+
+        /// <summary>How the program's cut differs from the nest's, or null when it does not.</summary>
+        private string Difference(Cut expected, Cut read)
+        {
+            if (!Near(expected.Pierce, read.Pierce))
+                return $"pierces at {Text(read.Pierce)}, not {Text(expected.Pierce)}";
+            if (expected.Compensation != read.Compensation)
+                return $"has compensation {read.Compensation}, not {expected.Compensation}";
+            // An extra raise is harmless; a missing one drags the head over cut parts.
+            if (expected.Raised && !read.Raised)
+                return "does not raise the head before its rapid";
+            if (expected.Moves.Count != read.Moves.Count)
+                return $"has {read.Moves.Count} moves, not {expected.Moves.Count}";
+
+            for (var i = 0; i < expected.Moves.Count; i++)
+                if (!SameMove(expected.Moves[i], read.Moves[i]))
+                    return $"does not follow the part at move {i + 1}, to {Text(expected.Moves[i].Motion.EndPoint)}";
+            return null;
+        }
+
+        private bool SameMove(Move expected, Move read)
+        {
+            if (!Near(expected.Motion.EndPoint, read.Motion.EndPoint)
+                || !Same(expected.Length, read.Length, _lengthTolerance))
+                return false;
+
+            return (expected.Motion, read.Motion) switch
+            {
+                (ArcMove a, ArcMove b) => a.Rotation == b.Rotation && Near(a.CenterPoint, b.CenterPoint),
+                // An arc too short to survive rounding is posted as a line.
+                (ArcMove, LinearMove) => expected.Length <= _pointTolerance,
+                (_, ArcMove) => false,
+                _ => true,
+            };
+        }
+
+        // ----- what the plates should cut -----
+
+        /// <summary>The plate's cuts in posting order: grain marks, then each part's marks and cuts.</summary>
+        private List<Cut> ExpectedCuts(Plate plate)
+        {
+            var cuts = new List<Cut>();
+            if (!_config.SkipScribe && GrainMarks.PostPart(plate) is { } grain)
+                cuts.AddRange(PostContours.Extract(grain).Select(mark => ExpectedCut(grain, mark, mark.Raised)));
+
+            // A raise planned for a mark that is left out moves to the next cut.
+            var raise = false;
+            foreach (var part in plate.CutParts)
+            {
+                var marks = new List<Cut>();
+                var through = new List<Cut>();
+                foreach (var contour in PostContours.Extract(part))
+                {
+                    raise |= contour.Raised;
+                    if (contour.IsMark && _config.SkipScribe)
+                        continue;
+                    (contour.IsMark ? marks : through).Add(ExpectedCut(part, contour, raise));
+                    raise = false;
+                }
+                cuts.AddRange(marks);
+                cuts.AddRange(through);
+            }
+            return WithMotion(cuts);
+        }
+
+        private Cut ExpectedCut(Part part, PostContour contour, bool raised)
+        {
+            var isCutOff = part.BaseDrawing?.IsCutOff == true;
+            var compensation = contour.IsMark || isCutOff || contour.IsCommonLine ? PostedCompensation.None
+                : contour.Kerf == KerfType.Right ? PostedCompensation.Right
+                : PostedCompensation.Left;
+
+            // A mark is etched from where its lead-in ends.
+            var pierce = contour.IsMark ? CIFiberContourSize.StartOf(contour) : contour.Pierce;
+            var motions = new List<Motion>();
+            if (!contour.IsMark)
+            {
+                if (contour.LeadIn != null)
+                    motions.Add(contour.LeadIn);
+                motions.AddRange(contour.LeadInExtra);
+            }
+            motions.AddRange(isCutOff && !_config.HasHeadHeightLockCodes() ? UnlockedCuts(contour) : contour.Cuts);
+
+            return new Cut(part.BaseDrawing?.Name ?? "", pierce, compensation, raised,
+                Moves(pierce, motions));
+        }
+
+        /// <summary>A cut-off's cuts without its head-locked overcut, which a post with no lock codes leaves out.</summary>
+        private static IEnumerable<Motion> UnlockedCuts(PostContour contour)
+        {
+            for (var i = 0; i < contour.Cuts.Count; i++)
+                if (!contour.HeadLocks.LastOrDefault(change => change.Before <= i).Lock)
+                    yield return contour.Cuts[i];
+        }
+
+        // ----- what the program cuts -----
+
+        private List<Cut> ReadCuts(PostedSheet sheet) =>
+            WithMotion(sheet.Parts.SelectMany(part => part.Cuts.Select(cut =>
+                new Cut(part.Name, cut.Pierce, cut.Compensation, cut.RaisedBefore, Moves(cut.Pierce, cut.Moves)))));
+
+        // ----- motion -----
+
+        private static List<Move> Moves(Vector start, IEnumerable<Motion> motions)
+        {
+            var moves = new List<Move>();
+            foreach (var motion in motions)
+            {
+                moves.Add(new Move(motion, Length(start, motion)));
+                start = motion.EndPoint;
+            }
+            return moves;
+        }
+
+        private static double Length(Vector start, Motion motion)
+        {
+            if (motion is not ArcMove arc)
+                return start.DistanceTo(motion.EndPoint);
+
+            return arc.CenterPoint.DistanceTo(start) * arc.SweepFrom(start);
+        }
+
+        private static List<Cut> WithMotion(IEnumerable<Cut> cuts) => cuts.Where(cut => cut.Moves.Count > 0).ToList();
+
+        private bool Near(Vector a, Vector b) => a.DistanceTo(b) <= _pointTolerance;
+
+        private static bool Same(double a, double b, double tolerance) => System.Math.Abs(a - b) <= tolerance;
+
+        private static string Text(Vector point) => $"({point.X:0.####}, {point.Y:0.####})";
+
+        private static InvalidOperationException Refusal(string difference) =>
+            new("The Cincinnati CI Fiber program was not written: read back, it does not cut what the nest holds: "
+                + $"{difference}. Check the macros and codes in the post settings; if they are right, this is a fault in the post.");
+    }
+}
