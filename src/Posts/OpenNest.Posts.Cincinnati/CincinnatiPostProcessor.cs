@@ -166,6 +166,7 @@ namespace OpenNest.Posts.Cincinnati
             // Shared cuts and remainders need per-contour compensation this post does not write.
             CommonLineCuts.EnsurePostable(nest, this);
             EnsureProcessResolvable(nest);
+            TableSize.EnsureFits(nest, Config.MaxTableX, Config.MaxTableY);
             var preAppliedKerf = PreAppliedKerf(nest);
 
             // 1. Create variable manager and register standard variables

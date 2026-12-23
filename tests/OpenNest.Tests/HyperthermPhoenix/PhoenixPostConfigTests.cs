@@ -317,18 +317,27 @@ public class PhoenixPostConfigTests
     }
 
     [Fact]
+    public void SettingsSavedBeforeTheTableLimit_LoadWithTheShippedLimit()
+    {
+        var config = PhoenixPostConfig.FromJson("""{ "MarkFeed": 120 }""");
+
+        Assert.Equal(72, config.MaxTableX);
+        Assert.Equal(144, config.MaxTableY);
+    }
+
+    [Fact]
     public void Settings_OpenInTheSectionedEditorWithEveryEditableProperty()
     {
         var sections = PostSettingsLayout.TryBuild(typeof(PhoenixPostConfig));
 
         Assert.NotNull(sections);
         Assert.Equal(
-            new[] { "Processes", "Hole feeds", "True Hole", "Marking" },
+            new[] { "Processes", "Hole feeds", "True Hole", "Marking", "Machine" },
             sections.Select(s => s.Name)
         );
         var fields = sections.SelectMany(s => s.Fields).ToDictionary(f => f.Name);
         Assert.Equal(
-            new[] { "MarkFeed", "Processes", "HoleFeedClasses", "TrueHoles" }.OrderBy(n => n),
+            new[] { "MarkFeed", "Processes", "HoleFeedClasses", "TrueHoles", "MaxTableX", "MaxTableY" }.OrderBy(n => n),
             fields.Keys.OrderBy(n => n)
         );
         AssertColumns<PhoenixProcess>(fields["Processes"]);

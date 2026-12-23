@@ -60,7 +60,7 @@ public class PhoenixTabTests
 
     private static PhoenixPostConfig Config()
     {
-        var config = new PhoenixPostConfig();
+        var config = new PhoenixPostConfig { MaxTableX = 0, MaxTableY = 0 };
         config.HoleFeedClasses.Clear();
         config.TrueHoles.Clear();
         var row = JsonSerializer.Deserialize<PhoenixProcess>(

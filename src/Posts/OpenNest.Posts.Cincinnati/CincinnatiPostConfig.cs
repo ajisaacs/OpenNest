@@ -66,7 +66,7 @@ namespace OpenNest.Posts.Cincinnati
     [PostSettingsSection(
         SheetsSection,
         1,
-        Description = "When the pallet exchange is written around each sheet, and the lower pallet function."
+        Description = "When the pallet exchange is written around each sheet, the lower pallet function, and the largest sheet the table takes."
     )]
     [PostSettingsSection(
         LibrariesSection,
@@ -261,6 +261,16 @@ namespace OpenNest.Posts.Cincinnati
         )]
         [PostSetting(SheetsSection, 1)]
         public bool UseLowerPalletFunction { get; set; } = false;
+
+        [DisplayName("Maximum table X")]
+        [Description("Largest plate length (X) this table accepts, in program units. Posting a larger plate fails. 0 disables the check.")]
+        [PostSetting(SheetsSection, 2, Minimum = 0, Maximum = 10000, DecimalPlaces = 3)]
+        public double MaxTableX { get; set; }
+
+        [DisplayName("Maximum table Y")]
+        [Description("Largest plate width (Y) this table accepts, in program units. Posting a larger plate fails. 0 disables the check.")]
+        [PostSetting(SheetsSection, 3, Minimum = 0, Maximum = 10000, DecimalPlaces = 3)]
+        public double MaxTableY { get; set; }
 
         [DisplayName("Lead-in feedrate")]
         [Description("Feedrate for lead-in moves (0.5 = 50%).")]

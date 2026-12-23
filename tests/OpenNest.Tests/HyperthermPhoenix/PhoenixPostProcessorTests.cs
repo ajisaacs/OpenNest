@@ -346,6 +346,44 @@ public class PhoenixPostProcessorTests
     }
 
     [Fact]
+    public void ShippedTable_TakesASheetWithItsLongSideAlongY()
+    {
+        Assert.Contains("(PLATE SIZE = 144 X 72 )", PostText(new PhoenixPostConfig(), SheetNest(144, 72)));
+    }
+
+    [Theory]
+    [InlineData(72, 144, "Plate 1 length 144 exceeds maximum table X 72. It fits turned 90°: use Plate > Rotate.")]
+    [InlineData(144.25, 72, "Plate 1 width 144.25 exceeds maximum table Y 144.")]
+    [InlineData(96, 96, "Plate 1 length 96 exceeds maximum table X 72.")]
+    public void PlateLargerThanTheTable_IsRefusedAndLeavesTheExistingFile(double width, double length, string message)
+    {
+        var dir = Directory.CreateTempSubdirectory("phoenix-post-").FullName;
+        try
+        {
+            var existing = Path.Combine(dir, "JOB_001.CNC");
+            File.WriteAllText(existing, "OLD PROGRAM");
+
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new PhoenixPostProcessor(new PhoenixPostConfig())
+                    .Post(SheetNest(width, length), Path.Combine(dir, "JOB.CNC")));
+
+            Assert.Equal(message, error.Message);
+            Assert.Equal("OLD PROGRAM", File.ReadAllText(existing));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private static Nest SheetNest(double width, double length)
+    {
+        var plate = PlateOf(new Vector(1, 1));
+        plate.Size = new Size(width, length);
+        return NestOf("Mild Steel", plate);
+    }
+
+    [Fact]
     public void MetricNest_IsRefused()
     {
         var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
@@ -637,6 +675,9 @@ public class PhoenixPostProcessorTests
             lines.Where(l => l.StartsWith("M08")));
     }
 
+    /// <summary>The shipped settings without the table limit, which these X-long plates exceed.</summary>
+    private static PhoenixPostConfig AnyTableSize() => new() { MaxTableX = 0, MaxTableY = 0 };
+
     /// <summary>
     /// The default config with a copy of its Mild Steel 1/4 row, edited, ahead of it, no Early Off
     /// unless the edit sets one, and no hole feeds or True Hole rows, so holes cut at the row's
@@ -644,7 +685,7 @@ public class PhoenixPostProcessorTests
     /// </summary>
     private static PhoenixPostConfig ConfigWithRow(Action<PhoenixProcess> edit)
     {
-        var config = new PhoenixPostConfig();
+        var config = AnyTableSize();
         config.HoleFeedClasses.Clear();
         config.TrueHoles.Clear();
         var row = JsonSerializer.Deserialize<PhoenixProcess>(
@@ -1123,7 +1164,7 @@ public class PhoenixPostProcessorTests
     public void ShippedHalfInch_TrueHoleGetsItsOwnFeedAndEarlyOff(
         double amps, double feed, string earlyOff, bool normalHoleFeed)
     {
-        var config = new PhoenixPostConfig();
+        var config = AnyTableSize();
         config.Processes.RemoveAll(p => p.Thickness == 0.5 && p.Amps != amps);
         var nest = HolesNest(true, (3, 5, 0.75), (7, 5, 2.0));
         nest.Thickness = 0.5;
@@ -1287,10 +1328,10 @@ public class PhoenixPostProcessorTests
     {
         var nest = NestOf("Mild Steel", PlateOf(new Vector(1, 1)));
         nest.Thickness = 0.5;
-        Assert.Contains("(AMPERAGE = 260)\r\n", PostText(new PhoenixPostConfig(), nest));
+        Assert.Contains("(AMPERAGE = 260)\r\n", PostText(AnyTableSize(), nest));
 
         nest.CutProcess = "130/1.97";
-        var text = PostText(new PhoenixPostConfig(), nest);
+        var text = PostText(AnyTableSize(), nest);
 
         Assert.Contains("(AMPERAGE = 130)\r\n", text);
         Assert.Contains("G59 V504 F130\r\n", text);
@@ -1301,7 +1342,7 @@ public class PhoenixPostProcessorTests
     [Fact]
     public void ProcessRates_AreTheRowsTheNestPostsWith()
     {
-        var post = new PhoenixPostProcessor(new PhoenixPostConfig());
+        var post = new PhoenixPostProcessor(AnyTableSize());
 
         Assert.Equal(new PostProcessRates(0.071, 150, 150, 0.3), post.ProcessRates("Mild Steel", 0.25, Units.Inches, ""));
         Assert.Equal(new PostProcessRates(0.068, 110, 110, 0.3), post.ProcessRates("Mild Steel", 0.25, Units.Inches, "80/1"));
@@ -1319,10 +1360,10 @@ public class PhoenixPostProcessorTests
         plate.CutCommonLinesTwice = true;
         var nest = NestOf("Mild Steel", plate);
         nest.Thickness = 0.25;
-        Assert.Contains("(AMPERAGE = 130)", PostText(new PhoenixPostConfig(), nest));
+        Assert.Contains("(AMPERAGE = 130)", PostText(AnyTableSize(), nest));
 
         nest.CutProcess = "260/1";
-        var error = Assert.Throws<InvalidOperationException>(() => PostText(new PhoenixPostConfig(), nest));
+        var error = Assert.Throws<InvalidOperationException>(() => PostText(AnyTableSize(), nest));
 
         Assert.Contains("0.071 in kerf", error.Message);
         Assert.Contains("260 A", error.Message);
@@ -1339,7 +1380,7 @@ public class PhoenixPostProcessorTests
         {
             var file = Path.Combine(dir.FullName, "JOB.CNC");
             var error = Assert.Throws<InvalidOperationException>(() =>
-                new PhoenixPostProcessor(new PhoenixPostConfig()).Post(nest, file));
+                new PhoenixPostProcessor(AnyTableSize()).Post(nest, file));
 
             Assert.Contains("120/1", error.Message);
             Assert.Contains("Nest > Edit", error.Message);
@@ -1354,7 +1395,7 @@ public class PhoenixPostProcessorTests
     [Fact]
     public void Config_RoundTripsThroughJson()
     {
-        var post = new PhoenixPostProcessor(new PhoenixPostConfig());
+        var post = new PhoenixPostProcessor(AnyTableSize());
         var json = post.SerializeConfig();
 
         post.LoadConfig(json);

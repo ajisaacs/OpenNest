@@ -1,5 +1,7 @@
 {
   "MarkFeed": 120,
+  "MaxTableX": 72,
+  "MaxTableY": 144,
   "Processes": [
     {
       "MaterialName": "Mild Steel",

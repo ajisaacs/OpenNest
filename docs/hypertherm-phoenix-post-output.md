@@ -230,8 +230,8 @@ marks or any other cut does not.
 
 ## Post settings
 
-The post settings have four sections: **Processes**, **Hole feeds**, **True Hole** and
-**Marking**. Thicknesses, sizes and the kerf are in inches; feeds in inches per minute.
+The post settings have five sections: **Processes**, **Hole feeds**, **True Hole**,
+**Marking** and **Machine**. Thicknesses, sizes and the kerf are in inches; feeds in inches per minute.
 
 ### Processes
 
@@ -340,6 +340,14 @@ larger holes keep the process row's values. A process with no row here has no Tr
 
 **Mark feed** is the feed written before each etch mark.
 
+### Machine
+
+**Maximum table X** (72) and **Maximum table Y** (144) are the largest plate the table takes, in
+inches; 0 turns a check off. The table's long side is Y, so a 72 x 144 sheet is nested with its
+144 along Y. A sheet nested the other way is refused, and the message says to turn it with
+**Plate > Rotate**. The check compares the plate's size, not the cuts: a lead or overcut past the
+edge does not count, and stock over the limit is refused until the limit is raised.
+
 ## Pre-post checks
 
 The post does not yet declare which pre-post verification it supports, so the checks before
@@ -355,6 +363,7 @@ The post refuses, before writing anything:
 - a nest whose chosen process is not in the table for its material and thickness (see
   [Choosing the amperage](#choosing-the-amperage));
 - a millimeter nest (inch programs only);
+- a plate larger than the table (see [Machine](#machine));
 - common lines placed for another kerf than the nest's process cuts: the parts sit one kerf
   apart, so another amperage would cut them to the wrong size;
 - a plate that cuts a common line once: this post cannot write single-pass common lines, so

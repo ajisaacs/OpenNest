@@ -23,6 +23,8 @@
   "HeadHeightUnlockCode": "",
   "PalletExchange": "EndOfSheet",
   "UseLowerPalletFunction": false,
+  "MaxTableX": 0,
+  "MaxTableY": 0,
   "LeadInFeedratePercent": 0.5,
   "LeadInArcLine2FeedratePercent": 0.5,
   "LeadOutFeedratePercent": 0.5,

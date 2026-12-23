@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text.Json;
+using OpenNest.CNC;
 using OpenNest.PostSettings;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
@@ -444,18 +445,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// Throws if the plate exceeds the configured table envelope.
         /// Zero limits disable the check.
         /// </summary>
-        public void ValidateTableSize(double lengthX, double widthY)
-        {
-            if (MaxTableX > 0 && lengthX > MaxTableX + ToleranceEpsilon)
-                throw new InvalidOperationException(
-                    $"Plate length {lengthX:0.###} exceeds maximum table X {MaxTableX:0.###}."
-                );
-
-            if (MaxTableY > 0 && widthY > MaxTableY + ToleranceEpsilon)
-                throw new InvalidOperationException(
-                    $"Plate width {widthY:0.###} exceeds maximum table Y {MaxTableY:0.###}."
-                );
-        }
+        public void ValidateTableSize(double lengthX, double widthY) =>
+            TableSize.EnsureFits(lengthX, widthY, MaxTableX, MaxTableY);
 
         /// <summary>The cutting-condition macro for a contour of <paramref name="inches"/> size.</summary>
         public string ConditionFor(double inches)

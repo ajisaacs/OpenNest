@@ -51,6 +51,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             if (PostedPlates(nest).Count == 0)
                 throw new InvalidOperationException("The nest has no parts to cut.");
 
+            TableSize.EnsureFits(nest, _config.MaxTableX, _config.MaxTableY);
             DisplayPerimeterTail.EnsurePostable(nest);
             // Checks the markers are well formed; this post has no raise code to write for them.
             HeadRaise.EnsurePostable(nest, true, PostName);

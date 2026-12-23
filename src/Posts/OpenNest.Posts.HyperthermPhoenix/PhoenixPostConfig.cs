@@ -40,12 +40,18 @@ namespace OpenNest.Posts.HyperthermPhoenix
         Description = "How etch marks are written. Every mark on a plate is etched before its "
             + "first cut."
     )]
+    [PostSettingsSection(
+        MachineSection,
+        4,
+        Description = "The largest plate the table takes."
+    )]
     public class PhoenixPostConfig
     {
         private const string ProcessSection = "Processes";
         private const string HoleFeedSection = "Hole feeds";
         private const string TrueHoleSection = "True Hole";
         private const string MarkingSection = "Marking";
+        private const string MachineSection = "Machine";
 
         /// <summary>Thickness difference, in inches, still treated as the same thickness.</summary>
         public const double ThicknessTolerance = 0.001;
@@ -55,6 +61,17 @@ namespace OpenNest.Posts.HyperthermPhoenix
         [Description("Feed written before each etch mark (in/min).")]
         [PostSetting(MarkingSection, 0, Minimum = 1)]
         public double MarkFeed { get; set; } = 120;
+
+        // The table's long side is Y: the machine's own programs cut 72 x 144 sheets that way.
+        [DisplayName("Maximum table X")]
+        [Description("Largest plate length (X) this table accepts, in inches. Posting a larger plate fails. 0 disables the check.")]
+        [PostSetting(MachineSection, 0, Minimum = 0, Maximum = 10000, DecimalPlaces = 3)]
+        public double MaxTableX { get; set; } = 72;
+
+        [DisplayName("Maximum table Y")]
+        [Description("Largest plate width (Y) this table accepts, in inches. Posting a larger plate fails. 0 disables the check.")]
+        [PostSetting(MachineSection, 1, Minimum = 0, Maximum = 10000, DecimalPlaces = 3)]
+        public double MaxTableY { get; set; } = 144;
 
         [DisplayName("Process table")]
         [Description(

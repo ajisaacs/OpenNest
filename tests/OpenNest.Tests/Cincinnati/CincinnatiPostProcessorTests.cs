@@ -444,6 +444,47 @@ public class CincinnatiPostProcessorTests
         Assert.Equal(4, g1Count);
     }
 
+    [Fact]
+    public void Post_PlateLargerThanTheTable_IsRefusedAndLeavesTheExistingFile()
+    {
+        var nest = CreateTestNest(); // 96 x 48
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "OLD PROGRAM");
+
+            var error = Assert.Throws<InvalidOperationException>(() => PostWithTable(nest, 95, 60, file));
+
+            Assert.Equal("Plate 1 length 96 exceeds maximum table X 95.", error.Message);
+            Assert.Equal("OLD PROGRAM", File.ReadAllText(file));
+
+            PostWithTable(nest, 96, 48, file);
+            Assert.Contains("M30 (END OF MAIN)", File.ReadAllText(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void Post_TableLimitIgnoresPlatesWithNothingToCut()
+    {
+        var nest = CreateTestNest();
+        nest.Plates.Add(new Plate(200, 400));
+        using var ms = new MemoryStream();
+
+        new CincinnatiPostProcessor(TableConfig(96, 48)).Post(nest, ms);
+
+        Assert.NotEqual(0, ms.Length);
+    }
+
+    private static CincinnatiPostConfig TableConfig(double maxX, double maxY) =>
+        new() { RequireLibraries = false, MaxTableX = maxX, MaxTableY = maxY };
+
+    private static void PostWithTable(Nest nest, double maxX, double maxY, string file) =>
+        new CincinnatiPostProcessor(TableConfig(maxX, maxY)).Post(nest, file);
+
     private static Nest CreateTestNest()
     {
         var nest = new Nest("TestNest");

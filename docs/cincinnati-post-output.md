@@ -246,6 +246,13 @@ pierce time and no precut dwell, and it builds a smart rapid only where a single
 `G0` sits between `M35` and the next `G84`/`G85`. Whether the `M131` and `M47`
 blocks this post writes between them stop it from doing so is unconfirmed.
 
+## Table size
+
+**Maximum table X** and **Maximum table Y** (post settings, **Sheets**) are the largest plate
+the table takes, length by width, in program units. The post refuses a nest with a larger plate
+to cut before writing anything. Both ship as 0, which checks nothing, because the machines this
+post drives have different tables: enter yours.
+
 ## Machine setup checks
 
 These are control settings and operating rules the post depends on but cannot
