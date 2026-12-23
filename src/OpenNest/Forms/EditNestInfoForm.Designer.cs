@@ -353,7 +353,7 @@
             this.labelProcess.TabIndex = 6;
             this.labelProcess.Text = "Process :";
             this.labelProcess.Visible = false;
-            this.toolTip.SetToolTip(this.labelProcess, "What the nest's post cuts this material and thickness with, such as an amperage. Default is the first row in the post's settings.");
+            this.toolTip.SetToolTip(this.labelProcess, "What this material and thickness is cut with: an amperage from the post, or a laser cut profile (lens, nozzle, gas). Default is the first row.");
             //
             // processBox
             //
@@ -364,7 +364,7 @@
             this.processBox.Size = new System.Drawing.Size(440, 24);
             this.processBox.TabIndex = 7;
             this.processBox.Visible = false;
-            this.toolTip.SetToolTip(this.processBox, "What the nest's post cuts this material and thickness with, such as an amperage. Default is the first row in the post's settings.");
+            this.toolTip.SetToolTip(this.processBox, "What this material and thickness is cut with: an amperage from the post, or a laser cut profile (lens, nozzle, gas). Default is the first row.");
             //
             // machineWarningLabel
             //

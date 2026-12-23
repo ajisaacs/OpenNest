@@ -120,6 +120,37 @@ time in place of the thickness's, so they are kept once, in the post's settings.
 planning and cut times only; it is never saved. A value the process does not give, and every machine
 whose post has no processes, keeps the thickness's own.
 
+## Cut profiles
+
+A machine whose post offers no processes (the laser posts) can list them itself: each thickness's
+**Profiles** tab holds `ThicknessConfig.Profiles`, one `CutProfileConfig` per lens, nozzle and gas,
+each with an optional kerf, feed, hole feed, pierce time and control library, in the machine's units:
+
+```json
+"profiles": [
+  { "lens": "7.5", "nozzle": "2.0", "assistGas": "O2", "kerf": 0.012, "feedrate": 90, "library": "" },
+  { "lens": "5", "nozzle": "1.5", "assistGas": "N2", "kerf": 0.008, "pierceSeconds": 0.2, "library": "MS250N2" }
+]
+```
+
+`MachineCutProfiles` offers them as `IPostProcessChoices`, so the nest picks one in Nest > Edit or the
+status bar exactly as it picks an amperage, and `LinkedMachine` fills in its rates as above (each
+grade's thickness from its own profiles). Profiles are found exactly as the nest's other machine
+settings (`MachineCuttingDefaults.Find(machine, nest)`): a grade the machine lacks has none, never
+another grade's. The key a nest stores is built from the gas, lens and nozzle (`O2, 7.5 lens, 2.0
+nozzle`), never the row's position, so reordering never changes a saved nest; the first row is the
+default, and rows with the same key or none are flagged in the tab and never offered. A post's own
+processes win over the machine's profiles; a plasma machine, and a machine that lists no profiles,
+offer none and behave exactly as before (a saved kerf edit is replaced only by a kerf the nest's
+process gives).
+
+`MachineCuttingDefaults.PostValuesFor` hands the chosen profile to `IPostProcessorMachineAware` posts
+as `PostMachineValues.CutProfile`; its gas replaces the thickness's. A nest that names a profile the
+machine lacks for its material, grade and thickness (including a key kept from a plasma machine,
+and a nest the machine has no settings for) gets `MissingCutProfile`, and both
+Cincinnati posts refuse it before writing. A thickness without profiles, on a nest that names none,
+posts exactly as before.
+
 ## Process rates
 
 Each thickness's Process tab can set the rates cut-time estimates use for it

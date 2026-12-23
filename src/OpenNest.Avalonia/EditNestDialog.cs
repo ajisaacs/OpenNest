@@ -127,8 +127,8 @@ namespace OpenNest.Avalonia
             inches.IsCheckedChanged += (_, _) => UnitsChanged();
 
             // The processes the nest's post has follow the material, thickness and units.
-            ToolTip.SetTip(processBox, "What the nest's post cuts this material and thickness with, such as an amperage. "
-                + "Default is the first row in the post's settings.");
+            ToolTip.SetTip(processBox, "What this material and thickness is cut with: an amperage from the post, "
+                + "or a laser cut profile (lens, nozzle, gas). Default is the first row.");
             processBox.SelectionChanged += (_, _) =>
             {
                 if (!showingProcess)

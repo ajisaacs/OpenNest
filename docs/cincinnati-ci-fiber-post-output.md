@@ -333,8 +333,10 @@ A material cut with more than one gas gets a row per gas, with the gas after a c
 | Mild Steel | `MSN` |
 | Mild Steel, Air | `MSA` |
 
-The gas is the nest's own assist gas, else the one the nest's machine holds for the material and
-thickness (Machine Configuration, **Assist gas**). The row for the material and that gas wins;
+The gas is the nest's [cut profile](machine-cutting-defaults.md#cut-profiles)'s, else the nest's own
+assist gas, else the one the nest's machine holds for the material and thickness (Machine
+Configuration, **Assist gas**). A profile's lens, nozzle and gas are written as a comment after the
+material, such as `( LENS 7.5 NOZZLE 2.0 GAS O2 )`, and a profile the machine lacks is refused. The row for the material and that gas wins;
 without one, or when no gas is known, the material's own row is used. So a table that names no gas
 gives one code whatever the gas, as it did before the post read the gas. Leave the plain row out,
 and a gas with no row of its own is refused. Case and the spaces around the comma do not matter;

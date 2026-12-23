@@ -180,8 +180,32 @@ times follow it and there's nothing to change in Machine Configuration. Parts an
 stay where they are. If common lines or the part spacing no longer fit the new kerf, a
 message says which plates to nest again.
 
-A laser never shows an amperage. **No post** means the plasma machine has no
-[post](#machine-post) set.
+A laser never shows an amperage; it shows its [cut profile](#cut-profiles) instead. **No post**
+means the plasma machine has no [post](#machine-post) set.
+
+## Cut profiles {#cut-profiles}
+
+A laser thickness can be cut more than one way: with a different lens, nozzle or gas. List each
+way on the thickness's **Profiles** tab, one row each:
+
+- **Gas**, **Lens** and **Nozzle** name the profile, such as **O2, 7.5 lens, 2.0 nozzle**.
+- **Kerf**, **Feed**, **Hole feed** and **Pierce** are what that setup cuts at. Leave one blank to
+  use the thickness's own value from the **General** and **Process** tabs.
+- **Library** is the Cincinnati CL control's cut library for it. Leave it blank to pick the library
+  by material, thickness and gas as usual.
+
+The first row is the default. Use **Move Up** and **Move Down** to change it. A message under the
+table names any row no nest can pick, because it has no gas, lens or nozzle or repeats another row.
+
+To cut a nest with the setup already on the machine:
+
+1. Click the profile in the status bar, or open **Nest > Edit** and pick it under **Process**.
+2. Post the nest again.
+
+Cut times, planning and common lines follow the profile's kerf, feeds and pierce time. The program
+uses the profile's gas and starts with a comment naming what to load, such as
+`( LENS 7.5 NOZZLE 2.0 GAS O2 )`. If the machine no longer has the nest's profile, the status bar
+shows it as a warning and the post refuses the nest until you pick another.
 
 ## The machine's post {#machine-post}
 

@@ -116,8 +116,8 @@ namespace OpenNest
         private string thicknessName = "";
 
         /// <summary>
-        /// The key of the process the nest's post cuts with, such as an amperage
-        /// (<see cref="PostProcessChoice.Key"/>); blank for the post's own default. A new material
+        /// The key of the process the nest is cut with, such as a plasma post's amperage or a
+        /// laser's cut profile (<see cref="PostProcessChoice.Key"/>); blank for the default. A new material
         /// or thickness keeps it: the post refuses a key it does not have for them, so the
         /// process never changes unseen.
         /// </summary>

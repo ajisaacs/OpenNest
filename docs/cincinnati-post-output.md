@@ -112,11 +112,17 @@ moves are all suppressed, are dropped.
 ### Cut library selection
 
 `MaterialLibraryResolver` picks the first `MaterialLibraries` entry matching the
-nest material, thickness within 0.001 and assist gas (`Nest.AssistGas`, else
-`Config.DefaultAssistGas`). Before the configuration dialog opens,
+nest material, thickness within 0.001 and assist gas (the nest's
+[cut profile](machine-cutting-defaults.md#cut-profiles)'s gas, else `Nest.AssistGas`,
+else `Config.DefaultAssistGas`). Before the configuration dialog opens,
 `PrepareForNest` pre-selects that same entry as `SelectedLibrary`, or clears the
 selection when nothing matches; it never substitutes another gas or thickness.
-A `SelectedLibrary` the operator then picks overrides auto-resolution.
+`UseMachineValues` then selects the profile's own library when it names one, else
+the entry for the profile's gas. A `SelectedLibrary` the operator then picks
+overrides auto-resolution. Without a profile the post does not read the
+thickness's gas, so existing nests post as before. A profile's lens, nozzle and
+gas are written as a comment after the material (`( LENS 7.5 NOZZLE 2.0 GAS O2 )`),
+and a profile the machine lacks is refused.
 
 In the desktop app these settings open in the same sectioned editor as the CI
 Fiber post (Program output, Sheets, Libraries, Process, Kerf, Head raise,
