@@ -319,7 +319,8 @@ does:
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
     empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
-    `auto_cutoffs` and `add_cutoff` (they cut the plate's other cut-offs again), `remove_cutoffs`,
+    `auto_cutoffs`, `add_cutoff` and `place_part` (they trim the plate's cut-offs again), `remove_cutoffs`,
+    `move_part`, `remove_parts`,
     `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
@@ -330,7 +331,8 @@ does:
     dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
     merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
-  every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`, `remove_cutoffs`,
+  every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`, `remove_cutoffs`, `remove_parts`,
+  `move_part`, `place_part`,
   `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing`
   (`allowDuplicate` adds another), `make_nests`, `renest_server_nest`, `save_server_nest` (each
   call saves a revision), `test_engine` and `export_package` (generic names record
@@ -425,6 +427,30 @@ is given (0 turns it off). No choice made here is remembered.
 part count. The pieces keep their places in its parts list, marked, because they are in the cut order.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpCutOffToolsTests.cs`.
+
+### Parts
+
+`move_part`, `place_part` and `remove_parts` (`PartTools.cs`) work through the desktops' plate edits
+(`PlateEdits`). A position is the lower-left corner of the part's bounding box, lead-ins included; a turn
+keeps that corner, as on the desktop.
+
+- **Rules.** A placement is first tried on a copy of the plate and checked by the rules Auto Nest's layouts
+  are checked by (`NestLayoutCheck.EditViolations`): edge spacing or outline, clamps, grain marks placed by
+  hand, part spacing and common lines; and, when the part is turned or new, by its drawing's rotation
+  limits. The desktop lets a part go anywhere and reports it later; here a placement that breaks a rule is
+  refused with what it breaks, unless `allowInvalid`, which lists it as warnings. Only problems of the
+  moved or new part count, not those other parts already have. A part with no closed outline cannot be
+  checked, so it is refused too.
+- **Common lines.** Moving or turning a member takes its whole group along, as selecting it on the desktop
+  does. `remove_parts` removes a group only whole: it refuses and names the members left out.
+- **Lead-ins** move and turn with their part, locked or not, and are not made again.
+- **Display-only parts and cut-off pieces** are refused, also for removal; `clear_plate` still removes them.
+  `drawing` removes a drawing's copies but leaves display-only ones.
+- **Cut-offs** are trimmed around the parts again with the settings they were last cut with.
+- `place_part` may go past the drawing's required quantity; the answer gives both numbers. The new part is
+  last in the cut order.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpPartToolsTests.cs`.
 
 ### Checking the nest
 

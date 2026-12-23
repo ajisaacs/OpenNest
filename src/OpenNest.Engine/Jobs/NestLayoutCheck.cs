@@ -247,6 +247,34 @@ public static class NestLayoutCheck
 
 
     /// <summary>
+    /// What parts placed or moved by hand break on their plate, by the rules a whole-job layout is
+    /// checked by: work area and outline, clamps and grain marks placed by hand, part spacing and
+    /// common lines. Only problems involving one of <paramref name="edited"/> (parts on the plate,
+    /// by reference) are reported; quantities and rotation limits are the caller's. A part whose
+    /// spacing cannot be checked is reported, never passed.
+    /// </summary>
+    public static IReadOnlyList<string> EditViolations(Plate plate, IReadOnlyCollection<Part> edited)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+        ArgumentNullException.ThrowIfNull(edited);
+        var parts = plate.Parts.Where(part => !part.BaseDrawing.IsCutOff).ToList();
+        var others = new HashSet<Part>(parts, ReferenceEqualityComparer.Instance);
+        others.ExceptWith(edited);
+        var anyQuantity = new Dictionary<Drawing, (string Name, int Quantity)>(ReferenceEqualityComparer.Instance);
+        foreach (var part in parts)
+            anyQuantity[part.BaseDrawing] = (part.BaseDrawing.Name, int.MaxValue);
+
+        var result = Validate(new List<(Plate, List<Part>)> { (plate, parts) }, anyQuantity, others);
+        foreach (var part in parts.Where(part => Profile(part) == null))
+        {
+            var reach = part.BoundingBox.Offset(plate.PartSpacing);
+            if (!others.Contains(part) || edited.Any(moved => BoxesTouch(reach, moved.BoundingBox)))
+                result.Add($"'{part.BaseDrawing.Name}' has no closed outline, so its spacing cannot be checked");
+        }
+        return result;
+    }
+
+    /// <summary>
     /// requirements maps each materialized part's BaseDrawing (by reference - materialized
     /// Drawing instances are freshly reconstructed per NestResultMaterializer.Materialize, so
     /// identity must never be inferred from Name, which is only incidentally seeded from the
