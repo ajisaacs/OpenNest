@@ -254,7 +254,7 @@ public static class NestPipeline
     )
     {
         var (job, drawingsByPartId) = CreateJob(engine, request, token);
-        var prepass = CutoutPipelinePrepass.Prepare(job, token);
+        var prepass = PrepareCutouts(engine, job, token);
         var result = Evaluate(engine, engineName, job, prepass, drawingsByPartId, progress, token);
         return prepass != null && result.CanKeep && result.IsValid
             ? Committed(result, progress, token) : result;
@@ -326,7 +326,7 @@ public static class NestPipeline
         IReadOnlyDictionary<string, Drawing> drawingsByPartId, IProgress<NestJobProgress> progress,
         CancellationToken token, bool cutouts)
     {
-        var prepass = cutouts ? CutoutPipelinePrepass.Prepare(job, token) : null;
+        var prepass = cutouts ? PrepareCutouts(engine, job, token) : null;
         if (prepass == null)
             return Evaluate(engine, engineName, job, null, drawingsByPartId, progress, token);
 
@@ -344,6 +344,13 @@ public static class NestPipeline
             return plain;
         return Committed(trial, progress, token);
     }
+
+    /// <summary>The cutout pre-pass, within the engine's time limit when it has one.</summary>
+    private static CutoutPipelinePrepass PrepareCutouts(INestingEngine engine, NestJob job,
+        CancellationToken token) =>
+        engine is ICutoutPrepassLimiter limiter
+            ? limiter.PrepareCutouts(job, stop => CutoutPipelinePrepass.Prepare(job, token, stop), token)
+            : CutoutPipelinePrepass.Prepare(job, token);
 
     private static (NestJob Job, Dictionary<string, Drawing> Drawings) CreateJob(
         INestingEngine engine,

@@ -45,13 +45,30 @@ internal sealed class CutoutPipelinePrepass : IPipelinePrepass
 
     public string ReconciliationFailure => "Cutout engine output failed reconciliation";
 
-    internal static CutoutPipelinePrepass? Prepare(NestJob original, CancellationToken token)
+    internal static CutoutPipelinePrepass? Prepare(NestJob original, CancellationToken token) =>
+        Prepare(original, token, token);
+
+    /// <summary>
+    /// As <see cref="Prepare(NestJob, CancellationToken)"/>, but <paramref name="stop"/> (which must
+    /// also follow <paramref name="token"/>) ends the search early: the bundles finished by then
+    /// are kept, as each was checked when it was made, and everything else stays ordinary demand.
+    /// </summary>
+    /// <param name="bundled">Told the bundle count after each one is made.</param>
+    internal static CutoutPipelinePrepass? Prepare(NestJob original, CancellationToken token,
+        CancellationToken stop, Action<int>? bundled = null)
     {
         token.ThrowIfCancellationRequested();
-        if (original.Plates.Count == 0)
+        if (original.Plates.Count == 0 || stop.IsCancellationRequested)
             return null;
-        var bundler = new CutoutBundler(original, token);
-        bundler.BundleFrames();
+        var bundler = new CutoutBundler(original, stop);
+        try
+        {
+            bundler.BundleFrames(bundled);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            // Out of time, not cancelled: the copy being filled is left out.
+        }
         return bundler.Bundles.Count == 0 ? null
             : new CutoutPipelinePrepass(bundler.EngineJob(), bundler.Bundles);
     }

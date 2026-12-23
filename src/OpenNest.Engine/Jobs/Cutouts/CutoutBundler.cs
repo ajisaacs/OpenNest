@@ -78,7 +78,7 @@ internal sealed class CutoutBundler
     internal IReadOnlyDictionary<string, Bundle> Bundles => bundles;
 
     /// <summary>Bundles as many copies of every frame as take an insert.</summary>
-    internal void BundleFrames()
+    internal void BundleFrames(Action<int>? bundled = null)
     {
         // Smallest first: a frame can only hold smaller parts, so its candidate inner bundles
         // already exist, and small holes take small inserts before large holes are tried.
@@ -97,6 +97,7 @@ internal sealed class CutoutBundler
                 if (fill.Inserts.Count == 0)
                     break;
                 AddBundle(frame, instance, fill);
+                bundled?.Invoke(bundles.Count);
             }
         }
     }

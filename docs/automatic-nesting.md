@@ -221,7 +221,8 @@ MCP `pack_plate` and `autonest_plate` report each requested drawing's newly plac
 
 `autonest_job` also takes `timeLimitSeconds`: the engine runs under `DeadlineNestingEngine` and the
 best valid plan it reported by then is the proposal (an engine with none by then is an error and
-nothing is committed); omitted, the search runs to the end. When the client asks for progress the
+nothing is committed); fitting parts into other parts' cutouts takes up to half of the limit, and a job that
+needs a second solve (see [time limits](nesting-engines.md#time-limits)) can take longer than it; omitted, the search runs to the end. When the client asks for progress the
 tool sends MCP progress notifications with the best plan so far, on every improved plan and at
 least every 15 seconds.
 

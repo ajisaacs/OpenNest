@@ -272,9 +272,15 @@ and a solve that can finish on its own never makes one, so unlimited results are
 MCP `autonest_job` (see [automatic nesting](automatic-nesting.md)) and `estimate_set` take a limit
 (`timeLimitSeconds`), as do the desktop's set estimates and MCP `renest_server_nest`, which spreads
 one limit over its sheet-size trials (see [MCP nest server tools](mcp-nest-server-tools.md)).
-Console and desktop Auto Nest apply none. `DeadlineNestingEngine` starts its clock with each solve,
-and a pipeline run can solve a job more than once (see [filling cutouts](#filling-cutouts) and
-[common lines](#common-lines)).
+Console and desktop Auto Nest and the server worker apply none. `DeadlineNestingEngine` starts its clock
+with each solve, and a pipeline run can solve a job more than once (see
+[filling cutouts](#filling-cutouts) and [common lines](#common-lines)), each time with the whole limit.
+
+The cutout pre-pass runs before the engine but inside its limit, through `ICutoutPrepassLimiter`: under
+`DeadlineNestingEngine` it may use up to half the limit and the solve after it gets the rest. When its
+time is up it stops, keeps the bundles it had finished and leaves every other part as ordinary demand;
+the layout is validated as always. An engine that wraps a limited one must pass the interface on.
+Engines without a limit do not implement it and get the whole pre-pass, so their results are unchanged.
 
 ### Lattice fill rules
 

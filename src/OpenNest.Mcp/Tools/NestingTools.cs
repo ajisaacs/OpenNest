@@ -34,8 +34,9 @@ namespace OpenNest.Mcp.Tools
 
         /// <summary>The time limit of a whole-job solve; shared by the tools that run one.</summary>
         internal const string TimeLimitHelp =
-            "Optional wall-clock limit in seconds: the search stops then and keeps the best valid layout found so far "
-            + "(Default and Irregular keep improving it until the limit). Omit to search to the end, which on a job of "
+            "Optional wall-clock limit in seconds for a solve, up to half of it spent on fitting parts into other parts' cutouts first: "
+            + "the search stops then and keeps the best valid layout found so far "
+            + "(Default and Irregular keep improving it until the limit). A job whose cutouts or common lines need a second solve can take longer. Omit to search to the end, which on a job of "
             + "a few hundred parts can take minutes. With a limit, results depend on how fast the machine is.";
 
         /// <summary>Built-in engines with what each suits; a test keeps this in step with the registry.</summary>

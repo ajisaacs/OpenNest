@@ -126,7 +126,9 @@ true), `useLedger` (default true), `skipRefusedGroups` (default false), `engine`
   [renest_server_nest](#renest_server_nest) does, each solve getting at least a second. One solve's
   share covers both its stages: ledger stock gets half of it, and the plate defaults the time then left. A
   stage that runs out of time places nothing, and what the other stage placed is kept. Reading
-  the library counts against the limit, but saving comes after it. A group whose layout does not place every
+  the library counts against the limit, but saving comes after it. The limit also covers fitting parts into
+  other parts' cutouts, as in [renest_server_nest](#renest_server_nest), whose overruns apply here for every
+  group. A group whose layout does not place every
   part is saved with it, reported as a `Partial layout` with each drawing's placed and unplaced count and the
   ledger codes on its plates. A group with no valid layout by its
   deadline is still saved and released, without sheets, and the result says so; `renest_server_nest` nests it
@@ -246,7 +248,12 @@ before its plates are removed.
 `timeLimitSeconds` bounds the whole re-nest: the sheet-size trials (each size alone, all together,
 then the chosen size again on ledger stock) share it, each solve getting an equal share of the time
 left (at least a second), its ledger and plate-default stages together (`StagedDeadlineEngine`), under
-`DeadlineNestingEngine`, which keeps the best valid plan reported by then; a trial with none by its deadline is recorded as not kept. Omitted, every trial runs to the
+`DeadlineNestingEngine`, which keeps the best valid plan reported by then; a trial with none by its deadline is recorded as not kept.
+The [cutout pre-pass](nesting-engines.md#filling-cutouts) before each solve counts too: it gets at most half of
+that solve's time, and what it had not finished by then is nested as ordinary parts. The call can still run
+past the limit: by the second each solve gets at least (four solves under a 2 s limit take about 4 s), by up to
+a second more for a stage or fallback solve that starts once the solve's share is used up, by the moment a
+search takes to notice the limit, and by reading the nest, checking layouts and saving. Omitted, every trial runs to the
 end. Either way the tool sends MCP progress notifications when the client asks for them: the
 current trial and the best plan so far (sheets, unplaced parts, elapsed seconds), on every improved
 plan and at least every 15 seconds, so a long re-nest is not taken for a hung call.

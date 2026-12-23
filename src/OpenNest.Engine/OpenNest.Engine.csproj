@@ -5,6 +5,7 @@
     <AssemblyName>OpenNest.Engine</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenNest.Mcp" />
     <InternalsVisibleTo Include="OpenNest.Tests" />
     <InternalsVisibleTo Include="OpenNest.Benchmark" />
     <InternalsVisibleTo Include="OpenNest.Engine.Tests" />

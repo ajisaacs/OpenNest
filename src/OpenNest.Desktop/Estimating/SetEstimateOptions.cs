@@ -109,7 +109,7 @@ public sealed record SetEstimateOptions
     public EngineSelectionSettings EngineSelection { get; init; }
 
     /// <summary>
-    /// A wall-clock limit for each Auto Nest solve, keeping the best valid layout found by then
+    /// A wall-clock limit for each Auto Nest solve and its cutout pre-pass, keeping the best valid layout found by then
     /// (<see cref="Engine.NestingEngines.DeadlineNestingEngine"/>); null runs the engine to the
     /// end, as Make Nests does. A limited solve depends on the clock.
     /// </summary>

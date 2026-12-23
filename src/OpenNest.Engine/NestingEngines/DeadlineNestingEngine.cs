@@ -1,7 +1,9 @@
 #nullable enable
 using System;
+using System.Diagnostics;
 using System.Threading;
 using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Cutouts;
 
 namespace OpenNest.Engine.NestingEngines;
 
@@ -24,15 +26,18 @@ namespace OpenNest.Engine.NestingEngines;
 /// the engine may overrun the limit by however long it takes to observe cancellation. Plans
 /// are expected from the solve thread, as the built-in engines report them. Cancellation
 /// callbacks run on a dedicated clock thread that the solve joins before returning, so a
-/// callback must not wait on the solve thread.
+/// callback must not wait on the solve thread. <see cref="NestPipeline"/>'s cutout pre-pass may
+/// take up to half the limit, and the solve after it gets what is left, so one instance must not
+/// run two jobs at once.
 /// </remarks>
-public sealed class DeadlineNestingEngine : INestingEngine
+public sealed class DeadlineNestingEngine : INestingEngine, ICutoutPrepassLimiter
 {
     /// <summary>The longest limit accepted: about 49.7 days, kept from the original timer bound.
     /// </summary>
     public static readonly TimeSpan MaxLimit = TimeSpan.FromMilliseconds(uint.MaxValue - 1.0);
 
     private readonly INestingEngine inner;
+    private TimeSpan prepassTime;
 
     public DeadlineNestingEngine(INestingEngine inner, TimeSpan limit)
     {
@@ -58,31 +63,7 @@ public sealed class DeadlineNestingEngine : INestingEngine
         token.ThrowIfCancellationRequested();
         // Engines that can keep searching until cancelled may use all the time.
         job = new NestJob(job.Parts, job.Plates, job.Options.WithSearchUntilCancelled(true));
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        using var finished = new ManualResetEventSlim();
-        var clock = StartClock(deadline, finished);
-        var plans = new BestPlan(job, progress);
-
-        NestJobResult result;
-        try
-        {
-            result = inner.Solve(job, plans, deadline.Token);
-        }
-        catch (OperationCanceledException)
-            when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
-        {
-            if (plans.Best is not { Valid: true } best)
-                throw new TimeoutException(
-                    $"No valid layout was found within the {Limit.TotalSeconds:0.###} s time limit."
-                );
-            result = best.Result;
-        }
-        finally
-        {
-            finished.Set();
-            clock.Join();
-        }
-
+        var result = SolveUntilLimit(job, progress, token);
         token.ThrowIfCancellationRequested();
         if (result == null)
             throw new InvalidOperationException("The engine returned no result.");
@@ -90,36 +71,42 @@ public sealed class DeadlineNestingEngine : INestingEngine
         return result;
     }
 
-    /// <summary>
-    /// Cancels <paramref name="deadline"/> at the limit from a dedicated thread. A thread-pool
-    /// timer (<see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>) can fire many
-    /// seconds late, or not before the solve ends, when the engine's parallel loops hold every
-    /// pool thread, as they do on one CPU.
-    /// </summary>
-    private Thread StartClock(CancellationTokenSource deadline, ManualResetEventSlim finished)
+    private NestJobResult SolveUntilLimit(NestJob job, IProgress<NestJobProgress>? progress, CancellationToken token)
     {
-        var thread = new Thread(() =>
+        using var deadline = new DeadlineClock(TakeSolveTime(), token);
+        var plans = new BestPlan(job, progress);
+        try
         {
-            var due = System.Diagnostics.Stopwatch.StartNew();
-            while (true)
-            {
-                var left = Limit - due.Elapsed;
-                if (left <= TimeSpan.Zero)
-                    break;
-                var wait = left.TotalMilliseconds >= int.MaxValue
-                    ? TimeSpan.FromMilliseconds(int.MaxValue - 1.0)
-                    : left;
-                if (finished.Wait(wait))
-                    return;
-            }
-            deadline.Cancel();
-        })
+            return inner.Solve(job, plans, deadline.Token);
+        }
+        catch (OperationCanceledException)
+            when (!token.IsCancellationRequested && deadline.Token.IsCancellationRequested)
         {
-            IsBackground = true,
-            Name = "OpenNest time limit",
-        };
-        thread.Start();
-        return thread;
+            if (plans.Best is not { Valid: true } best)
+                throw new TimeoutException(
+                    $"No valid layout was found within the {Limit.TotalSeconds:0.###} s time limit."
+                );
+            return best.Result;
+        }
+    }
+
+    /// <summary>Runs the cutout pre-pass within half the limit; the solve after it gets the rest.</summary>
+    CutoutPipelinePrepass? ICutoutPrepassLimiter.PrepareCutouts(NestJob job,
+        Func<CancellationToken, CutoutPipelinePrepass?> prepare, CancellationToken token)
+    {
+        var started = Stopwatch.StartNew();
+        using var deadline = new DeadlineClock(Limit / 2, token);
+        var prepass = prepare(deadline.Token);
+        prepassTime = started.Elapsed;
+        return prepass;
+    }
+
+    // What the pre-pass left, at least half the limit however late it noticed its own.
+    private TimeSpan TakeSolveTime()
+    {
+        var left = Limit - prepassTime;
+        prepassTime = TimeSpan.Zero;
+        return left > Limit / 2 ? left : Limit / 2;
     }
 
     /// <summary>Keeps the best reported plan and forwards everything but plate commits.</summary>

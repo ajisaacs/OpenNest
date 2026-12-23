@@ -280,7 +280,8 @@ namespace OpenNest.Mcp.Tools
             [Description("Whole-job engine name (optional; default: the engine last chosen on the desktop)")] string engine = null,
             [Description("Optional wall-clock limit in seconds for the whole re-nest, shared by the sheet-size trials (each size "
                 + "alone, all together, then the chosen one again on MaterialLedger stock): each trial gets an equal share of the "
-                + "time left and keeps the best valid layout it found by then. Omit to run every trial to the end, which for a "
+                + "time left, at least a second, and keeps the best valid layout it found by then. Fitting parts into other parts' "
+                + "cutouts counts too; saving comes after the limit. Omit to run every trial to the end, which for a "
                 + "job of a few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
             [Description(AcceptReadWarningsHelp)] bool acceptReadWarnings = false,
             IProgress<ProgressNotificationValue> progress = null,

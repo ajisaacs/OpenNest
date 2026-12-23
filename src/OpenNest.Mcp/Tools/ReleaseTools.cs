@@ -48,7 +48,7 @@ namespace OpenNest.Mcp.Tools
             });
 
         [McpServerTool(Name = "make_nests", Title = "Make Nests", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-        [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. With timeLimitSeconds it stops searching in time. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
+        [Description("Release library sets and drawings as the desktop's Make Nests does: one Draft nest per material group, new or merged into a named Draft, auto-nested, saved to the nest server and recorded as one release (undo_release undoes it). Nothing is released when any group is refused, unless skipRefusedGroups. timeLimitSeconds limits the searching; saving comes after it. Returns the release id and each group's nest name, id, revision, sheets, utilization and unplaced parts.")]
         public Task<string> MakeNests(
             [Description("Sets to release, by id or exact name; quantity counts kits")] ReleaseSetInput[] sets = null,
             [Description("Library drawings to release on their own, by id or exact name")] DrawingQuantityInput[] drawings = null,
@@ -61,8 +61,9 @@ namespace OpenNest.Mcp.Tools
             [Description("Release the groups that can be and leave out the refused ones")] bool skipRefusedGroups = false,
             [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
             [Description("Optional wall-clock limit in seconds for the whole call, shared by its groups: each gets an equal share "
-                + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then, which may be partial. A group "
-                + "with none by then is still saved, without sheets. Omit to run every search to the end, which for a "
+                + "of the time left, split over its sheet-size trials, and keeps the best valid layout found by then, which may be partial. Fitting "
+                + "parts into other parts' cutouts counts too. Every search gets at least a second, so many groups and sizes can overrun a short "
+                + "limit, and saving comes after it. A group with none by then is still saved, without sheets. Omit to run every search to the end, which for a "
                 + "few hundred parts and several sizes can take many minutes.")] double? timeLimitSeconds = null,
             [Description("Merge into a Draft although parts of it could not be read (the warnings load_nest lists), which loses them for good")] bool acceptReadWarnings = false,
             IProgress<ProgressNotificationValue> progress = null,

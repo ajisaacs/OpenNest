@@ -133,6 +133,54 @@ public sealed class McpLedgerNestingTests
         Assert.All(nest.Plates.SelectMany(p => p.Parts), part => Assert.Same(nest.Drawings.Single(), part.BaseDrawing));
     }
 
+    /// <summary>Rings whose holes take discs and angles: without a limit, choosing which part goes
+    /// in which hole takes many times the limits used here.</summary>
+    private static Nest PartsForCutouts(int rings, int inserts)
+    {
+        var nest = new Nest("N26-0001");
+        nest.PlateDefaults.Size = new Size(48, 96);
+        nest.PlateDefaults.PartSpacing = 0.25;
+        Add(new RingShape { Name = "SYN-RING", OuterDiameter = 12, InnerDiameter = 9 }, rings);
+        Add(new CircleShape { Name = "SYN-DISC", Diameter = 3 }, inserts);
+        Add(new LShape { Name = "SYN-ANGLE", Width = 4, Height = 4, LegWidth = 1.5, LegHeight = 1.5 }, inserts);
+        return nest;
+
+        void Add(ShapeDefinition shape, int quantity)
+        {
+            var drawing = shape.GetDrawing();
+            drawing.Quantity.Required = quantity;
+            nest.Drawings.Add(drawing);
+        }
+    }
+
+    [Fact]
+    public async Task TheLimitCoversTheCutoutPrepass()
+    {
+        var nest = PartsForCutouts(8, 30);
+        var clock = Stopwatch.StartNew();
+
+        var outcome = await NestAsync(nest, null, Engine(_ => false), 2);
+
+        Assert.True(outcome.Nested, outcome.Note);
+        Assert.Equal(new[] { 8, 30, 30 }, nest.Drawings.Select(d => d.Quantity.Nested));
+        // Unlimited this takes about 40 s, so the bound can be loose.
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 12);
+    }
+
+    [Fact]
+    public async Task ATrialWhosePrepassRanOutOfTime_CanBePutOnTheNest()
+    {
+        var solves = 0;
+        var engine = Engine(_ => Interlocked.Increment(ref solves) > 3);
+        var nest = PartsForCutouts(4, 12);
+
+        var outcome = await NestAsync(nest, null, engine, 4, TwoSizes);
+
+        Assert.True(outcome.Nested, outcome.Note);
+        Assert.Contains("trial", outcome.Note);
+        Assert.Equal(new[] { 4, 12, 12 }, nest.Drawings.Select(d => d.Quantity.Nested));
+    }
+
     [Fact]
     public async Task ARenestWhoseLedgerRunFallsShort_KeepsTheTrial()
     {

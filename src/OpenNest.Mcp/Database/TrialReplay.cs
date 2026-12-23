@@ -3,17 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Cutouts;
 
 namespace OpenNest.Mcp.Database;
 
 /// <summary>
 /// Remembers what the engine answered while a copy of a nest was tried, so the same layout can be
 /// put on the nest itself without searching again. The replay goes through Auto Nest like any
-/// solve, which validates the layout against the nest it is put on.
+/// solve, which validates the layout against the nest it is put on. What a time limit left of the
+/// cutout pre-pass is remembered too: run again, it would end elsewhere and ask other questions.
 /// </summary>
-internal sealed class TrialRecorder(INestingEngine inner) : INestingEngine
+internal sealed class TrialRecorder(INestingEngine inner) : INestingEngine, ICutoutPrepassLimiter
 {
     private readonly List<(NestJob Job, NestJobResult Result)> solves = new();
+    private readonly List<CutoutPipelinePrepass> limitedPrepasses = new();
 
     public NestJobResult Solve(NestJob job, IProgress<NestJobProgress> progress = null, CancellationToken token = default)
     {
@@ -22,12 +25,30 @@ internal sealed class TrialRecorder(INestingEngine inner) : INestingEngine
         return result;
     }
 
-    /// <summary>An engine that gives the recorded answers in order, each only to the job it was made for.</summary>
-    public INestingEngine Replay() => new Player(solves.ToList());
+    CutoutPipelinePrepass ICutoutPrepassLimiter.PrepareCutouts(NestJob job,
+        Func<CancellationToken, CutoutPipelinePrepass> prepare, CancellationToken token)
+    {
+        // Without a limit the pre-pass always ends the same, so the replay runs its own.
+        if (inner is not ICutoutPrepassLimiter limiter)
+            return prepare(token);
+        var prepass = limiter.PrepareCutouts(job, prepare, token);
+        limitedPrepasses.Add(prepass);
+        return prepass;
+    }
 
-    private sealed class Player(IReadOnlyList<(NestJob Job, NestJobResult Result)> solves) : INestingEngine
+    /// <summary>An engine that gives the recorded answers in order, each only to the job it was made for.</summary>
+    public INestingEngine Replay() => new Player(solves.ToList(), limitedPrepasses.ToList());
+
+    private sealed class Player(IReadOnlyList<(NestJob Job, NestJobResult Result)> solves,
+        IReadOnlyList<CutoutPipelinePrepass> limitedPrepasses) : INestingEngine, ICutoutPrepassLimiter
     {
         private int next;
+        private int nextPrepass;
+
+        // A bundle is expanded on the nest's own job and validated there, like every layout.
+        CutoutPipelinePrepass ICutoutPrepassLimiter.PrepareCutouts(NestJob job,
+            Func<CancellationToken, CutoutPipelinePrepass> prepare, CancellationToken token) =>
+            nextPrepass < limitedPrepasses.Count ? limitedPrepasses[nextPrepass++] : prepare(token);
 
         public NestJobResult Solve(NestJob job, IProgress<NestJobProgress> progress = null, CancellationToken token = default)
         {

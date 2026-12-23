@@ -87,7 +87,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Sheet sizes for every group as WIDTHxLENGTH in its units, e.g. [\"60x120\"]; several are offered "
                 + "together. Omit for the machine's Plate Sizes, else the nest defaults' plate")]
                 string[] sheetSizes = null,
-            [Description("Time limit per Auto Nest solve in seconds, keeping the best valid layout by then; Default and "
+            [Description("Time limit per Auto Nest solve in seconds, fitting parts into cutouts included, keeping the best valid layout by then; Default and "
                 + "Irregular search for the whole limit")]
                 double? timeLimitSeconds = null,
             [Description("Whole-job engine name (default: the engine last chosen on the desktop)")] string engine = null,
