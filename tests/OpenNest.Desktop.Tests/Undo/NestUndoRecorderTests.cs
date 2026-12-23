@@ -219,6 +219,52 @@ public class NestUndoRecorderTests
     }
 
     [Fact]
+    public void PostedPrograms_NameTheServerRevision_AndSayWhenTheNestWasEditedSince()
+    {
+        var recorder = Open(out var document);
+        string Comment() => document.PostSource("0.9.1", recorder.HasEditsBesidesPosts).Comment.Split(" BY ")[0];
+        Assert.Equal("OPENNEST 0.9.1", Comment());
+
+        document.BindRemote(Guid.NewGuid(), "http://nests", 12);
+        Assert.Equal("OPENNEST 0.9.1 REV 12", Comment());
+
+        // The stamps a post leaves need saving but do not make it another nest.
+        recorder.MarkPosted();
+        Assert.True(recorder.HasUnsavedChanges);
+        Assert.Equal("OPENNEST 0.9.1 REV 12", Comment());
+
+        document.Nest.Plates[0].Parts[0].Offset(1, 0);
+        Assert.Equal("OPENNEST 0.9.1 REV 12 EDITED", Comment());
+        recorder.MarkPosted();
+        Assert.Equal("OPENNEST 0.9.1 REV 12 EDITED", Comment());
+
+        recorder.MarkSaved();
+        document.BindRemote(document.RemoteId, "http://nests", 13);
+        Assert.Equal("OPENNEST 0.9.1 REV 13", Comment());
+
+        // Back at the state revision 12 held, which is not revision 13.
+        recorder.Undo();
+        Assert.Equal("OPENNEST 0.9.1 REV 13 EDITED", Comment());
+    }
+
+    [Fact]
+    public void ANestLastSavedToAFile_NamesNoServerRevision()
+    {
+        Open(out var document);
+        document.BindRemote(Guid.NewGuid(), "http://nests", 12);
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.nest");
+        try
+        {
+            document.SaveAs(path);
+            Assert.Equal(0, document.PostSource("0.9.1", false).Revision);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void MarkSaved_RecordsAnUnrecordedEditFirst_SoTheSavePointCoversIt()
     {
         var recorder = Open(out var document);

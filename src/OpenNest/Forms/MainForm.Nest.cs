@@ -354,7 +354,7 @@ namespace OpenNest.Forms
                     "Verify Nest Before Posting"))
                 return;
 
-            if (new PostCommand(this, editForm.Nest, postProcessor).Run())
+            if (new PostCommand(this, editForm.Nest, postProcessor, editForm.PostSource).Run())
                 editForm.NotePosted();
             else
                 editForm.RefreshProgress();

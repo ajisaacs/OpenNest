@@ -146,10 +146,14 @@ namespace OpenNest.Forms
         /// </summary>
         internal void NotePosted()
         {
-            UndoRecorder.MarkChangedOutsideHistory();
+            UndoRecorder.MarkPosted();
             UpdateTitle();
             RefreshProgress();
         }
+
+        /// <summary>What a program posted from this nest now says it came from.</summary>
+        internal PostSource PostSource =>
+            Document.PostSource(UpdaterService.DisplayVersion(), UndoRecorder.HasEditsBesidesPosts);
 
         /// <summary>The Progress checklist, for tests.</summary>
         internal NestProgressPanel ProgressPanel => progressPanel;

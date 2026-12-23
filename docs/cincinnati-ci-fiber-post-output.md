@@ -17,7 +17,7 @@ control; redistribution permission has not been established.
 The current [writer](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberProgramWriter.cs)
 uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 
-- Header: nest/configuration/material comments; `V.E.MATERIAL`, `V.E.THICKNESS`,
+- Header: nest/configuration/date/[posted by](post-source.md)/material comments; `V.E.MATERIAL`, `V.E.THICKNESS`,
   `V.E.X_SIZE`, `V.E.Y_SIZE`, `V.E.SHEET_WEIGHT` and `V.E.UNIT`. The weight is left out when the
   material's density is not known (see [sheet weight](#sheet-weight)).
 - Startup: `G90`, `L PROGRAMSTART.NC`, then `P3=V.E.R3`, `$GOTO NP3:`, and `N0:`.

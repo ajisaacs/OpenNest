@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using OpenNest;
 using OpenNest.Desktop;
+using OpenNest.Forms;
 
 /// <summary>The post of the nest's machine, for --post without a name. See docs/post-verification.md.</summary>
 static partial class NestConsole
@@ -64,6 +65,9 @@ static partial class NestConsole
             nestAware.PrepareForNest(nest);
         if (post is IPostProcessorMachineAware machineAware)
             machineAware.UseMachineValues(nest, options.Machines.SavedPostValuesFor(nest));
+        if (post is IPostProcessorSourceAware sourceAware)
+            sourceAware.UseSource(nest,
+                new PostSource(MainStatusText.DisplayVersion(typeof(Program).Assembly), Environment.UserName));
         return true;
     }
 

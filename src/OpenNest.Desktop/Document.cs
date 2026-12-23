@@ -37,15 +37,35 @@ namespace OpenNest
         /// </summary>
         public string AcceptedDuplicateName { get; set; }
 
-        public void BindRemote(Guid id, string serverUrl) => remoteSession.Bind(id, serverUrl);
+        public void BindRemote(Guid id, string serverUrl)
+        {
+            remoteSession.Bind(id, serverUrl);
+            savedToFileLast = false;
+        }
 
-        public void BindRemote(Guid id, string serverUrl, int revision) => remoteSession.Bind(id, serverUrl, revision);
+        public void BindRemote(Guid id, string serverUrl, int revision)
+        {
+            remoteSession.Bind(id, serverUrl, revision);
+            savedToFileLast = false;
+        }
 
         public Task<NestRecord> ReconcilePendingCreateAsync(INestRepository repository, string serverUrl,
             CancellationToken cancellationToken = default) =>
             remoteSession.ReconcilePendingCreateAsync(repository, serverUrl, cancellationToken);
 
         public int RemoteRevision => remoteSession.Revision;
+
+        // A file save clears the unsaved mark without giving the server the edits.
+        private bool savedToFileLast;
+
+        /// <summary>
+        /// What a posted program says it came from. The nest's server revision is left out when the
+        /// nest is not on the server or was last saved to a file.
+        /// </summary>
+        /// <param name="version">The OpenNest version posting it.</param>
+        /// <param name="edited">Whether the nest changed since that revision, posting aside.</param>
+        public PostSource PostSource(string version, bool edited) =>
+            new(version, Environment.UserName) { Revision = savedToFileLast ? 0 : RemoteRevision, Edited = edited };
 
         public string Name => Nest?.Name;
 
@@ -73,6 +93,7 @@ namespace OpenNest
 
             LastSaveDate = DateTime.Now;
             LastSavePath = path;
+            savedToFileLast = true;
             if (History.Current != null)
                 History.MarkSaved();
         }
@@ -107,6 +128,7 @@ namespace OpenNest
             var saved = await remoteSession.SaveAsync(
                 repository, serverUrl, Nest, bytes, saveCopy, cancellationToken);
             LastSaveDate = DateTime.Now;
+            savedToFileLast = false;
             if (state != null && ReferenceEquals(History.Current, state))
                 History.MarkSaved();
             return saved;

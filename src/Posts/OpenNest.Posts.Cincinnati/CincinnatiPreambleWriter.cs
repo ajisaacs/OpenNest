@@ -26,13 +26,15 @@ public sealed class CincinnatiPreambleWriter
     /// <param name="operatorNote">
     /// What to load on the head for the nest's cut profile; null for none.
     /// </param>
+    /// <param name="sourceComment">What posted the program (<see cref="PostSource"/>); null for none.</param>
     public void WriteMainProgram(
         TextWriter w,
         string nestName,
         string materialDescription,
         List<Plate> plates,
         string initialLibrary,
-        string operatorNote = null
+        string operatorNote = null,
+        string sourceComment = null
     )
     {
         w.WriteLine(CoordinateFormatter.Comment($"NEST {nestName}"));
@@ -45,6 +47,9 @@ public sealed class CincinnatiPreambleWriter
                 )
             )
         );
+
+        if (sourceComment != null)
+            w.WriteLine(CoordinateFormatter.Comment(sourceComment));
 
         if (!string.IsNullOrEmpty(materialDescription))
             w.WriteLine(CoordinateFormatter.Comment($"Material = {materialDescription}"));

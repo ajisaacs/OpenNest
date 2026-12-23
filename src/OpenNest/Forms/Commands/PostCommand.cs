@@ -16,12 +16,14 @@ namespace OpenNest.Forms.Commands
         private readonly IWin32Window owner;
         private readonly Nest nest;
         private readonly IPostProcessor postProcessor;
+        private readonly PostSource source;
 
-        public PostCommand(IWin32Window owner, Nest nest, IPostProcessor postProcessor)
+        public PostCommand(IWin32Window owner, Nest nest, IPostProcessor postProcessor, PostSource source)
         {
             this.owner = owner;
             this.nest = nest;
             this.postProcessor = postProcessor;
+            this.source = source;
         }
 
         /// <summary>
@@ -42,6 +44,9 @@ namespace OpenNest.Forms.Commands
             // The assist gas and density the nest's machine holds, which a post cannot look up.
             if (postProcessor is IPostProcessorMachineAware machineAware)
                 machineAware.UseMachineValues(nest, MachineSettings.Source.PostValuesFor(nest));
+
+            if (postProcessor is IPostProcessorSourceAware sourceAware)
+                sourceAware.UseSource(nest, source);
 
             if (postProcessor is IConfigurablePostProcessor configurable)
             {

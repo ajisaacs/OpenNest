@@ -284,6 +284,15 @@ namespace OpenNest.Mcp.Tools
             // The assist gas and density the nest's machine holds, which a post cannot look up.
             if (_machines != null && processor is IPostProcessorMachineAware machineAware)
                 machineAware.UseMachineValues(_session.Nest, _machines.SavedPostValuesFor(_session.Nest));
+
+            if (processor is IPostProcessorSourceAware sourceAware)
+                sourceAware.UseSource(_session.Nest,
+                    new PostSource(
+                        Forms.MainStatusText.DisplayVersion(typeof(OutputTools).Assembly), Environment.UserName)
+                    {
+                        Revision = _session.ServerSave.Revision,
+                        Edited = _session.ServerSave.IsEdited,
+                    });
             return null;
         }
 

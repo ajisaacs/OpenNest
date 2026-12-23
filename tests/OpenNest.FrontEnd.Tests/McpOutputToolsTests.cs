@@ -240,6 +240,25 @@ public sealed class McpOutputToolsTests : IDisposable
     }
 
     [Fact]
+    public void PostedProgramSaysWhatPostedIt()
+    {
+        var (session, output) = FilledSession();
+        var posts = PostsWithFakes();
+        string Posted()
+        {
+            var cnc = Path.Combine(directory, "source.cnc");
+            var answer = output.PostNest(cnc, FakeSourcePost.PostName, acknowledgeRisks: true, postsDir: posts, overwrite: true);
+            Assert.True(File.Exists(cnc), answer);
+            return File.ReadAllText(cnc);
+        }
+
+        var posted = Posted();
+        Assert.StartsWith("OPENNEST ", posted);
+        Assert.DoesNotContain(" REV ", posted);
+        Assert.EndsWith(" BY " + System.Environment.UserName, posted);
+    }
+
+    [Fact]
     public void PostWithoutANameUsesTheMachinesPost_AndAnotherNeedsConsentOnEachCall()
     {
         var machine = new MachineConfig { Name = "Laser", PostProcessor = typeof(FakePost).FullName };
@@ -488,6 +507,31 @@ public sealed class McpOutputToolsTests : IDisposable
         {
             using var writer = new StreamWriter(outputStream);
             writer.Write(FormattableString.Invariant($"gas={values.AssistGas} density={values.MaterialDensity}"));
+        }
+
+        public void Post(Nest nest, string outputFile)
+        {
+            using var stream = File.Create(outputFile);
+            Post(nest, stream);
+        }
+    }
+
+    internal sealed class FakeSourcePost : IPostProcessor, IPostProcessorSourceAware
+    {
+        public const string PostName = "MCP Source Test Post";
+
+        private PostSource source;
+
+        public string Name => PostName;
+        public string Author => "Tests";
+        public string Description => "Writes the source it was handed";
+
+        public void UseSource(Nest nest, PostSource source) => this.source = source;
+
+        public void Post(Nest nest, Stream outputStream)
+        {
+            using var writer = new StreamWriter(outputStream);
+            writer.Write(source?.Comment);
         }
 
         public void Post(Nest nest, string outputFile)

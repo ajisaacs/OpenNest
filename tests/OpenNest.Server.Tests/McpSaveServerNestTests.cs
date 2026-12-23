@@ -159,6 +159,64 @@ public sealed class McpSaveServerNestTests : IDisposable
     }
 
     [Fact]
+    public async Task APostedProgram_NamesTheRevisionItCameFrom_AndSaysWhenTheNestWasEditedSince()
+    {
+        await StoreAsync("N26-0001");
+        await input.LoadNest("N26-0001");
+        var folder = Directory.CreateTempSubdirectory("post-source").FullName;
+        try
+        {
+            var posts = Directory.CreateDirectory(Path.Combine(folder, "Posts")).FullName;
+            File.Copy(typeof(SourcePost).Assembly.Location, Path.Combine(posts, "Fake.Posts.dll"));
+            string Posted()
+            {
+                var cnc = Path.Combine(folder, "job.cnc");
+                var answer = new OutputTools(session).PostNest(cnc, SourcePost.PostName, acknowledgeRisks: true,
+                    overwrite: true, postsDir: posts);
+                Assert.True(File.Exists(cnc), answer);
+                return File.ReadAllText(cnc);
+            }
+
+            Assert.Contains(" REV 1 BY ", Posted());
+
+            session.Nest.Plates[0].Parts.RemoveAt(1);
+            Assert.Contains(" REV 1 EDITED BY ", Posted());
+
+            Assert.StartsWith("Saved N26-0001 revision 2", await tools.SaveServerNest());
+            Assert.Contains(" REV 2 BY ", Posted());
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Writes the source it was handed, and nothing else.</summary>
+    public sealed class SourcePost : IPostProcessor, IPostProcessorSourceAware
+    {
+        public const string PostName = "Source Test Post";
+
+        private PostSource? source;
+
+        public string Name => PostName;
+
+        public string Author => "Tests";
+
+        public string Description => "Writes the source it was handed";
+
+        public void UseSource(Nest nest, PostSource handed) => source = handed;
+
+        public void Post(Nest nest, Stream outputStream) =>
+            outputStream.Write(System.Text.Encoding.ASCII.GetBytes(source?.Comment ?? ""));
+
+        public void Post(Nest nest, string outputFile)
+        {
+            using var stream = File.Create(outputFile);
+            Post(nest, stream);
+        }
+    }
+
+    [Fact]
     public async Task ANestSavedOnTheServerSinceItWasLoaded_IsNotOverwritten()
     {
         var stored = await StoreAsync("N26-0001");

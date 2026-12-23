@@ -14,7 +14,8 @@ namespace OpenNest.Posts.HyperthermPhoenix
     /// file is opened, so a refusal leaves existing programs untouched.
     /// </summary>
     public sealed class PhoenixPostProcessor
-        : IJsonConfigPostProcessor, IMultiFilePostProcessor, IPostProcessChoices
+        : IJsonConfigPostProcessor, IMultiFilePostProcessor, IPostProcessChoices,
+            IPostProcessorSourceAware
     {
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -27,6 +28,11 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public PhoenixPostConfig Config { get; private set; }
 
         object IConfigurablePostProcessor.Config => Config;
+
+        private readonly NestPostSource _source = new();
+
+        /// <summary>Takes the version, revision and user the header comment names.</summary>
+        public void UseSource(Nest nest, PostSource source) => _source.Use(nest, source);
 
         /// <summary>The date in the program header; today unless a caller sets it.</summary>
         public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
@@ -133,7 +139,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         private List<byte[]> Render(Nest nest)
         {
-            var writer = new PhoenixProgramWriter(Config);
+            var writer = new PhoenixProgramWriter(Config) { SourceComment = _source.CommentFor(nest) };
             var process = writer.Validate(nest);
             var date = Clock();
             var programs = new List<byte[]>();

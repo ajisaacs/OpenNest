@@ -21,6 +21,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
         public const string PostName = "Hypertherm Phoenix";
 
         private readonly PhoenixPostConfig _config;
+
+        /// <summary>The header line naming what posted the program (<see cref="PostSource"/>); null for none.</summary>
+        public string SourceComment { get; init; }
         // The rounded position the control is at, and the unrounded point it stands for.
         private Vector _position;
         private Vector _source;
@@ -215,11 +218,13 @@ namespace OpenNest.Posts.HyperthermPhoenix
             Line(w, "M02");
         }
 
-        private static void WriteHeader(Nest nest, Plate plate, PhoenixProcess process,
+        private void WriteHeader(Nest nest, Plate plate, PhoenixProcess process,
             DateTime date, TextWriter w)
         {
             Line(w, $"({Comment(nest.Name)})");
             Line(w, $"(DATE : {date.ToString("MM-dd-yy", CultureInfo.InvariantCulture)})");
+            if (SourceComment != null)
+                Line(w, $"({SourceComment})");
             var material = Comment($"{process.MaterialName}, {process.ThicknessLabel}");
             Line(w, $"(MATERIAL = {material})");
             // The process row's thickness: the one the cut chart runs.

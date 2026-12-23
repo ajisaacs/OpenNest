@@ -23,6 +23,7 @@ driving an HPR260XD plasma. This page describes what the post writes today.
 ```
 (N26-0001)                       nest name
 (DATE : 12-21-26)                MM-DD-YY
+(OPENNEST 0.9.1 REV 12 BY PAT)   what posted it, see [posted by](post-source.md)
 (MATERIAL = Mild Steel, 1/4)     process material name and thickness label
 (THICKNESS = .25)                the process row's thickness (what the cut chart runs)
 (PLATE SIZE = 60 X 120 )         plate Y extent X its X extent, with a space before ')'

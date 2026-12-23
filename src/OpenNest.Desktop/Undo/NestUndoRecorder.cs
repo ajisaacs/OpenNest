@@ -22,6 +22,7 @@ namespace OpenNest.Undo
         private readonly Document document;
         private ChangeScope openChange;
         private int recordedFingerprint;
+        private (NestUndoState State, int Revision) postedUnedited;
         private int warnedFingerprint;
 
         public NestUndoRecorder(Document document)
@@ -110,6 +111,27 @@ namespace OpenNest.Undo
             if (History.Current != null)
                 History.MarkUnsaved();
         }
+
+        /// <summary>
+        /// Marks the nest unsaved after a post stamped its plates, remembering that nothing else
+        /// changed when it was saved until then.
+        /// </summary>
+        public void MarkPosted()
+        {
+            if (!HasEditsBesidesPosts)
+                postedUnedited = (History.Current, document.RemoteRevision);
+            MarkChangedOutsideHistory();
+        }
+
+        /// <summary>
+        /// <see cref="HasUnsavedChanges"/>, not counting the stamps posting leaves: posting a saved
+        /// nest twice posts the same nest.
+        /// </summary>
+        public bool HasEditsBesidesPosts =>
+            HasUnsavedChanges
+            && (HasUnrecordedChange
+                || !ReferenceEquals(postedUnedited.State, History.Current)
+                || postedUnedited.Revision != document.RemoteRevision);
 
         /// <summary>True when the nest changed since the last recorded state without a scope.</summary>
         public bool HasUnrecordedChange =>

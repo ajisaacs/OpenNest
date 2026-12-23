@@ -16,7 +16,8 @@ namespace OpenNest.Posts.Cincinnati
             IPostProcessorNestAware,
             IMaterialProvidingPostProcessor,
             IPostVerificationSupport,
-            IPostProcessorMachineAware
+            IPostProcessorMachineAware,
+            IPostProcessorSourceAware
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -65,6 +66,11 @@ namespace OpenNest.Posts.Cincinnati
                     Config.MaterialLibraries, nest.Material?.Name ?? "", nest.Thickness, Gas(nest))
                     ?.Library ?? "";
         }
+
+        private readonly NestPostSource _source = new();
+
+        /// <summary>Takes the version, revision and user the header comment names.</summary>
+        public void UseSource(Nest nest, PostSource source) => _source.Use(nest, source);
 
         private PostMachineValues MachineValues(Nest nest) =>
             _machineValuesNest != null
@@ -243,7 +249,8 @@ namespace OpenNest.Posts.Cincinnati
                 materialDesc,
                 plates,
                 initialCutLibrary,
-                MachineValues(nest).CutProfile?.OperatorNote(gas)
+                MachineValues(nest).CutProfile?.OperatorNote(gas),
+                _source.CommentFor(nest)
             );
 
             // Variable declaration subprogram

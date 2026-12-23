@@ -5,5 +5,6 @@ using System.Runtime.CompilerServices;
 // JobEngineNest.
 [assembly: InternalsVisibleTo("OpenNest")]
 [assembly: InternalsVisibleTo("OpenNest.Avalonia")]
+[assembly: InternalsVisibleTo("OpenNest.Mcp")]
 [assembly: InternalsVisibleTo("OpenNest.Desktop.Tests")]
 [assembly: InternalsVisibleTo("OpenNest.WinForms.Tests")]

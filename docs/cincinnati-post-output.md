@@ -25,7 +25,7 @@ without confirming the control behavior.
 A generated file contains, in order:
 
 1. **Main program** (`CincinnatiPreambleWriter.WriteMainProgram`)
-   Preamble, unit/mode setup, `M42`, initial library, variable-declaration call,
+   Preamble (with a [posted by](post-source.md) comment after the date), unit/mode setup, `M42`, initial library, variable-declaration call,
    `M50` when **Pallet exchange** is `StartAndEnd`, then one
    `N<layout> M98 P<sheetSubNum> [L<quantity>]` call per plate layout (the `L` repeat
    count only when the plate's quantity is above 1), `M42`, and `M30` to end. With

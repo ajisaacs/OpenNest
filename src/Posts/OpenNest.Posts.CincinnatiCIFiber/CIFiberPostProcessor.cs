@@ -23,6 +23,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             IPostVerificationSupport,
             ICommonLinePostProcessor,
             IPostProcessorMachineAware,
+            IPostProcessorSourceAware,
             IPostedProgramReader
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
@@ -65,12 +66,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             _machineValues = values;
         }
 
+        private readonly NestPostSource _source = new();
+
+        /// <summary>Takes the version, revision and user the header comment names.</summary>
+        public void UseSource(Nest nest, PostSource source) => _source.Use(nest, source);
+
         private CIFiberProgramWriter Writer(Nest nest)
         {
             var mine = _machineValuesNest != null
                 && _machineValuesNest.TryGetTarget(out var known)
                 && ReferenceEquals(nest, known);
-            return new CIFiberProgramWriter(Config, mine ? _machineValues : null);
+            return new CIFiberProgramWriter(Config, mine ? _machineValues : null)
+            {
+                SourceComment = _source.CommentFor(nest),
+            };
         }
 
         object IConfigurablePostProcessor.Config => Config;

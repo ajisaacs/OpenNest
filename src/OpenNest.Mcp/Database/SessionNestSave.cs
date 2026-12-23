@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OpenNest.Data;
 using OpenNest.Data.MaterialLedger;
+using OpenNest.Undo;
 
 namespace OpenNest.Mcp.Database;
 
@@ -21,6 +22,7 @@ internal sealed class SessionNestSave
     // What an unconfirmed save sent: a new revision's archive, and what it changed in the nest.
     private byte[] _sentRevision;
     private AppliedSave _applied;
+    private int _savedFingerprint;
 
     public SessionNestSave(Nest nest)
     {
@@ -49,7 +51,17 @@ internal sealed class SessionNestSave
     {
         _session.Bind(id, serverUrl, revision);
         ReadWarnings = readWarnings;
+        _savedFingerprint = Fingerprint();
     }
+
+    /// <summary>
+    /// Whether the nest differs from <see cref="Revision"/>: changed since, or missing something
+    /// the server's copy has.
+    /// </summary>
+    public bool IsEdited => ReadWarnings.Count > 0 || Fingerprint() != _savedFingerprint;
+
+    private int Fingerprint() => HashCode.Combine(NestFingerprint.Compute(_nest), _nest.Name, _nest.Customer,
+        _nest.Material?.Name, _nest.Material?.Grade, _nest.Thickness, _nest.Machine?.Name, _nest.CutProcess);
 
     /// <summary>
     /// Looks for an earlier save whose reply was lost. Its record, which the nest is then bound
@@ -92,6 +104,7 @@ internal sealed class SessionNestSave
             _sentRevision = null;
             _applied = null;
             ReadWarnings = Array.Empty<string>();
+            _savedFingerprint = Fingerprint();
             return (saved, null);
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
@@ -107,6 +120,8 @@ internal sealed class SessionNestSave
         try
         {
             var found = await FindUnconfirmedAsync(server, token);
+            if (found != null)
+                _savedFingerprint = Fingerprint();
             return found != null ? (found, null) : (null, $"Nothing was saved. {failure.Message}");
         }
         catch (Exception) when (!token.IsCancellationRequested)
