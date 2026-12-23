@@ -8,7 +8,7 @@ in **Validate Nest (live programs)** mode, distinct from the panel's unapplied
 **Plan Cutting** proposal. The validation panel runs the posting review's nest checks
 on the existing placed programs and cutting order (overlapping material, missing
 lead-ins, rapid crossings, fixed leads, nested parts, part spacing, part support, off
-the plate, outside the work area, common lines, pierce zones and grain marks); only the
+the plate, outside the work area, cut-offs through parts, common lines, pierce zones and grain marks); only the
 checks that depend on a post (skipped cut-off overcuts, long rapids from skipped marks,
 and the post's cut-order warning) are left to posting. Findings identify plate and part
 sequence numbers in a read-only grid;
@@ -188,6 +188,12 @@ shows the first three check categories, even when there are no findings:
   appears in the summary only when there is such a finding.
 - **Long rapids:** a rapid that a post leaving etch marks out makes longer than the plan's safety
   raise distance, head down; see [skipped etch marks](#skipped-etch-marks). This line appears in the
+  summary only when there is such a finding.
+- **Cut-offs through parts:** a placed cut-off segment that cuts into a part's clean material
+  (`PostVerificationKind.CutOffCrossing`), as when parts were added or moved without trimming the
+  cut-offs again. Cutouts are not material, nor is the room an etched label claims; display-only parts
+  are. A cut no deeper than `SpacingSlack`, such as one along an edge or ending on it, is clear. One
+  warning per segment and part, marked in the middle of the longest cut. This line appears in the
   summary only when there is such a finding.
 
 Findings identify the plate and part's position in the cutting sequence. Read the

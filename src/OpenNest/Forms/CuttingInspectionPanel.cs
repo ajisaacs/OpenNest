@@ -769,6 +769,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         PostVerificationKind.TabLeadOut => "Tab lead-out",
         PostVerificationKind.HeadLockSkipped => "Cut-off overcut skipped",
         PostVerificationKind.LongRapid => "Long rapid",
+        PostVerificationKind.CutOffCrossing => "Cut-off through part",
         _ => kind.ToString(),
     };
 
@@ -839,6 +840,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         PostVerificationKind.TabLeadOut => "The ring marks where the lead-out leaves the tab.",
         PostVerificationKind.HeadLockSkipped => "The ring marks the cut-off that stops at the nominal sheet edge.",
         PostVerificationKind.LongRapid => "The ring marks the middle of the rapid.",
+        PostVerificationKind.CutOffCrossing => "The ring marks where the cut-off cuts into the part.",
         _ => "The ring marks the affected part; the exact spot is not known."
     };
 

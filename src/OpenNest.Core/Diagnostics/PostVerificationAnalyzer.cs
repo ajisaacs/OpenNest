@@ -294,6 +294,10 @@ public static class PostVerificationAnalyzer
             foreach (var issue in overlap.Issues)
                 findings.Add(new(PostVerificationKind.Incomplete, plateNumber, indices[issue.PartAId],
                     issue.PartBId is { } other ? indices[other] : null, "Overlap check: " + issue.Message));
+            // A cut-off not trimmed since parts were added or moved would cut through them.
+            CutOffCrossingReview.Add(plate, plateNumber, materialParts, indices,
+                overlap.Issues.Where(issue => issue.PartBId == null).Select(issue => indices[issue.PartAId]).ToHashSet(),
+                findings, cancellationToken);
             // A grain mark placed by hand is etched before anything is cut, so a part laid over it
             // comes off the sheet etched. Auto Nest and the hand tools keep parts off the marks,
             // but a mark placed over parts, or parts moved onto one, still can be.

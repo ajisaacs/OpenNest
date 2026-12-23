@@ -135,6 +135,9 @@ The extra checks, listed only when they find something:
   on, so the head goes straight past them. This is a move that gets longer than the
   plate's safety raise distance that way, with the head down. A move past skipped marks
   that passes over a cut part is listed under **Rapid crossings**.
+- **Cut-offs through parts:** a cut-off that runs through a part, because the part was
+  added or moved after the cut-off was trimmed around the others. Move the cut-off or the
+  part a little and it is trimmed again.
 
 Some posts reorder the cutting when they write the program. For those, the review adds
 a warning that the final rapid sequence can't be fully checked, even when the nest has

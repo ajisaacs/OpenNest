@@ -21,6 +21,7 @@ public partial class PostVerificationForm : Form
     {
         (PostVerificationKind.Incomplete, "Incomplete checks"),
         (PostVerificationKind.Overlap, "Overlaps"),
+        (PostVerificationKind.CutOffCrossing, "Cut-offs through parts"),
         (PostVerificationKind.OffPlate, "Off the plate"),
         (PostVerificationKind.RapidCrossing, "Rapid crossings"),
         (PostVerificationKind.LongRapid, "Long rapids"),

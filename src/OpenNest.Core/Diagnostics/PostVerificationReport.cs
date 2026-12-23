@@ -76,7 +76,13 @@ public enum PostVerificationKind
     /// A post that leaves etch marks out joins the rapids around one into a rapid longer than the
     /// plan's safety raise distance, made with the head down because neither was marked.
     /// </summary>
-    LongRapid
+    LongRapid,
+
+    /// <summary>
+    /// A placed cut-off segment cuts into a part's material: parts were added or moved since the
+    /// cut-off was last trimmed around them.
+    /// </summary>
+    CutOffCrossing
 }
 
 /// <summary>Plate and part numbers are one-based; plate zero denotes a whole-post limitation.</summary>
@@ -140,6 +146,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.LongRapid))
             Summary(PostVerificationKind.LongRapid, "Long rapids");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.CutOffCrossing))
+            Summary(PostVerificationKind.CutOffCrossing, "Cut-offs through parts");
         foreach (var finding in Findings)
         {
             text.Append(finding.PlateNumber == 0 ? "Post processor" : $"Plate {finding.PlateNumber}");
