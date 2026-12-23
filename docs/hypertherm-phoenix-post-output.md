@@ -216,10 +216,10 @@ marks or any other cut does not.
   Absolute positions are rounded to 3 decimals first and each delta is taken between rounded
   positions, so the moves never drift from the geometry.
 - G02 is a clockwise arc, G03 counterclockwise. The control reads an arc block with no X/Y
-  motion as a full circle, so an arc whose rounded end equals its rounded start is never one
-  block: a full or near-full circle (turning more than half a turn) is written as four
-  90-degree arcs from its start point, and a sliver of an arc is dropped. A line or rapid that
-  rounds to no motion is dropped too.
+  motion as a full circle, so an arc whose rounded end equals its rounded start, or is level with
+  it (the same angle from the center), is never one block: a full or near-full circle (turning
+  more than half a turn) is written as four 90-degree arcs from its start point, and a sliver of an
+  arc as a line. A line or rapid that rounds to no motion is dropped.
 - Coordinates (X, Y, I, J, header thickness): at most 3 decimals, trailing zeros trimmed, a
   leading zero dropped and a whole number keeping its dot: `X0.`, `Y59.`, `.125`, `-.25`.
 - Process values (G59 F words, G43 kerf): leading zero kept and no forced dot: `F34`, `F1.99`,
@@ -347,6 +347,24 @@ inches; 0 turns a check off. The table's long side is Y, so a 72 x 144 sheet is 
 144 along Y. A sheet nested the other way is refused, and the message says to turn it with
 **Plate > Rotate**. The check compares the plate's size, not the cuts: a lead or overcut past the
 edge does not count, and stock over the limit is refused until the limit is raised.
+
+## Check before writing
+
+Every program is read back (`PhoenixProgramReader`) and compared with its plate
+(`PhoenixReadBackCheck`) before any file is written, so one that would cut something else is refused
+and existing files are left alone. The refusal names the program, cut, part and line.
+
+- **Motion.** Every mark and cut, in order: its pierce, and each move's end, arc center, direction
+  and length at the posted 3 decimals.
+- **Compensation.** G41, G42 or none, against the side worked out from the part's outline with its
+  tabs filled in, separately from how the post rejoins tabbed pieces.
+- **State.** No rapid with the torch or compensation on or height control off, no cut with the torch
+  off, height control off past the plate's edge on a head-locked cut-off, `G20`/`G91`/`G92` before
+  the first pierce, and an end with the torch off at `M02`. A line the post does not write is refused.
+
+It does not check process values, feeds, Early Off or Head Freeze, or `M08 RT`. It takes contours
+from the same `PostContours` as the writer, so it proves the program was written as planned, not that
+the plan is right. It reads only this post's own programs; it cannot rebuild a nest from one.
 
 ## Pre-post checks
 

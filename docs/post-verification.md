@@ -329,8 +329,10 @@ the plate has any. See [grain marks on drops](grain-marks.md).
 
 These checks are warnings, not a machine safety certification. They inspect the
 nest's placed programs and direct XY travel, not a simulation of final NC output.
-The CI Fiber post also [reads its program back](cincinnati-ci-fiber-post-output.md#check-before-writing)
-and refuses one that does not cut what the nest holds; the other posts do not.
+The CI Fiber and Hypertherm Phoenix posts also read their programs back
+([CI Fiber](cincinnati-ci-fiber-post-output.md#check-before-writing),
+[Phoenix](hypertherm-phoenix-post-output.md#check-before-writing)) and refuse one that does not cut
+what the nest holds; the other posts do not.
 A post processor or controller may change routing, cutting order, lead-ins,
 retract height, or parking moves. They check planar clamp footprints but not clamp
 height, actual head clearance, tipping, slats or tab strength. Review the generated

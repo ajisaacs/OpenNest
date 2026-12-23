@@ -136,10 +136,15 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var writer = new PhoenixProgramWriter(Config);
             var process = writer.Validate(nest);
             var date = Clock();
-            return PhoenixProgramWriter
-                .PostedPlates(nest)
-                .Select(plate => Render(w => writer.Write(nest, plate, process, date, w)))
-                .ToList();
+            var programs = new List<byte[]>();
+            foreach (var plate in PhoenixProgramWriter.PostedPlates(nest))
+            {
+                var program = Render(w => writer.Write(nest, plate, process, date, w));
+                PhoenixReadBackCheck.EnsureMatches(
+                    plate, Encoding.ASCII.GetString(program), $"program {programs.Count + 1}");
+                programs.Add(program);
+            }
+            return programs;
         }
 
         // ASCII, no BOM; the writer ends every line with CRLF.

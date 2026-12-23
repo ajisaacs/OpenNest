@@ -388,7 +388,7 @@ It does not check the cutting conditions, the restart numbers, the lines between
 the machine's macros do, and it takes each part's contours from the same `PostContours` the
 writer uses, so it proves the program was written as planned, not that the plan is right.
 
-An arc so short that its rounded end is its rounded start is written as a line: the control would
+An arc so short that its rounded end is, or is level with, its rounded start is written as a line: the control could
 read it as a full circle. A full circle is written ending exactly where it starts, even when the two
 points would round apart.
 

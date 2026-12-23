@@ -70,6 +70,19 @@ public class PhoenixTabTests
         return config;
     }
 
+    /// <summary>A tabbed outside and hole for the read-back tests, with the settings they post with.</summary>
+    internal static (Nest Nest, PhoenixPostConfig Config) TabbedNest()
+    {
+        var program = new Program(Mode.Absolute);
+        AddLoop(program, HoleLead, Hole, new[] { 2 });
+        AddLoop(program, OutsideLead, Outside, new[] { 2, 5 }, new Vector(-0.5, 5));
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(new Drawing("SYN-TABS", program), PartAt));
+        var nest = new Nest("N") { Thickness = 0.25, Material = new Material("Mild Steel") };
+        nest.Plates.Add(plate);
+        return (nest, Config());
+    }
+
     private static string PostText(Program program)
     {
         var plate = new Plate(60, 120);
