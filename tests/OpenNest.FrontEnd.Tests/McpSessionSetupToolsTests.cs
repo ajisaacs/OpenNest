@@ -192,7 +192,7 @@ public sealed class McpSessionSetupToolsTests : IDisposable
         AssertRefused(Nests().UpdateNest(customer: "x", partSpacing: -1), "partSpacing");
         AssertRefused(Nests().UpdateNest(customer: "x", plateSize: "big"), "WIDTHxLENGTH");
         AssertRefused(Nests().UpdateNest(customer: "x", partOrientation: "up"), "any or oneWay");
-        AssertRefused(Nests().UpdateNest(customer: "x", cutProcess: "130"), "no post on this PC with processes");
+        AssertRefused(Nests().UpdateNest(customer: "x", cutProcess: "130"), "offers no amperages or cut profiles");
         AssertRefused(Nests().UpdateNest(customer: "x", material: ""), "material");
 
         Assert.Equal(before, NestInfoValues.FromNest(Nest));

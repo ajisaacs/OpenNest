@@ -99,8 +99,6 @@ namespace OpenNest.Mcp.Tools
             var drawings = _session.Nest.Drawings.Count;
             var plates = _session.Nest.Plates.Count;
             _session.Nest = made;
-            _session.CuttingProposal = null;
-            _session.ProgramSource = null;
             return drawings > 0 || plates > 0
                 ? $"Replaced the session's previous nest: its {drawings} drawing(s) and {plates} plate(s) are no longer "
                     + $"in the session.{Environment.NewLine}"
@@ -129,7 +127,7 @@ namespace OpenNest.Mcp.Tools
                 string thicknessName = null,
             [Description(MachineHelp)] string machine = null,
             [Description("inches or millimeters; plate defaults, clamps and thickness are converted")] string units = null,
-            [Description("The process the machine's post cuts with, such as an amperage; empty for the post's default. Refused when the post does not offer it for the material and thickness")]
+            [Description("The process the nest is cut with: a plasma amperage of the machine's post or one of the machine's laser cut profiles; empty for the default. Refused when the machine does not offer it for the material and thickness")]
                 string cutProcess = null,
             [Description("any, or oneWay to keep copies of a part turned the same way in Auto Nest")] string partOrientation = null,
             [Description("Default size of new plates, WIDTHxLENGTH, e.g. 60x120")] string plateSize = null,
@@ -200,7 +198,7 @@ namespace OpenNest.Mcp.Tools
             }
             sb.Append(DescribeMachineSettings(nest, MachineOf(nest, saved)));
             if (_machines.ProcessPostFor(nest) is { } post && nest.CutProcess.Length > 0 && !Offers(post, nest))
-                sb.AppendLine($"Warning: the machine's post has no process {NestServerText.Quoted(nest.CutProcess)} for this "
+                sb.AppendLine($"Warning: the machine has no process {NestServerText.Quoted(nest.CutProcess)} for this "
                     + "material and thickness. Set cutProcess before posting.");
             return sb.ToString();
         }
@@ -336,7 +334,7 @@ namespace OpenNest.Mcp.Tools
                 return true;
             if (_machines.ProcessPostFor(nest) is not { } post)
             {
-                error = "Error: the nest's machine has no post on this PC with processes to choose from, so cutProcess cannot be set.";
+                error = "Error: the nest's machine offers no amperages or cut profiles to choose from, so cutProcess cannot be set.";
                 return false;
             }
 
@@ -346,7 +344,7 @@ namespace OpenNest.Mcp.Tools
                 || string.Equals(c.Text, wanted, StringComparison.OrdinalIgnoreCase));
             if (choice == null)
             {
-                error = $"Error: the machine's post has no process {NestServerText.Quoted(text)} for this material and thickness. Offered: "
+                error = $"Error: the machine has no process {NestServerText.Quoted(text)} for this material and thickness. Offered: "
                     + (offered.Count == 0 ? "none." : string.Join(", ", offered.Select(c => $"{c.Key} ({c.Text})")) + ".");
                 return false;
             }

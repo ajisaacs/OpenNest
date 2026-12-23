@@ -145,7 +145,7 @@ namespace OpenNest.Mcp.Tools
             return $"Applied cutting plan to plate(s) {plates}: "
                 + $"{proposal.Plates.Sum(p => p.RegeneratedCount)} part program(s) regenerated, "
                 + $"{proposal.Plates.Count(p => p.OrderChanged)} plate(s) with a new part order. "
-                + "Save with save_nest to keep it.";
+                + "Save with save_nest (a file) or save_server_nest (the nest server) to keep it.";
         }
 
         /// <summary>
