@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using ModelContextProtocol.Server;
 using OpenNest.Desktop;
 using OpenNest.Desktop.Packaging;
-using OpenNest.IO;
 using OpenNest.Mcp.Database;
 using static OpenNest.Mcp.Database.NestServerText;
 
@@ -94,37 +93,9 @@ namespace OpenNest.Mcp.Tools
 
             async Task<string> Package()
             {
-                var lookup = new NestServerLookup(_server);
-                var nests = new List<Nest>();
-                var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var given in names)
-                {
-                    string source;
-                    if (InputTools.IsNestFile(given))
-                    {
-                        if (ToolRefusals.MissingFile(given) is { } missing)
-                            return missing;
-                        source = Path.GetFullPath(given);
-                        try
-                        {
-                            nests.Add(new NestReader(source).Read());
-                        }
-                        catch (Exception ex)
-                        {
-                            return Error($"'{given}' could not be read as a nest ({ex.Message}).");
-                        }
-                    }
-                    else
-                    {
-                        var (read, record, error) = await lookup.ReadNestAsync(given, cancellationToken);
-                        if (read == null)
-                            return Error(error);
-                        nests.Add(read);
-                        source = record.Id.ToString();
-                    }
-                    if (!sources.Add(source))
-                        return Error($"'{given}' is named twice.");
-                }
+                var (nests, refusal) = await new NestServerLookup(_server).ReadNestsOrFilesAsync(names, cancellationToken);
+                if (nests == null)
+                    return refusal;
 
                 var drawings = nests.SelectMany(n => n.Drawings).Where(d => !d.IsCutOff).Select(d => d.Name ?? "").Distinct().ToList();
                 var unknown = options.Exclude.Where(e => !drawings.Contains(e, StringComparer.OrdinalIgnoreCase)).ToList();

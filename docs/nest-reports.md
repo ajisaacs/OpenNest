@@ -39,7 +39,7 @@ NestPdfWriter.Write(snapshot, destinationPath);
 ```
 
 The MCP server's `print_nest` writes the nest report, the part printouts below, or both, for
-nests saved on the nest server, captured the same way, or their [part labels](part-labels.md)
+nests saved on the nest server or `.nest` files, captured the same way, or their [part labels](part-labels.md)
 ([MCP nest server tools](mcp-nest-server-tools.md#print_nest)).
 
 Reporting does not select a post, generate CNC, refresh drawing quantities, change

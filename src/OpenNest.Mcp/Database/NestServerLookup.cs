@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenNest.Data;
+using OpenNest.IO;
 using static OpenNest.Mcp.Database.NestServerText;
 
 namespace OpenNest.Mcp.Database;
@@ -148,6 +150,52 @@ public sealed class NestServerLookup
         return (read, record, null);
     }
 
+    /// <summary>
+    /// The nests a tool was given as saved nests' ids or names and <c>.nest</c> file paths mixed
+    /// (told apart by <see cref="Tools.InputTools.IsNestFile"/>), in that order. Null and the
+    /// answer refusing them when one cannot be read or is given twice. Files need no nest server.
+    /// </summary>
+    public async Task<(List<Nest> Nests, string Refusal)> ReadNestsOrFilesAsync(IEnumerable<string> given,
+        CancellationToken cancellationToken)
+    {
+        var nests = new List<Nest>();
+        var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in given)
+        {
+            var (nest, source, refusal) = Tools.InputTools.IsNestFile(name)
+                ? ReadNestFile(name)
+                : await ReadServerNestAsync(name, cancellationToken);
+            if (nest == null)
+                return (null, refusal);
+            if (!sources.Add(source))
+                return (null, Error($"'{name}' is named twice."));
+            nests.Add(nest);
+        }
+        return (nests, null);
+    }
+
+    private async Task<(Nest Nest, string Source, string Refusal)> ReadServerNestAsync(string name,
+        CancellationToken cancellationToken)
+    {
+        var (nest, record, error) = await ReadNestAsync(name, cancellationToken);
+        return nest == null ? (null, null, Error(error)) : (nest, record.Id.ToString(), null);
+    }
+
+    private static (Nest Nest, string Source, string Refusal) ReadNestFile(string path)
+    {
+        if (ToolRefusals.MissingFile(path) is { } missing)
+            return (null, null, missing);
+        try
+        {
+            var source = Path.GetFullPath(path);
+            return (new NestReader(source).Read(), source, null);
+        }
+        catch (Exception ex)
+        {
+            return (null, null, Error($"'{path}' could not be read as a nest ({ex.Message})."));
+        }
+    }
+
     /// <summary>The nest's saved archive. Null and an error when the server holds none for it.</summary>
     public async Task<(byte[] Archive, string Error)> ReadArchiveAsync(NestRecord record, CancellationToken cancellationToken)
     {
@@ -263,7 +311,7 @@ public sealed class NestServerLookup
     /// <summary>A library drawing's package as Make Nests reads it.</summary>
     public static LibraryPackage ReadPackage(byte[] bytes)
     {
-        var contents = OpenNest.IO.DrawingPackage.Read(bytes);
+        var contents = DrawingPackage.Read(bytes);
         return new LibraryPackage(bytes, contents.Drawing, contents.Units, contents.Warnings);
     }
 }

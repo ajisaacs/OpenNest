@@ -20,9 +20,9 @@ side effect of a change belong on this page (and in [nest estimates](nest-estima
 The tools read this PC's desktop settings when first used (`NestServerContext.Load`):
 
 - `%APPDATA%\OpenNest\storage.json` must be in Database mode with a server URL; otherwise
-  every tool returns `Error: OpenNest is not in Database mode...`. `load_nest` still loads
-  `.nest` files then, and answers a nest id or name with an error that says it is not a
-  `.nest` file path, followed by that reason.
+  every tool returns `Error: OpenNest is not in Database mode...`. `print_nest` and `export_package`
+  still take `.nest` files then. So does `load_nest`, which answers a nest id or name with an error
+  that says it is not a `.nest` file path, followed by that reason.
 - New nests are made as File > New makes them (`OpenNest.Desktop.NewNestSource`): nest
   defaults and machines from the server's shared copy or this PC's files
   (`SharedSettingsSource`, `MachineSettingsSource`), the group's units, material, thickness
@@ -96,7 +96,7 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Loading changes nothing on the server; `save_server_nest` saves the session's nest back there and `save_nest` writes a file. |
 | `save_server_nest` | server, replaces | Saves the session's nest to the nest server, as the next revision of the nest it was loaded from or as a new nest; see below. |
 | `insert_library_drawings` | session, replaces | Adds library drawings, by id or exact name with a quantity, to the session's nest as the desktop's library insert does (`LibraryDrawingInsert`), all or none. A nest with no material, grade or thickness takes the first drawing's, which is why the tool is not adds-only; otherwise a drawing that differs is added with a warning and without its cut pins. A revision the nest already holds gets the quantity added. Refused: other units, another revision of a drawing in the nest, a name the nest already has, a drawing listed twice. Returns each drawing's X-by-Y size, material and required quantity. Tests: `McpInsertLibraryDrawingsTests.cs`. |
-| `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF, or their part labels; see below. |
+| `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests or `.nest` files as one PDF, or their part labels; see below. |
 | `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
 | `undo_release` | server, replaces | `UndoReleaseAsync`, all or nothing. A nest changed since the release refuses it and is listed; pass its id in `skipNests` to leave it as it is. |
@@ -232,9 +232,10 @@ plan and at least every 15 seconds, so a long re-nest is not taken for a hung ca
 ### print_nest
 
 `print_nest` (`src/OpenNest.Mcp/Tools/PrintTools.cs`) writes what the desktop's **File > Nest Report...** and
-**File > Part Printouts...** write ([nest reports](nest-reports.md)), for nests saved on the
-nest server, without opening the desktop. Each nest is read as `load_nest` reads it
-(`NestServerLookup.ReadNestAsync`) and captured with the desktop's own calls:
+**File > Part Printouts...** write ([nest reports](nest-reports.md)), without opening the desktop. `nest` takes saved nests' ids or
+names and absolute `.nest` paths, told apart as `load_nest` does and read by the code `export_package`
+reads them with (`NestServerLookup.ReadNestsOrFilesAsync`); `.nest` files alone need no nest server. A file
+whose nest has no name is printed under the file's name. Each nest is captured with the desktop's own calls:
 
 - the nest report through `NestReportExport.Capture(nest, now, machines, userSettings)`, as the
   Avalonia desktop does: the nest's machine by id, every machine's materials for the density, and
@@ -255,7 +256,7 @@ the nests are given, each nest's report before its printouts, with a bookmark pe
 a printout section, per drawing; a single section is the writer's own file with its bookmarks. The
 default output is the Windows Desktop, named after the nests joined by ` + ` with `.report.pdf`,
 `.printout.pdf` or `.report+printout.pdf`; an existing file at the output path is replaced.
-Nothing is written to the nest server, and a refusal (unknown nest or drawing, a nest named
+Nothing is written to the nest server or a `.nest` file, and a refusal (unknown nest or drawing, a nest named
 twice, `drawings` with `what: nest`, an output that is not a `.pdf` or whose folder is missing)
 writes no file. Tests: `tests/OpenNest.Server.Tests/McpPrintNestTests.cs`.
 

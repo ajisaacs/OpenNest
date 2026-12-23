@@ -19,9 +19,9 @@ namespace OpenNest.Mcp.Tools
 {
     /// <summary>
     /// <c>print_nest</c>: the desktop's nest report, part printouts and part labels (File &gt; View
-    /// Nest Report, Part Printouts and Part Labels) of nests saved on the nest server, as one PDF. Captured as the desktop
-    /// captures them, from the same machines, materials and user settings; it changes nothing on
-    /// the server and writes only the PDF it names.
+    /// Nest Report, Part Printouts and Part Labels) of nests saved on the nest server or in
+    /// <c>.nest</c> files, as one PDF. Captured as the desktop captures them, from the same
+    /// machines, materials and user settings; it changes no nest and writes only the PDF it names.
     /// </summary>
     [McpServerToolType]
     public class PrintTools
@@ -47,9 +47,9 @@ namespace OpenNest.Mcp.Tools
         public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
 
         [McpServerTool(Name = "print_nest", Title = "Print Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server as one PDF, as the desktop's File > Nest Report and File > Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes nothing on the server.")]
+        [Description("Write the nest report, the part printouts, or both of saved nests on the nest server or .nest files as one PDF, as the desktop's File > Nest Report and File > Part Printouts make them; or the nests' stick-on part labels, as File > Part Labels makes them. Several nests, or both kinds, go into one PDF in the order given, each nest's report before its printouts. Replaces an existing file at the output path. Changes no nest.")]
         public Task<string> PrintNest(
-            [Description("Nest ids or exact names (e.g. N26-0001), in the order to print them")] string[] nest,
+            [Description("Saved nests' ids or exact names on the nest server (e.g. N26-0001), or absolute .nest file paths, in the order to print them")] string[] nest,
             [Description("'nest' (the nest report), 'parts' (one printout page per drawing), 'both', or 'labels' (part labels on label sheets, one per part in unload order, or box labels per drawing for parts too small to take one, split by maxBoxWeight)")] string what,
             [Description("Only these drawings' printouts (exact names, case ignored); each must be in one of the nests. Default: every drawing except cut-offs")] string[] drawings = null,
             [Description("PDF path to write; default: the Desktop, named after the nests (e.g. 'N26-0001.printout.pdf')")] string output = null,
@@ -61,12 +61,16 @@ namespace OpenNest.Mcp.Tools
             [Description("For 'labels': drawings (exact names, case ignored) that get a label on each part even where it does not fit")] string[] partLabels = null,
             [Description("For 'labels': print box labels per plate, each just before its plate's part labels with that plate's quantity, instead of one per drawing for the whole nest, first; default: the desktop's last choice")] bool? boxLabelsPerPlate = null,
             [Description("For 'labels': the most a box label's parts may weigh, in pounds; a drawing's box label quantity is split over as many labels as that takes ('1 of 3 · Qty 40'), the last taking the remainder. 0 does not split; default: the desktop's last choice (40 lb unless changed)")] double? maxBoxWeight = null,
-            CancellationToken cancellationToken = default) =>
-            _server.RunAsync(async () =>
+            CancellationToken cancellationToken = default)
+        {
+            var names = Names(nest);
+            // Files need no nest server; only a server nest does.
+            return names.Count > 0 && names.All(InputTools.IsNestFile) ? Print() : _server.RunAsync(Print);
+
+            async Task<string> Print()
             {
-                var names = (nest ?? Array.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
                 if (names.Count == 0)
-                    return Error("Give at least one nest id or name.");
+                    return Error("Give at least one nest id, name or .nest file path.");
                 if (!TryParseWhat(what, out var report, out var parts, out var labels))
                     return Error($"'{what}' is not a choice; use nest, parts, both or labels.");
                 var wanted = (drawings ?? Array.Empty<string>()).Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d.Trim()).ToList();
@@ -113,16 +117,10 @@ namespace OpenNest.Mcp.Tools
                     OffsetY = savedLabels.OffsetY,
                 };
 
-                var nests = new List<(Nest Nest, NestRecord Record)>();
-                foreach (var name in names)
-                {
-                    var (read, record, error) = await _lookup.ReadNestAsync(name, cancellationToken);
-                    if (read == null)
-                        return Error(error);
-                    if (nests.Any(n => n.Record.Id == record.Id))
-                        return Error($"{record.Name} is named twice.");
-                    nests.Add((read, record));
-                }
+                var (read, refusal) = await _lookup.ReadNestsOrFilesAsync(names, cancellationToken);
+                if (read == null)
+                    return refusal;
+                var nests = read.Select((n, i) => (Nest: n, Name: PrintedName(n, names[i]))).ToList();
 
                 // Each nest's printable drawings, in the nest's own order, as the desktop prints them.
                 var chosen = nests.Select(n => Printable(n.Nest, wanted)).ToList();
@@ -132,14 +130,14 @@ namespace OpenNest.Mcp.Tools
                 if (missing.Count > 0)
                 {
                     var known = nests.SelectMany(n => Printable(n.Nest, null)).Select(d => d.Name);
-                    return Error($"Not in {string.Join(" or ", nests.Select(n => n.Record.Name))}: {string.Join(", ", missing)}."
+                    return Error($"Not in {string.Join(" or ", nests.Select(n => n.Name))}: {string.Join(", ", missing)}."
                         + Similar(known));
                 }
 
                 var path = Path.GetFullPath(output == null
                     ? Path.Combine(DefaultFolder, labels
-                        ? DefaultLabelFileName(nests.Select(n => n.Record.Name))
-                        : DefaultFileName(nests.Select(n => n.Record.Name), report, parts))
+                        ? DefaultLabelFileName(nests.Select(n => n.Name))
+                        : DefaultFileName(nests.Select(n => n.Name), report, parts))
                     : Environment.ExpandEnvironmentVariables(output.Trim()));
                 if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
                     return Error($"The output must be a .pdf file: {path}");
@@ -157,42 +155,42 @@ namespace OpenNest.Mcp.Tools
                 {
                     for (var i = 0; i < nests.Count; i++)
                     {
-                        var (read, record) = nests[i];
-                        var machine = read.Machine == null ? null : machines.FirstOrDefault(m => m.Id == read.Machine.Id);
-                        if (read.Machine != null && machine == null)
-                            notes.Add($"{record.Name}: its machine ({read.Machine.Name}) was not found, so densities and thickness names come from the material catalog only.");
+                        var (current, title) = nests[i];
+                        var machine = current.Machine == null ? null : machines.FirstOrDefault(m => m.Id == current.Machine.Id);
+                        if (current.Machine != null && machine == null)
+                            notes.Add($"{title}: its machine ({current.Machine.Name}) was not found, so densities and thickness names come from the material catalog only.");
                         if (report)
                         {
                             var file = Path.Combine(work, $"{sections.Count}.pdf");
                             NestReportExport.Write(NestReportExport.Capture(
-                                read, now, _machines.LinkedMachines(machines, read), settings), file);
-                            sections.Add(new Section(record.Name, $"{record.Name} nest report", file, null));
+                                current, now, _machines.LinkedMachines(machines, current), settings), file);
+                            sections.Add(new Section(title, $"{title} nest report", file, null));
                         }
                         if (parts && chosen[i].Count > 0)
                         {
                             var file = Path.Combine(work, $"{sections.Count}.pdf");
-                            PartPrintoutWriter.Write(CapturePrintouts(read, chosen[i], machines, angle, now), file);
-                            sections.Add(new Section(record.Name, $"{record.Name} part printouts", file,
+                            PartPrintoutWriter.Write(CapturePrintouts(current, chosen[i], machines, angle, now), file);
+                            sections.Add(new Section(title, $"{title} part printouts", file,
                                 chosen[i].Select(d => d.Name).ToList()));
                         }
                         if (labels)
                         {
-                            if (PartLabelBuilder.Count(read, labelOptions).Total == 0)
+                            if (PartLabelBuilder.Count(current, labelOptions).Total == 0)
                             {
-                                notes.Add($"{record.Name}: no labels (it has no parts on its plates).");
+                                notes.Add($"{title}: no labels (it has no parts on its plates).");
                                 continue;
                             }
                             var file = Path.Combine(work, $"{sections.Count}.pdf");
-                            var snapshot = PartLabelExport.Capture(read, now, machines, labelOptions);
+                            var snapshot = PartLabelExport.Capture(current, now, machines, labelOptions);
                             PartLabelExport.Write(snapshot, file);
-                            sections.Add(new Section(record.Name, $"{record.Name} part labels", file, null)
+                            sections.Add(new Section(title, $"{title} part labels", file, null)
                             {
                                 Labels = snapshot.Labels.Length,
                                 BoxLabels = snapshot.BoxLabelCount,
                                 Splits = SplitLines(snapshot),
                             });
                             foreach (var problem in snapshot.BarcodeProblems)
-                                notes.Add($"{record.Name}: no barcode for {problem}");
+                                notes.Add($"{title}: no barcode for {problem}");
                         }
                     }
 
@@ -219,8 +217,8 @@ namespace OpenNest.Mcp.Tools
                     if (parts)
                     {
                         sb.AppendLine($"Bend angles: {PrintoutBendAngleOption.Choices.First(c => c.Angle == angle).Text}.");
-                        foreach (var (_, record) in nests.Where((_, i) => chosen[i].Count == 0))
-                            sb.AppendLine($"{record.Name}: no printouts (none of the drawings asked for are in it).");
+                        foreach (var (_, title) in nests.Where((_, i) => chosen[i].Count == 0))
+                            sb.AppendLine($"{title}: no printouts (none of the drawings asked for are in it).");
                     }
                     if (labels)
                     {
@@ -245,7 +243,8 @@ namespace OpenNest.Mcp.Tools
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }
                 }
-            });
+            }
+        }
 
         /// <summary>
         /// The part printouts of <paramref name="drawings"/> as the desktop's Part Printouts
@@ -380,6 +379,12 @@ namespace OpenNest.Mcp.Tools
             return string.Join(" + ", nestNames.Select(n => new string(n.Select(c => invalid.Contains(c) ? '_' : c).ToArray())))
                 + ".labels.pdf";
         }
+
+        /// <summary>The nest's name, or the file's for a nest file whose nest has none.</summary>
+        private static string PrintedName(Nest nest, string given) =>
+            string.IsNullOrWhiteSpace(nest.Name) && InputTools.IsNestFile(given)
+                ? Path.GetFileNameWithoutExtension(given)
+                : nest.Name;
 
         private static List<string> Names(string[] names) =>
             (names ?? Array.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();

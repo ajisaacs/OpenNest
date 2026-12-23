@@ -255,6 +255,36 @@ public sealed class McpPrintNestTests : IDisposable
     }
 
     [Fact]
+    public async Task NestFiles_PrintBesideSavedNests_AndNeedNoServerOnTheirOwn()
+    {
+        await SaveAsync("N26-0001", null, Rectangle("1001 A01 PT01", 4));
+        var file = Path.Combine(factory.DirectoryPath, "1001-88R.nest");
+        var nest = new Nest(null) { Units = Units.Inches, Thickness = 0.25, Material = new Material("Synthetic Steel", "Grade A") };
+        nest.Drawings.Add(Rectangle("1001 A02 PT01", 5));
+        await File.WriteAllBytesAsync(file, SheetSizeTrials.Write(nest));
+
+        var mixed = await tools.PrintNest(new[] { file, "N26-0001" }, "parts");
+        Assert.StartsWith($"Wrote {Path.Combine(desktop, "1001-88R + N26-0001.printout.pdf")} (2 page(s)).", mixed);
+        Assert.Contains("- 1001-88R part printouts: 1001 A02 PT01", mixed);
+        Assert.StartsWith($"Error: '{file}' is named twice", await tools.PrintNest(new[] { file, file }, "parts"));
+
+        var machines = new MachineSettingsSource(
+            new SharedSettingsSource(() => new NestStorageSettings(), _ => throw new InvalidOperationException("File mode")),
+            new MachineUserSettingsFile(userSettings), machinesDirectory);
+        var offline = new PrintTools(NestServerContext.FromStorage(new NestStorageSettings()), machines)
+        {
+            UserSettingsPath = userSettings,
+            DefaultFolder = desktop,
+            Now = () => At,
+        };
+        Assert.Contains("- 1001-88R nest report: ", await offline.PrintNest(new[] { file }, "nest"));
+        Assert.StartsWith("Error: OpenNest is not in Database mode", await offline.PrintNest(new[] { file, "N26-0001" }, "nest"));
+        Assert.StartsWith("Error: file not found", await offline.PrintNest(new[] { file + ".nest" }, "nest"));
+        await File.WriteAllTextAsync(file, "not a nest");
+        Assert.StartsWith($"Error: '{file}' could not be read as a nest", await offline.PrintNest(new[] { file }, "nest"));
+    }
+
+    [Fact]
     public async Task Refusals_WriteNothing()
     {
         await SaveAsync("N26-0006", null, Rectangle("1001 A06 PT01", 4));
@@ -267,7 +297,7 @@ public sealed class McpPrintNestTests : IDisposable
         Assert.StartsWith("Error: 'everything' is not a choice", await tools.PrintNest(new[] { "N26-0006" }, "everything"));
         Assert.StartsWith("Error: 'sideways' is not a bend angle",
             await tools.PrintNest(new[] { "N26-0006" }, "parts", bendAngle: "sideways"));
-        Assert.StartsWith("Error: N26-0006 is named twice", await tools.PrintNest(new[] { "N26-0006", "n26-0006" }, "nest"));
+        Assert.StartsWith("Error: 'n26-0006' is named twice", await tools.PrintNest(new[] { "N26-0006", "n26-0006" }, "nest"));
         Assert.StartsWith("Error: Give at least one nest", await tools.PrintNest(Array.Empty<string>(), "nest"));
         Assert.StartsWith("Error: The output must be a .pdf file",
             await tools.PrintNest(new[] { "N26-0006" }, "nest", output: Path.Combine(desktop, "report.txt")));
