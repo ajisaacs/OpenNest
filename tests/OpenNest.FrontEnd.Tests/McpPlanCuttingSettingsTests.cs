@@ -259,4 +259,27 @@ public sealed class McpPlanCuttingSettingsTests : IDisposable
         Assert.Contains("Dropped the pending cutting plan", new SetupTools(session).CreatePlate(48, 96, material: "Aluminum"));
         Assert.StartsWith("Error: no cutting plan", Cutting().ApplyCuttingPlan());
     }
+
+    [Fact]
+    public void BuiltInDefaultsAreInTheNestsUnits()
+    {
+        var machine = McpMachineFolder.Fiber();
+        machine.Materials[0].Thicknesses[0].Cutting = null;
+        folder.Save(machine);
+        Nests().NewNest("Mild Steel", "A36", 6.35, units: "millimeters");
+
+        var metric = folder.Settings().SavedMachineCuttingSettings(session.Nest, out _).Parameters;
+        Assert.Equal(0.0625 * 25.4, metric.PierceClearance, 9);
+        Assert.Equal(12 * 25.4, metric.LongRapidRaiseDistance, 9);
+
+        // The desktop's defaults for a nest whose machine has nothing on file.
+        session.Nest.Machine = null;
+        var builtIn = folder.Settings().DefaultCuttingParameters(session.Nest);
+        Assert.Equal(0.125 * 25.4, Assert.IsType<LineLeadIn>(builtIn.InternalLeadIn).Length, 9);
+        Assert.Equal(0.0625 * 25.4, builtIn.PierceClearance, 9);
+
+        session.Nest.Units = Units.Inches;
+        Assert.Equal(CuttingParametersSerializer.Serialize(new CuttingParameters()),
+            CuttingParametersSerializer.Serialize(folder.Settings().DefaultCuttingParameters(session.Nest)));
+    }
 }

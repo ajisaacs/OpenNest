@@ -85,6 +85,25 @@ public static class MachineCuttingDefaults
         Find(machine, nest) is { } settings ? settings.Kerf * Scale(machine!.Units, nest.Units) : null;
 
     /// <summary>
+    /// The built-in cutting parameters with their lengths, which are written in inches, in
+    /// <paramref name="units"/>; for an inch nest exactly <c>new CuttingParameters()</c>.
+    /// </summary>
+    public static CuttingParameters BuiltIn(Units units)
+    {
+        var parameters = new CuttingParameters();
+        var scale = Scale(Units.Inches, units);
+        if (scale == 1)
+            return parameters;
+        parameters.ExternalLeadIn = Scaled(parameters.ExternalLeadIn, scale);
+        parameters.ExternalLeadOut = Scaled(parameters.ExternalLeadOut, scale);
+        parameters.InternalLeadIn = Scaled(parameters.InternalLeadIn, scale);
+        parameters.InternalLeadOut = Scaled(parameters.InternalLeadOut, scale);
+        parameters.PierceClearance *= scale;
+        parameters.LongRapidRaiseDistance *= scale;
+        return parameters;
+    }
+
+    /// <summary>
     /// Replaces the lead-ins, lead-outs and kerf of <paramref name="parameters"/> with the
     /// machine's for the nest, and its lead-in angle rounding, tabs and pierce when the thickness
     /// sets them (<see cref="ThicknessConfig.Cutting"/>), and records the machine, material and

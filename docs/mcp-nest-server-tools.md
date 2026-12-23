@@ -398,7 +398,8 @@ used:
 and cannot be combined with a file. When the plates' settings are passed over, a note says why and the
 machine's are used; when the machine has none, planning is refused. `settings: plate` uses them all the same,
 with a warning. A machine thickness can leave settings such as tabs and pierce
-unset; those come from this PC's last cutting settings, or the built-in defaults when it has none.
+unset; those come from this PC's last cutting settings, or the built-in defaults, in the nest's
+units, when it has none.
 Edits the desktop kept on this PC for the same machine, material and thickness win over the
 machine's, as they do there. A note under the first line says when either applies. With none of the
 three, planning is refused with the cause.

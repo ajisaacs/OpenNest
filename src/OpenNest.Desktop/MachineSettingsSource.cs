@@ -449,7 +449,7 @@ public sealed class MachineSettingsSource
 
     private CuttingParameters DefaultCuttingParameters(Nest nest, MachineConfig saved)
     {
-        var parameters = LastCuttingParameters();
+        var parameters = ReadLastCuttingParameters() ?? MachineCuttingDefaults.BuiltIn(nest.Units);
         var choices = saved == null ? null : LinkedChoices(saved, nest);
         var machine = MachineProcessRates.Link(saved, nest, choices);
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
