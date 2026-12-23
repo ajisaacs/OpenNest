@@ -57,5 +57,20 @@ without saying why (an Auto Nest still reports its result). Its Edit Nest dialog
 **Status** box, and setting another status there unlocks a cut nest, but unlike WinForms it
 does not apply that change first: the dialog's other edits made at the same time are rolled
 back without a word, so set the status, click Done, then edit again. The nest server
-does not check the status, and of the MCP tools only `save_server_nest` does: it refuses to save over
-a nest that Has Been Cut on the server.
+does not check the status.
+
+## MCP tools
+
+The MCP tools check it themselves:
+
+- Every tool that changes the session's nest refuses one that Has Been Cut (`SessionEdits.ReadOnlyRefusal`)
+  and changes nothing. Loading or making another nest replaces it as usual, and the tools that only
+  read, post, export or print it still work.
+- `save_server_nest` refuses to save over a nest that Has Been Cut on the server. `asNew` still copies
+  it, and the copy starts as Draft, since a cut one could not be saved again; the ledger codes of the
+  sheets the original used are then conflicts to remove or keep (see
+  [save_server_nest](mcp-nest-server-tools.md#save_server_nest)).
+- `renest_server_nest` accepts only Draft and Quote nests, and `make_nests` merges only into Drafts.
+- `update_server_nest` changes a cut nest's saved fields, its status included, which is how an agent
+  unlocks one: set another status, then `load_nest` it again. `update_server_nest_drawings` updates a
+  nest of any status, and its result notes one that is not Draft or Quote.

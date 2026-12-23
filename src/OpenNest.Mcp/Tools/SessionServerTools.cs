@@ -96,6 +96,8 @@ namespace OpenNest.Mcp.Tools
             CancellationToken cancellationToken = default) =>
             _server.RunAsync(async () =>
             {
+                if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                    return readOnly;
                 var (items, error) = await ReadLibraryItemsAsync(drawings, cancellationToken);
                 if (items == null)
                     return Error(error + " Nothing was added.");

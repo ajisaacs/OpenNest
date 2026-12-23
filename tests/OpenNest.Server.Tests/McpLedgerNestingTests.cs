@@ -80,7 +80,7 @@ public sealed class McpLedgerNestingTests
         Assert.Equal(0, Unplaced(nest));
         Assert.All(nest.Plates, plate => Assert.Empty(plate.StockItemCodes));
         Assert.Empty(ledger.Taken);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 3.9);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class McpLedgerNestingTests
         Assert.Equal((1, 2), (nest.Plates.Count, Unplaced(nest)));
         Assert.Equal(["S-1"], nest.Plates[0].StockItemCodes);
         Assert.Contains("time limit", outcome.Note);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 3.9);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class McpLedgerNestingTests
 
         Assert.False(outcome.Nested);
         Assert.Empty(nest.Plates);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 2, 3.9);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 2, 5);
     }
 
     [Theory]

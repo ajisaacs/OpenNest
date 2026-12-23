@@ -98,7 +98,8 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "update_nest", Title = "Update Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
             "Change the session nest's info, machine and plate defaults, as the desktop's Nest > Edit and Nest > Machine do. "
-                + "A nest saved on the nest server is changed with update_server_nest instead. "
+                + "A nest loaded from the nest server is changed with this and then saved there with save_server_nest; "
+                + "update_server_nest changes the saved record itself and leaves the session's copy stale. "
                 + "Omitted fields keep their value; an empty string clears a text field (not name or material). A new "
                 + "machine, material or thickness gives the plate defaults the machine's spacing for them, unless spacing is "
                 + "given. A new machine also gives every plate its support grid; clamps stay as they are. Plates keep their "

@@ -227,6 +227,8 @@ namespace OpenNest.Mcp.Tools
                 double? svgUnitsPerInch = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             if (ToolRefusals.MissingFile(path) is { } missing)
                 return missing;
 
@@ -266,6 +268,8 @@ namespace OpenNest.Mcp.Tools
             [Description("G-code string (only used when shape is 'gcode')")] string gcode = null
         )
         {
+            if (SessionEdits.ReadOnlyRefusal(_session) is { } readOnly)
+                return readOnly;
             // A nest keeps one drawing per name, and a drawing without one cannot join it.
             if (name == null)
                 return "Error: name is required";

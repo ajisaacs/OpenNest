@@ -451,6 +451,23 @@ public sealed class McpSaveServerNestTests : IDisposable
         Assert.StartsWith("Saved N26-0002 revision 2 (was 1).", await tools.SaveServerNest());
     }
 
+    [Fact]
+    public async Task ACutNestInTheSession_TakesNoNewDrawings()
+    {
+        await StoreAsync("N26-0001", NestStatus.HasBeenCut);
+        await input.LoadNest("N26-0001");
+
+        var answers = new[]
+        {
+            input.ImportDrawing(Path.Combine(factory.DirectoryPath, "part.dxf")),
+            input.CreateDrawing("1001 A01 PT02", "rectangle"),
+            await tools.InsertLibraryDrawings([new DrawingQuantityInput { Drawing = "1001 A01 PT03" }]),
+        };
+
+        Assert.All(answers, answer => Assert.StartsWith("Error: this nest Has Been Cut", answer));
+        Assert.Single(session.Nest.Drawings);
+    }
+
     private async Task LoadOrMakeAsync(bool loaded)
     {
         if (!loaded)
