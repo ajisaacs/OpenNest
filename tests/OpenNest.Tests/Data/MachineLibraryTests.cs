@@ -98,6 +98,25 @@ public class MachineLibraryTests
         }
     }
 
+    // The Phoenix post refuses a thickness its table lacks, and cuts with the table's own kerf.
+    [Fact]
+    public void PhoenixMachine_MatchesThePostsFirstProcessForEachThickness()
+    {
+        var processes = new PhoenixPostProcessor(new PhoenixPostConfig()).Config.Processes;
+
+        foreach (var material in Read("hypertherm-hpr260xd-edge-pro.json").Materials)
+        {
+            foreach (var thickness in material.Thicknesses)
+            {
+                var process = processes.FirstOrDefault(p =>
+                    p.MaterialName == material.Name && System.Math.Abs(p.Thickness - thickness.Value) < 0.001);
+                Assert.True(process is not null, $"{material.Name} {thickness.Value}");
+                Assert.Equal(process.Kerf, thickness.Kerf);
+                Assert.Equal(process.PierceTime, thickness.Process?.PierceSeconds);
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Files))]
     public void Machine_IsListedInTheReadme(string file) =>
