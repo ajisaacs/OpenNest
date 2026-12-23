@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -15,7 +16,7 @@ using static OpenNest.Mcp.Database.NestServerText;
 namespace OpenNest.Mcp.Tools
 {
     /// <summary>
-    /// Tools between the session's nest and the nest server: saving it there.
+    /// Tools between the session's nest and the nest server: saving it there and adding library drawings to it.
     /// <c>load_nest</c> (<see cref="InputTools"/>) reads one into the session.
     /// </summary>
     [McpServerToolType]
@@ -71,6 +72,86 @@ namespace OpenNest.Mcp.Tools
                 AppendSaved(sb, saved);
                 return sb.ToString();
             });
+
+        [McpServerTool(Name = "insert_library_drawings", Title = "Insert Library Drawings", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+        [Description("Add drawings from the nest server's library to the session's nest with required quantities, all or none; nothing is placed on a plate. A drawing revision the nest already holds gets the quantity added. A nest without material and thickness takes the first drawing's; a drawing of another material, grade or thickness is added with a warning and without its own cut pins. Refused for other units, another revision of a drawing in the nest, or a name the nest already has.")]
+        public Task<string> InsertLibraryDrawings(
+            [Description("Library drawings to add, each once: [{\"drawing\": id or exact name, \"quantity\": n}]")] DrawingQuantityInput[] drawings,
+            CancellationToken cancellationToken = default) =>
+            _server.RunAsync(async () =>
+            {
+                var (items, error) = await ReadLibraryItemsAsync(drawings, cancellationToken);
+                if (items == null)
+                    return Error(error + " Nothing was added.");
+                var nest = _session.Nest;
+                // Every drawing is checked against the unchanged nest first, so a refusal adds none.
+                var refused = items.Select(item => PlanInsert(nest, item)).Where(insert => insert.IsRefused).ToList();
+                if (refused.Count > 0)
+                    return Error(string.Join(" ", refused.Select(insert => insert.Refusal)) + " Nothing was added.");
+
+                var before = MaterialOf(nest);
+                var sb = new StringBuilder();
+                sb.AppendLine($"Added {items.Count} library drawing(s) to the session's nest:");
+                foreach (var item in items)
+                {
+                    // Planned again here because the first one may have given the nest its material.
+                    var insert = PlanInsert(nest, item);
+                    insert.Apply();
+                    AppendInsert(sb, item.Record, insert);
+                }
+                var after = MaterialOf(nest);
+                sb.AppendLine(after == before
+                    ? $"Nest material: {after}"
+                    : $"The nest had no material or thickness; from these drawings it is now {after}");
+                return sb.ToString();
+            });
+
+        private sealed record LibraryItem(DrawingLibraryRecord Record, byte[] Package, int Quantity);
+
+        // The drawings asked for with their packages, or an error naming the first that cannot be added.
+        private async Task<(List<LibraryItem> Items, string Error)> ReadLibraryItemsAsync(DrawingQuantityInput[] drawings,
+            CancellationToken cancellationToken)
+        {
+            if (drawings is not { Length: > 0 })
+                return (null, "Give at least one library drawing.");
+            var items = new List<LibraryItem>();
+            foreach (var line in drawings)
+            {
+                var (record, error) = await _lookup.ResolveDrawingAsync(line?.Drawing, cancellationToken);
+                if (record == null)
+                    return (null, error);
+                if (line.Quantity is < 1 or > DrawingSetRules.MaxQuantity)
+                    return (null, $"The quantity of '{record.Name}' must be 1 to {DrawingSetRules.MaxQuantity}.");
+                if (items.Any(item => item.Record.Id == record.Id))
+                    return (null, $"'{record.Name}' is listed twice; give it once with the whole quantity.");
+                if (items.Any(item => item.Record.Name == record.Name))
+                    return (null, $"Two of these library drawings are named '{record.Name}', and a nest keeps one drawing per name.");
+                var package = await _server.Library.GetRevisionPackageAsync(record.Id, record.Revision, cancellationToken);
+                if (package == null)
+                    return (null, $"'{record.Name}' revision {record.Revision} is no longer in the library.");
+                items.Add(new LibraryItem(record, package, line.Quantity));
+            }
+            return (items, null);
+        }
+
+        private LibraryDrawingInsert PlanInsert(Nest nest, LibraryItem item) =>
+            LibraryDrawingInsert.Plan(nest, _server.ServerUrl, item.Record, NestServerLookup.ReadPackage(item.Package), item.Quantity);
+
+        private static void AppendInsert(StringBuilder sb, DrawingLibraryRecord record, LibraryDrawingInsert insert)
+        {
+            var drawing = insert.Drawing;
+            var box = drawing.Program.BoundingBox();
+            var quantity = insert.Kind == LibraryInsertKind.AddQuantity
+                ? $"{insert.Quantity} more, {drawing.Quantity.Required} required"
+                : $"{drawing.Quantity.Required} required";
+            sb.AppendLine($"- {drawing.Name} rev {record.Revision}: {Number(box.Length)} x {Number(box.Width)} (X by Y), "
+                + $"{Material(record.MaterialName, record.MaterialGrade, record.Thickness, record.Units)}, {quantity}");
+            foreach (var warning in insert.Warnings)
+                sb.AppendLine("  Warning: " + Echo(warning));
+        }
+
+        private static string MaterialOf(Nest nest) =>
+            Material(nest.Material?.Name, nest.Material?.Grade, nest.Thickness, nest.Units);
 
         // Why the session's nest cannot be a nest on the server; null when it can.
         private static string SaveRefusal(Nest nest)

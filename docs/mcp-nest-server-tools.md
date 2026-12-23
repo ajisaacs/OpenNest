@@ -95,6 +95,7 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 | `get_server_nest` | no | A saved nest: status, material, plate defaults and options, sheets with sizes and utilization, each drawing's required and nested quantity. |
 | `load_nest` | session, replaces | Loads a saved nest into the session for `plan_cutting`, `post_nest` and the export tools, replacing the whole session: the nest and any plates and drawings created in it. It is the same tool that loads a `.nest` file (`InputTools.cs`): its `nest` argument is read as a file when it ends in `.nest` or is a rooted path (a rooted `.cnc`/`.nc` path a loaded post reads is rebuilt from the program instead; see [reading posted programs back](posted-program-import.md)), and otherwise as a saved nest's id or exact name, so a saved nest whose name ends in `.nest` or begins like a rooted path (`/`, `\` or a drive letter) is loaded by id. The record's fields are applied to the archive read (`NestServerLookup.ReadNestAsync`). Loading changes nothing on the server; `save_server_nest` saves the session's nest back there and `save_nest` writes a file. |
 | `save_server_nest` | server, replaces | Saves the session's nest to the nest server, as the next revision of the nest it was loaded from or as a new nest; see below. |
+| `insert_library_drawings` | session, replaces | Adds library drawings, by id or exact name with a quantity, to the session's nest as the desktop's library insert does (`LibraryDrawingInsert`), all or none. A nest with no material, grade or thickness takes the first drawing's, which is why the tool is not adds-only; otherwise a drawing that differs is added with a warning and without its cut pins. A revision the nest already holds gets the quantity added. Refused: other units, another revision of a drawing in the nest, a name the nest already has, a drawing listed twice. Returns each drawing's X-by-Y size, material and required quantity. Tests: `McpInsertLibraryDrawingsTests.cs`. |
 | `print_nest` | file, replaces | The nest report, part printouts or both of one or more saved nests as one PDF, or their part labels; see below. |
 | `export_package` | file, replaces | One or more saved nests or `.nest` files as one zip of part DXFs, a part list and nest reports, with the real names or hidden ones; see below. |
 | `get_release` | no | One release: sets, drawings, notes and its nests with undo state. |
@@ -307,8 +308,8 @@ does:
   - in the session: `load_nest` (the whole session), `clear_plate`, `delete_plate`,
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
-    empty plate's quantity becomes 1, dropping the stock codes of its other sheets) and
-    `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
+    empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
+    `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
     `export_drawing`, `post_nest` and `export_package` only with `overwrite`; `print_nest` replaces its output PDF;
@@ -319,7 +320,7 @@ does:
     merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
-  `fill_plate`, `pack_plate`, `add_library_drawing` (`allowDuplicate` adds another),
+  `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing` (`allowDuplicate` adds another),
   `make_nests`, `renest_server_nest`, `save_server_nest` (each call saves a revision), `test_engine` and `export_package` (generic names record
   a past package each time). A repeat is refused (a drawing or set of that name exists, the
   plate is occupied, the proposal was used, the release is already
