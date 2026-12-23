@@ -833,6 +833,7 @@ namespace OpenNest.Forms
             tabs.TabPages.Add(ControlFactory.Tab("Inside Cuts", BuildInsideCutsTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Tabs & Pierce", BuildTabsPierceTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Process", BuildProcessTab(thickness)));
+            tabs.TabPages.Add(ControlFactory.Tab("Profiles", BuildProfilesTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Cut Off", BuildCutOffTab(thickness.CutOff)));
             tabs.TabPages.Add(ControlFactory.Tab("Spacing", BuildSpacingTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Plate Sizes", BuildPlateSizesTab(thickness)));
@@ -1159,6 +1160,131 @@ namespace OpenNest.Forms
                 + $"{CutTimeEntry.MaximumRate}; pierce up to {CutTimeEntry.ProcessMaximumPierce} s. A blank box uses "
                 + "the cut-time settings on each PC; a blank hole or etch feed uses the feed."));
             return panel;
+        }
+
+        // The lens, nozzle and gas profiles a nest in this thickness picks between (Nest > Edit or
+        // the status bar), the first the default. A refused cell keeps its text, marked with the
+        // reason, while the profile keeps its last valid value.
+        private Control BuildProfilesTab(ThicknessConfig thickness)
+        {
+            var columns = Enum.GetValues<CutProfileTable.Column>();
+            var grid = OpenNest.Controls.GridStyle.Apply(new DataGridView
+            {
+                Name = "profilesGrid",
+                Dock = DockStyle.Fill,
+                AllowUserToAddRows = true,
+                AllowUserToDeleteRows = true,
+                RowHeadersWidth = 28,
+            });
+            foreach (var column in columns)
+            {
+                grid.Columns.Add(new DataGridViewTextBoxColumn
+                {
+                    Name = column.ToString(),
+                    HeaderText = CutProfileTable.Header(
+                        column, LengthUnitSuffix(null), RateUnitSuffix()),
+                    Tag = column,
+                    Width = 80,
+                    SortMode = DataGridViewColumnSortMode.NotSortable,
+                });
+            }
+            var problem = new Label
+            {
+                Name = "profilesProblem",
+                Dock = DockStyle.Bottom,
+                AutoSize = true,
+                ForeColor = Color.DarkRed,
+                Padding = new Padding(0, 4, 0, 0),
+            };
+
+            List<CutProfileConfig> Rows() => grid.Rows.Cast<DataGridViewRow>()
+                .Select(row => row.Tag as CutProfileConfig)
+                .Where(profile => profile != null)
+                .ToList();
+
+            var loading = false;
+
+            void LoadRows()
+            {
+                loading = true;
+                grid.Rows.Clear();
+                foreach (var profile in thickness.Profiles ?? [])
+                {
+                    var cells = columns.Select(c => (object)CutProfileTable.Text(profile, c)).ToArray();
+                    var index = grid.Rows.Add(cells);
+                    grid.Rows[index].Tag = profile;
+                }
+                loading = false;
+                problem.Text = CutProfileTable.Problem(Rows()) ?? "";
+            }
+
+            void Store()
+            {
+                var rows = Rows();
+                thickness.Profiles = CutProfileTable.ToStore(rows);
+                problem.Text = CutProfileTable.Problem(rows) ?? "";
+                MarkDirty();
+            }
+
+            void Move(int step)
+            {
+                var rows = Rows();
+                var index = grid.CurrentCell?.RowIndex ?? -1;
+                var target = index + step;
+                if (index < 0 || index >= rows.Count || target < 0 || target >= rows.Count)
+                    return;
+                var column = grid.CurrentCell.ColumnIndex;
+                (rows[index], rows[target]) = (rows[target], rows[index]);
+                thickness.Profiles = rows;
+                LoadRows();
+                grid.CurrentCell = grid.Rows[target].Cells[column];
+                Store();
+            }
+
+            LoadRows();
+            grid.CellValueChanged += (s, e) =>
+            {
+                if (e.RowIndex < 0 || grid.Rows[e.RowIndex].IsNewRow)
+                    return;
+                var row = grid.Rows[e.RowIndex];
+                var profile = row.Tag as CutProfileConfig ?? new CutProfileConfig();
+                row.Tag = profile;
+                var cell = row.Cells[e.ColumnIndex];
+                var column = (CutProfileTable.Column)grid.Columns[e.ColumnIndex].Tag;
+                cell.ErrorText = CutProfileTable.Set(profile, column, cell.Value?.ToString()) ?? "";
+                // A refused value leaves the profile as it was, so there is nothing to save.
+                if (cell.ErrorText.Length == 0)
+                    Store();
+            };
+            // Deleting a row, or cancelling a new one with Esc, removes its profile too.
+            grid.RowsRemoved += (s, e) =>
+            {
+                if (!loading && (thickness.Profiles?.Count ?? 0) != Rows().Count)
+                    Store();
+            };
+
+            var buttons = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                AutoSize = true,
+                Padding = new Padding(0, 6, 0, 0),
+            };
+            var up = new Button { Name = "profileUp", Text = "Move Up", AutoSize = true };
+            var down = new Button { Name = "profileDown", Text = "Move Down", AutoSize = true };
+            up.Click += (s, e) => Move(-1);
+            down.Click += (s, e) => Move(1);
+            buttons.Controls.Add(up);
+            buttons.Controls.Add(down);
+
+            var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
+            page.Controls.Add(grid);
+            page.Controls.Add(problem);
+            page.Controls.Add(buttons);
+            page.Controls.Add(CreateTabNote(
+                "Ways to cut this thickness on a laser. Nests pick one in Nest > Edit or the status "
+                + "bar; the first row is the default. Its gas picks the library and the program "
+                + "notes the lens and nozzle to load. A blank number uses this thickness's own value."));
+            return page;
         }
 
         // The values the cut-time boxes take (CutTimeEntry), which CutTimeProcess clamps to as well.
