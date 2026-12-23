@@ -371,7 +371,8 @@ before anything changes.
   call wins. A new machine also brings its support grid but not its clamps. `cutProcess` must be one
   the machine's post offers for the material and thickness. Units change, converting the plate
   defaults, clamps and thickness, only while the nest has no drawings, plates or plate options. A
-  changed machine, material, thickness or process drops a pending `plan_cutting` proposal.
+  changed machine, material, thickness or process drops a pending `plan_cutting` proposal, and the answer
+  names the plates whose applied plan was made for the old one. A new `material` in `create_plate` does both too.
   `commonLineUsage` sets when the desktop's Auto Nest and `renest_server_nest` may use
   [common lines](common-line-cutting.md) once the nest is saved; the session's nesting tools place none.
 - `create_plate` takes every omitted setting from the nest's plate defaults, with the clamp rail
@@ -386,12 +387,17 @@ before anything changes.
 used:
 
 1. `cuttingParametersPath`, a cutting settings JSON file.
-2. The planned plates' own saved settings, when they all carry the same ones.
+2. The planned plates' own saved settings, when they all carry the same ones and those are for the nest as
+   it is now (`MachineSettingsSource.CuttingSettingsMismatch`): recorded for its machine, material, grade and
+   thickness, with the kerf its process gives, if it gives one. Settings that do not say what they were
+   recorded for, as from a file made by hand, are used too.
 3. The nest's machine, when it has the nest's material and thickness
    (`MachineSettingsSource.SavedMachineCuttingSettings`: "machine Fiber 1 · Mild Steel A36 0.25 in").
 
 `settings` forces the machine's (`machine`, even on planned plates) or the plates' own (`plate`)
-and cannot be combined with a file. A machine thickness can leave settings such as tabs and pierce
+and cannot be combined with a file. When the plates' settings are passed over, a note says why and the
+machine's are used; when the machine has none, planning is refused. `settings: plate` uses them all the same,
+with a warning. A machine thickness can leave settings such as tabs and pierce
 unset; those come from this PC's last cutting settings, or the built-in defaults when it has none.
 Edits the desktop kept on this PC for the same machine, material and thickness win over the
 machine's, as they do there. A note under the first line says when either applies. With none of the

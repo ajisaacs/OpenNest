@@ -165,4 +165,98 @@ public sealed class McpPlanCuttingSettingsTests : IDisposable
         folder.Settings().SaveLastCuttingParameters(kept);
         Assert.Contains("as last edited on this PC for this job", Cutting().PlanCutting());
     }
+
+    private Plate Applied(MachineConfig? machine = null)
+    {
+        var plate = PlateWithASquare(machine);
+        Cutting().PlanCutting();
+        Assert.StartsWith("Applied", Cutting().ApplyCuttingPlan());
+        return plate;
+    }
+
+    private static MachineConfig FiberWithHalfInch()
+    {
+        var machine = McpMachineFolder.Fiber();
+        var half = McpMachineFolder.Fiber().Materials[0].Thicknesses[0];
+        (half.Value, half.Kerf) = (0.5, 0.02);
+        machine.Materials[0].Thicknesses.Add(half);
+        return machine;
+    }
+
+    [Fact]
+    public void SettingsRecordedForAnotherJobAreNotReused()
+    {
+        var plate = Applied(FiberWithHalfInch());
+
+        var updated = Nests().UpdateNest(thickness: 0.5);
+        Assert.Contains("Warning: plate(s) 0 have an applied cutting plan made for the old", updated);
+
+        var text = Cutting().PlanCutting();
+        Assert.Equal("Cutting settings: machine Fiber 1 · Mild Steel A36 0.5 in", FirstLine(text));
+        Assert.Contains("the plates' own settings were not used: they were recorded for Fiber 1 · Mild Steel A36 0.25", text);
+        Assert.StartsWith("Applied", Cutting().ApplyCuttingPlan());
+        Assert.Equal((0.5, 0.02), (plate.CuttingParameters.Thickness, plate.CuttingParameters.Kerf));
+
+        // Asked for by name they are still used, with a warning.
+        Nests().UpdateNest(thickness: 0.25);
+        text = Cutting().PlanCutting(settings: "plate");
+        Assert.Equal("Cutting settings: saved with the plates", FirstLine(text));
+        Assert.Contains("Warning: they were recorded for Fiber 1 · Mild Steel A36 0.5", text);
+    }
+
+    [Fact]
+    public void AMachineWithoutTheNewJobRefusesRatherThanReuseTheOldSettings()
+    {
+        Applied();
+        Nests().UpdateNest(thickness: 0.5);
+
+        var text = Cutting().PlanCutting();
+
+        Assert.StartsWith("Error: no confirmed cutting settings", text);
+        Assert.Contains("recorded for Fiber 1 · Mild Steel A36 0.25", text);
+        Assert.Contains("Fiber 1 has no Mild Steel A36 0.5 in.", text);
+        Assert.StartsWith("Error: no cutting plan", Cutting().ApplyCuttingPlan());
+    }
+
+    [Fact]
+    public void AnotherProcessesKerfIsNotReused()
+    {
+        var machine = McpMachineFolder.Fiber();
+        machine.Type = MachineType.Laser;
+        machine.Materials[0].Thicknesses[0].Profiles =
+        [
+            new CutProfileConfig { AssistGas = "O2", Kerf = 0.012 }, new CutProfileConfig { AssistGas = "N2", Kerf = 0.02 },
+        ];
+        var plate = Applied(machine);
+        Assert.Equal("Cutting settings: saved with the plates", FirstLine(Cutting().PlanCutting()));
+
+        Assert.Contains("applied cutting plan", Nests().UpdateNest(cutProcess: machine.Materials[0].Thicknesses[0].Profiles[1].Key));
+        var text = Cutting().PlanCutting();
+
+        Assert.Equal(MachineSource, FirstLine(text));
+        Assert.Contains("kerf 0.012 is not the process's 0.02", text);
+        Assert.StartsWith("Applied", Cutting().ApplyCuttingPlan());
+        Assert.Equal(0.02, plate.CuttingParameters.Kerf);
+    }
+
+    [Fact]
+    public void SettingsWithNoRecordedSourceAreUsedWhenTheMachineHasNone()
+    {
+        var plate = PlateWithASquare();
+        plate.CuttingParameters = new CuttingParameters { PierceClearance = 0.05 };
+        Nests().UpdateNest(thickness: 0.5);
+
+        Assert.Equal("Cutting settings: saved with the plates", FirstLine(Cutting().PlanCutting()));
+    }
+
+    [Fact]
+    public void ANewMaterialOnCreatePlateDropsThePendingPlan()
+    {
+        PlateWithASquare();
+        Assert.Contains("Ready to apply", Cutting().PlanCutting());
+
+        Assert.DoesNotContain("Dropped", new SetupTools(session).CreatePlate(48, 96));
+        Assert.Contains("Dropped the pending cutting plan", new SetupTools(session).CreatePlate(48, 96, material: "Aluminum"));
+        Assert.StartsWith("Error: no cutting plan", Cutting().ApplyCuttingPlan());
+    }
 }

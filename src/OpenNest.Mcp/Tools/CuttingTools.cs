@@ -38,7 +38,7 @@ namespace OpenNest.Mcp.Tools
             "Plan cutting for one plate or every occupied plate: whole-part order, contour order, entries and "
                 + "lead-ins regenerated from confirmed cutting settings. Locked parts keep their programs. Nothing "
                 + "changes until apply_cutting_plan. Settings come from cuttingParametersPath, else the plates' "
-                + "own saved settings when they agree, else the nest's machine for its material and thickness (see "
+                + "own saved settings when they agree and were not recorded for another machine, material, thickness or process kerf, else the nest's machine for its material and thickness (see "
                 + "update_nest); without any of them it is refused. The first line names the source. Part numbers in the report are "
                 + "1-based positions in the plate's part list."
         )]
@@ -48,7 +48,7 @@ namespace OpenNest.Mcp.Tools
                 bool keepPartOrder = false,
             [Description("Absolute path to a cutting settings JSON file (the desktop's cutting settings format); omit to use saved settings")]
                 string cuttingParametersPath = null,
-            [Description("Which saved settings: auto (default: the plates' own when they agree, else the machine's), machine (the machine's, even on planned plates) or plate (only the plates' own). Not with cuttingParametersPath")]
+            [Description("Which saved settings: auto (default: the plates' own when they agree and are for this job, else the machine's), machine (the machine's, even on planned plates) or plate (only the plates' own, even from another job, with a warning). Not with cuttingParametersPath")]
                 string settings = "auto",
             CancellationToken cancellationToken = default
         ) => OfflineNotice.AddTo(Plan(plateIndex, keepPartOrder, cuttingParametersPath, settings, cancellationToken), _machines);
@@ -174,9 +174,13 @@ namespace OpenNest.Mcp.Tools
                 return TryReadSettings(path, out parameters, out error);
             }
 
-            if (wanted != "machine" && CuttingParametersSerializer.SharedBy(scope) is { } own)
+            var own = wanted == "machine" ? null : CuttingParametersSerializer.SharedBy(scope);
+            var mismatch = own == null ? null : _machines?.CuttingSettingsMismatch(own, _session.Nest);
+            if (own != null && (mismatch == null || wanted == "plate"))
             {
-                (parameters, source) = (own, "saved with the plates");
+                parameters = own;
+                source = "saved with the plates"
+                    + (mismatch == null ? "" : $"{Environment.NewLine}Warning: {mismatch}. Check that they suit this job.");
                 return true;
             }
             if (wanted == "plate")
@@ -191,10 +195,13 @@ namespace OpenNest.Mcp.Tools
             {
                 parameters = machine.Parameters;
                 source = $"machine {machine.Source}"
+                    + (mismatch == null ? "" : $"{Environment.NewLine}Note: the plates' own settings were not used: {mismatch}.")
                     + (machine.NotFromMachine is { } note ? $"{Environment.NewLine}Note: {note}." : "");
                 return true;
             }
-            var plates = wanted == "auto" ? "the plates do not all carry the same saved settings, and " : "";
+            var plates = mismatch != null ? $"the plates' own settings were not used: {mismatch}; and "
+                : wanted == "auto" ? "the plates do not all carry the same saved settings, and "
+                : "";
             error = $"Error: no confirmed cutting settings: {plates}{missing} Set the machine, material and thickness "
                 + "with update_nest, or pass cuttingParametersPath. Nothing changed.";
             return false;

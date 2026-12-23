@@ -442,13 +442,29 @@ public static class MachineCuttingDefaults
     {
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(nest);
-        if (Find(machine, nest) == null)
-            return false;
+        return Find(machine, nest) != null && IsRecordedFor(parameters, machine!.Name, nest);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="parameters"/> are stamped with <paramref name="machineName"/> and the
+    /// nest's material, grade and thickness, whether or not that machine has settings for them now.
+    /// </summary>
+    public static bool IsRecordedFor(CuttingParameters parameters, string? machineName, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(nest);
         var tolerance = ThicknessToleranceInches * Scale(Units.Inches, nest.Units);
-        return string.Equals(parameters.MachineName, machine!.Name, StringComparison.Ordinal)
-            && string.Equals(parameters.MaterialName, nest.Material.Name, StringComparison.Ordinal)
-            && string.Equals(parameters.Grade ?? "", nest.Material.Grade ?? "", StringComparison.Ordinal)
+        return string.Equals(parameters.MachineName ?? "", machineName ?? "", StringComparison.Ordinal)
+            && string.Equals(parameters.MaterialName ?? "", nest.Material?.Name ?? "", StringComparison.Ordinal)
+            && string.Equals(parameters.Grade ?? "", nest.Material?.Grade ?? "", StringComparison.Ordinal)
             && System.Math.Abs(parameters.Thickness - nest.Thickness) <= tolerance;
+    }
+
+    /// <summary>Whether <paramref name="parameters"/> say which job they came from; a settings file made by hand need not.</summary>
+    public static bool IsRecorded(CuttingParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return !string.IsNullOrWhiteSpace(parameters.MachineName) || !string.IsNullOrWhiteSpace(parameters.MaterialName);
     }
 
     /// <summary>

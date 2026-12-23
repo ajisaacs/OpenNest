@@ -51,13 +51,22 @@ namespace OpenNest.Mcp.Tools
                 return refusal + " No plate was created.";
 
             values.ApplyTo(plate);
-            if (!string.IsNullOrEmpty(material))
-                _session.Nest.Material = new Material(material);
+            var planNotes = string.IsNullOrEmpty(material) ? "" : ChangeMaterial(new Material(material));
             _session.Nest.Plates.Add(plate);
 
             var index = _session.Nest.Plates.Count - 1;
             return $"Created plate {index}: {plate.Size.Width:F1} x {plate.Size.Length:F1}{Environment.NewLine}"
-                + DescribeSettings(plate);
+                + DescribeSettings(plate) + planNotes;
+        }
+
+        // A plan made for another material is not the one to apply or post now.
+        private string ChangeMaterial(Material material)
+        {
+            var before = _session.Nest.Material;
+            _session.Nest.Material = material;
+            return (before?.Name ?? "") == (material.Name ?? "") && (before?.Grade ?? "") == (material.Grade ?? "")
+                ? ""
+                : SessionEdits.AfterJobChange(_session);
         }
 
         [McpServerTool(Name = "update_plate", Title = "Update Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]

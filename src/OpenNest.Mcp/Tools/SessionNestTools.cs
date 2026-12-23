@@ -103,7 +103,8 @@ namespace OpenNest.Mcp.Tools
                 + "machine, material or thickness gives the plate defaults the machine's spacing for them, unless spacing is "
                 + "given. A new machine also gives every plate its support grid; clamps stay as they are. Plates keep their "
                 + "own size and spacing, except an empty last plate still at the old defaults. Units change only while "
-                + "the nest has no drawings, plates or plate options. Lists each change, old -> new; saves nothing."
+                + "the nest has no drawings, plates or plate options. Lists each change, old -> new; saves nothing. "
+                + "Names plates whose applied cutting plan was made for the old machine, material, thickness or process."
         )]
         public string UpdateNest(
             [Description("Nest name")] string name = null,
@@ -188,11 +189,8 @@ namespace OpenNest.Mcp.Tools
             foreach (var (_, text) in changes)
                 sb.AppendLine($"  {text}");
             // A plan made for another machine, material or process is not the one to apply now.
-            if (_session.CuttingProposal != null && changes.Any(change => CuttingFields.Contains(change.Label)))
-            {
-                _session.CuttingProposal = null;
-                sb.AppendLine("  Dropped the pending cutting plan; call plan_cutting again.");
-            }
+            if (changes.Any(change => CuttingFields.Contains(change.Label)))
+                sb.Append(SessionEdits.AfterJobChange(_session));
             sb.Append(DescribeMachineSettings(nest, MachineOf(nest, saved)));
             if (_machines.ProcessPostFor(nest) is { } post && nest.CutProcess.Length > 0 && !Offers(post, nest))
                 sb.AppendLine($"Warning: the machine has no process {NestServerText.Quoted(nest.CutProcess)} for this "

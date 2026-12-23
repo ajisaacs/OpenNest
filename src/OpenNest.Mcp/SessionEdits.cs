@@ -77,6 +77,22 @@ namespace OpenNest.Mcp
             return Finish(session, new[] { plate });
         }
 
+        /// <summary>
+        /// What follows a change of the nest's machine, material, thickness or process: the pending
+        /// cutting plan is dropped, and the plates planned for the old one are named. Returns those
+        /// lines, or an empty string.
+        /// </summary>
+        public static string AfterJobChange(NestSession session)
+        {
+            var planned = session.Nest.Plates.Select((plate, index) => (plate, index))
+                .Where(entry => entry.plate.CuttingPlan != null)
+                .Select(entry => entry.index)
+                .ToList();
+            return DropCuttingProposal(session) + (planned.Count == 0 ? "" :
+                $"Warning: plate(s) {string.Join(", ", planned)} have an applied cutting plan made for the old machine, "
+                + $"material, thickness or process. Plan them again with plan_cutting before posting.{Environment.NewLine}");
+        }
+
         /// <summary>Drops the pending cutting plan, if any, and returns the line that says so.</summary>
         public static string DropCuttingProposal(NestSession session)
         {

@@ -8,6 +8,7 @@ using OpenNest.CutOffs;
 using OpenNest.Data;
 using OpenNest.Forms;
 using OpenNest.IO;
+using OpenNest.Math;
 
 namespace OpenNest.Desktop;
 
@@ -453,10 +454,10 @@ public sealed class MachineSettingsSource
         var machine = MachineProcessRates.Link(saved, nest, choices);
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, machine, nest))
             MachineCuttingDefaults.ApplyTo(parameters, machine, nest);
-        else if (MachineProcessRates.NestRates(saved, nest, choices)?.Kerf != null)
+        else
             // The user's own lead edits stay, but a kerf the process gives is the process's, not a
             // setting to keep.
-            parameters.Kerf = MachineCuttingDefaults.KerfFor(machine, nest) ?? parameters.Kerf;
+            parameters.Kerf = ProcessKerf(saved, nest) ?? parameters.Kerf;
         return parameters;
     }
 
@@ -475,6 +476,36 @@ public sealed class MachineSettingsSource
             ? null
             : new MachineCuttingSettings(DefaultCuttingParameters(nest, saved), CuttingSourceName(nest, saved),
                 NotFromMachine(nest, saved));
+    }
+
+    /// <summary>
+    /// Why cutting settings saved with a plate of <paramref name="nest"/> are not for the job it is
+    /// now, continuing "the settings were not used:": they were recorded for another machine, material
+    /// or thickness, or hold a kerf other than the one the nest's process gives. Null when they fit,
+    /// and when they do not say what they were recorded for. Writes no machine.
+    /// </summary>
+    public string CuttingSettingsMismatch(CuttingParameters parameters, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(nest);
+        if (!MachineCuttingDefaults.IsRecorded(parameters))
+            return null;
+        var saved = FindSavedMachine(nest.Machine);
+        if (!MachineCuttingDefaults.IsRecordedFor(parameters, saved?.Name ?? nest.Machine?.Name, nest))
+            return $"they were recorded for {parameters.MachineName ?? "no machine"} · "
+                + CuttingJobName(parameters.MaterialName, parameters.Grade, parameters.Thickness, nest.Units);
+        return ProcessKerf(saved, nest) is { } kerf && !kerf.IsEqualTo(parameters.Kerf)
+            ? $"their kerf {parameters.Kerf:0.####} is not the process's {kerf:0.####}"
+            : null;
+    }
+
+    // The kerf the nest's process gives, in the nest's units; null when the process gives none.
+    private double? ProcessKerf(MachineConfig saved, Nest nest)
+    {
+        var choices = saved == null ? null : LinkedChoices(saved, nest);
+        return MachineProcessRates.NestRates(saved, nest, choices)?.Kerf == null
+            ? null
+            : MachineCuttingDefaults.KerfFor(MachineProcessRates.Link(saved, nest, choices), nest);
     }
 
     // The settings DefaultCuttingParameters takes from this PC although the machine has the thickness.
@@ -546,8 +577,10 @@ public sealed class MachineSettingsSource
         $"{machine.Name} · {CuttingJobName(nest)}";
 
     private static string CuttingJobName(Nest nest) =>
-        $"{NestMaterialChoices.Text(nest.Material.Name, nest.Material.Grade)} "
-        + $"{nest.Thickness:0.####} {UnitsHelper.GetShortString(nest.Units)}";
+        CuttingJobName(nest.Material.Name, nest.Material.Grade, nest.Thickness, nest.Units);
+
+    private static string CuttingJobName(string material, string grade, double thickness, Units units) =>
+        $"{NestMaterialChoices.Text(material, grade)} {thickness:0.####} {UnitsHelper.GetShortString(units)}";
 
     /// <summary>
     /// Saves cutting settings edited for <paramref name="nest"/>: on the machine's thickness
