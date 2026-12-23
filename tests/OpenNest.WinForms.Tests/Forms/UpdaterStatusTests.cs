@@ -16,6 +16,22 @@ public class UpdaterStatusTests
     }
 
     [Fact]
+    public void Dispose_TakesTheArrowOffTheLabelThatOutlivesIt()
+    {
+        using var form = new System.Windows.Forms.Form();
+        using var strip = new System.Windows.Forms.StatusStrip();
+        form.Controls.Add(strip);
+        var status = new UpdaterStatus(form, strip);
+        var label = strip.Items["updateStatusLabel"];
+        Assert.NotNull(label.Image);
+
+        status.Dispose();
+
+        // A disposed bitmap left on a live label throws "Parameter is not valid" at the next paint.
+        Assert.Null(label.Image);
+    }
+
+    [Fact]
     public void DrawArrow_IsGreenInTheMiddleAndClearInTheCorners()
     {
         using var arrow = UpdaterStatus.DrawArrow(32);

@@ -120,6 +120,9 @@ namespace OpenNest.Forms
         public void Dispose()
         {
             updater.Dispose();
+            // The strip outlives this object while the main form tears down (closing a running
+            // simulator pumps messages then), so take the arrow off the label before freeing it.
+            label.Image = null;
             arrow.Dispose();
         }
 
