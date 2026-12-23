@@ -74,6 +74,30 @@ public class BomImportFormTests
     }
 
     [Fact]
+    public void AQuantityThatIsNotAWholeNumber_CreatesNothingUntilItIsTyped()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            files.WriteSquare("acceptance-square");
+            var item = Item("acceptance-square", qty: 1);
+            item.Qty = null;
+            item.UnreadQty = "12 EA";
+            using var form = Show(out var parts);
+            form.LoadRows(BomImportRows.Build(new List<BomItem> { item }, files.Folder));
+
+            Assert.Equal("Qty \"12 EA\" not read", parts.Rows[0].Cells["colStatus"].Value);
+            Assert.False(Field<Button>(form, "btnCreateNests").Enabled);
+
+            Assert.True(Edit(parts, 0, "colQty", "12"));
+
+            Assert.Equal("Ready", parts.Rows[0].Cells["colStatus"].Value);
+            Assert.Equal(12, GroupTotal(form, 0));
+            Assert.True(Field<Button>(form, "btnCreateNests").Enabled);
+        });
+    }
+
+    [Fact]
     public void DuplicateRows_CreateNestsButtonImportsOneDrawingWithCombinedQuantity()
     {
         RunSta(() =>

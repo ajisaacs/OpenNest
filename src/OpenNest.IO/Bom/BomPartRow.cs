@@ -20,6 +20,9 @@ public enum BomRowStatus
     /// <summary>Drawing found but the quantity is below 1.</summary>
     NeedsQuantity,
 
+    /// <summary>Drawing found but the BOM's quantity is not a whole number, and none was given for it.</summary>
+    UnreadQuantity,
+
     /// <summary>No drawing file matches the row's file name.</summary>
     NoDrawing,
 
@@ -53,8 +56,14 @@ public class BomPartRow : INotifyPropertyChanged
 
     public string FileName { get; set; }
 
-    /// <summary>The quantity the BOM gave, unchanged by edits; null when blank.</summary>
+    /// <summary>The quantity the BOM gave, unchanged by edits; null when blank or unread.</summary>
     public int? BomQty { get; set; }
+
+    /// <summary>
+    /// The BOM's quantity text when it is not a whole number ("12 EA", 2.9), unchanged by edits;
+    /// null otherwise. The row has no quantity until one is given.
+    /// </summary>
+    public string UnreadQty { get; set; }
 
     /// <summary>
     /// The quantity to import. Set it only to a value accepted by
@@ -126,13 +135,16 @@ public class BomPartRow : INotifyPropertyChanged
                 return BomRowStatus.NeedsMaterial;
             if (Thickness is not double t || !double.IsFinite(t) || t <= 0)
                 return BomRowStatus.NeedsThickness;
-            if (Qty is not int q || q < 1)
+            if (Qty is not int q)
+                return UnreadQty == null ? BomRowStatus.NeedsQuantity : BomRowStatus.UnreadQuantity;
+            if (q < 1)
                 return BomRowStatus.NeedsQuantity;
             return BomRowStatus.Ready;
         }
     }
 
-    public string StatusText => Describe(Status);
+    public string StatusText =>
+        Status == BomRowStatus.UnreadQuantity ? $"Qty \"{UnreadQty}\" not read" : Describe(Status);
 
     /// <summary>
     /// True when the row has a drawing, so the operator can complete its
@@ -178,6 +190,7 @@ public class BomPartRow : INotifyPropertyChanged
             BomRowStatus.NeedsMaterial => "Needs material",
             BomRowStatus.NeedsThickness => "Needs thickness",
             BomRowStatus.NeedsQuantity => "Needs quantity",
+            BomRowStatus.UnreadQuantity => "Quantity not read",
             BomRowStatus.NoDrawing => "No drawing found",
             BomRowStatus.SeveralDrawings => "Several drawings found",
             BomRowStatus.NoFileName => "No file name",

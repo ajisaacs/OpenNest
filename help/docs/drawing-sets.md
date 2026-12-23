@@ -66,7 +66,9 @@ spreadsheet into a new set.
    and enter the **Customer**, then click **Read BOM**.
 2. OpenNest matches each drawing to the library. It uses a library drawing that's
    already the same, adds a revision when only the geometry changed, or adds a new
-   library drawing. Rows it can't use are listed grayed out with the reason.
+   library drawing. Rows it can't use are listed grayed out with the reason. For
+   a quantity that isn't a whole number, such as `12 EA`, correct the BOM and click
+   **Read BOM** again.
 3. Click **Create Set...**. If the import changes the library, OpenNest lists every
    change and asks first. Then the set editor opens with the new set. Check it and
    click **Save**.

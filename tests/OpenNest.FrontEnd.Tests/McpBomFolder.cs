@@ -27,7 +27,7 @@ internal sealed class McpBomFolder : IDisposable
     }
 
     /// <summary>Writes the BOM; its first row is worksheet row 2.</summary>
-    public string Bom(params (string? Name, int? Quantity, string? Material, object? Thickness)[] rows)
+    public string Bom(params (string? Name, object? Quantity, string? Material, object? Thickness)[] rows)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Parts");
@@ -38,7 +38,7 @@ internal sealed class McpBomFolder : IDisposable
         {
             var (name, quantity, material, thickness) = rows[i];
             sheet.Cell(i + 2, 1).Value = name;
-            sheet.Cell(i + 2, 2).Value = quantity;
+            sheet.Cell(i + 2, 2).Value = XLCellValue.FromObject(quantity);
             sheet.Cell(i + 2, 3).Value = material;
             sheet.Cell(i + 2, 4).Value = XLCellValue.FromObject(thickness);
         }

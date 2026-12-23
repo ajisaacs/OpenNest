@@ -554,6 +554,8 @@ namespace OpenNest.Forms
 
             if (e.ColumnIndex == colQty.Index && part.QtyAssumed)
                 e.ToolTipText = "The BOM has no quantity for this part; 1 is used.";
+            else if (part.Status == BomRowStatus.UnreadQuantity && (e.ColumnIndex == colQty.Index || e.ColumnIndex == colStatus.Index))
+                e.ToolTipText = $"The BOM's quantity \"{part.UnreadQty}\" is not a whole number. Type the quantity in the Qty cell.";
             else if (e.ColumnIndex == colFileName.Index && !string.IsNullOrWhiteSpace(part.DxfPath))
                 e.ToolTipText = part.DxfPath;
             else if (e.ColumnIndex == colStatus.Index)

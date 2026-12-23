@@ -236,6 +236,22 @@ public sealed class McpBomToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task AQuantityThatIsNotAWholeNumber_IsNeverTakenAsAnother()
+    {
+        bom.Drawing("PT01");
+        bom.Bom(("PT01", "12 EA", Steel, 0.25), ("PT01", 2.9, Steel, 0.25));
+
+        var read = Tools().ReadBom(bom.BomPath);
+        Assert.Contains("Row 2: PT01 | qty not read: \"12 EA\"", read);
+        Assert.Contains("qty not read: \"2.9\"", read);
+        Assert.DoesNotContain("assumed", read);
+        AssertRefused(await Tools().ImportBom(bom.BomPath), "2 row(s) cannot be imported");
+
+        await Tools().ImportBom(bom.BomPath, overrides: [new BomRowInput { Row = 2, Quantity = 12 }, new BomRowInput { Row = 3, Quantity = 3 }]);
+        Assert.Equal(15, Assert.Single(session.Nest.Drawings).Quantity.Required);
+    }
+
+    [Fact]
     public async Task ImportBom_ReportsADrawingThatDoesNotImport_AndMakesTheRest()
     {
         bom.Drawing("PT01");

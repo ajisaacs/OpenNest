@@ -15,7 +15,7 @@ public static class BomImportRows
     /// name gets the drawing it matches in <paramref name="dxfFolder"/>
     /// (or, when that folder holds no drawings itself, in its subfolders),
     /// whether or not its material and thickness are filled in. A blank
-    /// BOM quantity becomes 1, marked as assumed.
+    /// BOM quantity becomes 1, marked as assumed; one that is not a whole number stays without one.
     /// </summary>
     public static List<BomPartRow> Build(List<BomItem> items, string dxfFolder)
     {
@@ -24,14 +24,16 @@ public static class BomImportRows
 
         foreach (var item in items)
         {
+            var blankQty = item.Qty == null && item.UnreadQty == null;
             var row = new BomPartRow
             {
                 SheetRow = item.SheetRow,
                 ItemNum = item.ItemNum,
                 FileName = item.FileName,
                 BomQty = item.Qty,
-                Qty = item.Qty ?? 1,
-                QtyAssumed = item.Qty == null,
+                UnreadQty = item.UnreadQty,
+                Qty = item.Qty ?? (blankQty ? 1 : null),
+                QtyAssumed = blankQty,
                 Description = item.Description,
                 Material = item.Material,
                 Thickness = item.Thickness,

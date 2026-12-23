@@ -17,6 +17,7 @@ namespace OpenNest.IO.Bom
 
         private static readonly PropertyInfo FileNameProperty = typeof(BomItem).GetProperty(nameof(BomItem.FileName));
         private static readonly PropertyInfo PartNameProperty = typeof(BomItem).GetProperty(nameof(BomItem.PartName));
+        private static readonly PropertyInfo QtyProperty = typeof(BomItem).GetProperty(nameof(BomItem.Qty));
         private static readonly PropertyInfo ThicknessProperty = typeof(BomItem).GetProperty(nameof(BomItem.Thickness));
 
         private readonly XLWorkbook workbook;
@@ -52,6 +53,8 @@ namespace OpenNest.IO.Bom
                 var item = new BomItem { SheetRow = rowIndex };
                 foreach (var (property, column) in columns)
                     property.SetValue(item, Read(worksheet.Cell(rowIndex, column), property));
+                if (columns.TryGetValue(QtyProperty, out var qtyColumn) && item.Qty == null)
+                    item.UnreadQty = worksheet.Cell(rowIndex, qtyColumn).ToTextOrNull();
                 items.Add(item);
             }
 
@@ -60,6 +63,8 @@ namespace OpenNest.IO.Bom
 
         private static object Read(IXLCell cell, PropertyInfo property)
         {
+            if (property == QtyProperty)
+                return cell.ToQuantityOrNull();
             var type = property.PropertyType;
             if (type == typeof(int?))
                 return cell.ToIntOrNull();

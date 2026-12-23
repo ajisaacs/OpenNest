@@ -249,6 +249,30 @@ public sealed class BomSetImportTests : IDisposable
         SavedBy = "synthetic operator",
     };
 
+    [Fact]
+    public void Build_LeavesOutAQuantityThatIsNotAWholeNumber_EvenWithNoMaterial()
+    {
+        WriteSquare("BARE", 1);
+        var items = new List<BomItem> { Item(1, "BARE", null, null, null), Item(2, "BARE", null, "Steel", 0.25), Item(3, "BARE", 0, null, null) };
+        items[0].UnreadQty = "12 EA";
+        items[1].UnreadQty = "2.9";
+
+        var rows = BomImportRows.Build(items, folder);
+        var set = BomSetDrawings.Build(rows, Units.Inches);
+
+        Assert.Equal((BomRowStatus.UnreadQuantity, "Qty \"2.9\" not read", false), (rows[1].Status, rows[1].StatusText, rows[1].QtyAssumed));
+        Assert.True(rows[1].IsEditable);
+        Assert.Empty(BomImportGroups.Build(rows));
+        Assert.Contains("1 needs a quantity", BomImportSummary.Describe(rows));
+        Assert.Empty(set.Drawings);
+        Assert.Equal(["quantity \"12 EA\" is not a whole number", "quantity \"2.9\" is not a whole number", "quantity is below 1"],
+            set.Skipped.Select(skip => skip.Reason));
+
+        Assert.True(rows[1].TrySetQuantity("3"));
+        Assert.Equal(BomRowStatus.Ready, rows[1].Status);
+        Assert.Equal(3, Assert.Single(BomSetDrawings.Build(rows, Units.Inches).Drawings).Quantity);
+    }
+
     private static BomItem Item(int itemNum, string? fileName, int? qty, string? material, double? thickness) => new()
     {
         ItemNum = itemNum,

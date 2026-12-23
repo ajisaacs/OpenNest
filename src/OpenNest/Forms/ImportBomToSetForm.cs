@@ -161,7 +161,7 @@ namespace OpenNest.Forms
                     skip.Row.ItemNum is int item ? $"{skip.Name} (item {item})" : skip.Name,
                     skip.Row.Material ?? "",
                     skip.Row.Thickness is double t ? t.ToString("0.####") : "",
-                    skip.Row.Qty?.ToString() ?? "",
+                    skip.Row.Qty?.ToString() ?? skip.Row.UnreadQty ?? "",
                     "Not imported: " + skip.Reason,
                     "");
                 drawingGrid.Rows[index].DefaultCellStyle.ForeColor = Color.Gray;

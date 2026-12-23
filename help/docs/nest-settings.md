@@ -263,7 +263,8 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
    found**, double-click it and choose the file; if you added the file to the folder,
    press Enter in **Drawings folder** to match the parts again. **Several drawings
    found** means more than one subfolder has a file of that name: double-click the row
-   and choose the right one. Right-click a row to leave it out.
+   and choose the right one. **Qty "12 EA" not read** means the BOM's quantity isn't a
+   whole number: type it in the **Qty** cell. Right-click a row to leave it out.
 5. Check **Nests to create**. There is one nest per material and thickness. **Plate
    Sizes** lists every sheet size the machine has for that material and thickness on the
    **Plate Sizes** tab in **Tools > Machine Configuration...**; Auto Nest chooses among
@@ -278,7 +279,8 @@ Most drawings come in through the [CAD Converter](cad-converter.md) or the
 
 The BOM needs a sheet whose first row has a **File Name** or **Part Name** column; a
 sheet named **Parts** is looked at first. **Qty**, **Material**, **Thickness** and
-**Description** columns are used when they're there.
+**Description** columns are used when they're there. A part with a blank **Qty** counts
+as 1.
 
 If the drawings folder has no drawings of its own, its subfolders are searched, and the
 line at the bottom of the window says how many drawings came from subfolders. Point to

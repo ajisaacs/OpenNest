@@ -114,6 +114,44 @@ public sealed class BomReaderTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("12 EA", null)]
+    [InlineData(2.9, null)]
+    [InlineData("2.9", null)]
+    [InlineData("two", null)]
+    [InlineData("1,20", null)]
+    [InlineData("1.200", null)]
+    [InlineData("99999999999", null)]
+    [InlineData(3e10, null)]
+    [InlineData(true, null)]
+    [InlineData("1,200", 1200)]
+    [InlineData("1,234,567", 1234567)]
+    [InlineData(" 12 ", 12)]
+    [InlineData(12.0, 12)]
+    [InlineData(0, 0)]
+    [InlineData("-3", -3)]
+    [InlineData("  ", null)]
+    public void ReadsAQuantity_OnlyWhenItIsAWholeNumber(object value, int? expected)
+    {
+        var path = Write(book => Sheet(book, "Parts", ["File Name", "Qty"], ["PT01", value]));
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            var item = Assert.Single(Read(path));
+            Assert.Equal(expected, item.Qty);
+            // What was not read is kept as the BOM has it, except a blank.
+            var blank = value is string text && string.IsNullOrWhiteSpace(text);
+            Assert.Equal(expected == null && !blank, item.UnreadQty != null);
+            if (value is "12 EA")
+                Assert.Equal("12 EA", item.UnreadQty);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
     [Fact]
     public void ReadsAWorkbookAnotherProgramHasOpen()
     {

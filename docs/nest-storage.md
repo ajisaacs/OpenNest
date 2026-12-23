@@ -739,8 +739,8 @@ Add to Release as its only buttons; File > Import BOM stays the familiar way in.
    as in File-mode BOM import (`BomImportRows`). Rows that name the same file with
    the same material (ignoring case) and thickness are one drawing needing their
    total quantity, which becomes its quantity per set (`BomSetDrawings`). Rows
-   with no file name, no drawing file or a quantity below 1, and files that fail
-   to import, are listed grayed and left out. Rows with no material or thickness
+   with no file name, no drawing file or a quantity that is below 1 or not a whole
+   number (`12 EA`), and files that fail to import, are listed grayed and left out. Rows with no material or thickness
    are kept: the drawing is stored with a blank material and thickness 0, and the
    set editor's note column leads to Edit Drawing to fix it before Make Nests.
 2. Each drawing is matched to the library (`OpenNest.Data.DrawingSetImport`) by

@@ -11,8 +11,15 @@ namespace OpenNest.IO.Bom
         [Column("File Name")]
         public string FileName { get; set; }
 
+        /// <summary>The whole number in the quantity column; null when it is blank or holds anything else.</summary>
         [Column("Qty", "Quantity")]
         public int? Qty { get; set; }
+
+        /// <summary>
+        /// The quantity column's text when it is not a whole number, such as "12 EA" or 2.9; null
+        /// when <see cref="Qty"/> was read or the cell is blank.
+        /// </summary>
+        public string UnreadQty { get; set; }
 
         [Column("Description")]
         public string Description { get; set; }

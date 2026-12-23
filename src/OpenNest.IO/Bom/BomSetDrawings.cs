@@ -95,8 +95,8 @@ public sealed class BomSetDrawings
     /// Imports each drawing file named by <paramref name="rows"/> once and packages it in
     /// <paramref name="units"/>. Rows naming the same file with the same material
     /// (ignoring case) and thickness become one drawing needing their total quantity.
-    /// Rows with no file name, no drawing file, several drawing files or a quantity below 1,
-    /// and files that fail to import, are skipped with a reason.
+    /// Rows with no file name, no drawing file, several drawing files, a quantity below 1 or one
+    /// that is not a whole number, and files that fail to import, are skipped with a reason.
     /// </summary>
     public static BomSetDrawings Build(IEnumerable<BomPartRow> rows, Units units)
     {
@@ -105,24 +105,10 @@ public sealed class BomSetDrawings
         var kept = new List<BomPartRow>();
         foreach (var row in rows)
         {
-            switch (row.Status)
-            {
-                case BomRowStatus.NoFileName:
-                    skipped.Add(new BomSetSkip(row, RowName(row), "no file name"));
-                    break;
-                case BomRowStatus.NoDrawing:
-                    skipped.Add(new BomSetSkip(row, RowName(row), "no drawing file found"));
-                    break;
-                case BomRowStatus.SeveralDrawings:
-                    skipped.Add(new BomSetSkip(row, RowName(row), "several drawing files of this name found"));
-                    break;
-                case BomRowStatus.NeedsQuantity:
-                    skipped.Add(new BomSetSkip(row, RowName(row), "quantity is below 1"));
-                    break;
-                default:
-                    kept.Add(row);
-                    break;
-            }
+            if (SkipReason(row) is { } reason)
+                skipped.Add(new BomSetSkip(row, RowName(row), reason));
+            else
+                kept.Add(row);
         }
 
         var drawings = new List<BomSetDrawing>();
@@ -154,7 +140,7 @@ public sealed class BomSetDrawings
                     Path.GetFileNameWithoutExtension(first.DxfPath),
                     (first.Material ?? "").Trim(),
                     group.Key.Thickness,
-                    group.Sum(r => (long)(r.Qty ?? 1)),
+                    group.Sum(r => (long)r.Qty.Value),
                     first.DxfPath,
                     group.ToList(),
                     file.Drawing,
@@ -165,6 +151,18 @@ public sealed class BomSetDrawings
 
         return new BomSetDrawings(drawings, skipped);
     }
+
+    // Why the row cannot join the set; null when it can. The quantity is asked apart from the
+    // status, which names a missing material or thickness first and those rows are kept.
+    private static string SkipReason(BomPartRow row) => row.Status switch
+    {
+        BomRowStatus.NoFileName => "no file name",
+        BomRowStatus.NoDrawing => "no drawing file found",
+        BomRowStatus.SeveralDrawings => "several drawing files of this name found",
+        _ when row.Qty >= 1 => null,
+        _ when row.Qty == null && row.UnreadQty != null => $"quantity \"{row.UnreadQty}\" is not a whole number",
+        _ => "quantity is below 1",
+    };
 
     private static (Drawing, byte[], string) Import(string path, Units units)
     {

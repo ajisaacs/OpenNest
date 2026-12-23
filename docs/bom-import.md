@@ -22,7 +22,12 @@ the workbook with `BomReader` and match its rows to drawing files with `BomImpor
   `1 1/2`, `6 mm`). Text is read with a decimal point, or the PC's decimal comma where it has
   one; a point is never a thousands mark. The unit is not converted: the number is the thickness in the units of the
   nests being made. A gauge alone (`16GA`) is not read and leaves the row needing a thickness.
-- A blank quantity counts as 1 and is marked as assumed.
+- A blank quantity counts as 1 and is marked as assumed. Any other quantity must be a whole number
+  (`BomQuantity`): `12 EA` or 2.9 is never rounded or taken as 1. Its text is kept
+  (`BomPartRow.UnreadQty`) and the row says **Qty "12 EA" not read** (`BomRowStatus.UnreadQuantity`),
+  making no nest until a quantity is given. A thousands separator is read only where it is the PC's
+  own and every group has three digits: `1,200` is 1200 on a PC that writes thousands so and is not
+  read on one with a decimal comma, and `1.200` the other way round.
 
 ## Drawing files
 
@@ -101,7 +106,8 @@ workbook's own by default) with the same `BomReader`, `BomImportRows` and `BomIm
 changes nothing.
 
 - Each row is listed with its number in the worksheet (the header is row 1), name, quantity,
-  material, thickness, drawing file and status; an assumed quantity says so. Rows that cannot be
+  material, thickness, drawing file and status; an assumed quantity says so, and one that is not a
+  whole number is shown as the BOM has it and needs an override. Rows that cannot be
   imported as they stand come first, with what each needs. A drawing is never guessed.
 - Each nest is listed with its name, material and grade, part types, copies, and the plate sizes and
   spacing of the machine (`BomGroupNests` in `OpenNest.Desktop`, which the dialog uses too).

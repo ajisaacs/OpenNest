@@ -20,7 +20,7 @@ public static class BomImportSummary
         var parts = new List<string> { $"{Count(BomRowStatus.Ready)} ready" };
         Add(parts, Count(BomRowStatus.NeedsMaterial), "needs a material", "need a material");
         Add(parts, Count(BomRowStatus.NeedsThickness), "needs a thickness", "need a thickness");
-        Add(parts, Count(BomRowStatus.NeedsQuantity), "needs a quantity", "need a quantity");
+        Add(parts, Count(BomRowStatus.NeedsQuantity) + Count(BomRowStatus.UnreadQuantity), "needs a quantity", "need a quantity");
         Add(parts, Count(BomRowStatus.NoDrawing), "no drawing found", "no drawing found");
         Add(parts, Count(BomRowStatus.SeveralDrawings), "several drawings found", "several drawings found");
         Add(parts, Count(BomRowStatus.NoFileName), "no file name", "no file name");

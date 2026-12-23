@@ -155,6 +155,7 @@ public class BomPartRowTests
                 "Needs material",
                 "Needs thickness",
                 "Needs quantity",
+                "Quantity not read",
                 "No drawing found",
                 "Several drawings found",
                 "No file name",

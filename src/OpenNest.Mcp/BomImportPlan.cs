@@ -194,13 +194,18 @@ internal sealed class BomImportPlan
             + $"{Or(row.Material, "no material")} | {thickness} | {Or(row.DxfPath, "no drawing")} | {StatusOf(row)}");
     }
 
-    private static string Quantity(BomPartRow row) =>
-        row.QtyAssumed ? "qty 1 (assumed: the BOM gives none)" : $"qty {row.Qty}";
+    private static string Quantity(BomPartRow row)
+    {
+        if (row.QtyAssumed)
+            return "qty 1 (assumed: the BOM gives none)";
+        return row.Qty == null && row.UnreadQty != null ? $"qty not read: \"{row.UnreadQty}\"" : $"qty {row.Qty}";
+    }
 
     private static string StatusOf(BomPartRow row) => row.Status switch
     {
         BomRowStatus.NoDrawing => "No drawing found: the folder has no .dxf or .dwg of this name; give drawingPath",
         BomRowStatus.SeveralDrawings => "Several drawings found: more than one subfolder has this name; give drawingPath",
+        BomRowStatus.UnreadQuantity => "Needs quantity: the BOM's is not a whole number; give quantity",
         BomRowStatus.NoFileName => "No file name in the BOM; give drawingPath",
         _ => row.StatusText + (row.FromSubfolder ? " (drawing from a subfolder)" : ""),
     };
