@@ -18,10 +18,12 @@ namespace OpenNest.Mcp;
 /// </summary>
 internal sealed class BomImportPlan
 {
+    private readonly MachineSettingsSource _source;
     private NestDefaultsStatus _defaultsStatus;
 
-    private BomImportPlan(string bomPath, string folder)
+    private BomImportPlan(MachineSettingsSource source, string bomPath, string folder)
     {
+        _source = source;
         BomPath = bomPath;
         Folder = folder;
     }
@@ -50,7 +52,7 @@ internal sealed class BomImportPlan
     public static BomImportPlan Read(MachineSettingsSource source, string path, string drawingsFolder, string units,
         string machine, out string error)
     {
-        if (!TryFindFiles(path, drawingsFolder, out var plan, out error)
+        if (!TryFindFiles(source, path, drawingsFolder, out var plan, out error)
             || !SessionNestTools.TryParseUnits(units, out var chosenUnits, out error))
             return null;
 
@@ -66,7 +68,8 @@ internal sealed class BomImportPlan
         return plan.TryReadRows(out error) ? plan : null;
     }
 
-    private static bool TryFindFiles(string path, string drawingsFolder, out BomImportPlan plan, out string error)
+    private static bool TryFindFiles(MachineSettingsSource source, string path, string drawingsFolder,
+        out BomImportPlan plan, out string error)
     {
         plan = null;
         path = path?.Trim() ?? "";
@@ -76,7 +79,7 @@ internal sealed class BomImportPlan
         {
             var folder = drawingsFolder?.Trim() ?? Path.GetDirectoryName(path);
             if (Path.IsPathRooted(folder) && Directory.Exists(folder))
-                plan = new BomImportPlan(path, folder);
+                plan = new BomImportPlan(source, path, folder);
             else
                 error = Error($"the drawings folder must be the absolute path of an existing folder: {folder}");
         }
@@ -102,10 +105,72 @@ internal sealed class BomImportPlan
         return error == null;
     }
 
+    /// <summary>
+    /// Puts <paramref name="overrides"/> in place of what the BOM gives and takes the skipped rows
+    /// out. Null, or the first refusal; the plan is then not to be used.
+    /// </summary>
+    public string Apply(IReadOnlyList<BomRowInput> overrides)
+    {
+        var used = new HashSet<int>();
+        foreach (var input in overrides ?? Array.Empty<BomRowInput>())
+        {
+            var row = Rows.FirstOrDefault(r => r.SheetRow == input?.Row);
+            if (row == null)
+                return Error($"the BOM has no part in row {input?.Row}; read_bom lists the row numbers.");
+            if (!used.Add(input.Row))
+                return Error($"row {input.Row} is overridden twice.");
+            if (Refusal(input) is { } refusal)
+                return Error($"row {input.Row}: {refusal}");
+            Apply(row, input);
+        }
+        Rows = Rows.Except(Skipped).ToList();
+        return null;
+    }
+
+    /// <summary>The rows the overrides left out.</summary>
+    public List<BomPartRow> Skipped { get; } = new();
+
+    private void Apply(BomPartRow row, BomRowInput input)
+    {
+        if (input.DrawingPath != null)
+            row.ChooseDrawing(input.DrawingPath.Trim());
+        row.Material = input.Material?.Trim() ?? row.Material;
+        row.Thickness = input.Thickness ?? row.Thickness;
+        // Setting it, even to what it was, says it is no longer assumed.
+        if (input.Quantity is { } quantity)
+            row.Qty = quantity;
+        if (input.Skip)
+            Skipped.Add(row);
+    }
+
+    private static string Refusal(BomRowInput input)
+    {
+        if (input.Quantity < 1)
+            return "quantity must be 1 or more.";
+        if (input.Thickness is { } thickness && !(double.IsFinite(thickness) && thickness > 0))
+            return "thickness must be a number greater than zero.";
+        if (input.Material != null && string.IsNullOrWhiteSpace(input.Material))
+            return "material cannot be blank.";
+        if (input.DrawingPath?.Trim() is not { } path)
+            return null;
+        var isDrawing = Path.GetExtension(path).ToLowerInvariant() is ".dxf" or ".dwg";
+        return isDrawing && Path.IsPathRooted(path) && File.Exists(path)
+            ? null
+            : $"drawingPath must be the absolute path of an existing .dxf or .dwg file: {path}";
+    }
+
     public Material MaterialOf(BomImportGroup group) => BomGroupNests.MaterialOf(group, Machines);
+
+    /// <summary>The name and grade a BOM's material text stands for.</summary>
+    public Material Resolve(string material) => BomMaterial.Resolve(material, BomGroupNests.Catalog(Machines));
 
     public BomGroupPlateSettings PlateSettings(BomImportGroup group, out List<PlateOption> listed) =>
         BomGroupNests.PlateSettings(group, MaterialOf(group), Defaults, Machine, out listed);
+
+    /// <summary>The group's nest, not nested, as the desktop's Create Nests makes it.</summary>
+    public BomNestBuildResult Build(BomImportGroup group, string jobName, string madeBy) =>
+        BomGroupNests.Build(group, MaterialOf(group), PlateSettings(group, out _), jobName, Defaults, Machine,
+            _source.LoadSupportGridSettings(Machine), madeBy);
 
     /// <summary>The lines every answer about the BOM starts with.</summary>
     public string DescribeSource()

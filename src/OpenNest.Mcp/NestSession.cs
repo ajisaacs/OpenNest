@@ -40,6 +40,20 @@ namespace OpenNest.Mcp
         }
 
         /// <summary>
+        /// Assigns <see cref="Nest"/> and gives the line an answer says it with: what is no longer in
+        /// the session, or nothing when it held no drawings or plates.
+        /// </summary>
+        internal string Replace(Nest replacement)
+        {
+            var (drawings, plates) = (nest.Drawings.Count, nest.Plates.Count);
+            Nest = replacement;
+            return drawings > 0 || plates > 0
+                ? $"Replaced the session's previous nest: its {drawings} drawing(s) and {plates} plate(s) are no longer "
+                    + $"in the session.{Environment.NewLine}"
+                : "";
+        }
+
+        /// <summary>
         /// Which nest server record the session's nest is, for save_server_nest: none until
         /// load_nest reads it from the server or a save creates it there.
         /// </summary>

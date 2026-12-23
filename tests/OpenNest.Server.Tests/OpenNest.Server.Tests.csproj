@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A made-up BOM workbook and its drawings. -->
+    <Compile Include="..\OpenNest.FrontEnd.Tests\McpBomFolder.cs" Link="McpBomFolder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- LegacyFixtureTests reads the container smoke's expected legacy metadata. -->
     <None Include="..\..\scripts\Server.Tests\legacy_fixture.py" Link="legacy_fixture.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

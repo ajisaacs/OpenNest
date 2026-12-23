@@ -125,16 +125,11 @@ namespace OpenNest.Mcp.Tools
         {
             // Summarized before the swap, so a nest that cannot be read through leaves the session as it was.
             var summary = Summarize(loaded);
-            var replacedDrawings = _session.Nest.Drawings.Count;
-            var replacedPlates = _session.Nest.Plates.Count;
-            _session.Nest = loaded;
+            var replaced = _session.Replace(loaded);
 
             var sb = new StringBuilder();
             sb.AppendLine($"Loaded nest: {(string.IsNullOrWhiteSpace(loaded.Name) ? "(unnamed)" : loaded.Name)} | {source}");
-            if (replacedDrawings > 0 || replacedPlates > 0)
-                sb.AppendLine($"Replaced the session's previous nest: its {replacedDrawings} drawing(s) and "
-                    + $"{replacedPlates} plate(s) are no longer in the session.");
-            return sb.Append(summary).ToString();
+            return sb.Append(replaced).Append(summary).ToString();
         }
 
         // What load_nest says of a nest, whichever source it came from.

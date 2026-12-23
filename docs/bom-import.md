@@ -107,3 +107,27 @@ changes nothing.
   spacing of the machine (`BomGroupNests` in `OpenNest.Desktop`, which the dialog uses too).
 - `units` are the nests' units, and so the unit of the BOM's thicknesses; the default is the nest
   defaults'. `machine` replaces the nest defaults' machine. Machines and defaults are only read.
+
+`import_bom` takes the same inputs and makes the nests, without nesting them. The workbook, the
+drawings folder and every option are checked before anything is written.
+
+- `overrides` stand in for the dialog's cells: `row` (the worksheet row number `read_bom` lists) with
+  any of `quantity`, `material`, `thickness`, `drawingPath` and `skip`.
+- A row that is not ready refuses the import, listing every such row, until an override settles it or
+  `skipUnresolved` leaves it out. A drawing file that does not import does not stop the others: the
+  answer lists it under `Drawings NOT imported`, and rows left out, skipped or taken as 1 as well.
+- `outputFolder` writes one `.nest` file per nest, named like the nest with characters a file name
+  cannot hold as dashes. Every nest is built first. A file already there refuses the import unless
+  `overwrite`, and so do two nests with one file name (their thicknesses read the same to three
+  places). A `.nest` file keeps no empty plate, so after `load_nest` use `create_plate` before
+  `autonest_job`.
+- `setName` makes a [drawing set](nest-storage.md#import-bom-to-a-set-desktop) on the nest server
+  through the desktop's `BomSetDrawings` and `DrawingSetImport`: a library drawing of the same details
+  and geometry is reused, one of other geometry gets a new revision, any other is new. The set is
+  saved at once, without the desktop's confirmation and set editor, and its name must be free. It
+  differs from the desktop in two ways. Rows with no material or thickness are refused or left out
+  like the others. And a material that names a grade on file ("Mild Steel A36") is stored as name and
+  grade, so the released nest finds the machine's settings; the desktop stores the text as the name
+  with no grade, so a drawing it imported that way is not matched and a new one is added.
+- With neither, a BOM that makes one nest puts it in the session, replacing the nest there; more than
+  one is refused.

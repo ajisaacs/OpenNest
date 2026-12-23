@@ -772,6 +772,8 @@ Add to Release as its only buttons; File > Import BOM stays the familiar way in.
    leaves the set unchanged; Read BOM again then reuses those drawings, so
    importing twice never stores a drawing twice.
 
+Agents import a BOM to a set with `OpenNest.Mcp`'s `import_bom`; see [BOM import](bom-import.md#mcp).
+
 Releasing the set (**Make Nests** in the release panel) then makes the nests, replacing File-mode
 BOM import's Create Nests for Database mode. In File mode, **File > Import BOM...**
 still makes nests directly, unchanged.

@@ -22,7 +22,7 @@ internal sealed class McpBomFolder : IDisposable
     {
         var path = File(name + ".dxf");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        Dxf.ExportProgram(new RectangleShape { Name = "part", Length = length, Width = 2 }.GetDrawing().Program, path);
+        CadExporter.ExportDrawing(path, new RectangleShape { Name = "part", Length = length, Width = 2 }.GetDrawing(), Units.Inches);
         return path;
     }
 

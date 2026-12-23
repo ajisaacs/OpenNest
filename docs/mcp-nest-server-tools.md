@@ -86,6 +86,7 @@ Debug-only `test_engine`, and `list_posts` and `compare_programs`, which are not
 | `search_sets` | no | Set query: text, customer, `includeArchived`, paging. |
 | `get_set` | no | One set with each member's drawing and quantity per kit. |
 | `create_set` | server, adds | New set from `members: [{drawing, quantity}]`; refuses a name another set has, an unknown drawing or one listed twice. |
+| `import_bom` | server, replaces | With `setName`, a new set from a BOM workbook and its drawings; otherwise it writes `.nest` files or the session. See [BOM import](#bom-import). |
 | `update_set` | server, replaces | Next revision: omitted fields keep their value, `members` replaces the list, and `archived` archives (`true`) or restores (`false`) the set through the server's archive and restore, so releases already made are kept. The `If-Match` revision is the one just read. The server edits only a live set, so an archived set's details change only with `archived: false` (restored first); details plus `archived: true` save the edit, then the archive. Nothing is saved when nothing differs; the result lists each changed field, old -> new. |
 | `plan_release` | no | `sets: [{set, quantity}]` (kits) and `drawings: [{drawing, quantity}]` (on their own) into material groups (`SetReleasePlan.Build`): each group's key, parts, warnings, refusal, and the Draft nests it could merge into (`SetReleasePlan.FindDraftsAsync`). |
 | `make_nests` | server, replaces | The release; see below. |
@@ -314,7 +315,7 @@ does:
   tools without asking must not be steered into running code from any folder.
 - **Destructive** (`destructiveHint: true`), every other tool, because it can remove or replace
   something:
-  - in the session: `load_nest` and `new_nest` (the whole session), `update_nest` (the nest's info,
+  - in the session: `load_nest`, `new_nest` and `import_bom` (the whole session), `update_nest` (the nest's info,
     machine and plate defaults), `update_plate` (a plate's settings), `clear_plate`, `delete_plate`,
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
@@ -324,12 +325,13 @@ does:
     `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
-    `export_drawing`, `post_nest` and `export_package` only with `overwrite`; `print_nest` replaces its output PDF;
+    `export_drawing`, `post_nest`, `export_package` and `import_bom` only with `overwrite`; `print_nest` replaces its output PDF;
     `test_engine` its result file;
   - on the nest server: `add_library_drawing` (with `revise`), `update_library_drawing`,
     `update_set`, `update_server_nest`, `update_server_nest_drawings` and `renest_server_nest` (a
     dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
-    merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
+    merges into a Draft), `save_server_nest` (a loaded nest's next revision), `import_bom` (with
+    `setName`, a library drawing's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
   every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`, `remove_cutoffs`, `remove_parts`,
   `move_part`, `place_part`, `remove_drawing`,
@@ -493,8 +495,16 @@ Tests: `tests/OpenNest.FrontEnd.Tests/McpCheckNestTests.cs`.
 ## BOM import
 
 `read_bom` lists a BOM workbook's rows, matched to drawing files, and the nests they would make,
-without changing anything. It works in File and Database mode and needs no nest server. See
-[BOM import](bom-import.md#mcp). Tests: `tests/OpenNest.FrontEnd.Tests/McpBomToolsTests.cs`.
+without changing anything. `import_bom` makes them: one `.nest` file each in `outputFolder`, or, for a
+BOM of one material and thickness, the session's nest. Neither needs a nest server. With `setName`,
+`import_bom` makes a drawing set on the nest server instead, uploading new drawings and revisions to
+the library, for `plan_release` and `make_nests`. If a library write fails partway, the error names the
+drawings already stored; importing again reuses them. If the set's own save is not confirmed, the
+error says so and `search_sets` tells whether it is there.
+
+Overrides, refusals and differences from the desktop are in [BOM import](bom-import.md#mcp). Tests:
+`tests/OpenNest.FrontEnd.Tests/McpBomToolsTests.cs` and, against the in-process server,
+`tests/OpenNest.Server.Tests/McpImportBomTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 

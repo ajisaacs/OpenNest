@@ -85,7 +85,7 @@ namespace OpenNest.Mcp.Tools
 
             var sb = new StringBuilder();
             sb.AppendLine("New nest in the session; not saved, and no nest number was taken.");
-            sb.Append(Install(made));
+            sb.Append(_session.Replace(made));
             if (status == NestDefaultsStatus.Invalid)
                 sb.AppendLine("Warning: the nest defaults could not be read, so the built-in ones were used.");
             foreach (var (label, value) in NestInfoEdit.Describe(made))
@@ -93,17 +93,6 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine($"  Clamps for new plates: {made.PlateDefaults.ClampRail?.Clamps.Count ?? 0}");
             sb.Append(DescribeMachineSettings(made, machine));
             return sb.ToString();
-        }
-
-        private string Install(Nest made)
-        {
-            var drawings = _session.Nest.Drawings.Count;
-            var plates = _session.Nest.Plates.Count;
-            _session.Nest = made;
-            return drawings > 0 || plates > 0
-                ? $"Replaced the session's previous nest: its {drawings} drawing(s) and {plates} plate(s) are no longer "
-                    + $"in the session.{Environment.NewLine}"
-                : "";
         }
 
         [McpServerTool(Name = "update_nest", Title = "Update Nest", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
