@@ -319,6 +319,7 @@ does:
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
     empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
+    `auto_cutoffs` and `add_cutoff` (they cut the plate's other cut-offs again), `remove_cutoffs`,
     `insert_library_drawings` (the material and thickness of a nest without them) and `autonest_job` (the drawings' required quantities and, with `sheets`, the nest's plate
     options);
   - a file: `save_nest` replaces an existing file without asking; `export_plate`,
@@ -329,7 +330,7 @@ does:
     dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
     merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
-  every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`,
+  every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`, `remove_cutoffs`,
   `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing`
   (`allowDuplicate` adds another), `make_nests`, `renest_server_nest`, `save_server_nest` (each
   call saves a revision), `test_engine` and `export_package` (generic names record
@@ -395,6 +396,34 @@ not used as stock. Clamps taken off as a last resort are recorded on the plate a
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpSessionSetupToolsTests.cs`,
 `McpClampNestingTests.cs` and `McpPlanCuttingSettingsTests.cs`.
+
+## Editing the layout
+
+These tools edit the session's nest as the desktops do, through the same code. Each checks everything
+before it changes anything and refuses a nest that [Has Been Cut](cut-nests.md). An edit puts an applied
+plan [out of date](cutting-planner.md#plan-status-after-apply) where it would on the desktop and drops a
+pending `plan_cutting` proposal for the plate. The session has no undo. Plates, parts and cut-offs are
+numbered from 0, as `inspect_plate` lists them, and coordinates are the ones it shows.
+
+### Cut-offs
+
+The rules are those of [automatic cutoffs](automatic-scrap-cutoffs.md); the tools are in `CutOffTools.cs`.
+New cut-offs get the clearance, overtravel, minimum piece and direction the nest's machine has for its
+material and thickness, and the head lock last chosen in the desktop on this PC unless `headLockOvercut`
+is given (0 turns it off). No choice made here is remembered.
+
+- `auto_cutoffs` plans one plate or every occupied one (`AutomaticCutOffBatch`) with the dialog's defaults
+  (`AutomaticCutOffSession`). A blocked plate or an outlined sheet refuses the whole call. `dryRun` only
+  reports. It lists each plate's new cut-offs and notices; calling it again adds nothing.
+- `add_cutoff` adds one line (`CutOffEdits`). Without limits it stops at the first cut-off it crosses, as
+  Sheet Cut-Off does, unless `fullLength`. Unlike the desktop it refuses a line that would cut nothing or
+  that lies on an existing cut-off. An outlined sheet takes manual cut-offs. It does not check clamps.
+- `remove_cutoffs` removes the listed ones or all.
+
+`inspect_plate` lists the cut-offs with the stretches each is cut in, and leaves their pieces out of the
+part count. The pieces keep their places in its parts list, marked, because they are in the cut order.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpCutOffToolsTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 

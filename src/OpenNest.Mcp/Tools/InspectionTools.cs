@@ -20,7 +20,7 @@ namespace OpenNest.Mcp.Tools
         [McpServerTool(Name = "inspect_plate", Title = "Inspect Plate", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(
             "Read-only: get detailed information about a plate including dimensions, part count, utilization, "
-                + "remnants, and drawing breakdown. Optionally list its placed parts (index, drawing name, location, "
+                + "remnants, drawing breakdown and cut-offs (index, axis, position, limits). Optionally list its placed parts (index, drawing name, location, "
                 + "rotation, bounding box) and check it for overlapping parts, reported as pairs by part index."
         )]
         public string InspectPlate(
@@ -65,18 +65,25 @@ namespace OpenNest.Mcp.Tools
                 $"  Edge spacing: L={plate.EdgeSpacing.Left:F2} B={plate.EdgeSpacing.Bottom:F2} R={plate.EdgeSpacing.Right:F2} T={plate.EdgeSpacing.Top:F2}"
             );
             sb.AppendLine($"  Work area: {work.X:F1},{work.Y:F1} {work.Width:F1}x{work.Length:F1}");
-            sb.AppendLine($"  Parts: {plate.Parts.Count}");
+            var produced = plate.Parts.Where(part => part.IsProduced).ToList();
+            sb.AppendLine($"  Parts: {produced.Count}");
+            if (plate.Parts.Count(part => part.DisplayOnly) is > 0 and var displayOnly)
+                sb.AppendLine($"  Display-only parts: {displayOnly}");
             sb.AppendLine($"  Utilization: {plate.Utilization():P1}");
             sb.AppendLine($"  Quantity: {plate.Quantity}");
 
             // Drawing breakdown
-            if (plate.Parts.Count > 0)
+            if (produced.Count > 0)
             {
                 sb.AppendLine("  Drawings:");
-                var groups = plate.Parts.GroupBy(p => p.BaseDrawing.Name);
+                var groups = produced.GroupBy(p => p.BaseDrawing.Name);
                 foreach (var group in groups)
                     sb.AppendLine($"    {group.Key}: {group.Count()}");
             }
+
+            sb.AppendLine($"  Cut-offs: {plate.CutOffs.Count}");
+            for (var i = 0; i < plate.CutOffs.Count; i++)
+                sb.AppendLine($"    [{i}] {CutOffTools.DescribePlaced(plate, plate.CutOffs[i])}");
 
             // Remnants
             sb.AppendLine($"  Remnants: {remnants.Count}");
@@ -97,7 +104,9 @@ namespace OpenNest.Mcp.Tools
                 return $"Plate {plateIndex} has no parts";
 
             var sb = new StringBuilder();
-            sb.AppendLine($"Plate {plateIndex}: {plate.Parts.Count} parts (showing up to {limit})");
+            var pieces = plate.Parts.Count(part => part.BaseDrawing.IsCutOff);
+            sb.AppendLine($"Plate {plateIndex}: {plate.Parts.Count - pieces} parts"
+                + (pieces > 0 ? $" and {pieces} cut-off piece(s)" : "") + $" (showing up to {limit})");
 
             var count = System.Math.Min(plate.Parts.Count, limit);
 
@@ -108,7 +117,7 @@ namespace OpenNest.Mcp.Tools
                 var rotDeg = Angle.ToDegrees(part.Rotation);
 
                 sb.AppendLine(
-                    $"  [{i}] {part.BaseDrawing.Name}: "
+                    $"  [{i}] {part.BaseDrawing.Name}{Kind(plate, part)}: "
                         + $"loc=({part.Location.X:F2},{part.Location.Y:F2}), "
                         + $"rot={rotDeg:F1} deg, "
                         + $"bbox=({bbox.X:F2},{bbox.Y:F2} {bbox.Width:F2}x{bbox.Length:F2})"
@@ -120,6 +129,12 @@ namespace OpenNest.Mcp.Tools
 
             return sb.ToString();
         }
+
+        private static string Kind(Plate plate, Part part) =>
+            part.BaseDrawing.IsCutOff ? " (cut-off piece)"
+            : part.DisplayOnly ? " (display only)"
+            : plate.CommonLineGroupOf(part) != null ? " (common line)"
+            : "";
 
         private static string Overlaps(int plateIndex, Plate plate)
         {
