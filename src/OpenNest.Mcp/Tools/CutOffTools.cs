@@ -145,7 +145,7 @@ namespace OpenNest.Mcp.Tools
             "Add one straight sheet cut-off, trimmed around the parts, as the desktop's Sheet Cut-Off does. Positions are plate "
                 + "coordinates, as inspect_plate shows parts, in nest units. Without limits the line runs from its start edge to "
                 + "the first cut-off it crosses. Uses the machine's cut-off clearance and overtravel. Refuses a position or limit off "
-                + "the sheet, a line on an existing cut-off and one that would cut nothing. Does not check clamps."
+                + "the sheet, a line on an existing cut-off and one that would cut nothing. check_nest reports clamps it crosses."
         )]
         public string AddCutOff(
             [Description("Index of the plate")] int plateIndex,

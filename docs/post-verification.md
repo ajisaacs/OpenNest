@@ -264,6 +264,9 @@ server (the build and publish copy the shipped posts there) or a `postsDir` argu
 when the nest server holds no settings for the post, it uses its saved settings on that PC; there is no
 configuration dialog.
 
+MCP's `check_nest` runs [Validate Nest](#docked-desktop-validation)'s checks on one plate
+(`PostVerificationAnalyzer.AnalyzePlate`) or all, without a post and without writing anything.
+
 The raw `IPostProcessor` plugin interface remains a low-level writer. Third-party
 callers must apply their own review/consent flow using `PostVerificationAnalyzer`;
 the gate is installed at OpenNest's desktop, console and MCP posting entry points.

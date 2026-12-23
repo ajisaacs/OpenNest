@@ -299,7 +299,7 @@ client can tell a read from a write without reading the description. They say wh
 does:
 
 - **Read-only** (`readOnlyHint: true`), changing nothing in the session, in a file a user keeps
-  or on the nest server: `inspect_plate`, `list_machines`, `estimate_nest`, `estimate_set`,
+  or on the nest server: `inspect_plate`, `check_nest`, `list_machines`, `estimate_nest`, `estimate_set`,
   `search_library_drawings`, `get_library_drawing`, `search_sets`, `get_set`, `plan_release`,
   `get_release`, `search_server_nests` and `get_server_nest`. The two estimates and
   `list_machines` count although reading the shared
@@ -417,13 +417,27 @@ is given (0 turns it off). No choice made here is remembered.
   reports. It lists each plate's new cut-offs and notices; calling it again adds nothing.
 - `add_cutoff` adds one line (`CutOffEdits`). Without limits it stops at the first cut-off it crosses, as
   Sheet Cut-Off does, unless `fullLength`. Unlike the desktop it refuses a line that would cut nothing or
-  that lies on an existing cut-off. An outlined sheet takes manual cut-offs. It does not check clamps.
+  that lies on an existing cut-off. An outlined sheet takes manual cut-offs. It does not check
+  clamps; `check_nest` does.
 - `remove_cutoffs` removes the listed ones or all.
 
 `inspect_plate` lists the cut-offs with the stretches each is cut in, and leaves their pieces out of the
 part count. The pieces keep their places in its parts list, marked, because they are in the cut order.
 
 Tests: `tests/OpenNest.FrontEnd.Tests/McpCutOffToolsTests.cs`.
+
+### Checking the nest
+
+`check_nest` (`ValidationTools.cs`) is the desktop's Nest > Validate Nest: the
+[pre-post review](post-verification.md) without a post, for one plate or all, in the report `post_nest`
+prints. It changes nothing and needs no plan. Its first line gives the outcome; when any check could not
+be made that is `INCOMPLETE`, never clear. Then come the findings, each plate's plan status, and every
+drawing's required and nested quantity over all plates. Findings are an answer, not a failed call. In them
+plates and parts are numbered from 1, as in the desktop and `post_nest`. Checks that need the post (its cut
+order, overcuts it cannot write, rapids joined around skipped marks) are left to `post_nest`, which checks
+afresh on every call.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpCheckNestTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 

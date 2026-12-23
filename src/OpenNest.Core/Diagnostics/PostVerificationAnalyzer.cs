@@ -78,10 +78,17 @@ public static class PostVerificationAnalyzer
     public static PostVerificationReport Analyze(Nest nest, Vector startPoint,
         CancellationToken cancellationToken = default) => Analyze(nest, startPoint, false, true, cancellationToken);
 
+    /// <summary>
+    /// <see cref="Analyze(Nest, CancellationToken)"/> for the plate at <paramref name="plateIndex"/>
+    /// alone; findings number it as they do in the whole nest.
+    /// </summary>
+    public static PostVerificationReport AnalyzePlate(Nest nest, int plateIndex,
+        CancellationToken cancellationToken = default) => Analyze(nest, Vector.Zero, false, true, cancellationToken, plateIndex);
+
     // With leavesOutMarks, rapids are checked as a post that skips etch marks makes them; with
     // etchesGrain, the route starts with the drops' grain marks (docs/grain-marks.md).
     private static PostVerificationReport Analyze(Nest nest, Vector startPoint, bool leavesOutMarks,
-        bool etchesGrain, CancellationToken cancellationToken)
+        bool etchesGrain, CancellationToken cancellationToken, int? onlyPlate = null)
     {
         ArgumentNullException.ThrowIfNull(nest);
         PostVerificationGeometry.Validate(startPoint);
@@ -92,7 +99,9 @@ public static class PostVerificationAnalyzer
             findings.Add(new(PostVerificationKind.Incomplete, 1, null, null, "Nest has no plate collection."));
             return new PostVerificationReport(findings);
         }
-        for (var plateIndex = 0; plateIndex < nest.Plates.Count; plateIndex++)
+        var first = onlyPlate ?? 0;
+        var end = onlyPlate + 1 ?? nest.Plates.Count;
+        for (var plateIndex = first; plateIndex < end; plateIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var plate = nest.Plates[plateIndex];
