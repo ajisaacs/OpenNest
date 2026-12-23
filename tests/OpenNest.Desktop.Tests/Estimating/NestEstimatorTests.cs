@@ -454,4 +454,62 @@ public class NestEstimatorTests
             return new MotionProfile { CutAcceleration = index, RapidAcceleration = index, CornerDeviation = index };
         throw new Xunit.Sdk.XunitException($"No sentinel for CutParameters.{property.Name} ({type.Name}).");
     }
+
+    // A 50 mm square with a 20 mm hole, sized by scale for the nest's units.
+    private static Nest SquareWithAHole(Units units, double scale)
+    {
+        var program = Rectangle(50 * scale, 50 * scale);
+        program.MoveTo(35 * scale, 25 * scale);
+        program.ArcTo(35 * scale, 25 * scale, 25 * scale, 25 * scale, RotationType.CCW);
+        var nest = new Nest("Metric estimate")
+        {
+            Units = units,
+            Thickness = 6 * scale,
+            Material = new Material("Mild Steel", "A36"),
+        };
+        var drawing = new Drawing("1001 A01 PT03", program);
+        drawing.Quantity.Required = 1;
+        nest.Drawings.Add(drawing);
+        var plate = new Plate(200 * scale, 200 * scale) { Quantity = 1 };
+        plate.Parts.Add(new Part(drawing, new Vector(20 * scale, 20 * scale)));
+        nest.Plates.Add(plate);
+        return nest;
+    }
+
+    [Theory]
+    [InlineData(Units.Millimeters, 1.0)]
+    [InlineData(Units.Inches, 1 / 25.4)]
+    public void WhatTheMachineDoesNotSet_IsTheBuiltInDefaultInTheNestsUnits(Units units, double scale)
+    {
+        // A machine cannot hold a Line + Line lead-in, so the built-in ones stay.
+        var thickness = new ThicknessConfig
+        {
+            Value = 6 * scale,
+            LeadIn = new LeadConfig { Type = "Line + Line" },
+            LeadOut = new LeadConfig { Type = "None" },
+        };
+        var machine = new MachineConfig
+        {
+            Name = "Laser 1",
+            Units = units == Units.Millimeters ? UnitSystem.Millimeters : UnitSystem.Inches,
+            Materials = [new MaterialConfig { Name = "Mild Steel", Grade = "A36", Thicknesses = [thickness] }],
+        };
+        var nest = SquareWithAHole(units, scale);
+        nest.Machine = new NestMachine(machine.Id, machine.Name);
+        var feeds = new CutParameters { Feedrate = 10 * scale, RapidTravelRate = 3000 * scale, Units = units };
+
+        TimeSpan TimeWith(CuttingParameters? settings)
+        {
+            if (settings != null)
+                Assert.True(MachineCuttingDefaults.ApplyTo(settings, machine, nest));
+            var estimate = NestEstimator.Estimate(nest,
+                new NestEstimateOptions { CutParameters = feeds, Machine = machine, CuttingParameters = settings });
+            Assert.True(estimate.Plates.Single().IsPlanned, estimate.Plates.Single().PlanNote);
+            return estimate.Total;
+        }
+
+        Assert.Equal(TimeWith(MachineCuttingDefaults.BuiltIn(units)), TimeWith(null));
+        // Unscaled, the inch lengths are an inch nest's own and far too short for a metric one.
+        Assert.Equal(units == Units.Inches, TimeWith(new CuttingParameters()) == TimeWith(null));
+    }
 }

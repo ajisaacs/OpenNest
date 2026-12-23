@@ -561,7 +561,7 @@ public static partial class NestEstimator
 
     private static CuttingParameters MachineSettings(MachineConfig machine, Nest nest)
     {
-        var parameters = new CuttingParameters();
+        var parameters = MachineCuttingDefaults.BuiltIn(nest.Units);
         return MachineCuttingDefaults.ApplyTo(parameters, machine, nest) ? parameters : null;
     }
 
