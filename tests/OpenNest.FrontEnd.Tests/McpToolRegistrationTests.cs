@@ -55,7 +55,6 @@ public class McpToolRegistrationTests
     [InlineData("update_drawing", "update_library_drawing")]
     [InlineData("add_drawing", "add_library_drawing")]
     [InlineData("nest_summary", "get_server_nest")]
-    [InlineData("update_nest", "update_server_nest")]
     [InlineData("renest_nest", "renest_server_nest")]
     public void RenamedToolIsRegisteredOnceUnderItsNewName(string oldName, string newName)
     {
@@ -63,5 +62,15 @@ public class McpToolRegistrationTests
 
         Assert.Single(names, name => name == newName);
         Assert.DoesNotContain(oldName, names);
+    }
+
+    // update_nest was the server tool's name once; it now changes the session's nest, as load_nest and save_nest do.
+    [Fact]
+    public void UpdateNestIsTheSessionToolAndUpdateServerNestTheServers()
+    {
+        var names = RegisteredToolNames();
+
+        Assert.Single(names, name => name == "update_nest");
+        Assert.Single(names, name => name == "update_server_nest");
     }
 }

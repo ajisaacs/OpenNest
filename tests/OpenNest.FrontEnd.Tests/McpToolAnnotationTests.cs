@@ -23,6 +23,7 @@ public class McpToolAnnotationTests
         "get_server_nest",
         "get_set",
         "inspect_plate",
+        "list_machines",
         "plan_release",
         "search_library_drawings",
         "search_server_nests",

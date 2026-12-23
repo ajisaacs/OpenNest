@@ -479,17 +479,33 @@ public sealed class MachineSettingsSource
     public string DescribeCuttingSource(Nest nest)
     {
         var machine = FindMachine(nest?.Machine);
-        if (nest == null || machine == null)
-            return "This PC's settings: the nest has no machine.";
-        var material = nest.Material?.Name;
-        if (string.IsNullOrWhiteSpace(material) || !double.IsFinite(nest.Thickness) || nest.Thickness <= 0)
-            return "This PC's settings: the nest has no material and thickness.";
-        var job = $"{material}{(string.IsNullOrWhiteSpace(nest.Material.Grade) ? "" : " " + nest.Material.Grade)} "
-            + $"{nest.Thickness:0.####} {(nest.Units == Units.Millimeters ? "mm" : "in")}";
-        return MachineCuttingDefaults.Find(machine, nest) == null
-            ? $"This PC's settings: {machine.Name} has no {job}."
-            : $"Saved for {machine.Name} · {job}";
+        return MissingCuttingSettings(nest, machine) is { } missing
+            ? $"This PC's settings: {missing}"
+            : $"Saved for {CuttingSourceName(nest, machine)}";
     }
+
+    /// <summary>
+    /// Why <paramref name="machine"/>, the configuration of <paramref name="nest"/>'s machine (null
+    /// for none), has no cutting settings for the nest's material and thickness; null when it has them.
+    /// </summary>
+    public static string MissingCuttingSettings(Nest nest, MachineConfig machine)
+    {
+        if (nest == null || machine == null)
+            return "the nest has no machine.";
+        if (string.IsNullOrWhiteSpace(nest.Material?.Name) || !double.IsFinite(nest.Thickness) || nest.Thickness <= 0)
+            return "the nest has no material and thickness.";
+        return MachineCuttingDefaults.Find(machine, nest) == null
+            ? $"{machine.Name} has no {CuttingJobName(nest)}."
+            : null;
+    }
+
+    /// <summary>The machine, material and thickness cutting settings are kept for: "Fiber 1 · Mild Steel A36 0.25 in".</summary>
+    public static string CuttingSourceName(Nest nest, MachineConfig machine) =>
+        $"{machine.Name} · {CuttingJobName(nest)}";
+
+    private static string CuttingJobName(Nest nest) =>
+        $"{NestMaterialChoices.Text(nest.Material.Name, nest.Material.Grade)} "
+        + $"{nest.Thickness:0.####} {UnitsHelper.GetShortString(nest.Units)}";
 
     /// <summary>
     /// Saves cutting settings edited for <paramref name="nest"/>: on the machine's thickness

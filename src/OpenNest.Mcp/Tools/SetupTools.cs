@@ -1,7 +1,10 @@
+using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
-using OpenNest.Geometry;
+using OpenNest.Desktop;
+using OpenNest.Math;
 
 namespace OpenNest.Mcp.Tools
 {
@@ -15,46 +18,132 @@ namespace OpenNest.Mcp.Tools
             _session = session;
         }
 
+        private const string QuadrantHelp = "1=TopRight, 2=TopLeft, 3=BottomLeft, 4=BottomRight";
+
         [McpServerTool(Name = "create_plate", Title = "Create Plate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
         [Description(
-            "Create a new plate with the given dimensions and spacing. Returns plate index and work area."
+            "Add an empty plate to the session's nest. Omitted settings come from the nest's plate defaults (see new_nest and "
+                + "update_nest), and the plate gets the nest's clamps for its size. Returns its index, work area and clamps."
         )]
         public string CreatePlate(
-            [Description("Plate width")] double width,
-            [Description("Plate length")] double length,
-            [Description("Spacing between parts (default 0)")] double partSpacing = 0,
-            [Description("Edge spacing on all sides (default 0)")] double edgeSpacing = 0,
-            [Description(
-                "Quadrant 1-4 (default 1). 1=TopRight, 2=TopLeft, 3=BottomLeft, 4=BottomRight"
-            )]
-                int quadrant = 1,
-            [Description("Material name (optional): sets the nest's material, which applies to every plate")]
+            [Description("Plate width, the Y extent (default: the nest's)")] double? width = null,
+            [Description("Plate length, the X extent (default: the nest's)")] double? length = null,
+            [Description("Spacing between parts (default: the nest's)")] double? partSpacing = null,
+            [Description("Edge spacing on all sides (default: the nest's, which may differ per side)")] double? edgeSpacing = null,
+            [Description("Quadrant 1-4 (default: the nest's). " + QuadrantHelp)] int? quadrant = null,
+            [Description("Material name (optional): sets the nest's material, which applies to every plate; use update_nest to also set the grade and thickness")]
                 string material = null
         )
         {
-            var plate = new Plate(width, length);
-            plate.PartSpacing = partSpacing;
-            plate.EdgeSpacing = new Spacing(edgeSpacing, edgeSpacing);
-            plate.Quadrant = quadrant;
-            plate.Quantity = 1;
+            var edit = new PlateEdit
+            {
+                Width = width,
+                Length = length,
+                PartSpacing = partSpacing,
+                EdgeSpacing = edgeSpacing,
+                Quadrant = quadrant,
+            };
+            var plate = _session.Nest.PlateDefaults.CreateNew();
+            var values = edit.Over(PlateEditValues.FromPlate(plate));
+            if ((edit.Refusal() ?? PlateEdit.RoomRefusal(values)) is { } refusal)
+                return refusal + " No plate was created.";
 
+            values.ApplyTo(plate);
             if (!string.IsNullOrEmpty(material))
                 _session.Nest.Material = new Material(material);
-
             _session.Nest.Plates.Add(plate);
 
             var index = _session.Nest.Plates.Count - 1;
-            var work = plate.WorkArea();
+            return $"Created plate {index}: {plate.Size.Width:F1} x {plate.Size.Length:F1}{Environment.NewLine}"
+                + DescribeSettings(plate);
+        }
 
+        [McpServerTool(Name = "update_plate", Title = "Update Plate", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+        [Description(
+            "Change one plate's size, spacing, quadrant, quantity or grain, as the desktop's Edit Plate does. Omitted settings "
+                + "keep their value. Clamps follow the new size. Refuses a new size or quadrant on a plate with parts, "
+                + "cut-offs, grain marks placed by hand or an outline. New spacing moves no part. Lists each change, old -> new."
+        )]
+        public string UpdatePlate(
+            [Description("Index of the plate")] int plateIndex,
+            [Description("Plate width, the Y extent")] double? width = null,
+            [Description("Plate length, the X extent")] double? length = null,
+            [Description("Spacing between parts")] double? partSpacing = null,
+            [Description("Edge spacing on every side not given on its own")] double? edgeSpacing = null,
+            [Description("Left edge spacing")] double? leftSpacing = null,
+            [Description("Bottom edge spacing")] double? bottomSpacing = null,
+            [Description("Right edge spacing")] double? rightSpacing = null,
+            [Description("Top edge spacing")] double? topSpacing = null,
+            [Description("Quadrant 1-4. " + QuadrantHelp)] int? quadrant = null,
+            [Description("How many times the plate is cut, 1 or more")] int? quantity = null,
+            [Description("Material grain direction in degrees; 0 runs along the plate's length")] double? grainAngle = null
+        )
+        {
+            if (!_session.TryGetUnconsumedPlate(plateIndex, out var plate, out var plateError))
+                return plateError;
+
+            var edit = new PlateEdit
+            {
+                Width = width,
+                Length = length,
+                PartSpacing = partSpacing,
+                EdgeSpacing = edgeSpacing,
+                LeftSpacing = leftSpacing,
+                BottomSpacing = bottomSpacing,
+                RightSpacing = rightSpacing,
+                TopSpacing = topSpacing,
+                Quadrant = quadrant,
+                Quantity = quantity,
+                GrainAngle = grainAngle,
+            };
+            var current = PlateEditValues.FromPlate(plate);
+            var values = edit.Over(current);
+            if ((edit.Refusal() ?? PlateEdit.RoomRefusal(values) ?? FrameRefusal(plate, current, values)) is { } refusal)
+                return refusal + " Nothing changed.";
+
+            var before = PlateEdit.Describe(plate);
+            values.ApplyTo(plate);
+            if (grainAngle is { } degrees)
+                plate.GrainAngle = Angle.ToRadians(degrees);
+            // The empty sheets a repeated layout stood for are free again once it is cut once.
+            if (plate.Quantity == 1)
+                _session.ReleaseStockCopies(plate);
+            _session.Nest.UpdateDrawingQuantities();
+
+            var changes = before.Zip(PlateEdit.Describe(plate))
+                .Where(pair => pair.First.Value != pair.Second.Value)
+                .Select(pair => $"  {pair.First.Label}: {pair.First.Value} -> {pair.Second.Value}")
+                .ToList();
+            return changes.Count == 0
+                ? $"Nothing changed: plate {plateIndex} already has these settings."
+                : $"Updated plate {plateIndex}:{Environment.NewLine}{string.Join(Environment.NewLine, changes)}"
+                    + $"{Environment.NewLine}Now:{Environment.NewLine}{DescribeSettings(plate)}";
+        }
+
+        // Parts, cut-offs and marks are placed in the sheet's own frame, which a new size or quadrant moves.
+        private static string FrameRefusal(Plate plate, PlateEditValues current, PlateEditValues values)
+        {
+            if (values.Quadrant == current.Quadrant && values.Size.Width == current.Size.Width
+                && values.Size.Length == current.Size.Length)
+                return null;
+            if (!plate.IsBlank || plate.CutOffs.Count > 0)
+                return "Error: a plate with parts, cut-offs or grain marks placed by hand keeps its size and quadrant.";
+            return plate.Outline != null
+                ? "Error: this plate's size comes from its outline; use set_plate_outline."
+                : null;
+        }
+
+        private static string DescribeSettings(Plate plate)
+        {
+            var work = plate.WorkArea();
             var sb = new StringBuilder();
-            sb.AppendLine($"Created plate {index}: {plate.Size.Width:F1} x {plate.Size.Length:F1}");
             sb.AppendLine($"  Quadrant: {plate.Quadrant}");
             sb.AppendLine($"  Part spacing: {plate.PartSpacing:F2}");
             sb.AppendLine(
                 $"  Edge spacing: L={plate.EdgeSpacing.Left:F2} B={plate.EdgeSpacing.Bottom:F2} R={plate.EdgeSpacing.Right:F2} T={plate.EdgeSpacing.Top:F2}"
             );
             sb.AppendLine($"  Work area: {work.Width:F1} x {work.Length:F1}");
-
+            sb.AppendLine($"  Clamps: {PlateEdit.ClampsText(plate)}");
             return sb.ToString();
         }
 

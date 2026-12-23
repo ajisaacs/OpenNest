@@ -299,9 +299,10 @@ client can tell a read from a write without reading the description. They say wh
 does:
 
 - **Read-only** (`readOnlyHint: true`), changing nothing in the session, in a file a user keeps
-  or on the nest server: `inspect_plate`, `estimate_nest`, `estimate_set`,
+  or on the nest server: `inspect_plate`, `list_machines`, `estimate_nest`, `estimate_set`,
   `search_library_drawings`, `get_library_drawing`, `search_sets`, `get_set`, `plan_release`,
-  `get_release`, `search_server_nests` and `get_server_nest`. The two estimates count although reading the shared
+  `get_release`, `search_server_nests` and `get_server_nest`. The two estimates and
+  `list_machines` count although reading the shared
   settings in Database mode may refresh this PC's cached copy of them
   (`%APPDATA%\OpenNest\SharedSettings`): that file is a copy of what was read, not something a
   call changes, as an HTTP GET stays safe when a cache stores its answer.
@@ -313,7 +314,8 @@ does:
   tools without asking must not be steered into running code from any folder.
 - **Destructive** (`destructiveHint: true`), every other tool, because it can remove or replace
   something:
-  - in the session: `load_nest` (the whole session), `clear_plate`, `delete_plate`,
+  - in the session: `load_nest` and `new_nest` (the whole session), `update_nest` (the nest's info,
+    machine and plate defaults), `update_plate` (a plate's settings), `clear_plate`, `delete_plate`,
     `apply_cutting_plan` (part programs), `set_plate_outline` (a plate's outline and size),
     `create_plate` (the nest's material, when `material` is given), `autonest_plate` (the
     empty plate's quantity becomes 1, dropping the stock codes of its other sheets),
@@ -327,9 +329,10 @@ does:
     dry run writes nothing, but the hints describe the tool, not one call), `make_nests` (when it
     merges into a Draft), `save_server_nest` (a loaded nest's next revision) and `undo_release`.
 - **Idempotent** (`idempotentHint: true`) where the same call again changes nothing further:
-  every read-only tool, and every writing tool except `create_plate`, `delete_plate`,
-  `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing` (`allowDuplicate` adds another),
-  `make_nests`, `renest_server_nest`, `save_server_nest` (each call saves a revision), `test_engine` and `export_package` (generic names record
+  every read-only tool, and every writing tool except `new_nest`, `create_plate`, `delete_plate`,
+  `fill_plate`, `pack_plate`, `insert_library_drawings` (quantities add up), `add_library_drawing`
+  (`allowDuplicate` adds another), `make_nests`, `renest_server_nest`, `save_server_nest` (each
+  call saves a revision), `test_engine` and `export_package` (generic names record
   a past package each time). A repeat is refused (a drawing or set of that name exists, the
   plate is occupied, the proposal was used, the release is already
   undone), finds nothing to change, or writes the same thing again (a saved or posted file
@@ -341,6 +344,41 @@ does:
 `tests/OpenNest.FrontEnd.Tests/McpToolAnnotationTests.cs` fails when a tool leaves a hint or its
 title unset, and pins the read-only and adds-only lists, so a new tool is classified from its
 code before it is registered.
+
+## Session setup
+
+These tools set up the nest in the MCP session (`SessionNestTools.cs`, `SetupTools.cs`) through the
+code the desktops use, so a nest made here matches one made there. They only read the saved machines
+and nest defaults (the server's shared copies once it holds them): no machine file is written, not
+even the built-in machine on a PC with none, and no nest number is taken. Every value is checked
+before anything changes.
+
+- `list_machines` lists each machine's name, id, post, units, materials with grades, thicknesses
+  and plate sizes; `material` shortens the list.
+- `new_nest` replaces the session with what File > New makes (`NewNestSource.CreateDefaultNest`):
+  the nest defaults, their machine (or the one named) with its clamps and support grid, and, for a
+  material and thickness, the machine's spacing. Units other than the defaults' convert them. The
+  nest has no plates, its name stays blank unless given, and Made By is left blank. The answer says
+  whether the machine has cutting settings for the material and thickness.
+- `update_nest` changes the info, machine and plate defaults as Nest > Edit and Nest > Machine do
+  (`NestInfoValues`, `MachineSettingsSource.ApplyMachine`). A new machine, material or thickness
+  brings the machine's [spacing](machine-cutting-defaults.md#spacing); a spacing given in the same
+  call wins. A new machine also brings its support grid but not its clamps. `cutProcess` must be one
+  the machine's post offers for the material and thickness. Units change, converting the plate
+  defaults, clamps and thickness, only while the nest has no drawings, plates or plate options. A
+  changed machine, material, thickness or process drops a pending `plan_cutting` proposal.
+- `create_plate` takes every omitted setting from the nest's plate defaults, with the clamp rail
+  resolved for the plate's size.
+- `update_plate` changes one plate as Edit Plate does (`PlateEditValues`), plus its grain angle in
+  degrees. Size and quadrant are refused on a plate with parts, cut-offs, grain marks placed by hand
+  or an outline, and every change on a sheet a repeated layout used up. Unlike the desktop, an empty
+  plate's new settings do not become the nest's defaults; `update_nest` changes those.
+
+`autonest_job` keeps clear of the template plate's clamps on every sheet: each offered size gets the
+clamp rail resolved for it, sheets it adds carry the clamps, and an empty plate with other clamps is
+not used as stock. Clamps taken off as a last resort are recorded on the plate and named in the answer.
+
+Tests: `tests/OpenNest.FrontEnd.Tests/McpSessionSetupToolsTests.cs` and `McpClampNestingTests.cs`.
 
 ## Session estimate (`estimate_nest`)
 
