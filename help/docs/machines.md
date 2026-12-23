@@ -15,6 +15,9 @@ sizes up to 72 × 144. Change its values, or add your own machines, before you c
 To start a machine from one you already have, right-click it and choose **Copy
 Machine**: the copy, named like `Generic Laser (copy)`, has every setting of the original,
 ready to rename and change. **Save** keeps it.
+You can also download a
+[ready-made machine](https://github.com/ajisaacs/OpenNest/tree/master/machines) and add it with
+**Import...**; check its values before you cut.
 Each thickness can have a **Name / Gauge**, such as `16 ga`, shown beside its value in
 the list and in the **Thickness** list of [Edit Nest](nest-settings.md#nest-info), which
 gives a nest that name. In Database mode every PC shares one set of machines

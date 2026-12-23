@@ -1,0 +1,625 @@
+{
+  "id": "ddae9061-0b63-4922-bb9f-25c50b78b0a1",
+  "schemaVersion": 1,
+  "name": "Cincinnati CL-707 4 kW",
+  "type": "laser",
+  "units": "inches",
+  "postProcessor": "OpenNest.Posts.Cincinnati.CincinnatiPostProcessor",
+  "materials": [
+    {
+      "name": "Mild Steel",
+      "grade": "CR",
+      "density": 0.2836,
+      "thicknesses": [
+        {
+          "value": 0.03,
+          "name": "22 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 450, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 420, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 275, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 250, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 225, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.09,
+          "name": "13 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 175, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.01,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 155, "pierceSeconds": 0.15 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.01,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 145, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.011,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 135, "pierceSeconds": 1 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.02,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 115, "pierceSeconds": 1.6 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.019,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 105, "pierceSeconds": 2.1 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.018,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 90, "pierceSeconds": 3.1 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.017,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 80, "pierceSeconds": 4.1 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.018,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 55, "pierceSeconds": 9.65 }
+        }
+      ]
+    },
+    {
+      "name": "Mild Steel",
+      "grade": "HR P&O",
+      "density": 0.2836,
+      "thicknesses": [
+        {
+          "value": 0.03,
+          "name": "22 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 450, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 420, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 275, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 250, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 225, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.09,
+          "name": "13 ga",
+          "kerf": 0.009,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 175, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.01,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 155, "pierceSeconds": 0.15 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.01,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 145, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.011,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 135, "pierceSeconds": 1 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.02,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 115, "pierceSeconds": 1.6 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.019,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 105, "pierceSeconds": 2.1 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.018,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 90, "pierceSeconds": 3.1 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.017,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 80, "pierceSeconds": 4.1 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.018,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 55, "pierceSeconds": 9.65 }
+        }
+      ]
+    },
+    {
+      "name": "Mild Steel",
+      "grade": "HR",
+      "density": 0.2836,
+      "thicknesses": [
+        {
+          "value": 0.625,
+          "name": "5/8\"",
+          "kerf": 0.02,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 45, "pierceSeconds": 13.7 }
+        },
+        {
+          "value": 0.75,
+          "name": "3/4\"",
+          "kerf": 0.022,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 34, "pierceSeconds": 23.0 }
+        },
+        {
+          "value": 1.0,
+          "name": "1\"",
+          "kerf": 0.024,
+          "assistGas": "O2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 22, "pierceSeconds": 42.5 }
+        }
+      ]
+    },
+    {
+      "name": "Stainless Steel",
+      "grade": "304",
+      "density": 0.289,
+      "thicknesses": [
+        {
+          "value": 0.03,
+          "name": "22 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 400, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 375, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 335, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 305, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 250, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.09,
+          "name": "13 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 220, "pierceSeconds": 0.05 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 195, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 170, "pierceSeconds": 0.15 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 150, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.011,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 100, "pierceSeconds": 0.35 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 10 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 75, "pierceSeconds": 0.5 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.013,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.25, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 55, "pierceSeconds": 0.75 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.015,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.3, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 42, "pierceSeconds": 1.25 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.017,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.35, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 12, "pierceSeconds": 7 }
+        }
+      ]
+    },
+    {
+      "name": "Aluminum",
+      "grade": "5052",
+      "density": 0.097,
+      "thicknesses": [
+        {
+          "value": 0.02,
+          "name": "",
+          "kerf": 0.007,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 600, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.032,
+          "name": "",
+          "kerf": 0.007,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 525, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.05,
+          "name": "",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 475, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.063,
+          "name": "",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.08, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 400, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.08,
+          "name": "",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 315, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.09,
+          "name": "",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 300, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.1,
+          "name": "",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 30 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 250, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.125,
+          "name": "1/8\"",
+          "kerf": 0.009,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 170, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.19,
+          "name": "3/16\"",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 80, "pierceSeconds": 1 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.25, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 70, "pierceSeconds": 1.5 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.3, "angle": 60, "radius": 0, "feedPercent": 20 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 42, "pierceSeconds": 3 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.35, "angle": 60, "radius": 0, "feedPercent": 10 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 35, "pierceSeconds": 4.5 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.01,
+          "assistGas": "N2",
+          "leadIn": { "type": "Line", "length": 0.4, "angle": 60, "radius": 0, "feedPercent": 10 },
+          "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "process": { "feedrate": 22, "pierceSeconds": 7 }
+        }
+      ]
+    }
+  ]
+}

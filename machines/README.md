@@ -1,0 +1,50 @@
+# Machine configurations
+
+Ready-made machines to import into OpenNest, so you don't have to enter every material and
+thickness by hand.
+
+**These are starting points, not proven cutting data.** Kerf, feeds, leads and gas depend on
+your machine, its power, nozzle and material. Check every value you'll use, then make a test cut.
+
+| File | Machine | Units | Materials | Post | Status |
+|---|---|---|---|---|---|
+| [cincinnati-cl-707-4kw.json](cincinnati-cl-707-4kw.json) | Cincinnati CL-707, 4 kW CO2 laser | inches | Mild steel (CR, HR P&O, HR), stainless 304, aluminum 5052 | Cincinnati CL-707 | From Cincinnati's published settings (EM-512, 2005); not confirmed by test cuts |
+| [cincinnati-cl-960-6kw.json](cincinnati-cl-960-6kw.json) | Cincinnati CL-960, 6 kW fiber laser | inches | Mild steel (A36, HR), stainless 304, aluminum 5052 | Cincinnati CL-707 (covers the CL-900 series) | From Cincinnati's published [CL-960 parameter tables](https://wwwassets.e-ci.com/PDF/Preinstallation/Laser/cl-960-cutting-parameters.pdf) (2016); not confirmed by test cuts |
+
+Kerf, gas, feeds and pierce times come from the source in the table. Pierce times include cooling
+and the dwell before the cut.
+
+- **CL-707:** mild steel is set up for oxygen, except 20 and 22 ga, which use nitrogen. HR covers
+  5/8" and up. Pierce times are for the normal pierce (`G84`), not rapid pierce. Lead-ins are from
+  EM-512 too. No sheet sizes are listed, so add the ones you stock.
+- **CL-960:** mild steel is set up for nitrogen up to 1/4" and oxygen above that. The acceleration is
+  for the 6 x 12 ft machine; the 5 x 10 ft one is faster (1.35 G, or 521 in/s²).
+- **Both:** the cut-off settings and densities, and the CL-960's leads and sheet sizes, are typical
+  values, not Cincinnati's.
+
+## Import one
+
+1. Open a file above and download it (**Download raw file**).
+2. In OpenNest, open **Tools > Machine Configuration...** and click **Import...**.
+3. Pick the file, check the values, then click **Save**.
+
+Importing always adds a new machine; it never replaces one you have.
+
+## What a file doesn't include
+
+- **Post settings.** A file names its post, but the post's own settings (cut libraries, macros,
+  machine options) are separate. Set those up before you post.
+- **Tabs, part labels and grain marks.** Until you set them on each thickness's **Tabs & Pierce**
+  tab, OpenNest uses the settings last used on your PC.
+- **Support bed and clamps**, which depend on how your machine is set up.
+
+## Add yours
+
+1. In **Tools > Machine Configuration...**, select the machine and click **Export...**.
+2. Name the file `maker-model.json`, in lowercase, and give the machine its make and model as its name.
+3. Remove anything specific to your shop, such as customer names and private material names.
+4. Include kerf, gas, leads, feeds and pierce times for every thickness you can, so others don't
+   have to type them. Don't add the manufacturer's documents themselves.
+5. Add a row to the table above, saying whether the values have been used in production.
+6. Run `dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter MachineLibraryTests`,
+   then open a pull request.

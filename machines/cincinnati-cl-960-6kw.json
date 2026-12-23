@@ -1,0 +1,634 @@
+{
+  "id": "90de5ec7-c967-4f7b-8dfb-0cf7ab33bcdd",
+  "schemaVersion": 1,
+  "name": "Cincinnati CL-960 6 kW",
+  "type": "laser",
+  "units": "inches",
+  "postProcessor": "OpenNest.Posts.Cincinnati.CincinnatiPostProcessor",
+  "motion": { "cutAcceleration": 444, "rapidAcceleration": 444, "cornerDeviation": 0.001 },
+  "rapidFeedrate": 8500,
+  "materials": [
+    {
+      "name": "Mild Steel",
+      "grade": "A36",
+      "density": 0.2836,
+      "thicknesses": [
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 3000, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 2200, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1910, "pierceSeconds": 0.02 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1495, "pierceSeconds": 0.03 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1045, "pierceSeconds": 0.05 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 905, "pierceSeconds": 0.08 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 795, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 250, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 105, "pierceSeconds": 0.7 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 90, "pierceSeconds": 1.1 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 65, "pierceSeconds": 1.1 }
+        },
+        {
+          "value": 0.625,
+          "name": "5/8\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 45, "pierceSeconds": 1.8 }
+        },
+        {
+          "value": 0.75,
+          "name": "3/4\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 35, "pierceSeconds": 2.5 }
+        }
+      ]
+    },
+    {
+      "name": "Mild Steel",
+      "grade": "HR",
+      "density": 0.2836,
+      "thicknesses": [
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 3000, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 2200, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1910, "pierceSeconds": 0.02 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1495, "pierceSeconds": 0.03 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120"],
+          "process": { "feedrate": 1045, "pierceSeconds": 0.05 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 905, "pierceSeconds": 0.08 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 795, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 250, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x120", "60x120", "60x144"],
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+        },
+        {
+          "value": 0.3125,
+          "name": "5/16\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 105, "pierceSeconds": 0.7 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 90, "pierceSeconds": 1.1 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 65, "pierceSeconds": 1.1 }
+        },
+        {
+          "value": 0.625,
+          "name": "5/8\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 45, "pierceSeconds": 1.8 }
+        },
+        {
+          "value": 0.75,
+          "name": "3/4\"",
+          "kerf": 0.034,
+          "assistGas": "O2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["60x120", "60x144", "72x120"],
+          "process": { "feedrate": 35, "pierceSeconds": 2.5 }
+        }
+      ]
+    },
+    {
+      "name": "Stainless Steel",
+      "grade": "304",
+      "density": 0.289,
+      "thicknesses": [
+        {
+          "value": 0.036,
+          "name": "20 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 3150, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.048,
+          "name": "18 ga",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 2275, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.06,
+          "name": "16 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1950, "pierceSeconds": 0.02 }
+        },
+        {
+          "value": 0.075,
+          "name": "14 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1615, "pierceSeconds": 0.03 }
+        },
+        {
+          "value": 0.105,
+          "name": "12 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1155, "pierceSeconds": 0.05 }
+        },
+        {
+          "value": 0.12,
+          "name": "11 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 935, "pierceSeconds": 0.08 }
+        },
+        {
+          "value": 0.135,
+          "name": "10 ga",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 820, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.1875,
+          "name": "3/16\"",
+          "kerf": 0.008,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 540, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 90, "pierceSeconds": 0.6 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 40, "pierceSeconds": 0.7 }
+        },
+        {
+          "value": 0.625,
+          "name": "5/8\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 32, "pierceSeconds": 1 }
+        },
+        {
+          "value": 0.75,
+          "name": "3/4\"",
+          "kerf": 0.012,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 22, "pierceSeconds": 1.2 }
+        }
+      ]
+    },
+    {
+      "name": "Aluminum",
+      "grade": "5052",
+      "density": 0.097,
+      "thicknesses": [
+        {
+          "value": 0.032,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 4150, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.05,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 3520, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.063,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 2430, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.08,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 2000, "pierceSeconds": 0 }
+        },
+        {
+          "value": 0.09,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.125, "angle": 90, "radius": 0.0625 },
+          "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1760, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.1,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1530, "pierceSeconds": 0.01 }
+        },
+        {
+          "value": 0.125,
+          "name": "1/8\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.1875, "angle": 90, "radius": 0.09375 },
+          "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 1080, "pierceSeconds": 0.1 }
+        },
+        {
+          "value": 0.19,
+          "name": "",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 450, "pierceSeconds": 0.2 }
+        },
+        {
+          "value": 0.25,
+          "name": "1/4\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.25, "angle": 90, "radius": 0.125 },
+          "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 185, "pierceSeconds": 0.4 }
+        },
+        {
+          "value": 0.375,
+          "name": "3/8\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.375, "angle": 90, "radius": 0.1875 },
+          "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 100, "pierceSeconds": 0.5 }
+        },
+        {
+          "value": 0.5,
+          "name": "1/2\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 60, "pierceSeconds": 1.2 }
+        },
+        {
+          "value": 0.625,
+          "name": "5/8\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 42, "pierceSeconds": 1.4 }
+        },
+        {
+          "value": 0.75,
+          "name": "3/4\"",
+          "kerf": 0.006,
+          "assistGas": "N2",
+          "leadIn": { "type": "Arc", "length": 0.5, "angle": 90, "radius": 0.25 },
+          "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "plateSizes": ["48x96", "48x120", "60x120"],
+          "process": { "feedrate": 34, "pierceSeconds": 3.2 }
+        }
+      ]
+    }
+  ]
+}

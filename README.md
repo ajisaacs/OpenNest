@@ -85,7 +85,7 @@ Run `dotnet run --project src/OpenNest.Console -- --help` for the complete optio
 
 ## Project Structure
 
-Production projects live in `src/` and test projects in `tests/`; `docs/` holds the developer contracts, `help/` the user guides and `scripts/` the build, test and release tooling.
+Production projects live in `src/` and test projects in `tests/`; `docs/` holds the developer contracts, `help/` the user guides, [`machines/`](machines/README.md) machine configurations to import and `scripts/` the build, test and release tooling.
 
 See [src/README.md](src/README.md) for what each project does. Most test suites are cross-platform; `OpenNest.WinForms.Tests` is Windows-only.
 
