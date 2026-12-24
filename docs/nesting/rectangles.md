@@ -10,9 +10,7 @@ valid at box contact.
 
 Picking each sheet by its look-ahead cost favors the densest sheet, and a sheet of small parts packs
 densest. On a job mixing large plates with small parts that spends the first sheets on the small
-parts alone and leaves each large plate a sheet with an empty strip beside it. On one shop job (35 x
-57 to 65 x 89 plates, 5 x 28 angles and 9 x 4 tabs, 219 parts on five stock sizes) sheet 1 held 109
-small parts and the plates followed one or two to a sheet, 28 sheets and 220,032 sq in in all.
+parts alone and leaves each large plate a sheet with an empty strip beside it.
 
 So Rectangles also runs the job large parts first. The part types are split at a wide drop in box
 area (to half or less of the next larger type; the three widest drops are each tried). The large
@@ -20,22 +18,19 @@ types nest alone, sheet by sheet as usual; then each of their sheets, in order, 
 its own large parts and every small part still waiting, keeping the packing that places the most
 material without dropping one of its large parts; whatever small parts are left get new sheets of
 their own. The cheapest whole job wins (then the larger compactness offcut); a tie keeps the
-cost-first run. That job now takes 27 sheets and 203,616 sq in, every sheet but the last
-holding a plate with small parts in its gaps.
+cost-first run. On a 219-part shop job this took 27 sheets rather than 28 and 7% less material.
 
 ## Squeezing the last sheet
 
 The fit rules pack into the whole sheet, so when the last sheet has room to spare they spread the
-remaining parts out and rarely find the shortest strip that holds them. On one shop job (14 4.168 x
-1.5 stops and 14 2 x 2 plates on a clamped 26 x 26 sheet) every rule stopped 8.0 high, while the
-hand layout holds all 28 under 7.5 and leaves a half-inch-deeper drop. So when some rule places all
+remaining parts out and rarely find the shortest strip that holds them. So when some rule places all
 the remaining demand on a sheet, Rectangles packs that demand again into a bin cut shorter, and
 separately narrower, running every rule and mode at each size. It keeps the tightest complete layout
 along each axis that beats the whole-sheet ones, and the stock loop then picks among all of them by
 cost and offcut as before (`SheetSqueeze`).
 
-Whether a greedy packing fits is far from monotonic in the bin size (that job packs at 7.5 but not
-at 7.62 or 7.74), so the sizes probed are stack heights, not halves of a range: sums of the parts'
+Whether a greedy packing fits is far from monotonic in the bin size (one job packs at 7.5 but not at
+7.62 or 7.74), so the sizes probed are stack heights, not halves of a range: sums of the parts'
 spaced sides along the axis, starting at the bin edge or at the far side of a clamp the layout
 reaches. The probes walk down from the best extent so far, spread over the probes left, and a probe
 that fails never raises the floor. With more than 2048 stack heights the walk steps through the size

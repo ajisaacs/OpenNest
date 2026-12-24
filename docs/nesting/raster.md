@@ -33,9 +33,6 @@ job, not a final layout. Default runs it second, after Rectangles, so its plan i
 ranks after Irregular, Rectangles and Circles, so it beats them only with a strictly better score,
 and ahead of Vertical Remnant and Horizontal Remnant, so it wins a tie with them.
 
-Packing tighter than the spacing (masks grown by exactly half the spacing with no cell margin, and
-by half the spacing less one cell, so neighbors may end up closer than the spacing) and opening the
-gaps with Fix Spacing was tried on the same jobs: it saved under 0.1% of total cost and took up to
-25 times as long, since the 0.75-cell margin is only about a tenth of the spacing per side (0.75 of
-a fine cell an eighth of the spacing wide is 0.094 of it). The greedy placement rule, not the
-margin, is what leaves Raster behind Irregular.
+Packing tighter than the spacing and opening the gaps with Fix Spacing was tried on the same jobs:
+it saved under 0.1% of total cost and took up to 25 times as long. The greedy placement rule, not
+the mask margin, is what leaves Raster behind Irregular.

@@ -10,6 +10,8 @@ a hole is saved from the sheet, so proposals compare insert outline area, never 
 areas keep the tighter or earlier proposal. A hole takes one large part over a crowd of tiny ones
 of less area; a crowd of small copies still wins when it seats more.
 
+## Ways to fill one hole
+
 `CutoutLatticeFill` (`src/OpenNest.Engine/Jobs/Cutouts/`) fills one closed cutout with copies of one
 part. It runs Lattice over the cutout's bounds plus one part step on every side, then shifts that
 lattice across a grid of offsets of up to half a step each way. At each offset it keeps the copies
@@ -82,52 +84,64 @@ point, not concentric, and the room it leaves is one crescent that smaller round
 first. Each gap is the spacing plus twice `NestTolerances.ValidationOutline`, and every pose passes
 `NestLayoutCheck`. Its result is the router's proposal for that hole: the lattice and NFP searches
 never placed more there and were slow on round inserts, most of all when demand exceeds what fits.
+
+## Building the bundles
+
 `CutoutPipelinePrepass` builds quantity-one proxy instances for eligible closed-cutout frames. It
 considers legal frame rotations without outer-perimeter symmetry reduction, shifts insert rotation
 policies into the local frame, and reserves certified router poses by original requirement ID. It
 can fill multiple holes and repeated/different frame requirements; inserts with a different priority
 stay independent, and a hole smaller in area than an insert's outline (a bolt hole) is not searched
 for it. A part whose every cutout is smaller in area than the job's smallest part outline (a strap
-with bolt holes) is an ordinary insert: no part can land in its holes. Frames are bundled smallest
-first, so a larger frame's round cutout can take, through `CutoutCirclePacker` only, a round part
-with a cutout some part fits (a washer with an empty bore) or an earlier bundle as one insert: a
-flange holds a washer that holds a smaller washer that holds a slug. Chains stop at 32 parts deep
-(`CutoutPipelinePrepass.MaxLevels`), which only bounds the recursion: 58 ring sizes with random
-bores chain ten deep. Lattice and NFP proposals never take such inserts, since they could seat a
-part in a ring's bore or over a nested bundle's reserved inserts; non-round frames with such cutouts
-stay independent. A frame's proposals and angles are compared by outline area seated, a nested
-bundle counting its frame's outline plus its contents (all of that leaves the sheet), and ties keep
-the flat router's proposal or the earlier angle. Holes are still filled one after another, frames
-smallest first, each taking the most area it can from what remains. It uses the largest offered
-spacing for every bundle because the current job contract cannot condition insert demand on the
-stock selected later. Remaining demand is offered to the selected engine once. Only actually placed
-proxies expand, recursively, to original frame and insert identities. An unplaced proxy's
-reservations, including every nested frame and insert, return to the original unplaced demand; they
-cannot be packed retroactively in that same solve. Engine indices and metadata are checked, then
-every physical pose, stock, rotation, quantity and fulfillment is independently validated before
-binding caller drawings. Forged or geometrically invalid composites return no bindable plates even
-with invalid-result consent. Candidate evaluation progress is forwarded with unverified proxy
-commitment counts zeroed; transformed proxy commits are hidden. Physical commits are reported only
-after physical validation. Preparation is bounded to 16 base sweep-angle samples per frame
-(automatic quarter-turns are all retained) and to 32 bundles that the lattice and NFP searches were
-consulted for; past that a hole is offered to the disc packer alone. Round inserts in a round hole
-are packed analytically and do not count, so a job of repeated rings bundles every copy, up to 4,096
-bundles; 20 each of 58 ring sizes seats 700 of its 1,160 rings in bores, on 160 sheets of 60 x 120
-where 32 bundles left 217. Remaining copies stay ordinary requirements. The spacing check answers a
-part lying wholly inside another's cutout without its triangle test (`SpacingOutline.Overlaps`),
-which a seated ring made as slow as it gets: every triangle pair overlaps and each piece is
-subtracted by the whole cutout. Within one preparation, geometry reads and `NestLayoutCheck.Clears`
-answers are replayed (`CutoutMemo`: same geometry, bit-identical poses), so repeated frame instances
-and frame angles do not repeat that check, its main cost; layouts are the same as without the
-replay. A hole's proposal is also replayed whenever the same frame, hole and offered inserts (ids,
-remaining quantities and frame-local rotation policies) come up again: automatic-rotation inserts
-ask the same question at every frame angle, and a second instance of the frame asks it again until
-the first instance's inserts change the remaining demand. The lattice and NFP searches prepare the
-frame's and the occupants' validation outlines once per search (`NestLayoutCheck.Prepare`) and test
-each candidate against the small occupants before the frame, so a crowded window no longer
-re-outlines and re-triangulates the frame at every candidate; the answers are those of the pairwise
-check. Fixed legal proxy orientations are a conservative search choice, not full engine choice among
-all legal orientations; unsupported bundles remain ordinary independent requirements.
+with bolt holes) is an ordinary insert: no part can land in its holes.
+
+Frames are bundled smallest first, so a larger frame's round cutout can take, through
+`CutoutCirclePacker` only, a round part with a cutout some part fits (a washer with an empty bore)
+or an earlier bundle as one insert: a flange holds a washer that holds a smaller washer that holds a
+slug. Chains stop at 32 parts deep (`CutoutPipelinePrepass.MaxLevels`), which only bounds the
+recursion: 58 ring sizes with random bores chain ten deep. Lattice and NFP proposals never take such
+inserts, since they could seat a part in a ring's bore or over a nested bundle's reserved inserts;
+non-round frames with such cutouts stay independent.
+
+A frame's proposals and angles are compared by outline area seated, a nested bundle counting its
+frame's outline plus its contents (all of that leaves the sheet), and ties keep the flat router's
+proposal or the earlier angle. Holes are still filled one after another, frames smallest first, each
+taking the most area it can from what remains. It uses the largest offered spacing for every bundle
+because the current job contract cannot condition insert demand on the stock selected later.
+
+Remaining demand is offered to the selected engine once. Only actually placed proxies expand,
+recursively, to original frame and insert identities. An unplaced proxy's reservations, including
+every nested frame and insert, return to the original unplaced demand; they cannot be packed
+retroactively in that same solve. Engine indices and metadata are checked, then every physical pose,
+stock, rotation, quantity and fulfillment is independently validated before binding caller drawings.
+Forged or geometrically invalid composites return no bindable plates even with invalid-result
+consent. Candidate evaluation progress is forwarded with unverified proxy commitment counts zeroed;
+transformed proxy commits are hidden. Physical commits are reported only after physical validation.
+
+Preparation is bounded to 16 base sweep-angle samples per frame (automatic quarter-turns are all
+retained) and to 32 bundles that the lattice and NFP searches were consulted for; past that a hole
+is offered to the disc packer alone. Round inserts in a round hole are packed analytically and do
+not count, so a job of repeated rings bundles every copy, up to 4,096 bundles; 20 each of 58 ring
+sizes seats 700 of its 1,160 rings in bores, on 160 sheets of 60 x 120 where 32 bundles left 217.
+Remaining copies stay ordinary requirements.
+
+The spacing check answers a part lying wholly inside another's cutout without its triangle test
+(`SpacingOutline.Overlaps`), which a seated ring made as slow as it gets: every triangle pair
+overlaps and each piece is subtracted by the whole cutout. Within one preparation, geometry reads
+and `NestLayoutCheck.Clears` answers are replayed (`CutoutMemo`: same geometry, bit-identical
+poses), so repeated frame instances and frame angles do not repeat that check, its main cost;
+layouts are the same as without the replay. A hole's proposal is also replayed whenever the same
+frame, hole and offered inserts (ids, remaining quantities and frame-local rotation policies) come
+up again: automatic-rotation inserts ask the same question at every frame angle, and a second
+instance of the frame asks it again until the first instance's inserts change the remaining demand.
+The lattice and NFP searches prepare the frame's and the occupants' validation outlines once per
+search (`NestLayoutCheck.Prepare`) and test each candidate against the small occupants before the
+frame, so a crowded window no longer re-outlines and re-triangulates the frame at every candidate;
+the answers are those of the pairwise check. Fixed legal proxy orientations are a conservative
+search choice, not full engine choice among all legal orientations; unsupported bundles remain
+ordinary independent requirements.
+
+## Choosing the result
 
 `NestPipeline.Run` keeps a bundled trial that is valid and complete. Otherwise it also runs the
 ordinary solve of the same job (with last-resort clamp removal, which the bundled trial does not

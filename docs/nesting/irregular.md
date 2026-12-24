@@ -131,11 +131,8 @@ strategy variants kept, so the grouped and banded variants after it run as witho
 does not improve keeps its layout. It comes before them because they can take minutes on a big
 job, and the large-first plan is often the one worth showing.
 
-On a shop job (58 bars of 82 x 7, 32 strips of 43 x 6, 58 small plates and 140 interlocking
-triangles, 1/4 stainless on seven stock sizes with salvage credit) the variants before it took 12
-sheets: four of small parts first, then the bars six to a 48 x 96. Rectangles' large-first run had
-7 sheets at 55,594 sq in net. Large first, the bars sit eight to a 60-inch-wide sheet with the
-triangles nested beside them: 8 sheets at 54,144, reported 100 s into the solve.
+On a 288-part shop job of long bars, strips, small plates and triangles, the variants before it took
+12 sheets and this pass 8.
 
 ## Grouped variants
 
@@ -157,12 +154,11 @@ compactness offcut. Grouped fills use singles and pairs only: Lattice blocks mad
 times slower for no denser groups.
 
 The grouped variants front along the stock's length, and also across it when some stock is taller
-than it is long. Like the other variants, none starts once the work budget is spent; each then has
-a budget of its own. They run after the ungrouped search, so that search and its result are
-unchanged; a grouped plan replaces the result only by beating it, and then has its own tail
-re-plan. The search until cancelled takes grouped decodes in turn with the variants, with the
-same seeded weights. On the help tutorial's parts (30 gussets, 20 ells, 10 plates, 12 flanges on
-60 x 120 at 0.3 spacing) the layout ends at 34.9 rather than 38.1.
+than it is long. Like the other variants, none starts once the work budget is spent; each then has a
+budget of its own. They run after the ungrouped search, so that search and its result are unchanged;
+a grouped plan replaces the result only by beating it, and then has its own tail re-plan. The search
+until cancelled takes grouped decodes in turn with the variants, with the same seeded weights. On
+the help tutorial's parts the layout ends at 34.9 rather than 38.1.
 
 ## Banded variant
 
@@ -177,24 +173,22 @@ scatters the smallest parts into the gaps between groups.
 
 - Bands: each type of three or more copies as its Lattice pattern (the pattern interactive Fill
   gives that part alone: circles stacked or staggered, hexagons tiled, L brackets interlocked in
-  pairs) in the narrowest strip of full work-area height that holds all its copies. Bands stand
-  side by side a part spacing apart, longest first, shortest first or largest part first,
-  whichever packs better;
-  then the copies held back from them and the types with one or two copies fill the gaps under
-  the usual rule. On the better order each type's narrower bands holding fewer copies (at most
+  pairs) in the narrowest strip of full work-area height that holds all its copies. Bands stand side
+  by side a part spacing apart, longest first, shortest first or largest part first, whichever packs
+  better; then the copies held back from them and the types with one or two copies fill the gaps
+  under the usual rule. On the better order each type's narrower bands holding fewer copies (at most
   four, or a third, fewer; at most two per type) are tried in turn, kept when they improve the
-  sheet. So are each type's lower bands: up to three, each asked for just short of the last
-  band's height, so each is a row or so lower (its search steps through three lengths and makes
-  no halvings). A lower band leaves a strip along the sheet that the held-back copies and other
-  parts fill, and can sit past a clamp rail whole. When the full band is taller than the height
-  clear of the clamps lining the bottom or top edge, the first lower band is asked for at that
-  height and searched like the full band, since it is the type's full band wherever a clamp is
-  in the way. A lower band no longer than the full one, of as many copies, stands first in the
-  full band's place: it takes the same length of sheet and leaves a strip beside it for the
-  copies held back. The trials go round the types, every type's first alternative before any type's
-  second, and may spend 25,000 work whatever the budget: building the patterns is charged to
-  the same meter and can spend the whole budget, which used to leave the last types in the order
-  no trial at all.
+  sheet. So are each type's lower bands: up to three, each asked for just short of the last band's
+  height, so each is a row or so lower (its search steps through three lengths and makes no
+  halvings). A lower band leaves a strip along the sheet that the held-back copies and other parts
+  fill, and can sit past a clamp rail whole. When the full band is taller than the height clear of
+  the clamps lining the bottom or top edge, the first lower band is asked for at that height and
+  searched like the full band, since it is the type's full band wherever a clamp is in the way. A
+  lower band no longer than the full one, of as many copies, stands first in the full band's place:
+  it takes the same length of sheet and leaves a strip beside it for the copies held back. The
+  trials go round the types, every type's first alternative before any type's second, and may spend
+  25,000 work whatever the budget: building the patterns is charged to the same meter and could
+  otherwise leave the last types no trial at all.
 - That one pass stops at the first sheet no single exchange improves, which is often a band or
   two from a shorter one: a narrower band pays only once another band leaves room for the copies
   it holds back. So the search goes on from the bands the trials chose, taking the best single
@@ -220,24 +214,20 @@ scatters the smallest parts into the gaps between groups.
   ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never reached the
   staggered pair, 15.1"). A band cut short at the sheet's end that ends exactly there is likewise
   asked for again short by that tolerance, or its last parts would stand past the work area. Lower
-  bands step down in height the same way. Before each strip, the
-  searches the beam's partial sheets will need run ahead in parallel, each filling its own copy of
-  the drawing; a pattern built ahead charges no work and adds no orientation until a search in strip
-  order asks for it, so the work meter and the layout are those of building each pattern in turn.
-  Patterns are filled one Clipper grid unit (0.0001) wider than the part spacing and certified at
-  the spacing as the layout check and the runner judge it (`NestLayoutCheck.KeepsSpacing`): a pair
-  the spacing outlines put too close is rejected only when the native contours agree. The outlines
-  circumscribe arcs by more than the spacing slack, so certified on the outlines alone (`Clears`, as
-  blocks and pairs still are) a part whose rounded end sits the spacing from its neighbor lost its
-  band at every length. On a job of 177 and 77 copies of two round-ended links on 48 x 96 the larger
-  link then packed one copy at a time, in ragged tilted rows, and the layout ended at 68.7; banded
-  (seven interlocked rows of 23 with two rows of eight across the top, beside whole columns of the
-  smaller link, whose last three copies sit in the gaps) it ends at 63.9, where a layout made by
-  hand with Fill ended at 66.1. The README sample parts end at 102.4 rather than 103.5 for the same
-  reason. Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59
-  inches of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern,
-  and the search asks again just short of its length, where Fill has to choose another (at most as
-  many retries as steps); it used to stop, leaving the type without a band.
+  bands step down in height the same way. Before each strip, the searches the beam's partial sheets
+  will need run ahead in parallel, each filling its own copy of the drawing; a pattern built ahead
+  charges no work and adds no orientation until a search in strip order asks for it, so the work
+  meter and the layout are those of building each pattern in turn. Patterns are filled one Clipper
+  grid unit (0.0001) wider than the part spacing and certified at the spacing as the layout check
+  and the runner judge it (`NestLayoutCheck.KeepsSpacing`): a pair the spacing outlines put too
+  close is rejected only when the native contours agree. The outlines circumscribe arcs by more than
+  the spacing slack, so certified on the outlines alone (`Clears`, as blocks and pairs still are) a
+  part whose rounded end sits the spacing from its neighbor lost its band at every length. On a job
+  of two round-ended links the layout ends at 63.9 rather than 68.7 with the bands kept. Fill can
+  also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches of height
+  came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the search
+  asks again just short of its length, where Fill has to choose another (at most as many retries as
+  steps).
 - A band sits flush to the bottom. When that leaves members in a clamp keep-out, it also tries
   flush to the top and just past the clamps lining the bottom or top edge (the work area with that
   side moved in past the keep-outs, as the sheet-reduction pass packs it), keeping whichever holds
@@ -246,21 +236,9 @@ scatters the smallest parts into the gaps between groups.
   searched a second time with every such band replaced by the first one that does, and the
   better sheet is kept (a tie keeps the first search). Outlined sheets do not band.
 
-Neither way wins every sheet. On the README sample parts (18 L brackets, 14 base plates, 18 clamp
-jaws, 12 flanges, 24 gussets, 14 hex covers, 30 links on 60 x 120) bands end the layout at 103.5
-(103.8 with the desktop's edge spacing and a bottom clamp rail) rather than 107.7 (108.6); with
-about twice those quantities over two sheets, strips end the second sheet at 99.9 rather than 106.2,
-and on the help tutorial's parts at 33.6 rather than 34.9. A saved nest of the sample parts on
-that clamp-rail sheet, whose drawings start their contours elsewhere, ends at 102.4, where a hand
-layout of it ends at 103.1; before the search went on past its one pass over the types' other
-bands it ended at 103.1 too (104.0 for the manifest's drawings), and before the gussets banded and
-the trials went round the types at 105.8. The longer search costs time: that nest solves in 43
-seconds rather than 32. On a production job of 20 formed legs of
-each of two sizes on 60 x 120 with a bottom clamp rail, the larger leg's full-height band could
-not clear the rail, so three copies went to the gaps and the layout ended at 104.7; its band a row
-lower (two rows of nine and two copies turned across the top), flush to the top, clears the rail
-and leaves a strip below it for the smaller leg's last two copies, ending the layout at 103.9. It
-starts while the work spent stays under three work budgets and replaces the result only by
+Neither way wins every sheet: bands end the README sample parts' layout at 102.4 on a clamped sheet,
+where a hand layout ends at 103.1, while strips win on about twice those quantities over two sheets.
+The pass starts while the work spent stays under three work budgets and replaces the result only by
 beating it, with its own tail re-plan.
 
 Building the patterns is most of the pass's time, each a whole Fill of its own, so three things
@@ -277,17 +255,14 @@ hold it down:
   of a part with 300 points takes a minute or more, a plain part's about a second. The types of one
   sheet's bands share what is left evenly and stop refining their bands when their share is spent,
   each keeping at least its first pattern; strips started after that are columns only, and the
-  sheets after it take the ordinary fill. Banding the last sheet has the same limit, per sheet.
-  The work budget alone did not bound the pass: it is read only between strips and trials, and a
-  job of five detailed parts on four stocks built patterns for hours.
+  sheets after it take the ordinary fill. Banding the last sheet has the same limit, per sheet. The
+  work budget alone does not bound the pass, since it is read only between strips and trials.
 
 Bands cost seconds of Lattice fills whatever their size, so each band pattern is charged at least
 100,000 work when the search first asks for it (about two seconds of frontier work), and the strip
 fills of one stock share one work budget over all the plan's sheets; once it is spent the sheet
-keeps its ordinary fill. Charged by copies alone, a short band cost a few hundred units, and each
-sheet of a job of a dozen sheets searched a minute of bands against a budget that barely moved:
-on a job of 292 parts (seven 82" and six 43" strips with small plates) on twelve 48 x 96 sheets
-the banded variant took 120 s, and with the charge 55 s, for the same layout.
+keeps its ordinary fill. Charged by copies alone, a short band would barely move the budget; on a
+292-part job the charge cut the variant from 120 s to 55 s for the same layout.
 
 ## Last-sheet bands
 
@@ -308,20 +283,16 @@ variant's sheet; a last sheet banded once is not banded again, and a plan the ba
 made only when its tail re-plan changes it. It needs a complete plan, a rectangular last sheet
 and a job of one priority.
 
-The banded sheet stays beside the search. The search keeps its own best plan and runs as without
-the pass, on the same work meter and Lattice catalogs: the pass has its own (its orientations
-are numbered apart, as no-fit polygons are kept per orientation). A plan with the banded sheet
-is reported when it beats every plan reported, and returned when the search ends without a plan
-that beats it, so a result is never worse for it. The passes run one at a time on a worker beside
-the search, which goes on meanwhile, so they add no wall time unless the search ends first (it then
-waits for them). Plans are still reported in order: a plan the search finds after a banding
-waits until that banding has finished and been reported. On the 292-part job above this took
-about 40 s off the solve.
+The banded sheet stays beside the search. The search keeps its own best plan and runs as without the
+pass, on the same work meter and Lattice catalogs: the pass has its own (its orientations are
+numbered apart, as no-fit polygons are kept per orientation). A plan with the banded sheet is
+reported when it beats every plan reported, and returned when the search ends without a plan that
+beats it, so a result is never worse for it. The passes run one at a time on a worker beside the
+search, which goes on meanwhile, so they add no wall time unless the search ends first (it then
+waits for them). Plans are still reported in order: a plan the search finds after a banding waits
+until that banding has finished and been reported.
 
-On the large-first job above, the nine-sheet plan reported 80 s into the solve ended its last
-sheet (six 43 x 6 strips, 27 small plates and 106 triangles on 48 x 144) at 120.8, the triangles
-scattered over the last 45 inches; banded 22 s later it ends at 114.6. The tail re-plan that
-follows moves those small plates and triangles to a 48 x 96 ending at 95.8, which bands to 76.4.
+On the large-first job above, an early plan's last sheet ended at 120.8 and banded at 114.6.
 
 ## Thin sheets
 
