@@ -1,46 +1,65 @@
-# Best-fit pair spacing: native arc contact
+# Pair spacing: checks and limits
 
-## Corrected case
+Best fit builds interlocked pairs by sliding one copy of a part against another until their
+spacing outlines touch. This page covers what is checked afterwards, what is not, and how to
+measure a pair's gap. The slide itself is described in [directional slides](directional-slides.md).
 
-CPU best-fit slides and shared directional-distance queries now check both external and internal curve tangency. A convex offset corner inside a concave slot contacts at the difference of the radii, not their sum. Both forward ray/circle roots must be checked: the nearer root can be outside an arc's angular span while the farther root is the first actual contact. Tangent-point directions differ for internal contact, including when the moving curve is the larger one.
+## Before you cut
 
-The raw `SpatialQuery.CurveTangencyDistance` helper and shared slide events implement this calculation. The subsequent [directional-slide repair](directional-slides.md) routes both callers through material-aware contact events; the measurements below describe the earlier native-tangency repair. It assumes a unit direction, nonnegative radii and world-frame centers. An optional arc supplies only angular limits; null represents a full circle. This helper supplements the existing vertex/line phases rather than replacing them. Equal-radius coincident curves have no isolated internal tangent and remain the vertex phases' responsibility; zero-radius curves are points.
+Interactive Fill can place a pair whose parts are closer than the part spacing, because a pair is
+kept when its parts do not overlap, not when they keep the spacing. Look at what the checks report:
 
-### Reproduced U-shaped part
+- **View > Overlap Check** flags parts closer than the plate's part spacing
+  ([overlap check](visual-overlap-check.md)). **Plate > Arrange > Fix Spacing** opens those gaps
+  where there is room ([fix spacing](fix-spacing.md)).
+- Auto Nest checks spacing in its result and lists any problems before you choose to keep it
+  ([automatic nesting](../automatic-nesting.md)).
+- Posting warns about parts closer than the part spacing
+  ([pre-post verification](../post-verification.md)).
 
-The closed native outline is 2.5 by 3 inches, with a 1.5-inch outer semicircle, a 0.875-inch inner semicircle, and square-ended tips. `NativeUFixture` constructs it without external files. The independently imported source was a customer drawing, not in the repository; the input is unchanged and is not required by the tests.
+## Known limits
 
-At 0.25-inch requested spacing each outline is inflated by 0.125. The failing contact is between a 0.125 convex corner and a 0.75 concave arc. With the stationary slot centered at (1.5, 1.5) and moving corner at (x, 2), contact occurs at x = 1.125, from center distance 0.625. Sliding left from x = 5.5 therefore stops after 4.375, instead of the old endpoint-only 4.414578098794425. Independent raw-outline clearance at this contact is exactly 0.25.
+- **Pairs are not checked for spacing when they are found.** `PairEvaluator` rejects only pairs
+  that overlap, and interactive fill and group paths can start from a pair that is too close.
+- **Some angled pairs may still be too close.** On one U-shaped part at 0.25 spacing, 49 of 568
+  kept pairs measured under the spacing, the worst about 0.206. The slide solver has changed since
+  and the part has not been measured again.
+- **Saved pairs can be out of date.** Best-fit sets saved in a `.nest` file carry no algorithm
+  version, so pairs found by an older release can be reused as they are
+  ([when sets are dropped](../nest-file-format.md#saved-best-fit-pairs-cache-only)). Import the
+  drawing again to compute them afresh. Existing layouts are never changed.
 
-Fresh-process import/cache/materialization probes used a 24-by-24 sheet, one-inch edge spacing (22-by-22 usable area), and 0.25-inch part spacing:
+Next: measure the U-shaped part's angled pairs again on material-only outlines. If any are still too
+close, isolate the contact in a regression test. Checking spacing when a pair is kept, and versioning
+the saved sets, are separate changes.
 
-| Path | Before | Corrected |
-| --- | --- | --- |
-| Smallest-envelope kept pair, minimum raw clearance | 0.22548054744486495 | 0.24999929486961545 |
-| `PairFiller`, 70 parts, minimum raw clearance | 0.22548054744486434 | 0.24999929486961417 |
-| `PlateFillService.FillItem("Fill")`, 70 parts, minimum raw clearance | 0.2254805474448648 | 0.24999929486961447 |
+## Curved contact
 
-Measurements use raw material outlines tessellated at 1e-6 chord tolerance and independent Shapely boundary distances, not the slide solver or its offset contours. The roughly 7e-7 shortfall is within tessellation error. These specific pair/grid polygons were valid; no geometry repair was applied. The corrected top pair passes the existing validator. The full grids do **not** pass it; see below.
+A convex offset corner inside a concave slot touches where the center distance equals the
+*difference* of the two radii, not the sum. Of the two points where the slide could meet that
+circle, the nearer can lie outside the arc's angular span, so both must be tested.
 
-## Remaining limitations — not a complete spacing fix
+`NativeUFixture` is the reference case: a 2.5 x 3 U with a 1.5 outer and a 0.875 inner semicircle.
+At 0.25 spacing a 0.125 corner meets a 0.75 concave arc, and sliding left from x = 5.5 must stop
+after 4.375. Testing endpoints only gives 4.4146, which leaves the parts 0.225 apart instead of 0.25.
 
-- Other angled candidates remain physically too close. Of 568 kept candidates in the corrected real-DXF probe, 49 had boundary distance below 0.25 minus 2e-6, including 48 below the existing 0.2495 spacing-slack threshold. The worst measured boundary gap was about 0.205618. Their cause is not established by this repair; CPU projection filtering and missing arc/line interior contact are separate suspects.
-- The offset-based layout check used to report 28 spacing violations in each corrected 70-part grid despite the independent fine-outline measurement above. The cause was its spacing outline, which circumscribes arcs by up to 0.001 each, more than the 0.0005 slack, so two arcs exactly at the spacing could overlap there. It now confirms each pair the outline flags on native contours flattened at a twentieth of the slack (`NativeContours`), as the pre-post review does, and both grids pass with no tolerance changed.
-- A crescent (a disc with a round bite, two sharp horn tips) was reported as the same defect at 0.313 spacing: about 5% of kept candidates measuring under the spacing, the worst near 0.11. It is not a slide defect. That probe flattened every entity of the program, including the opening rapid from the program origin to the contour. On the converted part the origin is 0.2 outside the disc, so the rapid is a 0.2 spur on the "outline" and every pair resting near it reads up to 0.2 too close. Measured on material only (`SpecialLayers.IsMaterial`), all 4,700 candidates of that part (axis pushes plus the contact-loop positions then in progress) are at the spacing, the smallest 0.31290 at 0.0001 chords, as are 37,338 candidates of the exact-dimension crescent across 105 part 2 rotations. `CrescentPairSpacingTests` keeps the shape (1e-6 rounding, disc split off a quadrant point, origin outside), the hooked first contact of a horn's spacing cap against the other disc, and both readings of the gap. A spacing oracle must drop non-material entities before flattening. The 49-of-568 count above came from a different oracle and part and has not been re-measured.
-- Across the complete candidate probe, 42 tessellated polygons were invalid. Their boundary distances were recorded without silently repairing them, but intersection-area verdicts were omitted for those invalid polygons. This caveat does not apply to the top pair or the two reported grids.
-- Kept-pair acceptance still checks raw overlap, not requested clearance. Interactive fill/group paths can trust an invalid seed. This repair does not add a final spacing gate or repair existing user placements.
-- Serialized best-fit results have no algorithm-version invalidation. Loading previously saved candidates can retain old poses. The measurements above use newly imported drawings/fresh computation, not restored caches. Reimport/recompute when evaluating this fix; existing nests and DXFs are not rewritten.
-- A zero-demand `PlateFillService.Nest` probe returns no parts and is **not** evidence of a valid whole-job nest. The nonempty cases verified here are pair generation, pair fill, interactive fill, and the quantity-two shortcut.
+## Measuring a gap
 
-Next hardening should re-measure the remaining angled candidates of the U-shaped part on material-only outlines and, if any are still too close, isolate the contact with a first-contact regression; then address clearance-aware seed acceptance and cache compatibility as separate changes.
+- Measure the raw material outlines, flattened finely (the tests use a 1e-6 chord tolerance),
+  not the offset outlines or the slide solver's own distances.
+- Drop entities that are not material (`SpecialLayers.IsMaterial`) before flattening. The opening
+  rapid from the program origin otherwise reads as a spur on the outline and reports false
+  violations. A crescent-shaped part once appeared to fail for this reason alone.
+- The layout check's spacing outline circumscribes arcs by more than its slack, so it confirms
+  each pair it flags on the native contours (`NativeContours`) before reporting it.
 
-## Regression verification
+## Tests
 
 ```bash
-dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Debug \
-  --filter 'FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~NativeUClearanceTests'
+dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj -c Release \
+  --filter 'FullyQualifiedName~CurveContactDistanceTests|FullyQualifiedName~NativeUClearanceTests|FullyQualifiedName~CrescentPairSpacingTests'
 ```
 
-The 36 targeted cases cover both callers, swapped curves, reflected/translated/rotated directions, both roots, arc-span rejection, external-circle contact, zero spacing, point/equal-radius degeneracies, the real-shaped closed U fixture, top cached-pair source materialization, and nonempty interactive fill with quantity zero/two. The test clearance oracle uses fine raw line segments and independent point/segment distances, plus overlap checks; it does not use native offset curves or the slide solver. The complete-grid layout check must report no violations.
-
-The synthetic regression sources are the portable reproduction; nothing outside the repository is needed to rerun it.
+`CurveContactDistanceTests` covers curve contact, `NativeUClearanceTests` the U's best pair and
+fills, and `CrescentPairSpacingTests` a part with two sharp tips. The clearance tests measure
+gaps independently of the slide solver.
