@@ -9,10 +9,10 @@ A Windows desktop application that nests sheet metal parts on plates for CNC cut
 ## Features
 
 - **Import / export** — import DXF, DWG (via ACadSharp) and SVG drawings and Excel BOMs, with bend-line detection, or draw built-in parametric shapes. Export plates as DXF, SVG or post-processed G-code, and single drawings from the CAD Converter as DXF, DWG or SVG with their bends. [SVG import and export](docs/svg-import-export.md).
-- **Nesting** — automatic multi-plate, multi-material jobs, interlocking pair evaluation, and built-in or plug-in engines. [Choose an engine](docs/nesting-engines.md).
+- **Nesting** — automatic multi-plate, multi-material jobs, interlocking pair evaluation, and built-in or plug-in engines. [Choose an engine](help/docs/auto-nest.md).
 - **Plate operations** — manual sheet cut-offs; [plate- or nest-wide automatic scrap cut-offs](docs/automatic-scrap-cutoffs.md) that cut the skeleton into strips sized for your scrap hopper while keeping a reusable tail; oversized-part splitting (straight, weld-gap tabs or spike-groove); interactive editing; and spacing-aware pushes that can slide along or away from touching parts.
 - **Visual overlap check** — View > Overlap Check highlights shared material on the active plate, including a part lying wholly inside another (cutouts are respected, so a part in a hole is not an overlap), with area shading, pair markers and hover details, and rechecks it after every layout edit. [Usage and limitations](docs/geometry/visual-overlap-check.md).
-- **Cut simulator** — Plate > Simulate Cutting replays the active plate in cut order. The torch traces each cut, rapid and pierce at the feed rates, rapid rate and pierce time you set, with play/pause, scrubbing, 1×–250× speed, a click on the plate to jump to when the torch passes there, and jumps to the previous/next part (Page Up/Down) or cutout (Ctrl+Left/Right). Parts the torch has not reached stay grayed. A heat map (Heat: Now or Peak so far) estimates how heat builds up in the sheet as it is cut, cooled by air and the support slats or grid, and shows the temperature rise under the cursor; set the heat input on the Settings tab. The model is uncalibrated: use it to compare cut orders on one plate, not as real temperatures ([heat model](docs/plate-heat-map.md)). The simulator and Calculate Cut Time both use separate outside and hole feeds, can skip etch-only contours as the CI Fiber post does, and apply the acceleration and corner limits of the nest's machine from Machine Configuration (placeholder values until you enter the controller's). [Timing model](docs/cut-time-estimates.md).
+- **Cut simulator** — Plate > Simulate Cutting replays the active plate in cut order, with play/pause, scrubbing and jumps between parts and cutouts ([how to use it](help/docs/sequencing.md)). A heat map estimates where heat builds up in the sheet; it is uncalibrated, so use it to compare cut orders on one plate, not as real temperatures ([heat model](docs/plate-heat-map.md)). Cut times use your feeds, pierce time and the machine's acceleration limits ([timing model](docs/cut-time-estimates.md)).
   <br><a href="screenshots/screenshot-heat-map-now.png"><img src="screenshots/screenshot-heat-map-now.png" width="280" alt="Cut simulator heat map showing the temperature rise at the current moment"></a>
   <a href="screenshots/screenshot-heat-map-peak.png"><img src="screenshots/screenshot-heat-map-peak.png" width="280" alt="Cut simulator heat map showing the peak temperature rise reached so far"></a>
 - **CNC output** — configurable lead-ins/outs and tabs; [support-bed checks that tab only the parts the grid or slats can't hold level](docs/support-tabs.md); contour editing; etched part-number labels with grain-based bend group letters, so parts needing the same press brake angle correction can be formed together ([label box](docs/label-box.md)); user-defined G-code variables (`$name` → machine variables from `#200`); and plug-in post-processors, with Cincinnati CL (CL-707/800/900/940/CLX), Cincinnati CI Fiber, Hypertherm Phoenix (EDGE Pro plasma, HPR260XD) and Gravograph IS included. [Pre-post verification](docs/post-verification.md) checks for overlaps, missing lead-ins, rapid crossings, parts closer than the part spacing and parts off the plate, and any warning must be acknowledged each time you post.
@@ -93,7 +93,7 @@ See [src/README.md](src/README.md) for what each project does. Most test suites 
 
 ## Nesting Engines
 
-All nesting engines (Default, Irregular, Rectangles, Circles, Raster and FlatBar) and fill strategies are built in. Default runs Irregular, Rectangles, Circles and Raster (plus the remnant fill strategies on a job with one part type) and keeps the best valid whole-job layout. The others, and plug-ins, suit particular jobs; see [which engine to use](docs/nesting-engines.md). Desktop Auto Nest, console and MCP autonest, and the API all check results, including plug-ins' results, through the same validation pipeline. [Automatic nesting and validation](docs/automatic-nesting.md) explains how callers handle invalid results.
+All nesting engines (Default, Irregular, Rectangles, Circles, Raster and FlatBar) and fill strategies are built in. Default runs Irregular, Rectangles, Circles and Raster (plus the remnant fill strategies on a job with one part type) and keeps the best valid whole-job layout. The others, and plug-ins, suit particular jobs; see [which engine to use](help/docs/auto-nest.md) or [how each engine works](docs/nesting-engines.md). Desktop Auto Nest, console and MCP autonest, and the API all check results, including plug-ins' results, through the same validation pipeline. [Automatic nesting and validation](docs/automatic-nesting.md) explains how callers handle invalid results.
 
 ## File Format
 
@@ -111,10 +111,6 @@ All nesting engines (Default, Irregular, Rectangles, Circles, Raster and FlatBar
 | `.nest` | Yes | Yes |
 
 SVG import reads files from design generators such as [Boxes.py](https://github.com/florianfesti/boxes), which makes around 200 laser-cut boxes, trays and drawers from a few dimensions; see [Designs from Boxes.py](help/docs/cad-converter.md#boxes-py) in the user guide.
-
-## Keyboard Shortcuts
-
-See [Keyboard and mouse shortcuts](help/docs/shortcuts.md) in the user guide.
 
 ## Status & License
 
