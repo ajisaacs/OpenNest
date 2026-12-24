@@ -180,7 +180,7 @@ the final replay enforce them:
   pocket outside the host's material has no dependency.
   Auto Nest's cutout pre-pass commits each insert before its frame, so an unedited
   cutouts-first plate already satisfies this order; its leads are still checked
-  ([nesting engines](nesting-engines.md#filling-cutouts)).
+  ([nesting engines](nesting/filling-cutouts.md)).
 - A part whose drawing is marked cut first (a test coupon, for example) precedes every
   part not marked cut first, except one that must already precede it (a part nested in its
   cutout): containment wins over the preference. Cut-first parts have no order among

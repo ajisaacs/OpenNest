@@ -170,7 +170,7 @@ is Draft, Quote or To Be Cut, one entry per code and nest (a bundle code used fo
 sheets appears once), ordered by code then nest name. A Has Been Cut nest's sheets are
 already cut, so its codes are not listed. Auto Nest leaves these codes out of its ledger
 stock, and save and post re-check a nest's own codes against them, passing the nest's id as
-`exclude` (see [stock from MaterialLedger](automatic-nesting.md#stock-from-materialledger)).
+`exclude` (see [stock from MaterialLedger](material-ledger.md)).
 
 The codes are read from each archive as `/sheets` reads them, but stored at write time in
 `nest_stock_codes` (schema v14), so a request reads no archive. Every write of a nest's
@@ -202,7 +202,7 @@ re-checking codes before save and post.
 
 **Where.** A status bar label after the material label, only for a nest saved to
 the server in Database mode (`Document.RemoteId`, not a first save) while
-Tools > Options > MaterialLedger has a URL ([setup](automatic-nesting.md#stock-from-materialledger)).
+Tools > Options > MaterialLedger has a URL ([setup](material-ledger.md)).
 File-mode nests, unsaved nests and PCs without a ledger show nothing. The tooltip lists
 each hold: item code, size in the nest's units, location code and status.
 

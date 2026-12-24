@@ -249,7 +249,7 @@ before its plates are removed.
 then the chosen size again on ledger stock) share it, each solve getting an equal share of the time
 left (at least a second), its ledger and plate-default stages together (`StagedDeadlineEngine`), under
 `DeadlineNestingEngine`, which keeps the best valid plan reported by then; a trial with none by its deadline is recorded as not kept.
-The [cutout pre-pass](nesting-engines.md#filling-cutouts) before each solve counts too: it gets at most half of
+The [cutout pre-pass](nesting/filling-cutouts.md) before each solve counts too: it gets at most half of
 that solve's time, and what it had not finished by then is nested as ordinary parts. The call can still run
 past the limit: by the second each solve gets at least (four solves under a 2 s limit take about 4 s), by up to
 a second more for a stage or fallback solve that starts once the solve's share is used up, by the moment a
