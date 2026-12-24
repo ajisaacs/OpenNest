@@ -627,8 +627,7 @@ public sealed class SavedNestsForm : Form
     private void ShowAllMatchingMaterials()
     {
         var search = session.Search;
-        var sort = session.Sort;
-        var descending = session.Descending;
+        var pageQuery = session.CapturePages();
         ShowMaterials(
             async token =>
             {
@@ -637,16 +636,7 @@ public sealed class SavedNestsForm : Form
                 var offset = 0;
                 while (true)
                 {
-                    var page = await repository.QueryAsync(
-                        new NestQuery
-                        {
-                            Search = search,
-                            Sort = sort,
-                            Descending = descending,
-                            Offset = offset,
-                            Limit = NestQuery.MaxLimit,
-                        },
-                        token);
+                    var page = await repository.QueryAsync(pageQuery(offset, NestQuery.MaxLimit), token);
                     foreach (var record in page.Items)
                         if (seen.Add(record.Id))
                             records.Add(record);

@@ -31,16 +31,24 @@ public sealed class NestBrowseSession : BrowseSession<NestPage, NestSortField>
         return FirstPageAsync();
     }
 
+    /// <summary>
+    /// Makes page requests (offset, limit) for the current filters and sort. Later changes to
+    /// the session do not affect them, so a caller can read every match while browsing goes on.
+    /// </summary>
+    public Func<int, int, NestQuery> CapturePages()
+    {
+        var (search, hideSuperseded, sort, descending) = (Search, HideSuperseded, Sort, Descending);
+        return (offset, limit) => new NestQuery
+        {
+            Search = search,
+            HideSuperseded = hideSuperseded,
+            Sort = sort,
+            Descending = descending,
+            Offset = offset,
+            Limit = limit,
+        };
+    }
+
     protected override Task<NestPage> QueryAsync(CancellationToken cancellationToken) =>
-        _repository.QueryAsync(
-            new NestQuery
-            {
-                Search = Search,
-                HideSuperseded = HideSuperseded,
-                Sort = Sort,
-                Descending = Descending,
-                Offset = Offset,
-                Limit = PageSize,
-            },
-            cancellationToken);
+        _repository.QueryAsync(CapturePages()(Offset, PageSize), cancellationToken);
 }

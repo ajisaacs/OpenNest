@@ -64,6 +64,26 @@ public class NestBrowseSessionTests
     }
 
     [Fact]
+    public async Task CapturePages_KeepsEveryFilterAndTheSort_WhenTheSessionChangesLater()
+    {
+        using var session = new NestBrowseSession(new PagedRepository(25));
+        await session.SetSearchAsync("beta");
+        await session.SetHideSupersededAsync(true);
+        await session.SortByAsync(NestSortField.Customer);
+
+        var pages = session.CapturePages();
+        await session.SetSearchAsync("other");
+        await session.SetHideSupersededAsync(false);
+        await session.SortByAsync(NestSortField.Name);
+
+        var query = pages(500, NestQuery.MaxLimit);
+        Assert.Equal("beta", query.Search);
+        Assert.True(query.HideSuperseded);
+        Assert.Equal((NestSortField.Customer, false), (query.Sort, query.Descending));
+        Assert.Equal((500, NestQuery.MaxLimit), (query.Offset, query.Limit));
+    }
+
+    [Fact]
     public async Task SortBy_NewColumnAscends_SameColumnReverses_AndResetsTheOffset()
     {
         var repository = new PagedRepository(25);
