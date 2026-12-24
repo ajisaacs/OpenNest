@@ -208,14 +208,14 @@ public sealed class NestPdfLayoutTests : IDisposable
 
         Assert.Equal(new[]
         {
-            "1 Complete\nNested 1 / 1\nSize 3 x 2 in\nWeight (each) -\nPlates 1",
-            "2 Large order\nNested 0 / 123456\nSHORT 123456\nSize 1 x 1 in\nWeight (each) -\nPlates -",
+            "1 Complete\nNested 1 / 1\nSize 3 x 2 in\nWeight (each) -",
+            "2 Large order\nNested 0 / 123456\nSHORT 123456\nSize 1 x 1 in\nWeight (each) -",
         }, ReportPdf.PartCards(path));
         // Each line's last word ends at its card's right edge: the text starts at CardLeft and
         // the card's width includes 3 pt of padding on both sides.
         const double right = ReportPdf.CardLeft + ReportPdf.CardWidth - 6;
         var words = ReportPdf.Words(path, 1).Where(word => word.Right <= right + 1).ToList();
-        foreach (var label in new[] { "Nested", "Size", "Weight", "Plates" })
+        foreach (var label in new[] { "Nested", "Size", "Weight" })
         {
             var top = words.Last(word => word.Text == label && word.Left < ReportPdf.CardLeft + 5).Top;
             Assert.InRange(words.Where(word => System.Math.Abs(word.Top - top) < 1).Max(word => word.Right), right - 2, right);

@@ -58,10 +58,10 @@ public sealed class NestPdfWriterTests : IDisposable
         Assert.Contains("81.7 lb total", summary);
         Assert.Equal(new[]
         {
-            "1 Bracket\nNested 4 / 5\nSHORT 1\nSize 10 x 10 in\nWeight (each) 3.43 lb\nWeight (total) 13.7 lb\nPlates 1",
-            "2 Rotated\nNested 2 / 1\nEXTRA 1\nSize 2 x 4 in\nWeight (each) 0.28 lb\nWeight (total) 0.57 lb\nPlates 1",
-            "3 Bracket\nNested 2 / 7\nSHORT 5\nSize 2 x 3 in\nWeight (each) 0.21 lb\nWeight (total) 0.43 lb\nPlates 1",
-            "4 Unplaced\nNested 0 / 3\nSHORT 3\nSize 1 x 2 in\nWeight (each) 0.07 lb\nPlates -",
+            "1 Bracket\nNested 4 / 5\nSHORT 1\nSize 10 x 10 in\nWeight (each) 3.43 lb\nWeight (total) 13.7 lb",
+            "2 Rotated\nNested 2 / 1\nEXTRA 1\nSize 2 x 4 in\nWeight (each) 0.28 lb\nWeight (total) 0.57 lb",
+            "3 Bracket\nNested 2 / 7\nSHORT 5\nSize 2 x 3 in\nWeight (each) 0.21 lb\nWeight (total) 0.43 lb",
+            "4 Unplaced\nNested 0 / 3\nSHORT 3\nSize 1 x 2 in\nWeight (each) 0.07 lb",
         }, ReportPdf.PartCards(path));
         Assert.Contains("Page 1 of 2", summary);
         Assert.Matches(@"Stock size\s+Quantity\s+Parts per plate", summary);
@@ -114,7 +114,7 @@ public sealed class NestPdfWriterTests : IDisposable
         var demand = ReportPdf.Text(WriteReport(nest, "demand.pdf"), 1);
         Assert.Contains("No plates in this job.", demand);
         // No thickness or density: the card shows no weight and the note says what is missing.
-        Assert.Equal(new[] { "1 Alpha\nNested 0 / 2\nSHORT 2\nSize 10 x 20 mm\nWeight (each) -\nPlates -" },
+        Assert.Equal(new[] { "1 Alpha\nNested 0 / 2\nSHORT 2\nSize 10 x 20 mm\nWeight (each) -" },
             ReportPdf.PartCards(Path.Combine(directory, "demand.pdf")));
         Assert.Contains("Weights need the nest thickness and a material density", demand);
         Assert.Contains("Page 1 of 1", demand);

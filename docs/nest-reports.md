@@ -188,8 +188,10 @@ against the right edge. **Nested** comes first, in bold, as nested / required
 counts; a shortage (**SHORT n**, in red with the counts) or extra (**EXTRA n**)
 has its own line below them, and complete drawings show no status. Next are the
 bounding-box size (width x length, to three decimals), the weight of one part
-and of all nested copies, and the plates. A name that wraps makes the whole row
-leave room for it, so the pictures line up. Cards without a weight show
+and of all nested copies, and the plates. With only one plate layout, however
+many sheets it is cut on, every card leaves out the plates line. A name that
+wraps makes the whole row leave room for it, so the pictures line up. Cards
+without a weight show
 "-" with a note under the Parts heading saying what is missing. A card row is
 a one-row table, so a card never splits across pages, and the thumbnail is
 short enough (50 pt) that a full page holds five rows of typical cards. Each
@@ -382,7 +384,8 @@ dotnet test tests/OpenNest.Tests/OpenNest.Tests.csproj --filter FullyQualifiedNa
 The writer tests read page sizes and content streams with PDFsharp. Text
 assertions use Poppler's `pdftotext -bbox` coordinates to rebuild visual rows;
 `-layout` can return columns in a different order on Windows. Part cards are
-read column by column (`ReportPdf.PartCards`), each ending at its "Plates" line. They are skipped,
+read column by column (`ReportPdf.PartCards`), each ending at its "Plates" line,
+or at its last weight line in a report with one plate or none. They are skipped,
 not passed, when poppler-utils is absent. The tests run the first `pdftotext` on
 `PATH` whose help offers `-bbox`, so an older one listed first (Git for Windows
 ships Xpdf's) does not hide Poppler's; they fail, naming what they found, when

@@ -376,7 +376,9 @@ public static class NestPdfWriter
         // All nested copies; omitted when it would repeat the single-part weight.
         if (drawing.Weight is { } each && drawing.Nested > 1)
             AddCardFact(cell, "Weight (total)", PartWeight(snapshot, each * drawing.Nested), context);
-        AddCardFact(cell, "Plates", ReportText.Ranges(drawing.Plates), context);
+        // With one plate the line would say the same on every card.
+        if (snapshot.Plates.Length > 1)
+            AddCardFact(cell, "Plates", ReportText.Ranges(drawing.Plates), context);
     }
 
     private static double CardNameLeft(ReportDrawing drawing) =>

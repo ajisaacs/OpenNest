@@ -58,7 +58,8 @@ public static class ReportPdf
 
     /// <summary>
     /// Each summary part card's text, lines joined by '\n', in reading order (page, row, column).
-    /// A card ends with its "Plates" line; header, footer and the weight note are excluded.
+    /// A card ends with its "Plates" line, or its last weight line in a report with one plate or
+    /// none; header, footer and the weight note are excluded.
     /// </summary>
     public static List<string> PartCards(string path)
     {
@@ -91,14 +92,20 @@ public static class ReportPdf
                     && !excluded.Any(row => System.Math.Abs(row - word.Top) <= 1.5)).ToList();
                 var lines = new List<string>();
                 var start = 0.0;
-                foreach (var row in Rows(inside))
+                var cardRows = Rows(inside);
+                for (var index = 0; index < cardRows.Count; index++)
                 {
+                    var row = cardRows[index];
                     if (lines.Count == 0)
                         start = row.Top;
                     // Poppler reads the narrow spaces around a count's slash as a space or as none.
                     var text = Regex.Replace(Join(row.Words), @"(\d) ?/ ?(\d)", "$1 / $2");
                     lines.Add(text);
-                    if (text.StartsWith("Plates ", StringComparison.Ordinal))
+                    var next = index + 1 < cardRows.Count ? Join(cardRows[index + 1].Words) : "";
+                    if (text.StartsWith("Plates ", StringComparison.Ordinal)
+                        || (text.StartsWith("Weight (", StringComparison.Ordinal)
+                            && !next.StartsWith("Weight (total) ", StringComparison.Ordinal)
+                            && !next.StartsWith("Plates ", StringComparison.Ordinal)))
                     {
                         cards.Add((page, start, column, string.Join("\n", lines)));
                         lines.Clear();
