@@ -5,4 +5,5 @@ transformers>=4.45
 numpy>=1.26
 pillow>=10.0
 scikit-image>=0.22
+scipy>=1.11
 ezdxf>=1.3

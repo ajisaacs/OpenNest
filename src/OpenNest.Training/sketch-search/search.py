@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 import sketch_common as sc
+from cleanup import prepare
 
 MM_PER_INCH = 25.4
 ASPECT_WEIGHT = 0.1
@@ -117,11 +118,15 @@ def main():
     ap.add_argument("--photo", action="store_true", help="camera photo or scan: adaptive thresholding")
     ap.add_argument("--size", type=parse_size, help="overall size, e.g. 10x4.5 (either orientation, in or mm)")
     ap.add_argument("--tolerance", type=float, default=0.15, help="relative size tolerance (default 0.15)")
+    ap.add_argument("--cleanup", action="store_true",
+                    help="remove dimensions and notes first; for marked-up sketches, not plain outlines")
     ap.add_argument("--out", help="HTML results file (default: <index>/last-search.html)")
     ap.add_argument("--open", action="store_true", help="open the results in a browser")
     args = ap.parse_args()
 
     mask = sc.sketch_mask(Image.open(args.sketch), photo=args.photo)
+    if args.cleanup:
+        mask = prepare(mask, args.size)
     index = SketchIndex(args.index)
     query = sc.normalize(mask)
     results = index.search(query, args.k, args.size, args.tolerance, sc.aspect(mask))
