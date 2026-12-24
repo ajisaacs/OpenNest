@@ -32,4 +32,8 @@ public sealed class NestPartMatch
 
     /// <summary>One entry per matching name, ordered by name; drawings sharing a name are added together.</summary>
     public IReadOnlyList<NestPartCount> Parts { get; init; } = Array.Empty<NestPartCount>();
+
+    /// <summary>The matching parts with their nested counts, such as "PT01 (6), PT02 (1)".</summary>
+    public string Describe() =>
+        string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Nested:N0})"));
 }

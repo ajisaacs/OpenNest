@@ -283,8 +283,8 @@ public sealed class ServerTooOldException : IOException
     }
 
     /// <summary><paramref name="feature"/> names what is missing, for example "drawing sets".</summary>
-    public ServerTooOldException(string feature)
-        : base($"This nest server does not support {feature} (HTTP 404). Update the nest server to this OpenNest version.")
+    public ServerTooOldException(string feature, HttpStatusCode status = HttpStatusCode.NotFound)
+        : base($"This nest server does not support {feature} (HTTP {(int)status}). Update the nest server to this OpenNest version.")
     {
     }
 }

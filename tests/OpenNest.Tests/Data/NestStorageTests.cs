@@ -321,6 +321,34 @@ public class RemoteNestRepositoryTests
         Assert.Empty(handler.Requests);
     }
 
+    [Theory]
+    [InlineData("PT01", "Unknown query parameter 'part'.", true)]
+    [InlineData("PT01", "sort must be a supported column.", false)]
+    [InlineData("", "Unknown query parameter 'hideSuperseded'.", false)]
+    public async Task QueryAsync_ByPart_SaysWhenTheServerIsTooOld(string part, string reply, bool tooOld)
+    {
+        var handler = new StubHandler(_ => StubHandler.Json(reply, HttpStatusCode.BadRequest));
+        using var repo = new RemoteNestRepository(new HttpClient(handler), "http://server:8090");
+
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => repo.QueryAsync(new NestQuery { Part = part }));
+
+        Assert.Equal(tooOld, error is ServerTooOldException);
+        Assert.Contains("HTTP 400", error.Message);
+        if (tooOld)
+            Assert.Contains("does not support searching by part", error.Message);
+    }
+
+    [Fact]
+    public void PartMatch_DescribesItsPartsWithNestedCounts()
+    {
+        var match = new NestPartMatch
+        {
+            Parts = [new NestPartCount { Name = "A01 PT01", Required = 5, Nested = 6 }, new NestPartCount { Name = "A01 PT02" }],
+        };
+
+        Assert.Equal("A01 PT01 (6), A01 PT02 (0)", match.Describe());
+    }
+
     [Fact]
     public async Task QueryAsync_SendsEscapedBoundedQueryAndReadsPage()
     {

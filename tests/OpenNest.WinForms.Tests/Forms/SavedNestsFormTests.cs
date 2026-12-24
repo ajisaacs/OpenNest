@@ -154,6 +154,48 @@ public class SavedNestsFormTests
     }
 
     [Fact]
+    public void PartBox_FiltersTheListWithTheFindText_AndShowsTheMatchingParts()
+    {
+        StaTestThread.Run(
+            () =>
+            {
+                var repository = new FakeRepository(Record("First job"), Record("Second job"));
+                using var form = new SavedNestsForm(repository);
+                form.Show();
+                var nests = Field<DataGridView>(form, "nestGrid");
+                var part = Field<TextBox>(form, "partBox");
+                PumpUntil(() => nests.Rows.Count == 2, "the nest page");
+                Assert.False(nests.Columns["PartMatches"]!.Visible);
+
+                // Typing in both boxes sends one request once it pauses.
+                var sent = repository.Queries.Count;
+                Field<TextBox>(form, "searchBox").Text = "job";
+                part.Text = "PT01";
+                PumpUntil(() => nests.Columns["PartMatches"]!.Visible, "the part matches");
+                var query = Assert.Single(repository.Queries.Skip(sent));
+                Assert.Equal(("job", "PT01"), (query.Search, query.Part));
+                Assert.Equal("PT01 (3)", nests.Rows[0].Cells["PartMatches"].Value);
+                Assert.Equal(1, nests.Columns["PartMatches"]!.DisplayIndex);
+                Assert.Equal("First job", nests.Rows[0].Cells[0].Value);
+
+                part.Text = "";
+                PumpUntil(() => !nests.Columns["PartMatches"]!.Visible, "the unfiltered list");
+                Assert.Equal("", repository.Queries[^1].Part);
+
+                // Enter searches at once and moves to the results instead of opening a nest.
+                part.Text = "PT02";
+                Assert.True(part.Focus());
+                sent = repository.Queries.Count;
+                Assert.True(ProcessKey(form, Keys.Enter));
+                Assert.Equal("PT02", Assert.Single(repository.Queries.Skip(sent)).Part);
+                Assert.Equal(DialogResult.None, form.DialogResult);
+                Assert.True(nests.Focused);
+            },
+            TestTimeout,
+            "The part search test did not complete.");
+    }
+
+    [Fact]
     public void MissingArchive_ShowsTheErrorInTheDetailsLine_AndEscapeCancels()
     {
         StaTestThread.Run(
@@ -472,14 +514,24 @@ public class SavedNestsFormTests
             return current;
         }
 
-        public Task<NestPage> QueryAsync(NestQuery query, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new NestPage
+        public List<NestQuery> Queries { get; } = new();
+
+        public Task<NestPage> QueryAsync(NestQuery query, CancellationToken cancellationToken = default)
+        {
+            Queries.Add(query);
+            return Task.FromResult(new NestPage
             {
                 Items = _records,
                 Total = _records.Length,
                 Offset = query.Offset,
                 Limit = query.Limit,
+                PartMatches = query.NormalizedPart.Length == 0 ? null : _records.Select(record => new NestPartMatch
+                {
+                    NestId = record.Id,
+                    Parts = [new NestPartCount { Name = query.NormalizedPart, Required = 5, Nested = 3 }],
+                }).ToArray(),
             });
+        }
 
         public Task<byte[]?> GetFileAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Files.TryGetValue(id, out var file) ? file : null);

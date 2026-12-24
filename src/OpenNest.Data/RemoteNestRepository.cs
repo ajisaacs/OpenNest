@@ -57,6 +57,13 @@ public sealed class RemoteNestRepository : NestServerClient, INestRepository
                 "This nest server does not support filtered browsing (HTTP 404). Update the nest server to this OpenNest version.");
         }
 
+        if (response.StatusCode == HttpStatusCode.BadRequest && query.NormalizedPart.Length > 0)
+        {
+            var reason = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (reason.Contains("Unknown query parameter"))
+                throw new ServerTooOldException("searching by part", response.StatusCode);
+        }
+
         await NestServerHttp.EnsureSuccessAsync(response, "query nests", cancellationToken);
         var page = await response.Content.ReadFromJsonAsync<NestPage>(NestServerHttp.JsonOptions, cancellationToken)
             ?? throw new IOException("Nest server returned an empty page.");

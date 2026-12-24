@@ -20,9 +20,32 @@ public sealed class NestBrowseSession : BrowseSession<NestPage, NestSortField>
     /// <summary>Whether superseded nests (parts moved into another nest) are left out.</summary>
     public bool HideSuperseded { get; private set; }
 
+    /// <summary>Trimmed part name text of the latest request; blank means any part.</summary>
+    public string Part { get; private set; } = "";
+
+    /// <summary>What the search and part text match, such as "nests with part "PT01"".</summary>
+    public string MatchDescription
+    {
+        get
+        {
+            var matching = Search.Length == 0 ? "" : $" matching \"{Search}\"";
+            var withPart = Part.Length == 0 ? "" : $" with part \"{Part}\"";
+            return (matching + withPart).Length == 0 ? "all nests" : "nests" + matching + withPart;
+        }
+    }
+
     /// <inheritdoc />
     public override string Summary =>
-        PageSummary("nests", Search.Length == 0 && !HideSuperseded ? "No nests on the server." : "No nests match the filter.");
+        PageSummary("nests", Search.Length + Part.Length == 0 && !HideSuperseded
+            ? "No nests on the server."
+            : "No nests match the filter.");
+
+    /// <summary>Applies new search and part text together and returns to the first page.</summary>
+    public Task<bool> SetSearchAsync(string? search, string? part)
+    {
+        Part = (part ?? "").Trim();
+        return SetSearchAsync(search);
+    }
 
     /// <summary>Shows or hides superseded nests and returns to the first page.</summary>
     public Task<bool> SetHideSupersededAsync(bool hide)
@@ -37,10 +60,12 @@ public sealed class NestBrowseSession : BrowseSession<NestPage, NestSortField>
     /// </summary>
     public Func<int, int, NestQuery> CapturePages()
     {
-        var (search, hideSuperseded, sort, descending) = (Search, HideSuperseded, Sort, Descending);
+        var (search, part, hideSuperseded) = (Search, Part, HideSuperseded);
+        var (sort, descending) = (Sort, Descending);
         return (offset, limit) => new NestQuery
         {
             Search = search,
+            Part = part,
             HideSuperseded = hideSuperseded,
             Sort = sort,
             Descending = descending,

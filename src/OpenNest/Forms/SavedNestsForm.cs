@@ -30,6 +30,7 @@ public sealed class SavedNestsForm : Form
     private const int PrefetchWindow = 5;
 
     private const string IdColumn = "Id";
+    private const string PartMatchesColumn = "PartMatches";
     private const string PlateSizeColumn = "PlateSize";
     private const string AreaColumn = "Area";
     private const string LoadingDetailsText = "Loading details...";
@@ -66,6 +67,7 @@ public sealed class SavedNestsForm : Form
     private readonly Label plateLabel;
     private readonly Label detailsStatus;
     private readonly TextBox searchBox;
+    private readonly TextBox partBox;
     private readonly CheckBox hideSupersededBox;
     private readonly Timer searchTimer;
     private readonly Timer detailsTimer;
@@ -147,6 +149,12 @@ public sealed class SavedNestsForm : Form
             Visible = false,
             SortMode = DataGridViewColumnSortMode.NotSortable,
         });
+        // Beside the name, and only while the list is filtered by part.
+        var partMatches = GridStyle.AddTextColumn(
+            nestGrid, PartMatchesColumn, "Matching parts (nested)", 260, typeof(string));
+        partMatches.SortMode = DataGridViewColumnSortMode.NotSortable;
+        partMatches.DisplayIndex = 1;
+        partMatches.Visible = false;
         nestGrid.ColumnHeaderMouseClick += async (_, e) => await pager.SortByHeaderAsync(e);
         nestGrid.CellDoubleClick += (_, e) =>
         {
@@ -305,23 +313,28 @@ public sealed class SavedNestsForm : Form
         searchBox = new TextBox
         {
             Anchor = AnchorStyles.Left,
-            Width = 420,
+            Width = 370,
             Margin = new Padding(3, 3, 6, 3),
             MaxLength = NestQuery.MaxSearchLength,
             AccessibleName = "Find",
             PlaceholderText = "Find: name, customer, job #, material, made by, notes or status",
         };
+        partBox = new TextBox
+        {
+            Anchor = AnchorStyles.Left,
+            Width = 180,
+            Margin = new Padding(3, 3, 6, 3),
+            MaxLength = NestQuery.MaxSearchLength,
+            AccessibleName = "Part",
+            PlaceholderText = "Part: all or part of a name",
+        };
         searchTimer = new Timer { Interval = 300 };
         searchTimer.Tick += async (_, _) =>
         {
-            searchTimer.Stop();
-            await RunAsync(() => session.SetSearchAsync(searchBox.Text));
+            await SearchNowAsync();
         };
-        searchBox.TextChanged += (_, _) =>
-        {
-            searchTimer.Stop();
-            searchTimer.Start();
-        };
+        searchBox.TextChanged += (_, _) => ScheduleSearch();
+        partBox.TextChanged += (_, _) => ScheduleSearch();
         detailsTimer = new Timer { Interval = 250 };
         detailsTimer.Tick += async (_, _) =>
         {
@@ -374,11 +387,12 @@ public sealed class SavedNestsForm : Form
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            ColumnCount = 7,
+            ColumnCount = 8,
             RowCount = 1,
             Padding = new Padding(3, 3, 3, 3),
             TabIndex = 0,
         };
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -391,10 +405,11 @@ public sealed class SavedNestsForm : Form
         nestsTitle.Anchor = AnchorStyles.Left;
         toolbar.Controls.Add(nestsTitle, 0, 0);
         toolbar.Controls.Add(searchBox, 1, 0);
-        toolbar.Controls.Add(hideSupersededBox, 2, 0);
-        toolbar.Controls.Add(refreshButton, 3, 0);
-        toolbar.Controls.Add(infoButton, 5, 0);
-        toolbar.Controls.Add(materialsButton, 6, 0);
+        toolbar.Controls.Add(partBox, 2, 0);
+        toolbar.Controls.Add(hideSupersededBox, 3, 0);
+        toolbar.Controls.Add(refreshButton, 4, 0);
+        toolbar.Controls.Add(infoButton, 6, 0);
+        toolbar.Controls.Add(materialsButton, 7, 0);
 
         // Footer under the grid: recovering deleted nests at the left, paging at the right.
         var recoveryButton = new Button { Text = "Deleted nests...", AutoSize = true, Anchor = AnchorStyles.Left };
@@ -452,10 +467,9 @@ public sealed class SavedNestsForm : Form
             return true;
         switch (keyData)
         {
-            case Keys.Enter when searchBox.Focused:
+            case Keys.Enter when searchBox.Focused || partBox.Focused:
                 // Run the typed search now instead of opening a row from the previous results.
-                searchTimer.Stop();
-                _ = RunAsync(() => session.SetSearchAsync(searchBox.Text));
+                _ = SearchNowAsync();
                 nestGrid.Focus();
                 return true;
             case Keys.Enter when nestGrid.Focused:
@@ -511,6 +525,19 @@ public sealed class SavedNestsForm : Form
     /// </summary>
     private Task RunAsync(Func<Task<bool>> request) => pager.RunAsync(request);
 
+    /// <summary>Searches once typing in either box pauses.</summary>
+    private void ScheduleSearch()
+    {
+        searchTimer.Stop();
+        searchTimer.Start();
+    }
+
+    private Task SearchNowAsync()
+    {
+        searchTimer.Stop();
+        return RunAsync(() => session.SetSearchAsync(searchBox.Text, partBox.Text));
+    }
+
     private void UpdateCommands()
     {
         // Open, information and delete act on one nest; Get Materials on every selected nest.
@@ -534,6 +561,7 @@ public sealed class SavedNestsForm : Form
     private void Populate(NestPage page)
     {
         nestGrid.Rows.Clear();
+        nestGrid.Columns[PartMatchesColumn].Visible = page.PartMatches != null;
         for (var i = 0; i < page.Items.Count; i++)
         {
             var record = page.Items[i];
@@ -557,6 +585,7 @@ public sealed class SavedNestsForm : Form
             );
             // Row numbers count through the whole filtered list, not just this page.
             nestGrid.Rows[index].Tag = record;
+            nestGrid.Rows[index].Cells[PartMatchesColumn].Value = page.PartMatches?[i].Describe();
             nestGrid.Rows[index].HeaderCell.Value = (page.Offset + i + 1).ToString("N0", CultureInfo.CurrentCulture);
         }
 
@@ -626,7 +655,6 @@ public sealed class SavedNestsForm : Form
     /// </summary>
     private void ShowAllMatchingMaterials()
     {
-        var search = session.Search;
         var pageQuery = session.CapturePages();
         ShowMaterials(
             async token =>
@@ -645,7 +673,7 @@ public sealed class SavedNestsForm : Form
                         return records;
                 }
             },
-            search.Length == 0 ? "all nests" : $"nests matching \"{search}\"");
+            session.MatchDescription);
     }
 
     private void ShowMaterials(Func<CancellationToken, Task<IReadOnlyList<NestRecord>>> records, string description)

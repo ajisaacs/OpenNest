@@ -157,18 +157,31 @@ In Database mode, **File > Open** shows the nests saved on the server.
    old version read-only, download it, or restore it as the newest version.
 4. **Preview** of one plate. The arrows under it step through the plates.
 5. **Find** searches name, customer, job number, material, made by, notes and
-   status. It starts searching when you stop typing.
+   status. It starts searching when you stop typing. To find the nests that hold a
+   part, use the **Part** box; see [below](#find-by-part).
 6. **Deleted nests...** lists nests that were deleted, so you can recover them.
 
 Double-click a nest, or press ++enter++, to open it. ++esc++ closes the window.
 
 Right-click a nest for **Delete...**. Deleting hides the nest but keeps every version.
 
+### Find the nests that hold a part {#find-by-part}
+
+Type all or some of a part's name in the **Part** box, beside **Find**. The list shows
+only the nests with a drawing whose name contains it, and **Matching parts (nested)**
+lists those drawings with how many are nested, for example **1001 A01 PT01 (6)**. A
+**(0)** means the drawing is in the nest but none are on a plate. Use **Find** as well to
+narrow the list, by customer for example. Clear the box to see every nest again.
+
+This looks at the newest version of each nest, not earlier ones. If OpenNest says the
+nest server doesn't support searching by part, the server needs updating; clear the box
+to go on working.
+
 ### List the material for several nests {#get-materials}
 
 To order stock for a whole job, select several nests (hold ++ctrl++ or ++shift++) and
 click **Get Materials**, then **Selected Nests**, or choose **All Matching Nests** for
-every nest the current search finds, on every page. Right-clicking the selection offers
+every nest the current filters find, on every page. Right-clicking the selection offers
 the same. OpenNest reads each nest and lists the sheets they use by **Material**,
 **Grade**, **Thickness** and size, with the **Quantity** and the nests that use each.
 Plates with no parts aren't counted. **Copy All** copies the list to paste into a

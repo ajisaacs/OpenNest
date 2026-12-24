@@ -64,20 +64,53 @@ public class NestBrowseSessionTests
     }
 
     [Fact]
+    public async Task SetSearch_WithAPart_SendsOneTrimmedRequestForTheFirstPage()
+    {
+        var repository = new PagedRepository(25);
+        using var session = new NestBrowseSession(repository, pageSize: 10);
+        await session.RefreshAsync();
+        await session.NextPageAsync();
+
+        await session.SetSearchAsync("", "  PT01 ");
+
+        Assert.Equal(3, repository.Queries.Count);
+        var query = repository.Queries[^1];
+        Assert.Equal(("", "PT01", 0), (query.Search, query.Part, query.Offset));
+
+        await session.SetSearchAsync("", "");
+        Assert.Equal("", repository.Queries[^1].Part);
+    }
+
+    [Theory]
+    [InlineData("", "", "all nests")]
+    [InlineData("beta", "", "nests matching \"beta\"")]
+    [InlineData("", "PT01", "nests with part \"PT01\"")]
+    [InlineData("beta", "PT01", "nests matching \"beta\" with part \"PT01\"")]
+    public async Task MatchDescription_NamesTheTextFilters(string search, string part, string expected)
+    {
+        using var session = new NestBrowseSession(new PagedRepository(0));
+
+        await session.SetSearchAsync(search, part);
+
+        Assert.Equal(expected, session.MatchDescription);
+    }
+
+    [Fact]
     public async Task CapturePages_KeepsEveryFilterAndTheSort_WhenTheSessionChangesLater()
     {
         using var session = new NestBrowseSession(new PagedRepository(25));
-        await session.SetSearchAsync("beta");
+        await session.SetSearchAsync("beta", "PT01");
         await session.SetHideSupersededAsync(true);
         await session.SortByAsync(NestSortField.Customer);
 
         var pages = session.CapturePages();
-        await session.SetSearchAsync("other");
+        await session.SetSearchAsync("other", "PT02");
         await session.SetHideSupersededAsync(false);
         await session.SortByAsync(NestSortField.Name);
 
         var query = pages(500, NestQuery.MaxLimit);
         Assert.Equal("beta", query.Search);
+        Assert.Equal("PT01", query.Part);
         Assert.True(query.HideSuperseded);
         Assert.Equal((NestSortField.Customer, false), (query.Sort, query.Descending));
         Assert.Equal((500, NestQuery.MaxLimit), (query.Offset, query.Limit));
@@ -239,13 +272,14 @@ public class NestBrowseSessionTests
     }
 
     [Theory]
-    [InlineData("", "No nests on the server.")]
-    [InlineData("no such text", "No nests match the filter.")]
-    public async Task Summary_DistinguishesAnEmptyServerFromNoMatches(string search, string expected)
+    [InlineData("", "", "No nests on the server.")]
+    [InlineData("no such text", "", "No nests match the filter.")]
+    [InlineData("", "no such part", "No nests match the filter.")]
+    public async Task Summary_DistinguishesAnEmptyServerFromNoMatches(string search, string part, string expected)
     {
         using var session = new NestBrowseSession(new PagedRepository(0));
 
-        await session.SetSearchAsync(search);
+        await session.SetSearchAsync(search, part);
 
         Assert.Equal(expected, session.Summary);
     }
