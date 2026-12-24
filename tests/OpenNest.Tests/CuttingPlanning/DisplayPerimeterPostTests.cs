@@ -59,6 +59,11 @@ public class DisplayPerimeterPostTests
         return (nest, part);
     }
 
+    // Without the tail nothing says the cutouts are holes, so they post as separate outlines: the
+    // kerf side and lead-in condition differ (SeparateOutlineTests), never the path.
+    private static string WithoutContourRole(string output) =>
+        Regex.Replace(output, @"\bG4[12]\b|/L ""L[234]""", "<role>");
+
     [Theory]
     [MemberData(nameof(Posts))]
     public void PlannedDoor_PostsExactlyItsCutsAndNeverTheOutline(string post)
@@ -68,7 +73,7 @@ public class DisplayPerimeterPostTests
         // The same applied plan with its tail removed by hand: what the machine may run.
         Assert.True(part.RestoreLeadInProgram(DisplayPerimeterTail.WithoutTail(part.Program), locked: true));
 
-        Assert.Equal(Output(post, stripped), Output(post, planned));
+        Assert.Equal(WithoutContourRole(Output(post, stripped)), WithoutContourRole(Output(post, planned)));
     }
 
     [Theory]

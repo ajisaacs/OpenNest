@@ -476,9 +476,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
         /// program order: each ends where a tab (a run of suppressed moves) starts and the next
         /// is pierced, with no lead-in, where that tab ends; a run whose last piece ends at the
         /// first piece's start, or at a tab on the contour's closing edge, is one closed
-        /// contour. Its winding gives every piece the side, and it is the perimeter when it is
-        /// the largest closed contour of the part (a closed contour Core took for the perimeter
-        /// is then a hole). A piece of a closed contour that cannot be rejoined is refused: its
+        /// contour. Its winding gives every piece the side, and the part's perimeters are picked
+        /// again with these contours whole (a closed contour Core took for the other kind gets its
+        /// own role). A piece of a closed contour that cannot be rejoined is refused: its
         /// side cannot be proven.
         /// </summary>
         private static Dictionary<PostContour, Role> TabRoles(Part part,
@@ -520,16 +520,16 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 .Where(l => System.Math.Abs(SignedArea(l.Points)) > 1e-9)
                 .ToList();
 
-            var closedAreas = contours
+            var closed = contours
                 .Where(c => !c.IsMark && c.Kerf != KerfType.None && !IsOpen(c))
-                .Select(c => BoxArea(LoopPoints(c).ToList()));
-            var largest = loops.Select(l => BoxArea(l.Points)).Concat(closedAreas)
-                .DefaultIfEmpty(0).Max();
-            var outline = false;
-            foreach (var (pieces, points) in loops)
+                .ToList();
+            var perimeters = WholePerimeters(part, contours,
+                loops.Select(l => l.Pieces.SelectMany(p => ContourWinding.OutlineOf(p).Points).ToList())
+                    .Concat(closed.Select(c => ContourWinding.OutlineOf(c).Points)).ToList());
+            for (var i = 0; i < loops.Count; i++)
             {
-                var perimeter = BoxArea(points) >= largest;
-                outline |= perimeter;
+                var (pieces, points) = loops[i];
+                var perimeter = perimeters[i];
                 var clockwise = SignedArea(points) < 0;
                 var kerf = clockwise == perimeter ? KerfType.Left : KerfType.Right;
                 var width = points.Max(p => p.X) - points.Min(p => p.X);
@@ -543,16 +543,36 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             EnsureTabsResolved(part, contours, roles, gaps);
 
-            if (outline)
+            for (var i = 0; i < closed.Count; i++)
             {
-                foreach (var contour in contours.Where(c => c.IsPerimeter && !roles.ContainsKey(c)
-                    && !IsOpen(c)))
-                {
-                    var flipped = contour.Kerf == KerfType.Left ? KerfType.Right : KerfType.Left;
-                    roles[contour] = new Role(flipped, false, null);
-                }
+                var contour = closed[i];
+                var perimeter = perimeters[loops.Count + i];
+                if (contour.IsPerimeter == perimeter || roles.ContainsKey(contour))
+                    continue;
+                var flipped = contour.Kerf == KerfType.Left ? KerfType.Right : KerfType.Left;
+                roles[contour] = new Role(flipped, perimeter, null);
             }
             return roles;
+        }
+
+        /// <summary>
+        /// Which of the part's whole closed contours are perimeters, by the rule Core uses for
+        /// untabbed ones: the largest, and any other that none holds. A supplied blank's cutouts
+        /// and a common-line member's closed contours are all holes.
+        /// </summary>
+        private static bool[] WholePerimeters(Part part, List<PostContour> contours,
+            List<List<Vector>> outlines)
+        {
+            if (outlines.Count == 0 || DisplayPerimeterTail.HasTail(part.Program)
+                || contours.Any(c => c.RemainderWinding != null))
+                return new bool[outlines.Count];
+
+            var areas = outlines.Select(BoxArea).ToList();
+            var largest = areas.IndexOf(areas.Max());
+            var perimeters = SeparateOutlines.Find(
+                outlines.Select(points => new OutlinePath(points, true)).ToList(), largest);
+            perimeters[largest] = true;
+            return perimeters;
         }
 
         /// <summary>

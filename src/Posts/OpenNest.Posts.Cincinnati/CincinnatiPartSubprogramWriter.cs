@@ -130,15 +130,16 @@ public sealed class CincinnatiPartSubprogramWriter
     /// Scans all plates and assigns each non-cutoff part the sub-program for its posted
     /// toolpath: parts share a sub-program only when their normalized programs, lead-ins
     /// included, post identically under the same drawing name. Part programs are copied,
-    /// never modified.
+    /// never modified. An entry's <c>holes</c> is true for a supplied blank, whose contours are
+    /// all holes.
     /// </summary>
     internal static (
         Dictionary<Part, PartSubprogram> mapping,
-        List<(int subNum, string name, Program program)> entries
+        List<(int subNum, string name, Program program, bool holes)> entries
     ) BuildRegistry(IEnumerable<Plate> plates, int startNumber)
     {
         var mapping = new Dictionary<Part, PartSubprogram>(ReferenceEqualityComparer.Instance);
-        var entries = new List<(int, string, Program)>();
+        var entries = new List<(int, string, Program, bool)>();
         var contentIndex = new Dictionary<string, (int subNum, Program program)>();
         var nextSubNum = startNumber;
 
@@ -161,12 +162,13 @@ public sealed class CincinnatiPartSubprogramWriter
                 EnsureLeadingRapid(pgm);
 
                 var name = part.BaseDrawing.Name;
-                var key = name + "\n" + ProgramToCanonical(pgm);
+                var holes = DisplayPerimeterTail.HasTail(part.Program);
+                var key = name + "\n" + (holes ? "HOLES\n" : "") + ProgramToCanonical(pgm);
                 if (!contentIndex.TryGetValue(key, out var entry))
                 {
                     entry = (nextSubNum++, pgm);
                     contentIndex[key] = entry;
-                    entries.Add((entry.subNum, name, pgm));
+                    entries.Add((entry.subNum, name, pgm, holes));
                 }
 
                 mapping[part] = new PartSubprogram(entry.subNum, entry.program, bbox.Location);

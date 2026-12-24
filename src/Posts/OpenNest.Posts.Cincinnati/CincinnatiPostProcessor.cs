@@ -199,7 +199,7 @@ namespace OpenNest.Posts.Cincinnati
 
             // 5. Build part sub-program registry (if enabled)
             Dictionary<Part, PartSubprogram> partSubprograms = null;
-            List<(int subNum, string name, Program program)> subprogramEntries = null;
+            List<(int subNum, string name, Program program, bool holes)> subprogramEntries = null;
 
             if (Config.UsePartSubprograms)
                 (partSubprograms, subprogramEntries) = CincinnatiPartSubprogramWriter.BuildRegistry(
@@ -298,7 +298,7 @@ namespace OpenNest.Posts.Cincinnati
                         )
                         : 100.0;
 
-                foreach (var (subNum, name, pgm) in subprogramEntries)
+                foreach (var (subNum, name, pgm, holes) in subprogramEntries)
                 {
                     partSubWriter.Write(
                         writer,
@@ -307,7 +307,8 @@ namespace OpenNest.Posts.Cincinnati
                         subNum,
                         initialCutLibrary,
                         etchLibrary,
-                        sheetDiagonal
+                        sheetDiagonal,
+                        holes
                     );
                 }
             }

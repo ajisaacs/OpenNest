@@ -205,7 +205,7 @@ public sealed class CincinnatiSheetWriter
 
             var features = FeatureUtils.SplitAndClassify(part);
             var exterior = FeatureUtils.FindExterior(features);
-            var kerf = FeatureUtils.KerfSides(features);
+            var kerf = FeatureUtils.KerfSides(features, holes: DisplayPerimeterTail.HasTail(part.Program));
             for (var f = 0; f < features.Count; f++)
             {
                 var (codes, isEtch) = features[f];

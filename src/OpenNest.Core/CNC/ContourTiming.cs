@@ -160,10 +160,11 @@ namespace OpenNest.CNC
             };
 
         /// <summary>
-        /// Matches the posts' perimeter choice (<see cref="Posting.ContourWinding.PerimeterIndex"/>):
+        /// Matches the posts' perimeter choice (<see cref="Posting.ContourWinding.Perimeters"/>):
         /// in each part, the contour enclosing the largest
-        /// bounding box is the outside, whichever way it is wound and even when it stops short of
-        /// its start (a tab). Every other contour is a hole, open pieces included; a cut-off's
+        /// bounding box is an outside, whichever way it is wound and even when it stops short of
+        /// its start (a tab), and so is a separate closed outline. Every other contour is a hole,
+        /// open pieces included, as is every cutout of a supplied blank; a cut-off's
         /// lines are outsides. Lead moves are left out, as the post samples from the lead-in's end.
         /// </summary>
         private static void ClassifyHoles(List<CutSimulationStep> steps, Plate plate)
@@ -175,30 +176,62 @@ namespace OpenNest.CNC
                 .Where(c => c.Moves.Count > 0)
                 .ToList();
 
-            var perimeters = new Dictionary<int, (int Contour, double Area)>();
-            foreach (var contour in contours)
+            foreach (var partContours in contours.GroupBy(c => c.Moves[0].PartIndex))
             {
-                var points = SamplePoints(contour.Moves);
-                if (!EnclosesArea(points))
-                    continue;
-                var area = BoundingBoxArea(points);
-                var part = contour.Moves[0].PartIndex;
-                if (!perimeters.TryGetValue(part, out var best) || area > best.Area)
-                    perimeters[part] = (contour.Index, area);
-            }
-
-            foreach (var contour in contours)
-            {
-                var partIndex = contour.Moves[0].PartIndex;
-                var isCutOff = partIndex < plate.Parts.Count && plate.Parts[partIndex].BaseDrawing?.IsCutOff == true;
-                var isPerimeter = perimeters.TryGetValue(partIndex, out var perimeter) && perimeter.Contour == contour.Index;
-                var isHole = !isCutOff && !isPerimeter;
-                foreach (var step in contour.Steps)
-                    step.IsHole = isHole && step.Kind != CutSimulationStepKind.Scribe;
+                var part = partContours.Key < plate.Parts.Count ? plate.Parts[partContours.Key] : null;
+                var ordered = partContours.ToList();
+                var outsides = Outsides(part, ordered.Select(c => c.Moves).ToList());
+                for (var i = 0; i < ordered.Count; i++)
+                {
+                    foreach (var step in ordered[i].Steps)
+                        step.IsHole = !outsides[i] && step.Kind != CutSimulationStepKind.Scribe;
+                }
             }
         }
 
-        private static List<Vector> SamplePoints(List<CutSimulationStep> moves)
+        // Which of one part's contours are outsides.
+        private static bool[] Outsides(Part part, List<List<CutSimulationStep>> contours)
+        {
+            if (part?.BaseDrawing?.IsCutOff == true)
+                return Enumerable.Repeat(true, contours.Count).ToArray();
+            if (part?.Program is { } program && !ReferenceEquals(DisplayPerimeterTail.WithoutTail(program), program))
+                return new bool[contours.Count];
+
+            var largest = LargestContour(contours);
+            var paths = contours.Select(OutlineOf).ToList();
+            var outsides = Posting.SeparateOutlines.Find(paths, largest);
+            if (largest >= 0)
+                outsides[largest] = true;
+            return outsides;
+        }
+
+        private static int LargestContour(List<List<CutSimulationStep>> contours)
+        {
+            var largest = -1;
+            var largestArea = 0.0;
+            for (var i = 0; i < contours.Count; i++)
+            {
+                var points = SamplePoints(contours[i], System.Math.PI / 2);
+                if (!EnclosesArea(points))
+                    continue;
+                var area = BoundingBoxArea(points);
+                if (largest < 0 || area > largestArea)
+                {
+                    largest = i;
+                    largestArea = area;
+                }
+            }
+            return largest;
+        }
+
+        private static Posting.OutlinePath OutlineOf(List<CutSimulationStep> moves)
+        {
+            var points = SamplePoints(moves, Posting.SeparateOutlines.ArcStep);
+            var ends = moves.Where(m => m.Layer is not (LayerType.Leadin or LayerType.Leadout)).Select(m => m.End);
+            return new Posting.OutlinePath(points, points.Count > 0 && ends.Any(end => end.DistanceTo(points[0]) <= 0.001));
+        }
+
+        private static List<Vector> SamplePoints(List<CutSimulationStep> moves, double maxStep)
         {
             var points = new List<Vector>();
             foreach (var move in moves.Where(m => m.Layer is not (LayerType.Leadin or LayerType.Leadout)))
@@ -207,7 +240,7 @@ namespace OpenNest.CNC
                     points.Add(move.Start);
                 if (move.IsArc)
                 {
-                    var samples = System.Math.Max(1, (int)System.Math.Ceiling(System.Math.Abs(move.Sweep) / (System.Math.PI / 2)));
+                    var samples = System.Math.Max(1, (int)System.Math.Ceiling(System.Math.Abs(move.Sweep) / maxStep));
                     for (var i = 1; i < samples; i++)
                         points.Add(move.PointAt((double)i / samples));
                 }

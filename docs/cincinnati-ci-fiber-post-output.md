@@ -31,7 +31,9 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   written: the machine's lead macros set lead feeds. The cut-time estimate still uses it.
 - Etch marks are left out by default; see [etch marks](#etch-marks).
 - The perimeter is the part's contour with the largest bounding box, as
-  `ShapeProfile` picks it; the others are holes. Compensation follows the
+  `ShapeProfile` picks it, plus any other closed contour that no contour holds (a drawing of
+  separate pieces); the others are holes. A supplied blank's outline is never cut, so all of its
+  contours are holes. Compensation follows the
   Cincinnati CNC Codes Handbook (rev 1.0, G-codes): `G41` leaves the product
   right of travel and `G42` leaves it left. The post picks whichever puts the
   kerf in the scrap for the way each contour runs: imported drawings (perimeter

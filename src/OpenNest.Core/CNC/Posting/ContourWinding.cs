@@ -13,6 +13,9 @@ namespace OpenNest.CNC.Posting;
 /// </summary>
 public static class ContourWinding
 {
+    // How near its start a path must come back to be closed, as the posts read tabs.
+    private const double ClosedGap = 0.001;
+
     /// <summary>Signed shoelace area of the cut path; negative when clockwise, 0 when degenerate.</summary>
     public static double SignedArea(PostContour contour)
     {
@@ -53,6 +56,44 @@ public static class ContourWinding
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// For each contour, whether it is an outside of the part: the largest
+    /// (<see cref="PerimeterIndex"/>) and every other closed outline that no outline holds
+    /// (<see cref="SeparateOutlines"/>). The rest are holes.
+    /// </summary>
+    public static bool[] Perimeters(IReadOnlyList<PostContour> contours)
+    {
+        var largest = PerimeterIndex(contours);
+        var paths = new OutlinePath[contours.Count];
+        for (var i = 0; i < contours.Count; i++)
+            paths[i] = contours[i].IsMark ? new OutlinePath([], false) : OutlineOf(contours[i]);
+
+        var perimeters = SeparateOutlines.Find(paths, largest);
+        if (largest >= 0)
+            perimeters[largest] = true;
+        return perimeters;
+    }
+
+    /// <summary>The contour's cut path, lead moves aside, closed when it returns to its start.</summary>
+    public static OutlinePath OutlineOf(PostContour contour)
+    {
+        var start = contour.LeadInExtra.Count > 0 ? contour.LeadInExtra[^1].EndPoint
+            : contour.LeadIn?.EndPoint ?? contour.Pierce;
+        var points = new List<Vector> { start };
+        foreach (var cut in contour.Cuts)
+        {
+            if (PostContours.LayerOf(cut) == LayerType.Leadout)
+                break;
+            if (cut is ArcMove arc)
+                points.AddRange(ArcSamplePoints(points[^1], arc, SeparateOutlines.ArcStep));
+            points.Add(cut.EndPoint);
+            // An overcut runs on past the start.
+            if (cut.EndPoint.DistanceTo(start) <= ClosedGap)
+                return new OutlinePath(points, true);
+        }
+        return new OutlinePath(points, false);
     }
 
     /// <summary>
@@ -108,7 +149,7 @@ public static class ContourWinding
         {
             if (cut is ArcMove arc)
             {
-                foreach (var mid in ArcSamplePoints(prev, arc))
+                foreach (var mid in ArcSamplePoints(prev, arc, System.Math.PI / 2.0))
                     Add(mid);
             }
             Add(cut.EndPoint);
@@ -120,9 +161,10 @@ public static class ContourWinding
 
     /// <summary>
     /// Interior points on the arc from <paramref name="prev"/> to its endpoint at no more than
-    /// ~90-degree steps. A full circle yields four, so its shoelace sign is its true winding.
+    /// <paramref name="maxStep"/> radians apart. At 90 degrees a full circle yields four, so its
+    /// shoelace sign is its true winding.
     /// </summary>
-    private static List<Vector> ArcSamplePoints(Vector prev, ArcMove arc)
+    private static List<Vector> ArcSamplePoints(Vector prev, ArcMove arc, double maxStep)
     {
         var points = new List<Vector>();
         var center = arc.CenterPoint;
@@ -146,7 +188,7 @@ public static class ContourWinding
             sweep = 2.0 * System.Math.PI;
 
         var direction = arc.Rotation == RotationType.CW ? -1.0 : 1.0;
-        var steps = System.Math.Max(1, (int)System.Math.Ceiling(sweep / (System.Math.PI / 2.0)));
+        var steps = System.Math.Max(1, (int)System.Math.Ceiling(sweep / maxStep));
 
         for (var k = 1; k <= steps; k++)
         {

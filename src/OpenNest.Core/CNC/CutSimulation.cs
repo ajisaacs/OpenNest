@@ -60,7 +60,7 @@ namespace OpenNest.CNC
         /// <summary>
         /// True when the move is part of an interior contour, timed at the hole feed. Follows the
         /// posts' rule: each part's perimeter (the contour enclosing the largest bounding box,
-        /// closed or not) and a cut-off are exterior.
+        /// closed or not), any separate closed outline and a cut-off are exterior.
         /// </summary>
         public bool IsHole { get; internal set; }
 

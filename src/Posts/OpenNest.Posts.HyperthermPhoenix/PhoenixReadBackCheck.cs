@@ -162,7 +162,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var filled = PostContours.Flatten(WithoutTabs(program), part.Location)
                 .Where(contour => posted.Any(p => SharesAMove(contour, p)))
                 .ToList();
-            PostContours.Classify(filled);
+            PostContours.Classify(filled, DisplayPerimeterTail.HasTail(part.Program));
             return filled;
         }
 

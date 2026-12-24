@@ -23,7 +23,8 @@ public static class PostContours
             throw new ArgumentNullException(nameof(part));
 
         var program = DisplayPerimeterTail.ForPosting(part.Program, DisplayPerimeterTail.PartName(part));
-        var contours = Extract(program, part.Location);
+        var contours = Flatten(program, part.Location);
+        Classify(contours, DisplayPerimeterTail.HasTail(part.Program));
         if (part.BaseDrawing?.IsCutOff == true)
         {
             foreach (var contour in contours)
@@ -59,17 +60,19 @@ public static class PostContours
     }
 
     /// <summary>
-    /// Picks one part's perimeter (marks excluded) and each contour's kerf side. A common-line
+    /// Picks one part's perimeters (<see cref="ContourWinding.Perimeters"/>, marks excluded) and
+    /// each contour's kerf side. With <paramref name="allHoles"/> there is no perimeter: the outline
+    /// of a supplied blank is never cut (<see cref="DisplayPerimeterTail"/>). A common-line
     /// member's outside is its remainders, each compensated on its perimeter's side, so its
     /// closed contours are all holes; a shared cut has no kerf side.
     /// </summary>
-    public static void Classify(IReadOnlyList<PostContour> contours)
+    public static void Classify(IReadOnlyList<PostContour> contours, bool allHoles = false)
     {
         var remainders = false;
         foreach (var contour in contours)
             remainders |= contour.RemainderWinding != null;
 
-        var perimeter = remainders ? -1 : ContourWinding.PerimeterIndex(contours);
+        var perimeters = remainders || allHoles ? new bool[contours.Count] : ContourWinding.Perimeters(contours);
         for (var i = 0; i < contours.Count; i++)
         {
             var contour = contours[i];
@@ -81,7 +84,7 @@ public static class PostContours
                 continue;
             }
 
-            contour.IsPerimeter = i == perimeter;
+            contour.IsPerimeter = perimeters[i];
             contour.Kerf = contour.IsMark || contour.IsCommonLine
                 ? KerfType.None
                 : ContourWinding.CompensationSide(contour, contour.IsPerimeter);

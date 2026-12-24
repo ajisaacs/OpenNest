@@ -288,8 +288,8 @@ public static class FeatureUtils
     /// <summary>
     /// Each feature's kerf side from Core's shared winding rule (<see cref="PostContours"/>):
     /// the side that keeps the kerf in the scrap the way the contour actually runs. The part's
-    /// perimeter is picked across all its cut features; with <paramref name="holes"/> every
-    /// feature is a hole, as in a hole sub-program. Etch features and hole calls get
+    /// perimeters are picked across all its cut features; with <paramref name="holes"/> every
+    /// feature is a hole, as in a hole sub-program or a supplied blank's cutouts. Etch features and hole calls get
     /// <see cref="KerfType.None"/>: etch is never compensated and a hole sub-program picks its own.
     /// </summary>
     public static KerfType[] KerfSides(

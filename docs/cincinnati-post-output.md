@@ -159,7 +159,9 @@ macros set lead feeds. The cut-time estimate still uses it.
      whichever keeps the kerf in the scrap for the way the contour runs. Imported
      drawings (perimeter CW, holes CCW) get `G41` throughout; a contour wound the
      other way gets `G42`. The perimeter is the part's cut feature with the
-     largest bounding box; contours in a hole sub-program are always holes.
+     largest bounding box, plus any other closed feature that none holds (a drawing
+     of separate pieces); contours in a hole sub-program, and every cutout of a
+     supplied blank, are always holes.
      Paths that enclose no area, such as cut-off lines, keep `G41`.
      With **Kerf compensation** set to `PreApplied` no `G41`/`G42`/`G40` is
      written; the post offsets the path itself instead (see

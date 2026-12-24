@@ -185,6 +185,22 @@ public class PhoenixTabTests
         block.Lines.Count(l => l.StartsWith(prefix));
 
     [Fact]
+    public void ASeparateOutlineBesideATabbedOne_IsCompensatedAsAnOutside()
+    {
+        var program = new Program(Mode.Absolute);
+        AddLoop(program, HoleLead, Hole, new[] { 2 });
+        AddLoop(program, OutsideLead, Outside, new[] { 2, 5 });
+        var second = new Vector[] { new(20, 0), new(20, 4), new(24, 4), new(24, 0) };
+        AddLoop(program, new Vector(19.75, 0), second, Array.Empty<int>());
+
+        var blocks = Replay(PostText(program), Outside, new[] { Hole });
+
+        // Clockwise with the material on its right, like the tabbed outline's pieces.
+        Assert.Equal("G41", blocks[^1].Compensation);
+        AssertMaterialSides(blocks);
+    }
+
+    [Fact]
     public void ClosingEdgeTab_KeepsOutlineAsPerimeterOnItsSide()
     {
         // The outside's tab is on its closing edge, with no lead-out after it; the hole has a

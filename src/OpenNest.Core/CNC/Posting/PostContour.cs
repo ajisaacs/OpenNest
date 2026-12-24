@@ -48,7 +48,7 @@ public sealed class PostContour
     public RotationType? RemainderWinding { get; set; }
 
     /// <summary>
-    /// True for the part's outside edge, or a common-line remainder of it; false for holes,
+    /// True for an outside edge of the part, or a common-line remainder of it; false for holes,
     /// marks, shared cuts and cut-offs.
     /// </summary>
     public bool IsPerimeter { get; set; }
