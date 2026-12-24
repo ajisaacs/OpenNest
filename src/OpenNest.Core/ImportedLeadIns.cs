@@ -177,7 +177,7 @@ public static class ImportedLeadIns
     /// <summary>
     /// Settles a plate whose parts were rebuilt, as Update Drawings does for replaced parts.
     /// </summary>
-    private static void AfterRebuild(Plate plate, bool outlineChanged)
+    internal static void AfterRebuild(Plate plate, bool outlineChanged)
     {
         // As Remove Lead-Ins does: a plan's raises go with the last of its lead-ins.
         if (!plate.Parts.Any(part => part.HasManualLeadIns))

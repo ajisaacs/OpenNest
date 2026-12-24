@@ -83,14 +83,22 @@ internal static class IncrementalClosureDrift
             var chord = endPoint.DistanceTo(new Vector());
             if (chord <= Tolerance.Epsilon)
                 return false;
-            var normal = new Vector(-endPoint.Y, endPoint.X) * (1 / chord);
-            var middle = endPoint * 0.5;
-            var offset = arc.CenterPoint - middle;
-            arc.CenterPoint = middle + normal * (offset.X * normal.X + offset.Y * normal.Y);
+            arc.CenterPoint = RecenterArc(arc.CenterPoint, endPoint);
         }
         last.EndPoint = endPoint;
         if (absorber != null)
             absorber.EndPoint -= correction;
         return true;
+    }
+
+    /// <summary>
+    /// The point nearest <paramref name="center"/> that is as far from an arc's start as from its
+    /// moved end. Both points are relative to the arc's start, and the end is not on it.
+    /// </summary>
+    internal static Vector RecenterArc(Vector center, Vector end)
+    {
+        var normal = new Vector(-end.Y, end.X) * (1 / end.DistanceTo(new Vector()));
+        var middle = end * 0.5;
+        return middle + normal * (center - middle).DotProduct(normal);
     }
 }

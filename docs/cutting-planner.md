@@ -100,7 +100,8 @@ than that tolerance. On the owned clean copy that planning and its lead reviews 
 never more than `Tolerance.Epsilon`) ends its last cut on its start, and the next motion
 absorbs the correction so nothing after it moves. Gaps inside the closure tolerance are
 closed too, so material capture and preparation cannot disagree at that boundary. Absolute
-programs and larger gaps are left alone and still refuse. A contour entered away from its
+programs and larger gaps are left alone and still refuse; the desktop warns about them and
+offers to close small ones in the drawing itself (see [outline gaps](outline-gaps.md)). A contour entered away from its
 seam crosses that gap mid-cut; when an arc follows it, emission bridges the gap with a
 straight move and cuts the arc as drawn, rather than starting the arc off its own circle
 (which every check refuses as an inconsistent radius). An entry on the seam vertex has no
