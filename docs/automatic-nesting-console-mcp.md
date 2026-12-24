@@ -2,6 +2,8 @@
 
 Both run the shared pipeline described in [automatic nesting](automatic-nesting.md).
 
+Console and MCP load jobs plug-ins from `Engines/` beside their executable.
+
 ## Console
 
 Console `--autonest` uses the jobs engine named by `--engine` (Default when omitted) against one physical sheet unless `--max-sheets <n>` allows more. `--stock WxL[:cost],...` offers those sizes instead of the selected plate's size, each unlimited and built from the selected plate's spacing, quadrant and clamp rail; costs are all-or-none and a cost summary is printed for valid results. The selected plate's old parts are replaced by the first layout only after acceptance, further layouts are inserted as new plates right after it (with its grain and cutting parameters), and other plates are unchanged.
@@ -28,11 +30,13 @@ The MCP session holds one nest (`NestSession.Nest`), empty until a tool adds to 
 
 MCP `autonest_plate` requires an empty target without cut-offs. The stdio server serializes all tool calls sharing its mutable session, so another request cannot change drawings or occupy a target during a solve. A tool reports a failure as a line starting with `Error:`, and the server marks that result `isError` (see [failed calls](mcp-nest-server-tools.md#failed-calls)). `allowInvalid` defaults to false. It reports violations and makes no changes on rejection, including with an override when the output is unrepresentable or contains multiple sheets. `engine` defaults to Default, and its description lists the built-in engines with what each suits.
 
-Fill tools (`fill_plate` and `pack_plate`) remain separate and default to the Lattice strategy. `fill_plate(plateIndex, drawingName, quantity=0, engine?, area?, remnants=false)` fills the whole plate's work area by default, only the rectangle `area` (x, y, width along Y, length along X; clipped to the work area) when given, or each empty remnant region with `remnants` (quantity then caps each remnant); giving both `area` and `remnants` is refused and changes nothing. Console and MCP load jobs plug-ins from `Engines/` beside their executable.
+Fill tools (`fill_plate` and `pack_plate`) remain separate and default to the Lattice strategy. `fill_plate(plateIndex, drawingName, quantity=0, engine?, area?, remnants=false)` fills the whole plate's work area by default, only the rectangle `area` (x, y, width along Y, length along X; clipped to the work area) when given, or each empty remnant region with `remnants` (quantity then caps each remnant); giving both `area` and `remnants` is refused and changes nothing.
 
 MCP `pack_plate` and `autonest_plate` report each requested drawing's newly placed count and remaining quantity, indexed by request; partial fulfillment is explicitly warned about. Per-sheet ratios are not enforced or required: an uneven sheet is acceptable if the remaining quantities are placed elsewhere in the nest. These two plate tools operate on a single selected plate and do not automatically finish a multi-sheet job; callers can use `autonest_job` for that.
 
-All three take the drawings as `items`, an array of `{"drawing": exact session drawing name, "quantity": n}` (quantity 1 when omitted), so a name may hold a comma. In `pack_plate` and `autonest_plate` the quantity is how many to place in that call; in `autonest_job` it is the total wanted in the whole session. An empty list, an entry without a name, an unknown drawing, a drawing listed twice and an ambiguous drawing name are refused before placement. A zero-quantity pack request places zero parts for that drawing; negative quantities are rejected, and the autonest tools require positive ones.
+### Drawing lists
+
+`pack_plate`, `autonest_plate` and `autonest_job` take the drawings as `items`, an array of `{"drawing": exact session drawing name, "quantity": n}` (quantity 1 when omitted), so a name may hold a comma. In `pack_plate` and `autonest_plate` the quantity is how many to place in that call; in `autonest_job` it is the total wanted in the whole session. An empty list, an entry without a name, an unknown drawing, a drawing listed twice and an ambiguous drawing name are refused before placement. A zero-quantity pack request places zero parts for that drawing; negative quantities are rejected, and the autonest tools require positive ones.
 
 ### `autonest_job`
 

@@ -39,14 +39,17 @@ A convex offset corner inside a concave slot touches where the center distance e
 *difference* of the two radii, not the sum. Of the two points where the slide could meet that
 circle, the nearer can lie outside the arc's angular span, so both must be tested.
 
-`NativeUFixture` is the reference case: a 2.5 x 3 U with a 1.5 outer and a 0.875 inner semicircle.
-At 0.25 spacing a 0.125 corner meets a 0.75 concave arc, and sliding left from x = 5.5 must stop
-after 4.375. Testing endpoints only gives 4.4146, which leaves the parts 0.225 apart instead of 0.25.
+`NativeUFixture` is the reference case: a U 2.5 wide and 3 tall, with semicircles of radius 1.5
+(outer) and 0.875 (inner) centered at (1.5, 1.5). At 0.25 spacing each outline is offset by 0.125,
+so a tip corner becomes a 0.125 arc and the slot a 0.75 arc. With the moving corner's center
+starting at (5.5, 2), a slide to the left must stop after 4.375. Testing endpoints only gives
+4.4146, which leaves the parts about 0.2255 apart instead of 0.25.
 
 ## Measuring a gap
 
-- Measure the raw material outlines, flattened finely (the tests use a 1e-6 chord tolerance),
-  not the offset outlines or the slide solver's own distances.
+- Measure the raw material outlines, flattened finely (chord tolerance 1e-6 in
+  `NativeUClearanceTests`, 0.0001 in `CrescentPairSpacingTests`), not the offset outlines or the
+  slide solver's own distances.
 - Drop entities that are not material (`SpecialLayers.IsMaterial`) before flattening. The opening
   rapid from the program origin otherwise reads as a spur on the outline and reports false
   violations. A crescent-shaped part once appeared to fail for this reason alone.

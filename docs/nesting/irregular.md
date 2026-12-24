@@ -223,11 +223,11 @@ scatters the smallest parts into the gaps between groups.
   close is rejected only when the native contours agree. The outlines circumscribe arcs by more than
   the spacing slack, so certified on the outlines alone (`Clears`, as blocks and pairs still are) a
   part whose rounded end sits the spacing from its neighbor lost its band at every length. On a job
-  of two round-ended links the layout ends at 63.9 rather than 68.7 with the bands kept. Fill can
-  also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches of height
-  came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the search
-  asks again just short of its length, where Fill has to choose another (at most as many retries as
-  steps).
+  of two round-ended links, keeping the larger link's band ends the layout at 63.9 rather than 68.7.
+  Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches
+  of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the
+  search asks again just short of its length, where Fill has to choose another (at most as many
+  retries as steps).
 - A band sits flush to the bottom. When that leaves members in a clamp keep-out, it also tries
   flush to the top and just past the clamps lining the bottom or top edge (the work area with that
   side moved in past the keep-outs, as the sheet-reduction pass packs it), keeping whichever holds
@@ -236,8 +236,8 @@ scatters the smallest parts into the gaps between groups.
   searched a second time with every such band replaced by the first one that does, and the
   better sheet is kept (a tie keeps the first search). Outlined sheets do not band.
 
-Neither way wins every sheet: bands end the README sample parts' layout at 102.4 on a clamped sheet,
-where a hand layout ends at 103.1, while strips win on about twice those quantities over two sheets.
+Neither way wins every sheet: bands shorten the README sample parts' layout on one sheet, while on
+about twice those quantities over two sheets, strips end the second sheet at 99.9 rather than 106.2.
 The pass starts while the work spent stays under three work budgets and replaces the result only by
 beating it, with its own tail re-plan.
 
