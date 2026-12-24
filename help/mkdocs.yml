@@ -66,6 +66,7 @@ nav:
       - Cut order and simulation: sequencing.md
       - Cost estimate: cost-estimate.md
       - Part labels: part-labels.md
+      - Keyboard and mouse shortcuts: shortcuts.md
   - Setting up:
       - Machines: machines.md
       - Nest settings: nest-settings.md

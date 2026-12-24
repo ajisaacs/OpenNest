@@ -37,6 +37,8 @@ and connect each PC to it with **File > Storage Mode...**.
   cut play out and estimate the cut time.
 - **[Nest settings](nest-settings.md):** the nest's material and status, defaults for
   new nests, Options, exports and reports, and the Shape Library.
+- **[Keyboard and mouse shortcuts](shortcuts.md):** every shortcut for the plate view,
+  cut-offs, the cut simulator and the CAD Converter on one page.
 
 ### With the shared nest server
 
