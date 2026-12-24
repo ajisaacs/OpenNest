@@ -16,6 +16,8 @@ The search runs off the UI thread whenever an item loads or its filters change. 
 
 **Preview Parts**, joined to the front of the Separate button, draws every entity in its part's color (the Hole Table palette) and labels each part above its outline with the name it would get, so you can check what each part takes before separating. While on, it overrides the Hole Table's colors; it changes nothing in the item and stays on as you move between items, showing for each one with two or more parts.
 
+A drawing left unseparated can be placed, but Plan Cutting and Place Lead-in refuse it (`SeparatePieces`): leads are chosen for one outside with holes, so the other parts would be pierced in their own material. They refuse less than Separate finds: a part counts only when nothing encloses, crosses or touches it, so the island in a cut-through letter and a hole running over an edge are still planned.
+
 ## What a separated item keeps
 
 Each new item takes the entities of its part, with their IDs, so entity roles, exclusions, suppression, breakoffs, tabbed cutouts and dimensions follow them. Bends go with their source entity or, without one, their midpoint; text goes by its position. Quantity, customer and source path are copied, so every drawing records the same file. `BuildDrawing` then gives each its own source offset.

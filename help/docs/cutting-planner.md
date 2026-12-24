@@ -357,6 +357,12 @@ reads **Unverified plan** and the plate's line says **UNVERIFIED**. Read every i
 look at the plan on the plate, especially its lead-ins and cut order. To use it anyway,
 tick **Accept the unverified plan**, then click **Apply**.
 
+**Drawings with separate pieces.** Plan Cutting won't plan a drawing that holds two or more
+separate pieces, because the lead-ins for the smaller ones would start inside them. On the
+**Drawings** tab, choose **Edit Drawings in Converter**, click
+[**Separate**](cad-converter.md#separate) to make each piece its own drawing, then place
+those instead of the combined part and plan again. **Place Lead-in** refuses these drawings too.
+
 If the parts came from an older nesting system and every hole shows a short line from
 its middle to its edge, the drawing has lead-ins cut into it. Close Plan Cutting, use
 [Nest > Remove Imported Lead-ins](edit-plates.md#imported-lead-ins) and plan again.

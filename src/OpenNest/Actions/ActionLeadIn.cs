@@ -438,6 +438,13 @@ namespace OpenNest.Actions
                 return;
             }
 
+            if (CNC.SeparatePieces.In(part.BaseDrawing.Program))
+            {
+                MessageBox.Show(plateView.FindForm(), CNC.SeparatePieces.LeadInRefusal, "Place Lead-in",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             selectedLayoutPart = layoutPart;
             selectedPart = part;
 

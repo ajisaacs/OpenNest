@@ -202,6 +202,10 @@ public static class CuttingPlanService
                     material.Sheet = sheetBox != null && OnSheet(cleanBounds, sheetBox) ? sheetBox : null;
                     if (!material.IsComplete)
                     {
+                        // Not even an unverified plan may choose leads for separate pieces.
+                        if (!source.LeadInsLocked && (request.EligibleParts == null || eligible.Contains(source))
+                            && SeparatePieces.In(ownedClean))
+                            throw new NotSupportedException(SeparatePieces.LeadInRefusal);
                         if (!bestEffort)
                             throw new NotSupportedException(material.Reason);
                         warnings.Add(new(index, source, null, null, PostVerificationKind.Incomplete, material.Reason));

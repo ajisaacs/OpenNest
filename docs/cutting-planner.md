@@ -1015,6 +1015,13 @@ motions and contours the emitter cannot represent still refuse. This fallback is
 incomplete geometry checks, not every constraint conflict or exhausted search. Known
 inter-part material overlap still blocks the entire batch.
 
+A drawing of several separate pieces (`SeparatePieces`, the rule the posts pick a part's
+outsides with) gets no plan at all, not even an unverified one: every contour but the
+largest would be led as a hole and pierced in its own piece. The refusal names Separate. A
+part whose lead-ins are locked, or that is not being replanned, only warns. A hole that runs
+over the part's edge, or the island a cut-through letter leaves in its hole, is not a
+separate piece and keeps its unverified plan.
+
 The result retains strict refusal findings and available rapid-check findings, and is
 explicitly not a certificate of lead clearance, rapid travel or material containment.
 Inspect the preview and warnings before accepting it. A route with only an incomplete

@@ -105,6 +105,8 @@ namespace OpenNest.CNC.CuttingStrategy
 
             var scribes = entities.FindAll(e => e.Layer == SpecialLayers.Scribe);
             entities.RemoveAll(e => e.Layer == SpecialLayers.Scribe);
+            if (SeparatePieces.In(entities))
+                throw new InvalidOperationException(SeparatePieces.LeadInRefusal);
 
             return (entities, new ShapeProfile(entities), breakCuts, scribes);
         }
