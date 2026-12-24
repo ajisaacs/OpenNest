@@ -109,7 +109,7 @@ entry, never programs or geometry, and takes the archive-derived fields below fr
 |---|---|---|---|
 | GET | `/healthz` | — | 200 `{ "status": "ok" }` after a live database query; 503 `{ "status": "unavailable" }` on storage failure (no internal details) |
 | GET | `/api/nests` | — | `NestRecord[]`, newest `savedAt` first. Full, unbounded enumeration for backup manifests, restore checks and the container smoke; browsing uses `/api/nests/query` |
-| GET | `/api/nests/query?search=&status=&hideSuperseded=&material=&materialGrade=&thickness=&sort=&order=&offset=&limit=` | — | `{ "items": NestRecord[], "total", "offset", "limit" }`: one bounded page filtered in SQL (see below), or 400 for an invalid parameter |
+| GET | `/api/nests/query?search=&part=&status=&hideSuperseded=&material=&materialGrade=&thickness=&sort=&order=&offset=&limit=` | — | `{ "items": NestRecord[], "total", "offset", "limit" }`, plus `partMatches` when `part` is given: one bounded page filtered in SQL (see below), or 400 for an invalid parameter |
 | GET | `/api/nests/{id}` | — | `NestRecord` or 404 |
 | GET | `/api/nests/{id}/file` | — | `.nest` archive bytes (`application/zip`) or 404 |
 | GET | `/api/nests/{id}/sheets` | — | `{ "nestId", "revision", "units", "sheets": [{ "width", "length", "quantity" }], "parts": [{ "name", "required", "nested" }], "plates": [{ "index", "width", "length", "quantity", "stockItemCodes", "expectedRemnant" }] }` read from the current archive (see below), 404, or 500 problem when the stored archive is unreadable |
@@ -180,6 +180,15 @@ Upgrading to v14 reads every current archive once, deleted ones included. The de
 client is `INestRepository.GetStockCodesInUseAsync`; `LedgerCodesInUse.ReadAsync` wraps it
 with a 5 s limit and turns File mode, an older server (404) or an unreachable one into an
 "unknown" answer rather than an exception.
+
+### Part names
+
+The `part` filter reads `nest_parts` (schema v24): each drawing name in a nest's current
+archive with its required and nested counts, so a search opens no archive. Like the stock
+codes, every write of a nest's current archive replaces its rows, and earlier revisions are
+not searched. Upgrading to v24 reads every current archive once, deleted ones included; an
+unreadable archive simply has no parts. A server older than v24 refuses to open a v24
+database, so rolling back needs the pre-upgrade backup.
 
 ### MaterialLedger holds (desktop)
 
@@ -277,6 +286,12 @@ only the requested page of metadata (never archive bytes):
   `materialGrade`, `thicknessName`, `madeBy`, `comments` or the status (`ToBeCut` or the display name `To Be Cut`).
   `%`, `_` and `\` are literal. Dates and numbers are not matched as text.
   Case folding is ASCII-only (SQLite `LIKE`).
+- `part` (optional): only nests with a drawing whose name contains this text, matched like
+  `search`, which does not look at part names. The page then has
+  `partMatches: [{ "nestId", "parts": [{ "name", "required", "nested" }] }]`, one entry per
+  item in the same order, with each matching drawing's counts as `/sheets` gives them. A
+  drawing on the nest's list with none nested still matches, with `nested` 0. Servers before
+  schema v24 answer 400. See [part names](#part-names).
 - Exact filters (optional, all must match; used to find draft nests a release
   can merge into): `status` (`draft`, `quote`, `toBeCut`, `hasBeenCut` or `superseded`),
   `hideSuperseded` (`true` leaves superseded nests out; the Open window's

@@ -67,26 +67,6 @@ internal static class NestArchive
             .Select(g => new NestSheetSize { Width = g.Key.Width, Length = g.Key.Length, Quantity = g.Sum(p => p.Quantity) })
             .ToList();
 
-        var nested = new Dictionary<int, int>();
-        foreach (var plate in plates)
-        {
-            foreach (var part in plate.Parts ?? new())
-            {
-                if (drawingIds.Contains(part.DrawingId))
-                    nested[part.DrawingId] = nested.GetValueOrDefault(part.DrawingId) + plate.Quantity;
-            }
-        }
-
-        var parts = drawings
-            .Select(d => new NestPartCount
-            {
-                Name = d.Name ?? "",
-                Required = d.Quantity?.Required ?? 0,
-                Nested = nested.GetValueOrDefault(d.Id),
-            })
-            .OrderBy(p => p.Name, StringComparer.Ordinal)
-            .ToList();
-
         var platesOut = plates
             .Select((p, index) =>
             {
@@ -111,10 +91,48 @@ internal static class NestArchive
             Revision = record.Revision,
             Units = units,
             Sheets = sizes,
-            Parts = parts,
+            Parts = CountParts(drawings, drawingIds, plates),
             Plates = platesOut,
         };
         return null;
+    }
+
+    /// <summary>
+    /// The archive's part counts by the same rules as <see cref="ReadSheets"/>; empty when the
+    /// bytes are unreadable.
+    /// </summary>
+    public static IReadOnlyList<NestPartCount> ReadParts(byte[] file)
+    {
+        if (Read(file, out var nest) is not null)
+            return Array.Empty<NestPartCount>();
+        var drawings = nest.Drawings ?? new();
+        var drawingIds = drawings.Select(d => d.Id).ToHashSet();
+        return CountParts(drawings, drawingIds, NestPlates(nest, drawingIds));
+    }
+
+    /// <summary>One entry per drawing ordered by name, with its parts on every sheet cut.</summary>
+    private static List<NestPartCount> CountParts(
+        List<DrawingJson> drawings, HashSet<int> drawingIds, List<PlateJson> plates)
+    {
+        var nested = new Dictionary<int, int>();
+        foreach (var plate in plates)
+        {
+            foreach (var part in plate.Parts ?? new())
+            {
+                if (drawingIds.Contains(part.DrawingId))
+                    nested[part.DrawingId] = nested.GetValueOrDefault(part.DrawingId) + plate.Quantity;
+            }
+        }
+
+        return drawings
+            .Select(d => new NestPartCount
+            {
+                Name = d.Name ?? "",
+                Required = d.Quantity?.Required ?? 0,
+                Nested = nested.GetValueOrDefault(d.Id),
+            })
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>

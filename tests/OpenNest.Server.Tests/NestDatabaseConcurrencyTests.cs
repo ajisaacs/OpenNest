@@ -106,6 +106,7 @@ public sealed class NestDatabaseConcurrencyTests
                 () => database.Insert(id, record, new byte[] { 1 }),
                 () => database.List(),
                 () => database.Query(new NestQuery { Search = "Synthetic", Limit = 1 }),
+                () => database.Query(new NestQuery { Part = "Synthetic", Limit = 1 }),
                 () => database.Get(id),
                 () => database.GetFile(id),
                 () => database.Update(id, record, new byte[] { 2 }, 1),

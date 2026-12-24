@@ -100,13 +100,16 @@ public sealed partial class NestDatabase : IDisposable
             throw new ArgumentException(error, nameof(query));
 
         var search = query.NormalizedSearch;
+        var part = query.NormalizedPart;
         var where = "WHERE deleted=" + (deleted ? "1" : "0") + (search.Length == 0 ? "" : " AND (" + SearchPredicate + ")")
+            + (part.Length == 0 ? "" : " AND " + PartPredicate)
             + FilterPredicate(query);
         lock (_sync)
         {
             using var count = _connection.CreateCommand();
             count.CommandText = $"SELECT COUNT(*) FROM nests {where}";
             AddSearchParameter(count, search);
+            AddPartParameter(count, part);
             AddFilterParameters(count, query);
             var total = checked((int)(long)count.ExecuteScalar()!);
 
@@ -118,6 +121,7 @@ public sealed partial class NestDatabase : IDisposable
                 LIMIT $limit OFFSET $offset
                 """;
             AddSearchParameter(command, search);
+            AddPartParameter(command, part);
             AddFilterParameters(command, query);
             command.Parameters.AddWithValue("$limit", query.Limit);
             command.Parameters.AddWithValue("$offset", query.Offset);
@@ -126,7 +130,14 @@ public sealed partial class NestDatabase : IDisposable
             while (reader.Read())
                 records.Add(ReadRecord(reader));
 
-            return new NestPage { Items = records, Total = total, Offset = query.Offset, Limit = query.Limit };
+            return new NestPage
+            {
+                Items = records,
+                Total = total,
+                Offset = query.Offset,
+                Limit = query.Limit,
+                PartMatches = part.Length == 0 ? null : FindPartMatches(records, part),
+            };
         }
     }
 
@@ -168,6 +179,7 @@ public sealed partial class NestDatabase : IDisposable
             command.ExecuteNonQuery();
             WriteFile(id, file, transaction);
             WriteStockCodes(id, file, transaction);
+            WriteParts(id, file, transaction);
             Snapshot(id, transaction);
             transaction.Commit();
             return Get(id) ?? throw new InvalidOperationException("Insert did not persist.");
@@ -227,6 +239,7 @@ public sealed partial class NestDatabase : IDisposable
         command.ExecuteNonQuery();
         WriteFile(id, file, transaction);
         WriteStockCodes(id, file, transaction);
+        WriteParts(id, file, transaction);
         Snapshot(id, transaction);
     }
 
@@ -401,7 +414,7 @@ public sealed partial class NestDatabase : IDisposable
             command.Transaction = transaction;
             command.CommandText = "PRAGMA user_version";
             var version = (long)command.ExecuteScalar()!;
-            if (version > 23) throw new InvalidOperationException("Database schema is newer than this server.");
+            if (version > 24) throw new InvalidOperationException("Database schema is newer than this server.");
             if (version == 0)
             {
                 command.CommandText = """
@@ -558,6 +571,8 @@ public sealed partial class NestDatabase : IDisposable
             }
             if (version < 23)
                 MoveNestFiles(command);
+            if (version < 24)
+                AddParts(command);
             transaction.Commit();
         }
     }
@@ -798,12 +813,13 @@ public sealed partial class NestDatabase : IDisposable
 
     private static void AddSearchParameter(SqliteCommand command, string search)
     {
-        if (search.Length == 0)
-            return;
-
-        var escaped = search.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
-        command.Parameters.AddWithValue("$pattern", "%" + escaped + "%");
+        if (search.Length > 0)
+            command.Parameters.AddWithValue("$pattern", ContainsPattern(search));
     }
+
+    // LIKE ... ESCAPE '\' pattern for a literal substring.
+    private static string ContainsPattern(string text) =>
+        "%" + text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
 
     private static void AddRecordParameters(SqliteCommand command, Guid id, NestRecord record, byte[] file)
     {

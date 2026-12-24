@@ -76,7 +76,7 @@ public sealed class NestFileStorageTests
             Assert.Equal(archive, database.GetRevisionFile(id, 1));
         }
 
-        Assert.Equal(23L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
+        Assert.Equal(24L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
         Assert.Equal(0L, Scalar(factory.DatabasePath, "SELECT COUNT(*) FROM pragma_table_info('nests') WHERE name='file'"));
         Assert.Equal(1L, Scalar(factory.DatabasePath, "SELECT COUNT(*) FROM release_nests"));
         Assert.Null(Scalar(factory.DatabasePath, "PRAGMA foreign_key_check"));

@@ -12,7 +12,8 @@ internal static class NestQueryRequest
 {
     private static readonly string[] Keys =
     {
-        "search", "sort", "order", "offset", "limit", "status", "hideSuperseded", "material", "materialGrade", "thickness",
+        "search", "part", "sort", "order", "offset", "limit", "status", "hideSuperseded",
+        "material", "materialGrade", "thickness",
     };
 
     public static bool TryParse(IQueryCollection values, out NestQuery query, out string error)
@@ -95,6 +96,7 @@ internal static class NestQueryRequest
         query = new NestQuery
         {
             Search = values["search"].ToString(),
+            Part = values["part"].ToString(),
             Status = status,
             HideSuperseded = hideSuperseded,
             // Present but blank is a filter too: a blank grade asks for nests without one.
