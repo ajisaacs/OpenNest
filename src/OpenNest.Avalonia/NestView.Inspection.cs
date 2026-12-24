@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -59,7 +60,23 @@ namespace OpenNest.Avalonia
             var panel = new PlanCuttingPanel(session);
             panel.SettingsRequested += (_, _) =>
                 PlanCuttingSettingsRequested?.Invoke(this, session);
+            panel.FixRequested += async (_, _) => await FixPlannedDrawingsAsync(session);
             return panel;
+        }
+
+        // Plan Cutting's Fix Drawing: asks, closes the gaps, redraws the parts and replans.
+        private async Task FixPlannedDrawingsAsync(PlanCuttingSession session)
+        {
+            if (TopLevel.GetTopLevel(this) is not Window owner)
+                return;
+            var drawings = session.FixableDrawings;
+            if (!await ConfirmDialog.AskAsync(owner, OutlineGapText.FixCommand, session.FixDrawingsQuestion,
+                    OutlineGapText.FixCommand))
+                return;
+            // The plan may have been restarted or closed while the question was open.
+            if (!ReferenceEquals(PlanCutting, session) || !ReferenceEquals(drawings, session.FixableDrawings))
+                return;
+            session.FixDrawings();
         }
 
         // Draws the plan on the plate while it matches, fitted as WinForms shows a plate's plan.

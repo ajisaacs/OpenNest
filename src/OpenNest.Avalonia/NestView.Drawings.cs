@@ -79,11 +79,15 @@ namespace OpenNest.Avalonia
                 if (DrawingAt(e.Source) is { } drawing)
                     await EditDrawingPropertiesAsync(drawing);
             };
+            FixDrawingMenuItem.Click += async (_, _) => await FixSelectedDrawingAsync();
             DeleteDrawingMenuItem.Click += async (_, _) => await DeleteSelectedDrawingAsync();
             RemoveUnusedDrawingsMenuItem.Click += async (_, _) => await RemoveUnusedDrawingsAsync();
             DrawingMenu.Opening += (_, _) =>
             {
                 // As WinForms: Delete needs a selected drawing; Remove Unused acts on the nest.
+                FixDrawingMenuItem.IsVisible = SelectedDrawing is { } selected
+                    && OutlineGaps.Find(selected, Tab.Document.Nest.Units).Count > 0;
+                FixDrawingMenuItem.IsEnabled = CanEditDrawings;
                 DeleteDrawingMenuItem.IsVisible = SelectedDrawing != null;
                 DrawingMenuSeparator.IsVisible = SelectedDrawing != null;
                 DeleteDrawingMenuItem.IsEnabled = CanEditDrawings;
@@ -275,6 +279,32 @@ namespace OpenNest.Avalonia
             if (!CanEditDrawings || !Tab.Document.Nest.Drawings.Contains(drawing))
                 return;
             RunDrawingCommand(() => DrawingCommands.DeleteDrawing(Tab.Document.Nest, drawing,
+                label => Tab.Undo.BeginChange(label)), endTool: true);
+        }
+
+        /// <summary>
+        /// The drawing menu's Fix Drawing: shows the outline's gaps, then closes the small ones once
+        /// confirmed.
+        /// </summary>
+        public async Task FixSelectedDrawingAsync()
+        {
+            var drawing = SelectedDrawing;
+            if (drawing == null || !CanEditDrawings || TopLevel.GetTopLevel(this) is not Window owner)
+                return;
+            var nest = Tab.Document.Nest;
+            var reports = DrawingCommands.PreviewOutlineFix([drawing], nest.Plates.ToList(), nest.Units);
+            if (!reports[0].Gaps.Any(gap => gap.CanFix))
+            {
+                await ConfirmDialog.ShowAsync(owner, OutlineGapText.FixCommand,
+                    OutlineGapText.CannotFix(reports[0], nest.Units));
+                return;
+            }
+            if (!await ConfirmDialog.AskAsync(owner, OutlineGapText.FixCommand,
+                    OutlineGapText.Question(reports, nest.Units), OutlineGapText.FixCommand))
+                return;
+            if (!CanEditDrawings || !ReferenceEquals(nest, Tab.Document.Nest) || !nest.Drawings.Contains(drawing))
+                return;
+            RunDrawingCommand(() => DrawingCommands.FixOutlines([drawing], nest.Plates.ToList(), nest.Units,
                 label => Tab.Undo.BeginChange(label)), endTool: true);
         }
 

@@ -67,6 +67,7 @@
                 </ListBox.Styles>
                 <ListBox.ContextMenu>
                   <ContextMenu x:Name="DrawingMenu">
+                    <MenuItem x:Name="FixDrawingMenuItem" Header="Fix Drawing..." />
                     <MenuItem x:Name="DeleteDrawingMenuItem" Header="Delete" />
                     <Separator x:Name="DrawingMenuSeparator" />
                     <MenuItem x:Name="RemoveUnusedDrawingsMenuItem" Header="Remove Unused Drawings..." />
@@ -74,7 +75,7 @@
                 </ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="local:DrawingListItem">
-                    <Border Background="{Binding Background}" MinHeight="85"
+                    <Border Background="{Binding Background}" MinHeight="85" ToolTip.Tip="{Binding WarningTip}"
                             BorderBrush="LightGray" BorderThickness="0,0,0,1">
                       <Grid ColumnDefinitions="4,Auto,*">
                         <Border Grid.Column="0" Background="{Binding Bar}" />
@@ -86,7 +87,10 @@
                           <TextBlock Text="{Binding Quantity}" Foreground="Gray" FontSize="12"
                                      Margin="0,3,0,0" IsVisible="{Binding HasQuantity}" />
                           <TextBlock Text="{Binding Size}" Foreground="Gray" FontSize="12" />
-                          <TextBlock Text="{Binding Area}" Foreground="Gray" FontSize="12" />
+                          <TextBlock Text="{Binding Area}" Foreground="Gray" FontSize="12"
+                                     IsVisible="{Binding !HasWarning}" />
+                          <TextBlock Text="{Binding Warning}" Foreground="#965400" FontSize="12"
+                                     IsVisible="{Binding HasWarning}" />
                         </StackPanel>
                       </Grid>
                     </Border>

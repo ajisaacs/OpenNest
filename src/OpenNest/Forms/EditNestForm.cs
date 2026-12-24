@@ -442,7 +442,12 @@ namespace OpenNest.Forms
                 Close();
             }
             else
+            {
                 PlateView.Focus();
+                // Once the panel has closed: saving to the library is an edit of its own.
+                if (panel.FixedDrawings.Count > 0)
+                    BeginInvoke(() => OfferLibrarySave(panel.FixedDrawings));
+            }
             main?.ResumeDeferredCuttingDisposal();
         }
 
@@ -543,6 +548,7 @@ namespace OpenNest.Forms
             drawingListBox1.AddToSetRequested += drawingListBox1_AddToSetRequested;
             drawingListBox1.RemoveUnusedRequested += drawingListBox1_RemoveUnusedRequested;
             drawingListBox1.OpenInConverterRequested += drawingListBox1_OpenInConverterRequested;
+            drawingListBox1.FixRequested += (_, drawing) => FixDrawing(drawing);
             // Every nest window (opened, new or from BOM import) lives in the main window.
             drawingListBox1.PartPrintoutRequested += (_, drawing) =>
                 (MdiParent as MainForm)?.ViewPartPrintouts(this, new[] { drawing });
@@ -1560,8 +1566,15 @@ namespace OpenNest.Forms
             if (!removed.Any)
                 return removed;
 
-            var drawings = new HashSet<Drawing>(removed.Drawings.Select(found => found.Drawing),
-                ReferenceEqualityComparer.Instance);
+            RedrawPartsOf(removed.Drawings.Select(found => found.Drawing));
+            UpdateDrawingList();
+            return removed;
+        }
+
+        /// <summary>Redraws the shown parts of <paramref name="changed"/>, whose outlines changed in place.</summary>
+        private void RedrawPartsOf(IEnumerable<Drawing> changed)
+        {
+            var drawings = new HashSet<Drawing>(changed, ReferenceEqualityComparer.Instance);
             PlateView.InvalidateOverlapCheck();
             foreach (var layoutPart in PlateView.Parts)
             {
@@ -1572,9 +1585,7 @@ namespace OpenNest.Forms
                 layoutPart.InvalidateOffset();
             }
 
-            UpdateDrawingList();
             PlateView.Invalidate();
-            return removed;
         }
 
         public void PlaceLeadIn_Click(object sender, EventArgs e)
@@ -1940,6 +1951,68 @@ namespace OpenNest.Forms
 
             if (result == DialogResult.Yes)
                 CleanUnusedDrawings();
+        }
+
+        /// <summary>
+        /// The drawing menu's Fix Drawing: shows the drawing's outline gaps and, once confirmed,
+        /// closes the small ones here and offers to save the drawing to the library.
+        /// </summary>
+        private void FixDrawing(Drawing drawing)
+        {
+            const string title = OutlineGapText.FixCommand;
+            if (RefuseIfReadOnly(title))
+                return;
+            if (IsInspecting)
+            {
+                MessageBox.Show(DialogOwner, "Close cutting inspection first.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var reports = DrawingCommands.PreviewOutlineFix(new[] { drawing }, Nest.Plates.ToList(), Nest.Units);
+            if (!reports[0].Gaps.Any(gap => gap.CanFix))
+            {
+                MessageBox.Show(DialogOwner, OutlineGapText.CannotFix(reports[0], Nest.Units), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (ConfirmFixDrawings(reports) && FixDrawings(new[] { drawing }))
+                OfferLibrarySave(new[] { drawing });
+        }
+
+        internal bool ConfirmFixDrawings(IReadOnlyList<OutlineGapReport> reports) =>
+            MessageBox.Show(DialogOwner, OutlineGapText.Question(reports, Nest.Units), OutlineGapText.FixCommand,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+
+        /// <summary>
+        /// Closes the small outline gaps of <paramref name="drawings"/> as one undo step and redraws
+        /// their parts. Returns whether anything changed.
+        /// </summary>
+        internal bool FixDrawings(IReadOnlyList<Drawing> drawings)
+        {
+            if (!DrawingCommands.FixOutlines(drawings, Nest.Plates.ToList(), Nest.Units, label => BeginChange(label)))
+                return false;
+
+            RedrawPartsOf(drawings);
+            UpdateDrawingList();
+            return true;
+        }
+
+        /// <summary>
+        /// Offers to save each fixed library drawing back, so the next nest does not get the gap again.
+        /// </summary>
+        private void OfferLibrarySave(IReadOnlyList<Drawing> drawings)
+        {
+            if (IsDisposed || IsReadOnly || !NestStorage.Settings.IsDatabaseMode)
+                return;
+            foreach (var drawing in drawings.Where(d => d.Library != null && Nest.Drawings.Any(n => ReferenceEquals(n, d))))
+            {
+                var answer = MessageBox.Show(DialogOwner,
+                    $"Save the fixed '{drawing.Name}' to the Drawing Library as a new revision?\n\n"
+                        + "Until it is saved there, new nests get the drawing with the gap.",
+                    OutlineGapText.FixCommand, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (answer == DialogResult.Yes)
+                    SaveDrawingToLibrary(drawing);
+            }
         }
 
         /// <summary>Removes the drawings with no part on any plate.</summary>

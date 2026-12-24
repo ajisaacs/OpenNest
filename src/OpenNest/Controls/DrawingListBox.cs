@@ -17,6 +17,7 @@ namespace OpenNest.Controls
         private readonly Font nameFont;
         private Point lastClickLocation;
         private Drawing pressedDrawing;
+        private Drawing hoveredDrawing;
 
         public DrawingListBox()
         {
@@ -52,6 +53,13 @@ namespace OpenNest.Controls
                     OpenInConverterRequested?.Invoke(this, drawing);
             };
             var openInConverterSeparator = new ToolStripSeparator();
+            var fixItem = new ToolStripMenuItem(OutlineGapText.FixCommand + "...") { Name = "mnuFixDrawing" };
+            fixItem.Click += (s, e) =>
+            {
+                if (SelectedItem is Drawing drawing)
+                    FixRequested?.Invoke(this, drawing);
+            };
+            var fixSeparator = new ToolStripSeparator();
             var printoutItem = new ToolStripMenuItem("View Part Printout...") { Name = "mnuPartPrintout" };
             printoutItem.Click += (s, e) =>
             {
@@ -78,6 +86,8 @@ namespace OpenNest.Controls
                 addToSetItem.Available = AddToSetRequested != null;
                 addToSetItem.Enabled = SaveToLibraryUnavailableReason == null;
                 addToSetItem.ToolTipText = SaveToLibraryUnavailableReason ?? "";
+                fixItem.Available = FixRequested != null && SelectedItem is Drawing selected
+                    && OutlineGaps.Find(selected, Units).Count > 0;
                 openInConverterItem.Available = hasDrawing && OpenInConverterRequested != null;
                 printoutItem.Available = hasDrawing && PartPrintoutRequested != null;
                 deleteItem.Available = hasDrawing;
@@ -86,6 +96,8 @@ namespace OpenNest.Controls
                 TidySeparators(menu);
                 e.Cancel = !menu.Items.Cast<ToolStripItem>().Any(item => item.Available);
             };
+            menu.Items.Add(fixItem);
+            menu.Items.Add(fixSeparator);
             menu.Items.Add(saveToLibraryItem);
             menu.Items.Add(updateDrawingsItem);
             menu.Items.Add(addToSetItem);
@@ -157,6 +169,9 @@ namespace OpenNest.Controls
 
         /// <summary>Raised when Open in CAD Converter is chosen for the selected drawing.</summary>
         public event EventHandler<Drawing> OpenInConverterRequested;
+
+        /// <summary>Raised when Fix Drawing is chosen for the selected drawing, whose outline is open.</summary>
+        public event EventHandler<Drawing> FixRequested;
 
         /// <summary>Raised when View Part Printout is chosen for the selected drawing.</summary>
         public event EventHandler<Drawing> PartPrintoutRequested;
@@ -292,11 +307,48 @@ namespace OpenNest.Controls
 
             e.Graphics.DrawString(row.Size, Font, detailBrush, pt);
             pt.Y += 18;
-            e.Graphics.DrawString(row.Area, Font, detailBrush, pt);
+            // The warning takes the area's line: an open outline has no area to trust.
+            if (row.Warning == null)
+                e.Graphics.DrawString(row.Area, Font, detailBrush, pt);
+            else
+                DrawWarning(e.Graphics, row.Warning, pt);
 
             using var separatorPen = new Pen(Color.LightGray);
             var separatorY = bounds.Bottom - 1;
             e.Graphics.DrawLine(separatorPen, bounds.X, separatorY, bounds.Right, separatorY);
+        }
+
+        private void DrawWarning(Graphics graphics, string warning, PointF location)
+        {
+            const int iconSize = 14;
+            graphics.DrawIcon(SystemIcons.Warning,
+                new Rectangle((int)location.X + 1, (int)location.Y, iconSize, iconSize));
+            using var brush = new SolidBrush(WarningColor);
+            graphics.DrawString(warning, Font, brush, location.X + iconSize + 4, location.Y);
+        }
+
+        // Dark amber, readable on the white and pale yellow rows.
+        private static readonly Color WarningColor = Color.FromArgb(150, 84, 0);
+
+        private readonly ToolTip warningToolTip = new();
+
+        /// <summary>Shows a warned row's explanation while the pointer is on it.</summary>
+        private void UpdateWarningTip(Point location)
+        {
+            var hovered = DrawingAt(location);
+            if (ReferenceEquals(hovered, hoveredDrawing))
+                return;
+
+            hoveredDrawing = hovered;
+            warningToolTip.SetToolTip(this,
+                hovered == null ? null : OutlineGapText.Tip(OutlineGaps.Find(hovered, Units), Units));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                warningToolTip.Dispose();
+            base.Dispose(disposing);
         }
 
         private const int ImageLeft = 5;
@@ -331,6 +383,7 @@ namespace OpenNest.Controls
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            UpdateWarningTip(e.Location);
 
             Cursor = IsShowingEmptyText && EmptyTextClicked != null ? Cursors.Hand : Cursors.Default;
 

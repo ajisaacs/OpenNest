@@ -47,6 +47,13 @@ namespace OpenNest.Avalonia
 
         public string Area => row.Area;
 
+        /// <summary>What is wrong with the drawing's outline, or null.</summary>
+        public string Warning => row.Warning == null ? null : "⚠ " + row.Warning;
+
+        public bool HasWarning => row.Warning != null;
+
+        public string WarningTip => row.WarningTip;
+
         public IBrush Background => row.IsHighlighted ? Highlight : Plain;
 
         public IBrush Bar => row.Bar switch
@@ -72,7 +79,7 @@ namespace OpenNest.Avalonia
         private static readonly string[] Properties =
         {
             nameof(Drawing), nameof(Name), nameof(Quantity), nameof(HasQuantity), nameof(Size), nameof(Area),
-            nameof(Background), nameof(Bar), nameof(Thumbnail),
+            nameof(Background), nameof(Bar), nameof(Thumbnail), nameof(Warning), nameof(HasWarning), nameof(WarningTip),
         };
     }
 }

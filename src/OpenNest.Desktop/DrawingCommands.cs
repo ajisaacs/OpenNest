@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Undo;
 
@@ -104,5 +105,32 @@ public static class DrawingCommands
         change.MarkChanged();
         properties.ApplyTo(properties.Drawing);
         change.Complete();
+    }
+
+    /// <summary>What <see cref="FixOutlines"/> would do to each of <paramref name="drawings"/>.</summary>
+    public static IReadOnlyList<OutlineGapReport> PreviewOutlineFix(IEnumerable<Drawing> drawings,
+        IReadOnlyList<Plate> plates, Units units) =>
+        drawings.Select(drawing => OutlineGaps.Preview(drawing, plates, units)).ToList();
+
+    /// <summary>
+    /// Fix Drawing: closes the small gaps in the outlines of <paramref name="drawings"/> and the
+    /// parts placed from them (see <see cref="OutlineGaps.Fix"/>), as one "Fix Drawing" step.
+    /// </summary>
+    /// <returns>Whether a drawing changed; a read-only nest refuses the step.</returns>
+    public static bool FixOutlines(IReadOnlyList<Drawing> drawings, IReadOnlyList<Plate> plates, Units units,
+        Func<string, ChangeScope> beginChange)
+    {
+        ArgumentNullException.ThrowIfNull(drawings);
+        ArgumentNullException.ThrowIfNull(beginChange);
+        var fixable = drawings.Where(drawing => OutlineGaps.Find(drawing, units).Any(gap => gap.CanFix)).ToList();
+        if (fixable.Count == 0)
+            return false;
+
+        using var change = beginChange(OutlineGapText.FixCommand);
+        change.MarkChanged();
+        foreach (var drawing in fixable)
+            OutlineGaps.Fix(drawing, plates, units);
+        change.Complete();
+        return !change.IsRefused;
     }
 }

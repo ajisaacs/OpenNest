@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -10,6 +11,7 @@ using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Controls;
 using OpenNest.CutOffs;
+using OpenNest.Desktop;
 using OpenNest.Diagnostics;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Engine.Sequencing;
@@ -74,6 +76,10 @@ internal sealed class CuttingInspectionPanel : UserControl
         MaximumSize = new Size(440, 0),
         AccessibleName = "Cutting plan remedy or marker hint"
     };
+    // Offered only while small outline gaps block the plan shown.
+    private readonly Button fixButton = new() { Text = OutlineGapText.FixCommand + "…", AutoSize = true, Visible = false };
+    private IReadOnlyList<Drawing> fixableDrawings = [];
+    private readonly List<Drawing> fixedDrawings = [];
     private readonly ToolTip toolTip = new();
     private readonly Button settingsButton = new() { Text = "Leads && Tabs…", AutoSize = true };
     private readonly Button applyButton = new() { Text = "Apply", AutoSize = true, Enabled = false };
@@ -227,7 +233,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         existingWorkBanner.Controls.AddRange([existingWorkLabel, clearExistingButton]);
         existingWorkBanner.SetTone(Tone.Bad);
         header.Controls.AddRange([modeSelector, scopeRow, existingWorkBanner, partCuttingGroup, cutOffGroup,
-            validationScopeLabel, navigation, detailLabel]);
+            validationScopeLabel, navigation, detailLabel, fixButton]);
         statusBanner.Controls.Add(statusLabel);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -272,6 +278,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         autoCutOffsCheckBox.CheckedChanged += (_, _) => RestartPlanning();
         cutOffSettingsButton.Click += (_, _) => EditCutOffSettings();
         clearExistingButton.Click += (_, _) => ClearExistingWork();
+        fixButton.Click += (_, _) => FixDrawings();
         acceptWarningsCheckBox.CheckedChanged += (_, _) => UpdateApply();
         applyButton.Click += (_, _) => Apply();
         previousButton.Click += (_, _) => ShowPlate(selectedPlate - 1);
@@ -992,6 +999,7 @@ internal sealed class CuttingInspectionPanel : UserControl
             }
             finally { populatingWarnings = false; }
             ShowPlanStatus();
+            OfferFix(CuttingPlanText.FixableDrawings(Proposal, units));
             acceptWarningsCheckBox.Visible = Proposal.RequiresWarningAcceptance;
             UpdateApply();
             BeforePresent?.Invoke();
@@ -1040,6 +1048,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         acceptWarningsCheckBox.Checked = false;
         acceptWarningsCheckBox.Visible = false;
         applyButton.Enabled = false;
+        OfferFix([]);
         previewLabel.Text = "No current preview.";
         SetStatus(Tone.Neutral, string.Empty);
         populatingWarnings = true;
@@ -1112,7 +1121,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         preview = inspection.RefreshPreview(index); // Only the guarded authority may clone programs.
         SetPlanning(false);
         previewLabel.Text = DescribePlate(index);
-        SetDetail(CuttingPlanText.Remedy(Proposal.Plates[index])
+        SetDetail(CuttingPlanText.Remedy(Proposal.Plates[index], units)
             ?? (warningGrid.Rows.Count > 0 ? CuttingPlanText.SelectIssueHint : null));
         if (preview == null)
         {
@@ -1499,6 +1508,46 @@ internal sealed class CuttingInspectionPanel : UserControl
             editor.UpdatePlateList();
         }
         return true;
+    }
+
+    /// <summary>The drawings Fix Drawing repaired from this panel.</summary>
+    internal IReadOnlyList<Drawing> FixedDrawings => fixedDrawings;
+
+    /// <summary>Answers Fix Drawing's question in tests; null asks the user.</summary>
+    internal Func<IReadOnlyList<OutlineGapReport>, bool> ConfirmFix { get; set; }
+
+    private void OfferFix(IReadOnlyList<Drawing> drawings)
+    {
+        fixableDrawings = drawings;
+        fixButton.Visible = drawings.Count > 0;
+    }
+
+    /// <summary>Closes the outline gaps that block the plan, once confirmed, and replans.</summary>
+    private void FixDrawings()
+    {
+        if (closed || closeRequested || pendingMode != null || IsPlanning || fixableDrawings.Count == 0)
+            return;
+        var drawings = fixableDrawings;
+        var reports = DrawingCommands.PreviewOutlineFix(drawings, editor.Nest.Plates.ToList(), units);
+        if (!(ConfirmFix ?? editor.ConfirmFixDrawings)(reports))
+            return;
+        // The question pumps messages, so the plan may have been restarted or closed behind it.
+        if (closed || closeRequested || pendingMode != null || IsPlanning || !ReferenceEquals(drawings, fixableDrawings))
+            return;
+        ClearResult();
+        try
+        {
+            // Staged cut-offs belong to the plan, not to this edit.
+            RevertStagedCutOffs();
+            if (editor.FixDrawings(drawings))
+                fixedDrawings.AddRange(drawings);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(Tone.Bad, "The drawing could not be fixed. Replan to continue.", ex.Message);
+            return;
+        }
+        StartPlanning();
     }
 
     internal void RequestClose()

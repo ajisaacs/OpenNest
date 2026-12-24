@@ -32,6 +32,12 @@ public sealed record DrawingListRow(
     bool IsHighlighted,
     DrawingQuantityBar Bar)
 {
+    /// <summary>What is wrong with the drawing's outline, or null (see <see cref="OutlineGapText"/>).</summary>
+    public string Warning { get; init; }
+
+    /// <summary>The warning's tooltip, or null.</summary>
+    public string WarningTip { get; init; }
+
     /// <summary>The note an emptied list shows when Hide Fully Nested Drawings hid every drawing.</summary>
     public const string AllHiddenText = "All drawings are fully nested and hidden.\n\nClick here to show them.";
 
@@ -56,6 +62,7 @@ public sealed record DrawingListRow(
                 bar = quantity.Nested >= quantity.Required ? DrawingQuantityBar.Complete : DrawingQuantityBar.Short;
         }
 
+        var gaps = OutlineGaps.Find(drawing, units);
         return new DrawingListRow(
             drawing,
             drawing.Name,
@@ -63,7 +70,11 @@ public sealed record DrawingListRow(
             drawing.Program.BoundingBox().Size.ToString(4),
             $"{System.Math.Round(drawing.Area, 4)} sq/{UnitsHelper.GetShortString(units)}",
             !hideQuantity && quantity.Nested > 0 && quantity.Remaining == 0,
-            bar);
+            bar)
+        {
+            Warning = OutlineGapText.Warning(gaps, units),
+            WarningTip = OutlineGapText.Tip(gaps, units),
+        };
     }
 
     /// <summary>The rows of <paramref name="drawings"/>, in their order.</summary>

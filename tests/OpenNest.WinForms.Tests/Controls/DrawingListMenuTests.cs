@@ -40,6 +40,32 @@ public class DrawingListMenuTests
         Assert.Equal("mnuRemoveUnusedDrawings", shown[2].Name);
     });
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0.00005, true)]
+    [InlineData(0.25, true)] // Too wide to close here: the command says where to look in CAD.
+    public void FixDrawingIsOfferedOnlyForAnOpenOutline(double gap, bool offered) => RunSta(() =>
+    {
+        using var list = new DrawingListBox();
+        var program = new CNC.Program();
+        program.LineTo(10, 0);
+        program.LineTo(10, 10);
+        program.LineTo(0, gap);
+        var drawing = new Drawing("a", program);
+        list.Items.Add(drawing);
+        list.SelectedItem = drawing;
+        Drawing? raised = null;
+        list.FixRequested += (_, fix) => raised = fix;
+        list.DeleteRequested += (_, _) => { };
+
+        Assert.False(Open(list));
+
+        Assert.Equal(offered, Shown(list).Any(item => item.Name == "mnuFixDrawing"));
+        if (offered)
+            list.ContextMenuStrip!.Items["mnuFixDrawing"]!.PerformClick();
+        Assert.Same(offered ? drawing : null, raised);
+    });
+
     [Fact]
     public void MenuStaysClosedWithNothingToOffer() => RunSta(() =>
     {

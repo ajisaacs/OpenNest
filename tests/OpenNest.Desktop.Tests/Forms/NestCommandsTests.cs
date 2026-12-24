@@ -1,6 +1,7 @@
 using OpenNest.CNC;
 using OpenNest.CommonLines;
 using OpenNest.Data;
+using OpenNest.Desktop.Tests.Drawings;
 using OpenNest.Geometry;
 using OpenNest.Undo;
 
@@ -193,6 +194,43 @@ public class NestCommandsTests
         drawing.Quantity.Required = 1;
         nest.Drawings.Add(drawing);
         nest.Plates[0].Parts.Add(new Part(drawing, new Vector(20, 20)));
+    }
+
+    [Fact]
+    public void FixOutlines_OnACutNest_IsRefusedAndKeepsTheGap()
+    {
+        var env = new Env(nest =>
+        {
+            OutlineGapNests.Open(nest, nest.Drawings.First(), 0.00005);
+            nest.Status = NestStatus.HasBeenCut;
+        });
+
+        var changed = DrawingCommands.FixOutlines(env.Nest.Drawings.ToList(), env.Nest.Plates.ToList(),
+            env.Nest.Units, env.BeginChange);
+
+        Assert.False(changed);
+        Assert.Single(OutlineGaps.Find(env.Nest.Drawings.First(), env.Nest.Units));
+        Assert.Equal(0, env.Steps);
+    }
+
+    [Fact]
+    public void OutlineGapQuestion_SaysWhatIsLeftAlone()
+    {
+        var drawing = new Drawing("1001 A01 PT01")
+        {
+            Library = new DrawingLibraryLink("http://server", Guid.NewGuid(), 1,
+            CutType.Laser, 0.25, "Mild Steel", "A36", Units.Inches, "", new string('a', 64))
+        };
+        var report = new OutlineGapReport(drawing,
+            [new OutlineGap(Vector.Zero, new Vector(0.0005, 0), null), new OutlineGap(Vector.Zero, new Vector(2, 0), "Too wide.")],
+            UpdatedParts: 1, KeptParts: 2);
+
+        var question = OutlineGapText.Question([report], Units.Inches);
+
+        Assert.Contains("1 placed part will use the closed outline.", question);
+        Assert.Contains("2 parts with lead-ins will not change.", question);
+        Assert.Contains("1001 A01 PT01: 2 in at X 2, Y 0. Too wide.", question);
+        Assert.Contains("Drawing Library's copy keeps the gap", question);
     }
 
     [Fact]

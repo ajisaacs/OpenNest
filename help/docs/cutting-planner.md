@@ -361,6 +361,22 @@ If the parts came from an older nesting system and every hole shows a short line
 its middle to its edge, the drawing has lead-ins cut into it. Close Plan Cutting, use
 [Nest > Remove Imported Lead-ins](edit-plates.md#imported-lead-ins) and plan again.
 
+### A drawing's outline is open {#fix-drawing}
+
+The plate's line names a drawing whose outline doesn't close, so OpenNest can't tell what
+to cut. The Drawings list shows the same warning before you plan.
+
+1. Click **Fix Drawing...** in Plan Cutting. Or, with Plan Cutting closed, right-click the
+   drawing in the Drawings list and choose **Fix Drawing...**.
+2. Read which outline will change and by how much, then confirm. Parts stay where they
+   are, and you can undo it.
+3. If the drawing came from the Drawing Library, OpenNest offers to save the fixed drawing
+   there. Until you do, new nests get the drawing with the gap.
+
+OpenNest closes gaps up to 0.001 in (0.025 mm). A wider gap may be a missing line, so
+fix it in CAD. Parts that already have lead-ins aren't changed: unlock them if they're
+locked, then plan their cutting again.
+
 **Stale plan.** If the plate changed after planning, **Apply** does nothing and asks
 you to replan.
 

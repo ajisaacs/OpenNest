@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using OpenNest.Desktop;
 using OpenNest.Forms;
 
 namespace OpenNest.Avalonia
@@ -38,6 +39,12 @@ namespace OpenNest.Avalonia
         {
             Name = "Detail",
             TextWrapping = TextWrapping.Wrap,
+        };
+        // Offered only while small outline gaps block the plan shown.
+        private readonly Button fixDrawing = new()
+        {
+            Name = "FixDrawing",
+            Content = OutlineGapText.FixCommand + "…",
         };
         private readonly CheckBox keepOrder = new()
         {
@@ -144,6 +151,7 @@ namespace OpenNest.Avalonia
                         Children = { PagerRow(), plateLine },
                     },
                     detail,
+                    fixDrawing,
                     new TextBlock
                     {
                         Text = "Issues",
@@ -164,6 +172,7 @@ namespace OpenNest.Avalonia
             acceptWarnings.IsCheckedChanged += (_, _) =>
                 session.AcceptWarnings = acceptWarnings.IsChecked == true;
             replan.Click += (_, _) => session.Replan();
+            fixDrawing.Click += (_, _) => FixRequested?.Invoke(this, EventArgs.Empty);
             scope.SelectionChanged += (_, _) => OnScopeChosen();
             previousPlate.Click += (_, _) => session.ShowPreviousPlate();
             nextPlate.Click += (_, _) => session.ShowNextPlate();
@@ -180,6 +189,9 @@ namespace OpenNest.Avalonia
         /// dialog.</summary>
         public event EventHandler SettingsRequested;
 
+        /// <summary>Raised by Fix Drawing: the window asks first, then has the session fix.</summary>
+        public event EventHandler FixRequested;
+
         /// <summary>Shows the session's state.</summary>
         private void Show()
         {
@@ -194,6 +206,7 @@ namespace OpenNest.Avalonia
             status.Foreground = ink;
             detail.Text = session.Detail;
             detail.IsVisible = !string.IsNullOrEmpty(session.Detail);
+            fixDrawing.IsVisible = session.FixableDrawings.Count > 0;
             plateLine.Text = session.PlateLine;
             ShowScope();
             ShowPager();

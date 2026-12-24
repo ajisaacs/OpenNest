@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop;
 using OpenNest.Diagnostics;
 using OpenNest.Engine.CuttingPlanning;
 
@@ -85,7 +87,7 @@ public static class CuttingPlanText
         }
         if (planned.CanApplyWithWarnings)
             return $"{name}: UNVERIFIED. Check its lead-ins and cut order before applying.";
-        return $"{name}: blocked — {BlockReason(planned)}.";
+        return $"{name}: blocked — {BlockReason(planned, units)}.";
     }
 
     // The rapids a ready plate makes with the head raised, each kind in its own sentence.
@@ -106,7 +108,7 @@ public static class CuttingPlanText
     }
 
     /// <summary>Why a plate cannot be applied, in a few words.</summary>
-    public static string BlockReason(CuttingPlanPlateResult plate)
+    public static string BlockReason(CuttingPlanPlateResult plate, Units units)
     {
         if (plate.Overlap is { } overlap && overlap.Pairs.Count > 0)
             return "parts overlap";
@@ -114,6 +116,10 @@ public static class CuttingPlanText
             return "the overlap check could not finish";
         if (HasMissingLeadIn(plate))
             return "missing or zero-length lead-in";
+        if (OpenDrawings(plate, units) is { Count: > 0 } open)
+            return open.Count == 1
+                ? $"the outline of {open[0].Name} is open"
+                : $"the outlines of {open[0].Name} and {Count(open.Count - 1, "more drawing")} are open";
         return plate.Result.Status switch
         {
             CuttingPlanStatus.Ready => "the plan could not be verified",
@@ -129,7 +135,7 @@ public static class CuttingPlanText
     /// <summary>
     /// The fix for a blocked plate's main problem, or null when there is no simple one.
     /// </summary>
-    public static string Remedy(CuttingPlanPlateResult plate)
+    public static string Remedy(CuttingPlanPlateResult plate, Units units)
     {
         if (plate.CanApplyWithWarnings)
             return null;
@@ -138,11 +144,39 @@ public static class CuttingPlanText
         if (!plate.IsRouteReady && HasMissingLeadIn(plate))
             return "In Leads & Tabs, choose a lead-in with a nonzero length (or unlock the part),"
                 + " then Replan.";
+        if (OpenDrawings(plate, units) is { Count: > 0 } open)
+            return open.Any(drawing => CanFix(drawing, units))
+                ? $"Choose {OutlineGapText.FixCommand} to close the gap."
+                : "The gap is too wide to close here. Fix the drawing in CAD.";
         if (plate.SearchLimitReached)
             return "Raise Cut planning effort in Tools > Options to search further, then Replan;"
                 + " it may still find no plan.";
         return null;
     }
+
+    /// <summary>
+    /// The drawings whose open outlines block <paramref name="plate"/>, each once; none when the plate
+    /// is not blocked by its geometry.
+    /// </summary>
+    public static IReadOnlyList<Drawing> OpenDrawings(CuttingPlanPlateResult plate, Units units)
+    {
+        if (plate.CanApplyWithWarnings || plate.Result.Status != CuttingPlanStatus.UnsupportedGeometry)
+            return [];
+        return plate.Plate.Parts.Select(part => part.BaseDrawing)
+            .Distinct<Drawing>(ReferenceEqualityComparer.Instance)
+            .Where(drawing => OutlineGaps.Find(drawing, units).Count > 0)
+            .ToList();
+    }
+
+    /// <summary>The drawings Fix Drawing can repair for <paramref name="proposal"/>, each once.</summary>
+    public static IReadOnlyList<Drawing> FixableDrawings(CuttingPlanProposal proposal, Units units) =>
+        proposal.Plates.SelectMany(plate => OpenDrawings(plate, units))
+            .Distinct<Drawing>(ReferenceEqualityComparer.Instance)
+            .Where(drawing => CanFix(drawing, units))
+            .ToList();
+
+    private static bool CanFix(Drawing drawing, Units units) =>
+        OutlineGaps.Find(drawing, units).Any(gap => gap.CanFix);
 
     private static bool HasMissingLeadIn(CuttingPlanPlateResult plate) =>
         plate.Result.Findings.Any(f => f.Kind == PostVerificationKind.MissingLeadIn);

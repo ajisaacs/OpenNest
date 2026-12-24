@@ -258,5 +258,6 @@ makes.
 - **A file won't import.** OpenNest names the file and the error. Open the file in
   your CAD program, save it again as DXF, and import that.
 - **The outline has gaps.** Apart from the tiny gaps it closes in SVG files (see
-  [Designs from Boxes.py](#boxes-py)), OpenNest doesn't close gaps for you. Fix the drawing in
-  CAD, or Plan Cutting will report the open contour by number and gap size.
+  [Designs from Boxes.py](#boxes-py)), OpenNest doesn't close gaps on import. The Drawings list
+  warns about them, and [Fix Drawing](cutting-planner.md#fix-drawing) can close very small ones.
+  Fix wider gaps in CAD.

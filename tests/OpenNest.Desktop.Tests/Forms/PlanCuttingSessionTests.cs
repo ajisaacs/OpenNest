@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
+using OpenNest.Desktop.Tests.Drawings;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.Forms;
 using OpenNest.Geometry;
@@ -53,6 +54,59 @@ public class PlanCuttingSessionTests
         Assert.Equal(1, closed);
         Assert.Null(session.CurrentPreview());
         Assert.Same(nest.Plates[0], plate);
+    }
+
+    [Fact]
+    public void An_open_outline_blocks_the_plan_until_Fix_Drawing_closes_it_as_one_step()
+    {
+        var (nest, plate, _) = PlannableNest();
+        OutlineGapNests.Open(nest, nest.Drawings.First(), 0.00005);
+        var recorder = new NestUndoRecorder(new Document { Nest = nest });
+        recorder.Reset();
+        var poses = plate.Parts.Select(part => (part.Location, part.Rotation)).ToArray();
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+
+        session.Start();
+        Assert.Empty(session.FixableDrawings);
+        host.Pump(session);
+
+        Assert.Equal(CuttingPlanTone.Bad, session.Tone);
+        Assert.Equal("Plate 1: blocked — the outline of SYN is open.", session.PlateLine);
+        Assert.Equal("Choose Fix Drawing to close the gap.", session.Detail);
+        Assert.Same(nest.Drawings.First(), Assert.Single(session.FixableDrawings));
+        Assert.Equal("Close 1 gap?\n\nSYN: move the end at X 0, Y 0 by 0.00005 in\n\n"
+            + "2 placed parts will use the closed outline. No parts move.", session.FixDrawingsQuestion);
+        Assert.Equal(0, recorder.History.UndoCount);
+
+        session.FixDrawings();
+        host.Pump(session);
+
+        Assert.Equal("Ready to apply.", session.Headline);
+        Assert.Empty(session.FixableDrawings);
+        Assert.Equal(poses, plate.Parts.Select(part => (part.Location, part.Rotation)).ToArray());
+        Assert.Equal(1, recorder.History.UndoCount);
+        Assert.Equal("Fix Drawing", recorder.History.UndoLabel);
+        recorder.Undo();
+        Assert.Single(OutlineGaps.Find(recorder.Document.Nest.Drawings.First(), Units.Inches));
+    }
+
+    [Fact]
+    public void A_gap_too_wide_to_close_blocks_the_plan_and_offers_no_fix()
+    {
+        var (nest, plate, recorder) = PlannableNest();
+        OutlineGapNests.Open(nest, nest.Drawings.First(), 0.25);
+        var host = new Host(plate, recorder);
+        var session = Session(host, plate);
+
+        session.Start();
+        host.Pump(session);
+        session.FixDrawings();
+
+        Assert.Empty(session.FixableDrawings);
+        Assert.False(session.IsPlanning);
+        Assert.Equal("The gap is too wide to close here. Fix the drawing in CAD.", session.Detail);
+        Assert.Equal(0, recorder.History.UndoCount);
     }
 
     [Fact]

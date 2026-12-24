@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using OpenNest.CNC.CuttingPlanning;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.CNC.Thermal;
+using OpenNest.Desktop;
 using OpenNest.Engine.CuttingPlanning;
 using OpenNest.IO;
 using OpenNest.Undo;
@@ -262,6 +263,39 @@ public sealed class PlanCuttingSession
         CuttingParametersSerializer.Serialize(a) == CuttingParametersSerializer.Serialize(b);
 
     /// <summary>
+    /// The drawings with small outline gaps that block the plan shown; Fix Drawing is offered
+    /// while there are any.
+    /// </summary>
+    public IReadOnlyList<Drawing> FixableDrawings { get; private set; } = [];
+
+    /// <summary>What Fix Drawing asks before <see cref="FixDrawings"/>.</summary>
+    public string FixDrawingsQuestion => OutlineGapText.Question(
+        DrawingCommands.PreviewOutlineFix(FixableDrawings, host.NestPlates, units), units);
+
+    /// <summary>
+    /// Closes the gaps in <see cref="FixableDrawings"/> as one undo step and replans. Does nothing
+    /// while a plan runs, whose worker the change would outdate.
+    /// </summary>
+    public void FixDrawings()
+    {
+        if (IsClosed || closeRequested || IsPlanning || FixableDrawings.Count == 0)
+            return;
+        var drawings = FixableDrawings;
+        ClearResult();
+        try
+        {
+            DrawingCommands.FixOutlines(drawings, host.NestPlates, units, host.BeginChange);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(CuttingPlanTone.Bad, "The drawing could not be fixed. Nothing changed.", ex.Message);
+            RaiseChanged();
+            return;
+        }
+        Replan();
+    }
+
+    /// <summary>
     /// "Keep current part order": plans lead-ins and direction without reordering; replans.
     /// </summary>
     public bool KeepOrder
@@ -473,6 +507,7 @@ public sealed class PlanCuttingSession
     {
         invalidated = false;
         Issues = Proposal.DiagnosticRows();
+        FixableDrawings = CuttingPlanText.FixableDrawings(Proposal, units);
         var (tone, text, detail) = CuttingPlanText.Headline(Proposal, plates.Length, Issues.Count);
         SetStatus(tone, text, detail);
         ShowPlateAt(selectedPlate);
@@ -506,7 +541,7 @@ public sealed class PlanCuttingSession
         }
         var planned = Proposal.Plates[index];
         PlateLine = CuttingPlanText.DescribePlate(planned, PlateName(index), units);
-        Detail = CuttingPlanText.Remedy(planned)
+        Detail = CuttingPlanText.Remedy(planned, units)
             ?? (Issues.Count > 0 ? CuttingPlanText.SelectIssueHint : string.Empty);
         // Blocked or stale: the live plate stays on screen, numbered in its current order.
         if (CurrentPreview() == null && planned.CanApplyWithWarnings)
@@ -668,6 +703,7 @@ public sealed class PlanCuttingSession
     {
         Invalidate();
         Issues = [];
+        FixableDrawings = [];
         SetStatus(CuttingPlanTone.Neutral, string.Empty);
     }
 

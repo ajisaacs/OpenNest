@@ -33,7 +33,7 @@ Everything stored in the nest:
 - cutting: manual and automatic cut-offs and their drags, grain marks placed, moved or removed by hand, Set Sequence,
   Sequence by Path, placing and removing lead-ins, Plan Cutting's Apply, clearing lead-ins and
   cut-offs;
-- drawings: import, Shape Library, edit in the converter, Remove Imported Lead-ins, drawing properties and quantities, delete, clean
+- drawings: import, Shape Library, edit in the converter, Remove Imported Lead-ins, Fix Drawing, drawing properties and quantities, delete, clean
   unused, Drawing Library adds, Update Drawings (every drawing updated together is one step), a drawing's library link after Save to Drawing Library;
 - the nest: its machine and the Nest > Edit fields other than identity (below).
 

@@ -29,6 +29,23 @@ public class DrawingListRowTests
     }
 
     [Fact]
+    public void AnOpenOutline_IsWarnedAbout_WithWhatToDo()
+    {
+        var (_, drawing) = Nested(1);
+        Assert.Null(DrawingListRow.For(drawing, null, Units.Inches).Warning);
+        drawing.Program = OutlineGapNests.OpenSquare(0.00005);
+
+        var small = DrawingListRow.For(drawing, null, Units.Inches);
+        drawing.Program = OutlineGapNests.OpenSquare(0.25);
+        var wide = DrawingListRow.For(drawing, null, Units.Inches);
+
+        Assert.Equal("Open outline: 0.00005 in gap", small.Warning);
+        Assert.EndsWith("Right-click it and choose Fix Drawing.", small.WarningTip);
+        Assert.Equal("Open outline: 0.25 in gap", wide.Warning);
+        Assert.EndsWith("Fix it in CAD.", wide.WarningTip);
+    }
+
+    [Fact]
     public void PrefixesTheCountOnTheShownPlate()
     {
         var (nest, drawing) = Nested(3);

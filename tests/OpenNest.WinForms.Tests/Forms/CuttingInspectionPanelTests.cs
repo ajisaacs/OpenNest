@@ -945,6 +945,43 @@ public class CuttingInspectionPanelTests
     });
 
     [Fact]
+    public void FixDrawingClosesTheGapThatBlocksThePlanAndReplans() => RunSta(() =>
+    {
+        using var editor = Editor();
+        editor.Show();
+        editor.PlateManager.LoadAt(0);
+        var plate = editor.PlateView.Plate;
+        var drawing = plate.Parts[0].BaseDrawing;
+        var program = new OpenNest.CNC.Program();
+        program.LineTo(5, 0);
+        program.LineTo(5, 5);
+        program.LineTo(0, 5);
+        program.LineTo(0, 0.00005);
+        drawing.Program = program;
+        plate.Parts[0].Update();
+        editor.OpenCuttingInspection();
+        var panel = editor.CuttingInspection!;
+        PumpUntil(() => panel.Proposal != null && !panel.IsPlanning);
+        var button = Field<Button>(panel, "fixButton");
+        Assert.True(button.Visible);
+        Assert.False(panel.Proposal.CanApplyWithWarnings);
+
+        panel.ConfirmFix = _ => false;
+        button.PerformClick();
+        Assert.Same(program, drawing.Program);
+
+        panel.ConfirmFix = _ => true;
+        button.PerformClick();
+        PumpUntil(() => panel.Proposal != null && !panel.IsPlanning);
+
+        Assert.True(panel.Proposal.CanApply);
+        Assert.False(button.Visible);
+        Assert.Equal("Fix Drawing", editor.History.UndoLabel);
+        Assert.Same(drawing, Assert.Single(panel.FixedDrawings));
+        panel.RequestClose();
+    });
+
+    [Fact]
     public void ClearingWhilePlanningCancelsTheRunThenClearsAndReplans() => RunSta(() =>
     {
         using var editor = Editor();
