@@ -236,10 +236,10 @@ scatters the smallest parts into the gaps between groups.
   searched a second time with every such band replaced by the first one that does, and the
   better sheet is kept (a tie keeps the first search). Outlined sheets do not band.
 
-Neither way wins every sheet: bands shorten the README sample parts' layout on one sheet, while on
-about twice those quantities over two sheets, strips end the second sheet at 99.9 rather than 106.2.
-The pass starts while the work spent stays under three work budgets and replaces the result only by
-beating it, with its own tail re-plan.
+Neither way wins every sheet: on one sheet holding all the README sample parts
+(`test-data/readme-parts`) bands are kept, while on about twice their quantities over two sheets,
+strips end the second sheet at 99.9 rather than 106.2. The pass starts while the work spent stays
+under three work budgets and replaces the result only by beating it, with its own tail re-plan.
 
 Building the patterns is most of the pass's time, each a whole Fill of its own, so three things
 hold it down:
