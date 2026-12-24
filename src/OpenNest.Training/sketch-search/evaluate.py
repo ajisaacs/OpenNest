@@ -3,7 +3,7 @@
 Synthetic: turns random held-out drawings (never trained on) into fake hand
 sketches and records where the source drawing ranks among the whole index.
 
-  python evaluate.py --index C:\\SketchIndex --synthetic 300
+  python evaluate.py --index C:\\SketchIndex --synthetic 300 --style clean messy marked photo
 
 Real: a folder of sketch images, each named after the drawing it should find
 (the drawing name, or name + anything after "__", e.g. "BRKT-12__photo.jpg").
@@ -23,7 +23,7 @@ import numpy as np
 from PIL import Image
 
 import build_index
-from synthetic import sketchify
+from synthetic import STYLES, query_mask, sketchify
 import sketch_common as sc
 from search import ASPECT_WEIGHT, SketchIndex
 
@@ -56,10 +56,37 @@ def report(name, ranks, k):
         print(f"  {label:13} {cells}  (median rank {np.median([f or k + 1 for f in found]):.0f})")
 
 
+def evaluate_synthetic(index, args, style, k):
+    rng = random.Random(args.seed)
+    holdout = [i for i, it in enumerate(index.items) if sc.is_holdout(it["key"])]
+    picks = rng.sample(holdout, min(args.synthetic, len(holdout)))
+    if not picks:
+        sys.exit("No held-out drawings in the index; it is too small to evaluate.")
+    ranks = {w: [] for w in args.aspect_weight}
+    if args.save:
+        Path(args.save).mkdir(parents=True, exist_ok=True)
+    for n, i in enumerate(picks):
+        it = index.items[i]
+        sketch = sketchify(build_index.load_polys(args.index, it), rng, style=style)
+        mask = query_mask(sketch, style)
+        for w in args.aspect_weight:
+            ranks[w].append(rank_of(index, full_ranking(index, mask, k, w), i))
+        if args.save and n < 40:
+            name = f"{style}-{n:03}"
+            sketch.save(Path(args.save, f"{name}-sketch.png"))
+            sc.normalize(mask).save(Path(args.save, f"{name}-query.png"))
+            Path(args.save, f"{name}-answer.txt").write_text(
+                json.dumps({"name": it["name"], "thumb": it["thumb"], "rank": ranks[args.aspect_weight[0]][-1]}))
+    for w in args.aspect_weight:
+        report(f"{style} synthetic sketches vs {len(index.items)} drawings, aspect weight {w:g}", ranks[w], k)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--index", required=True)
     ap.add_argument("--synthetic", type=int, help="number of synthetic sketches")
+    ap.add_argument("--style", nargs="+", choices=STYLES, default=["clean"],
+                    help="synthetic sketch styles, each scored on the same drawings (default clean)")
     ap.add_argument("--real", help="folder of real sketches named after their drawing")
     ap.add_argument("--photo", action="store_true")
     ap.add_argument("--model", help="evaluate this model instead of the index's (re-embeds renders in memory)")
@@ -72,25 +99,8 @@ def main():
     index = SketchIndex(args.index, args.model)
 
     if args.synthetic:
-        rng = random.Random(args.seed)
-        holdout = [i for i, it in enumerate(index.items) if sc.is_holdout(it["key"])]
-        picks = rng.sample(holdout, min(args.synthetic, len(holdout)))
-        ranks = {w: [] for w in args.aspect_weight}
-        if args.save:
-            Path(args.save).mkdir(parents=True, exist_ok=True)
-        for n, i in enumerate(picks):
-            it = index.items[i]
-            sketch = sketchify(build_index.load_polys(args.index, it), rng)
-            mask = sc.sketch_mask(sketch)
-            for w in args.aspect_weight:
-                ranks[w].append(rank_of(index, full_ranking(index, mask, k, w), i))
-            if args.save and n < 40:
-                sketch.save(Path(args.save, f"{n:03}-sketch.png"))
-                sc.normalize(mask).save(Path(args.save, f"{n:03}-query.png"))
-                Path(args.save, f"{n:03}-answer.txt").write_text(
-                    json.dumps({"name": it["name"], "thumb": it["thumb"], "rank": ranks[args.aspect_weight[0]][-1]}))
-        for w in args.aspect_weight:
-            report(f"synthetic sketches vs {len(index.items)} drawings, aspect weight {w:g}", ranks[w], k)
+        for style in args.style:
+            evaluate_synthetic(index, args, style, k)
 
     if args.real:
         by_name = {}

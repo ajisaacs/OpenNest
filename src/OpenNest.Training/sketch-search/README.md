@@ -52,14 +52,29 @@ size.
 ## Measure accuracy
 
 ```sh
-python evaluate.py --index C:\SketchIndex --synthetic 500
+python evaluate.py --index C:\SketchIndex --synthetic 500 --style clean messy marked photo
 python evaluate.py --index C:\SketchIndex --real C:\Sketches
 ```
 
 `--synthetic` turns random held-out drawings into fake sketches and reports how
-often the source drawing ranks in the top N. Fake sketches have wobbly lines,
-±15% proportions, dropped small holes, random rotation, mirroring, line weight
-and fill. "Same shape" also counts a drawing that renders identically to the
+often the source drawing ranks in the top N. All fake sketches have wobbly lines,
+±15% proportions, dropped small holes, and random rotation, mirroring and line
+weight. `--style` picks what else they get, and each style is scored separately:
+
+| Style | Adds |
+|---|---|
+| `clean` (default) | Nothing, but some are filled silhouettes |
+| `messy` | Overshot and open corners, misplaced and lopsided holes, bowed and redrawn lines |
+| `marked` | `messy` plus dimensions, center lines and notes |
+| `photo` | A phone photo of a `messy` or `marked` sketch: shadows, perspective, blur, lined or graph paper |
+
+To see samples of each style beside what the model sees:
+
+```sh
+python synthetic.py --dxf ..\..\..\test-data\readme-parts --out samples.png
+```
+
+"Same shape" also counts a drawing that renders identically to the
 answer, such as duplicates and unchanged revisions.
 
 `--real` takes a folder of real sketches, each named after its drawing
@@ -91,9 +106,9 @@ python evaluate.py --index C:\SketchIndex --synthetic 400
 ```
 
 Each epoch pairs every training drawing's rendering with a freshly generated
-fake sketch (`synthetic.py`, kept in the drawing's orientation because search
-tries all 8). The model learns to pick each sketch's own drawing out of the
-batch. Two groups of drawings are left out of training:
+fake sketch in a random style (`synthetic.py`, kept in the drawing's orientation
+because search tries all 8). The model learns to pick each sketch's own drawing
+out of the batch. Two groups of drawings are left out of training:
 
 - Near-duplicate renderings, which would count as wrong answers within a batch.
 - About 10% of drawings chosen by key (`is_holdout`). `evaluate.py` samples only

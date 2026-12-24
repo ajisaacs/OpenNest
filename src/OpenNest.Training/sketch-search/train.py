@@ -23,7 +23,7 @@ from PIL import Image
 
 import build_index
 import sketch_common as sc
-from synthetic import sketchify
+from synthetic import query_mask, random_style, sketchify
 
 DUPLICATE = 0.985
 
@@ -40,7 +40,9 @@ class SketchPairs(torch.utils.data.Dataset):
         clean = Image.open(Path(self.index, "thumbs", it["thumb"])).convert("RGB")
         try:
             polys = build_index.load_polys(self.index, it)
-            sketch = sc.normalize(sc.sketch_mask(sketchify(polys, random.Random(), reorient=False)))
+            rng = random.Random()
+            style = random_style(rng)
+            sketch = sc.normalize(query_mask(sketchify(polys, rng, reorient=False, style=style), style))
         except Exception:  # noqa: BLE001 - a degenerate sketch falls back to the clean image
             sketch = clean
         return torch.from_numpy(sc.pixels(sketch)), torch.from_numpy(sc.pixels(clean))
