@@ -55,6 +55,8 @@ dotnet run --project src/OpenNest.Avalonia/OpenNest.Avalonia.csproj # cross-plat
 
 Review part spacing before cutting, especially for interlocking pairs. See [pair-spacing checks and current limitations](docs/geometry/pair-spacing.md).
 
+Zoom, pan, turn and push parts with the keyboard and mouse: see [Keyboard and mouse shortcuts](help/docs/shortcuts.md).
+
 ## Command-Line Interface
 
 ```bash
@@ -112,25 +114,7 @@ SVG import reads files from design generators such as [Boxes.py](https://github.
 
 ## Keyboard Shortcuts
 
-In the plate view:
-
-| Key or mouse | Action |
-|--------------|--------|
-| Scroll wheel | Zoom in or out at the pointer |
-| Middle-drag | Pan |
-| `F` | Zoom to fit |
-| `Ctrl+Right` / `Ctrl+Left` | Next / previous plate |
-| Middle-click | Rotate the selection 90° |
-| `Shift`+scroll | Rotate the selection by the rotation increment (`F6`); add `Ctrl` for a tenth of it |
-| Arrow keys | Nudge the selection by the offset increment (`F5`). With **Calculated distance** ticked, move it by its own size plus part spacing, so it lands one part spacing from where it was (it always moves, even off the plate) |
-| `X` or `Shift+Left` | Push the selection left until it meets a part or the plate edge |
-| `Shift+X` or `Shift+Right` | Push right |
-| `Y` or `Shift+Down` | Push down |
-| `Shift+Y` or `Shift+Up` | Push up |
-| `Ctrl+F` | While placing a part, fill the largest empty area around the pointer with it |
-| `Delete` | Delete the selected parts |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
-| `Ctrl+P` | Resize the plate to fit its parts |
+See [Keyboard and mouse shortcuts](help/docs/shortcuts.md) in the user guide.
 
 ## Status & License
 
