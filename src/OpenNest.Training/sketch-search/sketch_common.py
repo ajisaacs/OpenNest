@@ -97,6 +97,7 @@ def parse_program(text):
 
 _DXF_SKIP_TYPES = {"TEXT", "MTEXT", "DIMENSION", "HATCH", "POINT", "ATTDEF", "ATTRIB",
                    "LEADER", "MULTILEADER", "IMAGE", "WIPEOUT", "VIEWPORT", "SOLID", "3DFACE"}
+_DXF_SKIP_LAYERS = ("ETCH", "SCRIBE", "BEND")
 
 
 def read_dxf(path):
@@ -112,7 +113,7 @@ def read_dxf(path):
         for e in entities:
             kind = e.dxftype()
             layer = (e.dxf.get("layer", "") or "").upper()
-            if kind in _DXF_SKIP_TYPES or "ETCH" in layer or "SCRIBE" in layer:
+            if kind in _DXF_SKIP_TYPES or any(mark in layer for mark in _DXF_SKIP_LAYERS):
                 continue
             if kind == "INSERT":
                 if depth < 8:

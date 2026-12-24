@@ -38,6 +38,9 @@ def list_server(server, limit=None):
             return items[:limit] if limit else items
 
 
+DXF_READER = 2  # raise when read_dxf() changes, so unchanged files are rendered again
+
+
 def list_dxf(folder, limit=None):
     items = []
     for root, _, files in os.walk(folder):
@@ -46,7 +49,7 @@ def list_dxf(folder, limit=None):
                 p = Path(root, f)
                 st = p.stat()
                 items.append({"key": f"dxf:{p}", "source": "dxf", "path": str(p), "name": p.stem,
-                              "sha": f"{st.st_size}-{int(st.st_mtime)}", "units": ""})
+                              "sha": f"{st.st_size}-{int(st.st_mtime)}-{DXF_READER}", "units": ""})
                 if limit and len(items) >= limit:
                     return items
     return items
