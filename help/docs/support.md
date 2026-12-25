@@ -30,6 +30,28 @@ drawing won't import correctly, attach the DXF, DWG or SVG file.
 Only send files you're allowed to share. Support is best effort, so there's no guaranteed
 reply time. Don't run a program you have doubts about while you wait.
 
+## Hide customer names and part numbers
+
+If you can't send the real names, send a package instead of the `.nest` file:
+
+1. Choose **File > Export Package...** and type a **Package name** that gives nothing away.
+2. Tick **Replace part numbers with generic ones**.
+3. Tick **Replace the customer with** and leave the name blank. This also hides the nest
+   name and job number.
+4. Leave **Etch marks in the part files and reports** unticked, because an etched part
+   number would give the real one away.
+5. Email the zip. Keep the **Original Names - INTERNAL** Excel file saved beside it to
+   yourself.
+
+A package holds the part drawings, a part list and the nest report. The part shapes are
+still the real ones, so email it rather than attaching it to a public issue.
+
+It doesn't hold the `.nest` file, so the exact layout, lead-ins and cutting plan can't be
+opened from it. It's usually enough for a problem with a drawing or with Auto Nest. For a
+problem with cutting or a posted program, we may still need the `.nest` file. Say in your
+email what you can't share. See
+[Save and export](nest-settings.md#export) for everything a package can include.
+
 ## What happens to your files
 
 - Your files are used to find and fix the problem. They're never published or added to the
