@@ -1,12 +1,8 @@
 # Report a problem
 
-There are two ways to report a problem with OpenNest. Which one to use depends on whether
-you need to send a nest or drawing that shouldn't be public.
-
-| What you have | Where to send it |
-| --- | --- |
-| A nest, drawing or program from real work | Email [opennest.support@gmail.com](mailto:opennest.support@gmail.com?subject=OpenNest%20problem) |
-| A bug or an idea you can describe without private files | [Open an issue on GitHub](https://github.com/ajisaacs/OpenNest/issues/new/choose) |
+If the files you have a question about need to stay private, email
+[opennest.support@gmail.com](mailto:opennest.support@gmail.com). Otherwise, you can
+[open a bug report or feature request on GitHub](https://github.com/ajisaacs/OpenNest/issues/new/choose).
 
 **GitHub issues are public.** A `.nest` file holds the part drawings and can hold customer
 names, part numbers and job numbers. Email it instead of attaching it to an issue, and
@@ -17,16 +13,12 @@ check screenshots for the same details.
 1. Save the nest as it is when the problem shows. Use **File > Save Copy as .nest File...**
    to write a copy you can attach.
 2. Email the copy to
-   [opennest.support@gmail.com](mailto:opennest.support@gmail.com?subject=OpenNest%20problem) with:
+   [opennest.support@gmail.com](mailto:opennest.support@gmail.com) with:
     - what you did, step by step
     - what you expected to happen
     - what happened instead, with the exact text of any message
     - your OpenNest version, from **Help > About OpenNest**
     - a screenshot, if it helps show the problem
-
-Put the word **OpenNest** in the subject, such as "OpenNest problem", "OpenNest request" or
-"OpenNest support", so your email is easy to spot. The email links on this page fill it in
-for you.
 
 If the problem is in a posted program, attach the program too and name the machine. If a
 drawing won't import correctly, attach the DXF, DWG or SVG file.

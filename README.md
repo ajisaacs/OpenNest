@@ -114,7 +114,7 @@ SVG import reads files from design generators such as [Boxes.py](https://github.
 
 ## Support
 
-Report bugs and ideas as [GitHub issues](https://github.com/ajisaacs/OpenNest/issues/new/choose). Issues are public, so email nests and drawings from real work to [opennest.support@gmail.com](mailto:opennest.support@gmail.com?subject=OpenNest%20problem) instead, with "OpenNest" in the subject. [Report a problem](help/docs/support.md) lists what to include and how your files are handled.
+Report bugs and ideas as [GitHub issues](https://github.com/ajisaacs/OpenNest/issues/new/choose). Issues are public, so email nests and drawings from real work to [opennest.support@gmail.com](mailto:opennest.support@gmail.com) instead. [Report a problem](help/docs/support.md) lists what to include and how your files are handled.
 
 ## Status & License
 
