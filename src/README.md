@@ -31,6 +31,7 @@ Plugins in [Posts](Posts), loaded from the `Posts/` folder beside the host app.
 
 | Project | Purpose |
 |---------|---------|
+| [OpenNest.Posts.AmadaAmncF](Posts/OpenNest.Posts.AmadaAmncF) | Amada lasers with the AMNC-F control, from the manual (not run on a machine yet); [output](../docs/amada-amnc-f-post-output.md) |
 | [OpenNest.Posts.Cincinnati](Posts/OpenNest.Posts.Cincinnati) | Cincinnati CL lasers; [output](../docs/cincinnati-post-output.md) |
 | [OpenNest.Posts.CincinnatiCIFiber](Posts/OpenNest.Posts.CincinnatiCIFiber) | Cincinnati CI Fiber lasers; [output](../docs/cincinnati-ci-fiber-post-output.md) |
 | [OpenNest.Posts.GravographIS](Posts/OpenNest.Posts.GravographIS) | Gravograph IS8000 |

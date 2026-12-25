@@ -1,6 +1,6 @@
 # The posted-by comment
 
-The Hypertherm Phoenix, Cincinnati CI Fiber and Cincinnati CL posts write one comment after the date
+The Hypertherm Phoenix, Cincinnati CI Fiber, Cincinnati CL and Amada AMNC-F posts write one comment after the date
 in each program's header, saying what posted it:
 
 ```

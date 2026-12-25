@@ -1,0 +1,18 @@
+{
+  "Materials": [
+    {
+      "MaterialName": "Stainless Steel",
+      "Thickness": 0.078,
+      "AmadaName": "SUS0.078"
+    }
+  ],
+  "OutsideCondition": 1,
+  "HoleCondition": 1,
+  "MarkCondition": 0,
+  "FirstProgramNumber": 1,
+  "NoteNotRunOnMachine": true,
+  "HomeX": 0,
+  "HomeY": 0,
+  "MaxTableX": 0,
+  "MaxTableY": 0
+}
