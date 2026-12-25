@@ -72,6 +72,9 @@ public enum PostVerificationKind
     /// </summary>
     HeadLockSkipped,
 
+    /// <summary>A plate's lead-ins were placed for another cut profile than the nest's.</summary>
+    OtherProcessLeads,
+
     /// <summary>
     /// A post that leaves etch marks out joins the rapids around one into a rapid longer than the
     /// plan's safety raise distance, made with the head down because neither was marked.
@@ -152,6 +155,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.TabLeadOut, "Tab lead-outs");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.HeadLockSkipped))
             Summary(PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.OtherProcessLeads))
+            Summary(PostVerificationKind.OtherProcessLeads, "Lead-ins for another process");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.LongRapid))
             Summary(PostVerificationKind.LongRapid, "Long rapids");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.CutOffCrossing))

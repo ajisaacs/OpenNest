@@ -209,8 +209,8 @@ uses the profile's gas and starts with a comment naming what to load, such as
 `( LENS 7.5 NOZZLE 2.0 GAS O2 )`. If the machine no longer has the nest's profile, the status bar
 shows it as a warning and the post refuses the nest until you pick another.
 
-If the new profile has different leads, a message names the plates that still have the old ones. Plan
-their cutting again before you post.
+If the new profile has different leads, plan the cutting again. Until you do, the check before posting
+lists the plates whose lead-ins were placed for another process.
 
 ## The machine's post {#machine-post}
 

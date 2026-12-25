@@ -258,7 +258,9 @@ public sealed class MachineSettingsSourceTests : IDisposable
         };
         var oxygen = machines.DefaultCuttingParameters(nest);
         user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(oxygen);
-        nest.CreatePlate().CuttingParameters = oxygen;
+        var plate = nest.CreatePlate();
+        plate.CuttingParameters = oxygen;
+        plate.Parts.Add(new Part(new Drawing("P", new OpenNest.CNC.Program())) { HasManualLeadIns = true });
         Assert.Equal(0.05, Assert.IsType<LineLeadIn>(oxygen.ExternalLeadIn).Length);
         Assert.Null(machines.ProcessProblem(nest));
 
@@ -267,8 +269,20 @@ public sealed class MachineSettingsSourceTests : IDisposable
         var nitrogen = machines.DefaultCuttingParameters(nest);
         Assert.Equal(0.2, Assert.IsType<LineLeadIn>(nitrogen.ExternalLeadIn).Length);
         Assert.Contains("lead-ins are for O2, not N2", machines.CuttingSettingsMismatch(oxygen, nest));
-        Assert.Contains("Plate 1: the lead-ins were placed for another process", machines.ProcessProblem(nest));
+        Assert.Contains("Plate 1: the lead-ins are not for this process", machines.ProcessProblem(nest));
         Assert.EndsWith("0.25 in · N2", machines.DescribeCuttingSource(nest));
+
+        // A PC with no last-used settings plans with the new process's leads, not the plate's.
+        user.CuttingParametersJson = null;
+        var replanned = machines.CuttingParametersFor(nest.Plates[0], nest);
+        Assert.Equal((0.2, "N2"), (Assert.IsType<LineLeadIn>(replanned.ExternalLeadIn).Length, replanned.CutProcess));
+        Assert.Equal(0.05, Assert.IsType<LineLeadIn>(oxygen.ExternalLeadIn).Length);
+
+        // Settings opened before the switch are not stored on the new process, and the user is told.
+        string warning = null!;
+        Assert.False(machines.SaveCuttingParameters(nest, oxygen, text => warning = text));
+        Assert.Contains("were not saved to Laser", warning);
+        user.CuttingParametersJson = null;
 
         // Edits go to the process's own leads, and the other process keeps its.
         ((LineLeadIn)nitrogen.ExternalLeadIn).Length = 0.3;

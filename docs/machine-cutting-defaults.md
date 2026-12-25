@@ -139,8 +139,9 @@ A profile's `leads` (`LeadSetConfig`: `leadIn`, `leadOut` and optional `insideLe
 `insideLeadOut`, which follow the outside ones when null) replace all of the thickness's; null uses
 the thickness's. When any profile of a thickness has its own, cutting parameters record the profile
 their leads are for (`CuttingParameters.CutProcess`), so leads recorded for one process are never
-kept for another: switching the process takes the new one's leads, plates planned for the old one are
-named, and saving cutting settings writes to the profile that has its own leads. Without any, nothing
+kept for another: switching the process takes the new one's leads, saving cutting settings writes to
+the profile that has its own leads (never leads recorded for another), and plates planned for the old
+one are named on the switch and in the pre-post checks (`PostMachineValues.PlatesWithOtherLeads`). Without any, nothing
 is recorded and nests save as before.
 
 `MachineCutProfiles` offers them as `IPostProcessChoices`, so the nest picks one in Nest > Edit or the

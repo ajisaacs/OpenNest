@@ -187,6 +187,8 @@ shows the first three check categories, even when there are no findings:
   parameters, every lead-in pierce of every placed program must keep half of it from all part
   material; see [pierce zones](geometry/pierce-zone.md). This line appears in the summary only
   when there is such a finding.
+- **Lead-ins for another process:** the nest's gas, lens or nozzle, or that process's lead-ins
+  on the machine, changed after the plate was planned. Plan the cutting again.
 - **Cut-off overcuts skipped:** a post with no head-height lock codes leaves each head-locked
   cut-off's overcut out (`IPostVerificationSupport.WritesHeadHeightLock`), so it stops at the
   nominal far edge and stock wider than nominal keeps its oversize attached. One warning per

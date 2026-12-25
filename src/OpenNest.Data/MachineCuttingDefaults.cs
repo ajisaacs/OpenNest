@@ -49,12 +49,17 @@ public static class MachineCuttingDefaults
         // The nest's profile, never another: a picked one the machine lacks (no thickness on file
         // for the nest included) is refused by the laser posts. Plasma posts read their own.
         if (MachineCutProfiles.Pick(thickness, key) is not { } profile)
-            return new PostMachineValues(gas, density) { MissingCutProfile = key };
+            return new PostMachineValues(gas, density)
+            {
+                MissingCutProfile = key,
+                PlatesWithOtherLeads = PlatesWithOtherLeads(machine, nest),
+            };
         var profileGas = profile.AssistGas.Trim();
         return new PostMachineValues(profileGas.Length > 0 ? profileGas : gas, density)
         {
             CutProfile = new PostCutProfile(profile.Key, profile.Lens.Trim(), profile.Nozzle.Trim(),
                 profileGas, profile.Library.Trim()),
+            PlatesWithOtherLeads = PlatesWithOtherLeads(machine, nest),
         };
     }
 
@@ -158,12 +163,13 @@ public static class MachineCuttingDefaults
     /// inverse of <see cref="ApplyTo(CuttingParameters, MachineConfig?, Nest)"/>. The leads go to
     /// the nest's cut profile when it has its own, else to the thickness. Kerf, cut-off,
     /// spacing and plate sizes are kept. Inside cuts that match the outside ones keep following
-    /// them. Returns false, changing nothing, when the machine has no settings for the nest.
+    /// them. Returns false, changing nothing, when the machine has no settings for the nest or the
+    /// leads are not for the profile it is cut with (<see cref="CanStoreLeads"/>).
     /// </summary>
     public static bool WriteTo(MachineConfig? machine, Nest nest, CuttingParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        if (Find(machine, nest) is not { } settings)
+        if (Find(machine, nest) is not { } settings || !CanStoreLeads(parameters, machine!, settings, nest))
             return false;
 
         var scale = Scale(nest.Units, machine!.Units);
@@ -194,6 +200,17 @@ public static class MachineCuttingDefaults
             StoreLeads(settings, edited);
         settings.Cutting = ToCuttingConfig(parameters, scale, settings.Cutting);
         return true;
+    }
+
+    // Whether the leads belong where they would be stored: not recorded for another profile, nor
+    // for a nest naming a profile the thickness lacks, whose edit would land on every other's leads.
+    private static bool CanStoreLeads(CuttingParameters parameters, MachineConfig machine, ThicknessConfig settings, Nest nest)
+    {
+        if (IsRecorded(parameters) && !HasLeadsFor(parameters, machine, nest))
+            return false;
+        var profilesHaveLeads = machine.Type != MachineType.Plasma
+            && MachineCutProfiles.Profiles(settings).Any(profile => profile.Leads != null);
+        return !profilesHaveLeads || ProfileOf(machine, settings, nest) != null;
     }
 
     private static void StoreLeads(ThicknessConfig settings, LeadSetConfig leads)
@@ -531,6 +548,24 @@ public static class MachineCuttingDefaults
         ArgumentNullException.ThrowIfNull(parameters);
         return machine == null
             || string.Equals(parameters.CutProcess, LeadProcess(machine, nest), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The numbers (from 1) of the plates whose recorded leads are not for the cut profile the nest
+    /// is cut with now (<see cref="HasLeadsFor"/>); empty when all fit, and when the machine has no
+    /// settings for the nest to plan them again with. Plates without lead-ins are left out.
+    /// </summary>
+    public static IReadOnlyList<int> PlatesWithOtherLeads(MachineConfig? machine, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        if (Find(machine, nest) == null)
+            return [];
+        var numbers = Enumerable.Range(1, nest.Plates.Count)
+            .Where(number => nest.Plates[number - 1] is { CuttingParameters: { } parameters } plate
+                && plate.Parts.Any(part => part.HasManualLeadIns)
+                && IsRecorded(parameters) && !HasLeadsFor(parameters, machine, nest))
+            .ToArray();
+        return numbers.Length == 0 ? [] : numbers;
     }
 
     /// <summary>Whether <paramref name="parameters"/> say which job they came from; a settings file made by hand need not.</summary>

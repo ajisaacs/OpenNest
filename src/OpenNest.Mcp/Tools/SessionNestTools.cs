@@ -193,6 +193,8 @@ namespace OpenNest.Mcp.Tools
             if (changes.Any(change => CuttingFields.Contains(change.Label)))
                 sb.Append(SessionEdits.AfterJobChange(_session));
             sb.Append(DescribeMachineSettings(nest, MachineOf(nest, saved)));
+            if (CutProcessSwitch.LeadProblem(nest, MachineOf(nest, saved)) is { } leads)
+                sb.AppendLine($"Warning: {leads}");
             if (_machines.ProcessPostFor(nest) is { } post && nest.CutProcess.Length > 0 && !Offers(post, nest))
                 sb.AppendLine($"Warning: the machine has no process {NestServerText.Quoted(nest.CutProcess)} for this "
                     + "material and thickness. Set cutProcess before posting.");

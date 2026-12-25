@@ -128,6 +128,8 @@ The extra checks, listed only when they find something:
   that runs into the partner, or a shared edge that isn't cut exactly once.
 - **Tab lead-outs:** the lead-out of a tabbed part runs past its tab gap and may cut the
   tab free. Shorten or turn the lead-out, or make the tab bigger.
+- **Lead-ins for another process:** the nest's gas, lens or nozzle, or that process's lead-ins
+  on the machine, changed after the plate was planned. Plan the cutting again.
 - **Cut-off overcuts skipped:** the post has no head-height lock codes. A cut-off set
   to overcut the far edge stops at the sheet's nominal edge instead, so an oversize sheet
   keeps its extra strip attached. A cut-off that starts at the far edge can't be posted at

@@ -1071,7 +1071,8 @@ static partial class NestConsole
             return false;
         }
 
-        var verification = PostVerificationAnalyzer.AnalyzeForPost(nest, post);
+        var verification = PostVerificationAnalyzer.AnalyzeForPost(nest, post,
+            machineValues: options.Machines.SavedPostValuesFor(nest));
         Console.WriteLine(verification.ToDisplayText());
         if (!verification.CanPost(options.AcknowledgePostRisks))
         {

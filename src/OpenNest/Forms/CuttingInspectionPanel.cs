@@ -776,6 +776,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         PostVerificationKind.CommonLine => "Common line",
         PostVerificationKind.TabLeadOut => "Tab lead-out",
         PostVerificationKind.HeadLockSkipped => "Cut-off overcut skipped",
+        PostVerificationKind.OtherProcessLeads => "Lead-ins for another process",
         PostVerificationKind.LongRapid => "Long rapid",
         PostVerificationKind.CutOffCrossing => "Cut-off through part",
         _ => kind.ToString(),

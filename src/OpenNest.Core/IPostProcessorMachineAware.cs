@@ -44,6 +44,12 @@ namespace OpenNest
         public string MissingCutProfile { get; init; } = "";
 
         /// <summary>
+        /// The numbers (from 1) of the nest's plates whose lead-ins were placed for another cut
+        /// profile than the nest's; the pre-post checks warn of them.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<int> PlatesWithOtherLeads { get; init; } = [];
+
+        /// <summary>
         /// The refusal for <see cref="MissingCutProfile"/> in <paramref name="nest"/>, or null when
         /// the nest's profile is on file. Every post that reads profiles throws it before writing.
         /// </summary>

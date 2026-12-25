@@ -60,13 +60,10 @@ public static class CutProcessSwitch
     /// </summary>
     public static string LeadProblem(Nest nest, MachineConfig machine)
     {
-        ArgumentNullException.ThrowIfNull(nest);
-        var stale = Numbers(nest.Plates.ToList(), plate => plate.CuttingParameters is { } parameters
-            && MachineCuttingDefaults.IsRecorded(parameters)
-            && !MachineCuttingDefaults.HasLeadsFor(parameters, machine, nest));
-        return stale.Length == 0
+        var stale = MachineCuttingDefaults.PlatesWithOtherLeads(machine, nest);
+        return stale.Count == 0
             ? null
-            : $"Plate {stale}: the lead-ins were placed for another process. "
+            : $"Plate {string.Join(", ", stale)}: the lead-ins are not for this process. "
                 + "Plan the cutting again before posting.";
     }
 

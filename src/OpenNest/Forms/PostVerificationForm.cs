@@ -37,6 +37,7 @@ public partial class PostVerificationForm : Form
         (PostVerificationKind.CommonLine, "Common lines"),
         (PostVerificationKind.TabLeadOut, "Tab lead-outs"),
         (PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped"),
+        (PostVerificationKind.OtherProcessLeads, "Lead-ins for another process"),
     };
 
     internal static PostVerificationKind[] ListedKinds => Categories.Select(c => c.Kind).ToArray();
@@ -58,9 +59,9 @@ public partial class PostVerificationForm : Form
     private bool analyzing;
     private bool closeRequested;
 
-    public PostVerificationForm(Nest nest, IPostProcessor postProcessor = null)
+    public PostVerificationForm(Nest nest, IPostProcessor postProcessor = null, PostMachineValues machineValues = null)
         : this(nest, (value, token) => Task.Run(
-            () => PostVerificationAnalyzer.AnalyzeForPost(value, postProcessor, token), token))
+            () => PostVerificationAnalyzer.AnalyzeForPost(value, postProcessor, token, machineValues), token))
     { }
 
     internal PostVerificationForm(Nest nest,

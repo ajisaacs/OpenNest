@@ -17,8 +17,12 @@ namespace OpenNest.Diagnostics;
 /// </summary>
 public static class PostVerificationAnalyzer
 {
+    /// <summary>
+    /// The checks of <paramref name="nest"/> and what <paramref name="postProcessor"/> changes.
+    /// <paramref name="machineValues"/>, those given to the post, add what only the machine knows.
+    /// </summary>
     public static PostVerificationReport AnalyzeForPost(Nest nest, IPostProcessor postProcessor,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, PostMachineValues machineValues = null)
     {
         var leavesOutMarks = postProcessor is IPostVerificationSupport { LeavesOutMarks: true };
         var etchesGrain = postProcessor is IPostVerificationSupport { WritesGrainMarks: true };
@@ -29,10 +33,12 @@ public static class PostVerificationAnalyzer
         var skipped = postProcessor is IPostVerificationSupport { WritesHeadHeightLock: false }
             ? SkippedHeadLocks(nest, postProcessor.Name, cancellationToken)
             : [];
-        if (change == null && skipped.Count == 0)
+        var otherLeads = OtherProcessLeads(machineValues);
+        if (change == null && skipped.Count == 0 && otherLeads.Count == 0)
             return report;
         var findings = report.Findings.ToList();
         findings.AddRange(skipped);
+        findings.AddRange(otherLeads);
         if (change == null)
             return new PostVerificationReport(findings);
         findings.Add(new(PostVerificationKind.Incomplete, 0, null, null,
@@ -40,6 +46,12 @@ public static class PostVerificationAnalyzer
             "Nest-level checks ran, but the final rapid sequence requires manual review."));
         return new PostVerificationReport(findings);
     }
+
+    private static List<PostVerificationFinding> OtherProcessLeads(PostMachineValues machineValues) =>
+        (machineValues?.PlatesWithOtherLeads ?? []).Select(plate => new PostVerificationFinding(
+            PostVerificationKind.OtherProcessLeads, plate, null, null,
+            "The lead-ins are not recorded for the process the nest is cut with now. "
+                + "Plan the cutting again to use this process's.")).ToList();
 
     /// <summary>
     /// One finding per head-locked cut-off a post with no lock codes will post without its overcut:

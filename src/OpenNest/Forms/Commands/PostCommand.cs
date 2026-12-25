@@ -42,8 +42,9 @@ namespace OpenNest.Forms.Commands
                 nestAware.PrepareForNest(nest);
 
             // The assist gas and density the nest's machine holds, which a post cannot look up.
+            var machineValues = MachineSettings.Source.PostValuesFor(nest);
             if (postProcessor is IPostProcessorMachineAware machineAware)
-                machineAware.UseMachineValues(nest, MachineSettings.Source.PostValuesFor(nest));
+                machineAware.UseMachineValues(nest, machineValues);
 
             if (postProcessor is IPostProcessorSourceAware sourceAware)
                 sourceAware.UseSource(nest, source);
@@ -67,7 +68,7 @@ namespace OpenNest.Forms.Commands
             }
 
             // Verification runs fresh on every attempt; its consent never outlives this call.
-            using (var verification = new PostVerificationForm(nest, postProcessor))
+            using (var verification = new PostVerificationForm(nest, postProcessor, machineValues))
             {
                 if (verification.ShowDialog(owner) != DialogResult.OK)
                     return false;

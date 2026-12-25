@@ -549,12 +549,20 @@ public sealed class MachineSettingsSource
     /// <summary>
     /// The cutting parameters to plan or place lead-ins on <paramref name="plate"/> with: the
     /// user's (see <see cref="DefaultCuttingParameters"/>), so an edit reaches nests already
-    /// planned. The plate's own are used only when no user settings are saved or readable.
+    /// planned. The plate's own are used only when no user settings are saved or readable, with
+    /// the machine's leads and kerf when theirs were recorded for another cut profile.
     /// </summary>
-    public CuttingParameters CuttingParametersFor(Plate plate, Nest nest) =>
-        plate?.CuttingParameters != null && ReadLastCuttingParameters() == null
-            ? plate.CuttingParameters
-            : DefaultCuttingParameters(nest);
+    public CuttingParameters CuttingParametersFor(Plate plate, Nest nest)
+    {
+        if (plate?.CuttingParameters is not { } own || ReadLastCuttingParameters() != null)
+            return DefaultCuttingParameters(nest);
+        var saved = FindSavedMachine(nest.Machine);
+        if (!MachineCuttingDefaults.IsRecorded(own) || MachineCuttingDefaults.HasLeadsFor(own, saved, nest))
+            return own;
+        var parameters = CuttingSettingsValues.Copy(own);
+        MachineCuttingDefaults.ApplyTo(parameters, LinkedMachine(saved, nest), nest);
+        return parameters;
+    }
 
     /// <summary>Whether the cutting settings of <paramref name="nest"/> are kept on its machine's thickness.</summary>
     public bool HasMachineThickness(Nest nest) =>
@@ -627,6 +635,9 @@ public sealed class MachineSettingsSource
             if (machine == null || !MachineCuttingDefaults.WriteTo(machine, nest, parameters))
             {
                 SaveLastCuttingParameters(parameters);
+                if (MachineCuttingDefaults.Find(machine, nest) != null)
+                    warn?.Invoke($"The cutting settings were not saved to {machine.Name}: their lead-ins are not for "
+                        + "the process the nest is cut with now. They are kept on this PC.");
                 return false;
             }
             provider.SaveMachine(machine);

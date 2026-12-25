@@ -266,7 +266,8 @@ namespace OpenNest.Mcp.Tools
                 return "Error: no plate has parts; nothing to post";
 
             return PreparePost(processor)
-                ?? Post(_session.Nest, processor, outputPath, acknowledgeRisks, overwrite, cancellationToken);
+                ?? Post(_session.Nest, processor, _machines?.SavedPostValuesFor(_session.Nest), outputPath, acknowledgeRisks,
+                    overwrite, cancellationToken);
         }
 
         // Gives the post the nest server's settings for it, when the server holds them, and then what
@@ -296,8 +297,8 @@ namespace OpenNest.Mcp.Tools
             return null;
         }
 
-        private static string Post(Nest nest, IPostProcessor processor, string outputPath, bool acknowledgeRisks,
-            bool overwrite, CancellationToken cancellationToken)
+        private static string Post(Nest nest, IPostProcessor processor, PostMachineValues machineValues, string outputPath,
+            bool acknowledgeRisks, bool overwrite, CancellationToken cancellationToken)
         {
             // A common line cut once needs a post that writes it; none falls back to cutting it twice.
             try
@@ -310,7 +311,7 @@ namespace OpenNest.Mcp.Tools
             }
 
             // Verification runs fresh on every call; its consent never outlives this call.
-            var verification = PostVerificationAnalyzer.AnalyzeForPost(nest, processor, cancellationToken);
+            var verification = PostVerificationAnalyzer.AnalyzeForPost(nest, processor, cancellationToken, machineValues);
             var sb = new StringBuilder();
             sb.AppendLine(verification.ToDisplayText());
             if (!verification.CanPost(acknowledgeRisks))

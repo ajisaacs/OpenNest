@@ -64,6 +64,7 @@ public class CuttingSettingsValuesTests
             MaterialName = "Stainless Steel",
             Grade = "304",
             Thickness = 0.075,
+            CutProcess = "N2",
             Kerf = 0.008,
             ExternalLeadIn = new ArcLeadIn { Radius = 0.0625 },
             ExternalLeadOut = new NoLeadOut(),
@@ -78,6 +79,7 @@ public class CuttingSettingsValuesTests
         Assert.Equal("Stainless Steel", built.MaterialName);
         Assert.Equal("304", built.Grade);
         Assert.Equal(0.075, built.Thickness);
+        Assert.Equal("N2", built.CutProcess);
         Assert.Equal(0.008, built.Kerf);
         Assert.IsType<NoLeadOut>(built.ExternalLeadOut);
         Assert.True(built.SupportTabs);

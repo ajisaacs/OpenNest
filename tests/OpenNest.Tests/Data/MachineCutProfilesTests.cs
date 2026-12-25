@@ -1,5 +1,7 @@
+using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
+using OpenNest.Diagnostics;
 
 namespace OpenNest.Tests.Data;
 
@@ -228,11 +230,43 @@ public class MachineCutProfilesTests
         Assert.Equal((0.07, 0.2), (thickness.Profiles![0].Leads!.LeadIn.Length, thickness.LeadIn.Length));
         Assert.Equal(0.03, thickness.Profiles[0].Leads!.InsideLeadIn!.Radius);
 
+        // Leads recorded for another process are never stored on this one.
+        Assert.False(MachineCuttingDefaults.WriteTo(machine, NestOn(Nitrogen.Key), edited));
+        Assert.Equal(0.2, thickness.LeadIn.Length);
+
+        edited = Applied(machine, NestOn(Nitrogen.Key));
         edited.ExternalLeadIn = new LineLeadIn { Length = 0.3 };
+        // Nor on the shared leads for a profile the machine lacks.
+        Assert.False(MachineCuttingDefaults.WriteTo(machine, NestOn("Ar"), new CuttingParameters()));
         Assert.True(MachineCuttingDefaults.WriteTo(machine, NestOn(Nitrogen.Key), edited));
 
         Assert.Equal((0.07, 0.3), (thickness.Profiles[0].Leads!.LeadIn.Length, thickness.LeadIn.Length));
         Assert.Null(thickness.Profiles[1].Leads);
+    }
+
+    [Fact]
+    public void PostChecks_NameThePlatesWhoseLeadsAreForAnotherProfile()
+    {
+        var machine = LaserWithOxygenLeads();
+        var nest = NestOn();
+        // Plate 1 lost its parts since it was planned, so it has no lead-ins to warn of.
+        nest.CreatePlate().CuttingParameters = Applied(machine, nest);
+        var planned = nest.CreatePlate();
+        planned.CuttingParameters = Applied(machine, nest);
+        planned.Parts.Add(new Part(new Drawing("P", new Program())) { HasManualLeadIns = true });
+        Assert.Empty(MachineCuttingDefaults.PostValuesFor(nest, machine, null).PlatesWithOtherLeads);
+
+        nest.CutProcess = Nitrogen.Key;
+        var values = MachineCuttingDefaults.PostValuesFor(nest, machine, null);
+        var report = PostVerificationAnalyzer.AnalyzeForPost(nest, null, machineValues: values);
+
+        Assert.Equal(2, Assert.Single(report.Findings, f => f.Kind == PostVerificationKind.OtherProcessLeads).PlateNumber);
+        Assert.False(report.CanPost(risksAcknowledged: false));
+        Assert.Contains("Lead-ins for another process: 1", report.ToDisplayText());
+        // Without settings for the nest, planning again could not clear the warning.
+        nest.Thickness = 0.5;
+        Assert.Empty(MachineCuttingDefaults.PostValuesFor(nest, machine, null).PlatesWithOtherLeads);
+        Assert.Empty(MachineCuttingDefaults.PostValuesFor(nest, null, null).PlatesWithOtherLeads);
     }
 
     [Fact]
