@@ -215,28 +215,28 @@ namespace OpenNest
             new ColorScheme
             {
                 Name = "Christmas",
-                BackgroundColor = Color.FromArgb(18, 58, 38),
-                LayoutOutlineColor = Color.FromArgb(190, 160, 80),
-                LayoutFillColor = Color.FromArgb(248, 248, 244),
-                BoundingBoxColor = Color.FromArgb(200, 40, 50),
+                BackgroundColor = Color.FromArgb(16, 84, 48),
+                LayoutOutlineColor = Color.FromArgb(225, 180, 70),
+                LayoutFillColor = Color.FromArgb(252, 252, 250),
+                BoundingBoxColor = Color.FromArgb(225, 45, 50),
                 RapidColor = Color.FromArgb(200, 150, 30),
-                OriginColor = Color.FromArgb(150, 130, 90),
-                EdgeSpacingColor = Color.FromArgb(215, 220, 215),
+                OriginColor = Color.FromArgb(225, 180, 70),
+                EdgeSpacingColor = Color.FromArgb(225, 130, 130),
                 PreviewPartColor = Color.FromArgb(230, 60, 60),
                 PartColors = new[]
                 {
-                    Color.FromArgb(215, 60, 60), // Holly Red
-                    Color.FromArgb(80, 160, 90), // Pine
-                    Color.FromArgb(230, 190, 70), // Gold
-                    Color.FromArgb(150, 200, 235), // Ice
-                    Color.FromArgb(190, 195, 205), // Silver
-                    Color.FromArgb(240, 150, 160), // Candy Cane
-                    Color.FromArgb(175, 120, 200), // Sugarplum
-                    Color.FromArgb(150, 215, 170), // Mint
-                    Color.FromArgb(190, 110, 70), // Cinnamon
-                    Color.FromArgb(180, 50, 80), // Cranberry
-                    Color.FromArgb(245, 225, 160), // Eggnog
-                    Color.FromArgb(100, 150, 200), // Winter Sky
+                    Color.FromArgb(214, 40, 48), // Santa Red
+                    Color.FromArgb(46, 139, 87), // Evergreen
+                    Color.FromArgb(240, 190, 60), // Gold
+                    Color.FromArgb(250, 165, 170), // Candy Cane
+                    Color.FromArgb(150, 205, 165), // Mint
+                    Color.FromArgb(190, 115, 65), // Gingerbread
+                    Color.FromArgb(190, 60, 95), // Cranberry
+                    Color.FromArgb(110, 160, 70), // Holly
+                    Color.FromArgb(245, 225, 165), // Eggnog
+                    Color.FromArgb(235, 90, 75), // Poinsettia
+                    Color.FromArgb(195, 200, 205), // Silver Bells
+                    Color.FromArgb(95, 165, 140), // Spruce
                 },
             };
 
