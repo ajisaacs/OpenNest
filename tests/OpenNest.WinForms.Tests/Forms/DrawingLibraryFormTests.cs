@@ -571,6 +571,7 @@ public class DrawingLibraryFormTests
     [InlineData(0, 0, 0, false, "Automatic")]
     [InlineData(90, 0, 15, false, "end is before the start")]
     [InlineData(45, 45, 360, false, "Fixed at 45°: tries 1 angle.")]
+    [InlineData(0, 90, 90, false, "0° to 90° every 90°: tries 2 angles.")]
     [InlineData(0, 90, 45, true, "0° to 90° every 45°, and 180° from each: tries 6 angles.")]
     public void DescribeRotation_SaysWhatTheEnginesTry(double start, double end, double step, bool allow180, string expected) =>
         Assert.Contains(expected, EditLibraryDrawingForm.DescribeRotation(start, end, step, allow180));

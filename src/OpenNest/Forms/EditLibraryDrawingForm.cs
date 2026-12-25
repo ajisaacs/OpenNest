@@ -224,7 +224,7 @@ namespace OpenNest.Forms
 
             var count = OpenNest.Controls.RotationRangeDial.TriedAngles(start, end, step, allow180).Count;
             var angles = count == 1 ? "1 angle" : $"{count.ToString(CultureInfo.CurrentCulture)} angles";
-            var range = start == end || step >= end - start
+            var range = start == end || step > end - start
                 ? $"Fixed at {Degrees(start)}"
                 : $"{Degrees(start)} to {Degrees(end)} every {Degrees(step)}";
             return $"{range}{(allow180 ? ", and 180° from each" : "")}: tries {angles}.";
