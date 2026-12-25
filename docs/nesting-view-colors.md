@@ -50,9 +50,9 @@ Etch, cut-outline and selection behavior match Classic.
 
 Christmas also lets light snow fall on the background around the sheet of an open
 nest, never over the sheet itself. It is hidden during Plan Cutting's inspection and the
-cut simulator, and when Windows' **Animation effects** setting is off. Each frame
-repaints only the spots the flakes leave and enter, and frames slow down when the
-view is slow to paint. The WinForms app draws it; the Avalonia app does not yet.
+cut simulator, and when Windows' **Animation effects** setting is off. A frame
+never redraws the nest: it copies the flakes' small spots from a picture of the last
+paint, and only bare background takes snow. The WinForms app draws it; the Avalonia app does not yet.
 
 ## Custom scheme files
 

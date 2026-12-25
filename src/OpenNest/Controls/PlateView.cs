@@ -32,7 +32,6 @@ namespace OpenNest.Controls
         private readonly CutSimulationOverlay cutSimulation;
         private readonly SupportOverlay supportOverlay = new();
         private readonly SnowfallLayer snow;
-        private Region snowPaintRegion;
 
         private string status;
         private Plate plate;
@@ -1002,43 +1001,17 @@ namespace OpenNest.Controls
             selection.NudgeSelected(offset.X, offset.Y);
         }
 
-        /// <summary>
-        /// While snow falls, notes exactly what needs painting: the flakes are scattered, and the
-        /// rectangle around them all would redraw the whole plate every frame.
-        /// </summary>
-        protected override void WndProc(ref Message m)
+        protected override void OnPaint(PaintEventArgs e)
         {
-            const int WM_PAINT = 0x000F;
-            if (m.Msg != WM_PAINT || !snow.IsRunning)
-            {
-                base.WndProc(ref m);
-                return;
-            }
-
-            snowPaintRegion = Win32.GetUpdateRegion(Handle);
-            try
-            {
-                base.WndProc(ref m);
-            }
-            finally
-            {
-                snowPaintRegion.Dispose();
-                snowPaintRegion = null;
-            }
-        }
-
-        private void DrawSnow(Graphics g)
-        {
+            PaintScene(e);
             if (ShowsSnow)
-                snow.Draw(g);
+                snow.AddTo(e.Graphics, e.ClipRectangle);
             else
                 snow.Stop();
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        private void PaintScene(PaintEventArgs e)
         {
-            if (snowPaintRegion != null)
-                e.Graphics.SetClip(snowPaintRegion, CombineMode.Intersect);
             if (displayPlate != null && displayIsCurrent?.Invoke() != true)
                 ClearProposalDisplay();
             if (BackColor != ColorScheme.BackgroundColor)
@@ -1054,8 +1027,6 @@ namespace OpenNest.Controls
                 rulers.Draw(e.Graphics, origin);
                 return;
             }
-
-            DrawSnow(e.Graphics);
 
             if (DrawOrigin)
             {

@@ -105,25 +105,94 @@ public class SnowfallLayerTests
     });
 
     [Fact]
-    public void AFrameRepaintsOnlyTheFlakesSpots() => Run(() =>
+    public void AFrameMovesTheSnowWithoutRepaintingTheView() => Run(() =>
     {
         using var form = new Form { ClientSize = new System.Drawing.Size(1000, 600), ShowInTaskbar = false };
         using var view = CreateView(snowfall: true);
         form.Controls.Add(view);
         form.Show();
-        view.Update();
-        view.Snow.Stop();
+        Settle();
+        var paints = 0;
+        view.Paint += (_, _) => paints++;
 
+        using var before = CopyScreen(view);
+        Thread.Sleep(300);
         view.Snow.Advance();
-        using var region = Win32.GetUpdateRegion(view.Handle);
-        using var graphics = view.CreateGraphics();
+        using var moved = CopyScreen(view);
+        Application.DoEvents();
 
-        Assert.False(region.IsEmpty(graphics), "flakes moved");
-        Assert.False(region.IsVisible(InsideSheet), "the sheet is left alone");
-        using var identity = new System.Drawing.Drawing2D.Matrix();
-        var area = region.GetRegionScans(identity).Sum(r => r.Width * r.Height);
-        Assert.True(area < view.Width * view.Height * 0.05, $"repaints {area} pixels");
+        Assert.Equal(0, paints);
+        Assert.True(CountDifferences(before, moved) > 50, "the flakes moved");
+        Assert.Equal(0, CountOtherThan(moved, InsideSheet, Sheet));
     });
+
+    [Fact]
+    public void ManyFramesLeaveWhatAFullRepaintDraws() => Run(() =>
+    {
+        using var form = new Form { ClientSize = new System.Drawing.Size(1000, 600), ShowInTaskbar = false };
+        using var view = CreateView(snowfall: true);
+        view.ShowRulers = true;
+        form.Controls.Add(view);
+        form.Show();
+        view.Update();
+        for (var i = 0; i < 40; i++)
+        {
+            Thread.Sleep(10);
+            view.Snow.Advance();
+        }
+
+        using var frames = CopyScreen(view);
+        using var repaint = Paint(view);
+
+        Assert.Equal(0, CountDifferences(frames, repaint));
+    });
+
+    [Fact]
+    public void SnowFallsBehindWhateverIsDrawn() => Run(() =>
+    {
+        using var view = CreateView(snowfall: true);
+        var covered = new Rectangle(20, 20, 150, 500);
+        view.Paint += (_, e) =>
+        {
+            e.Graphics.ResetTransform();
+            e.Graphics.FillRectangle(Brushes.Red, covered);
+        };
+        using var image = Paint(view);
+
+        Assert.Equal(0, CountOtherThan(image, covered, Color.Red));
+    });
+
+    // Opening a view queues one more paint shortly after the first.
+    private static void Settle()
+    {
+        var opened = System.Diagnostics.Stopwatch.StartNew();
+        while (opened.ElapsedMilliseconds < 500)
+        {
+            Application.DoEvents();
+            Thread.Sleep(5);
+        }
+    }
+
+    private static Bitmap CopyScreen(PlateView view)
+    {
+        using var pixels = new PixelBuffer(view.ClientSize);
+        using (var screen = view.CreateGraphics())
+            pixels.CopyFrom(screen, view.ClientRectangle);
+        var image = new Bitmap(view.Width, view.Height);
+        using var graphics = Graphics.FromImage(image);
+        pixels.CopyTo(graphics, [view.ClientRectangle]);
+        return image;
+    }
+
+    private static int CountDifferences(Bitmap first, Bitmap second)
+    {
+        var count = 0;
+        for (var x = 0; x < first.Width; x++)
+            for (var y = 0; y < first.Height; y++)
+                if ((first.GetPixel(x, y).ToArgb() & 0xFFFFFF) != (second.GetPixel(x, y).ToArgb() & 0xFFFFFF))
+                    count++;
+        return count;
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
@@ -151,6 +220,6 @@ public class SnowfallLayerTests
         PostMessage(view.Handle, WM_MOUSEMOVE, IntPtr.Zero, (IntPtr)((300 << 16) | 100));
         Application.DoEvents();
 
-        Assert.True(frames.Count >= 5, $"only {frames.Count} frames in a second of mouse moves");
+        Assert.True(frames.Count >= 15, $"only {frames.Count} frames in a second of mouse moves");
     });
 }

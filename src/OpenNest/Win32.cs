@@ -1,5 +1,4 @@
 using System;
-using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -45,34 +44,6 @@ namespace OpenNest
             int cy,
             uint uFlags
         );
-
-        [DllImport("user32.dll")]
-        private static extern int GetUpdateRgn(IntPtr hWnd, IntPtr hRgn, bool bErase);
-
-        [DllImport("gdi32.dll")]
-        private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
-
-        [DllImport("gdi32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool DeleteObject(IntPtr handle);
-
-        /// <summary>
-        /// The exact part of the window's client area waiting to be painted, where a paint event
-        /// gives only the rectangle around it. Read it before the window handles WM_PAINT.
-        /// </summary>
-        public static Region GetUpdateRegion(IntPtr hWnd)
-        {
-            var handle = CreateRectRgn(0, 0, 0, 0);
-            try
-            {
-                GetUpdateRgn(hWnd, handle, false);
-                return Region.FromHrgn(handle);
-            }
-            finally
-            {
-                DeleteObject(handle);
-            }
-        }
 
         [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
         [return: MarshalAs(UnmanagedType.Bool)]

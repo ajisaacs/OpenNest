@@ -171,7 +171,7 @@ namespace OpenNest.Controls
                 }
                 else if (!g.IsVisible(part.DisplayBounds))
                 {
-                    // Outside what needs painting, as nearly every part is in a frame of snow.
+                    // Outside what needs painting.
                 }
                 else if (part.BasePart.DisplayOnly)
                     part.Draw(g, muted, displayOnlyFill);
