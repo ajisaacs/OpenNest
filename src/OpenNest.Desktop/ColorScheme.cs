@@ -33,6 +33,9 @@ namespace OpenNest
 
         public string Name { get; set; } = "Unnamed";
 
+        /// <summary>Whether light snow falls on the background around a nest's plate.</summary>
+        public bool Snowfall { get; set; }
+
         /// <summary>
         /// Changes whenever a colour does, so a front end's pen or paint cache knows to rebuild.
         /// </summary>

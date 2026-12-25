@@ -100,6 +100,7 @@ namespace OpenNest.Forms
             PlateView.SelectionChanged += PlateView_SelectionChanged;
             PlateView.Dock = DockStyle.Fill;
             PlateView.ShowRulers = true;
+            PlateView.AllowSnowfall = true;
             PlateView.ClampNest = () => Nest;
 
             InitializeComponent();

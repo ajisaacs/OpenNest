@@ -95,6 +95,7 @@ namespace OpenNest
         {
             var d = ColorScheme.Default;
             d.Name = scheme.Name;
+            d.Snowfall = scheme.Snowfall;
             d.BackgroundColor = scheme.BackgroundColor;
             d.LayoutOutlineColor = scheme.LayoutOutlineColor;
             d.LayoutFillColor = scheme.LayoutFillColor;
@@ -215,6 +216,7 @@ namespace OpenNest
             new ColorScheme
             {
                 Name = "Christmas",
+                Snowfall = true,
                 BackgroundColor = Color.FromArgb(16, 84, 48),
                 LayoutOutlineColor = Color.FromArgb(225, 180, 70),
                 LayoutFillColor = Color.FromArgb(252, 252, 250),

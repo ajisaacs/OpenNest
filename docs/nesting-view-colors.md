@@ -48,6 +48,12 @@ sheet and accent colors carry the theme, while each 12-color part palette stays
 varied, light enough for black part IDs and clear of the green etch stroke.
 Etch, cut-outline and selection behavior match Classic.
 
+Christmas also lets light snow fall on the background around the sheet of an open
+nest, never over the sheet itself. It is hidden during Plan Cutting's inspection and the
+cut simulator, and when Windows' **Animation effects** setting is off. Each frame
+repaints only the spots the flakes leave and enter, and frames slow down when the
+view is slow to paint. The WinForms app draws it; the Avalonia app does not yet.
+
 ## Custom scheme files
 
 Scheme JSON files in `Schemes/` beside the application may specify `etchColor`
@@ -57,6 +63,7 @@ Missing `etchColor` uses the bright green etch default.
 Missing or null `partOutlineColor` retains the legacy darker-than-fill outline.
 Optional `useGoldenAngleColors: true` selects generated drawing colors; missing
 or false keeps the explicit `partColors` palette and its legacy cycling behavior.
+Optional `snowfall: true` turns on the Christmas scheme's snow.
 Workshop tests check the first 1,000 generated fills stay far in RGB distance
 from both the dark cut outline and the bright green etch stroke, and that no
 fill hue falls in the etch green band. Selected rendering has separate bitmap tests.

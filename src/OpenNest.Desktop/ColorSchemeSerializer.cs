@@ -36,6 +36,7 @@ namespace OpenNest
                 LibraryBendColor = ToHex(scheme.LibraryBendColor),
                 PartColors = scheme.PartColors.Select(ToHex).ToArray(),
                 UseGoldenAngleColors = scheme.UseGoldenAngleColors,
+                Snowfall = scheme.Snowfall,
             };
             return JsonSerializer.Serialize(dto, JsonOptions);
         }
@@ -62,6 +63,7 @@ namespace OpenNest
                 EtchColor = string.IsNullOrWhiteSpace(dto.EtchColor) ? Color.Lime : FromHex(dto.EtchColor),
                 PartColors = (dto.PartColors ?? new string[0]).Select(FromHex).ToArray(),
                 UseGoldenAngleColors = dto.UseGoldenAngleColors,
+                Snowfall = dto.Snowfall,
             };
 
             // Schemes saved before the library style keep its defaults.
@@ -125,6 +127,7 @@ namespace OpenNest
             public string LibraryBendColor { get; set; }
             public string[] PartColors { get; set; }
             public bool UseGoldenAngleColors { get; set; }
+            public bool Snowfall { get; set; }
         }
     }
 }

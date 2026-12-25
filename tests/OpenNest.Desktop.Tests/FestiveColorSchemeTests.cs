@@ -37,6 +37,7 @@ public class FestiveColorSchemeTests
             var scheme = ColorSchemeRegistry.Get(name);
             var restored = ColorSchemeSerializer.Deserialize(ColorSchemeSerializer.Serialize(scheme));
             Assert.Equal(name, restored.Name);
+            Assert.Equal(name == "Christmas", restored.Snowfall);
             Assert.Equal(scheme.BackgroundColor.ToArgb(), restored.BackgroundColor.ToArgb());
             Assert.Equal(scheme.PartColors.Select(c => c.ToArgb()), restored.PartColors.Select(c => c.ToArgb()));
         }

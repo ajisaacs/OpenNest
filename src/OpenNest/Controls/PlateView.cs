@@ -31,6 +31,8 @@ namespace OpenNest.Controls
         private readonly ValidationOverlay validationOverlay;
         private readonly CutSimulationOverlay cutSimulation;
         private readonly SupportOverlay supportOverlay = new();
+        private readonly SnowfallLayer snow;
+        private Region snowPaintRegion;
 
         private string status;
         private Plate plate;
@@ -129,6 +131,7 @@ namespace OpenNest.Controls
             overlapOverlay = new OverlapOverlayController(this);
             validationOverlay = new ValidationOverlay(this);
             cutSimulation = new CutSimulationOverlay(this);
+            snow = new SnowfallLayer(this);
             Plate = new Plate(60, 120);
             origin = new PointF();
             parts = new List<LayoutPart>();
@@ -268,6 +271,25 @@ namespace OpenNest.Controls
 
         public override Padding ViewMargins =>
             ShowRulers ? new Padding(ViewRulers.Size, 0, 0, ViewRulers.Size) : Padding.Empty;
+
+        /// <summary>
+        /// Lets snow fall behind the plate while the color scheme asks for it
+        /// (<see cref="ColorScheme.Snowfall"/>). Off by default, so previews stay still.
+        /// </summary>
+        public bool AllowSnowfall { get; set; }
+
+        /// <summary>
+        /// Whether snow is falling now: not while the user inspects a cutting plan or plays the
+        /// cut simulator, nor when Windows' animation effects are off.
+        /// </summary>
+        internal bool ShowsSnow =>
+            AllowSnowfall && ColorScheme.Snowfall && !InspectionOnly && !cutSimulation.IsActive
+            && AnimationsEnabled();
+
+        /// <summary>Asks Windows whether to animate; tests answer for themselves.</summary>
+        internal Func<bool> AnimationsEnabled { get; set; } = () => Win32.AnimationsEnabled;
+
+        internal SnowfallLayer Snow => snow;
 
         public bool DrawRapid { get; set; }
 
@@ -980,8 +1002,45 @@ namespace OpenNest.Controls
             selection.NudgeSelected(offset.X, offset.Y);
         }
 
+        /// <summary>
+        /// While snow falls, notes exactly what needs painting: the flakes are scattered, and the
+        /// rectangle around them all would redraw the whole plate every frame.
+        /// </summary>
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_PAINT = 0x000F;
+            if (m.Msg != WM_PAINT || !snow.IsRunning)
+            {
+                base.WndProc(ref m);
+                return;
+            }
+
+            var started = Stopwatch.GetTimestamp();
+            snowPaintRegion = Win32.GetUpdateRegion(Handle);
+            try
+            {
+                base.WndProc(ref m);
+            }
+            finally
+            {
+                snowPaintRegion.Dispose();
+                snowPaintRegion = null;
+            }
+            snow.FramePainted(Stopwatch.GetElapsedTime(started));
+        }
+
+        private void DrawSnow(Graphics g)
+        {
+            if (ShowsSnow)
+                snow.Draw(g);
+            else
+                snow.Stop();
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
+            if (snowPaintRegion != null)
+                e.Graphics.SetClip(snowPaintRegion, CombineMode.Intersect);
             if (displayPlate != null && displayIsCurrent?.Invoke() != true)
                 ClearProposalDisplay();
             if (BackColor != ColorScheme.BackgroundColor)
@@ -997,6 +1056,8 @@ namespace OpenNest.Controls
                 rulers.Draw(e.Graphics, origin);
                 return;
             }
+
+            DrawSnow(e.Graphics);
 
             if (DrawOrigin)
             {
@@ -1118,6 +1179,7 @@ namespace OpenNest.Controls
                 hoverTimer?.Dispose();
                 hoverTimer = null;
                 redrawTimer?.Dispose();
+                snow?.Dispose();
                 rulers?.Dispose();
                 rulers = null;
             }
