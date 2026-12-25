@@ -1,6 +1,6 @@
 # Report a problem
 
-If the files you have a question about need to stay private, email
+To keep your files private, email
 [opennest.support@gmail.com](mailto:opennest.support@gmail.com). Otherwise, you can
 [open a bug report or feature request on GitHub](https://github.com/ajisaacs/OpenNest/issues/new/choose).
 
