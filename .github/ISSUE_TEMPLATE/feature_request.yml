@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest something OpenNest should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue will be public.** Leave out customer names, part numbers and private files.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the job and what makes it hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like OpenNest to do?
