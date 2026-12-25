@@ -124,4 +124,33 @@ public class SnowfallLayerTests
         var area = region.GetRegionScans(identity).Sum(r => r.Width * r.Height);
         Assert.True(area < view.Width * view.Height * 0.05, $"repaints {area} pixels");
     });
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    [Fact]
+    public void SnowKeepsFallingWhileTheMouseMoves() => Run(() =>
+    {
+        const int WM_MOUSEMOVE = 0x0200;
+        using var form = new Form { ClientSize = new System.Drawing.Size(1000, 600), ShowInTaskbar = false };
+        using var view = CreateView(snowfall: true);
+        form.Controls.Add(view);
+        form.Show();
+        view.Update();
+        Assert.True(view.Snow.IsRunning);
+
+        // Each move posts the next, so the queue never runs dry until the second is up.
+        var frames = new HashSet<double>();
+        var moving = System.Diagnostics.Stopwatch.StartNew();
+        view.MouseMove += (_, _) =>
+        {
+            frames.Add(view.Snow.FrameSeconds);
+            if (moving.ElapsedMilliseconds < 1000)
+                PostMessage(view.Handle, WM_MOUSEMOVE, IntPtr.Zero, (IntPtr)((300 << 16) | 100));
+        };
+        PostMessage(view.Handle, WM_MOUSEMOVE, IntPtr.Zero, (IntPtr)((300 << 16) | 100));
+        Application.DoEvents();
+
+        Assert.True(frames.Count >= 5, $"only {frames.Count} frames in a second of mouse moves");
+    });
 }

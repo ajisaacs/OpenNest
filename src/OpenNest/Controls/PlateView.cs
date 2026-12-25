@@ -1015,7 +1015,6 @@ namespace OpenNest.Controls
                 return;
             }
 
-            var started = Stopwatch.GetTimestamp();
             snowPaintRegion = Win32.GetUpdateRegion(Handle);
             try
             {
@@ -1026,7 +1025,6 @@ namespace OpenNest.Controls
                 snowPaintRegion.Dispose();
                 snowPaintRegion = null;
             }
-            snow.FramePainted(Stopwatch.GetElapsedTime(started));
         }
 
         private void DrawSnow(Graphics g)

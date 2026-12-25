@@ -22,23 +22,35 @@ namespace OpenNest.Controls
 
         private readonly PlateView view;
         private readonly Stopwatch clock = Stopwatch.StartNew();
-        private readonly Timer timer = new Timer { Interval = FrameInterval };
+
+        // Not a WinForms timer: Windows holds its ticks back while mouse moves are waiting, which
+        // stops the snow. These ticks are posted to the view, and each frame starts the next one,
+        // so they cannot pile up.
+        private readonly System.Timers.Timer timer = new(FrameInterval) { AutoReset = false };
         private double frameSeconds;
 
         public SnowfallLayer(PlateView view)
         {
             this.view = view;
-            timer.Tick += (_, _) => Advance();
+            timer.SynchronizingObject = view;
+            timer.Elapsed += (_, _) => ShowNextFrame();
         }
 
-        public bool IsRunning => timer.Enabled;
+        public bool IsRunning { get; private set; }
+
+        /// <summary>The time the frame on screen shows, in seconds since the view opened.</summary>
+        internal double FrameSeconds => frameSeconds;
 
         /// <summary>
         /// Draws the current frame and keeps the animation going; graphics must be in control pixels.
         /// </summary>
         public void Draw(Graphics g)
         {
-            timer.Start();
+            if (!IsRunning)
+            {
+                IsRunning = true;
+                timer.Start();
+            }
 
             var state = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -53,12 +65,28 @@ namespace OpenNest.Controls
         }
 
         /// <summary>Stops the animation; the next <see cref="Draw"/> starts it again.</summary>
-        public void Stop() => timer.Stop();
+        public void Stop()
+        {
+            IsRunning = false;
+            timer.Stop();
+        }
 
-        /// <summary>Slows the frames to suit how long the view took to paint the last one.</summary>
-        public void FramePainted(TimeSpan elapsed) =>
-            timer.Interval = System.Math.Clamp((int)elapsed.TotalMilliseconds * PaintTimeShare,
-                FrameInterval, MaxFrameInterval);
+        private void ShowNextFrame()
+        {
+            // A tick may arrive just after the snow stopped or the view closed.
+            if (!IsRunning || !view.IsHandleCreated)
+                return;
+
+            var started = Stopwatch.GetTimestamp();
+            Advance();
+            view.Update(); // Painting waits behind mouse moves too.
+            if (!IsRunning)
+                return;
+
+            var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            timer.Interval = System.Math.Clamp(elapsed * PaintTimeShare, FrameInterval, MaxFrameInterval);
+            timer.Start();
+        }
 
         /// <summary>Moves the snow to the present and repaints where it was and where it is now.</summary>
         internal void Advance()
@@ -66,7 +94,7 @@ namespace OpenNest.Controls
             // A hidden view stops here; the paint that shows it again restarts the snow.
             if (!view.Visible || !view.ShowsSnow)
             {
-                timer.Stop();
+                Stop();
                 return;
             }
 
