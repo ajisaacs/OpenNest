@@ -169,6 +169,10 @@ namespace OpenNest.Controls
                     part.Draw(g, muted, heatFill);
                     cutOffLabels.Add((part, number.ToString(), muted));
                 }
+                else if (!g.IsVisible(part.DisplayBounds))
+                {
+                    // Outside what needs painting, as nearly every part is in a frame of snow.
+                }
                 else if (part.BasePart.DisplayOnly)
                     part.Draw(g, muted, displayOnlyFill);
                 else
