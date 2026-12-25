@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This issue will be public.** Don't attach nests, drawings, programs or screenshots that show customer names, part numbers or private parts. Email those to opennest.support@gmail.com instead.
+        **This issue will be public.** Don't attach nests, drawings, programs or screenshots that show customer names, part numbers or private parts. Email those to opennest.support@gmail.com instead, with "OpenNest" in the subject.
   - type: textarea
     id: steps
     attributes:

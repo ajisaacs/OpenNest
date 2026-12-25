@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Send a private nest or drawing
     url: https://github.com/ajisaacs/OpenNest/blob/master/help/docs/support.md
-    about: Issues are public. Email files from real work to opennest.support@gmail.com instead.
+    about: Issues are public. Email files from real work to opennest.support@gmail.com with OpenNest in the subject.
