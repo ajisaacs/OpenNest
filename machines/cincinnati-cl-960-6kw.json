@@ -22,7 +22,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 3000, "pierceSeconds": 0 }
+          "process": { "feedrate": 3000, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 3025, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.048,
@@ -33,7 +37,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 2200, "pierceSeconds": 0 }
+          "process": { "feedrate": 2200, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2365, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.06,
@@ -44,7 +52,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1910, "pierceSeconds": 0.02 }
+          "process": { "feedrate": 1910, "pierceSeconds": 0.02 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1960, "pierceSeconds": 0.02 }
+          ]
         },
         {
           "value": 0.075,
@@ -55,7 +67,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1495, "pierceSeconds": 0.03 }
+          "process": { "feedrate": 1495, "pierceSeconds": 0.03 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1565, "pierceSeconds": 0.03 }
+          ]
         },
         {
           "value": 0.105,
@@ -66,7 +82,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1045, "pierceSeconds": 0.05 }
+          "process": { "feedrate": 1045, "pierceSeconds": 0.05 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1050, "pierceSeconds": 0.05 },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.006, "feedrate": 730, "pierceSeconds": 0.05 }
+          ]
         },
         {
           "value": 0.12,
@@ -77,7 +98,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 905, "pierceSeconds": 0.08 }
+          "process": { "feedrate": 905, "pierceSeconds": 0.08 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 910, "pierceSeconds": 0.08 },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.006, "feedrate": 635, "pierceSeconds": 0.08 }
+          ]
         },
         {
           "value": 0.135,
@@ -99,7 +125,11 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 250, "pierceSeconds": 0.2 }
+          "process": { "feedrate": 250, "pierceSeconds": 0.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "O2", "nozzle": "060 dbl", "kerf": 0.036, "feedrate": 135, "pierceSeconds": 0.4 }
+          ]
         },
         {
           "value": 0.25,
@@ -110,7 +140,11 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "O2", "nozzle": "060 dbl", "kerf": 0.034, "feedrate": 125, "pierceSeconds": 0.4 }
+          ]
         },
         {
           "value": 0.3125,
@@ -183,7 +217,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 3000, "pierceSeconds": 0 }
+          "process": { "feedrate": 3000, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 3025, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.048,
@@ -194,7 +232,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 2200, "pierceSeconds": 0 }
+          "process": { "feedrate": 2200, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2365, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.06,
@@ -205,7 +247,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1910, "pierceSeconds": 0.02 }
+          "process": { "feedrate": 1910, "pierceSeconds": 0.02 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1960, "pierceSeconds": 0.02 }
+          ]
         },
         {
           "value": 0.075,
@@ -216,7 +262,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1495, "pierceSeconds": 0.03 }
+          "process": { "feedrate": 1495, "pierceSeconds": 0.03 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1565, "pierceSeconds": 0.03 }
+          ]
         },
         {
           "value": 0.105,
@@ -227,7 +277,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120"],
-          "process": { "feedrate": 1045, "pierceSeconds": 0.05 }
+          "process": { "feedrate": 1045, "pierceSeconds": 0.05 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1050, "pierceSeconds": 0.05 },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.006, "feedrate": 730, "pierceSeconds": 0.05 }
+          ]
         },
         {
           "value": 0.12,
@@ -238,7 +293,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 905, "pierceSeconds": 0.08 }
+          "process": { "feedrate": 905, "pierceSeconds": 0.08 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 910, "pierceSeconds": 0.08 },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.006, "feedrate": 635, "pierceSeconds": 0.08 }
+          ]
         },
         {
           "value": 0.135,
@@ -260,7 +320,11 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 250, "pierceSeconds": 0.2 }
+          "process": { "feedrate": 250, "pierceSeconds": 0.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "O2", "nozzle": "060 dbl", "kerf": 0.036, "feedrate": 135, "pierceSeconds": 0.4 }
+          ]
         },
         {
           "value": 0.25,
@@ -271,7 +335,11 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x120", "60x120", "60x144"],
-          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "O2", "nozzle": "060 dbl", "kerf": 0.034, "feedrate": 125, "pierceSeconds": 0.4 }
+          ]
         },
         {
           "value": 0.3125,
@@ -344,7 +412,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 3150, "pierceSeconds": 0 }
+          "process": { "feedrate": 3150, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 3150, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.048,
@@ -355,7 +427,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 2275, "pierceSeconds": 0 }
+          "process": { "feedrate": 2275, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2340, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.06,
@@ -366,7 +442,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1950, "pierceSeconds": 0.02 }
+          "process": { "feedrate": 1950, "pierceSeconds": 0.02 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1950, "pierceSeconds": 0.02 }
+          ]
         },
         {
           "value": 0.075,
@@ -377,7 +457,11 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1615, "pierceSeconds": 0.03 }
+          "process": { "feedrate": 1615, "pierceSeconds": 0.03 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.008, "feedrate": 1615, "pierceSeconds": 0.03 }
+          ]
         },
         {
           "value": 0.105,
@@ -388,7 +472,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1155, "pierceSeconds": 0.05 }
+          "process": { "feedrate": 1155, "pierceSeconds": 0.05 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.008, "feedrate": 805, "pierceSeconds": 0.05 },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.008, "feedrate": 1155, "pierceSeconds": 0.05 }
+          ]
         },
         {
           "value": 0.12,
@@ -399,7 +488,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 935, "pierceSeconds": 0.08 }
+          "process": { "feedrate": 935, "pierceSeconds": 0.08 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.008, "feedrate": 470, "pierceSeconds": 0.08 },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.008, "feedrate": 980, "pierceSeconds": 0.08 }
+          ]
         },
         {
           "value": 0.135,
@@ -410,7 +504,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 820, "pierceSeconds": 0.1 }
+          "process": { "feedrate": 820, "pierceSeconds": 0.1 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.008, "feedrate": 330, "pierceSeconds": 0.1 },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.008, "feedrate": 860, "pierceSeconds": 0.1 }
+          ]
         },
         {
           "value": 0.1875,
@@ -421,7 +520,12 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 540, "pierceSeconds": 0.2 }
+          "process": { "feedrate": 540, "pierceSeconds": 0.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.008, "feedrate": 270, "pierceSeconds": 0.2 },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.008, "feedrate": 550, "pierceSeconds": 0.2 }
+          ]
         },
         {
           "value": 0.25,
@@ -432,7 +536,12 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 200, "pierceSeconds": 0.3 }
+          "process": { "feedrate": 200, "pierceSeconds": 0.3 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "N2", "nozzle": "062 shr", "kerf": 0.012, "feedrate": 140, "pierceSeconds": 0.3 },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.012, "feedrate": 280, "pierceSeconds": 0.3 }
+          ]
         },
         {
           "value": 0.375,
@@ -443,7 +552,11 @@
           "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 90, "pierceSeconds": 0.6 }
+          "process": { "feedrate": 90, "pierceSeconds": 0.6 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.012, "feedrate": 125, "pierceSeconds": 0.6 }
+          ]
         },
         {
           "value": 0.5,
@@ -454,7 +567,11 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 40, "pierceSeconds": 0.7 }
+          "process": { "feedrate": 40, "pierceSeconds": 0.7 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.012, "feedrate": 80, "pierceSeconds": 0.7 }
+          ]
         },
         {
           "value": 0.625,
@@ -465,7 +582,11 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 32, "pierceSeconds": 1 }
+          "process": { "feedrate": 32, "pierceSeconds": 1 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.012, "feedrate": 50, "pierceSeconds": 1 }
+          ]
         },
         {
           "value": 0.75,
@@ -476,7 +597,11 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 22, "pierceSeconds": 1.2 }
+          "process": { "feedrate": 22, "pierceSeconds": 1.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.012, "feedrate": 30, "pierceSeconds": 1.2 }
+          ]
         }
       ]
     },
@@ -494,7 +619,12 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 4150, "pierceSeconds": 0 }
+          "process": { "feedrate": 4150, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 4200, "pierceSeconds": 0 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 6000, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.05,
@@ -505,7 +635,12 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 3520, "pierceSeconds": 0 }
+          "process": { "feedrate": 3520, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 4200, "pierceSeconds": 0 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 4575, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.063,
@@ -516,7 +651,12 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 2430, "pierceSeconds": 0 }
+          "process": { "feedrate": 2430, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 3090, "pierceSeconds": 0 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 3640, "pierceSeconds": 0 }
+          ]
         },
         {
           "value": 0.08,
@@ -527,7 +667,12 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 2000, "pierceSeconds": 0 }
+          "process": { "feedrate": 2000, "pierceSeconds": 0 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2160, "pierceSeconds": 0 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2800, "pierceSeconds": 0.01 }
+          ]
         },
         {
           "value": 0.09,
@@ -538,7 +683,12 @@
           "leadOut": { "type": "Line", "length": 0.0625, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1760, "pierceSeconds": 0.01 }
+          "process": { "feedrate": 1760, "pierceSeconds": 0.01 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1880, "pierceSeconds": 0.01 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2375, "pierceSeconds": 0.01 }
+          ]
         },
         {
           "value": 0.1,
@@ -549,7 +699,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1530, "pierceSeconds": 0.01 }
+          "process": { "feedrate": 1530, "pierceSeconds": 0.01 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1620, "pierceSeconds": 0.01 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 2140, "pierceSeconds": 0.01 }
+          ]
         },
         {
           "value": 0.125,
@@ -560,7 +715,12 @@
           "leadOut": { "type": "Line", "length": 0.09375, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 1080, "pierceSeconds": 0.1 }
+          "process": { "feedrate": 1080, "pierceSeconds": 0.1 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "080 hc" },
+            { "assistGas": "Air", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1180, "pierceSeconds": 0.1 },
+            { "assistGas": "O2", "nozzle": "080 hc", "kerf": 0.006, "feedrate": 1675, "pierceSeconds": 0.1 }
+          ]
         },
         {
           "value": 0.19,
@@ -571,7 +731,12 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 450, "pierceSeconds": 0.2 }
+          "process": { "feedrate": 450, "pierceSeconds": 0.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 600, "pierceSeconds": 0.2 },
+            { "assistGas": "O2", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 630, "pierceSeconds": 0.2 }
+          ]
         },
         {
           "value": 0.25,
@@ -582,7 +747,12 @@
           "leadOut": { "type": "Line", "length": 0.125, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 185, "pierceSeconds": 0.4 }
+          "process": { "feedrate": 185, "pierceSeconds": 0.4 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "100 LS" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 185, "pierceSeconds": 0.4 },
+            { "assistGas": "O2", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 260, "pierceSeconds": 0.4 }
+          ]
         },
         {
           "value": 0.375,
@@ -593,7 +763,12 @@
           "leadOut": { "type": "Line", "length": 0.1875, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 100, "pierceSeconds": 0.5 }
+          "process": { "feedrate": 100, "pierceSeconds": 0.5 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 100, "pierceSeconds": 0.5 },
+            { "assistGas": "O2", "nozzle": "125 SP", "kerf": 0.006, "feedrate": 130, "pierceSeconds": 0.5 }
+          ]
         },
         {
           "value": 0.5,
@@ -604,7 +779,12 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 60, "pierceSeconds": 1.2 }
+          "process": { "feedrate": 60, "pierceSeconds": 1.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 60, "pierceSeconds": 1.2 },
+            { "assistGas": "O2", "nozzle": "125 SP", "kerf": 0.006, "feedrate": 80, "pierceSeconds": 1.2 }
+          ]
         },
         {
           "value": 0.625,
@@ -615,7 +795,12 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 42, "pierceSeconds": 1.4 }
+          "process": { "feedrate": 42, "pierceSeconds": 1.4 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 30, "pierceSeconds": 1.4 },
+            { "assistGas": "O2", "nozzle": "125 SP", "kerf": 0.006, "feedrate": 50, "pierceSeconds": 1.4 }
+          ]
         },
         {
           "value": 0.75,
@@ -626,7 +811,12 @@
           "leadOut": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "plateSizes": ["48x96", "48x120", "60x120"],
-          "process": { "feedrate": 34, "pierceSeconds": 3.2 }
+          "process": { "feedrate": 34, "pierceSeconds": 3.2 },
+          "profiles": [
+            { "assistGas": "N2", "nozzle": "125 SP" },
+            { "assistGas": "Air", "nozzle": "100 LS", "kerf": 0.006, "feedrate": 24, "pierceSeconds": 2.4 },
+            { "assistGas": "O2", "nozzle": "125 SP", "kerf": 0.006, "feedrate": 40, "pierceSeconds": 3.2 }
+          ]
         }
       ]
     }

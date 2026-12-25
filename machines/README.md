@@ -15,10 +15,17 @@ your machine, its power, nozzle and material. Check every value you'll use, then
 Kerf, gas, feeds and pierce times come from the source in the table. The lasers' pierce
 times include cooling and the dwell before the cut.
 
-- **CL-707:** mild steel is set up for oxygen, except 20 and 22 ga, which use nitrogen. HR covers
+- **Processes:** where Cincinnati's tables give more than one way to cut a thickness, such as another
+  gas or nozzle, each is on the thickness's **Profiles** tab. Pick one per nest in the status bar. The
+  first is the default, and uses the thickness's own values.
+- **CL-707:** mild steel is set up for oxygen, except 20 and 22 ga, which use nitrogen. From 18 ga to
+  1/4", nitrogen is a second profile with its own lead-ins. EM-512 prints its 18 ga feed as 290 in/min;
+  the file has 390, which matches the rest of that table. HR covers
   5/8" and up. Pierce times are for the normal pierce (`G84`), not rapid pierce. Lead-ins are from
   EM-512 too. No sheet sizes are listed, so add the ones you stock.
-- **CL-960:** mild steel is set up for nitrogen up to 1/4" and oxygen above that. The acceleration is
+- **CL-960:** mild steel is set up for nitrogen up to 1/4" and oxygen above that. Profiles add air,
+  oxygen and, with the 062 shr nozzle, nitrogen for a better edge. They all use the 194 mm lens and
+  the same leads, since Cincinnati lists none. The acceleration is
   for the 6 x 12 ft machine; the 5 x 10 ft one is faster (1.35 G, or 521 in/s²).
 - **HPR260XD:** kerf, feeds and pierce times come from the Hypertherm Phoenix post for the amperage
   each nest is cut with, so pick the amperage in the status bar; the values here are the post's

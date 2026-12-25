@@ -98,6 +98,26 @@ public class MachineLibraryTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void Machine_ProfilesCanAllBePicked_AndStartWithTheThicknesssOwnGas(string file)
+    {
+        foreach (var material in Read(file).Materials)
+        {
+            foreach (var thickness in material.Thicknesses.Where(t => t.Profiles != null))
+            {
+                var label = $"{material.Name} {material.Grade} {thickness.Value}";
+                Assert.True(thickness.Profiles!.Count > 1, label);
+                Assert.Equal(thickness.Profiles, MachineCutProfiles.Profiles(thickness));
+                Assert.Equal(thickness.AssistGas, thickness.Profiles[0].AssistGas);
+                Assert.All(thickness.Profiles, profile => Assert.Null(profile.Unknown));
+                // The first uses the thickness's own values; the others must give theirs.
+                Assert.All(thickness.Profiles.Skip(1), profile => Assert.True(
+                    profile is { Kerf: > 0, Feedrate: > 0, PierceSeconds: >= 0 }, label));
+            }
+        }
+    }
+
     // OpenNest cuts the spacing less the part clearance on both sides between two parts. The
     // plasma's clearance is its whole spacing, so only wider gaps are cut there.
     [Theory]
@@ -139,7 +159,11 @@ public class MachineLibraryTests
         Assert.Contains($"({file})", ReadText("README.md"));
 
     private static IEnumerable<LeadConfig> Leads(ThicknessConfig thickness) =>
-        new[] { thickness.LeadIn, thickness.LeadOut, thickness.InsideLeadIn, thickness.InsideLeadOut }
+        (thickness.Profiles ?? [])
+            .Select(profile => profile.Leads)
+            .OfType<LeadSetConfig>()
+            .Prepend(LeadSetConfig.Of(thickness))
+            .SelectMany(leads => new[] { leads.LeadIn, leads.LeadOut, leads.InsideLeadIn, leads.InsideLeadOut })
             .OfType<LeadConfig>();
 
     private static MachineConfig Read(string file) =>
