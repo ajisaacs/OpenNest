@@ -25,8 +25,8 @@ check screenshots for the same details.
     - a screenshot, if it helps show the problem
 
 Put the word **OpenNest** in the subject, such as "OpenNest problem", "OpenNest request" or
-"OpenNest support", so your email doesn't end up in spam. The email links on this page fill
-it in for you.
+"OpenNest support", so your email is easy to spot. The email links on this page fill it in
+for you.
 
 If the problem is in a posted program, attach the program too and name the machine. If a
 drawing won't import correctly, attach the DXF, DWG or SVG file.
