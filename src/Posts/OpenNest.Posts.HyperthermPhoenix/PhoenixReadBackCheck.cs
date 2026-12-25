@@ -18,7 +18,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
     internal static class PhoenixReadBackCheck
     {
         private const double SamePoint = 1e-6;
-        private const double ClosedGap = 0.001;
 
         // An arc's ends and center each move by up to .0007 when rounded to 3 decimals.
         private const double LengthTolerance = 0.01;
@@ -133,79 +132,9 @@ namespace OpenNest.Posts.HyperthermPhoenix
         private static IEnumerable<ExpectedCut> PartCuts(Part part)
         {
             var name = part.BaseDrawing?.Name ?? "";
-            var contours = PostContours.Extract(part);
-            var whole = part.BaseDrawing?.IsCutOff == true ? new List<PostContour>() : WholeContours(part, contours);
-            foreach (var contour in contours)
-            {
-                var source = whole.FirstOrDefault(w => ReferenceEquals(w, contour) || SharesAMove(w, contour));
-                var closed = source != null && IsClosed(source);
-                var cutsMaterial = contour.Cuts.Any(m => !IsLeadOut(m));
-                // After a tab on the closing edge, the lead-out alone cuts nothing of the part.
-                if (closed && !cutsMaterial && contour.LeadIn == null)
-                    continue;
-
-                var compensation = closed && cutsMaterial ? source.Kerf : KerfType.None;
-                yield return new ExpectedCut(name, contour.IsMark, contour.Pierce, compensation, Moves(contour));
-            }
+            return CompensatedContours.Extract(part).Select(cut =>
+                new ExpectedCut(name, cut.Contour.IsMark, cut.Contour.Pierce, cut.Kerf, Moves(cut.Contour)));
         }
-
-        /// <summary>
-        /// The part's contours with their tabs filled in, so each has its real outline, winding and
-        /// role. Contours with nothing left to cut are not among them.
-        /// </summary>
-        private static List<PostContour> WholeContours(Part part, List<PostContour> posted)
-        {
-            var program = DisplayPerimeterTail.ForPosting(part.Program, DisplayPerimeterTail.PartName(part));
-            if (!HasSuppressedMoves(program))
-                return posted;
-
-            var filled = PostContours.Flatten(WithoutTabs(program), part.Location)
-                .Where(contour => posted.Any(p => SharesAMove(contour, p)))
-                .ToList();
-            PostContours.Classify(filled, DisplayPerimeterTail.HasTail(part.Program));
-            return filled;
-        }
-
-        private static bool HasSuppressedMoves(Program program) =>
-            program.Codes.Any(code => code is Motion { Suppressed: true }
-                || code is SubProgramCall { Program: { } sub } && HasSuppressedMoves(sub));
-
-        private static Program WithoutTabs(Program program)
-        {
-            var copy = (Program)program.Clone();
-            FillTabs(copy);
-            return copy;
-        }
-
-        private static void FillTabs(Program program)
-        {
-            foreach (var code in program.Codes)
-            {
-                if (code is Motion motion)
-                    motion.Suppressed = false;
-                else if (code is SubProgramCall { Program: { } sub })
-                    FillTabs(sub);
-            }
-        }
-
-        /// <summary>Whether a tabbed piece came from this whole contour.</summary>
-        private static bool SharesAMove(PostContour whole, PostContour piece)
-        {
-            var moves = Moves(whole);
-            return Moves(piece).Any(p => moves.Any(w =>
-                w.Motion.GetType() == p.Motion.GetType()
-                && Same(w.Start, p.Start)
-                && Same(w.Motion.EndPoint, p.Motion.EndPoint)));
-        }
-
-        private static bool IsClosed(PostContour contour)
-        {
-            var start = contour.LeadInExtra.LastOrDefault()?.EndPoint ?? contour.LeadIn?.EndPoint ?? contour.Pierce;
-            return contour.Cuts.Any(m => !IsLeadOut(m) && m.EndPoint.DistanceTo(start) <= ClosedGap);
-        }
-
-        private static bool IsLeadOut(Motion motion) =>
-            motion is LinearMove { Layer: LayerType.Leadout } or ArcMove { Layer: LayerType.Leadout };
 
         private static List<ExpectedMove> Moves(PostContour contour)
         {
