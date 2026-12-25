@@ -236,11 +236,24 @@ namespace OpenNest.Forms
             partsGrid.CellClick += PartsGrid_CellClick;
             partsGrid.CellFormatting += PartsGrid_CellFormatting;
             partsGrid.CellValueChanged += PartsGrid_CellValueChanged;
-            partsGrid.CurrentCellDirtyStateChanged += (s, e) =>
+            // The text event comes before the cell turns dirty, so the first character is committed
+            // by the state change and one typed after an unfinished number by the text event.
+            partsGrid.CurrentCellDirtyStateChanged += (s, e) => CommitFinishedNumber();
+            partsGrid.EditingControlShowing += (s, e) =>
             {
-                if (partsGrid.IsCurrentCellDirty)
-                    partsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+                e.Control.TextChanged -= PartsEditor_TextChanged;
+                e.Control.TextChanged += PartsEditor_TextChanged;
             };
+        }
+
+        private void PartsEditor_TextChanged(object sender, EventArgs e) => CommitFinishedNumber();
+
+        /// <summary>Commits the number being typed so the summary follows it. A cell emptied to
+        /// retype it, or the "-" that starts a negative priority, waits for its digits.</summary>
+        private void CommitFinishedNumber()
+        {
+            if (partsGrid.IsCurrentCellDirty && int.TryParse(partsGrid.EditingControl?.Text, out _))
+                partsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
         }
 
         private void AddNumberColumn(string property, string header, int width, string toolTipText, bool isReadOnly = false)
@@ -1096,10 +1109,8 @@ namespace OpenNest.Forms
 
         private void PartsGrid_DataError(object sender, DataGridViewDataErrorEventArgs e)
         {
-            MessageBox.Show(
-                "Invalid input. Expected input type is "
-                    + partsGrid[e.ColumnIndex, e.RowIndex].ValueType.Name
-            );
+            MessageBox.Show(this, "Enter a whole number, or press Esc to put the old one back.", Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // CellValidating and TryGetPlateOptions already surface invalid sizes to the user;

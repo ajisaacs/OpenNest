@@ -90,6 +90,31 @@ public class AutoNestFormQuantityTests
         Assert.True(form.Controls.Find("plateGrid", true).Single().Height > 100);
     });
 
+    [Theory]
+    [InlineData("Priority", "-", "-5", -5)]
+    [InlineData("Priority", "", "4", 4)]
+    [InlineData("Quantity", "", "2", 2)]
+    public void ANumberCanBeTypedACharacterAtATime(string property, string partial, string finished, int expected) => RunSta(() =>
+    {
+        var (nest, _) = NestWithPlacedParts(required: 5, placed: 2);
+        using var form = new AutoNestForm(nest);
+        form.Show();
+        Application.DoEvents();
+        var grid = Assert.IsType<DataGridView>(form.Controls.Find("partsGrid", true).Single());
+        grid.Focus();
+        grid.CurrentCell = grid.Rows[0].Cells[Column(grid, property)];
+        Assert.True(grid.BeginEdit(selectAll: true));
+        var editor = Assert.IsAssignableFrom<TextBox>(grid.EditingControl);
+
+        // Committing the unfinished text would raise the grid's error and its message box.
+        editor.Text = partial;
+        Assert.Equal(partial, editor.Text);
+        editor.Text = finished;
+
+        var item = Assert.Single(form.GetNestItems());
+        Assert.Equal(expected, property == "Priority" ? item.Priority : item.Quantity);
+    });
+
     private static (Nest Nest, Drawing Drawing) NestWithPlacedParts(int required, int placed)
     {
         var drawing = new Drawing("bracket", new Program()) { Quantity = { Required = required } };
