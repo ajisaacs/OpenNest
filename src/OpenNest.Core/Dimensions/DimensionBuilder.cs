@@ -97,7 +97,9 @@ namespace OpenNest.Dimensions
         /// dimension line runs parallel to the measured direction, through
         /// <paramref name="placeAt"/>. Extension lines leave each witness point, or the nearest
         /// point of the edge it slides along, so one runs past an edge's end when the dimension
-        /// is placed beyond it.
+        /// is placed beyond it. The value is centered between the extension lines, or sits at
+        /// <paramref name="placeAt"/> when that lies past either of them, so a value too big for
+        /// a narrow gap can be moved out of it.
         /// </summary>
         public static DimensionLayout Aligned(LinearMeasurement measurement, Vector placeAt)
         {
@@ -115,6 +117,8 @@ namespace OpenNest.Dimensions
             var shift = across * (placeAt - measurement.From).DotProduct(across);
             var lineStart = measurement.From + shift;
             var lineEnd = measurement.To + shift;
+            var along = (placeAt - measurement.From).DotProduct(direction);
+            var isOutside = along < 0 || along > measurement.Value;
             return new DimensionLayout
             {
                 Kind = DimensionKind.Aligned,
@@ -123,6 +127,7 @@ namespace OpenNest.Dimensions
                 ExtensionEnd = ExtensionBase(measurement.ToEdge, measurement.To, lineEnd),
                 LineStart = lineStart,
                 LineEnd = lineEnd,
+                OutsideLabel = isOutside ? lineStart + direction * along : null,
             };
         }
 

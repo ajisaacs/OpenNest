@@ -169,26 +169,29 @@ namespace OpenNest.Avalonia.Controls
             }
 
             // Extension lines from the measured points, the dimension line with an arrow at each
-            // end, and the value along the line, turned so it never reads upside down (a vertical
-            // value reads bottom to top, as in WinForms).
+            // end (outside, pointing in, when the value is outside) and the value along the line,
+            // turned so it never reads upside down (a vertical value reads bottom to top, as in WinForms).
             private void DrawAlignedDimension(DimensionLayout layout, SKPaint pen, SKPaint brush,
                 SKPaint text)
             {
                 var from = Screen(layout.LineStart);
                 var to = Screen(layout.LineEnd);
-                if (Unit(to - from) is not { } along)
+                if (Unit(to - from) == null)
                     return;
+                var (width, _) = DimensionLabelSize(text, layout.DisplayText);
+                var drawing = DimensionGeometry.Linear(layout, point => ToScreen(Screen(point)),
+                    width);
                 DrawExtensionLine(Screen(layout.ExtensionStart), from, pen);
                 DrawExtensionLine(Screen(layout.ExtensionEnd), to, pen);
-                canvas.DrawLine(from, to, pen);
-                DrawArrow(from, along, brush);
-                DrawArrow(to, new SKPoint(-along.X, -along.Y), brush);
+                canvas.DrawLine(ToSk(drawing.LineFrom), ToSk(drawing.LineTo), pen);
+                DrawArrow(from, ToSk(drawing.StartArrowTail), brush);
+                DrawArrow(to, ToSk(drawing.EndArrowTail), brush);
 
                 var degrees = DimensionGeometry.LabelDegrees(layout.Kind, ToScreen(from),
                     ToScreen(to));
-                var mid = Screen(layout.MidPoint);
+                var center = ToSk(drawing.LabelCenter);
                 canvas.Save();
-                canvas.Translate(mid.X, mid.Y);
+                canvas.Translate(center.X, center.Y);
                 canvas.RotateDegrees((float)degrees);
                 DrawDimensionLabel(layout.DisplayText, SKPoint.Empty, text);
                 canvas.Restore();
@@ -255,6 +258,8 @@ namespace OpenNest.Avalonia.Controls
             }
 
             private static ScreenPoint ToScreen(SKPoint point) => new(point.X, point.Y);
+
+            private static SKPoint ToSk(ScreenPoint point) => new((float)point.X, (float)point.Y);
 
             private void DrawArrowToward(SKPoint tip, SKPoint toward, SKPaint brush)
             {

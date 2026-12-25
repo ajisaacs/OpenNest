@@ -59,19 +59,19 @@ namespace OpenNest.Controls
             var length = System.Math.Sqrt(dx * dx + dy * dy);
             if (length < 1)
                 return;
-            var along = new PointF((float)(dx / length), (float)(dy / length));
+            var size = g.MeasureString(layout.DisplayText, Font);
+            var drawing = Linear(layout, size);
 
             var (startTip, endTip) = ExtensionTips(layout, from, to);
             DrawExtensionLine(g, pen, startTip, from);
             DrawExtensionLine(g, pen, endTip, to);
-            g.DrawLine(pen, from, to);
-            DrawArrow(g, brush, from, along);
-            DrawArrow(g, brush, to, new PointF(-along.X, -along.Y));
+            g.DrawLine(pen, ToPoint(drawing.LineFrom), ToPoint(drawing.LineTo));
+            DrawArrow(g, brush, from, ToPoint(drawing.StartArrowTail));
+            DrawArrow(g, brush, to, ToPoint(drawing.EndArrowTail));
 
-            var mid = worldToGraph(layout.MidPoint);
-            var size = g.MeasureString(layout.DisplayText, Font);
+            var center = ToPoint(drawing.LabelCenter);
             var state = g.Save();
-            g.TranslateTransform(mid.X, mid.Y);
+            g.TranslateTransform(center.X, center.Y);
             var angle = LabelAngle(layout);
             if (angle != 0)
                 g.RotateTransform(angle);
@@ -94,8 +94,8 @@ namespace OpenNest.Controls
             var size = g.MeasureString(layout.DisplayText, Font);
             if (!layout.IsRadial)
             {
-                var mid = worldToGraph(layout.MidPoint);
-                return CenteredAt(mid.X, mid.Y, Turned(size, LabelAngle(layout)));
+                var center = ToPoint(Linear(layout, size).LabelCenter);
+                return CenteredAt(center.X, center.Y, Turned(size, LabelAngle(layout)));
             }
 
             var end = worldToGraph(layout.LineEnd);
@@ -104,6 +104,9 @@ namespace OpenNest.Controls
             var cy = end.Y - (float)System.Math.Sin(layout.Angle) * reach; // Screen Y runs down.
             return CenteredAt(cx, cy, size);
         }
+
+        private LinearDimensionDrawing Linear(DimensionLayout layout, SizeF label) =>
+            DimensionGeometry.Linear(layout, point => ToScreen(worldToGraph(point)), label.Width);
 
         private static RectangleF CenteredAt(float x, float y, SizeF size) =>
             new(x - size.Width / 2f, y - size.Height / 2f, size.Width, size.Height);

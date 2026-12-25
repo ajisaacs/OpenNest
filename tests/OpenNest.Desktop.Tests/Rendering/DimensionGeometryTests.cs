@@ -1,5 +1,6 @@
 using OpenNest.Desktop.Rendering;
 using OpenNest.Dimensions;
+using OpenNest.Geometry;
 
 namespace OpenNest.Desktop.Tests.Rendering;
 
@@ -70,6 +71,50 @@ public class DimensionGeometryTests
     {
         Assert.Null(DimensionGeometry.ExtensionLine(P(0, 0), P(0.5, 0)));
         Assert.Equal(P(15, 0), DimensionGeometry.ExtensionLine(P(0, 0), P(10, 0))!.Value.To);
+    }
+
+    // A 2-wide gap from x = 0 to 2 at 10 pixels per unit, its value placed at x.
+    private static LinearDimensionDrawing GapDrawing(double x) => DimensionGeometry.Linear(
+        DimensionBuilder.Aligned(LinearMeasure.Length(new Line(0, 0, 2, 0)), new Vector(x, 0)),
+        v => P(v.X * 10, -v.Y * 10), 40);
+
+    private static void AssertPoint(double x, double y, ScreenPoint actual)
+    {
+        Assert.Equal(x, actual.X, 9);
+        Assert.Equal(y, actual.Y, 9);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.8)]
+    [InlineData(2)]
+    public void AValueBetweenTheEnds_IsCentered_WithTheArrowsInside(double x)
+    {
+        var drawing = GapDrawing(x);
+
+        AssertPoint(10, 0, drawing.LabelCenter);
+        AssertPoint(0, 0, drawing.LineFrom);
+        AssertPoint(20, 0, drawing.LineTo);
+        AssertPoint(1, 0, drawing.StartArrowTail);
+        AssertPoint(-1, 0, drawing.EndArrowTail);
+    }
+
+    // 2.1 and -0.1 are too near the arrow: the value is held 18 + 40 / 2 pixels off the end.
+    [Theory]
+    [InlineData(10, 100, -18, 100)]
+    [InlineData(2.1, 58, -18, 58)]
+    [InlineData(-10, -100, -100, 38)]
+    [InlineData(-0.1, -38, -38, 38)]
+    public void AValueOutside_HasTheArrowsOutside_AndTheLineRunOutToIt(
+        double x, double label, double from, double to)
+    {
+        var drawing = GapDrawing(x);
+
+        AssertPoint(label, 0, drawing.LabelCenter);
+        AssertPoint(from, 0, drawing.LineFrom);
+        AssertPoint(to, 0, drawing.LineTo);
+        AssertPoint(-1, 0, drawing.StartArrowTail);
+        AssertPoint(1, 0, drawing.EndArrowTail);
     }
 
     [Fact]

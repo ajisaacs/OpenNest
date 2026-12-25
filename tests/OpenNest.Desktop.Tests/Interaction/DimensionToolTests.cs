@@ -206,6 +206,30 @@ public class DimensionToolTests
     }
 
     [Fact]
+    public void A_value_is_dragged_out_past_the_end_of_its_line_and_back()
+    {
+        // Across the 1-high bar.
+        host.Click(23, 50);
+        host.Click(23, 51);
+        host.Click(27, 50.5);
+        Assert.Null(Last.OutsideLabel);
+
+        host.Drag(27, 50.5, 27, 58);
+
+        Assert.Equal(0, Last.LabelPoint.DistanceTo(new Vector(27, 58)), 9);
+        Assert.Equal(50, Last.LineStart.Y, 9);
+        Assert.Equal(51, Last.LineEnd.Y, 9);
+        Assert.Equal("1.000", Last.DisplayText);
+
+        // The run out to the value is part of the line.
+        Hover(27, 54.5);
+        Assert.Equal(0, tool.HoverPlaced);
+
+        host.Drag(27, 58, 27, 50.6);
+        Assert.Null(Last.OutsideLabel);
+    }
+
+    [Fact]
     public void A_click_only_selects_and_empty_space_deselects()
     {
         host.Click(25, 20);

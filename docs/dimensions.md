@@ -102,6 +102,11 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
   parts, also on a read-only plate in WinForms. The selected and hovered ones are drawn
   orange. Escape during a drag puts the dimension back; a selection alone does not make the
   tool busy. Each desktop supplies the drawn size of a value (`DimensionTool.MeasureLabel`).
+- An aligned value is centered between its extension lines, or sits at the pointer when that is
+  past either of them (`DimensionLayout.OutsideLabel`), so it can be moved out of a gap too
+  narrow for it. Outside, the arrows point in from outside and the dimension line runs out to
+  the value, which is kept clear of the arrow at any zoom (`DimensionGeometry.Linear`, shared by
+  both desktops). That run is picked like the rest of the line.
 - Aligned values are drawn turned to the dimension line and never upside down; a vertical one
   reads bottom to top like a vertical overall dimension, in both desktops. An extension line
   starts a 6-pixel gap short of the measured point and runs 5 pixels past the dimension line;

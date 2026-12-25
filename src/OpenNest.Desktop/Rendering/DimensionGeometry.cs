@@ -5,6 +5,13 @@ using OpenNest.Geometry;
 namespace OpenNest.Desktop.Rendering;
 
 /// <summary>
+/// How a linear dimension is drawn, in screen pixels: the dimension line with any run past its
+/// ends, the value's center, and the unit direction from each arrow's tip toward its tail.
+/// </summary>
+public readonly record struct LinearDimensionDrawing(ScreenPoint LineFrom, ScreenPoint LineTo,
+    ScreenPoint LabelCenter, ScreenPoint StartArrowTail, ScreenPoint EndArrowTail);
+
+/// <summary>
 /// The toolkit-neutral rules both desktops draw dimensions by, in screen pixels (y down):
 /// which way a value turns, where extension lines start and end, and how far a radial label
 /// sits past its leader.
@@ -16,6 +23,12 @@ public static class DimensionGeometry
 
     /// <summary>How far an extension line runs past the dimension line.</summary>
     public const double OvershootPixels = 5;
+
+    /// <summary>
+    /// How far the dimension line shows past an extension line when the value is outside: the
+    /// arrow there and as much line again.
+    /// </summary>
+    public const double OutsideRunPixels = 18;
 
     // Shorter lines than this are not drawn.
     private const double MinimumPixels = 1;
@@ -96,6 +109,47 @@ public static class DimensionGeometry
         ExtensionLine(GapShort(witness, foot), foot);
 
     /// <summary>
+    /// How a linear dimension with a value <paramref name="labelWidth"/> pixels long is drawn.
+    /// A centered value has its arrows between the extension lines. A value outside them
+    /// (<see cref="DimensionLayout.OutsideLabel"/>) has them outside, pointing in, with the line
+    /// run out to the value, which stays clear of the arrow at any zoom.
+    /// </summary>
+    public static LinearDimensionDrawing Linear(DimensionLayout layout,
+        Func<Vector, ScreenPoint> toScreen, double labelWidth)
+    {
+        var start = toScreen(layout.LineStart);
+        var end = toScreen(layout.LineEnd);
+        var length = Distance(start, end);
+        var along = length > 0
+            ? new ScreenPoint((end.X - start.X) / length, (end.Y - start.Y) / length)
+            : default;
+        var back = new ScreenPoint(-along.X, -along.Y);
+        if (layout.OutsideLabel is not { } outside)
+            return new LinearDimensionDrawing(start, end, toScreen(layout.MidPoint), along, back);
+
+        var label = toScreen(outside);
+        var pastEnd = Distance(end, label) < Distance(start, label);
+        var reach = System.Math.Max(Distance(pastEnd ? end : start, label),
+            OutsideRunPixels + labelWidth / 2);
+        return pastEnd
+            ? Outside(Along(start, back, OutsideRunPixels), Along(end, along, reach))
+            : Outside(Along(start, back, reach), Along(end, along, OutsideRunPixels));
+
+        LinearDimensionDrawing Outside(ScreenPoint from, ScreenPoint to) =>
+            new(from, to, pastEnd ? to : from, back, along);
+    }
+
+    private static double Distance(ScreenPoint a, ScreenPoint b)
+    {
+        var dx = b.X - a.X;
+        var dy = b.Y - a.Y;
+        return System.Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    private static ScreenPoint Along(ScreenPoint from, ScreenPoint direction, double pixels) =>
+        new(from.X + direction.X * pixels, from.Y + direction.Y * pixels);
+
+    /// <summary>
     /// How far past the leader's end a radial label's center sits, in pixels, for a label
     /// <paramref name="width"/> by <paramref name="height"/> on a leader at
     /// <paramref name="angle"/> radians: far enough that the box clears the leader's end.
@@ -128,7 +182,7 @@ public static class DimensionGeometry
         Func<Vector, ScreenPoint> toScreen, double width, double height)
     {
         if (!layout.IsRadial)
-            return toScreen(layout.MidPoint);
+            return Linear(layout, toScreen, width).LabelCenter;
         var end = toScreen(layout.LineEnd);
         var reach = RadialLabelReach(width, height, layout.Angle);
         return new ScreenPoint(end.X + System.Math.Cos(layout.Angle) * reach,

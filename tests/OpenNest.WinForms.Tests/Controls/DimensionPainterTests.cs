@@ -47,6 +47,33 @@ public class DimensionPainterTests
         Assert.Equal(0f, painter.LabelAngle(horizontal));
     }
 
+    // A 20-pixel gap is too narrow for its value: placed above, the value leaves the gap and
+    // both arrows are drawn outside it.
+    [Fact]
+    public void AValueOutsideANarrowGapIsDrawnPastItWithTheArrowsOutside()
+    {
+        using var painter = Painter();
+        var gap = LinearMeasure.Length(new Line(new Vector(10, 10), new Vector(10, 12)));
+        var layout = DimensionBuilder.Aligned(gap, new Vector(10, 22));
+        using var bitmap = new Bitmap(300, 300);
+        using var g = Graphics.FromImage(bitmap);
+        g.Clear(Color.Black);
+        g.TranslateTransform(0, 300);
+        using var pen = new Pen(Color.Lime);
+        using var brush = new SolidBrush(Color.Lime);
+
+        painter.Draw(g, layout, pen, brush, Brushes.Black);
+
+        var box = painter.LabelBounds(g, layout);
+        Assert.Equal(-220, box.Y + box.Height / 2, 2);
+        // The gap spans y 180 to 200 in the bitmap: arrow bodies lie beyond both ends only.
+        var lime = Color.Lime.ToArgb();
+        Assert.Equal(lime, bitmap.GetPixel(102, 207).ToArgb());
+        Assert.Equal(lime, bitmap.GetPixel(102, 172).ToArgb());
+        Assert.NotEqual(lime, bitmap.GetPixel(102, 187).ToArgb());
+        Assert.NotEqual(lime, bitmap.GetPixel(102, 193).ToArgb());
+    }
+
     [Fact]
     public void DrawsAnAlignedDimensionAndBoundsItsTurnedValue()
     {

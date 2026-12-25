@@ -109,9 +109,9 @@ public sealed partial class DimensionTool
         return true;
     }
 
-    // The point LayoutAt puts at the pointer: a radial leader's end, or the dimension line.
+    // The point LayoutAt puts at the pointer: a radial leader's end, or the value.
     private static Vector Anchor(DimensionLayout layout) =>
-        layout.IsRadial ? layout.LineEnd : layout.MidPoint;
+        layout.IsRadial ? layout.LineEnd : layout.LabelPoint;
 
     private void DragTo(Vector world)
     {
@@ -148,13 +148,24 @@ public sealed partial class DimensionTool
         for (var i = 0; i < placed.Count; i++)
         {
             var layout = placed[i].Layout;
-            var distance = DistanceTo(new Line(layout.LineStart, layout.LineEnd), pointer.World);
+            var distance = DistanceTo(DrawnLine(layout), pointer.World);
             if (distance > best)
                 continue;
             best = distance;
             nearest = i;
         }
         return nearest;
+    }
+
+    // The leader, or the dimension line with its run out to a value outside.
+    private Line DrawnLine(DimensionLayout layout)
+    {
+        if (layout.IsRadial)
+            return new Line(layout.LineStart, layout.LineEnd);
+        var width = MeasureLabel?.Invoke(layout.DisplayText).Width ?? 0;
+        var drawing = DimensionGeometry.Linear(layout, Host.View.WorldToScreen, width);
+        return new Line(Host.View.ScreenToWorld(drawing.LineFrom),
+            Host.View.ScreenToWorld(drawing.LineTo));
     }
 
     private bool IsOnLabel(DimensionLayout layout, ScreenPoint point)

@@ -329,7 +329,9 @@ are left as drawn.
 
     The dimension then follows the pointer in orange; click to place it, and it turns blue
     once the pointer leaves it. To move a placed dimension, drag it by its value or its line;
-    it keeps its measurement. Click one to select it (it turns orange) and press ++delete++ to
+    it keeps its measurement. When a value does not fit, as across a narrow slot, move it past
+    either end of its dimension line: the arrows then point in from outside and the line runs
+    out to the value. Move it back between the ends to center it again. Click one to select it (it turns orange) and press ++delete++ to
     remove it, or click empty space to deselect it.
     Each value sits on a white box; its size is set under **Tools > Options > Dimension text
     size**. Values show three decimals in

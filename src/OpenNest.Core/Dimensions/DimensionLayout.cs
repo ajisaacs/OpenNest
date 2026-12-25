@@ -48,6 +48,15 @@ namespace OpenNest.Dimensions
 
         public Vector MidPoint => new((LineStart.X + LineEnd.X) / 2, (LineStart.Y + LineEnd.Y) / 2);
 
+        /// <summary>
+        /// Aligned: where the value sits on the dimension line extended past one of its ends;
+        /// null when the value is centered between them.
+        /// </summary>
+        public Vector? OutsideLabel { get; init; }
+
+        /// <summary>Where on the dimension line a linear dimension's value is placed.</summary>
+        public Vector LabelPoint => OutsideLabel ?? MidPoint;
+
         public bool IsRadial => DrawingDimension.IsRadialKind(Kind);
 
         // Radius and diameter: the leader runs from LineStart (the center for a radius, the far
