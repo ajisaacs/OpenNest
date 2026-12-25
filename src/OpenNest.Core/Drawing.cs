@@ -44,8 +44,8 @@ namespace OpenNest
 
         public string Customer { get; set; }
 
-        /// <summary>Nesting order: higher numbers nest first. Zero is the default.</summary>
-        public int Priority { get; set; }
+        /// <summary>Nesting order: higher numbers nest first.</summary>
+        public int Priority { get; set; } = NestingPriority.Default;
 
         public DwgQty Quantity;
 

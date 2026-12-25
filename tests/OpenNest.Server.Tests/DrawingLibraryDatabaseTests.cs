@@ -107,8 +107,8 @@ public sealed class DrawingLibraryDatabaseTests
 
         using var upgraded = new NestDatabase(factory.DatabasePath, pooling: false);
         Assert.Equal(24L, Scalar(factory.DatabasePath, "PRAGMA user_version"));
-        Assert.Equal(-3, upgraded.GetDrawing(record.Id)!.Settings.Priority);
-        Assert.Equal(-3, Assert.Single(upgraded.DrawingHistory(record.Id, 0, 100)!.Items).Settings.Priority);
+        Assert.Equal(7, upgraded.GetDrawing(record.Id)!.Settings.Priority);
+        Assert.Equal(7, Assert.Single(upgraded.DrawingHistory(record.Id, 0, 100)!.Items).Settings.Priority);
         Assert.Equal(int.MaxValue, upgraded.GetDrawing(other.Id)!.Settings.Priority);
     }
 

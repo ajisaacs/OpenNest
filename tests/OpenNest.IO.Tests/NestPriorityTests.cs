@@ -7,48 +7,63 @@ namespace OpenNest.IO.Tests;
 /// <summary>
 /// Priority nests higher numbers first. Files keep writing the lower-first legacy value under
 /// <c>priority</c> so older readers keep the same order, and files without <c>nestPriority</c>
-/// are converted when read.
+/// are converted when read. Both hold the difference from the default priority of 10.
 /// </summary>
 public class NestPriorityTests
 {
     [Fact]
     public void Write_KeepsTheLegacyValueBesideTheNewOne()
     {
-        var file = Write(5);
+        var file = Write(15);
 
         var drawing = DrawingJson(file);
         Assert.Equal(-5, (int)drawing["priority"]!);
         Assert.Equal(5, (int)drawing["nestPriority"]!);
-        Assert.Equal(5, Read(file).Priority);
+        Assert.Equal(15, Read(file).Priority);
     }
 
     [Fact]
-    public void Write_OmitsAZeroPriority()
+    public void Write_OmitsTheDefaultPriority()
     {
-        var file = Write(0);
+        var file = Write(10);
 
         Assert.False(DrawingJson(file).ContainsKey("nestPriority"));
-        Assert.Equal(0, Read(file).Priority);
+        Assert.Equal(10, Read(file).Priority);
     }
+
+    [Fact]
+    public void Read_AFileSavedWhenTheDefaultWasZeroOpensAtTheDefault()
+    {
+        var file = Rewrite(Write(10), drawing => drawing["priority"] = 0);
+
+        Assert.Equal(new Drawing().Priority, Read(file).Priority);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    [InlineData(-3)]
+    public void Write_KeepsAPriorityBelowTheDefault(int priority) =>
+        Assert.Equal(priority, Read(Write(priority)).Priority);
 
     [Fact]
     public void Read_ConvertsAFileWithOnlyTheLegacyValue()
     {
-        var file = Rewrite(Write(5), drawing =>
+        var file = Rewrite(Write(15), drawing =>
         {
             drawing.Remove("nestPriority");
             drawing["priority"] = 3;
         });
 
-        Assert.Equal(-3, Read(file).Priority);
+        Assert.Equal(7, Read(file).Priority);
     }
 
     [Fact]
     public void Read_PrefersTheNewValue()
     {
-        var file = Rewrite(Write(5), drawing => drawing["priority"] = 9);
+        var file = Rewrite(Write(15), drawing => drawing["priority"] = 9);
 
-        Assert.Equal(5, Read(file).Priority);
+        Assert.Equal(15, Read(file).Priority);
     }
 
     private static byte[] Write(int priority)

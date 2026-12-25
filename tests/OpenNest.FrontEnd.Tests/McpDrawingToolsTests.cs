@@ -40,7 +40,7 @@ public sealed class McpDrawingToolsTests
         Assert.StartsWith("Updated '1001 A01 PT09'", answer);
         Assert.Contains($"  Name: {First} -> 1001 A01 PT09", answer);
         Assert.Contains("  Customer: (none) -> Acme", answer);
-        Assert.Contains("  Priority: 0 -> 3", answer);
+        Assert.Contains("  Priority: 10 -> 3", answer);
         Assert.Contains("  Cut first: no -> yes", answer);
         Assert.Contains("  Rotation (degrees): any -> 0 to 270 in steps of 90", answer);
         Assert.Equal((12, 3, true, true, true),

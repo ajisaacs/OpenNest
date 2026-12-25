@@ -17,7 +17,7 @@ public sealed record DrawingNestingSettings
 
     /// <summary>Nesting order: higher numbers nest first.</summary>
     [JsonIgnore]
-    public int Priority { get; init; }
+    public int Priority { get; init; } = NestingPriority.Default;
 
     /// <summary>
     /// The lower-first legacy value (<see cref="OpenNest.LegacyPriority"/>) older clients read
@@ -26,16 +26,25 @@ public sealed record DrawingNestingSettings
     [JsonPropertyName("priority")]
     public int LegacyPriorityValue
     {
-        get => LegacyPriority.Convert(Priority);
-        init => Priority = LegacyPriority.Convert(value);
+        get => LegacyPriority.Convert(StoredPriority);
+        init => StoredPriority = LegacyPriority.Convert(value);
     }
 
-    /// <summary><see cref="Priority"/> on the wire; absent from older clients.</summary>
+    /// <summary><see cref="StoredPriority"/> on the wire; absent from older clients.</summary>
     [JsonPropertyName("nestPriority")]
     public int NestPriority
     {
-        get => Priority;
-        init => Priority = value;
+        get => StoredPriority;
+        init => StoredPriority = value;
+    }
+
+    /// <summary><see cref="Priority"/> as the wire and the library database hold it: the
+    /// difference from the default (<see cref="NestingPriority"/>).</summary>
+    [JsonIgnore]
+    public int StoredPriority
+    {
+        get => NestingPriority.ToStored(Priority);
+        init => Priority = NestingPriority.FromStored(value);
     }
 
     /// <summary>Rotation step in radians; zero means the engine's default.</summary>

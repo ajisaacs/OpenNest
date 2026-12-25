@@ -336,7 +336,8 @@ and `savedAt`. Queries also return `geometry`, the package's measured size
 
 `settings` holds the drawing's nesting settings, applied when it is added to a
 nest: `cutFirst` (sequence its parts first, for example test squares), `nestPriority`
-(higher numbers nest first; `priority` carries the negated, lower-first value for older
+(higher numbers nest first, stored as the difference from the default of 10, so 0 is the
+default; `priority` carries the negated, lower-first value for older
 clients, and a request without `nestPriority` is read from it),
 `stepAngle`, `startAngle`, `endAngle` (radians), `allow180Equivalent` and
 `colorArgb` (32-bit ARGB; alpha 0 means no stored color, so the nest assigns one).

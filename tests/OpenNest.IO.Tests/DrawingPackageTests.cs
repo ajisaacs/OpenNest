@@ -24,7 +24,7 @@ public class DrawingPackageTests
         // Record-owned fields are left at their defaults; the library record supplies them.
         Assert.Equal(("", ""), (copy.Name, copy.Customer));
         Assert.Equal(("", "", drawing.Material.Density), (copy.Material.Name, copy.Material.Grade, copy.Material.Density));
-        Assert.Equal((0, false), (copy.Priority, copy.CutFirst));
+        Assert.Equal((10, false), (copy.Priority, copy.CutFirst));
         Assert.Equal(drawing.Source.Offset, copy.Source.Offset);
         Assert.Equal(drawing.SourceEntities.Select(e => (e.Id, e.Type, e.Layer?.Name)),
             copy.SourceEntities.Select(e => (e.Id, e.Type, e.Layer?.Name)));

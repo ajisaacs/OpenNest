@@ -460,8 +460,9 @@ flag have no custom colors and are recolored on open. Split pieces keep the flag
 
 ## Drawing priority
 
-`nestPriority` is the drawing's nesting priority: higher numbers nest first, and it is
-omitted when zero. Readers that predate it used `priority`, where lower numbers nested
+A drawing's nesting priority starts at 10, and higher numbers nest first. `nestPriority`
+stores it as the difference from 10 (12 is written as 2, 5 as -5) and is omitted when zero, so
+files saved when the default was zero open at 10 and keep their order beside new drawings. Readers that predate it used `priority`, where lower numbers nested
 first, so writers keep writing `priority` as the negated value and older readers keep the
 same order. A reader uses `nestPriority` when present and otherwise negates `priority`, so
 files written before the change open in the order they were saved with.

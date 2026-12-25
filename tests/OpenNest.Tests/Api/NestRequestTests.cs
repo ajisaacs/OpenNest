@@ -29,6 +29,6 @@ public class NestRequestTests
         Assert.Null(part.Id);
         Assert.Equal(1, part.Quantity);
         Assert.True(part.AllowRotation);
-        Assert.Equal(0, part.Priority);
+        Assert.Equal(10, part.Priority);
     }
 }

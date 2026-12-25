@@ -217,7 +217,7 @@ namespace OpenNest.Forms
             AddNumberColumn("Required", "Required", 62, "The drawing's required quantity.", isReadOnly: true);
             AddNumberColumn("Placed", "Placed", 55, "Parts of the drawing already placed on the nest's plates.", isReadOnly: true);
             AddNumberColumn("Quantity", "Nest", 50, "How many of the drawing this Auto Nest places.");
-            AddNumberColumn("Priority", "Priority", 55, "Higher numbers are placed first.");
+            AddNumberColumn("Priority", "Priority", 55, $"Higher numbers are placed first. Parts start at {NestingPriority.Default}; type a lower number to place one last.");
             partsGrid.Columns.Add(new DataGridViewLinkColumn
             {
                 DataPropertyName = "Rotation",

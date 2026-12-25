@@ -200,7 +200,7 @@ public class RemoteDrawingLibraryTests
     public async Task UpdateMetadataAsync_SendsAndReadsNestingSettings()
     {
         var record = SampleRecord(revision: 2);
-        record.Settings = new DrawingNestingSettings { CutFirst = true, Priority = 2, EndAngle = 1.5, ColorArgb = -16776961 };
+        record.Settings = new DrawingNestingSettings { CutFirst = true, Priority = 12, EndAngle = 1.5, ColorArgb = -16776961 };
         var handler = new StubHandler(_ => StubHandler.Json(record));
         using var library = Library(handler);
 

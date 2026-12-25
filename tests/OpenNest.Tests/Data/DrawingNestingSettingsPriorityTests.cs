@@ -5,7 +5,8 @@ namespace OpenNest.Tests.Data;
 
 /// <summary>
 /// Library settings carry priority (higher first) as <c>nestPriority</c> and keep the
-/// lower-first legacy value under <c>priority</c>, which older clients read and send.
+/// lower-first legacy value under <c>priority</c>, which older clients read and send. Both hold
+/// the difference from the default priority of 10.
 /// </summary>
 public class DrawingNestingSettingsPriorityTests
 {
@@ -14,7 +15,7 @@ public class DrawingNestingSettingsPriorityTests
     [Fact]
     public void WritesTheLegacyValueBeforeTheNewOne()
     {
-        var json = JsonSerializer.Serialize(new DrawingNestingSettings { Priority = 4 }, Web);
+        var json = JsonSerializer.Serialize(new DrawingNestingSettings { Priority = 14 }, Web);
 
         Assert.Contains("\"priority\":-4,\"nestPriority\":4", json);
     }
@@ -24,7 +25,17 @@ public class DrawingNestingSettingsPriorityTests
     {
         var settings = JsonSerializer.Deserialize<DrawingNestingSettings>("""{"cutFirst":true,"priority":2}""", Web)!;
 
-        Assert.Equal(-2, settings.Priority);
+        Assert.Equal(8, settings.Priority);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"priority":0}""")]
+    [InlineData("""{"priority":0,"nestPriority":0}""")]
+    public void AnUnsetPriorityReadsAsTheDefault(string json)
+    {
+        Assert.Equal(new Drawing().Priority, JsonSerializer.Deserialize<DrawingNestingSettings>(json, Web)!.Priority);
+        Assert.Equal(10, new DrawingNestingSettings().Priority);
     }
 
     [Fact]

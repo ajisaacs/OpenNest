@@ -481,7 +481,8 @@ namespace OpenNest.IO
             /// </summary>
             public int Priority { get; init; }
 
-            /// <summary>Nesting priority, higher numbers first. Omitted when zero.</summary>
+            /// <summary>Nesting priority, higher numbers first, as its difference from the
+            /// default (<see cref="OpenNest.NestingPriority"/>). Omitted when zero.</summary>
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public int? NestPriority { get; init; }
 

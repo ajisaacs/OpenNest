@@ -8,5 +8,5 @@ public class NestRequestPart
     public int Quantity { get; init; } = 1;
     public bool AllowRotation { get; init; } = true;
     /// <summary>Nesting order: higher numbers nest first.</summary>
-    public int Priority { get; init; } = 0;
+    public int Priority { get; init; } = NestingPriority.Default;
 }

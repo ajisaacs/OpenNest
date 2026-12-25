@@ -37,7 +37,7 @@ namespace OpenNest.Mcp.Tools
         public string UpdateDrawing(
             [Description("Exact name of the session drawing")] string drawing,
             [Description("Copies the nest needs in all, 0 or more")] int? quantity = null,
-            [Description("Nesting priority; higher is placed first")] int? priority = null,
+            [Description("Nesting priority; higher is placed first, and drawings start at 10")] int? priority = null,
             [Description("Cut its parts before all others")] bool? cutFirst = null,
             [Description("Allow common-line pairs; also needs the nest's commonLineUsage")] bool? allowCommonLine = null,
             [Description("Formed (bent or rolled) after cutting")] bool? formed = null,

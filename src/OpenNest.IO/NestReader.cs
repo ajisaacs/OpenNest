@@ -300,7 +300,7 @@ namespace OpenNest.IO
                 drawing.Color = Color.FromArgb(d.Color.A, d.Color.R, d.Color.G, d.Color.B);
                 drawing.HasCustomColor = d.CustomColor;
                 drawing.Quantity.Required = d.Quantity.Required;
-                drawing.Priority = d.NestPriority ?? LegacyPriority.Convert(d.Priority);
+                drawing.Priority = NestingPriority.FromStored(d.NestPriority ?? LegacyPriority.Convert(d.Priority));
                 drawing.CutFirst = d.CutFirst;
                 drawing.AllowCommonLine = d.AllowCommonLine;
                 drawing.FormedOverride = d.Formed;

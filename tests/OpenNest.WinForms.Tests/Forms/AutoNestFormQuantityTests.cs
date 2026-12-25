@@ -115,6 +115,15 @@ public class AutoNestFormQuantityTests
         Assert.Equal(expected, property == "Priority" ? item.Priority : item.Quantity);
     });
 
+    [Fact]
+    public void PriorityStartsAtTen() => RunSta(() =>
+    {
+        var (nest, _) = NestWithPlacedParts(required: 5, placed: 2);
+        using var form = new AutoNestForm(nest);
+        GetGrid(form);
+        Assert.Equal(10, Assert.Single(form.GetNestItems()).Priority);
+    });
+
     private static (Nest Nest, Drawing Drawing) NestWithPlacedParts(int required, int placed)
     {
         var drawing = new Drawing("bracket", new Program()) { Quantity = { Required = required } };

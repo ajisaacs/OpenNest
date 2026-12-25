@@ -342,7 +342,7 @@ public sealed partial class NestDatabase
         command.Parameters.AddWithValue("$savedAt", DateTime.Now.ToString("o"));
         command.Parameters.AddWithValue("$savedBy", record.SavedBy);
         command.Parameters.AddWithValue("$cutFirst", settings.CutFirst ? 1 : 0);
-        command.Parameters.AddWithValue("$priority", settings.Priority);
+        command.Parameters.AddWithValue("$priority", settings.StoredPriority);
         command.Parameters.AddWithValue("$stepAngle", settings.StepAngle);
         command.Parameters.AddWithValue("$startAngle", settings.StartAngle);
         command.Parameters.AddWithValue("$endAngle", settings.EndAngle);
@@ -415,7 +415,7 @@ public sealed partial class NestDatabase
         Settings = new DrawingNestingSettings
         {
             CutFirst = reader.GetInt32(first + 15) != 0,
-            Priority = reader.GetInt32(first + 16),
+            StoredPriority = reader.GetInt32(first + 16),
             StepAngle = reader.GetDouble(first + 17),
             StartAngle = reader.GetDouble(first + 18),
             EndAngle = reader.GetDouble(first + 19),

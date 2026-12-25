@@ -21,8 +21,9 @@ the same size next time.
    nested (the full quantity, less any already on plates). Set it to 0 to leave a
    drawing out of this run.
 2. **Priority** decides which parts get space first. Higher numbers go first, and when
-   not everything fits, the highest numbers are the ones placed. Leave every row at 0
-   to treat all parts alike, and set one part to 1 to put it ahead of the rest.
+   not everything fits, the highest numbers are the ones placed. Every part starts at 10,
+   which treats all parts alike. Give one part a higher number to put it ahead of the
+   rest, or a lower one, such as 5, to place it last.
 3. **Rotation** says how a part may be turned. **Any** lets OpenNest choose, and most
    jobs should. Click it to set a **Start**, **End** and **Step** in degrees for this run;
    **Any Rotation** takes the limits off again.
