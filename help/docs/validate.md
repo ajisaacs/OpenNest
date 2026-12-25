@@ -120,6 +120,8 @@ The extra checks, listed only when they find something:
   the measured gap.
 - **Nested part order** and **Nested part leads:** a part cut inside another part's
   hole should be cut first, and leads mustn't run into it.
+- **Leads into parts:** a lead-in or lead-out that runs into another part or its own. This
+  usually means a part was moved or added after cutting was planned. Run **Plan Cutting** again.
 - **Pierce zones:** a pierce too close to a part for the plate's pierce diameter.
 - **Common lines:** [joined parts](edit-plates.md#common-lines) that no longer share
   their edge one kerf apart, a group joined at a different kerf from the plate's, a lead

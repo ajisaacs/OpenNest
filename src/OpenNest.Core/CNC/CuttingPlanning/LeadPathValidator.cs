@@ -21,6 +21,12 @@ internal sealed record FixedLeadFailure(int Motion, LeadPathValidationResult Res
 /// <summary>Certifies actual emitted native lead paths against owned nominal material.</summary>
 public static class LeadPathValidator
 {
+    /// <summary>
+    /// Why a lead whose cut does not lie on the target's clean contour is refused. Its path is not
+    /// checked any further, so it says nothing about what the lead touches.
+    /// </summary>
+    internal const string NoJoint = "Lead chain has no genuine adjacent target contour entry or exit.";
+
     public static LeadPathValidationResult Check(OwnedExecution execution, LeadMaterialSnapshot target,
         IReadOnlyList<LeadMaterialSnapshot> otherMaterials, CancellationToken token = default) =>
         Check(execution, target, otherMaterials, null, null, token);
@@ -202,7 +208,7 @@ public static class LeadPathValidator
                     }
                 }
                 if (!genuineJoint)
-                    return (new(true, false, "Lead chain has no genuine adjacent target contour entry or exit."), null);
+                    return (new(true, false, NoJoint), null);
                 if (allowed is { } jointPoint
                     && (move.Layer == LayerType.Leadin ? start : move.End).DistanceTo(jointPoint) <= PostVerificationGeometry.Epsilon)
                     return (new(true, false, "A positive-length lead returns to its contour joint; contact is not endpoint-only."), null);

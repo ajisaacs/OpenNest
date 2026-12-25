@@ -35,7 +35,8 @@ internal readonly record struct RouteSeverity(int Severe, int Rapids, int Minor)
             switch (kind)
             {
                 case null or PostVerificationKind.Overlap or PostVerificationKind.NestedCutOrder
-                    or PostVerificationKind.NestedLead or PostVerificationKind.Incomplete:
+                    or PostVerificationKind.NestedLead or PostVerificationKind.LeadContact
+                    or PostVerificationKind.Incomplete:
                     severe++;
                     break;
                 case PostVerificationKind.RapidCrossing:

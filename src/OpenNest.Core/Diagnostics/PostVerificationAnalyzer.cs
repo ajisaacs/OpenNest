@@ -276,7 +276,8 @@ public static class PostVerificationAnalyzer
             var fixedMotions = new Dictionary<int, Func<int, bool>>();
             FixedLeadReview.Add(plate, plateNumber, findings, clamps, cancellationToken, fixedMotions);
             // Parts nested in cutouts: inner-before-host order and leads across the pair.
-            NestedPartReview.Add(plate, plateNumber, findings, fixedMotions, cancellationToken);
+            var reportedLeads = new HashSet<(int Part, int Motion)>();
+            NestedPartReview.Add(plate, plateNumber, findings, fixedMotions, reportedLeads, cancellationToken);
             // Lead-in pierces from any source keep the pierce diameter's zone clear of material.
             PierceZoneReview.Add(plate, plateNumber, findings, cancellationToken);
             var overlap = PlateOverlapAnalyzer.Analyze(
@@ -310,7 +311,9 @@ public static class PostVerificationAnalyzer
             // Parts the support bed cannot hold level need a tab that keeps them level.
             PartSupportReview.Add(plate, plateNumber, findings, cancellationToken);
             // Common-line groups still share their spans at the kerf, and no lead cuts a partner.
-            CommonLineReview.Add(plate, plateNumber, findings, cancellationToken);
+            CommonLineReview.Add(plate, plateNumber, findings, reportedLeads, cancellationToken);
+            // Every other lead: a part moved since planning can leave one in a neighbor.
+            PlacedLeadReview.Add(plate, plateNumber, findings, fixedMotions, reportedLeads, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);

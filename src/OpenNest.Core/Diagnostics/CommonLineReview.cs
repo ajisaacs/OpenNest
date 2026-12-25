@@ -20,8 +20,9 @@ namespace OpenNest.Diagnostics;
 /// </summary>
 internal static class CommonLineReview
 {
+    /// <param name="reported">Receives each lead reported here, so other lead checks do not repeat it.</param>
     internal static void Add(Plate plate, int plateNumber, List<PostVerificationFinding> findings,
-        CancellationToken token)
+        ISet<(int Part, int Motion)> reported, CancellationToken token)
     {
         if (plate.CommonLines is not { Count: > 0 } groups)
             return;
@@ -39,7 +40,7 @@ internal static class CommonLineReview
                 findings.Add(new(PostVerificationKind.CommonLine, plateNumber, Number(plate, problem.Part), null,
                     $"'{problem.Part.BaseDrawing.Name}' {problem.Message}")
                 { Location = problem.Part.BoundingBox?.Center });
-            Leads(plate, plateNumber, group, findings, token);
+            Leads(plate, plateNumber, group, findings, reported, token);
             if (check.IsIntact)
                 SharedCuts(plate, plateNumber, group, check, findings, token);
         }
@@ -136,7 +137,7 @@ internal static class CommonLineReview
     }
 
     private static void Leads(Plate plate, int plateNumber, CommonLineGroup group,
-        List<PostVerificationFinding> findings, CancellationToken token)
+        List<PostVerificationFinding> findings, ISet<(int Part, int Motion)> reported, CancellationToken token)
     {
         var members = group.Members;
         var materials = new LeadMaterialSnapshot[members.Count];
@@ -182,6 +183,7 @@ internal static class CommonLineReview
             {
                 var partner = members[partners[failure.Obstacle!.Value]];
                 var move = execution.Motions[failure.Motion];
+                reported.Add((plate.Parts.IndexOf(members[i]), failure.Motion));
                 findings.Add(new(PostVerificationKind.CommonLine, plateNumber, Number(plate, members[i]),
                     Number(plate, partner), move.Layer == LayerType.CommonLine
                         ? $"A shared cut of '{members[i].BaseDrawing.Name}' runs into '{partner.BaseDrawing.Name}', its "

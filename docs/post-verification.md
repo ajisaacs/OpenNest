@@ -7,7 +7,7 @@ planner or selecting a post processor. It opens the editor's read-only side pane
 in **Validate Nest (live programs)** mode, distinct from the panel's unapplied
 **Plan Cutting** proposal. The validation panel runs the posting review's nest checks
 on the existing placed programs and cutting order (overlapping material, missing
-lead-ins, rapid crossings, fixed leads, nested parts, part spacing, part support, off
+lead-ins, rapid crossings, fixed leads, nested parts, leads into parts, part spacing, part support, off
 the plate, outside the work area, cut-offs through parts, common lines, pierce zones and grain marks); only the
 checks that depend on a post (skipped cut-off overcuts, long rapids from skipped marks,
 and the post's cut-order warning) are left to posting. Findings identify plate and part
@@ -165,6 +165,13 @@ shows the first three check categories, even when there are no findings:
   order finding; leads keep their own checks. Plan Cutting's Ready result for the plate cuts
   nested parts first with leads that clear them; this review checks the live programs again
   before posting.
+- **Leads into parts:** any other lead-in or lead-out, of a part whose leads are neither locked nor
+  pinned, that contacts or enters clean part material: a part beside it, another part in the same
+  cutout, or its own part (`PlacedLeadReview`, the check Plan Cutting and the fixed leads use).
+  Plan Cutting clears these leads when it plans; a part moved, added or led by hand afterwards can
+  put one into a part. A lead already reported under fixed leads, nested part leads or common lines
+  is not reported again. A part whose clean material cannot be captured is incomplete when it has
+  leads or a lead comes near it. This line appears in the summary only when there is such a finding.
 - **Common lines:** a [common-line group](common-line-cutting.md#checks) member that no longer
   shares an edge one kerf from another member, a group placed for a different kerf than the
   plate's cutting parameters now use, or a member's lead or shared cut that touches or enters a

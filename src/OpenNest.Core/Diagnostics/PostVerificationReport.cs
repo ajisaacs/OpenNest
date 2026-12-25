@@ -82,7 +82,13 @@ public enum PostVerificationKind
     /// A placed cut-off segment cuts into a part's material: parts were added or moved since the
     /// cut-off was last trimmed around them.
     /// </summary>
-    CutOffCrossing
+    CutOffCrossing,
+
+    /// <summary>
+    /// A lead of an unlocked part contacts or enters part material, its own included, as when a part
+    /// was moved after cutting was planned. Locked and pinned leads are <see cref="FixedLead"/>.
+    /// </summary>
+    LeadContact
 }
 
 /// <summary>Plate and part numbers are one-based; plate zero denotes a whole-post limitation.</summary>
@@ -128,6 +134,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.NestedCutOrder, "Nested part order");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.NestedLead))
             Summary(PostVerificationKind.NestedLead, "Nested part leads");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.LeadContact))
+            Summary(PostVerificationKind.LeadContact, "Leads into parts");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.PierceZone))
             Summary(PostVerificationKind.PierceZone, "Pierce zones");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.PartSpacing))

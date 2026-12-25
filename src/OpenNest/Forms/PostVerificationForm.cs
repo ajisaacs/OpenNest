@@ -28,6 +28,7 @@ public partial class PostVerificationForm : Form
         (PostVerificationKind.MissingLeadIn, "Missing lead-ins"),
         (PostVerificationKind.NestedCutOrder, "Nested part order"),
         (PostVerificationKind.NestedLead, "Nested part leads"),
+        (PostVerificationKind.LeadContact, "Leads into parts"),
         (PostVerificationKind.FixedLead, "Fixed leads"),
         (PostVerificationKind.PierceZone, "Pierce zones"),
         (PostVerificationKind.PartSpacing, "Part spacing"),

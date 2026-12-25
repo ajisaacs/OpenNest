@@ -16,8 +16,10 @@ namespace OpenNest.CNC.CuttingPlanning;
 /// </summary>
 internal static class NestedPartReview
 {
+    /// <param name="reported">Receives each lead reported here, so other lead checks do not repeat it.</param>
     internal static void Add(Plate plate, int plateNumber, List<PostVerificationFinding> findings,
-        IReadOnlyDictionary<int, Func<int, bool>> fixedMotions, CancellationToken token)
+        IReadOnlyDictionary<int, Func<int, bool>> fixedMotions, ISet<(int Part, int Motion)> reported,
+        CancellationToken token)
     {
         var parts = plate.Parts;
         var clean = new Program[parts.Count];
@@ -118,11 +120,13 @@ internal static class NestedPartReview
                         "Nested part lead check: " + exception.Message));
                     return;
                 }
-                if (contact != null)
-                    findings.Add(new(PostVerificationKind.NestedLead, plateNumber, from + 1, against + 1,
+                if (contact == null)
+                    continue;
+                reported.Add((from, motion));
+                findings.Add(new(PostVerificationKind.NestedLead, plateNumber, from + 1, against + 1,
                         $"Lead on cutting contour {FixedLeadReview.ContourAt(execution, motion)} contacts or enters "
                         + $"the material of {what}. Replan cutting or edit the lead before posting.")
-                    { Location = move.Curve.Midpoint });
+                { Location = move.Curve.Midpoint });
             }
         }
     }
