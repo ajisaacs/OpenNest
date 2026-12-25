@@ -1184,6 +1184,7 @@ namespace OpenNest.Forms
                     HeaderText = CutProfileTable.Header(
                         column, LengthUnitSuffix(null), RateUnitSuffix()),
                     Tag = column,
+                    ReadOnly = CutProfileTable.IsReadOnly(column),
                     Width = 80,
                     SortMode = DataGridViewColumnSortMode.NotSortable,
                 });
@@ -1244,7 +1245,7 @@ namespace OpenNest.Forms
             LoadRows();
             grid.CellValueChanged += (s, e) =>
             {
-                if (e.RowIndex < 0 || grid.Rows[e.RowIndex].IsNewRow)
+                if (loading || e.RowIndex < 0 || grid.Rows[e.RowIndex].IsNewRow)
                     return;
                 var row = grid.Rows[e.RowIndex];
                 var profile = row.Tag as CutProfileConfig ?? new CutProfileConfig();
@@ -1271,10 +1272,22 @@ namespace OpenNest.Forms
             };
             var up = new Button { Name = "profileUp", Text = "Move Up", AutoSize = true };
             var down = new Button { Name = "profileDown", Text = "Move Down", AutoSize = true };
+            var leads = new Button { Name = "profileLeads", Text = "Leads...", AutoSize = true };
             up.Click += (s, e) => Move(-1);
             down.Click += (s, e) => Move(1);
+            leads.Click += (s, e) =>
+            {
+                if (grid.CurrentRow?.Tag is not CutProfileConfig profile || !EditProfileLeads(profile, thickness))
+                    return;
+                loading = true;
+                grid.CurrentRow.Cells[nameof(CutProfileTable.Column.Leads)].Value =
+                    CutProfileTable.Text(profile, CutProfileTable.Column.Leads);
+                loading = false;
+                Store();
+            };
             buttons.Controls.Add(up);
             buttons.Controls.Add(down);
+            buttons.Controls.Add(leads);
 
             var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
             page.Controls.Add(grid);
@@ -1283,8 +1296,79 @@ namespace OpenNest.Forms
             page.Controls.Add(CreateTabNote(
                 "Ways to cut this thickness on a laser. Nests pick one in Nest > Edit or the status "
                 + "bar; the first row is the default. Its gas picks the library and the program "
-                + "notes the lens and nozzle to load. A blank number uses this thickness's own value."));
+                + "notes the lens and nozzle to load. A blank number uses this thickness's own value, and "
+                + "blank leads use its lead-ins and lead-outs."));
             return page;
+        }
+
+        // The leads of one cut profile, edited on a copy; false when cancelled.
+        private bool EditProfileLeads(CutProfileConfig profile, ThicknessConfig thickness)
+        {
+            using var dialog = CreateProfileLeadsDialog(profile, thickness, out var editedLeads);
+            var wasDirty = _dirty;
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                // The lead editors mark the machine changed, but a cancelled copy changed nothing.
+                _dirty = wasDirty;
+                return false;
+            }
+            CutProfileTable.SetLeads(profile, editedLeads());
+            return true;
+        }
+
+        /// <summary>
+        /// The dialog for a cut profile's leads. <paramref name="editedLeads"/> gives what it holds:
+        /// null while the profile uses the thickness's.
+        /// </summary>
+        internal Form CreateProfileLeadsDialog(CutProfileConfig profile, ThicknessConfig thickness,
+            out Func<ThicknessConfig> editedLeads)
+        {
+            var edited = CutProfileTable.LeadsForEditing(profile, thickness);
+            var dialog = new Form
+            {
+                Text = $"Leads of {(profile.Key.Length == 0 ? "this profile" : profile.Key)}",
+                MinimizeBox = false,
+                ShowInTaskbar = false,
+                StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new Size(760, 560),
+                Font = Font,
+            };
+            var sameBox = new CheckBox
+            {
+                Name = "profileLeadsSame",
+                Text = "Same as this thickness",
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Padding = new Padding(10, 8, 0, 4),
+                Checked = profile.Leads == null,
+            };
+            var tabs = new TabControl { Dock = DockStyle.Fill, Enabled = !sameBox.Checked };
+            var outside = new TabPage("Outside Cuts");
+            outside.Controls.Add(BuildOutsideCutsTab(edited));
+            var inside = new TabPage("Inside Cuts");
+            inside.Controls.Add(BuildInsideCutsTab(edited));
+            tabs.TabPages.Add(outside);
+            tabs.TabPages.Add(inside);
+            sameBox.CheckedChanged += (s, e) => tabs.Enabled = !sameBox.Checked;
+
+            var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Size = new Size(80, 28) };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Size = new Size(80, 28) };
+            var buttons = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                FlowDirection = FlowDirection.RightToLeft,
+                AutoSize = true,
+                Padding = new Padding(8),
+            };
+            buttons.Controls.Add(cancel);
+            buttons.Controls.Add(ok);
+            dialog.Controls.Add(tabs);
+            dialog.Controls.Add(sameBox);
+            dialog.Controls.Add(buttons);
+            dialog.AcceptButton = ok;
+            dialog.CancelButton = cancel;
+            editedLeads = () => sameBox.Checked ? null : edited;
+            return dialog;
         }
 
         // The values the cut-time boxes take (CutTimeEntry), which CutTimeProcess clamps to as well.

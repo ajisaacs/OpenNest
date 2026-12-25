@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenNest.Data;
 using OpenNest.Undo;
 
 namespace OpenNest.Desktop;
@@ -51,6 +52,22 @@ public static class CutProcessSwitch
             problems.Add($"Plate {tight}: the part spacing is less than this process's {kerf:0.###} kerf. "
                 + "Nest the parts farther apart before posting.");
         return problems.Count == 0 ? null : string.Join("\n\n", problems);
+    }
+
+    /// <summary>
+    /// What to tell the user when plates hold leads recorded for another cut profile than the one
+    /// the nest is now cut with on <paramref name="machine"/>; null when none do.
+    /// </summary>
+    public static string LeadProblem(Nest nest, MachineConfig machine)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        var stale = Numbers(nest.Plates.ToList(), plate => plate.CuttingParameters is { } parameters
+            && MachineCuttingDefaults.IsRecorded(parameters)
+            && !MachineCuttingDefaults.HasLeadsFor(parameters, machine, nest));
+        return stale.Length == 0
+            ? null
+            : $"Plate {stale}: the lead-ins were placed for another process. "
+                + "Plan the cutting again before posting.";
     }
 
     private static string Numbers(List<Plate> plates, Func<Plate, bool> has) =>

@@ -117,7 +117,7 @@ public static class MachineCuttingDefaults
             return false;
 
         var scale = Scale(machine!.Units, nest.Units);
-        ApplyLeads(parameters, settings, scale);
+        ApplyLeads(parameters, LeadsFor(machine, nest)!, settings.Kerf * scale, scale);
         parameters.Kerf = settings.Kerf * scale;
         if (settings.Cutting is { } cutting)
             ApplyCutting(parameters, cutting, scale);
@@ -126,13 +126,37 @@ public static class MachineCuttingDefaults
         parameters.MaterialName = nest.Material.Name;
         parameters.Grade = nest.Material.Grade;
         parameters.Thickness = nest.Thickness;
+        parameters.CutProcess = LeadProcess(machine, nest);
         return true;
     }
 
     /// <summary>
+    /// The leads <paramref name="machine"/> has on file for the nest: its cut profile's when that
+    /// has its own, else the thickness's. Null when the machine has no settings for the nest.
+    /// </summary>
+    public static LeadSetConfig? LeadsFor(MachineConfig? machine, Nest nest) =>
+        Find(machine, nest) is { } settings
+            ? ProfileOf(machine!, settings, nest)?.Leads ?? LeadSetConfig.Of(settings)
+            : null;
+
+    /// <summary>
+    /// The cut profile the nest's leads depend on, by key: the one it is cut with when any profile
+    /// of its thickness has leads of its own. Null when they all share the thickness's leads.
+    /// </summary>
+    public static string? LeadProcess(MachineConfig? machine, Nest nest) =>
+        Find(machine, nest) is { } settings && MachineCutProfiles.Profiles(settings).Any(profile => profile.Leads != null)
+            ? ProfileOf(machine!, settings, nest)?.Key
+            : null;
+
+    // A plasma's processes are its post's, so its profiles are never read.
+    private static CutProfileConfig? ProfileOf(MachineConfig machine, ThicknessConfig settings, Nest nest) =>
+        machine.Type == MachineType.Plasma ? null : MachineCutProfiles.Pick(settings, nest.CutProcess);
+
+    /// <summary>
     /// Stores the leads, lead-in angle rounding, tabs and pierce of <paramref name="parameters"/>
     /// (in the nest's units) on the machine's thickness for the nest, in the machine's units: the
-    /// inverse of <see cref="ApplyTo(CuttingParameters, MachineConfig?, Nest)"/>. Kerf, cut-off,
+    /// inverse of <see cref="ApplyTo(CuttingParameters, MachineConfig?, Nest)"/>. The leads go to
+    /// the nest's cut profile when it has its own, else to the thickness. Kerf, cut-off,
     /// spacing and plate sizes are kept. Inside cuts that match the outside ones keep following
     /// them. Returns false, changing nothing, when the machine has no settings for the nest.
     /// </summary>
@@ -145,22 +169,39 @@ public static class MachineCuttingDefaults
         var scale = Scale(nest.Units, machine!.Units);
         // A lead the configuration cannot hold (Line + Line, which it never applies) leaves the
         // lead as it was; so does a Clean Hole on outside cuts, which is for holes only.
-        var insideFrom = settings.InsideLeadIn ?? settings.LeadIn;
+        var leads = LeadsFor(machine, nest)!;
+        var insideFrom = leads.InsideLeadIn ?? leads.LeadIn;
         var outsideIn = parameters.ExternalLeadIn is LineLineLeadIn or CleanHoleLeadIn
-            ? settings.LeadIn
-            : ToConfig(Scaled(parameters.ExternalLeadIn, scale), settings.LeadIn);
-        var outsideOut = ToConfig(Scaled(parameters.ExternalLeadOut, scale), settings.LeadOut);
+            ? leads.LeadIn
+            : ToConfig(Scaled(parameters.ExternalLeadIn, scale), leads.LeadIn);
+        var outsideOut = ToConfig(Scaled(parameters.ExternalLeadOut, scale), leads.LeadOut);
         var insideIn = parameters.InternalLeadIn is LineLineLeadIn
             ? insideFrom
             : ToConfig(Scaled(parameters.InternalLeadIn, scale), insideFrom);
-        var insideOut = ToConfig(Scaled(parameters.InternalLeadOut, scale), settings.InsideLeadOut ?? settings.LeadOut);
-        settings.LeadIn = outsideIn;
-        settings.LeadOut = outsideOut;
-        var follows = SameLead(insideIn, settings.LeadIn) && SameLead(insideOut, settings.LeadOut);
-        settings.InsideLeadIn = follows ? null : insideIn;
-        settings.InsideLeadOut = follows ? null : insideOut;
+        var insideOut = ToConfig(Scaled(parameters.InternalLeadOut, scale), leads.InsideLeadOut ?? leads.LeadOut);
+        var follows = SameLead(insideIn, outsideIn) && SameLead(insideOut, outsideOut);
+        var edited = new LeadSetConfig
+        {
+            LeadIn = outsideIn,
+            LeadOut = outsideOut,
+            InsideLeadIn = follows ? null : insideIn,
+            InsideLeadOut = follows ? null : insideOut,
+            Unknown = leads.Unknown,
+        };
+        if (ProfileOf(machine, settings, nest) is { Leads: not null } profile)
+            profile.Leads = edited;
+        else
+            StoreLeads(settings, edited);
         settings.Cutting = ToCuttingConfig(parameters, scale, settings.Cutting);
         return true;
+    }
+
+    private static void StoreLeads(ThicknessConfig settings, LeadSetConfig leads)
+    {
+        settings.LeadIn = leads.LeadIn;
+        settings.LeadOut = leads.LeadOut;
+        settings.InsideLeadIn = leads.InsideLeadIn;
+        settings.InsideLeadOut = leads.InsideLeadOut;
     }
 
     /// <summary>
@@ -427,33 +468,33 @@ public static class MachineCuttingDefaults
     }
 
     /// <summary>
-    /// The leads <paramref name="settings"/> give, in the machine's units, for previewing them:
+    /// The leads of <paramref name="settings"/>, in the machine's units, for previewing them:
     /// a lead the machine leaves as it was (Line + Line, or Clean Hole on outside cuts) is none.
     /// </summary>
     public static CuttingParameters LeadsOf(ThicknessConfig settings)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        var leads = LeadSetConfig.Of(settings);
         var parameters = new CuttingParameters { ExternalLeadIn = new NoLeadIn(), InternalLeadIn = new NoLeadIn() };
-        ApplyLeads(parameters, settings, 1);
+        ApplyLeads(parameters, leads, settings.Kerf, 1);
         parameters.Kerf = settings.Kerf;
         return parameters;
     }
 
-    private static void ApplyLeads(CuttingParameters parameters, ThicknessConfig settings, double scale)
+    // kerf is in the parameters' units already; scale converts the leads to them.
+    private static void ApplyLeads(CuttingParameters parameters, LeadSetConfig leads, double kerf, double scale)
     {
-        var kerf = settings.Kerf * scale;
         // Each lead set gets its own instance, as the cutting panel builds them.
-        if (ToLeadIn(settings.LeadIn, scale, kerf) is { } leadIn and not CleanHoleLeadIn)
+        if (ToLeadIn(leads.LeadIn, scale, kerf) is { } leadIn and not CleanHoleLeadIn)
             parameters.ExternalLeadIn = leadIn;
-        if (ToLeadIn(settings.InsideLeadIn ?? settings.LeadIn, scale, kerf) is { } insideLeadIn)
+        if (ToLeadIn(leads.InsideLeadIn ?? leads.LeadIn, scale, kerf) is { } insideLeadIn)
             parameters.InternalLeadIn = insideLeadIn;
-        parameters.ExternalLeadOut = ToLeadOut(settings.LeadOut, scale);
-        parameters.InternalLeadOut = ToLeadOut(settings.InsideLeadOut ?? settings.LeadOut, scale);
+        parameters.ExternalLeadOut = ToLeadOut(leads.LeadOut, scale);
+        parameters.InternalLeadOut = ToLeadOut(leads.InsideLeadOut ?? leads.LeadOut, scale);
     }
 
     /// <summary>
-    /// Whether <paramref name="parameters"/> are stamped with the machine, material, grade and
-    /// thickness <see cref="ApplyTo(CuttingParameters, MachineConfig?, Nest)"/> would record for
+    /// Whether <paramref name="parameters"/> are stamped with the machine, material, grade,
+    /// thickness and cut profile (<see cref="LeadProcess"/>) <see cref="ApplyTo(CuttingParameters, MachineConfig?, Nest)"/> would record for
     /// the nest: they started from the machine's settings for it, and any lead edits since are
     /// the user's choice for that same job, which the machine's settings must not replace.
     /// </summary>
@@ -461,7 +502,8 @@ public static class MachineCuttingDefaults
     {
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(nest);
-        return Find(machine, nest) != null && IsRecordedFor(parameters, machine!.Name, nest);
+        return Find(machine, nest) != null && IsRecordedFor(parameters, machine!.Name, nest)
+            && HasLeadsFor(parameters, machine, nest);
     }
 
     /// <summary>
@@ -477,6 +519,18 @@ public static class MachineCuttingDefaults
             && string.Equals(parameters.MaterialName ?? "", nest.Material?.Name ?? "", StringComparison.Ordinal)
             && string.Equals(parameters.Grade ?? "", nest.Material?.Grade ?? "", StringComparison.Ordinal)
             && System.Math.Abs(parameters.Thickness - nest.Thickness) <= tolerance;
+    }
+
+    /// <summary>
+    /// Whether the leads of <paramref name="parameters"/> were recorded for the cut profile the
+    /// nest is cut with now, or for none when its profiles share the thickness's leads; always true
+    /// without a machine to compare with.
+    /// </summary>
+    public static bool HasLeadsFor(CuttingParameters parameters, MachineConfig? machine, Nest nest)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return machine == null
+            || string.Equals(parameters.CutProcess, LeadProcess(machine, nest), StringComparison.Ordinal);
     }
 
     /// <summary>Whether <paramref name="parameters"/> say which job they came from; a settings file made by hand need not.</summary>

@@ -5,7 +5,7 @@ namespace OpenNest.Data;
 
 /// <summary>
 /// One way a laser cuts a thickness: the lens and nozzle loaded, the assist gas, and the kerf,
-/// feeds and pierce time they cut at, in the machine's <see cref="MachineConfig.Units"/> (feeds as
+/// feeds, pierce time and leads they cut with, in the machine's <see cref="MachineConfig.Units"/> (feeds as
 /// <see cref="ProcessConfig"/> holds them). A nest picks one by its <see cref="Key"/>
 /// (<see cref="Nest.CutProcess"/>); a null value keeps the thickness's own.
 /// </summary>
@@ -18,6 +18,9 @@ public class CutProfileConfig
     public double? Feedrate { get; set; }
     public double? HoleFeedrate { get; set; }
     public double? PierceSeconds { get; set; }
+
+    /// <summary>The leads cut with this profile, all of them; null uses the thickness's.</summary>
+    public LeadSetConfig? Leads { get; set; }
 
     /// <summary>
     /// The control's cut library for this profile, for posts that call one by name; blank looks

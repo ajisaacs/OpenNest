@@ -13,6 +13,9 @@ public class CuttingParametersDto
     public string MaterialName { get; set; }
     public string Grade { get; set; }
     public double Thickness { get; set; }
+    // Written only when set, so files and settings saved without it are unchanged.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string CutProcess { get; set; }
     public double Kerf { get; set; }
     public double PartSpacing { get; set; }
     public LeadInDto ExternalLeadIn { get; set; }

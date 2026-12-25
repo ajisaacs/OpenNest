@@ -222,6 +222,63 @@ public sealed class MachineSettingsSourceTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingTheProcess_TakesItsOwnLeads_AndNamesPlatesPlannedForAnother()
+    {
+        var laser = new MachineConfig
+        {
+            Name = "Laser",
+            Materials =
+            [
+                new MaterialConfig
+                {
+                    Name = "Mild Steel",
+                    Thicknesses =
+                    [
+                        new ThicknessConfig
+                        {
+                            Value = 0.25, Kerf = 0.01, LeadIn = new LeadConfig { Length = 0.05 },
+                            Profiles =
+                            [
+                                new() { AssistGas = "O2" },
+                                new() { AssistGas = "N2", Leads = new LeadSetConfig { LeadIn = new LeadConfig { Length = 0.2 } } },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+        new LocalJsonProvider(MachinesDirectory).SaveMachine(laser);
+        var machines = Machines();
+        var nest = new Nest("N")
+        {
+            Machine = new NestMachine(laser.Id, laser.Name),
+            Units = Units.Inches,
+            Thickness = 0.25,
+            Material = new Material("Mild Steel"),
+        };
+        var oxygen = machines.DefaultCuttingParameters(nest);
+        user.CuttingParametersJson = OpenNest.IO.CuttingParametersSerializer.Serialize(oxygen);
+        nest.CreatePlate().CuttingParameters = oxygen;
+        Assert.Equal(0.05, Assert.IsType<LineLeadIn>(oxygen.ExternalLeadIn).Length);
+        Assert.Null(machines.ProcessProblem(nest));
+
+        nest.CutProcess = "N2";
+
+        var nitrogen = machines.DefaultCuttingParameters(nest);
+        Assert.Equal(0.2, Assert.IsType<LineLeadIn>(nitrogen.ExternalLeadIn).Length);
+        Assert.Contains("lead-ins are for O2, not N2", machines.CuttingSettingsMismatch(oxygen, nest));
+        Assert.Contains("Plate 1: the lead-ins were placed for another process", machines.ProcessProblem(nest));
+        Assert.EndsWith("0.25 in · N2", machines.DescribeCuttingSource(nest));
+
+        // Edits go to the process's own leads, and the other process keeps its.
+        ((LineLeadIn)nitrogen.ExternalLeadIn).Length = 0.3;
+        Assert.True(machines.SaveCuttingParameters(nest, nitrogen, null));
+        Assert.Equal(0.3, Assert.IsType<LineLeadIn>(machines.DefaultCuttingParameters(nest).ExternalLeadIn).Length);
+        nest.CutProcess = "";
+        Assert.Equal(0.05, Assert.IsType<LineLeadIn>(machines.DefaultCuttingParameters(nest).ExternalLeadIn).Length);
+    }
+
+    [Fact]
     public void ALaserWithoutProfiles_IsNotLinked_AndKeepsTheUsersKerf()
     {
         var laser = new MachineConfig

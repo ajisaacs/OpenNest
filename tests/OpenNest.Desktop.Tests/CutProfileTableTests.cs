@@ -71,6 +71,29 @@ public class CutProfileTableTests
     }
 
     [Fact]
+    public void Leads_AreEditedOnACopy_AndShownWhenTheProfileHasItsOwn()
+    {
+        var profile = new CutProfileConfig { AssistGas = "N2", Kerf = 0.008 };
+        var thickness = new ThicknessConfig { Kerf = 0.01, LeadIn = new LeadConfig { Length = 0.05 } };
+        Assert.Equal("", CutProfileTable.Text(profile, CutProfileTable.Column.Leads));
+
+        var edited = CutProfileTable.LeadsForEditing(profile, thickness);
+        edited.LeadIn.Length = 0.2;
+
+        Assert.Equal((0.008, 0.05), (edited.Kerf, thickness.LeadIn.Length));
+        Assert.Null(profile.Leads);
+        CutProfileTable.SetLeads(profile, edited);
+        Assert.Equal(0.2, profile.Leads!.LeadIn.Length);
+        Assert.Equal("Own", CutProfileTable.Text(profile, CutProfileTable.Column.Leads));
+        // A second edit starts from the profile's own, still on a copy.
+        CutProfileTable.LeadsForEditing(profile, thickness).LeadIn.Length = 0.9;
+        Assert.Equal(0.2, profile.Leads.LeadIn.Length);
+
+        CutProfileTable.SetLeads(profile, null);
+        Assert.Null(profile.Leads);
+    }
+
+    [Fact]
     public void ToStore_IsNullForAnEmptyTable()
     {
         Assert.Null(CutProfileTable.ToStore([]));

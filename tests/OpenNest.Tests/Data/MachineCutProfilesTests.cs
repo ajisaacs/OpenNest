@@ -1,3 +1,4 @@
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Data;
 
 namespace OpenNest.Tests.Data;
@@ -139,6 +140,110 @@ public class MachineCutProfilesTests
         var plain = MachineCuttingDefaults.PostValuesFor(NestOn(), Laser(), null);
         Assert.Equal(new PostMachineValues("Air", 0), plain);
         Assert.Null(plain.MissingCutProfileMessage(NestOn()));
+    }
+
+    private static LeadSetConfig ShortLeads => new()
+    {
+        LeadIn = new LeadConfig { Length = 0.05, Angle = 60, FeedPercent = 60 },
+        LeadOut = new LeadConfig { Type = "None" },
+        InsideLeadIn = new LeadConfig { Type = "Arc", Radius = 0.03 },
+    };
+
+    // O2 has its own leads; N2 uses the thickness's 0.2 line.
+    private static MachineConfig LaserWithOxygenLeads()
+    {
+        var oxygen = Oxygen;
+        oxygen.Leads = ShortLeads;
+        var machine = Laser(oxygen, Nitrogen);
+        machine.Materials[0].Thicknesses[0].LeadIn = new LeadConfig { Length = 0.2 };
+        return machine;
+    }
+
+    private static CuttingParameters Applied(MachineConfig machine, Nest nest)
+    {
+        var parameters = new CuttingParameters();
+        Assert.True(MachineCuttingDefaults.ApplyTo(parameters, machine, nest));
+        return parameters;
+    }
+
+    [Fact]
+    public void Leads_AreTheProfilesOwn_ElseTheThicknesss()
+    {
+        var machine = LaserWithOxygenLeads();
+        var metric = NestOn();
+        (metric.Units, metric.Thickness) = (Units.Millimeters, 6.35);
+
+        var oxygen = Applied(machine, metric);
+        var nitrogen = Applied(machine, NestOn(Nitrogen.Key));
+
+        var outside = Assert.IsType<LineLeadIn>(oxygen.ExternalLeadIn);
+        Assert.Equal((1.27, 60d, 60d), (System.Math.Round(outside.Length, 9), outside.ApproachAngle, outside.FeedPercent));
+        Assert.Equal(0.762, Assert.IsType<ArcLeadIn>(oxygen.InternalLeadIn).Radius, 9);
+        Assert.IsType<NoLeadOut>(oxygen.ExternalLeadOut);
+        Assert.Equal(Oxygen.Key, oxygen.CutProcess);
+        Assert.Equal(0.2, Assert.IsType<LineLeadIn>(nitrogen.ExternalLeadIn).Length);
+        Assert.Equal(0.2, Assert.IsType<LineLeadIn>(nitrogen.InternalLeadIn).Length);
+        Assert.Equal(Nitrogen.Key, nitrogen.CutProcess);
+    }
+
+    [Fact]
+    public void Leads_OfAPlasma_IgnoreItsProfiles()
+    {
+        var machine = LaserWithOxygenLeads();
+        machine.Type = MachineType.Plasma;
+
+        var parameters = Applied(machine, NestOn());
+
+        Assert.Equal(0.2, Assert.IsType<LineLeadIn>(parameters.ExternalLeadIn).Length);
+        Assert.Null(parameters.CutProcess);
+    }
+
+    [Fact]
+    public void Recorded_LeadsAreForOneProfile_OnlyWhenProfilesHaveTheirOwn()
+    {
+        var machine = LaserWithOxygenLeads();
+        var oxygen = Applied(machine, NestOn());
+
+        Assert.True(MachineCuttingDefaults.IsRecordedFor(oxygen, machine, NestOn(Oxygen.Key)));
+        Assert.False(MachineCuttingDefaults.IsRecordedFor(oxygen, machine, NestOn(Nitrogen.Key)));
+
+        var shared = Laser(Oxygen, Nitrogen);
+        var plain = Applied(shared, NestOn());
+        Assert.Null(plain.CutProcess);
+        Assert.True(MachineCuttingDefaults.IsRecordedFor(plain, shared, NestOn(Nitrogen.Key)));
+        // The profile's own leads were taken away since.
+        Assert.False(MachineCuttingDefaults.IsRecordedFor(oxygen, shared, NestOn()));
+    }
+
+    [Fact]
+    public void WriteTo_StoresLeadsOnTheProfileThatHasItsOwn_ElseOnTheThickness()
+    {
+        var machine = LaserWithOxygenLeads();
+        var thickness = machine.Materials[0].Thicknesses[0];
+        var edited = Applied(machine, NestOn());
+        edited.ExternalLeadIn = new LineLeadIn { Length = 0.07, ApproachAngle = 60 };
+
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, NestOn(), edited));
+
+        Assert.Equal((0.07, 0.2), (thickness.Profiles![0].Leads!.LeadIn.Length, thickness.LeadIn.Length));
+        Assert.Equal(0.03, thickness.Profiles[0].Leads!.InsideLeadIn!.Radius);
+
+        edited.ExternalLeadIn = new LineLeadIn { Length = 0.3 };
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, NestOn(Nitrogen.Key), edited));
+
+        Assert.Equal((0.07, 0.3), (thickness.Profiles[0].Leads!.LeadIn.Length, thickness.LeadIn.Length));
+        Assert.Null(thickness.Profiles[1].Leads);
+    }
+
+    [Fact]
+    public void ProfileLeads_RoundTripThroughTheMachineFile()
+    {
+        var copy = LaserWithOxygenLeads().Copy("Copy").Materials[0].Thicknesses[0].Profiles!;
+
+        Assert.Equal((0.05, 60d, 0.03), (copy[0].Leads!.LeadIn.Length, copy[0].Leads!.LeadIn.FeedPercent!.Value,
+            copy[0].Leads!.InsideLeadIn!.Radius));
+        Assert.Null(copy[0].Leads!.InsideLeadOut);
+        Assert.Null(copy[1].Leads);
     }
 
     [Fact]

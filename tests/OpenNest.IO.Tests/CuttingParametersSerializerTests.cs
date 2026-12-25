@@ -310,6 +310,11 @@ public class CuttingParametersSerializerTests
         Assert.Null(restored.TabConfig);
     }
 
+    [Fact]
+    public void Serialize_LeavesOutTheCutProcess_WhenNoneIsRecorded() =>
+        Assert.DoesNotContain("cutProcess", CuttingParametersSerializer.Serialize(new CuttingParameters()),
+            StringComparison.OrdinalIgnoreCase);
+
     private static CuttingParameters RoundTrip(CuttingParameters original) =>
         CuttingParametersSerializer.Deserialize(CuttingParametersSerializer.Serialize(original));
 
@@ -319,6 +324,7 @@ public class CuttingParametersSerializerTests
         MachineName = "Laser A",
         MaterialName = "Steel",
         Grade = "A36",
+        CutProcess = "O2, 5 lens",
         Thickness = 0.1875,
         Kerf = 0.018,
         PartSpacing = 0.23,

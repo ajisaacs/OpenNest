@@ -69,6 +69,22 @@ public class MachineProfilesFormsTests
             Assert.Equal(["N2", "O2, 7.5 lens"], shown.Profiles!.Select(p => p.Key));
             Assert.Equal("N2", grid.Rows[0].Cells["Gas"].Value);
 
+            // The leads dialog edits a copy: the profile's own once "Same as this thickness" is off.
+            using (var dialog = form.CreateProfileLeadsDialog(shown.Profiles![0], shown, out var editedLeads))
+            {
+                dialog.Show();
+                var same = All<CheckBox>(dialog).Single(box => box.Name == "profileLeadsSame");
+                Assert.True(same.Checked);
+                Assert.Null(editedLeads());
+                same.Checked = false;
+                Assert.True(All<TabControl>(dialog).Single().Enabled);
+                editedLeads().LeadIn.Length = 0.07;
+                Assert.NotEqual(0.07, shown.LeadIn.Length);
+                Assert.Null(shown.Profiles[0].Leads);
+            }
+            Assert.True(grid.Columns["Leads"]!.ReadOnly);
+            Assert.Single(All<Button>(page), b => b.Text == "Leads...");
+
             // A row no nest can pick is named under the table.
             grid.Rows[1].Cells["Gas"].Value = "N2";
             grid.Rows[1].Cells["Lens"].Value = "";

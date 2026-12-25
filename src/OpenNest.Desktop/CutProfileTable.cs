@@ -26,7 +26,11 @@ public static class CutProfileTable
         HoleFeed,
         Pierce,
         Library,
+        Leads,
     }
+
+    /// <summary>Whether <paramref name="column"/> only shows a value edited elsewhere (<see cref="SetLeads"/>).</summary>
+    public static bool IsReadOnly(Column column) => column == Column.Leads;
 
     /// <summary>
     /// A column's header, with <paramref name="lengthUnit"/> ("in") and
@@ -42,6 +46,7 @@ public static class CutProfileTable
         Column.HoleFeed => $"Hole feed ({rateUnit})",
         Column.Pierce => "Pierce (s)",
         Column.Library => "Library",
+        Column.Leads => "Leads",
         _ => throw new ArgumentOutOfRangeException(nameof(column)),
     };
 
@@ -59,6 +64,7 @@ public static class CutProfileTable
             Column.HoleFeed => Number(profile.HoleFeedrate),
             Column.Pierce => Number(profile.PierceSeconds),
             Column.Library => profile.Library,
+            Column.Leads => profile.Leads == null ? "" : "Own",
             _ => throw new ArgumentOutOfRangeException(nameof(column)),
         };
     }
@@ -97,6 +103,45 @@ public static class CutProfileTable
             default:
                 throw new ArgumentOutOfRangeException(nameof(column));
         }
+    }
+
+    /// <summary>
+    /// A thickness holding the leads and kerf nests cut with <paramref name="profile"/> get on
+    /// <paramref name="thickness"/>, for editing them: a copy, so nothing changes until
+    /// <see cref="SetLeads"/>.
+    /// </summary>
+    public static ThicknessConfig LeadsForEditing(CutProfileConfig profile, ThicknessConfig thickness)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(thickness);
+        var leads = (profile.Leads ?? LeadSetConfig.Of(thickness)).Copy();
+        return new ThicknessConfig
+        {
+            Value = thickness.Value,
+            Name = thickness.Name,
+            Kerf = profile.Kerf ?? thickness.Kerf,
+            LeadIn = leads.LeadIn,
+            LeadOut = leads.LeadOut,
+            InsideLeadIn = leads.InsideLeadIn,
+            InsideLeadOut = leads.InsideLeadOut,
+        };
+    }
+
+    /// <summary>
+    /// Gives <paramref name="profile"/> the leads of <paramref name="edited"/> as its own, or the
+    /// thickness's again when that is null.
+    /// </summary>
+    public static void SetLeads(CutProfileConfig profile, ThicknessConfig edited)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (edited == null)
+        {
+            profile.Leads = null;
+            return;
+        }
+        var leads = LeadSetConfig.Of(edited).Copy();
+        leads.Unknown = profile.Leads?.Unknown;
+        profile.Leads = leads;
     }
 
     /// <summary>

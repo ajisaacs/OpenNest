@@ -357,14 +357,19 @@ public sealed class MachineSettingsSource
 
     /// <summary>
     /// What no longer fits the process the nest is now cut with
-    /// (<see cref="CutProcessSwitch.Problem"/>), or null.
+    /// (<see cref="CutProcessSwitch.Problem"/> and <see cref="CutProcessSwitch.LeadProblem"/>), or null.
     /// </summary>
     public string ProcessProblem(Nest nest)
     {
         ArgumentNullException.ThrowIfNull(nest);
         var rates = ProcessPostFor(nest)?.ProcessRates(
             nest.Material?.Name ?? "", nest.Thickness, nest.Units, nest.CutProcess);
-        return CutProcessSwitch.Problem(nest, rates);
+        var problems = new[]
+        {
+            CutProcessSwitch.Problem(nest, rates),
+            CutProcessSwitch.LeadProblem(nest, FindSavedMachine(nest.Machine)),
+        }.Where(problem => problem != null).ToList();
+        return problems.Count == 0 ? null : string.Join("\n\n", problems);
     }
 
     /// <summary>
@@ -481,7 +486,7 @@ public sealed class MachineSettingsSource
     /// <summary>
     /// Why cutting settings saved with a plate of <paramref name="nest"/> are not for the job it is
     /// now, continuing "the settings were not used:": they were recorded for another machine, material
-    /// or thickness, or hold a kerf other than the process's (the machine's, for a process that gives
+    /// or thickness, hold another cut profile's leads, or hold a kerf other than the process's (the machine's, for a process that gives
     /// none). Null when they fit, and when they do not say what they were recorded for. Writes no
     /// machine.
     /// </summary>
@@ -495,6 +500,9 @@ public sealed class MachineSettingsSource
         if (!MachineCuttingDefaults.IsRecordedFor(parameters, saved?.Name ?? nest.Machine?.Name, nest))
             return $"they were recorded for {parameters.MachineName ?? "no machine"} · "
                 + CuttingJobName(parameters.MaterialName, parameters.Grade, parameters.Thickness, nest.Units);
+        if (!MachineCuttingDefaults.HasLeadsFor(parameters, saved, nest))
+            return $"their lead-ins are for {parameters.CutProcess ?? "no named process"}, not "
+                + (MachineCuttingDefaults.LeadProcess(saved, nest) ?? "the process the nest is cut with now");
         if (ProcessKerf(saved, nest) is not { } kerf || kerf.IsEqualTo(parameters.Kerf))
             return null;
         var owner = MachineProcessRates.NestRates(saved, nest, LinkedChoices(saved, nest))?.Kerf == null ? "machine" : "process";
@@ -524,10 +532,11 @@ public sealed class MachineSettingsSource
                 : "every setting but the kerf is as last edited on this PC for this job";
 
         var thickness = MachineCuttingDefaults.Find(machine, nest);
+        var leads = MachineCuttingDefaults.LeadsFor(machine, nest);
         var unset = new List<string>();
-        if (MachineCuttingDefaults.LeadInOf(thickness.LeadIn, thickness.Kerf) is null or CleanHoleLeadIn)
+        if (MachineCuttingDefaults.LeadInOf(leads.LeadIn, thickness.Kerf) is null or CleanHoleLeadIn)
             unset.Add("the outside lead-in");
-        if (MachineCuttingDefaults.LeadInOf(thickness.InsideLeadIn ?? thickness.LeadIn, thickness.Kerf) == null)
+        if (MachineCuttingDefaults.LeadInOf(leads.InsideLeadIn ?? leads.LeadIn, thickness.Kerf) == null)
             unset.Add("the inside lead-in");
         if (thickness.Cutting == null)
             unset.Add("tabs, pierce, labels and lead-in rounding");
@@ -580,9 +589,13 @@ public sealed class MachineSettingsSource
             : null;
     }
 
-    /// <summary>The machine, material and thickness cutting settings are kept for: "Fiber 1 · Mild Steel A36 0.25 in".</summary>
+    /// <summary>
+    /// The machine, material and thickness cutting settings are kept for, "Fiber 1 · Mild Steel A36
+    /// 0.25 in", and the cut profile when the leads are its own.
+    /// </summary>
     public static string CuttingSourceName(Nest nest, MachineConfig machine) =>
-        $"{machine.Name} · {CuttingJobName(nest)}";
+        $"{machine.Name} · {CuttingJobName(nest)}"
+            + (MachineCuttingDefaults.LeadProcess(machine, nest) is { } process ? $" · {process}" : "");
 
     private static string CuttingJobName(Nest nest) =>
         CuttingJobName(nest.Material.Name, nest.Material.Grade, nest.Thickness, nest.Units);
@@ -637,6 +650,7 @@ public sealed class MachineSettingsSource
         kept.MaterialName = nest.Material?.Name;
         kept.Grade = nest.Material?.Grade;
         kept.Thickness = nest.Thickness;
+        kept.CutProcess = MachineCuttingDefaults.LeadProcess(machine, nest);
         SaveLastCuttingParameters(kept);
         warn?.Invoke($"The cutting settings could not be saved to {kept.MachineName}:\n\n{error}\n\n"
             + "They are kept on this PC for this material and thickness.");

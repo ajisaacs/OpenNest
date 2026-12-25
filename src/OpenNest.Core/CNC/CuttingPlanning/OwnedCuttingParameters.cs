@@ -18,6 +18,7 @@ internal static class OwnedCuttingParameters
             MachineName = source.MachineName,
             MaterialName = source.MaterialName,
             Grade = source.Grade,
+            CutProcess = source.CutProcess,
             Thickness = Dimension(source.Thickness),
             Kerf = Dimension(source.Kerf),
             PartSpacing = Dimension(source.PartSpacing),

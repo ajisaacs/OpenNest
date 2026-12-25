@@ -30,6 +30,7 @@ public class OwnedCuttingParameterTests
             MachineName = "machine",
             MaterialName = "material",
             Grade = "grade",
+            CutProcess = "O2",
             Thickness = 0.4,
             Kerf = 0.01,
             PartSpacing = 0.1,

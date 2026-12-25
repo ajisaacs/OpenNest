@@ -9,6 +9,12 @@ namespace OpenNest.CNC.CuttingStrategy
         public string Grade { get; set; }
         public double Thickness { get; set; }
 
+        /// <summary>
+        /// The key of the machine's cut profile the leads were taken for; null when the profiles
+        /// of its thickness share one set of leads, or it has none.
+        /// </summary>
+        public string CutProcess { get; set; }
+
         public double Kerf { get; set; }
         public double PartSpacing { get; set; }
 

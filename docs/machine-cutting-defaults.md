@@ -126,7 +126,7 @@ whose post has no processes, keeps the thickness's own.
 
 A machine whose post offers no processes (the laser posts) can list them itself: each thickness's
 **Profiles** tab holds `ThicknessConfig.Profiles`, one `CutProfileConfig` per lens, nozzle and gas,
-each with an optional kerf, feed, hole feed, pierce time and control library, in the machine's units:
+each with an optional kerf, feed, hole feed, pierce time, control library and leads, in the machine's units:
 
 ```json
 "profiles": [
@@ -134,6 +134,14 @@ each with an optional kerf, feed, hole feed, pierce time and control library, in
   { "lens": "5", "nozzle": "1.5", "assistGas": "N2", "kerf": 0.008, "pierceSeconds": 0.2, "library": "MS250N2" }
 ]
 ```
+
+A profile's `leads` (`LeadSetConfig`: `leadIn`, `leadOut` and optional `insideLeadIn`,
+`insideLeadOut`, which follow the outside ones when null) replace all of the thickness's; null uses
+the thickness's. When any profile of a thickness has its own, cutting parameters record the profile
+their leads are for (`CuttingParameters.CutProcess`), so leads recorded for one process are never
+kept for another: switching the process takes the new one's leads, plates planned for the old one are
+named, and saving cutting settings writes to the profile that has its own leads. Without any, nothing
+is recorded and nests save as before.
 
 `MachineCutProfiles` offers them as `IPostProcessChoices`, so the nest picks one in Nest > Edit or the
 status bar exactly as it picks an amperage, and `LinkedMachine` fills in its rates as above (each

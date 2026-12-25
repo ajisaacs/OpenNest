@@ -193,6 +193,8 @@ way on the thickness's **Profiles** tab, one row each:
   use the thickness's own value from the **General** and **Process** tabs.
 - **Library** is the Cincinnati CL control's cut library for it. Leave it blank to pick the library
   by material, thickness and gas as usual.
+- **Leads** shows **Own** when the profile has its own lead-ins and lead-outs. To change them, select
+  the row, click **Leads...** and clear **Same as this thickness**.
 
 The first row is the default. Use **Move Up** and **Move Down** to change it. A message under the
 table names any row no nest can pick, because it has no gas, lens or nozzle or repeats another row.
@@ -206,6 +208,9 @@ Cut times, planning and common lines follow the profile's kerf, feeds and pierce
 uses the profile's gas and starts with a comment naming what to load, such as
 `( LENS 7.5 NOZZLE 2.0 GAS O2 )`. If the machine no longer has the nest's profile, the status bar
 shows it as a warning and the post refuses the nest until you pick another.
+
+If the new profile has different leads, a message names the plates that still have the old ones. Plan
+their cutting again before you post.
 
 ## The machine's post {#machine-post}
 
