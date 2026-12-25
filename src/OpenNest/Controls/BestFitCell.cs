@@ -90,7 +90,7 @@ namespace OpenNest.Controls
                 return;
 
             var font = Font;
-            var textColor = IsDarkBackground() ? Brushes.White : Brushes.Black;
+            using var textBrush = new SolidBrush(ColorShade.TextOn(ColorScheme.BackgroundColor));
             var lineHeight = font.GetHeight(g) + 1;
             var y = 2f;
 
@@ -99,16 +99,9 @@ namespace OpenNest.Controls
                 if (line.Length == 0)
                     continue;
 
-                g.DrawString(line, font, textColor, 2, y);
+                g.DrawString(line, font, textBrush, 2, y);
                 y += lineHeight;
             }
-        }
-
-        private bool IsDarkBackground()
-        {
-            var bg = ColorScheme.BackgroundColor;
-            var brightness = bg.R * 0.299 + bg.G * 0.587 + bg.B * 0.114;
-            return brightness < 128;
         }
     }
 }

@@ -28,7 +28,7 @@ namespace OpenNest.Controls
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                 | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             AutoScroll = true;
-            BackColor = ColorScheme.Default.BackgroundColor;
+            MatchScheme();
         }
 
         public ColorScheme ColorScheme
@@ -37,9 +37,16 @@ namespace OpenNest.Controls
             set
             {
                 colorScheme = value ?? ColorScheme.Default;
-                BackColor = colorScheme.BackgroundColor;
+                MatchScheme();
                 Invalidate();
             }
+        }
+
+        // The captions lie on the scheme's background, which is dark in some schemes.
+        private void MatchScheme()
+        {
+            BackColor = colorScheme.BackgroundColor;
+            ForeColor = ColorShade.TextOn(colorScheme.BackgroundColor);
         }
 
         /// <summary>The text shown when there are no sheets.</summary>

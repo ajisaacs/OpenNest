@@ -40,6 +40,10 @@ classified as `Cut` remains a cut line. Drawing geometry, layer classifications,
 cutting plans and post-processor output are not changed by the renderer. The CAD
 conversion/program-editing views retain their own source/classification colors.
 
+Text drawn straight on a scheme's background (the sheet captions under Auto Nest's
+layouts and in its review, and the best-fit cells) is black or white, whichever reads on
+that background (`ColorShade.TextOn`), so custom schemes need no text color.
+
 ## Festive schemes
 
 **Halloween**, **Christmas** and **4th of July** are built-in schemes chosen like

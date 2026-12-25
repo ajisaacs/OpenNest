@@ -52,6 +52,18 @@ public class NestReviewFormTests
     }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
 
     [Fact]
+    public void SheetCaptionsReadOnTheSchemesBackground() => StaTestThread.Run(() =>
+    {
+        using var strip = new OpenNest.Controls.SheetStripControl();
+
+        strip.ColorScheme = ColorSchemeRegistry.Get("Christmas");
+        Assert.Equal(System.Drawing.Color.White.ToArgb(), strip.ForeColor.ToArgb());
+
+        strip.ColorScheme = ColorSchemeRegistry.Get("Workshop");
+        Assert.Equal(System.Drawing.Color.Black.ToArgb(), strip.ForeColor.ToArgb());
+    }, TimeSpan.FromMinutes(1), "The STA test did not complete.");
+
+    [Fact]
     public void AnOutlinedSheetShowsItsShapeAndMeasuresUtilizationOnItsMaterial() => StaTestThread.Run(() =>
     {
         // A right triangle: half of its 96 x 48 bounding box.

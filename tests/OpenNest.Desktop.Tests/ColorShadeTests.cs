@@ -27,6 +27,20 @@ public class ColorShadeTests
         Assert.Equal(Color.FromArgb(0, 65, 136), ColorShade.Dark(Color.FromArgb(90, 150, 200, 255)));
     }
 
+    [Theory]
+    [InlineData("Classic", false)]
+    [InlineData("Workshop", false)]
+    [InlineData("Pastel", true)]
+    [InlineData("Dark", true)]
+    [InlineData("Halloween", true)]
+    [InlineData("Christmas", true)]
+    [InlineData("4th of July", true)]
+    public void TextOnASchemesBackgroundIsWhiteOnlyWhereItIsDark(string scheme, bool white)
+    {
+        Assert.Equal(white ? Color.White : Color.Black,
+            ColorShade.TextOn(ColorSchemeRegistry.Get(scheme).BackgroundColor));
+    }
+
     [Fact]
     public void SchemesWithoutAPartOutlineDarkenTheFill()
     {

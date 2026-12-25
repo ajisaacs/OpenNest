@@ -6,7 +6,7 @@ namespace OpenNest
     /// The darker shade WinForms' <c>ControlPaint.Dark</c> gives a colour, computed without
     /// WinForms so both desktop front ends outline parts alike. A port of the HLS arithmetic in
     /// dotnet/winforms (ControlPaint.HLSColor, MIT licence), including its SystemColors.Control
-    /// special case.
+    /// special case. Also picks the text color that reads on a scheme's background.
     /// </summary>
     public static class ColorShade
     {
@@ -40,6 +40,13 @@ namespace OpenNest
             var (hue, luminosity, saturation) = ToHls(color);
             var zeroLum = luminosity * (ShadowAdjustment + 1000) / 1000;
             return FromHls(hue, zeroLum - (int)(zeroLum * percOfDarkDark), saturation);
+        }
+
+        /// <summary>Black or white, whichever reads on <paramref name="background"/>.</summary>
+        public static Color TextOn(Color background)
+        {
+            var brightness = background.R * 0.299 + background.G * 0.587 + background.B * 0.114;
+            return brightness < 128 ? Color.White : Color.Black;
         }
 
         private static (int Hue, int Luminosity, int Saturation) ToHls(Color color)
