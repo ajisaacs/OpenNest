@@ -18,7 +18,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 450, "pierceSeconds": 0 }
         },
         {
@@ -28,7 +28,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 420, "pierceSeconds": 0 }
         },
         {
@@ -38,7 +38,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 275, "pierceSeconds": 0.01 }
         },
         {
@@ -48,7 +48,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 250, "pierceSeconds": 0.01 }
         },
         {
@@ -58,7 +58,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 225, "pierceSeconds": 0.1 }
         },
         {
@@ -68,7 +68,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 175, "pierceSeconds": 0.1 }
         },
         {
@@ -78,7 +78,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 155, "pierceSeconds": 0.15 }
         },
         {
@@ -88,7 +88,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 145, "pierceSeconds": 0.2 }
         },
         {
@@ -98,7 +98,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 135, "pierceSeconds": 1 }
         },
         {
@@ -108,7 +108,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 115, "pierceSeconds": 1.6 }
         },
         {
@@ -118,7 +118,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 105, "pierceSeconds": 2.1 }
         },
         {
@@ -128,7 +128,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 90, "pierceSeconds": 3.1 }
         },
         {
@@ -138,7 +138,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 80, "pierceSeconds": 4.1 }
         },
         {
@@ -148,7 +148,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 55, "pierceSeconds": 9.65 }
         }
       ]
@@ -165,7 +165,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 450, "pierceSeconds": 0 }
         },
         {
@@ -175,7 +175,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 420, "pierceSeconds": 0 }
         },
         {
@@ -185,7 +185,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 275, "pierceSeconds": 0.01 }
         },
         {
@@ -195,7 +195,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 250, "pierceSeconds": 0.01 }
         },
         {
@@ -205,7 +205,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 225, "pierceSeconds": 0.1 }
         },
         {
@@ -215,7 +215,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 175, "pierceSeconds": 0.1 }
         },
         {
@@ -225,7 +225,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 155, "pierceSeconds": 0.15 }
         },
         {
@@ -235,7 +235,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 145, "pierceSeconds": 0.2 }
         },
         {
@@ -245,7 +245,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 135, "pierceSeconds": 1 }
         },
         {
@@ -255,7 +255,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 115, "pierceSeconds": 1.6 }
         },
         {
@@ -265,7 +265,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 105, "pierceSeconds": 2.1 }
         },
         {
@@ -275,7 +275,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 90, "pierceSeconds": 3.1 }
         },
         {
@@ -285,7 +285,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 80, "pierceSeconds": 4.1 }
         },
         {
@@ -295,7 +295,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 55, "pierceSeconds": 9.65 }
         }
       ]
@@ -312,7 +312,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 45, "pierceSeconds": 13.7 }
         },
         {
@@ -322,7 +322,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 34, "pierceSeconds": 23.0 }
         },
         {
@@ -332,7 +332,7 @@
           "assistGas": "O2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 60 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 22, "pierceSeconds": 42.5 }
         }
       ]
@@ -349,7 +349,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 400, "pierceSeconds": 0 }
         },
         {
@@ -359,7 +359,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 375, "pierceSeconds": 0 }
         },
         {
@@ -369,7 +369,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 335, "pierceSeconds": 0 }
         },
         {
@@ -379,7 +379,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 305, "pierceSeconds": 0.01 }
         },
         {
@@ -389,7 +389,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 250, "pierceSeconds": 0.01 }
         },
         {
@@ -399,7 +399,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 220, "pierceSeconds": 0.05 }
         },
         {
@@ -409,7 +409,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.125, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 195, "pierceSeconds": 0.1 }
         },
         {
@@ -419,7 +419,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 170, "pierceSeconds": 0.15 }
         },
         {
@@ -429,7 +429,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 150, "pierceSeconds": 0.2 }
         },
         {
@@ -439,7 +439,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 100, "pierceSeconds": 0.35 }
         },
         {
@@ -449,7 +449,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 10 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 75, "pierceSeconds": 0.5 }
         },
         {
@@ -459,7 +459,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.25, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 55, "pierceSeconds": 0.75 }
         },
         {
@@ -469,7 +469,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.3, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 42, "pierceSeconds": 1.25 }
         },
         {
@@ -479,7 +479,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.35, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 12, "pierceSeconds": 7 }
         }
       ]
@@ -496,7 +496,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 600, "pierceSeconds": 0 }
         },
         {
@@ -506,7 +506,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 525, "pierceSeconds": 0 }
         },
         {
@@ -516,7 +516,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.05, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 475, "pierceSeconds": 0 }
         },
         {
@@ -526,7 +526,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.08, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 400, "pierceSeconds": 0 }
         },
         {
@@ -536,7 +536,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 315, "pierceSeconds": 0.01 }
         },
         {
@@ -546,7 +546,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.1, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 300, "pierceSeconds": 0.01 }
         },
         {
@@ -556,7 +556,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 30 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 250, "pierceSeconds": 0.01 }
         },
         {
@@ -566,7 +566,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.15, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.75, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.1875, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 170, "pierceSeconds": 0.1 }
         },
         {
@@ -576,7 +576,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.2, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 80, "pierceSeconds": 1 }
         },
         {
@@ -586,7 +586,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.25, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 70, "pierceSeconds": 1.5 }
         },
         {
@@ -596,7 +596,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.3, "angle": 60, "radius": 0, "feedPercent": 20 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 42, "pierceSeconds": 3 }
         },
         {
@@ -606,7 +606,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.35, "angle": 60, "radius": 0, "feedPercent": 10 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 1.25, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.3125, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 35, "pierceSeconds": 4.5 }
         },
         {
@@ -616,7 +616,7 @@
           "assistGas": "N2",
           "leadIn": { "type": "Line", "length": 0.4, "angle": 60, "radius": 0, "feedPercent": 10 },
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
-          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.02, "overtravel": 0.375, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "process": { "feedrate": 22, "pierceSeconds": 7 }
         }
       ]

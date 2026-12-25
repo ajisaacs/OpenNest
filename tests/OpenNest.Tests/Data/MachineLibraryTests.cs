@@ -98,6 +98,22 @@ public class MachineLibraryTests
         }
     }
 
+    // OpenNest cuts the spacing less the part clearance on both sides between two parts. The
+    // plasma's clearance is its whole spacing, so only wider gaps are cut there.
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void Machine_CutOffsReachBetweenParts(string file)
+    {
+        const double usualSpacing = 0.25;
+        var machine = Read(file);
+        foreach (var thickness in machine.Materials.SelectMany(m => m.Thicknesses))
+        {
+            var spacing = thickness.PartSpacing ?? usualSpacing;
+            var clearance = machine.Type == MachineType.Plasma ? 0 : thickness.CutOff.PartClearance;
+            Assert.True(thickness.CutOff.MinSegmentLength < spacing - 2 * clearance, $"{thickness.Value}");
+        }
+    }
+
     // The Phoenix post refuses a thickness its table lacks, and cuts with the table's own kerf.
     [Fact]
     public void PhoenixMachine_MatchesThePostsFirstProcessForEachThickness()

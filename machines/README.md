@@ -27,6 +27,11 @@ times include cooling and the dwell before the cut.
 - **Both lasers:** the cut-off settings and densities, and the CL-960's leads and sheet sizes, are typical
   values, not Cincinnati's. The HPR260XD's leads, cut-off settings and densities are typical values too.
 
+Cut-offs also cut the short pieces between parts: the lasers' minimum length of 0.2" suits parts 0.25"
+or more apart. If you nest closer, set **Min Segment** below your part spacing less twice the **Part
+Clearance**. On the HPR260XD the part clearance is as wide as the part spacing, to keep pierces away
+from parts, so only gaps wider than that are cut.
+
 ## Import one
 
 1. Open a file above and download it (**Download raw file**).

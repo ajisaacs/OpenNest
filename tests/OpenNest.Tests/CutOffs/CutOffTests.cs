@@ -210,6 +210,30 @@ public class CutOffTests
         Assert.Equal(50, ys[3], 6);
     }
 
+    [Theory]
+    [InlineData(0.24, 2)]
+    [InlineData(0.2, 3)]
+    public void CutOff_BetweenParts_IsTheSpacingLessTheClearanceOnBothSides(double minimum, int segments)
+    {
+        // Two 10 x 10 squares 0.25 apart, crossed by one line: 0.21 is left between them.
+        var plate = new Plate(50, 50);
+        foreach (var y in new[] { 5, 15.25 })
+        {
+            var program = new Program();
+            program.Codes.Add(new RapidMove(new Vector(20, y)));
+            program.Codes.Add(new LinearMove(new Vector(30, y)));
+            program.Codes.Add(new LinearMove(new Vector(30, y + 10)));
+            program.Codes.Add(new LinearMove(new Vector(20, y + 10)));
+            program.Codes.Add(new LinearMove(new Vector(20, y)));
+            plate.Parts.Add(new Part(new Drawing($"square {y}", program)));
+        }
+        var cutoff = new CutOff(new Vector(25, 10), CutOffAxis.Vertical);
+
+        cutoff.Regenerate(plate, new CutOffSettings { PartClearance = 0.02, MinSegmentLength = minimum });
+
+        Assert.Equal(segments, cutoff.Drawing.Program.Codes.Count(code => code is LinearMove));
+    }
+
     [Fact]
     public void CutOff_ShortSegment_FilteredByMinLength()
     {

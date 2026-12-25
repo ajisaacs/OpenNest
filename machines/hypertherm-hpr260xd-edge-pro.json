@@ -20,7 +20,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.09, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 217, "holeFeedrate": 217, "pierceSeconds": 0.2 }
@@ -34,7 +34,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.18, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 60, "holeFeedrate": 48, "pierceSeconds": 0.2 }
@@ -48,7 +48,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.125, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 190, "holeFeedrate": 76, "pierceSeconds": 0.2 }
@@ -62,7 +62,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.19, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 150, "holeFeedrate": 150, "pierceSeconds": 0.3 }
@@ -76,7 +76,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 132, "holeFeedrate": 132, "pierceSeconds": 0.3 }
@@ -90,7 +90,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 0.2313, "direction": "AwayFromOrigin" },
           "partSpacing": 0.28125,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 180, "holeFeedrate": 72, "pierceSeconds": 0.3 }
@@ -104,7 +104,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.38, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 0.325, "direction": "AwayFromOrigin" },
           "partSpacing": 0.375,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 145, "holeFeedrate": 145, "pierceSeconds": 0.4 }
@@ -118,7 +118,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.19, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 0.4188, "direction": "AwayFromOrigin" },
           "partSpacing": 0.46875,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 60, "holeFeedrate": 24, "pierceSeconds": 1 }
@@ -132,7 +132,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.5, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 0.5125, "direction": "AwayFromOrigin" },
           "partSpacing": 0.5625,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 90, "holeFeedrate": 72, "pierceSeconds": 0.6 }
@@ -146,7 +146,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.5, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 1.03125, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 1.03125, "overtravel": 0.375, "minSegmentLength": 0.9812, "direction": "AwayFromOrigin" },
           "partSpacing": 1.03125,
           "edgeSpacing": { "left": 1, "bottom": 1, "right": 1, "top": 1 },
           "process": { "feedrate": 35, "holeFeedrate": 28, "pierceSeconds": 3 }
@@ -167,7 +167,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.09, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 217, "holeFeedrate": 217, "pierceSeconds": 0.2 }
@@ -181,7 +181,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.18, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 60, "holeFeedrate": 48, "pierceSeconds": 0.2 }
@@ -195,7 +195,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.125, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 190, "holeFeedrate": 76, "pierceSeconds": 0.2 }
@@ -209,7 +209,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.19, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 150, "holeFeedrate": 150, "pierceSeconds": 0.3 }
@@ -223,7 +223,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 132, "holeFeedrate": 132, "pierceSeconds": 0.3 }
@@ -237,7 +237,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 0.2313, "direction": "AwayFromOrigin" },
           "partSpacing": 0.28125,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 180, "holeFeedrate": 72, "pierceSeconds": 0.3 }
@@ -251,7 +251,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.38, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 0.325, "direction": "AwayFromOrigin" },
           "partSpacing": 0.375,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 145, "holeFeedrate": 145, "pierceSeconds": 0.4 }
@@ -265,7 +265,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.19, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 0.4188, "direction": "AwayFromOrigin" },
           "partSpacing": 0.46875,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 60, "holeFeedrate": 24, "pierceSeconds": 1 }
@@ -279,7 +279,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.5, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 0.5125, "direction": "AwayFromOrigin" },
           "partSpacing": 0.5625,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 90, "holeFeedrate": 72, "pierceSeconds": 0.6 }
@@ -293,7 +293,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.5, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 1.03125, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 1.03125, "overtravel": 0.375, "minSegmentLength": 0.9812, "direction": "AwayFromOrigin" },
           "partSpacing": 1.03125,
           "edgeSpacing": { "left": 1, "bottom": 1, "right": 1, "top": 1 },
           "process": { "feedrate": 35, "holeFeedrate": 28, "pierceSeconds": 3 }
@@ -314,7 +314,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 60, "holeFeedrate": 36, "pierceSeconds": 0.3 }
@@ -328,7 +328,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.25, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.25, "overtravel": 0.25, "minSegmentLength": 0.2, "direction": "AwayFromOrigin" },
           "partSpacing": 0.25,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 75, "holeFeedrate": 75, "pierceSeconds": 0.4 }
@@ -342,7 +342,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line", "length": 0.38, "angle": 90, "radius": 0 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 1, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.28125, "overtravel": 0.25, "minSegmentLength": 0.2313, "direction": "AwayFromOrigin" },
           "partSpacing": 0.28125,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 50, "holeFeedrate": 40, "pierceSeconds": 0.8 }
@@ -356,7 +356,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.375, "overtravel": 0.375, "minSegmentLength": 0.325, "direction": "AwayFromOrigin" },
           "partSpacing": 0.375,
           "edgeSpacing": { "left": 0.5, "bottom": 0.5, "right": 0.5, "top": 0.5 },
           "process": { "feedrate": 30, "holeFeedrate": 24, "pierceSeconds": 1.3 }
@@ -370,7 +370,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.46875, "overtravel": 0.375, "minSegmentLength": 0.4188, "direction": "AwayFromOrigin" },
           "partSpacing": 0.46875,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 25, "holeFeedrate": 20, "pierceSeconds": 0.8 }
@@ -384,7 +384,7 @@
           "leadOut": { "type": "None", "length": 0, "angle": 90, "radius": 0 },
           "insideLeadIn": { "type": "Line + Arc", "length": 0.25, "angle": 135, "radius": 0.125 },
           "insideLeadOut": { "type": "Line", "length": 0.125, "angle": 45, "radius": 0 },
-          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 1.5, "direction": "AwayFromOrigin" },
+          "cutOff": { "partClearance": 0.5625, "overtravel": 0.375, "minSegmentLength": 0.5125, "direction": "AwayFromOrigin" },
           "partSpacing": 0.5625,
           "edgeSpacing": { "left": 0.75, "bottom": 0.75, "right": 0.75, "top": 0.75 },
           "process": { "feedrate": 15, "holeFeedrate": 9, "pierceSeconds": 1.3 }
