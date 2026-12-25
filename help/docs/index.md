@@ -56,6 +56,7 @@ and connect each PC to it with **File > Storage Mode...**.
 - Use the search box at the top of this window to find any topic.
 - **Help > Check for Updates...** and **Help > About OpenNest** show which version you
   have; see [Updates](nest-settings.md#updates).
+- If something doesn't work, see [Report a problem](support.md) for where to send it.
 
 ## Follow along with sample parts
 

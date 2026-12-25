@@ -112,6 +112,10 @@ All nesting engines (Default, Irregular, Rectangles, Circles, Raster and FlatBar
 
 SVG import reads files from design generators such as [Boxes.py](https://github.com/florianfesti/boxes), which makes around 200 laser-cut boxes, trays and drawers from a few dimensions; see [Designs from Boxes.py](help/docs/cad-converter.md#boxes-py) in the user guide.
 
+## Support
+
+Report bugs and ideas as [GitHub issues](https://github.com/ajisaacs/OpenNest/issues/new/choose). Issues are public, so email nests and drawings from real work to [opennest.support@gmail.com](mailto:opennest.support@gmail.com) instead. [Report a problem](help/docs/support.md) lists what to include and how your files are handled.
+
 ## Status & License
 
 Actively developed; core workflows run end-to-end from DXF import to G-code. Contributions welcome. MIT licensed — see [LICENSE](LICENSE).
