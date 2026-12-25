@@ -93,6 +93,23 @@ namespace OpenNest.Forms
             Settings.Default.Save();
         }
 
+        /// <summary>Opens the Auto Nest dialog at the size it last closed at; it still centers on its owner.</summary>
+        public static void LoadAutoNest(Form form)
+        {
+            if (IsRestorableSize(Settings.Default.AutoNestWindowSize, form.MinimumSize, Screen.PrimaryScreen.WorkingArea.Size))
+                form.Size = Settings.Default.AutoNestWindowSize;
+        }
+
+        /// <summary>Remembers the Auto Nest dialog's restored size.</summary>
+        public static void SaveAutoNest(Form form)
+        {
+            var (bounds, _) = SavedPlacement(form.WindowState, form.Bounds, form.RestoreBounds);
+            if (bounds.Size == Settings.Default.AutoNestWindowSize)
+                return;
+            Settings.Default.AutoNestWindowSize = bounds.Size;
+            Settings.Default.Save();
+        }
+
         /// <summary>
         /// One-time upgrade: converts a legacy .nstdot nest template
         /// (NestTemplatePath setting) into defaults.json, then clears the

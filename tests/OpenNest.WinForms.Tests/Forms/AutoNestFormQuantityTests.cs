@@ -50,6 +50,46 @@ public class AutoNestFormQuantityTests
         });
     }
 
+    [Fact]
+    public void StartNeedsAPartToNestAndTheSummaryNamesPartsAndStock() => RunSta(() =>
+    {
+        var (nest, _) = NestWithPlacedParts(required: 5, placed: 5);
+        using var form = new AutoNestForm(nest);
+        GetGrid(form);
+        var start = Assert.IsType<Button>(form.Controls.Find("acceptButton", true).Single());
+        var summary = Assert.IsType<Label>(form.Controls.Find("summaryLabel", true).Single());
+        Assert.False(start.Enabled);
+
+        form.LoadPartQuantities(remaining: false);
+        Assert.True(start.Enabled);
+        Assert.Equal("5 parts from 1 drawing · sheets like the current plate", summary.Text);
+
+        form.OptimizePlateSize = true;
+        Assert.Equal("5 parts from 1 drawing · 9 sheet sizes", summary.Text);
+        form.PlateSource = OpenNest.Engine.Jobs.NestPlateSource.Current;
+        Assert.Equal("5 parts from 1 drawing · current plates only", summary.Text);
+    });
+
+    [Fact]
+    public void PartsAndStockShowTogetherAtTheSmallestSize() => RunSta(() =>
+    {
+        var (nest, _) = NestWithPlacedParts(required: 5, placed: 2);
+        using var form = new AutoNestForm(nest) { OptimizePlateSize = true, ServerNestingAvailable = true };
+        form.Show();
+        Assert.Equal("acceptButton", form.ActiveControl?.Name);
+        form.Size = form.MinimumSize;
+        Application.DoEvents();
+
+        foreach (var name in new[] { "partsGrid", "plateGrid", "minRemnantBox", "oneWayBox", "nestOnServerBox", "acceptButton" })
+        {
+            var control = form.Controls.Find(name, true).Single();
+            var bounds = form.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
+            Assert.True(control.Visible && control.Height > 10, name);
+            Assert.True(form.ClientRectangle.Contains(bounds), $"{name}: {bounds}");
+        }
+        Assert.True(form.Controls.Find("plateGrid", true).Single().Height > 100);
+    });
+
     private static (Nest Nest, Drawing Drawing) NestWithPlacedParts(int required, int placed)
     {
         var drawing = new Drawing("bracket", new Program()) { Quantity = { Required = required } };

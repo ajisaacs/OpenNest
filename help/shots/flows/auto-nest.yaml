@@ -1,6 +1,6 @@
 description: >
   Auto Nest pictures (auto-nest.md): Drawing Properties with Allow common line, the
-  dialog's Parts and Plates tabs with their lists open, Stock Options, and the review of
+  dialog with its lists open, the sheet sizes, and the review of
   a one-layout result. Starts from help/samples/auto-nest.nest: the four sample drawings,
   none nested yet.
 steps:
@@ -15,22 +15,20 @@ steps:
   - click: {window: props, button: OK}
 
   - click: {control: Auto Nest}
-  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait_window: {title: ^Auto Nest$, as: auto}
   - wait: 1
-  # Wide enough for every column of the Parts grid and the engine list's descriptions.
-  - move_window: {window: auto, x: 380, y: 150, width: 720, height: 596}
+  # The dialog remembers its size, so set it.
+  - move_window: {window: auto, x: 180, y: 120, width: 976, height: 639}
   - wait: 1
   - capture: {name: auto-nest-parts, window: auto}
 
-  - select_tab: {window: auto, tab: Plates}
-  - wait: 1
   - keys: {window: auto, id: engineComboBox, text: '{F4}'}
   - wait: 1
-  - capture: {name: auto-nest-engines, window: auto}
+  - capture: {name: auto-nest-engines, window: auto, margin: [0, 0, 0, 124], blur: [[0, 632, 102, 124], [723, 632, 239, 124]]}
   - keys: {window: auto, id: engineComboBox, text: '{F4}'}
   - keys: {window: auto, id: commonLineComboBox, text: '{F4}'}
   - wait: 1
-  - capture: {name: auto-nest-common-lines, window: auto}
+  - capture: {name: auto-nest-common-lines, window: auto, margin: [0, 0, 0, 30]}
   - keys: {window: auto, id: commonLineComboBox, text: '{F4}'}
   - click: {window: auto, id: optimizePlateSizeBox, wait: 1}
   - capture: {name: auto-nest-stock, window: auto}
@@ -38,7 +36,7 @@ steps:
   # Rectangles on the nest's own plate size finds one layout, so the review opens.
   - click: {window: auto, id: optimizePlateSizeBox, wait: 0.5}
   - keys: {window: auto, id: engineComboBox, text: '{DOWN}'}
-  - click: {window: auto, button: Accept}
+  - click: {window: auto, button: Start Nesting}
   - wait_window: {title: ^Review Auto Nest, timeout: 240}
   - wait: 1
   - capture: {name: auto-nest-review, window: ^Review Auto Nest}

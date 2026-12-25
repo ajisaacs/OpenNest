@@ -33,12 +33,12 @@ steps:
   - capture: first-nest-drawings
 
   - click: {control: Auto Nest}
-  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait_window: {title: ^Auto Nest$, as: auto}
+  - wait: 1
+  - move_window: {window: auto, x: 180, y: 120, width: 976, height: 639}
   - wait: 1
   - capture: {name: first-nest-autonest, window: auto}
-  - select_tab: {window: auto, tab: Plates}
-  - capture: {name: first-nest-autonest-plates, window: auto}
-  - click: {window: auto, button: Accept}
+  - click: {window: auto, button: Start Nesting}
   - wait_window: ^Nesting Progress
   # This job ends with two top layouts, so the window waits as "Nesting Finished" with the
   # best layout picked: capture it there (green line, TOP LAYOUTS) and use that layout,

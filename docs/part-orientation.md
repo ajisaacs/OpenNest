@@ -10,7 +10,7 @@ wherever they fit.
 - `OneWay`: after the engine, `OrientationTidy` turns copies back to their type's most common
   orientation on each sheet where they fit in place. The engines themselves search as before.
 
-The WinForms Auto Nest dialog sets it (Plates tab, "Minimize rotations") and the nest keeps
+The WinForms Auto Nest dialog sets it ("Minimize rotations") and the nest keeps
 the last choice Auto Nest ran with; both desktops' Nest Defaults ("Minimize rotations") set it
 for new nests, and Avalonia's Auto Nest uses the nest's choice.
 `NestJobOptions.PartOrientation` carries it to the pipeline: Make Nests, re-nests and MCP

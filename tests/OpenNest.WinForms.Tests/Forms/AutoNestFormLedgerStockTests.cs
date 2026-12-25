@@ -73,7 +73,6 @@ public class AutoNestFormLedgerStockTests
         using var form = new LedgerTestForm();
         form.LoadPlateOptions(new List<PlateOption> { new() { Width = 48, Length = 96, Quantity = 2 } }, 0.5);
         var grid = GetGrid(form);
-        ((TabControl)form.Controls.Find("tabControl", true).Single()).SelectedIndex = 1;
         form.Show();
         grid.Focus();
         grid.CurrentCell = grid.Rows[0].Cells[QuantityColumn(grid)];

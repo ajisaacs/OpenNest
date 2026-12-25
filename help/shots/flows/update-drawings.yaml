@@ -32,9 +32,9 @@ steps:
 
   # Place the parts.
   - click: {control: Auto Nest}
-  - wait_window: {title: ^AutoNest$, as: auto}
+  - wait_window: {title: ^Auto Nest$, as: auto}
   - wait: 1
-  - click: {window: auto, button: Accept}
+  - click: {window: auto, button: Start Nesting}
   # Two top layouts: take the best one.
   - wait_window: {title: ^Nesting Finished, as: finished, timeout: 120}
   - click: {window: finished, button: Use This Layout, wait: 4}

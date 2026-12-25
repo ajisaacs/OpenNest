@@ -2,26 +2,26 @@
   "source": "raw/auto-nest-common-lines.png",
   "crop": [
     0,
-    400,
-    706,
-    189
+    500,
+    962,
+    137
   ],
   "annotations": [
     {
       "type": "box",
       "rect": [
-        125,
-        490,
-        192,
-        78
+        401,
+        554,
+        174,
+        80
       ]
     },
     {
       "type": "callout",
       "n": 1,
       "at": [
-        317,
-        494
+        488,
+        540
       ]
     }
   ]

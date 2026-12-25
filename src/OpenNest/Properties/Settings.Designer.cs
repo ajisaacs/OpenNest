@@ -695,5 +695,18 @@ namespace OpenNest.Properties {
                 this["PackageFolder"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0, 0")]
+        // The Auto Nest dialog's restored size; empty until it first closes.
+        public global::System.Drawing.Size AutoNestWindowSize {
+            get {
+                return ((global::System.Drawing.Size)(this["AutoNestWindowSize"]));
+            }
+            set {
+                this["AutoNestWindowSize"] = value;
+            }
+        }
     }
 }

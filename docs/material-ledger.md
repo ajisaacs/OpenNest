@@ -18,7 +18,7 @@ with the key encrypted by DPAPI for the current Windows user. The key never goes
 `defaults.json` or a nest file. **Test** makes the same request with a material no
 mapping names, so it reports the connection as working when ML answers `mapped: false`.
 
-**Request.** **Load from ledger** above the Stock Options grid calls
+**Request.** **Load from ledger** below Auto Nest's sheet sizes calls
 `GET {url}/api/stock/opennest?material=&grade=&thicknessIn=` with the `X-Api-Key`
 header and a 5 s timeout. The request sends the nest's `Material.Name`, its `Material.Grade`
 and the thickness converted to inches (rounded to 4 places). ML resolves its own

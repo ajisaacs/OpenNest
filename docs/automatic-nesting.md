@@ -54,7 +54,7 @@ New sheets never go onto an empty plate holding grain marks placed by hand (`Pla
 
 Each stage asks only for what earlier stages placed less. New sheets go onto the untouched trailing sheet or newly created plates, never onto an empty plate you set up. As in New mode, an empty plate that receives a layout is cut once: its `Plate.Quantity` is reset to 1. The proposal is reviewed once (parts already on a plate show in one gray, and existing plates are titled "Plate N (existing)"), and kept in one undo record; a plate that changed in the meantime refuses the whole commit. Whole-job placements still never go onto an occupied plate. Leftover fill makes no common lines; the whole-job stages keep the dialog's choice. Nest on the server lays out new plates only and runs only built-in engines, so it is disabled unless Plates is New plates and a built-in engine is selected.
 
-Stock Options offers sheet sizes and salvage settings; minimum salvage size is part of that section, not a Part-First option. When enabled, its grid keeps a blank last row for adding another size (`W x L`) and cost, including after loading saved options. Unused blank rows are not offered as stock. The maximum remains 100 physical sheets per run.
+The dialog shows parts and stock side by side. **Choose from these sheet sizes** (the stock options) offers sheet sizes and salvage settings; minimum salvage size is part of that section, not a Part-First option. When enabled, its grid keeps a blank last row for adding another size (`W x L`) and cost, including after loading saved options. Unused blank rows are not offered as stock. The maximum remains 100 physical sheets per run.
 
 Progress is owned and modal so the input drawings cannot be edited while a worker uses them. Stop or closing progress cancels and discards the whole proposal. The dialog waits for the worker to finish. **Use This Layout** (below) is the only way to end the search early with something to keep, and what it keeps is validated like any result. A plug-in that ignores the cancellation token cannot commit its late result.
 
@@ -129,7 +129,7 @@ Response archive schema 5 adds `Unplaced`; earlier archives load it empty (not r
 
 ## Stock costs
 
-Auto Nest Stock Options accepts a generic **per physical sheet** Cost. Enter positive
+The Auto Nest sheet sizes accept a generic **per physical sheet** Cost. Enter positive
 finite costs on every active row in one common unit (purchase price, area, or another
 consistent scalar). All-zero rows retain legacy area scoring: zero means unspecified,
 not free stock. Negative/nonfinite costs and mixed zero/positive rows are rejected

@@ -93,22 +93,18 @@ The [CAD Converter](cad-converter.md) page covers the rest of this window.
 
 ## Run Auto Nest {#run-auto-nest}
 
-![Auto Nest dialog, Parts tab](images/first-nest-autonest.png)
+![Auto Nest dialog](images/first-nest-autonest.png)
 
-1. **Qty** comes from the CAD Converter. Change it here if you need to. The other
-   columns set each part's nesting priority and the range of rotations it may use. The
-   defaults suit most jobs.
-2. The **Plates** tab picks the nesting engine and the sheet stock.
-3. Click **Accept** to start nesting.
-
-![Auto Nest dialog, Plates tab](images/first-nest-autonest-plates.png)
-
-1. **Nest Engine.** Different engines suit different jobs. The engine chosen on the
+1. **Nest** is how many of each part to nest, from the quantities you gave in the CAD
+   Converter. Change it here if you need to. **Priority** and **Rotation** set which parts
+   go first and how each may be turned. The defaults suit most jobs.
+2. **Choose from these sheet sizes.** Turn this on to offer several sheet sizes, with
+   their costs. Leave it off to nest on the nest's default sheet.
+3. **Nest Engine.** Different engines suit different jobs. The engine chosen on the
    toolbar is selected here.
-2. **Stock Options.** Turn this on to offer several sheet sizes, with their costs.
-   Leave it off to nest on the nest's default sheet.
-3. **Common Lines.** Leave it **Off** for this tutorial. See
+4. **Common Lines.** Leave it **Off** for this tutorial. See
    [Common lines](auto-nest.md#common-lines) for parts that share an edge.
+5. Click **Start Nesting**.
 
 While it runs, the **Nesting Progress** window lists the best layouts found so far under
 **TOP LAYOUTS**. **Stop** throws the run away and leaves your nest as it was. When the

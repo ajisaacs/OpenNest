@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using OpenNest.CommonLines;
 using OpenNest.Controls;
 using OpenNest.Data.MaterialLedger;
+using OpenNest.Desktop;
 using OpenNest.Engine;
 using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
@@ -47,29 +48,33 @@ namespace OpenNest.Forms
             LoadEngines();
             LoadDrawings(nest);
             LoadDefaultPlateOptions();
-            SetPlateOptimizerVisible(false);
+            minRemnantUnitsLabel.Text = UnitsHelper.GetShortString(nest.Units);
             UpdateLedgerButton();
             CommonLineUsage = nest?.CommonLineUsage ?? CommonLineUsage.Off;
             PartOrientation = nest?.PartOrientation ?? PartOrientation.Any;
             // Always opens on New plates, so Current is never reused by accident.
             PlateSource = NestPlateSource.New;
-            ledgerToolTip.SetToolTip(plateSourceComboBox,
+            toolTip.SetToolTip(plateSourceComboBox,
                 "New plates: lay out fresh sheets (the stock options below, or sheets like the current plate).\n"
                 + "Current plates only: fill the free space beside parts already placed, then the nest's empty "
                 + "plates, and create no plate.\n"
                 + "Current, then new: current plates first, then new sheets for what remains.");
-            ledgerToolTip.SetToolTip(commonLineComboBox,
+            toolTip.SetToolTip(commonLineComboBox,
                 "Place parts one kerf apart so they share a cut. Only drawings with \"Allow common line\" "
                 + "set in Drawing Properties take part. \"When it adds parts\" keeps a common-line layout only "
                 + "when it places more parts or uses fewer sheets; \"Whenever available\" also takes one that "
                 + "shortens the cut or uses less material, never at the cost of a part.");
 
-            ledgerToolTip.SetToolTip(oneWayBox,
+            toolTip.SetToolTip(oneWayBox,
                 "After nesting, turn copies lying differently from the rest of their part on a sheet back "
                 + "the same way, so they stack without turning, wherever they fit where they lay. Turns the "
                 + "layout needs, like paired triangles, stay; the nest never gets worse.");
 
             partsGrid.DataError += PartsGrid_DataError;
+            UpdateStockOptions();
+            MainWindowSettings.LoadAutoNest(this);
+            // Enter starts the run as the dialog opens, rather than pressing the first button.
+            ActiveControl = acceptButton.Enabled ? acceptButton : partsGrid;
         }
 
         /// <summary>Whether the run turns copies back one way after nesting; saved to the nest when accepted.</summary>
@@ -115,8 +120,7 @@ namespace OpenNest.Forms
 
         private void plateSourceComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            // Current plates only never lays out new stock, so the stock options do not apply.
-            plateOptimizerGroup.Enabled = PlateSource != NestPlateSource.Current;
+            UpdateStockOptions();
             UpdateNestOnServerBox();
         }
 
@@ -153,7 +157,7 @@ namespace OpenNest.Forms
             var builtIn = NestingEngineRegistry.IsBuiltIn(EngineName);
             var newPlates = PlateSource == NestPlateSource.New;
             nestOnServerBox.Enabled = builtIn && newPlates;
-            ledgerToolTip.SetToolTip(nestOnServerBox, !builtIn
+            toolTip.SetToolTip(nestOnServerBox, !builtIn
                 ? "Plug-in engines run only on this PC."
                 : !newPlates
                     ? "Server nesting lays out new plates only; current plates are nested on this PC."
@@ -202,91 +206,66 @@ namespace OpenNest.Forms
 
         private void SetupPartsGrid()
         {
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "DrawingName",
-                    HeaderText = "Drawing Name",
-                    Width = 130,
-                    ReadOnly = true,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
-            var requiredColumn = new DataGridViewTextBoxColumn
+            partsGrid.Columns.Add(new DataGridViewTextBoxColumn
             {
-                DataPropertyName = "Required",
-                HeaderText = "Required",
-                ToolTipText = "The drawing's required quantity.",
-                Width = 62,
+                DataPropertyName = "DrawingName",
+                HeaderText = "Drawing",
                 ReadOnly = true,
+                Width = 130,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-            };
-            requiredColumn.DefaultCellStyle.ForeColor = System.Drawing.SystemColors.GrayText;
-            partsGrid.Columns.Add(requiredColumn);
-            var placedColumn = new DataGridViewTextBoxColumn
+            });
+            AddNumberColumn("Required", "Required", 62, "The drawing's required quantity.", isReadOnly: true);
+            AddNumberColumn("Placed", "Placed", 55, "Parts of the drawing already placed on the nest's plates.", isReadOnly: true);
+            AddNumberColumn("Quantity", "Nest", 50, "How many of the drawing this Auto Nest places.");
+            AddNumberColumn("Priority", "Priority", 55, "Higher numbers are placed first.");
+            partsGrid.Columns.Add(new DataGridViewLinkColumn
             {
-                DataPropertyName = "Placed",
-                HeaderText = "Placed",
-                ToolTipText = "Parts of the drawing already placed on the nest's plates.",
-                Width = 55,
+                DataPropertyName = "Rotation",
+                HeaderText = "Rotation",
+                ToolTipText = "How the part may be turned. Click a row's to change it.",
+                MinimumWidth = 110,
                 ReadOnly = true,
+                TrackVisitedState = false,
+                // Set, or a selected cell draws its link white on the grid's pale selection.
+                LinkColor = System.Drawing.Color.FromArgb(0, 90, 170),
+                ActiveLinkColor = System.Drawing.Color.FromArgb(0, 90, 170),
+                LinkBehavior = LinkBehavior.HoverUnderline,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-            };
-            placedColumn.DefaultCellStyle.ForeColor = System.Drawing.SystemColors.GrayText;
-            partsGrid.Columns.Add(placedColumn);
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "Quantity",
-                    HeaderText = "Qty",
-                    ToolTipText = "How many of the drawing this Auto Nest places.",
-                    Width = 45,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "Priority",
-                    HeaderText = "Priority",
-                    Width = 52,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "RotationStart",
-                    HeaderText = "Rot Start",
-                    Width = 62,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "RotationEnd",
-                    HeaderText = "Rot End",
-                    Width = 57,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
-            partsGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "StepAngle",
-                    HeaderText = "Step",
-                    Width = 45,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
+            });
 
+            partsGrid.CellClick += PartsGrid_CellClick;
+            partsGrid.CellFormatting += PartsGrid_CellFormatting;
             partsGrid.CellValueChanged += PartsGrid_CellValueChanged;
             partsGrid.CurrentCellDirtyStateChanged += (s, e) =>
             {
                 if (partsGrid.IsCurrentCellDirty)
                     partsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
+        }
+
+        private void AddNumberColumn(string property, string header, int width, string toolTipText, bool isReadOnly = false)
+        {
+            var column = new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = property,
+                HeaderText = header,
+                ToolTipText = toolTipText,
+                Width = width,
+                ReadOnly = isReadOnly,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+            };
+            AlignRight(column);
+            if (isReadOnly)
+                column.DefaultCellStyle.ForeColor = System.Drawing.SystemColors.GrayText;
+            partsGrid.Columns.Add(column);
+        }
+
+        private static void AlignRight(DataGridViewColumn column)
+        {
+            // A sortable header keeps room for its arrow, which would push its text off the numbers.
+            column.SortMode = DataGridViewColumnSortMode.NotSortable;
+            column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
 
         private void SetupPlateGrid()
@@ -315,23 +294,25 @@ namespace OpenNest.Forms
                 DataPropertyName = "Quantity",
                 HeaderText = "Qty",
                 ToolTipText = "Sheets on hand. Blank offers the size without limit.",
-                Width = 55,
+                Width = 65,
+                MinimumWidth = 65,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
             };
+            AlignRight(quantityColumn);
             // A blank cell binds as null (unlimited), not DBNull.
             quantityColumn.DefaultCellStyle.DataSourceNullValue = null;
             quantityColumn.DefaultCellStyle.NullValue = "";
             plateGrid.Columns.Add(quantityColumn);
-            plateGrid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = "Cost",
-                    HeaderText = "Cost",
-                    ToolTipText = "Per physical sheet, in one common unit. Use zero on every row for area scoring, or positive costs on every row. Salvage credits cost proportionally; set salvage to zero for purchase totals.",
-                    Width = 70,
-                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                }
-            );
+            var costColumn = new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = "Cost",
+                HeaderText = "Cost",
+                ToolTipText = "Per physical sheet, in one common unit. Use zero on every row for area scoring, or positive costs on every row. Salvage credits cost proportionally; set salvage to zero for purchase totals.",
+                Width = 70,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+            };
+            AlignRight(costColumn);
+            plateGrid.Columns.Add(costColumn);
 
             plateGrid.Columns.Add(
                 new DataGridViewTextBoxColumn
@@ -340,7 +321,7 @@ namespace OpenNest.Forms
                     HeaderText = "Source",
                     ToolTipText = "Where a ledger row's stock comes from. \"for {grade}\" marks a substitute MaterialLedger accepts in place of the nest's grade.",
                     ReadOnly = true,
-                    Width = 160,
+                    MinimumWidth = 100,
                     AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 }
             );
@@ -350,7 +331,13 @@ namespace OpenNest.Forms
             plateGrid.CellBeginEdit += PlateGrid_CellBeginEdit;
             plateGrid.CellFormatting += PlateGrid_CellFormatting;
             plateGrid.CellToolTipTextNeeded += PlateGrid_CellToolTipTextNeeded;
-            plateGrid.CellValueChanged += (s, e) => UpdateLedgerSummary();
+            plateGrid.CellPainting += PlateGrid_CellPainting;
+            plateGrid.CellValueChanged += (s, e) =>
+            {
+                UpdateLedgerSummary();
+                UpdateSummary();
+            };
+            plateGrid.RowsRemoved += (s, e) => UpdateSummary();
             // Commit a Use tick at once so the summary line follows it.
             plateGrid.CurrentCellDirtyStateChanged += (s, e) =>
             {
@@ -565,6 +552,7 @@ namespace OpenNest.Forms
         {
             // Closing the dialog abandons a ledger request still in flight.
             ledgerCancellation?.Cancel();
+            MainWindowSettings.SaveAutoNest(this);
             base.OnFormClosed(e);
         }
 
@@ -617,6 +605,7 @@ namespace OpenNest.Forms
                 optimizePlateSizeBox.Checked = true;
             }
             SalvageRate = salvageRate;
+            UpdateSummary();
         }
 
         private void LoadDefaultPlateOptions()
@@ -637,36 +626,51 @@ namespace OpenNest.Forms
             plateGrid.DataSource = items;
         }
 
-        private void optimizePlateSizeBox_CheckedChanged(object sender, EventArgs e)
-        {
-            SetPlateOptimizerVisible(optimizePlateSizeBox.Checked);
-        }
+        private void optimizePlateSizeBox_CheckedChanged(object sender, EventArgs e) => UpdateStockOptions();
 
-        private void SetPlateOptimizerVisible(bool visible)
+        /// <summary>Shows the sheet sizes only while the run offers them, and otherwise says which sheets it uses.</summary>
+        private void UpdateStockOptions()
         {
-            plateGrid.Visible = visible;
-            ledgerButton.Visible = visible;
-            ledgerSummaryLabel.Visible = visible;
-            salvageRateLabel.Visible = visible;
-            salvageRateBox.Visible = visible;
-            salvageRatePercentLabel.Visible = visible;
-            minRemnantLabel.Visible = visible;
-            minRemnantBox.Visible = visible;
+            // Current plates only never lays out new stock, so the sheet sizes do not apply.
+            var usesNewSheets = PlateSource != NestPlateSource.Current;
+            optimizePlateSizeBox.Enabled = usesNewSheets;
+            plateGrid.Visible = OptimizePlateSize;
+            ledgerTable.Visible = OptimizePlateSize;
+            salvagePanel.Visible = OptimizePlateSize;
+            stockHintLabel.Visible = !OptimizePlateSize;
+            stockHintLabel.Text = usesNewSheets
+                ? "New sheets match the plate you are looking at, with its size and spacing. "
+                    + "Tick the box to let Auto Nest choose from several sizes."
+                : "Only the nest's current plates are used. No new sheets are added.";
+            UpdateSummary();
         }
 
         private void UpdateSummary()
         {
-            var gridItems = partsGrid.DataSource as List<DataGridViewItem>;
-            if (gridItems == null)
-            {
-                summaryLabel.Text = "";
+            // The combo boxes report their first selection while the form is still being built.
+            if (partsGrid.DataSource is not List<DataGridViewItem> gridItems)
                 return;
-            }
 
-            var totalQty = gridItems.Sum(i => System.Math.Max(0, i.Quantity));
+            var partCount = gridItems.Sum(i => System.Math.Max(0, i.Quantity));
             var drawingCount = gridItems.Count(i => i.Quantity > 0);
-            summaryLabel.Text = $"{totalQty} parts across {drawingCount} drawings";
+            summaryLabel.Text = partCount == 0
+                ? "No parts to nest. Enter a Nest quantity to start."
+                : $"{Count(partCount, "part")} from {Count(drawingCount, "drawing")} · {DescribeStock()}";
+            acceptButton.Enabled = partCount > 0;
         }
+
+        private string DescribeStock()
+        {
+            if (PlateSource == NestPlateSource.Current)
+                return "current plates only";
+            var sizeCount = OptimizePlateSize && plateGrid.DataSource is BindingList<PlateOptionItem> sizes
+                ? sizes.Count(i => i.Use && !string.IsNullOrWhiteSpace(i.Size))
+                : 0;
+            var newSheets = sizeCount > 0 ? Count(sizeCount, "sheet size") : "sheets like the current plate";
+            return PlateSource == NestPlateSource.Both ? $"current plates, then {newSheets}" : newSheets;
+        }
+
+        private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 
         private void loadRequiredButton_Click(object sender, EventArgs e) => LoadPartQuantities(remaining: false);
 
@@ -694,9 +698,50 @@ namespace OpenNest.Forms
         {
             if (e.RowIndex < 0)
                 return;
-            if (partsGrid.Columns[e.ColumnIndex].DataPropertyName == "Quantity")
-                UpdateSummary();
+            if (partsGrid.Columns[e.ColumnIndex].DataPropertyName != "Quantity")
+                return;
+            UpdateSummary();
+            // The whole row dims or undims with its quantity.
+            partsGrid.InvalidateRow(e.RowIndex);
         }
+
+        private DataGridViewItem PartAt(int rowIndex) =>
+            partsGrid.DataSource is List<DataGridViewItem> items && rowIndex >= 0 && rowIndex < items.Count
+                ? items[rowIndex]
+                : null;
+
+        // A drawing already fully placed and left out of the run steps back.
+        private void PartsGrid_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (PartAt(e.RowIndex) is { Quantity: < 1, IsFullyPlaced: true })
+                e.CellStyle.ForeColor = System.Drawing.SystemColors.GrayText;
+        }
+
+        private int RotationColumnIndex => partsGrid.Columns.Count - 1;
+
+        private void PartsGrid_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex == RotationColumnIndex)
+                EditRotation(e.RowIndex);
+        }
+
+        /// <summary>Opens the row's rotation limits; they apply to this run only.</summary>
+        internal void EditRotation(int rowIndex)
+        {
+            var part = PartAt(rowIndex);
+            using var form = new RotationLimitsForm(part.DrawingName, part.RotationStartRadians, part.RotationEndRadians,
+                part.StepAngleRadians, part.RefDrawing.Constraints.Allow180Equivalent);
+            if (ShowRotationDialog(form) != DialogResult.OK)
+                return;
+            part.RotationStartRadians = form.StartRadians;
+            part.RotationEndRadians = form.EndRadians;
+            part.StepAngleRadians = form.StepRadians;
+            partsGrid.InvalidateRow(rowIndex);
+            partsGrid.AutoResizeColumn(RotationColumnIndex, DataGridViewAutoSizeColumnMode.AllCells);
+        }
+
+        /// <summary>Shows the rotation dialog; the form's tests replace it.</summary>
+        internal virtual DialogResult ShowRotationDialog(RotationLimitsForm form) => form.ShowDialog(this);
 
         /// <summary>True when the ledger is set up on this PC; the form's tests replace it.</summary>
         internal virtual bool LedgerConfigured => MaterialLedgerStore.Settings.IsConfigured;
@@ -726,7 +771,7 @@ namespace OpenNest.Forms
             else if (MaterialName.Length == 0 || !(nest.Thickness > 0))
                 reason = "Give the nest a material and a thickness first.";
             ledgerButton.Enabled = reason == null && !loadingLedger;
-            ledgerToolTip.SetToolTip(ledgerButton, reason
+            toolTip.SetToolTip(ledgerButton, reason
                 ?? "Replace the ledger rows with the free sheets and drops of this nest's material. "
                 + "Stock is a snapshot, not a reservation.");
         }
@@ -804,6 +849,7 @@ namespace OpenNest.Forms
                     break;
             }
             UpdateLedgerSummary();
+            UpdateSummary();
         }
 
         private string DescribeMaterial()
@@ -864,6 +910,18 @@ namespace OpenNest.Forms
                 && items.Any(i => i.LedgerRow == null && i.Use && i.Cost > 0))
                 text = (text.Length > 0 ? text + "; " : "") + "costs ignored while ledger stock is loaded";
             ledgerSummaryLabel.Text = text;
+        }
+
+        // Painted rather than formatted, so a blank quantity still edits and validates as blank.
+        private void PlateGrid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.ColumnIndex < 0 || plateGrid.Columns[e.ColumnIndex].DataPropertyName != "Quantity"
+                || ItemAt(e.RowIndex) is not { Quantity: null } item || string.IsNullOrWhiteSpace(item.Size))
+                return;
+            e.Paint(e.ClipBounds, DataGridViewPaintParts.All);
+            TextRenderer.DrawText(e.Graphics, "No limit", e.CellStyle.Font, e.CellBounds,
+                System.Drawing.SystemColors.GrayText, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            e.Handled = true;
         }
 
         private PlateOptionItem ItemAt(int rowIndex) =>
@@ -1081,6 +1139,8 @@ namespace OpenNest.Forms
 
             public int Placed => RefDrawing.Quantity.Nested;
 
+            internal bool IsFullyPlaced => Required > 0 && Placed >= Required;
+
             public int Quantity { get; set; }
 
             public int Priority { get; set; }
@@ -1091,26 +1151,9 @@ namespace OpenNest.Forms
             internal double RotationEndRadians { get; set; }
             internal double StepAngleRadians { get; set; }
 
-            [DisplayName("Rot Start")]
-            public double RotationStart
-            {
-                get => ToDisplayDegrees(RotationStartRadians);
-                set => RotationStartRadians = Angle.ToRadians(value);
-            }
-
-            [DisplayName("Rot End")]
-            public double RotationEnd
-            {
-                get => ToDisplayDegrees(RotationEndRadians);
-                set => RotationEndRadians = Angle.ToRadians(value);
-            }
-
-            [DisplayName("Step")]
-            public double StepAngle
-            {
-                get => ToDisplayDegrees(StepAngleRadians);
-                set => StepAngleRadians = Angle.ToRadians(value);
-            }
+            public string Rotation => RotationText.Short(ToDisplayDegrees(RotationStartRadians),
+                ToDisplayDegrees(RotationEndRadians), ToDisplayDegrees(StepAngleRadians),
+                RefDrawing.Constraints.Allow180Equivalent);
 
             private static double ToDisplayDegrees(double radians) =>
                 System.Math.Round(Angle.ToDegrees(radians), 4);
