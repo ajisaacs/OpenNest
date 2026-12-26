@@ -1,0 +1,69 @@
+using OpenNest.Geometry;
+
+namespace OpenNest.Dimensions
+{
+    public enum SourceDimensionKind
+    {
+        /// <summary>
+        /// A distance measured along a fixed direction (horizontal, vertical or rotated).
+        /// </summary>
+        Linear,
+
+        /// <summary>The straight distance between two points.</summary>
+        Aligned,
+        Radius,
+        Diameter,
+        Angular,
+        Ordinate,
+    }
+
+    /// <summary>
+    /// A dimension the source file draws, as read from it: what it measures and what it says.
+    /// Unlike <see cref="DrawingDimension"/>, which OpenNest places and always measures from the
+    /// geometry, this one carries the drafter's own text, which <see cref="DimensionCheck"/>
+    /// compares with the geometry.
+    /// </summary>
+    public sealed class SourceDimension
+    {
+        public SourceDimensionKind Kind { get; init; }
+
+        /// <summary>
+        /// The first measured point; for a radius or diameter, the center of the curve.
+        /// </summary>
+        public Vector First { get; init; }
+
+        /// <summary>
+        /// The second measured point; for a radius or diameter, a point on the curve.
+        /// </summary>
+        public Vector Second { get; init; }
+
+        /// <summary>
+        /// Linear only: the angle of the direction it measures along, in radians.
+        /// </summary>
+        public double Direction { get; init; }
+
+        /// <summary>
+        /// The text typed over the measurement, as the file holds it; null or empty when the
+        /// drawing shows the measurement itself.
+        /// </summary>
+        public string Text { get; init; }
+
+        /// <summary>The text the file draws for the dimension, when it holds one.</summary>
+        public string ShownText { get; init; }
+
+        /// <summary>
+        /// The factor the dimension's style multiplies measurements by: 2 on a view drawn at half
+        /// size.
+        /// </summary>
+        public double Scale { get; init; } = 1;
+
+        /// <summary>
+        /// The block or layout holding the dimension; null in model space, the only place whose
+        /// geometry is imported.
+        /// </summary>
+        public string Space { get; init; }
+
+        /// <summary>True when the drafter typed a value or note over the measurement.</summary>
+        public bool IsTyped => !string.IsNullOrWhiteSpace(Text) && !Text.Contains("<>");
+    }
+}
