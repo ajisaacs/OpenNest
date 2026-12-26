@@ -63,6 +63,36 @@ public class MainStatusBarTests
         Assert.False(label.Available);
     }
 
+    [Fact]
+    public void ProcessMenu_PicksAProfile_AndOpensItsSettings_EvenWhenItIsTheOnlyOne()
+    {
+        var thickness = new Data.ThicknessConfig { Value = 0.5, Profiles = [new() { AssistGas = "O2" }, new() { AssistGas = "N2" }] };
+        var laser = new Data.MachineConfig
+        {
+            Materials = { new Data.MaterialConfig { Name = "Mild Steel", Thicknesses = { thickness } } },
+        };
+        var nest = new Nest { Material = new Material("Mild Steel"), Thickness = 0.5, CutProcess = "N2" };
+        var clicked = new System.Collections.Generic.List<string>();
+        System.Windows.Forms.ContextMenuStrip? Menu(IPostProcessChoices post) => MainStatusBar.CreateProcessMenu(
+            CutProcessStatus.For(nest, laser, post), clicked.Add, () => clicked.Add("settings"));
+
+        using (var menu = Menu(new Data.MachineCutProfiles(laser)))
+        {
+            Assert.Equal(["O2", "N2", "", "Show in Machine Configuration..."],
+                menu!.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(item => item.Text));
+            Assert.True(((System.Windows.Forms.ToolStripMenuItem)menu.Items[1]).Checked);
+            menu.Items[0].PerformClick();
+            menu.Items[3].PerformClick();
+            Assert.Equal(["O2", "settings"], clicked);
+        }
+
+        thickness.Profiles.RemoveAt(0);
+        using (var menu = Menu(new Data.MachineCutProfiles(laser)))
+            Assert.Equal("Show in Machine Configuration...", Assert.Single(menu!.Items.Cast<System.Windows.Forms.ToolStripItem>()).Text);
+        nest.CutProcess = "";
+        Assert.Null(Menu(new OneAmperage()));
+    }
+
     private sealed class OneAmperage : IPostProcessChoices
     {
         public System.Collections.Generic.IReadOnlyList<PostProcessChoice> ProcessChoices(string material, double thickness, Units units) =>

@@ -13,6 +13,12 @@ namespace OpenNest.Forms
     // feeds and leads. What the profiles share is on the thickness's other tabs.
     public partial class MachineConfigForm
     {
+        private const string CutProfilesTab = "Cut Profiles";
+
+        // The thickness of the nest the window was opened for, and the profile that nest stores.
+        private ThicknessConfig _nestThickness;
+        private string _nestProfile;
+
         // The tab last shown inside Cut Profiles, kept while moving between thicknesses.
         private string _profileTab;
 
@@ -37,6 +43,8 @@ namespace OpenNest.Forms
                     MarkDirty();
                     bar?.ShowProfiles();
                 });
+            if (ReferenceEquals(thickness, _nestThickness))
+                editor.SelectFor(_nestProfile);
             var pages = new[] { new TabPage("Cutting"), new TabPage("Outside Cuts"), new TabPage("Inside Cuts") };
             FillProfilePages(pages, editor);
             if (!editor.HasProfileList)
@@ -50,7 +58,7 @@ namespace OpenNest.Forms
             var content = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(6) };
             content.Controls.Add(tabs);
             content.Controls.Add(bar);
-            return [ControlFactory.Tab("Cut Profiles", content)];
+            return [ControlFactory.Tab(CutProfilesTab, content)];
         }
 
         private void FillProfilePages(TabPage[] pages, CutProfileEditor editor)

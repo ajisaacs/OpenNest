@@ -280,8 +280,8 @@ namespace OpenNest.Forms
         private void MachineConfig_Click(object sender, EventArgs e) => ShowMachineConfig(null);
 
         // Opens Machine Configuration, at the nest's machine settings for its material and
-        // thickness when a nest is given.
-        private void ShowMachineConfig(Nest nest)
+        // thickness when a nest is given, or at the cut profile it is cut with.
+        private void ShowMachineConfig(Nest nest, bool showCutProfile = false)
         {
             var provider = MachineSettings.CreateMachineProvider(refresh: true);
             SharedSettings.WarnIfOffline(this);
@@ -291,7 +291,7 @@ namespace OpenNest.Forms
                 if (source.Length > 0)
                     form.Text += $" ({source})";
                 if (nest != null)
-                    form.SelectNestMaterial(nest);
+                    form.SelectNestMaterial(nest, showCutProfile);
                 form.ShowDialog(this);
             }
             // The machine may now have, or have lost, the nest's material and thickness.

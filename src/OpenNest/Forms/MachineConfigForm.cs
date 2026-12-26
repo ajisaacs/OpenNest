@@ -111,9 +111,10 @@ namespace OpenNest.Forms
         /// Selects the most specific node the nest's machine has on file for its material: the
         /// thickness the cutting defaults use, else the grade, else the material, else the
         /// machine. Returns the selected node, or null (selection unchanged) when the nest's
-        /// machine is not in the tree.
+        /// machine is not in the tree. The thickness's Cut Profiles tab shows the profile the nest
+        /// is cut with, and is opened when <paramref name="showCutProfile"/> is set.
         /// </summary>
-        public TreeNode SelectNestMaterial(Nest nest)
+        public TreeNode SelectNestMaterial(Nest nest, bool showCutProfile = false)
         {
             ArgumentNullException.ThrowIfNull(nest);
             var machineNode = _tree.Nodes.Cast<TreeNode>()
@@ -123,6 +124,10 @@ namespace OpenNest.Forms
 
             var machine = (MachineConfig)machineNode.Tag;
             var node = FindNestMaterialNode(machineNode, machine, nest) ?? machineNode;
+            _nestThickness = node.Tag as ThicknessConfig;
+            _nestProfile = nest.CutProcess;
+            if (showCutProfile)
+                _thicknessTab = CutProfilesTab;
             _tree.SelectedNode = node;
             node.EnsureVisible();
             return node;

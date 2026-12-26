@@ -177,6 +177,8 @@ public class CutProcessLinkTests
         // A choice the machine does not have (kept from a plasma) is shown as a warning to pick another.
         var kept = CutProcessStatus.For(NestOn(machine, "130/1"), machine, new MachineCutProfiles(machine, "A36"));
         Assert.Equal(("130/1", true), (kept.Text, kept.NeedsAttention));
+        Assert.True(status.IsCutProfile && kept.IsCutProfile);
+        Assert.False(CutProcessStatus.For(NestOn(machine), machine, new Amperages(130)).IsCutProfile);
     }
 
     [Fact]

@@ -187,6 +187,21 @@ public class CutProfileEditorTests
         Assert.Equal("", thickness.AssistGas);
     }
 
+    [Theory]
+    [InlineData("O2, 060 nozzle", 2)]
+    [InlineData("", 1)]
+    [InlineData("Air", 0)]
+    public void SelectFor_ShowsTheProfileTheNestIsCutWith_AndChangesNothing(string key, int expected)
+    {
+        var changes = 0;
+        var editor = new CutProfileEditor(
+            Thickness(new CutProfileConfig(), new CutProfileConfig { AssistGas = "N2" }, Oxygen), changed: () => changes++);
+
+        editor.SelectFor(key);
+
+        Assert.Equal((expected, 0), (editor.SelectedIndex, changes));
+    }
+
     [Fact]
     public void ClearingTheDefaultsName_SaysWhichProfileNestsGetInstead()
     {

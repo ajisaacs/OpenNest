@@ -131,19 +131,17 @@ namespace OpenNest.Forms
             ShowAboveStatusLabel(menu, materialStatusLabel);
         }
 
-        // Either button lists the processes (amperages) of the nest's post above the label.
+        // Either button lists the nest's processes (amperages or cut profiles) above the label.
         private void ProcessStatusLabel_MouseUp(object sender, MouseEventArgs e)
         {
             if (activeForm == null || nestingInProgress || e.Button is not (MouseButtons.Left or MouseButtons.Right))
                 return;
 
-            var items = MachineSettings.Source.ProcessStatusFor(activeForm.Nest).Items;
-            if (items.Count == 0)
-                return;
-            var menu = new ContextMenuStrip();
-            foreach (var item in items)
-                menu.Items.Add(new ToolStripMenuItem(item.Text, null, (_, _) => ChangeProcess(item.Key)) { Checked = item.Checked });
-            ShowAboveStatusLabel(menu, processStatusLabel);
+            var nest = activeForm.Nest;
+            var menu = MainStatusBar.CreateProcessMenu(MachineSettings.Source.ProcessStatusFor(nest),
+                ChangeProcess, () => ShowMachineConfig(nest, showCutProfile: true));
+            if (menu != null)
+                ShowAboveStatusLabel(menu, processStatusLabel);
         }
 
         // The parts, lead-ins and plan stay: the control applies the process's kerf. What no

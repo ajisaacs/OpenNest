@@ -169,6 +169,18 @@ public sealed class CutProfileEditor
         LoadLeads();
     }
 
+    /// <summary>
+    /// Shows the profile a nest storing <paramref name="key"/> (<see cref="Nest.CutProcess"/>, blank
+    /// for the default) is cut with; the selection stays when there is none.
+    /// </summary>
+    public void SelectFor(string key)
+    {
+        var profile = MachineCutProfiles.Pick(thickness, key);
+        var index = Profiles.TakeWhile(other => !ReferenceEquals(other, profile)).Count();
+        if (index < Profiles.Count)
+            Select(index);
+    }
+
     /// <summary>Adds an empty profile at the end and selects it, when <see cref="CanAdd"/>.</summary>
     public void Add() => Append(() => new CutProfileConfig { IsComplete = true, Kerf = 0, Leads = new LeadSetConfig() });
 

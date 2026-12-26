@@ -34,6 +34,9 @@ public sealed class CutProcessStatus
     /// <summary>The processes to pick from; empty when there is no choice.</summary>
     public IReadOnlyList<CutProcessMenuItem> Items { get; }
 
+    /// <summary>Whether the processes are the machine's cut profiles, which Machine Configuration edits.</summary>
+    public bool IsCutProfile { get; private init; }
+
     public bool IsShown => Text.Length > 0;
 
     /// <summary>The label for <paramref name="nest"/> on <paramref name="machine"/>, whose post is <paramref name="post"/> when it offers processes.</summary>
@@ -59,12 +62,15 @@ public sealed class CutProcessStatus
         var items = choices.Count > 1 || isMissing
             ? choices.Select(choice => new CutProcessMenuItem(choice.Text, choice.Key, choice == current)).ToList()
             : [];
+        var isCutProfile = post is MachineCutProfiles;
         if (isMissing)
             return new(nest.CutProcess, "The settings have no such process for this material and "
-                + "thickness, so the nest cannot be posted. Click to pick another.", true, items);
+                + "thickness, so the nest cannot be posted. Click to pick another.", true, items)
+            { IsCutProfile = isCutProfile };
         return new(current.Text, items.Count > 0
             ? "Click to change the process this nest is cut with"
-            : "The only process on file for this material and thickness", false, items);
+            : "The only process on file for this material and thickness", false, items)
+        { IsCutProfile = isCutProfile };
     }
 }
 

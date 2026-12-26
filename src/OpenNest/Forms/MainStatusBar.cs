@@ -185,6 +185,26 @@ namespace OpenNest.Forms
             label.ForeColor = shown.NeedsAttention ? WarningColor : SystemColors.ControlText;
         }
 
+        /// <summary>
+        /// The process label's menu: the processes to pick from, and for a laser its cut profile's
+        /// settings. Null when there is nothing to offer.
+        /// </summary>
+        internal static ContextMenuStrip CreateProcessMenu(CutProcessStatus shown, Action<string> pick, Action showProfile)
+        {
+            if (shown.Items.Count == 0 && !shown.IsCutProfile)
+                return null;
+
+            var menu = new ContextMenuStrip();
+            foreach (var item in shown.Items)
+                menu.Items.Add(new ToolStripMenuItem(item.Text, null, (_, _) => pick(item.Key)) { Checked = item.Checked });
+            if (!shown.IsCutProfile)
+                return menu;
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Show in Machine Configuration...", null, (_, _) => showProfile());
+            return menu;
+        }
+
         /// <summary>The layout check label MainForm inserts after utilization; hidden without a nest.</summary>
         internal static ToolStripStatusLabel CreateLayoutLabel() => new()
         {

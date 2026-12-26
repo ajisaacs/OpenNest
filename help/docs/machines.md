@@ -216,9 +216,12 @@ another for them.
 A plasma machine has no **Cut Profiles** tab. Its **Cutting**, **Outside Cuts** and **Inside Cuts** tabs
 are beside **General**, and its [amperages](#amperage) come from the post.
 
+To open the profile a nest is cut with, click the profile in the status bar and choose
+**Show in Machine Configuration...**.
+
 To cut a nest with the setup already on the machine:
 
-1. Click the profile in the status bar, or open **Nest > Edit** and pick it under **Process**.
+1. Click the profile in the status bar and pick another, or open **Nest > Edit** and pick it under **Process**.
 2. Post the nest again.
 
 Cut times, planning and common lines follow the profile's kerf, feeds and pierce time. The program

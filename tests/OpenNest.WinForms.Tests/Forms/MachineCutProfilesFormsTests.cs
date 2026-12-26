@@ -87,6 +87,30 @@ public class MachineCutProfilesFormsTests
         Assert.Equal((0.02, 200d), (shown.Profiles![0].Kerf, shown.Profiles[0].Feedrate));
     });
 
+    [Theory]
+    [InlineData("O2, 060 nozzle", true, 1)]
+    [InlineData("", true, 0)]
+    [InlineData("O2, 060 nozzle", false, 1)]
+    public void OpeningForANest_ShowsItsProfile(string process, bool showCutProfile, int expected) =>
+        Run(Thickness(TwoProfiles), MachineType.Laser, (_, _, provider) =>
+        {
+            var machine = provider.GetMachine(provider.GetMachines().Single().Id)!;
+            using var form = new MachineConfigForm(provider);
+            var node = form.SelectNestMaterial(new Nest
+            {
+                Machine = new NestMachine(machine.Id, machine.Name),
+                Material = new Material("Mild Steel"),
+                Thickness = 0.25,
+                CutProcess = process,
+            }, showCutProfile);
+            form.Show();
+            Application.DoEvents();
+
+            Assert.Equal(showCutProfile ? "Cut Profiles" : "General", Find<TabControl>(form, "thicknessTabs").SelectedTab!.Text);
+            Assert.Equal(expected, List(form).SelectedIndex);
+            Assert.All(((ThicknessConfig)node.Tag).Profiles!, profile => Assert.False(profile.IsComplete));
+        });
+
     [Fact]
     public void Plasma_HasNoProfileList() => Run(Thickness(TwoProfiles), MachineType.Plasma, (form, shown, _) =>
     {
