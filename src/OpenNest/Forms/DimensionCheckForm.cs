@@ -15,10 +15,11 @@ namespace OpenNest.Forms
     /// </summary>
     public class DimensionCheckForm : Form
     {
-        private static readonly Color DiffersColor = Color.FromArgb(200, 30, 30);
+        private static readonly Color FlaggedColor = Color.FromArgb(200, 30, 30);
 
         private readonly DataGridView grid;
         private readonly Label summary;
+        private readonly Font flaggedFont;
         private IReadOnlyList<DimensionFinding> rows = Array.Empty<DimensionFinding>();
 
         /// <summary>
@@ -51,7 +52,8 @@ namespace OpenNest.Forms
             };
             AddColumn("Says", "Drawing says", 110);
             AddColumn("Measures", "Measures", 80);
-            AddColumn("Status", "Status", 220);
+            // Wide enough for a scale's sentence; columns only ever widen to their content.
+            AddColumn("Status", "Status", 430);
             OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(grid);
             grid.SelectionChanged += (_, _) => FindingSelected?.Invoke(this, SelectedFinding);
 
@@ -65,7 +67,8 @@ namespace OpenNest.Forms
 
             Controls.Add(grid);
             Controls.Add(summary);
-            ClientSize = new Size(520, 300);
+            flaggedFont = new Font(grid.Font, FontStyle.Bold);
+            ClientSize = new Size(640, 300);
         }
 
         private DimensionFinding SelectedFinding =>
@@ -73,12 +76,19 @@ namespace OpenNest.Forms
                 ? rows.ElementAtOrDefault(grid.SelectedRows[0].Index)
                 : null;
 
-        /// <summary>Lists <paramref name="result"/>, the dimensions that differ first.</summary>
+        /// <summary>
+        /// Lists <paramref name="result"/>: one line for each scale, standing for every dimension
+        /// drawn to it, then the dimensions that differ, the ones not verified and the matches.
+        /// </summary>
         public void ShowResult(DimensionCheckResult result, string drawingName)
         {
-            rows = result.Findings.OrderBy(Rank).ToList();
+            var listed = result.Findings.Where(finding => finding.Scale == null).OrderBy(Rank);
+            // A scale's row has no one finding to show on the view.
+            rows = result.Scales.Select(_ => (DimensionFinding)null).Concat(listed).ToList();
             grid.Rows.Clear();
-            foreach (var finding in rows)
+            foreach (var scale in result.Scales)
+                AddRow(scale);
+            foreach (var finding in listed)
                 AddRow(finding);
             grid.ClearSelection();
 
@@ -86,7 +96,7 @@ namespace OpenNest.Forms
                 ? "Dimension Check"
                 : $"Dimension Check - {drawingName}";
             summary.Text = DimensionCheckText.Summary(result);
-            summary.ForeColor = result.Differing > 0 ? DiffersColor : SystemColors.GrayText;
+            summary.ForeColor = result.Issues > 0 ? FlaggedColor : SystemColors.GrayText;
         }
 
         private static int Rank(DimensionFinding finding) =>
@@ -95,19 +105,36 @@ namespace OpenNest.Forms
         private void AddRow(DimensionFinding finding)
         {
             var status = DimensionCheckText.Status(finding);
-            var says = finding.Says ?? string.Empty;
-            var row = grid.Rows[grid.Rows.Add(says, finding.MeasuredText, status)];
+            var row = AddRow(finding.Says ?? string.Empty, finding.MeasuredText, status);
             if (finding.IsDiscrepancy)
-            {
-                // Red would not read on the selection color; bold still marks the row there.
-                row.DefaultCellStyle.ForeColor = DiffersColor;
-                row.DefaultCellStyle.Font = new Font(grid.Font, FontStyle.Bold);
-            }
+                row.DefaultCellStyle = FlaggedStyle();
             else if (finding.Status == DimensionStatus.NotVerified)
-            {
                 row.DefaultCellStyle.ForeColor = SystemColors.GrayText;
-            }
+        }
+
+        private void AddRow(DimensionScale scale)
+        {
+            var counted = DimensionCheckText.Counted(scale);
+            AddRow(counted, string.Empty, DimensionCheckText.Status(scale)).DefaultCellStyle =
+                FlaggedStyle();
+        }
+
+        private DataGridViewRow AddRow(string says, string measures, string status)
+        {
+            var row = grid.Rows[grid.Rows.Add(says, measures, status)];
             row.Cells[2].ToolTipText = status;
+            return row;
+        }
+
+        // Red would not read on the selection color; bold still marks the row there.
+        private DataGridViewCellStyle FlaggedStyle() =>
+            new() { ForeColor = FlaggedColor, Font = flaggedFont };
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                flaggedFont.Dispose();
+            base.Dispose(disposing);
         }
 
         private void AddColumn(string name, string header, int width) =>

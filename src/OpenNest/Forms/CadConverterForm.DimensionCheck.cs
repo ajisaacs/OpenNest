@@ -39,31 +39,32 @@ namespace OpenNest.Forms
             RefreshDimensionCheck();
         }
 
-        // Shows the current file's findings in the open window and flags the button when any
-        // dimension differs.
+        // Shows the current file's findings in the open window and flags the button when a
+        // dimension differs or a view is drawn to a scale.
         private void RefreshDimensionCheck()
         {
             var item = CurrentItem;
             var result = item?.DimensionFindings ?? DimensionCheckResult.None;
             entityView1.CheckedSpan = null;
-            FlagDifferingDimensions(result);
+            FlagDimensionIssues(result);
 
             if (dimensionCheck != null && !dimensionCheck.IsDisposed)
                 dimensionCheck.ShowResult(result, item?.Name);
         }
 
         // Red with the count, kept short so the bottom bar still fits; the tooltip says why.
-        private void FlagDifferingDimensions(DimensionCheckResult result)
+        private void FlagDimensionIssues(DimensionCheckResult result)
         {
             components ??= new System.ComponentModel.Container();
             dimensionCheckTips ??= new ToolTip(components);
-            if (result.Differing > 0)
+            if (result.Issues > 0)
             {
-                btnDimensionCheck.Text = $"Check Dims ({result.Differing})";
+                btnDimensionCheck.Text = $"Check Dims ({result.Issues})";
                 btnDimensionCheck.BackColor = Color.FromArgb(200, 60, 40);
                 btnDimensionCheck.ForeColor = Color.White;
                 dimensionCheckTips.SetToolTip(btnDimensionCheck,
-                    $"{DimensionCheckText.Differing(result)} from the geometry: "
+                    $"The drawing's dimensions and its geometry disagree "
+                        + $"({DimensionCheckText.Flagged(result)}): "
                         + "the part would not be cut as dimensioned");
             }
             else
@@ -82,7 +83,7 @@ namespace OpenNest.Forms
                 ? (finding.Dimension.First, finding.Dimension.Second)
                 : null;
 
-        // Accepting drawings whose dimensions differ from their geometry is asked about every
+        // Accepting drawings whose dimensions disagree with their geometry is asked about every
         // time: the parts are cut as drawn.
         private void OnAcceptingDrawings(object sender, FormClosingEventArgs e)
         {
@@ -91,12 +92,18 @@ namespace OpenNest.Forms
 
             var question = DimensionCheckText.AcceptQuestion(
                 fileList.Items.Select(item => (item.Name, item.DimensionFindings)));
-            if (question != null && !ConfirmDifferingDimensions(question))
+            if (question != null && !ConfirmFlaggedDrawings(question))
                 e.Cancel = true;
         }
 
-        internal virtual bool ConfirmDifferingDimensions(string question) =>
-            MessageBox.Show(this, question, "Dimensions differ", MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        internal virtual bool ConfirmFlaggedDrawings(string question) =>
+            MessageBox.Show(
+                this,
+                question,
+                "Dimensions and geometry disagree",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2
+            ) == DialogResult.Yes;
     }
 }

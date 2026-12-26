@@ -76,7 +76,7 @@ namespace OpenNest.Controls
         private readonly SolidBrush selectedBrush = new SolidBrush(Color.FromArgb(230, 238, 255));
         private readonly SolidBrush hoveredBrush = new SolidBrush(Color.FromArgb(242, 245, 250));
 
-        // A file with a dimension that differs from its geometry: light red, a shade deeper when
+        // A file whose dimensions disagree with its geometry: light red, a shade deeper when
         // selected so the selection still shows.
         internal static readonly Color FlaggedColor = Color.FromArgb(255, 226, 224);
         internal static readonly Color FlaggedSelectedColor = Color.FromArgb(250, 200, 198);
@@ -273,8 +273,8 @@ namespace OpenNest.Controls
 
         /// <summary>
         /// A row's second line: the part's size and its entity count. A flagged row first says
-        /// how many of the file's dimensions differ from its geometry, so the reason is in words
-        /// too and stays in view in a narrow list.
+        /// what its dimensions disagree with the geometry about, so the reason is in words too
+        /// and stays in view in a narrow list.
         /// </summary>
         internal static string DetailText(FileListItem item)
         {
@@ -282,11 +282,11 @@ namespace OpenNest.Controls
             var detail = bounds != null
                 ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
                 : $"{item.EntityCount} entities";
-            var differing = DimensionCheckText.Differing(item.DimensionFindings);
-            return differing == null ? detail : $"{differing} — {detail}";
+            var flagged = DimensionCheckText.Flagged(item.DimensionFindings);
+            return flagged == null ? detail : $"{flagged} — {detail}";
         }
 
-        private static bool IsFlagged(FileListItem item) => item.DimensionFindings.Differing > 0;
+        private static bool IsFlagged(FileListItem item) => item.DimensionFindings.Issues > 0;
 
         private void EnsureVisible(int index)
         {

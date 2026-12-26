@@ -52,10 +52,12 @@ from the geometry, never taken from the file.
 
 Decimals, fractions, mixed numbers, stacked fractions, feet and inches, with `R` or `Ø` in
 front, a quantity (`2X`, `(2)`), an inch mark, a tolerance, a second value in brackets (the
-first is compared), and the words TYP, SQ, MAX, MIN, NOM, MM, IN, REF and NTS. In
+first is compared), and the words TYP, SQ, NOM, MM, IN, REF and NTS. Only the digits 0 to 9
+are read as digits. In
 `6 SPACES @ 8.5 = 51.0` the total after the equals sign is compared.
 
-Anything else (a thread callout, a gauge, a note, an angle) is not read as a value. Such a
+Anything else (a thread callout, a gauge, a note, an angle, a limit such as `2.5 MAX`) is
+not read as a value. Such a
 dimension is not verified, never differing: an unknown word after a number is enough to stop
 the comparison.
 
@@ -65,27 +67,72 @@ the comparison.
 - Dimensions inside a block or a paper-space layout: import reads model space only, so their
   geometry is not there to measure.
 - Dimensions exploded into plain lines and text are not dimension entities and are not seen.
-- A view drawn to a scale its dimension style does not state: its typed values differ from the
-  geometry by one ratio and are each reported as differing.
+
+## Views drawn to a scale
+
+Geometry drawn at half size is cut at half size, whatever its dimensions say, so a scale flags
+the drawing like a differing dimension does. A dimension's scale is the dimensioned size over
+the drawn size (`DimensionFinding.Scale`, null at full size). A dimension drawn to a scale has
+the status Matches, and its `Measured` is the geometry at that scale, not as drawn. The scale
+comes from one of two places:
+
+- **Stated:** the dimension style's linear scale factor is not 1 and the dimension matches at
+  it. One such dimension is enough, and a factor counts as a scale as soon as it prints as one
+  (1.01 does, 1.0002 does not). A value marked NTS that matches at its style's factor is drawn
+  to that scale like any other.
+- **Implied** (`DimensionScales`): typed values that differ from the geometry, all by one simple
+  ratio.
+
+An implied scale is found this way:
+
+- Each differing value proposes the simplest scale it agrees at. A drawing scale is a simple
+  fraction, so only these are tried: one to a whole number (1:2, 1:12, 20:1), two parts of
+  8 or less (3:4, 3:8), and the inch to millimeter ratio 25.4 either way, simplest first. That
+  is why 6.67 over 20 reads as 3:1 and not the 2.999:1
+  its rounded value divides out to. A ratio that is no such fraction (6 to 11) proposes
+  nothing: the values are wrong, not scaled.
+- A value pins a scale only when its last place is within 2% of the value: `5.1` does, `5`
+  and `4.9` do not. A whole number agrees with too many scales to prove one.
+- A scale needs three values that pin it (`MinimumAgreeing`). The scale the most values pin
+  is taken first (of two pinned alike, the one nearer full size), with every differing value
+  that agrees at it, coarse ones included; then the
+  search repeats on the rest. Fewer than three pinning values stay differing dimensions, and
+  so does a value off the shared ratio.
+- Values marked NTS never make or join an implied scale.
+
+Scales are found across the whole file, not view by view, so two views at one scale are one
+scale. A stated and an implied scale of one size are one scale too: scales that print alike
+are grouped.
+
+`DimensionCheckResult.Scales` lists each scale with how many dimensions match at it, the
+largest group first, written as a drafter writes it (`1:2` for half size, `2:1` for double,
+four figures, never an exponent). `Issues` counts each differing dimension and each scale;
+a drawing is
+flagged when it is above zero. Which view is the part is not known until the part is
+extracted, so a full-size part beside a scaled detail is flagged too.
 
 ## What a result means
 
 `DimensionCheckResult` counts `Verified`, `Differing` and `NotVerified`. A drawing is clear only
-when at least one dimension was verified and none differs. No dimensions, or none verified,
+when at least one dimension was verified, none differs and no view is drawn to a scale. No
+dimensions, or none verified,
 means nothing was checked, and the summary says so in words (`DimensionCheckText.Summary`).
 
 ## Where it shows (WinForms)
 
-- The file's row in the converter's list turns light red when any of its dimensions differs,
-  and its second line starts with the count (`2 dimensions differ`), so color is not the only
-  cue.
+- The file's row in the converter's list turns light red when any of its dimensions differs or
+  a view is drawn to a scale, and its second line starts with the reason
+  (`2 dimensions differ, drawn at 1:2`), so color is not the only cue.
 - **Check Dims...** in the bottom bar opens the **Dimension Check** window beside the view. It
-  turns red and reads `Check Dims (N)` for a file with N differing dimensions.
-- The window lists every dimension: what the drawing says, what the geometry measures and the
-  status, differing ones first and in red, then the ones not verified, then the matches.
+  turns red and reads `Check Dims (N)` for a file with N issues.
+- The window gives each scale one line standing for all the dimensions drawn to it
+  (`6 dimensions`, `Drawn at 1:2: cut as drawn, the part would be 0.5 times its dimensioned
+  size`); those dimensions are not listed one by one. Every other dimension follows: what the
+  drawing says, what the geometry measures and the status, differing ones in red, then the
+  ones not verified, then the matches.
   Selecting a row draws what was measured over the view: the two points and the line between
   them, or a curve's center and the point on it.
-- **Accept** asks before adding drawings with differing dimensions, naming each. It asks every
+- **Accept** asks before adding flagged drawings, naming each with its reason. It asks every
   time; the answer is never remembered. Cancel never asks.
 - The parts **Separate** makes each keep the whole file's findings, since each records the same
   file. Split pieces and drawings reopened from a nest have none: the findings come from the

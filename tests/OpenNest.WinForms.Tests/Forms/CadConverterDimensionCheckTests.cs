@@ -49,6 +49,49 @@ public class CadConverterDimensionCheckTests
     });
 
     [Fact]
+    public void ViewDrawnToScale_IsOneLine_AndFlagsTheFile() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new CadConverterForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var view = Field<EntityView>(form, "entityView1");
+        var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+        // The 10 x 6 plate dimensioned as 5 x 3: drawn at 2:1, with one value off that scale.
+        item.DimensionFindings = DimensionCheck.Run(
+            [
+                Linear(new Vector(0, 0), new Vector(10, 0), 0, "5.00"),
+                Linear(new Vector(0, 6), new Vector(10, 6), 0, "5.00"),
+                Linear(new Vector(10, 0), new Vector(10, 6), System.Math.PI / 2, "3.00"),
+                Linear(new Vector(0, 0), new Vector(0, 6), System.Math.PI / 2, "3.50"),
+            ],
+            item.Entities
+        );
+        Invoke(form, "RefreshDimensionCheck");
+
+        var button = Field<Button>(form, "btnDimensionCheck");
+        Assert.Equal("Check Dims (2)", button.Text);
+        Assert.StartsWith("1 dimension differs, drawn at 2:1", FileListControl.DetailText(item));
+        button.PerformClick();
+        var table = Assert.Single(form.OwnedForms.OfType<DimensionCheckForm>());
+        var grid = table.Controls.OfType<DataGridView>().Single();
+        Assert.Equal(
+            new[]
+            {
+                ("3 dimensions", "", "Drawn at 2:1: cut as drawn, the part would be 2 times its dimensioned size"),
+                ("3.50", "6.000", "Differs"),
+            },
+            grid.Rows.Cast<DataGridViewRow>().Select(r =>
+                (r.Cells[0].Value!.ToString()!, r.Cells[1].Value!.ToString()!, r.Cells[2].Value!.ToString()!)));
+
+        // The scale's line stands for several dimensions, so it marks nothing on the view.
+        grid.Rows[0].Selected = true;
+        Assert.Null(view.CheckedSpan);
+        grid.Rows[1].Selected = true;
+        Assert.NotNull(view.CheckedSpan);
+        form.Close();
+    });
+
+    [Fact]
     public void SelectingARow_ShowsWhatWasMeasuredOnTheView() => ArchUnitsTests.RunSta(() =>
     {
         using var form = new CadConverterForm();
@@ -157,7 +200,7 @@ public class CadConverterDimensionCheckTests
 
         public List<string> Questions { get; } = [];
 
-        internal override bool ConfirmDifferingDimensions(string question)
+        internal override bool ConfirmFlaggedDrawings(string question)
         {
             Questions.Add(question);
             return Answer;

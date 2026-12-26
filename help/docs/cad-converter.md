@@ -117,16 +117,22 @@ Dimensions are saved with the drawing in the nest.
 ## Checking the drawing's dimensions {#dimension-check}
 
 A customer drawing can say one size and be drawn another: someone typed a new number
-over a dimension, or a view is marked not to scale. OpenNest cuts what is drawn, so it
+over a dimension, a view is marked not to scale, or the part is drawn at half size.
+OpenNest cuts what is drawn, so it
 compares every dimension in a DXF or DWG with the geometry under it when you add the
 file.
 
-- A file with a dimension that doesn't match turns light red in the list on the left, and
-  the line under its name says how many differ, for example **2 dimensions differ**.
+- A file with a dimension that doesn't match, or a view drawn to a scale, turns light red in
+  the list on the left, and the line under its name says why, for example
+  **2 dimensions differ** or **drawn at 1:2**.
 - **Check Dims...** turns red and shows the count, for example **Check Dims (2)**. Click it
   to open the **Dimension Check** window beside the preview.
-- The window has one row for each dimension: what the drawing says, what the geometry
-  measures, and the result. Rows that differ are red and come first.
+- The window lists the dimensions: what the drawing says, what the geometry measures, and
+  the result. Rows that differ are red and come first.
+- A view drawn to a scale gets one red row in place of its dimensions, for example
+  **6 dimensions**, **Drawn at 1:2: cut as drawn, the part would be 0.5 times its
+  dimensioned size**. OpenNest takes a scale from the drawing's dimension style, or from
+  three or more typed sizes that are all off by the same simple ratio, such as a half.
 - Click a row to see what was measured: the two points, and the line between them, are
   marked on the preview.
 - When you click **Accept** with a red file in the list, OpenNest names it and asks
@@ -144,8 +150,11 @@ The results are:
 
 The check only tells you. It never changes the drawing, and the part is cut as drawn. A
 file with no dimensions, or none that could be verified, isn't checked at all, and the
-window says so. A view drawn at another scale shows every one of its dimensions as
-differing.
+window says so.
+
+A red file isn't always wrong. A drawing with the part at full size and a detail view at
+2:1 is flagged for the detail, because OpenNest can't yet tell which view is the part.
+Check that the part itself is drawn full size before you accept it.
 
 ## Hole table {#hole-table}
 
