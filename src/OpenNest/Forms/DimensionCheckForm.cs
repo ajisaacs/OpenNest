@@ -52,7 +52,7 @@ namespace OpenNest.Forms
             AddColumn("Says", "Drawing says", 110);
             AddColumn("Measures", "Measures", 80);
             AddColumn("Status", "Status", 220);
-            grid.Columns["Status"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(grid);
             grid.SelectionChanged += (_, _) => FindingSelected?.Invoke(this, SelectedFinding);
 
             summary = new Label
