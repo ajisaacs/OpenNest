@@ -54,6 +54,68 @@ public class DimensionPersistenceTests
         Assert.Contains(warnings, w => w.Contains("dimension 1 could not be read"));
     }
 
+    private static Drawing WithAligned()
+    {
+        var drawing = DrawingPackageFixture.Build();
+        drawing.Dimensions.Add(new DrawingDimension
+        {
+            Kind = DimensionKind.Aligned,
+            EntityId = RadialId,
+            Anchor = DimensionAnchor.TangentLeft,
+            ToEntityId = OtherId,
+            Offset = 0,
+            Along = -0.5,
+        });
+        drawing.Dimensions.Add(new DrawingDimension
+        {
+            Kind = DimensionKind.Aligned,
+            EntityId = RadialId,
+            Offset = 1.5,
+        });
+        return drawing;
+    }
+
+    private static readonly Guid OtherId = Guid.Parse("0b8a1c1e-7c55-4f0e-8f0b-3d1f3c9a7e42");
+
+    [Fact]
+    public void AlignedDimensions_RoundTripWhatTheyMeasure_AndALengthOmitsItsTarget()
+    {
+        var archive = ArchiveBytes(WithAligned());
+        var length = NestJson(archive)["drawings"]![0]!["dimensions"]![1]!.AsObject();
+        Assert.False(length.ContainsKey("toEntityId"));
+        Assert.False(length.ContainsKey("along"));
+        Assert.False(length.ContainsKey("angle"));
+
+        var (restored, warnings) = RoundTrip(archive);
+
+        Assert.Empty(warnings);
+        var dimensions = Assert.Single(restored.Drawings).Dimensions;
+        Assert.Equal(2, dimensions.Count);
+        Assert.All(WithAligned().Dimensions.Zip(dimensions), pair =>
+        {
+            Assert.True(pair.First.MeasuresSameAs(pair.Second));
+            Assert.Equal(pair.First.Offset, pair.Second.Offset);
+            Assert.Equal(pair.First.Along, pair.Second.Along);
+        });
+    }
+
+    [Theory]
+    [InlineData("entityId")]
+    [InlineData("toEntityId")]
+    [InlineData("anchor")]
+    public void AlignedDimensionMissingWhatItMeasures_IsDroppedWithAWarning(string field)
+    {
+        var archive = ArchiveBytes(WithAligned());
+        var json = NestJson(archive);
+        json["drawings"]![0]!["dimensions"]![0]!.AsObject().Remove(field);
+
+        var (restored, warnings) = RoundTrip(ReplaceNestJson(archive, json));
+
+        Assert.Equal(DimensionAnchor.Length,
+            Assert.Single(Assert.Single(restored.Drawings).Dimensions).Anchor);
+        Assert.Contains(warnings, w => w.Contains("dimension 1 could not be read"));
+    }
+
     private static Drawing WithRadial()
     {
         var drawing = DrawingPackageFixture.Build();

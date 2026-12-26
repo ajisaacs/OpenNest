@@ -48,6 +48,9 @@ namespace OpenNest.Dimensions
 
         public Vector MidPoint => new((LineStart.X + LineEnd.X) / 2, (LineStart.Y + LineEnd.Y) / 2);
 
+        /// <summary>Aligned: what was measured; null for the other kinds.</summary>
+        public LinearMeasurement Measurement { get; init; }
+
         /// <summary>
         /// Aligned: where the value sits on the dimension line extended past one of its ends;
         /// null when the value is centered between them.

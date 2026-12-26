@@ -572,13 +572,28 @@ namespace OpenNest.IO
             public string Kind { get; init; }
             public double Offset { get; init; }
 
-            /// <summary>Radius and diameter: the measured circle or arc. Omitted for overall dimensions.</summary>
+            /// <summary>
+            /// Radius and diameter: the measured circle or arc. Aligned: the line measured from.
+            /// Omitted for overall dimensions.
+            /// </summary>
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public Guid? EntityId { get; init; }
 
-            /// <summary>Radius and diameter: the leader angle in radians. Omitted for overall dimensions.</summary>
+            /// <summary>Radius and diameter: the leader angle in radians. Omitted for the other kinds.</summary>
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public double? Angle { get; init; }
+
+            /// <summary>Aligned: what the line is measured to, a <c>DimensionAnchor</c> name.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string Anchor { get; init; }
+
+            /// <summary>Aligned: the entity the anchor is on. Omitted for a length.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public Guid? ToEntityId { get; init; }
+
+            /// <summary>Aligned: where a value moved past an end sits. Omitted when centered.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public double? Along { get; init; }
         }
 
         public record TabbedCutoutDto

@@ -12,6 +12,7 @@ using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.CommonLines;
 using OpenNest.CutOffs;
+using OpenNest.Dimensions;
 using OpenNest.Support;
 using static OpenNest.IO.NestFormat;
 
@@ -303,13 +304,7 @@ namespace OpenNest.IO
                             }).ToList()
                             : null,
                         Dimensions = d.Dimensions?.Count > 0
-                            ? d.Dimensions.Select(m => new DimensionDto
-                            {
-                                Kind = m.Kind.ToString(),
-                                Offset = m.Offset,
-                                EntityId = m.IsRadial ? m.EntityId : null,
-                                Angle = m.IsRadial ? m.Angle : null,
-                            }).ToList()
+                            ? d.Dimensions.Select(ToDto).ToList()
                             : null,
                         LabelBox = d.LabelBox is { IsValid: true } box
                             ? new LabelBoxDto
@@ -560,6 +555,23 @@ namespace OpenNest.IO
                 );
             }
             return list;
+        }
+
+        private static DimensionDto ToDto(DrawingDimension dimension)
+        {
+            var isAligned = dimension.Kind == DimensionKind.Aligned;
+            return new DimensionDto
+            {
+                Kind = dimension.Kind.ToString(),
+                Offset = dimension.Offset,
+                EntityId = dimension.MeasuresEntities ? dimension.EntityId : null,
+                Angle = dimension.IsRadial ? dimension.Angle : null,
+                Anchor = isAligned ? dimension.Anchor.ToString() : null,
+                ToEntityId = isAligned && dimension.Anchor != DimensionAnchor.Length
+                    ? dimension.ToEntityId
+                    : null,
+                Along = isAligned ? dimension.Along : null,
+            };
         }
 
         private static SheetOutlineDto ToDto(SheetOutline outline) =>

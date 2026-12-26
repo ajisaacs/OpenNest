@@ -495,29 +495,55 @@ namespace OpenNest.IO
             for (var i = 0; i < d.Dimensions.Count; i++)
             {
                 var dto = d.Dimensions[i];
-                // Aligned dimensions belong to the plate Dimension tool and are never saved.
-                if (dto != null && TryParseName<DimensionKind>(dto.Kind, out var kind)
-                    && kind != DimensionKind.Aligned
-                    && dto.Offset != 0 && double.IsFinite(dto.Offset)
-                    && (!DrawingDimension.IsRadialKind(kind)
-                        || (dto.EntityId is { } id && id != Guid.Empty
-                            && dto.Angle is { } angle && double.IsFinite(angle))))
-                {
-                    dimensions.Add(new DrawingDimension
-                    {
-                        Kind = kind,
-                        Offset = dto.Offset,
-                        EntityId = DrawingDimension.IsRadialKind(kind) ? dto.EntityId!.Value : Guid.Empty,
-                        Angle = DrawingDimension.IsRadialKind(kind) ? dto.Angle!.Value : 0,
-                    });
-                }
+                if (ReadDimension(dto) is { } dimension)
+                    dimensions.Add(dimension);
                 else
-                {
                     warnings.Add($"Drawing '{d.Name}': dimension {i + 1} could not be read; skipped it.");
-                }
             }
             return dimensions;
         }
+
+        // Null when the entry lacks something its kind needs.
+        private static DrawingDimension ReadDimension(DimensionDto dto)
+        {
+            if (dto == null || !TryParseName<DimensionKind>(dto.Kind, out var kind)
+                || !double.IsFinite(dto.Offset))
+                return null;
+            if (kind == DimensionKind.Aligned)
+                return ReadAlignedDimension(dto);
+            if (dto.Offset == 0)
+                return null;
+            if (!DrawingDimension.IsRadialKind(kind))
+                return new DrawingDimension { Kind = kind, Offset = dto.Offset };
+            if (!IsEntityId(dto.EntityId) || dto.Angle is not { } angle || !double.IsFinite(angle))
+                return null;
+            return new DrawingDimension
+            {
+                Kind = kind,
+                Offset = dto.Offset,
+                EntityId = dto.EntityId!.Value,
+                Angle = angle,
+            };
+        }
+
+        private static DrawingDimension ReadAlignedDimension(DimensionDto dto)
+        {
+            if (!IsEntityId(dto.EntityId) || !double.IsFinite(dto.Along ?? 0)
+                || !TryParseName<DimensionAnchor>(dto.Anchor, out var anchor)
+                || anchor != DimensionAnchor.Length && !IsEntityId(dto.ToEntityId))
+                return null;
+            return new DrawingDimension
+            {
+                Kind = DimensionKind.Aligned,
+                Offset = dto.Offset,
+                EntityId = dto.EntityId!.Value,
+                Anchor = anchor,
+                ToEntityId = anchor == DimensionAnchor.Length ? Guid.Empty : dto.ToEntityId!.Value,
+                Along = dto.Along,
+            };
+        }
+
+        private static bool IsEntityId(Guid? id) => id is { } value && value != Guid.Empty;
 
         // The label box is an annotation: one that cannot be read is dropped, never what is cut.
         private LabelBox ReadLabelBox(DrawingDto d)

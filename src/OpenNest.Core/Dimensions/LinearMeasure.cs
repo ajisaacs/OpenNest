@@ -37,16 +37,36 @@ namespace OpenNest.Dimensions
 
         /// <summary>As <see cref="FromEdge"/>, for <see cref="To"/>.</summary>
         public Line ToEdge { get; internal init; }
+
+        // The direction a positive offset moves the dimension line.
+        private Vector Across => new(-Direction.Y, Direction.X);
+
+        /// <summary>
+        /// The placement that puts the dimension at <paramref name="point"/>: its line's distance
+        /// from the witness points and, when the point lies past either of them, where along the
+        /// line the value sits (null when it is centered).
+        /// </summary>
+        public (double Offset, double? Along) PlacementAt(Vector point)
+        {
+            var along = (point - From).DotProduct(Direction);
+            var isOutside = along < 0 || along > Value;
+            return ((point - From).DotProduct(Across), isOutside ? along : null);
+        }
+
+        /// <summary>The point <see cref="PlacementAt"/> reads that placement from.</summary>
+        public Vector PointAt(double offset, double? along) =>
+            From + Across * offset + Direction * (along ?? Value / 2);
     }
 
     /// <summary>
-    /// The distances the plate Dimension tool measures: a line's length, the distance between two
+    /// The distances the Dimension tools measure: a line's length, the distance between two
     /// lines and the distance from a line to a point.
     /// </summary>
     public static class LinearMeasure
     {
         public const string NoLength = "the line has no length";
         public const string OnTheLine = "the point is on the line";
+        public const string NoSuchPoint = "the point it measured to is gone";
         public const string Collinear = "the lines are collinear";
         public const string Crossing = "the lines cross";
         public const string Touching =
@@ -82,18 +102,82 @@ namespace OpenNest.Dimensions
         public static IReadOnlyList<Vector> TangentPoints(Line line, Entity curve)
         {
             var tangents = new List<Vector>();
-            if (!HasLength(line) || !DimensionBuilder.TryCurve(curve, out var center,
-                out var radius, out var arc))
-                return tangents;
-
-            var along = (line.EndPoint - line.StartPoint) / line.StartPoint.DistanceTo(line.EndPoint);
-            var across = new Vector(-along.Y, along.X);
-            foreach (var direction in new[] { across, across * -1 })
+            foreach (var isLeft in new[] { true, false })
             {
-                if (arc == null || IsOnSweep(arc, direction))
-                    tangents.Add(center + direction * radius);
+                if (TangentPoint(line, curve, isLeft) is { } point)
+                    tangents.Add(point);
             }
             return tangents;
+        }
+
+        /// <summary>
+        /// The one of <see cref="TangentPoints"/> on the left or right of the curve's center,
+        /// looking from the line's start to its end; null when there is none.
+        /// </summary>
+        private static Vector? TangentPoint(Line line, Entity curve, bool isLeft)
+        {
+            if (!HasLength(line) || !DimensionBuilder.TryCurve(curve, out var center,
+                out var radius, out var arc))
+                return null;
+
+            var along = (line.EndPoint - line.StartPoint) / line.StartPoint.DistanceTo(line.EndPoint);
+            var left = new Vector(-along.Y, along.X);
+            var direction = isLeft ? left : left * -1;
+            return arc == null || IsOnSweep(arc, direction) ? center + direction * radius : null;
+        }
+
+        /// <summary>
+        /// The point <paramref name="anchor"/> names on <paramref name="entity"/>, or null when
+        /// the entity has no such point.
+        /// </summary>
+        public static Vector? PointOf(Line first, Entity entity, DimensionAnchor anchor) =>
+            (anchor, entity) switch
+            {
+                (DimensionAnchor.Start, Line line) => line.StartPoint,
+                (DimensionAnchor.End, Line line) => line.EndPoint,
+                (DimensionAnchor.Middle, Line line) => line.MidPoint,
+                (DimensionAnchor.Start, Arc arc) => arc.StartPoint(),
+                (DimensionAnchor.End, Arc arc) => arc.EndPoint(),
+                (DimensionAnchor.Center, Arc arc) => arc.Center,
+                (DimensionAnchor.Center, Circle circle) => circle.Center,
+                (DimensionAnchor.TangentLeft, _) => TangentPoint(first, entity, true),
+                (DimensionAnchor.TangentRight, _) => TangentPoint(first, entity, false),
+                _ => null,
+            };
+
+        /// <summary>
+        /// The anchor naming the point of <paramref name="entity"/> nearest
+        /// <paramref name="point"/>. An arc's end that is also its tangent point is named as the
+        /// end.
+        /// </summary>
+        public static DimensionAnchor AnchorAt(Line first, Entity entity, Vector point)
+        {
+            var nearest = DimensionAnchor.Center;
+            var best = double.MaxValue;
+            foreach (var anchor in System.Enum.GetValues<DimensionAnchor>())
+            {
+                if (PointOf(first, entity, anchor) is not { } at
+                    || at.DistanceTo(point) >= best - Tolerance.Epsilon)
+                    continue;
+                best = at.DistanceTo(point);
+                nearest = anchor;
+            }
+            return nearest;
+        }
+
+        /// <summary>
+        /// Measures from <paramref name="first"/> to what <paramref name="anchor"/> names on
+        /// <paramref name="second"/> (unused for a length).
+        /// </summary>
+        public static LinearMeasurement Measure(Line first, Entity second, DimensionAnchor anchor)
+        {
+            if (anchor == DimensionAnchor.Length)
+                return Length(first);
+            if (anchor == DimensionAnchor.Line)
+                return second is Line line ? Between(first, line) : Refused(NoSuchPoint);
+            return PointOf(first, second, anchor) is { } point
+                ? ToPoint(first, point)
+                : Refused(NoSuchPoint);
         }
 
         private static bool IsOnSweep(Arc arc, Vector direction) =>

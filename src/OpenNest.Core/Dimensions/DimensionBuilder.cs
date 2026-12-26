@@ -10,7 +10,8 @@ namespace OpenNest.Dimensions
     /// <summary>
     /// Resolves dimensions against the entities being cut (visible, with roles, breakoffs and
     /// tabbed cutouts applied), so a dimension measures the part as it will come off the table.
-    /// Radius and diameter dimensions find their circle or arc by ID among the visible entities.
+    /// Radius, diameter and aligned dimensions find what they measure by ID among the visible
+    /// entities.
     /// </summary>
     public static class DimensionBuilder
     {
@@ -18,9 +19,10 @@ namespace OpenNest.Dimensions
         private const double RadialOffsetFactor = 0.05;
 
         /// <summary>
-        /// Why an <see cref="DimensionKind.Aligned"/> drawing dimension is not shown.
+        /// Why an <see cref="DimensionKind.Aligned"/> drawing dimension is not shown when
+        /// something it measures is missing.
         /// </summary>
-        public const string NotStored = "aligned dimensions are measured on the plate, not stored";
+        public const string NotCut = "what it measures is not cut";
 
         /// <summary>
         /// The extents of the geometry that bounds the part, or null if there is none. Source marks
@@ -42,7 +44,7 @@ namespace OpenNest.Dimensions
         {
             var kind = dimension.Kind;
             if (kind == DimensionKind.Aligned)
-                return new DimensionLayout { Kind = kind, Error = NotStored };
+                return AlignedLayout(entities, dimension);
             if (dimension.Offset == 0 || !double.IsFinite(dimension.Offset))
                 return new DimensionLayout { Kind = kind, Error = "its offset is not usable" };
 
@@ -92,6 +94,32 @@ namespace OpenNest.Dimensions
             };
         }
 
+        private static DimensionLayout AlignedLayout(IEnumerable<Entity> entities,
+            DrawingDimension dimension)
+        {
+            if (!double.IsFinite(dimension.Offset) || !double.IsFinite(dimension.Along ?? 0))
+            {
+                return new DimensionLayout
+                {
+                    Kind = dimension.Kind,
+                    Error = "its placement is not usable",
+                };
+            }
+
+            var second = Find(entities, dimension.ToEntityId);
+            if (Find(entities, dimension.EntityId) is not Line first
+                || second == null && dimension.Anchor != DimensionAnchor.Length)
+                return new DimensionLayout { Kind = dimension.Kind, Error = NotCut };
+
+            var measurement = LinearMeasure.Measure(first, second, dimension.Anchor);
+            return measurement.IsValid
+                ? Aligned(measurement, measurement.PointAt(dimension.Offset, dimension.Along))
+                : new DimensionLayout { Kind = dimension.Kind, Error = measurement.Error };
+        }
+
+        private static Entity Find(IEnumerable<Entity> entities, Guid id) =>
+            id == Guid.Empty ? null : entities.FirstOrDefault(e => e.Id == id);
+
         /// <summary>
         /// An <see cref="DimensionKind.Aligned"/> layout of <paramref name="measurement"/>: the
         /// dimension line runs parallel to the measured direction, through
@@ -112,22 +140,19 @@ namespace OpenNest.Dimensions
                 };
             }
 
-            var direction = measurement.Direction;
-            var across = new Vector(-direction.Y, direction.X);
-            var shift = across * (placeAt - measurement.From).DotProduct(across);
-            var lineStart = measurement.From + shift;
-            var lineEnd = measurement.To + shift;
-            var along = (placeAt - measurement.From).DotProduct(direction);
-            var isOutside = along < 0 || along > measurement.Value;
+            var (offset, along) = measurement.PlacementAt(placeAt);
+            var lineStart = measurement.PointAt(offset, 0);
+            var lineEnd = measurement.PointAt(offset, measurement.Value);
             return new DimensionLayout
             {
                 Kind = DimensionKind.Aligned,
+                Measurement = measurement,
                 Value = measurement.Value,
                 ExtensionStart = ExtensionBase(measurement.FromEdge, measurement.From, lineStart),
                 ExtensionEnd = ExtensionBase(measurement.ToEdge, measurement.To, lineEnd),
                 LineStart = lineStart,
                 LineEnd = lineEnd,
-                OutsideLabel = isOutside ? lineStart + direction * along : null,
+                OutsideLabel = along == null ? null : measurement.PointAt(offset, along),
             };
         }
 
@@ -223,9 +248,7 @@ namespace OpenNest.Dimensions
             if (!double.IsFinite(dimension.Angle))
                 return new DimensionLayout { Kind = kind, Error = "its leader angle is not usable" };
 
-            var entity = dimension.EntityId == Guid.Empty
-                ? null
-                : entities.FirstOrDefault(e => e.Id == dimension.EntityId);
+            var entity = Find(entities, dimension.EntityId);
             if (entity == null)
                 return new DimensionLayout { Kind = kind, Error = "its circle or arc is not cut" };
             if (!TryCurve(entity, out var center, out var radius, out var arc))
