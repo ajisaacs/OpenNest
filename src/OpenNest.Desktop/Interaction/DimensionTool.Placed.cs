@@ -20,10 +20,7 @@ public sealed partial class DimensionTool
     private readonly List<PlacedDimension> placed = new();
     private DragState drag;
 
-    /// <summary>What a dimension measures: a distance, or a circle or arc.</summary>
-    private readonly record struct Measured(LinearMeasurement Distance, Entity Curve);
-
-    private readonly record struct PlacedDimension(Measured Measured, DimensionLayout Layout);
+    private readonly record struct PlacedDimension(DimensionPick Measured, DimensionLayout Layout);
 
     /// <summary>
     /// The drag of the selected dimension: where it was pressed, how far its anchor lay from
@@ -88,13 +85,11 @@ public sealed partial class DimensionTool
         HoverPlaced = null;
     }
 
-    private void AddPlaced(Measured measured, Vector world) =>
+    private void AddPlaced(DimensionPick measured, Vector world) =>
         placed.Add(new PlacedDimension(measured, LayoutAt(measured, world)));
 
-    private DimensionLayout LayoutAt(Measured measured, Vector world) =>
-        measured.Curve != null
-            ? RadialAt(measured.Curve, world)
-            : DimensionBuilder.Aligned(measured.Distance, world);
+    private DimensionLayout LayoutAt(DimensionPick measured, Vector world) =>
+        measured.LayoutAt(world, picker.RadialMinimum);
 
     /// <summary>
     /// Selects the placed dimension under the pointer, or none, and starts dragging it.
@@ -144,7 +139,7 @@ public sealed partial class DimensionTool
         }
 
         var nearest = (int?)null;
-        var best = under == null ? Pixels(HitPixels) : DistanceTo(under, pointer.World);
+        var best = under == null ? Pixels(DimensionPicker.HitPixels) : DistanceTo(under, pointer.World);
         for (var i = 0; i < placed.Count; i++)
         {
             var layout = placed[i].Layout;

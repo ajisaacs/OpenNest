@@ -29,11 +29,12 @@ public enum DimensionSnapKind
 public readonly record struct DimensionSnap(Vector Point, DimensionSnapKind Kind, Entity Source);
 
 /// <summary>
-/// The geometry the plate Dimension tool can pick, read from a plate once (as
+/// The geometry a <see cref="DimensionPicker"/> can pick. A drawing's is the entities it is given
+/// (<see cref="FromEntities"/>). A plate's is read from it once (as
 /// <see cref="FreeAreaFinder"/> reads it) and kept in plate coordinates: each produced part's
 /// cut and etch entities (no leads, rapids, tabs or display-only geometry), the cut-off lines and
 /// the sheet's edges. Snap points are the ends of lines and arcs, the middles of lines and the
-/// centers of circles and arcs. Entities are copies, so nothing here touches the plate;
+/// centers of circles and arcs. A plate's entities are copies, so nothing here touches it;
 /// <see cref="IsCurrent"/> tells when the plate has changed since.
 /// </summary>
 public sealed class DimensionTargets
@@ -41,6 +42,21 @@ public sealed class DimensionTargets
     private readonly List<Entity> entities = new();
     private readonly List<DimensionSnap> snaps = new();
     private readonly List<object> readFrom;
+
+    /// <summary>Nothing to pick.</summary>
+    public static DimensionTargets None { get; } = new(null);
+
+    /// <summary>
+    /// A drawing's lines, arcs and circles, as they are. One without an ID is left out: a stored
+    /// dimension could not find it again.
+    /// </summary>
+    public static DimensionTargets FromEntities(IEnumerable<Entity> drawing)
+    {
+        var targets = new DimensionTargets(null);
+        foreach (var entity in drawing.Where(e => e.Id != Guid.Empty))
+            targets.Add(entity);
+        return targets;
+    }
 
     public DimensionTargets(Plate plate)
     {
@@ -58,7 +74,7 @@ public sealed class DimensionTargets
         AddSheet(plate);
     }
 
-    /// <summary>The plate the targets were read from.</summary>
+    /// <summary>The plate the targets were read from; null for a drawing's.</summary>
     public Plate Plate { get; }
 
     /// <summary>Every pickable line, arc and circle, in plate coordinates.</summary>
