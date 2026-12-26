@@ -22,7 +22,7 @@ hour; it refuses pushes.
    inspect the uploaded TRX files rather than treating skips as passes.
 4. Download the `OpenNest-X.Y.Z-win-x64` artifact and verify its `.sha256`.
    It contains `OpenNest.vX.Y.Z.win-x64.zip`, with the .NET runtime, native
-   dependencies, shipped configurations, all three post-processors, license,
+   dependencies, shipped configurations, every shipped post-processor, license,
    the `Help` folder built from `help/` (see [desktop help](desktop-help.md)), and
    `build-info.json` identifying the exact source commit and help commit. The nesting engines
    are built into `OpenNest.Engine.dll`; no external engine repository or plug-in
