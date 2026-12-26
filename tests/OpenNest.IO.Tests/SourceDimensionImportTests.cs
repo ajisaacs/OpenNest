@@ -139,7 +139,9 @@ public class SourceDimensionImportTests
         var result = Import(doc);
 
         Assert.Equal(2, Assert.Single(result.SourceDimensions).Scale, 9);
-        Assert.Equal(DimensionStatus.Matches, Assert.Single(result.CheckDimensions().Findings).Status);
+        var check = result.CheckDimensions();
+        Assert.Equal(DimensionStatus.Matches, Assert.Single(check.Findings).Status);
+        Assert.Equal("1:2", Assert.Single(check.Scales).Label);
     }
 
     [Fact]

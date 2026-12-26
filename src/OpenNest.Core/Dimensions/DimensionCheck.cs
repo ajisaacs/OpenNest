@@ -8,7 +8,10 @@ namespace OpenNest.Dimensions
 {
     public enum DimensionStatus
     {
-        /// <summary>The geometry measures what the drawing says.</summary>
+        /// <summary>
+        /// The geometry measures what the drawing says, at the scale the dimension is drawn to
+        /// (<see cref="DimensionFinding.Scale"/>).
+        /// </summary>
         Matches,
 
         /// <summary>The drawing says one value and the geometry measures another.</summary>
@@ -38,8 +41,9 @@ namespace OpenNest.Dimensions
         public string Says { get; internal init; }
 
         /// <summary>
-        /// What the geometry measures, with the dimension's own scale applied; null when its
-        /// points are not on the geometry.
+        /// What the geometry measures at the dimension's scale: its style's factor, or the scale
+        /// its view turned out to be drawn to (<see cref="Scale"/>). Null when its points are
+        /// not on the geometry.
         /// </summary>
         public double? Measured { get; internal init; }
 
@@ -48,6 +52,12 @@ namespace OpenNest.Dimensions
 
         /// <summary>The drawing marks the dimension as a reference.</summary>
         public bool IsReference { get; internal init; }
+
+        /// <summary>
+        /// The scale the dimension matches at, dimensioned size over drawn size, when that is
+        /// not 1: its view is drawn to that scale. Null for a dimension drawn full size.
+        /// </summary>
+        public double? Scale { get; internal init; }
 
         public bool IsDiscrepancy =>
             Status is DimensionStatus.Differs or DimensionStatus.NotToScale;
@@ -59,7 +69,7 @@ namespace OpenNest.Dimensions
 
     /// <summary>
     /// Every dimension of a drawing compared with its geometry. A drawing is only clear when
-    /// <see cref="Verified"/> is above zero and <see cref="Differing"/> is zero: no findings, or
+    /// <see cref="Verified"/> is above zero and <see cref="Issues"/> is zero: no findings, or
     /// none verified, means nothing was checked.
     /// </summary>
     public sealed class DimensionCheckResult
@@ -71,6 +81,7 @@ namespace OpenNest.Dimensions
             Findings = findings;
             Differing = findings.Count(f => f.IsDiscrepancy);
             NotVerified = findings.Count(f => f.Status == DimensionStatus.NotVerified);
+            Scales = DimensionScale.Group(findings);
         }
 
         public IReadOnlyList<DimensionFinding> Findings { get; }
@@ -83,6 +94,17 @@ namespace OpenNest.Dimensions
 
         /// <summary>Dimensions that were compared, matching or not.</summary>
         public int Verified => Findings.Count - NotVerified;
+
+        /// <summary>
+        /// The scales the drawing's views are drawn to, other than full size, largest group
+        /// first. Geometry drawn to a scale is not the size its dimensions state.
+        /// </summary>
+        public IReadOnlyList<DimensionScale> Scales { get; }
+
+        /// <summary>
+        /// What the drawing is flagged for: each differing dimension and each scale.
+        /// </summary>
+        public int Issues => Differing + Scales.Count;
     }
 
     /// <summary>
@@ -113,36 +135,62 @@ namespace OpenNest.Dimensions
         public static DimensionCheckResult Run(
             IEnumerable<SourceDimension> dimensions,
             IReadOnlyList<Entity> geometry
-        ) => new(dimensions.Select(dimension => Check(dimension, geometry)).ToList());
+        )
+        {
+            var readings = dimensions.Select(dimension => Read(dimension, geometry)).ToList();
+            DimensionScales.Assign(readings);
+            return new(readings.Select(Finding).ToList());
+        }
 
-        private static DimensionFinding Check(
+        private static DimensionReading Read(
             SourceDimension dimension,
             IReadOnlyList<Entity> geometry
         )
         {
-            var says = Says(dimension);
+            var reading = new DimensionReading
+            {
+                Dimension = dimension,
+                Says = Says(dimension),
+                Stated = dimension.IsTyped ? DimensionText.Parse(dimension.Text) : null,
+                Scale = Factor(dimension),
+            };
             if (dimension.Space != null)
-                return Unverified(dimension, says, NotImported(dimension.Space));
-
-            var (measured, reason) = Measure(dimension, geometry);
-            if (measured is not { } value)
-                return Unverified(dimension, says, reason);
-
-            if (!dimension.IsTyped)
-                return Compared(dimension, says ?? Format(value), value, DimensionStatus.Matches);
-
-            var stated = DimensionText.Parse(dimension.Text);
-            if (stated == null)
-                return Unverified(dimension, says, NotAValue, value);
-
-            var agrees = stated.Agrees(value) || AgreesAlongAxis(dimension, stated);
-            var status = agrees
-                ? DimensionStatus.Matches
-                : stated.IsNotToScale ? DimensionStatus.NotToScale : DimensionStatus.Differs;
-            return Compared(dimension, says, value, status, stated);
+                reading.Reason = NotImported(dimension.Space);
+            else
+                (reading.Drawn, reading.Reason) = Measure(dimension, geometry);
+            return reading;
         }
 
-        // What the geometry measures for the dimension, at the dimension's scale; or why not.
+        private static DimensionFinding Finding(DimensionReading reading)
+        {
+            var dimension = reading.Dimension;
+            if (reading.Drawn is not { } drawn)
+                return Unverified(dimension, reading.Says, reading.Reason);
+
+            var measured = drawn * reading.Scale;
+            if (!dimension.IsTyped)
+                return Compared(reading, reading.Says ?? Format(measured), DimensionStatus.Matches);
+            if (reading.Stated == null)
+                return Unverified(dimension, reading.Says, NotAValue, measured);
+
+            if (Agrees(reading, reading.Scale))
+                return Compared(reading, reading.Says, DimensionStatus.Matches);
+
+            var differs = reading.Stated.IsNotToScale
+                ? DimensionStatus.NotToScale
+                : DimensionStatus.Differs;
+            return Compared(reading, reading.Says, differs);
+        }
+
+        /// <summary>
+        /// True when the reading's text states what its geometry measures at
+        /// <paramref name="scale"/>.
+        /// </summary>
+        internal static bool Agrees(DimensionReading reading, double scale) =>
+            reading is { Drawn: { } drawn, Stated: { } stated }
+            && (stated.Agrees(drawn * scale) || AgreesAlongAxis(reading.Dimension, stated, scale));
+
+        // What the geometry measures for the dimension as drawn, before any scale; or why not.
         private static (double? Value, string Reason) Measure(
             SourceDimension dimension,
             IReadOnlyList<Entity> geometry
@@ -156,14 +204,14 @@ namespace OpenNest.Dimensions
                         return (null, OffGeometry);
                     if (!IsOnGeometry(dimension.Second, geometry))
                         return (null, OffGeometry);
-                    return (Span(dimension) * Factor(dimension), null);
+                    return (Span(dimension), null);
 
                 case SourceDimensionKind.Radius:
                 case SourceDimensionKind.Diameter:
                     if (CurveRadius(dimension, geometry) is not { } radius)
                         return (null, NoCurve);
                     var size = dimension.Kind == SourceDimensionKind.Diameter ? 2 * radius : radius;
-                    return (size * Factor(dimension), null);
+                    return (size, null);
 
                 case SourceDimensionKind.Angular:
                     return (null, AngleNotChecked);
@@ -188,15 +236,18 @@ namespace OpenNest.Dimensions
 
         // A drafter often puts an aligned dimension across a slope and types the horizontal or
         // vertical distance it stands for; the geometry is right, so that is a match.
-        private static bool AgreesAlongAxis(SourceDimension dimension, DimensionText stated)
+        private static bool AgreesAlongAxis(
+            SourceDimension dimension,
+            DimensionText stated,
+            double scale
+        )
         {
             if (dimension.Kind != SourceDimensionKind.Aligned)
                 return false;
 
             var span = dimension.Second - dimension.First;
-            var factor = Factor(dimension);
-            return stated.Agrees(System.Math.Abs(span.X) * factor)
-                || stated.Agrees(System.Math.Abs(span.Y) * factor);
+            return stated.Agrees(System.Math.Abs(span.X) * scale)
+                || stated.Agrees(System.Math.Abs(span.Y) * scale);
         }
 
         private static double Factor(SourceDimension dimension) =>
@@ -251,19 +302,21 @@ namespace OpenNest.Dimensions
         internal static string Format(double value) =>
             value.ToString("0.000#", CultureInfo.InvariantCulture);
 
+        // A dimension that matches at a scale other than 1 is drawn to that scale.
         private static DimensionFinding Compared(
-            SourceDimension dimension,
+            DimensionReading reading,
             string says,
-            double measured,
-            DimensionStatus status,
-            DimensionText stated = null
+            DimensionStatus status
         ) => new()
         {
-            Dimension = dimension,
+            Dimension = reading.Dimension,
             Status = status,
             Says = says,
-            Measured = measured,
-            IsReference = stated?.IsReference ?? false,
+            Measured = reading.Measured,
+            IsReference = reading.Stated?.IsReference ?? false,
+            Scale = status == DimensionStatus.Matches && DimensionScale.IsScale(reading.Scale)
+                ? reading.Scale
+                : null,
         };
 
         private static DimensionFinding Unverified(

@@ -22,6 +22,32 @@ namespace OpenNest.Dimensions
             return finding.IsReference ? $"{status} (reference)" : status;
         }
 
+        /// <summary>
+        /// The one line for a scale: what the views are drawn at and what cutting them as
+        /// drawn would give.
+        /// </summary>
+        public static string Status(DimensionScale scale) =>
+            $"Drawn at {scale.Label}: cut as drawn, the part would be {scale.DrawnSize} times "
+            + "its dimensioned size";
+
+        /// <summary>"6 dimensions", the dimensions a scale's line stands for.</summary>
+        public static string Counted(DimensionScale scale) =>
+            scale.Count == 1 ? "1 dimension" : $"{scale.Count} dimensions";
+
+        /// <summary>
+        /// What a drawing is flagged for, such as "2 dimensions differ, drawn at 1:2"; null
+        /// when it is not flagged.
+        /// </summary>
+        public static string Flagged(DimensionCheckResult result)
+        {
+            var parts = new List<string>();
+            if (Differing(result) is { } differing)
+                parts.Add(differing);
+            if (result.Scales.Count > 0)
+                parts.Add($"drawn at {Listed(result.Scales.Select(s => s.Label).ToList())}");
+            return parts.Count > 0 ? string.Join(", ", parts) : null;
+        }
+
         /// <summary>"2 dimensions differ", or null when none does.</summary>
         public static string Differing(DimensionCheckResult result) =>
             result.Differing switch
@@ -30,6 +56,12 @@ namespace OpenNest.Dimensions
                 1 => "1 dimension differs",
                 var count => $"{count} dimensions differ",
             };
+
+        // "1:2", "1:2 and 1:4", "2:1, 1:2 and 1:4".
+        private static string Listed(IReadOnlyList<string> items) =>
+            items.Count == 1
+                ? items[0]
+                : $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}";
 
         /// <summary>
         /// One line for the whole drawing. Nothing verified is said outright, so an unchecked
@@ -45,8 +77,11 @@ namespace OpenNest.Dimensions
                     ? "The file's 1 dimension could not be verified."
                     : $"None of the file's {total} dimensions could be verified.";
 
-            var matching = result.Verified - result.Differing;
+            var scaled = result.Scales.Sum(scale => scale.Count);
+            var matching = result.Verified - result.Differing - scaled;
             var parts = new List<string> { matching == 1 ? "1 matches" : $"{matching} match" };
+            if (scaled > 0)
+                parts.Add($"{scaled} not full size");
             if (result.Differing > 0)
                 parts.Add(result.Differing == 1 ? "1 differs" : $"{result.Differing} differ");
             if (result.NotVerified > 0)
@@ -57,23 +92,23 @@ namespace OpenNest.Dimensions
         }
 
         /// <summary>
-        /// The question asked before drawings with differing dimensions are accepted; null when
-        /// none of <paramref name="drawings"/> has one.
+        /// The question asked before flagged drawings are accepted; null when none of
+        /// <paramref name="drawings"/> is flagged.
         /// </summary>
         public static string AcceptQuestion(
             IEnumerable<(string Name, DimensionCheckResult Result)> drawings
         )
         {
             var lines = drawings
-                .Where(d => d.Result.Differing > 0)
-                .Select(d => $"    {d.Name}: {Differing(d.Result)}")
+                .Where(d => d.Result.Issues > 0)
+                .Select(d => $"    {d.Name}: {Flagged(d.Result)}")
                 .ToList();
             if (lines.Count == 0)
                 return null;
 
             var subject = lines.Count == 1
-                ? "This drawing has dimensions that differ from its geometry:"
-                : "These drawings have dimensions that differ from their geometry:";
+                ? "This drawing's dimensions do not agree with its geometry:"
+                : "These drawings' dimensions do not agree with their geometry:";
             return $"{subject}\n\n{string.Join("\n", lines)}\n\n"
                 + "Parts are cut as drawn, not as dimensioned. Accept anyway?";
         }
