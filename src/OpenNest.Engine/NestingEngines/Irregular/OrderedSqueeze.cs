@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Clipper2Lib;
 using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 
@@ -40,9 +39,6 @@ internal sealed class OrderedSqueeze(
     /// <summary>Most parts a sheet may hold to be squeezed: a decode costs about their square.</summary>
     internal const int MaxParts = 30;
 
-    /// <summary>How much shorter each strip ends, as a share of the work area along the strip.</summary>
-    internal const double Step = 0.005;
-
     /// <summary>Work one strip length may spend looking for an order that fits.</summary>
     internal const long TryWork = 600_000;
 
@@ -58,9 +54,6 @@ internal sealed class OrderedSqueeze(
     /// <summary>Rounds in a row, per part, that place nothing new before a search gives up.</summary>
     private const int IdleRounds = 2;
 
-    /// <summary>Same slack as the frontier packer's inner-fit rectangle.</summary>
-    private const double FitSlack = 2e-4;
-
     private const double Tie = 1e-6;
 
     /// <summary>
@@ -74,7 +67,7 @@ internal sealed class OrderedSqueeze(
         var work = stock.WorkArea;
         var start = axis == PackAxis.X ? work.Left : work.Bottom;
         var across = axis == PackAxis.X ? work.Width : work.Length;
-        var step = Step * (axis == PackAxis.X ? work.Length : work.Width);
+        var step = StripRegion.Step * (axis == PackAxis.X ? work.Length : work.Width);
         if (!(step > 0))
             return null;
 
@@ -252,7 +245,7 @@ internal sealed class OrderedSqueeze(
     /// </summary>
     private Placed? Place(PartType type, IReadOnlyList<Placed> placed, Box strip, PackAxis axis, CancellationToken token)
     {
-        var poses = orientations(type).Where(o => o.Width <= strip.Length + 1e-9 && o.Height <= strip.Width + 1e-9).ToList();
+        var poses = orientations(type).Where(o => StripRegion.Fits(o, strip)).ToList();
         var clampCount = clamps?.Count ?? 0;
         // A part too long for the strip still costs its lookup, so every new placement is counted.
         counter.Add((long)System.Math.Max(1, poses.Count) * System.Math.Max(1, placed.Count + clampCount));
@@ -263,68 +256,31 @@ internal sealed class OrderedSqueeze(
         Parallel.For(0, poses.Count, new ParallelOptions { CancellationToken = token }, index =>
         {
             var o = poses[index];
-            var minX = strip.Left - o.MinX;
-            var maxX = System.Math.Max(minX, strip.Right - o.MaxX);
-            var minY = strip.Bottom - o.MinY;
-            var maxY = System.Math.Max(minY, strip.Top - o.MaxY);
-            var free = new PathsD
-            {
-                new PathD
-                {
-                    new(minX - FitSlack, minY - FitSlack),
-                    new(maxX + FitSlack, minY - FitSlack),
-                    new(maxX + FitSlack, maxY + FitSlack),
-                    new(minX - FitSlack, maxY + FitSlack),
-                },
-            };
-            // One difference against every blocker at once: the same region as subtracting them
-            // in turn, at a fraction of the cost.
-            var blocked = new PathsD();
-            void Block(Nfp nfp, double dx, double dy)
-            {
-                if (nfp.Bounds.right + dx < minX - FitSlack || nfp.Bounds.left + dx > maxX + FitSlack
-                    || nfp.Bounds.bottom + dy < minY - FitSlack || nfp.Bounds.top + dy > maxY + FitSlack)
-                    return;
-                blocked.AddRange(dx == 0 && dy == 0 ? nfp.Region : Clipper.TranslatePaths(nfp.Region, dx, dy));
-            }
-            for (var i = 0; i < clampCount; i++)
-                Block(clamps!.Get(i, o), 0, 0);
-            foreach (var part in placed)
-                Block(nfps.Get(part.Orientation, o), part.X, part.Y);
-            if (blocked.Count > 0)
-                free = Clipper.Difference(free, blocked, FillRule.NonZero, NoFitCache.Precision);
-
             Placed? best = null;
             double bestTop = double.PositiveInfinity, bestSide = double.PositiveInfinity, bestFoot = double.PositiveInfinity;
-            foreach (var path in free)
+            foreach (var point in StripRegion.Vertices(o, strip, placed, clamps, nfps))
             {
-                // A sliver thinner than the precision grid is no real room.
-                if (path.Count < 3)
-                    continue;
-                foreach (var raw in path)
+                var x = point.x;
+                var y = point.y;
+                double top, side, foot;
+                if (axis == PackAxis.X)
                 {
-                    var x = System.Math.Clamp(raw.x, minX, maxX);
-                    var y = System.Math.Clamp(raw.y, minY, maxY);
-                    double top, side, foot;
-                    if (axis == PackAxis.X)
-                    {
-                        top = y + o.MaxY;
-                        side = x + o.MinX;
-                        foot = y + o.MinY;
-                    }
-                    else
-                    {
-                        top = x + o.MaxX;
-                        side = y + o.MinY;
-                        foot = x + o.MinX;
-                    }
-                    if (best != null && !Lower(top, side, foot, bestTop, bestSide, bestFoot))
-                        continue;
-                    best = new Placed(o, x, y);
-                    bestTop = top;
-                    bestSide = side;
-                    bestFoot = foot;
+                    top = y + o.MaxY;
+                    side = x + o.MinX;
+                    foot = y + o.MinY;
                 }
+                else
+                {
+                    top = x + o.MaxX;
+                    side = y + o.MinY;
+                    foot = x + o.MinX;
+                }
+                if (best != null && !Lower(top, side, foot, bestTop, bestSide, bestFoot))
+                    continue;
+                best = new Placed(o, x, y);
+                bestTop = top;
+                bestSide = side;
+                bestFoot = foot;
             }
             results[index] = (best, bestTop, bestSide, bestFoot);
         });
