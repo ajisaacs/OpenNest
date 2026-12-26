@@ -70,8 +70,11 @@ namespace OpenNest.Forms
                     e.Cancel = true;
                     return;
                 }
-                if (result == DialogResult.Yes)
-                    SaveAll();
+                if (result == DialogResult.Yes && !SaveAll())
+                {
+                    e.Cancel = true;
+                    return;
+                }
             }
 
             base.OnFormClosing(e);
@@ -90,6 +93,7 @@ namespace OpenNest.Forms
                 var machine = _provider.GetMachine(summary.Id);
                 if (machine is null)
                     continue;
+                RememberSaved(machine);
 
                 // Blank names get their standard gauge or fraction now, so the tree and nest
                 // reports show them; closing then offers to save what was filled.
@@ -826,14 +830,11 @@ namespace OpenNest.Forms
 
         private void ShowThicknessDetails(ThicknessConfig thickness, TreeNode node)
         {
-            var tabs = new TabControl { Dock = DockStyle.Fill };
+            var tabs = new TabControl { Name = "thicknessTabs", Dock = DockStyle.Fill };
             tabs.TabPages.Add(
                 ControlFactory.Tab("General", BuildThicknessGeneralTab(thickness, node)));
-            tabs.TabPages.Add(ControlFactory.Tab("Outside Cuts", BuildOutsideCutsTab(thickness)));
-            tabs.TabPages.Add(ControlFactory.Tab("Inside Cuts", BuildInsideCutsTab(thickness)));
+            tabs.TabPages.AddRange(BuildProfileTabs(thickness).ToArray());
             tabs.TabPages.Add(ControlFactory.Tab("Tabs & Pierce", BuildTabsPierceTab(thickness)));
-            tabs.TabPages.Add(ControlFactory.Tab("Process", BuildProcessTab(thickness)));
-            tabs.TabPages.Add(ControlFactory.Tab("Profiles", BuildProfilesTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Cut Off", BuildCutOffTab(thickness.CutOff)));
             tabs.TabPages.Add(ControlFactory.Tab("Spacing", BuildSpacingTab(thickness)));
             tabs.TabPages.Add(ControlFactory.Tab("Plate Sizes", BuildPlateSizesTab(thickness)));
@@ -884,38 +885,6 @@ namespace OpenNest.Forms
                 )
             );
             AddField(layout, ref row, "Name / Gauge:", nameBox);
-            AddField(
-                layout,
-                ref row,
-                "Kerf:",
-                CreateLabeledNumeric(
-                    thickness.Kerf,
-                    v =>
-                    {
-                        thickness.Kerf = v;
-                        MarkDirty();
-                    },
-                    4,
-                    LengthUnitSuffix,
-                    10,
-                    0.001m
-                )
-            );
-            AddField(
-                layout,
-                ref row,
-                "Assist Gas:",
-                CreateDropdown(
-                    thickness.AssistGas,
-                    AssistGasOptions,
-                    v =>
-                    {
-                        thickness.AssistGas = v;
-                        MarkDirty();
-                    },
-                    allowCustom: true
-                )
-            );
 
             var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
             panel.Controls.Add(layout);
@@ -992,26 +961,27 @@ namespace OpenNest.Forms
             return panel;
         }
 
-        private Control BuildOutsideCutsTab(ThicknessConfig thickness)
+        private Control BuildOutsideCutsTab(CutProfileEditor profile)
         {
             var editor = CreateLeadsEditor(CNC.CuttingStrategy.ContourType.External);
             // Clean Hole is for holes only, so outside cuts do not offer it.
             editor.AllowCleanHole = false;
-            ShowLeads(editor, thickness, thickness.LeadIn, thickness.LeadOut);
+            void Show() => ShowLeads(editor, profile, profile.Leads.LeadIn, profile.Leads.LeadOut);
+            Show();
             editor.LeadInChanged += (s, e) =>
             {
-                thickness.LeadIn = MachineCuttingDefaults.ToConfig(editor.LeadIn, thickness.LeadIn);
-                LeadsEdited(editor, thickness);
+                profile.Leads.LeadIn = MachineCuttingDefaults.ToConfig(editor.LeadIn, profile.Leads.LeadIn);
+                LeadsEdited(editor, profile);
             };
             editor.LeadOutChanged += (s, e) =>
             {
-                thickness.LeadOut = MachineCuttingDefaults.ToConfig(editor.LeadOut, thickness.LeadOut);
-                LeadsEdited(editor, thickness);
+                profile.Leads.LeadOut = MachineCuttingDefaults.ToConfig(editor.LeadOut, profile.Leads.LeadOut);
+                LeadsEdited(editor, profile);
             };
             editor.VisibleChanged += (s, e) =>
             {
                 if (editor.Visible)
-                    ShowLeads(editor, thickness, thickness.LeadIn, thickness.LeadOut);
+                    Show();
             };
 
             var page = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -1022,7 +992,7 @@ namespace OpenNest.Forms
 
         // Inside cuts (cutouts and holes) follow the outside cuts until they get leads of their
         // own, which start as a copy of the outside ones.
-        private Control BuildInsideCutsTab(ThicknessConfig thickness)
+        private Control BuildInsideCutsTab(CutProfileEditor profile)
         {
             var editor = CreateLeadsEditor(CNC.CuttingStrategy.ContourType.Internal);
             var sameBox = new CheckBox
@@ -1031,32 +1001,32 @@ namespace OpenNest.Forms
                 AutoSize = true,
                 Dock = DockStyle.Top,
                 Padding = new Padding(10, 0, 0, 0),
-                Checked = thickness.InsideLeadIn == null && thickness.InsideLeadOut == null,
+                Checked = profile.Leads.InsideLeadIn == null && profile.Leads.InsideLeadOut == null,
             };
 
             void Show()
             {
-                ShowLeads(editor, thickness, thickness.InsideLeadIn ?? thickness.LeadIn,
-                    thickness.InsideLeadOut ?? thickness.LeadOut);
+                var leads = profile.Leads;
+                ShowLeads(editor, profile, leads.InsideLeadIn ?? leads.LeadIn, leads.InsideLeadOut ?? leads.LeadOut);
                 editor.FieldsEnabled = !sameBox.Checked;
             }
 
             sameBox.CheckedChanged += (s, e) =>
             {
-                thickness.InsideLeadIn = sameBox.Checked ? null : Copy(thickness.LeadIn);
-                thickness.InsideLeadOut = sameBox.Checked ? null : Copy(thickness.LeadOut);
-                MarkDirty();
+                profile.Leads.InsideLeadIn = sameBox.Checked ? null : Copy(profile.Leads.LeadIn);
+                profile.Leads.InsideLeadOut = sameBox.Checked ? null : Copy(profile.Leads.LeadOut);
+                profile.StoreLeads();
                 Show();
             };
             editor.LeadInChanged += (s, e) =>
             {
-                thickness.InsideLeadIn = MachineCuttingDefaults.ToConfig(editor.LeadIn, thickness.InsideLeadIn);
-                LeadsEdited(editor, thickness);
+                profile.Leads.InsideLeadIn = MachineCuttingDefaults.ToConfig(editor.LeadIn, profile.Leads.InsideLeadIn);
+                LeadsEdited(editor, profile);
             };
             editor.LeadOutChanged += (s, e) =>
             {
-                thickness.InsideLeadOut = MachineCuttingDefaults.ToConfig(editor.LeadOut, thickness.InsideLeadOut);
-                LeadsEdited(editor, thickness);
+                profile.Leads.InsideLeadOut = MachineCuttingDefaults.ToConfig(editor.LeadOut, profile.Leads.InsideLeadOut);
+                LeadsEdited(editor, profile);
             };
             // Shown again on each visit, so following the outside cuts shows their current values.
             editor.VisibleChanged += (s, e) =>
@@ -1125,250 +1095,6 @@ namespace OpenNest.Forms
             page.Controls.Add(CreateTabNote(
                 $"Lengths in {LengthUnitSuffix(null)}. Unchecked, nests in this thickness use the cutting settings last used on each PC."));
             return page;
-        }
-
-        // Feeds and pierce time for cut-time estimates. A blank box is not set: estimates take
-        // that value from each PC's cut-time settings, and clearing every box stores no process.
-        private Control BuildProcessTab(ThicknessConfig thickness)
-        {
-            var layout = CreateDetailLayout();
-            var row = 0;
-            var rate = RateUnitSuffix();
-
-            void Store(Action<ProcessConfig> set)
-            {
-                var process = thickness.Process ?? new ProcessConfig();
-                set(process);
-                thickness.Process = process.IsEmpty ? null : process;
-                MarkDirty();
-            }
-
-            var process = thickness.Process;
-            AddField(layout, ref row, "Feed:",
-                CreateOptionalNumber(process?.Feedrate, rate, RateRange, v => Store(p => p.Feedrate = v)));
-            AddField(layout, ref row, "Hole feed:",
-                CreateOptionalNumber(process?.HoleFeedrate, rate, RateRange, v => Store(p => p.HoleFeedrate = v)));
-            AddField(layout, ref row, "Etch feed:",
-                CreateOptionalNumber(process?.EtchFeedrate, rate, RateRange, v => Store(p => p.EtchFeedrate = v)));
-            AddField(layout, ref row, "Pierce time:",
-                CreateOptionalNumber(process?.PierceSeconds, "s", PierceRange, v => Store(p => p.PierceSeconds = v)));
-
-            var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
-            panel.Controls.Add(layout);
-            panel.Controls.Add(CreateTabNote(
-                $"Cut-time estimates for this thickness. Feeds in {rate}, from {CutTimeEntry.MinimumRate} to "
-                + $"{CutTimeEntry.MaximumRate}; pierce up to {CutTimeEntry.ProcessMaximumPierce} s. A blank box uses "
-                + "the cut-time settings on each PC; a blank hole or etch feed uses the feed."));
-            return panel;
-        }
-
-        // The lens, nozzle and gas profiles a nest in this thickness picks between (Nest > Edit or
-        // the status bar), the first the default. A refused cell keeps its text, marked with the
-        // reason, while the profile keeps its last valid value.
-        private Control BuildProfilesTab(ThicknessConfig thickness)
-        {
-            var columns = Enum.GetValues<CutProfileTable.Column>();
-            var grid = OpenNest.Controls.GridStyle.Apply(new DataGridView
-            {
-                Name = "profilesGrid",
-                Dock = DockStyle.Fill,
-                AllowUserToAddRows = true,
-                AllowUserToDeleteRows = true,
-                RowHeadersWidth = 28,
-            });
-            foreach (var column in columns)
-            {
-                grid.Columns.Add(new DataGridViewTextBoxColumn
-                {
-                    Name = column.ToString(),
-                    HeaderText = CutProfileTable.Header(
-                        column, LengthUnitSuffix(null), RateUnitSuffix()),
-                    Tag = column,
-                    ReadOnly = CutProfileTable.IsReadOnly(column),
-                    Width = 80,
-                    SortMode = DataGridViewColumnSortMode.NotSortable,
-                });
-            }
-            var problem = new Label
-            {
-                Name = "profilesProblem",
-                Dock = DockStyle.Bottom,
-                AutoSize = true,
-                ForeColor = Color.DarkRed,
-                Padding = new Padding(0, 4, 0, 0),
-            };
-
-            List<CutProfileConfig> Rows() => grid.Rows.Cast<DataGridViewRow>()
-                .Select(row => row.Tag as CutProfileConfig)
-                .Where(profile => profile != null)
-                .ToList();
-
-            var loading = false;
-
-            void LoadRows()
-            {
-                loading = true;
-                grid.Rows.Clear();
-                foreach (var profile in thickness.Profiles ?? [])
-                {
-                    var cells = columns.Select(c => (object)CutProfileTable.Text(profile, c)).ToArray();
-                    var index = grid.Rows.Add(cells);
-                    grid.Rows[index].Tag = profile;
-                }
-                loading = false;
-                problem.Text = CutProfileTable.Problem(Rows()) ?? "";
-            }
-
-            void Store()
-            {
-                var rows = Rows();
-                thickness.Profiles = CutProfileTable.ToStore(rows);
-                problem.Text = CutProfileTable.Problem(rows) ?? "";
-                MarkDirty();
-            }
-
-            void Move(int step)
-            {
-                var rows = Rows();
-                var index = grid.CurrentCell?.RowIndex ?? -1;
-                var target = index + step;
-                if (index < 0 || index >= rows.Count || target < 0 || target >= rows.Count)
-                    return;
-                var column = grid.CurrentCell.ColumnIndex;
-                (rows[index], rows[target]) = (rows[target], rows[index]);
-                thickness.Profiles = rows;
-                LoadRows();
-                grid.CurrentCell = grid.Rows[target].Cells[column];
-                Store();
-            }
-
-            LoadRows();
-            grid.CellValueChanged += (s, e) =>
-            {
-                if (loading || e.RowIndex < 0 || grid.Rows[e.RowIndex].IsNewRow)
-                    return;
-                var row = grid.Rows[e.RowIndex];
-                var profile = row.Tag as CutProfileConfig ?? new CutProfileConfig();
-                row.Tag = profile;
-                var cell = row.Cells[e.ColumnIndex];
-                var column = (CutProfileTable.Column)grid.Columns[e.ColumnIndex].Tag;
-                cell.ErrorText = CutProfileTable.Set(profile, column, cell.Value?.ToString()) ?? "";
-                // A refused value leaves the profile as it was, so there is nothing to save.
-                if (cell.ErrorText.Length == 0)
-                    Store();
-            };
-            // Deleting a row, or cancelling a new one with Esc, removes its profile too.
-            grid.RowsRemoved += (s, e) =>
-            {
-                if (!loading && (thickness.Profiles?.Count ?? 0) != Rows().Count)
-                    Store();
-            };
-
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                AutoSize = true,
-                Padding = new Padding(0, 6, 0, 0),
-            };
-            var up = new Button { Name = "profileUp", Text = "Move Up", AutoSize = true };
-            var down = new Button { Name = "profileDown", Text = "Move Down", AutoSize = true };
-            var leads = new Button { Name = "profileLeads", Text = "Leads...", AutoSize = true };
-            up.Click += (s, e) => Move(-1);
-            down.Click += (s, e) => Move(1);
-            leads.Click += (s, e) =>
-            {
-                if (grid.CurrentRow?.Tag is not CutProfileConfig profile || !EditProfileLeads(profile, thickness))
-                    return;
-                loading = true;
-                grid.CurrentRow.Cells[nameof(CutProfileTable.Column.Leads)].Value =
-                    CutProfileTable.Text(profile, CutProfileTable.Column.Leads);
-                loading = false;
-                Store();
-            };
-            buttons.Controls.Add(up);
-            buttons.Controls.Add(down);
-            buttons.Controls.Add(leads);
-
-            var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
-            page.Controls.Add(grid);
-            page.Controls.Add(problem);
-            page.Controls.Add(buttons);
-            page.Controls.Add(CreateTabNote(
-                "Ways to cut this thickness on a laser. Nests pick one in Nest > Edit or the status "
-                + "bar; the first row is the default. Its gas picks the library and the program "
-                + "notes the lens and nozzle to load. A blank number uses this thickness's own value, and "
-                + "blank leads use its lead-ins and lead-outs."));
-            return page;
-        }
-
-        // The leads of one cut profile, edited on a copy; false when cancelled.
-        private bool EditProfileLeads(CutProfileConfig profile, ThicknessConfig thickness)
-        {
-            using var dialog = CreateProfileLeadsDialog(profile, thickness, out var editedLeads);
-            var wasDirty = _dirty;
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                // The lead editors mark the machine changed, but a cancelled copy changed nothing.
-                _dirty = wasDirty;
-                return false;
-            }
-            CutProfileTable.SetLeads(profile, editedLeads());
-            return true;
-        }
-
-        /// <summary>
-        /// The dialog for a cut profile's leads. <paramref name="editedLeads"/> gives what it holds:
-        /// null while the profile uses the thickness's.
-        /// </summary>
-        internal Form CreateProfileLeadsDialog(CutProfileConfig profile, ThicknessConfig thickness,
-            out Func<ThicknessConfig> editedLeads)
-        {
-            var edited = CutProfileTable.LeadsForEditing(profile, thickness);
-            var dialog = new Form
-            {
-                Text = $"Leads of {(profile.Key.Length == 0 ? "this profile" : profile.Key)}",
-                MinimizeBox = false,
-                ShowInTaskbar = false,
-                StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(760, 560),
-                Font = Font,
-            };
-            var sameBox = new CheckBox
-            {
-                Name = "profileLeadsSame",
-                Text = "Same as this thickness",
-                AutoSize = true,
-                Dock = DockStyle.Top,
-                Padding = new Padding(10, 8, 0, 4),
-                Checked = profile.Leads == null,
-            };
-            var tabs = new TabControl { Dock = DockStyle.Fill, Enabled = !sameBox.Checked };
-            var outside = new TabPage("Outside Cuts");
-            outside.Controls.Add(BuildOutsideCutsTab(edited));
-            var inside = new TabPage("Inside Cuts");
-            inside.Controls.Add(BuildInsideCutsTab(edited));
-            tabs.TabPages.Add(outside);
-            tabs.TabPages.Add(inside);
-            sameBox.CheckedChanged += (s, e) => tabs.Enabled = !sameBox.Checked;
-
-            var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Size = new Size(80, 28) };
-            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Size = new Size(80, 28) };
-            var buttons = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                FlowDirection = FlowDirection.RightToLeft,
-                AutoSize = true,
-                Padding = new Padding(8),
-            };
-            buttons.Controls.Add(cancel);
-            buttons.Controls.Add(ok);
-            dialog.Controls.Add(tabs);
-            dialog.Controls.Add(sameBox);
-            dialog.Controls.Add(buttons);
-            dialog.AcceptButton = ok;
-            dialog.CancelButton = cancel;
-            editedLeads = () => sameBox.Checked ? null : edited;
-            return dialog;
         }
 
         // The values the cut-time boxes take (CutTimeEntry), which CutTimeProcess clamps to as well.
@@ -1507,7 +1233,7 @@ namespace OpenNest.Forms
         }
 
         // The machine holds no arc sweep (leads are half circles) and takes a clean hole's kerf
-        // from the thickness; Line + Line is never applied from it, so it is not offered.
+        // from its profile; Line + Line is never applied from it, so it is not offered.
         private Controls.LeadsEditor CreateLeadsEditor(CNC.CuttingStrategy.ContourType emphasis)
         {
             return new Controls.LeadsEditor
@@ -1522,17 +1248,17 @@ namespace OpenNest.Forms
             };
         }
 
-        private static void ShowLeads(Controls.LeadsEditor editor, ThicknessConfig thickness, LeadConfig leadIn, LeadConfig leadOut)
+        private static void ShowLeads(Controls.LeadsEditor editor, CutProfileEditor profile, LeadConfig leadIn, LeadConfig leadOut)
         {
-            editor.LeadIn = MachineCuttingDefaults.LeadInOf(leadIn, thickness.Kerf) ?? new CNC.CuttingStrategy.NoLeadIn();
+            editor.LeadIn = MachineCuttingDefaults.LeadInOf(leadIn, profile.Kerf) ?? new CNC.CuttingStrategy.NoLeadIn();
             editor.LeadOut = MachineCuttingDefaults.LeadOutOf(leadOut);
-            editor.PreviewParameters = MachineCuttingDefaults.LeadsOf(thickness);
+            editor.PreviewParameters = MachineCuttingDefaults.LeadsOf(profile.Leads, profile.Kerf);
         }
 
-        private void LeadsEdited(Controls.LeadsEditor editor, ThicknessConfig thickness)
+        private static void LeadsEdited(Controls.LeadsEditor editor, CutProfileEditor profile)
         {
-            editor.PreviewParameters = MachineCuttingDefaults.LeadsOf(thickness);
-            MarkDirty();
+            editor.PreviewParameters = MachineCuttingDefaults.LeadsOf(profile.Leads, profile.Kerf);
+            profile.StoreLeads();
         }
 
         private static LeadConfig Copy(LeadConfig lead) =>
@@ -1924,8 +1650,12 @@ namespace OpenNest.Forms
 
         private void Save_Click(object sender, EventArgs e) => SaveAll();
 
-        private void SaveAll()
+        // Whether everything was saved; what was not stays as edited.
+        private bool SaveAll()
         {
+            if (!ConfirmProfilesLostBySaving())
+                return false;
+
             try
             {
                 foreach (var id in _pendingDeletes.ToList())
@@ -1934,10 +1664,10 @@ namespace OpenNest.Forms
                     _pendingDeletes.Remove(id);
                 }
 
-                foreach (TreeNode machineNode in _tree.Nodes)
+                foreach (var machine in EditedMachines())
                 {
-                    if (machineNode.Tag is MachineConfig machine)
-                        _provider.SaveMachine(machine);
+                    _provider.SaveMachine(machine);
+                    RememberSaved(machine);
                 }
             }
             catch (IOException ex)
@@ -1954,7 +1684,7 @@ namespace OpenNest.Forms
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error
                 );
-                return;
+                return false;
             }
 
             _dirty = false;
@@ -1964,6 +1694,7 @@ namespace OpenNest.Forms
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
             );
+            return true;
         }
 
         private void AddMachine_Click(object sender, EventArgs e)

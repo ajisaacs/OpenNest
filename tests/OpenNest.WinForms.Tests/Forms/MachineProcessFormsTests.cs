@@ -68,7 +68,7 @@ public class MachineProcessFormsTests
     [Theory]
     [InlineData(UnitSystem.Inches, "in/min")]
     [InlineData(UnitSystem.Millimeters, "mm/s")]
-    public void ProcessTab_StoresTypedRatesAndNullWhenEveryBoxIsBlank(UnitSystem units, string rate)
+    public void CuttingTab_StoresTypedRatesAndNullWhenEveryBoxIsBlank(UnitSystem units, string rate)
     {
         RunSta(() =>
         {
@@ -98,8 +98,8 @@ public class MachineProcessFormsTests
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
 
-                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "Process");
-                var boxes = All<TextBox>(page).ToList();
+                var page = All<TabControl>(form).Single(t => t.Name == "profileTabs").TabPages.Cast<TabPage>().Single(p => p.Text == "Cutting");
+                var boxes = All<TextBox>(page).Where(b => b.PlaceholderText == "Not set").ToList();
                 Assert.Equal(4, boxes.Count);
                 var (feed, hole, etch, pierce) = (boxes[0], boxes[1], boxes[2], boxes[3]);
                 Assert.Equal(3, All<Label>(page).Count(l => l.Text == rate));

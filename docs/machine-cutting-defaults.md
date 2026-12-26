@@ -31,7 +31,7 @@ save them on close; thicknesses matching none stay blank.
 ## Where the Cutting Parameters dialog saves
 
 Every setting in Plan Cutting's Cutting Parameters dialog and the Place Lead-in panel is kept on
-the nest's machine thickness, where Tools > Machine Configuration shows it: leads on the thickness's Outside Cuts and Inside Cuts tabs, lead-in angle
+the nest's machine thickness, where Tools > Machine Configuration shows it: leads on the Outside Cuts and Inside Cuts tabs of the thickness's cut profile, lead-in angle
 rounding, tabs, [slug slicing](support-tabs.md#slug-slices), [part label etching](label-box.md#etching-the-label) (off, part number, or part number and bend groups), pierce, the [heat start limit](cutting-planner.md#heat-start-limit) and the [long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise) distance (unset means 12 in) on the Tabs & Pierce tab
 (`ThicknessConfig.Cutting`). So 0.25 in can
 tab parts while 0.5 in tabs none, and in Database mode every workstation gets the same
@@ -125,8 +125,8 @@ whose post has no processes, keeps the thickness's own.
 ## Cut profiles
 
 A machine whose post offers no processes (the laser posts) can list them itself: each thickness's
-**Profiles** tab holds `ThicknessConfig.Profiles`, one `CutProfileConfig` per lens, nozzle and gas,
-each with an optional kerf, feed, hole feed, pierce time, control library and leads, in the machine's units:
+**Cut Profiles** tab edits `ThicknessConfig.Profiles`, one `CutProfileConfig` per lens, nozzle and gas,
+each with an optional kerf, feed, hole feed, etch feed, pierce time, control library and leads, in the machine's units:
 
 ```json
 "profiles": [
@@ -135,22 +135,32 @@ each with an optional kerf, feed, hole feed, pierce time, control library and le
 ]
 ```
 
+A value a profile leaves out is the thickness's own, unless the profile `isComplete`: then it holds
+everything it cuts with, and a missing feed or pierce time is not set. The first edit in Machine
+Configuration (`CutProfileEditor`), and the first save of cutting settings for a nest cut with one, completes
+every profile of the thickness (`MachineCutProfiles.Complete`), so an edit reaches one profile only.
+The thickness's own values then stay as they were: older versions fall back to them, and they are the
+leads of plates planned before (see below). Opening the tab changes nothing. A thickness without
+profiles is edited directly, as **Standard**; a plasma's always is.
+
 A profile's `leads` (`LeadSetConfig`: `leadIn`, `leadOut` and optional `insideLeadIn`,
 `insideLeadOut`, which follow the outside ones when null) replace all of the thickness's; null uses
 the thickness's. When any profile of a thickness has its own, cutting parameters record the profile
 their leads are for (`CuttingParameters.CutProcess`), so leads recorded for one process are never
 kept for another: switching the process takes the new one's leads, saving cutting settings writes to
-the profile that has its own leads (never leads recorded for another), and plates planned for the old
+the nest's profile (never leads recorded for another), and plates planned for the old
 one are named on the switch and in the pre-post checks (`PostMachineValues.PlatesWithOtherLeads`). Without any, nothing
-is recorded and nests save as before.
+is recorded and nests save as before. Leads recorded for another profile still fit when the machine gives
+both the same ones (`HasLeadsFor`); plates that recorded none are compared with the thickness's own leads.
 
 `MachineCutProfiles` offers them as `IPostProcessChoices`, so the nest picks one in Nest > Edit or the
 status bar exactly as it picks an amperage, and `LinkedMachine` fills in its rates as above (each
 grade's thickness from its own profiles). Profiles are found exactly as the nest's other machine
 settings (`MachineCuttingDefaults.Find(machine, nest)`): a grade the machine lacks has none, never
 another grade's. The key a nest stores is built from the gas, lens and nozzle (`O2, 7.5 lens, 2.0
-nozzle`), never the row's position, so reordering never changes a saved nest; the first row is the
-default, and rows with the same key or none are flagged in the tab and never offered. A post's own
+nozzle`), never its position, so reordering never changes a saved nest; the first is the
+default, and profiles with the same key or none are flagged in the tab and never offered. Saving a machine
+whose profiles lost a key they had on file asks first (`CutProfileEditor.LostProfiles`). A post's own
 processes win over the machine's profiles; a plasma machine, and a machine that lists no profiles,
 offer none and behave exactly as before: a saved kerf edit stays. With processes or profiles to
 choose from for the nest's thickness, the kerf always follows the nest's choice: its own, or the thickness's when it gives
@@ -165,7 +175,7 @@ posts exactly as before.
 
 ## Process rates
 
-Each thickness's Process tab can set the rates cut-time estimates use for it
+The Cutting tab of a thickness's cut profiles can set the rates cut-time estimates use for it
 (`ThicknessConfig.Process`, a `ProcessConfig`), each optional:
 
 ```json

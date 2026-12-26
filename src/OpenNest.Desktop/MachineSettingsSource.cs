@@ -628,10 +628,14 @@ public sealed class MachineSettingsSource
     public bool SaveCuttingParameters(Nest nest, CuttingParameters parameters, IDataProvider provider, Action<string> warn)
     {
         MachineConfig machine = null;
+        // The process this PC's copy is for if the machine cannot be saved: the one the machine
+        // still on file has leads for, not the edited copy's.
+        string savedProcess = null;
         string error;
         try
         {
             machine = nest?.Machine == null ? null : provider.GetMachine(nest.Machine.Id);
+            savedProcess = machine == null ? null : MachineCuttingDefaults.LeadProcess(machine, nest);
             if (machine == null || !MachineCuttingDefaults.WriteTo(machine, nest, parameters))
             {
                 SaveLastCuttingParameters(parameters);
@@ -641,6 +645,9 @@ public sealed class MachineSettingsSource
                 return false;
             }
             provider.SaveMachine(machine);
+            // Saving gave the nest's profile these leads as its own, so they are recorded for it.
+            if (MachineCuttingDefaults.IsRecorded(parameters))
+                parameters.CutProcess = MachineCuttingDefaults.LeadProcess(machine, nest);
             // A copy kept on this PC for this job would hide the machine's from now on.
             var last = ReadLastCuttingParameters();
             if (last != null && MachineCuttingDefaults.IsRecordedFor(last, machine, nest))
@@ -661,7 +668,7 @@ public sealed class MachineSettingsSource
         kept.MaterialName = nest.Material?.Name;
         kept.Grade = nest.Material?.Grade;
         kept.Thickness = nest.Thickness;
-        kept.CutProcess = MachineCuttingDefaults.LeadProcess(machine, nest);
+        kept.CutProcess = savedProcess;
         SaveLastCuttingParameters(kept);
         warn?.Invoke($"The cutting settings could not be saved to {kept.MachineName}:\n\n{error}\n\n"
             + "They are kept on this PC for this material and thickness.");

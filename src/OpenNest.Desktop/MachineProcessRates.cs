@@ -33,7 +33,9 @@ public static class MachineProcessRates
             foreach (var thickness in material.Thicknesses)
             {
                 var key = ReferenceEquals(thickness, own) ? nest.CutProcess : "";
-                if (Rates(post, material.Name, thickness, key, units) is { } rates)
+                if (post is MachineCutProfiles)
+                    MachineCutProfiles.ApplyRates(thickness, key);
+                else if (Rates(post, material.Name, thickness, key, units) is { } rates)
                     Apply(thickness, rates);
             }
         }

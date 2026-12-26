@@ -218,7 +218,7 @@ public class MachineCutProfilesTests
     }
 
     [Fact]
-    public void WriteTo_StoresLeadsOnTheProfileThatHasItsOwn_ElseOnTheThickness()
+    public void WriteTo_StoresLeadsOnTheNestsProfileOnly()
     {
         var machine = LaserWithOxygenLeads();
         var thickness = machine.Materials[0].Thicknesses[0];
@@ -240,8 +240,127 @@ public class MachineCutProfilesTests
         Assert.False(MachineCuttingDefaults.WriteTo(machine, NestOn("Ar"), new CuttingParameters()));
         Assert.True(MachineCuttingDefaults.WriteTo(machine, NestOn(Nitrogen.Key), edited));
 
-        Assert.Equal((0.07, 0.3), (thickness.Profiles[0].Leads!.LeadIn.Length, thickness.LeadIn.Length));
-        Assert.Null(thickness.Profiles[1].Leads);
+        Assert.Equal((0.07, 0.3), (thickness.Profiles[0].Leads!.LeadIn.Length, thickness.Profiles[1].Leads!.LeadIn.Length));
+        Assert.Equal(0.2, thickness.LeadIn.Length);
+    }
+
+    [Fact]
+    public void WriteTo_ProfilesSharingLeads_ChangesOnlyTheNestsProfile()
+    {
+        var machine = Laser(Oxygen, Nitrogen);
+        var thickness = machine.Materials[0].Thicknesses[0];
+        thickness.LeadIn = new LeadConfig { Length = 0.2 };
+        var edited = Applied(machine, NestOn(Nitrogen.Key));
+        edited.ExternalLeadIn = new LineLeadIn { Length = 0.3 };
+
+        // A nest naming a profile the machine lacks would change the leads of all of them.
+        Assert.False(MachineCuttingDefaults.WriteTo(machine, NestOn("Ar"), new CuttingParameters()));
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, NestOn(Nitrogen.Key), edited));
+
+        Assert.Equal((0.2, 0.3), (thickness.Profiles![0].Leads!.LeadIn.Length, thickness.Profiles[1].Leads!.LeadIn.Length));
+    }
+
+    [Fact]
+    public void Complete_CopiesTheThicknesssValues_AndKeepsTheKeyAndWhatIsSet()
+    {
+        var machine = Laser(Oxygen, new CutProfileConfig { Lens = "10" });
+        var thickness = machine.Materials[0].Thicknesses[0];
+        thickness.Process = new ProcessConfig { Feedrate = 100, HoleFeedrate = 50, EtchFeedrate = 400, PierceSeconds = 0.5 };
+        thickness.LeadIn = new LeadConfig { Length = 0.2 };
+
+        MachineCutProfiles.Complete(thickness);
+
+        var (oxygen, filled) = (thickness.Profiles![0], thickness.Profiles[1]);
+        Assert.Equal((0.012, 90d, 60d, 400d, 1.5),
+            (oxygen.Kerf, oxygen.Feedrate, oxygen.HoleFeedrate, oxygen.EtchFeedrate, oxygen.PierceSeconds));
+        Assert.Equal((0.01, 100d, 50d, 400d, 0.5),
+            (filled.Kerf, filled.Feedrate, filled.HoleFeedrate, filled.EtchFeedrate, filled.PierceSeconds));
+        Assert.Equal("10 lens", filled.Key);
+        Assert.NotSame(oxygen.Leads!.LeadIn, filled.Leads!.LeadIn);
+
+        // Blank now means not set, so the thickness no longer shows through.
+        filled.HoleFeedrate = null;
+        MachineCutProfiles.Complete(thickness);
+        Assert.Null(filled.HoleFeedrate);
+        MachineCutProfiles.ApplyRates(thickness, "10 lens");
+        Assert.Equal((100d, null), (thickness.Process.Feedrate, thickness.Process.HoleFeedrate));
+    }
+
+    [Fact]
+    public void Recorded_LeadsFitAnotherProfileWithTheSameLeads()
+    {
+        var machine = Laser(Oxygen, Nitrogen);
+        var thickness = machine.Materials[0].Thicknesses[0];
+        var shared = Applied(machine, NestOn());
+        MachineCutProfiles.Complete(thickness);
+        var oxygen = Applied(machine, NestOn());
+
+        Assert.Equal(Oxygen.Key, oxygen.CutProcess);
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(shared, machine, NestOn()));
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, NestOn(Nitrogen.Key)));
+
+        thickness.Profiles![1].Leads!.InsideLeadOut = new LeadConfig { Length = 0.4 };
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(shared, machine, NestOn()));
+        Assert.False(MachineCuttingDefaults.HasLeadsFor(shared, machine, NestOn(Nitrogen.Key)));
+        Assert.False(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, NestOn(Nitrogen.Key)));
+    }
+
+    [Fact]
+    public void Recorded_LeadsFit_WhenTheProfileIsGoneButTheMachineGivesTheSameOnes()
+    {
+        var machine = LaserWithOxygenLeads();
+        var metric = NestOn();
+        (metric.Units, metric.Thickness) = (Units.Millimeters, 6.35);
+        var oxygen = Applied(machine, metric);
+        var thickness = machine.Materials[0].Thicknesses[0];
+        thickness.Profiles = null;
+
+        Assert.False(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, metric));
+        ShortLeads.StoreOn(thickness);
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, metric));
+    }
+
+    [Fact]
+    public void Recorded_CleanHoleLeads_FitOnlyAProfileWithTheSameKerf()
+    {
+        var machine = Laser(Oxygen, Nitrogen);
+        var thickness = machine.Materials[0].Thicknesses[0];
+        thickness.InsideLeadIn = new LeadConfig { Type = "Clean Hole", Length = 0.1, Radius = 0.05 };
+        MachineCutProfiles.Complete(thickness);
+        var oxygen = Applied(machine, NestOn());
+
+        Assert.False(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, NestOn(Nitrogen.Key)));
+        thickness.Profiles![1].Kerf = Oxygen.Kerf;
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(oxygen, machine, NestOn(Nitrogen.Key)));
+    }
+
+    [Fact]
+    public void Recorded_LeadsFit_AfterAMetricNestSavesThemUnchanged()
+    {
+        var machine = Laser(Oxygen, Nitrogen);
+        machine.Materials[0].Thicknesses[0].LeadIn = new LeadConfig { Length = 0.07, Angle = 60 };
+        var planned = Applied(machine, NestOn());
+        var metric = NestOn();
+        (metric.Units, metric.Thickness) = (Units.Millimeters, 6.35);
+
+        Assert.True(MachineCuttingDefaults.WriteTo(machine, metric, Applied(machine, metric)));
+        machine.Materials[0].Thicknesses[0].Profiles![0].Leads!.LeadIn.Length += 1e-9;
+
+        Assert.True(MachineCuttingDefaults.HasLeadsFor(planned, machine, NestOn()));
+    }
+
+    [Fact]
+    public void AProfileNeverEdited_WritesNoNewFields()
+    {
+        var machine = Laser(Oxygen);
+        var json = System.Text.Json.JsonSerializer.Serialize(machine);
+        Assert.DoesNotContain("IsComplete", json);
+        Assert.DoesNotContain("EtchFeedrate", json);
+
+        MachineCutProfiles.Complete(machine.Materials[0].Thicknesses[0]);
+        var copy = machine.Copy("Copy").Materials[0].Thicknesses[0].Profiles![0];
+        Assert.True(copy.IsComplete);
+        Assert.Null(copy.Unknown);
     }
 
     [Fact]

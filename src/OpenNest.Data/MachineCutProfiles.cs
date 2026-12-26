@@ -47,6 +47,46 @@ public sealed class MachineCutProfiles : IPostProcessChoices
             : profiles.FirstOrDefault(profile => profile.Key == key);
     }
 
+    /// <summary>
+    /// Gives every profile of <paramref name="thickness"/> its own copy of the values it takes from
+    /// the thickness, so editing one changes no other. Nests cut the same as before. The gas is
+    /// left blank where it is, because it is part of the key nests store.
+    /// </summary>
+    public static void Complete(ThicknessConfig thickness)
+    {
+        ArgumentNullException.ThrowIfNull(thickness);
+        foreach (var profile in thickness.Profiles ?? [])
+        {
+            if (profile is null or { IsComplete: true })
+                continue;
+            profile.Kerf ??= thickness.Kerf;
+            profile.Feedrate ??= thickness.Process?.Feedrate;
+            profile.HoleFeedrate ??= thickness.Process?.HoleFeedrate;
+            profile.EtchFeedrate ??= thickness.Process?.EtchFeedrate;
+            profile.PierceSeconds ??= thickness.Process?.PierceSeconds;
+            profile.Leads ??= LeadSetConfig.Of(thickness).Copy();
+            profile.IsComplete = true;
+        }
+    }
+
+    /// <summary>
+    /// Sets the kerf, feeds and pierce time of <paramref name="thickness"/> to the ones its profile
+    /// with <paramref name="key"/> (blank for the first) cuts with; nothing when it has no such
+    /// profile. For a copy that is read and never saved.
+    /// </summary>
+    public static void ApplyRates(ThicknessConfig thickness, string? key)
+    {
+        if (Pick(thickness, key) is not { } profile)
+            return;
+        thickness.Kerf = profile.Kerf ?? thickness.Kerf;
+        var process = thickness.Process ??= new ProcessConfig();
+        double? Rate(double? own, double? shared) => profile.IsComplete ? own : own ?? shared;
+        process.Feedrate = Rate(profile.Feedrate, process.Feedrate);
+        process.HoleFeedrate = Rate(profile.HoleFeedrate, process.HoleFeedrate);
+        process.EtchFeedrate = Rate(profile.EtchFeedrate, process.EtchFeedrate);
+        process.PierceSeconds = Rate(profile.PierceSeconds, process.PierceSeconds);
+    }
+
     public IReadOnlyList<PostProcessChoice> ProcessChoices(
         string material, double thickness, Units units) =>
         Profiles(Find(material, thickness, units))

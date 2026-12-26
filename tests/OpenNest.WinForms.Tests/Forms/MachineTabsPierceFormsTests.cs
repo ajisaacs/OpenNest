@@ -36,7 +36,7 @@ public class MachineTabsPierceFormsTests
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
 
-                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "Tabs & Pierce");
+                var page = All<TabControl>(form).Single(t => t.Name == "thicknessTabs").TabPages.Cast<TabPage>().Single(p => p.Text == "Tabs & Pierce");
                 var use = All<CheckBox>(page).Single(c => c.Text == "Use for this thickness");
                 var panel = All<CuttingPanel>(page).Single();
                 // A thickness edits its leads on its own tabs, so this panel has none.
@@ -97,7 +97,7 @@ public class MachineTabsPierceFormsTests
                     .GetMethod("Tree_AfterSelect", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
-                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "Tabs & Pierce");
+                var page = All<TabControl>(form).Single(t => t.Name == "thicknessTabs").TabPages.Cast<TabPage>().Single(p => p.Text == "Tabs & Pierce");
                 var use = All<CheckBox>(page).Single(c => c.Text == "Use for this thickness");
 
                 use.Checked = false;

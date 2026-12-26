@@ -16,7 +16,7 @@ Kerf, gas, feeds and pierce times come from the source in the table. The lasers'
 times include cooling and the dwell before the cut.
 
 - **Processes:** where Cincinnati's tables give more than one way to cut a thickness, such as another
-  gas or nozzle, each is on the thickness's **Profiles** tab. Pick one per nest in the status bar. The
+  gas or nozzle, each is on the thickness's **Cut Profiles** tab. Pick one per nest in the status bar. The
   first is the default, and uses the thickness's own values.
 - **CL-707:** mild steel is set up for oxygen, except 20 and 22 ga, which use nitrogen. From 18 ga to
   1/4", nitrogen is a second profile with its own lead-ins. EM-512 prints its 18 ga feed as 290 in/min;

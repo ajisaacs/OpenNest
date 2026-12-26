@@ -152,6 +152,20 @@ public class CutProcessLinkTests
     }
 
     [Fact]
+    public void Link_ACompleteProfilesBlankRate_IsNotTheThicknesss()
+    {
+        var machine = Laser();
+        var half = machine.Materials[0].Thicknesses[1];
+        MachineCutProfiles.Complete(half);
+        (half.Profiles![1].HoleFeedrate, half.Profiles[1].EtchFeedrate) = (null, 300);
+
+        var linked = MachineProcessRates.Link(machine, NestOn(machine, "N2, 5 lens"), new MachineCutProfiles(machine, "A36"));
+
+        var process = linked.Materials[0].Thicknesses[1].Process!;
+        Assert.Equal((11d, null, 300d), (process.Feedrate, process.HoleFeedrate, process.EtchFeedrate));
+    }
+
+    [Fact]
     public void Status_ListsALasersCutProfiles()
     {
         var machine = Laser();

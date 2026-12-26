@@ -119,8 +119,9 @@ machine for the nest's material and thickness, which come from **Nest > Edit**. 
 them in **Leads & Tabs…** in the Plan Cutting panel, or in **Tools > Machine
 Configuration...**; either way they're saved on the machine.
 
-- The **General** tab holds the thickness's kerf. The **Outside Cuts** tab sets the
-  lead-in and lead-out for outside edges. The **Inside Cuts** tab sets them for holes,
+- The [**Cut Profiles**](#cut-profiles) tab holds the kerf and the leads. Inside it, the
+  **Outside Cuts** tab sets the lead-in and lead-out for outside edges, and the **Inside Cuts**
+  tab sets them for holes,
   round holes included. While **Same as outside cuts** is ticked, holes use the outside
   settings; clear it to give holes their own.
 - The **Tabs & Pierce** tab sets lead-in angle rounding,
@@ -146,7 +147,7 @@ Configuration...**; either way they're saved on the machine.
 
 ## Cut-time rates from the machine {#machine-process}
 
-The **Process** tab of a thickness can set the rates cut-time estimates use for it:
+The **Cutting** tab inside a thickness's **Cut Profiles** can set the rates cut-time estimates use for it:
 **Feed**, **Hole feed**, **Etch feed** and **Pierce time**. Feeds are in in/min on an inch
 machine and mm/s on a metric one; pierce time is in seconds. [Calculate Cut Time](sequencing.md#cut-time), the
 [cut simulator](sequencing.md#simulate-cutting), the [cost estimate](cost-estimate.md) and the
@@ -185,19 +186,35 @@ means the plasma machine has no [post](#machine-post) set.
 
 ## Cut profiles {#cut-profiles}
 
-A laser thickness can be cut more than one way: with a different lens, nozzle or gas. List each
-way on the thickness's **Profiles** tab, one row each:
+A laser thickness can be cut more than one way: with a different lens, nozzle or gas. Each way is a
+cut profile, and the thickness's **Cut Profiles** tab holds everything about it. Pick one in the
+**Profile** list, then change it on the tabs below:
 
-- **Gas**, **Lens** and **Nozzle** name the profile, such as **O2, 7.5 lens, 2.0 nozzle**.
-- **Kerf**, **Feed**, **Hole feed** and **Pierce** are what that setup cuts at. Leave one blank to
-  use the thickness's own value from the **General** and **Process** tabs.
-- **Library** is the Cincinnati CL control's cut library for it. Leave it blank to pick the library
-  by material, thickness and gas as usual.
-- **Leads** shows **Own** when the profile has its own lead-ins and lead-outs. To change them, select
-  the row, click **Leads...** and clear **Same as this thickness**.
+- **Cutting** has its **Assist gas**, **Lens** and **Nozzle**, which name it, such as **O2, 7.5 lens,
+  2.0 nozzle**, and its kerf, feeds and pierce time. **Library** is the Cincinnati CL control's cut
+  library for it. Leave it blank to pick the library by material, thickness and gas as usual.
+- **Outside Cuts** and **Inside Cuts** have its lead-ins and lead-outs.
 
-The first row is the default. Use **Move Up** and **Move Down** to change it. A message under the
-table names any row no nest can pick, because it has no gas, lens or nozzle or repeats another row.
+Each profile keeps its own values, so changing one never changes another. The list only picks which
+profile you're looking at; it doesn't change what any nest is cut with. The other tabs, such as
+**Tabs & Pierce** and **Spacing**, apply to every profile of the thickness.
+
+- **Add** starts an empty profile. **Copy** starts one with the values of the profile you're looking at;
+  give it a different gas, lens or nozzle. Both are grayed out until the thickness has a gas.
+- **Make Default** makes the profile the one used by every nest that hasn't picked one. It's marked
+  **(default)** in the list.
+- **Remove** takes the profile away. Removing the last one keeps its values for the thickness.
+
+A thickness with only one way to cut it shows **Standard** in the list. Set its values the same way;
+typing a lens, nozzle or library turns it into a named profile. A message under the list says when no
+nest can pick the profile.
+
+Nests remember their profile by its gas, lens and nozzle. If you change one of those, or remove the
+profile, **Save** lists it and asks first, because nests that picked it can't be posted until you pick
+another for them.
+
+A plasma machine has no **Cut Profiles** tab. Its **Cutting**, **Outside Cuts** and **Inside Cuts** tabs
+are beside **General**, and its [amperages](#amperage) come from the post.
 
 To cut a nest with the setup already on the machine:
 
@@ -210,7 +227,8 @@ uses the profile's gas and starts with a comment naming what to load, such as
 shows it as a warning and the post refuses the nest until you pick another.
 
 If the new profile has different leads, plan the cutting again. Until you do, the check before posting
-lists the plates whose lead-ins were placed for another process.
+lists the plates whose lead-ins were placed for another process. The first time you change a profile's
+leads, that check can also list plates planned earlier, because those didn't record their profile.
 
 ## The machine's post {#machine-post}
 

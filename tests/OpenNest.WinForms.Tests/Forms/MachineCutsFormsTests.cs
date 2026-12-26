@@ -34,7 +34,7 @@ public class MachineCutsFormsTests
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
 
-                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "Spacing");
+                var page = All<TabControl>(form).Single(t => t.Name == "thicknessTabs").TabPages.Cast<TabPage>().Single(p => p.Text == "Spacing");
                 var checks = All<CheckBox>(page).ToList();
                 var boxes = All<NumericUpDown>(page).ToList();
                 Assert.Equal(2, checks.Count);
@@ -92,7 +92,7 @@ public class MachineCutsFormsTests
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
 
-                var pages = All<TabControl>(form).Single().TabPages.Cast<TabPage>().ToList();
+                var pages = All<TabControl>(form).Single(t => t.Name == "profileTabs").TabPages.Cast<TabPage>().ToList();
                 Assert.DoesNotContain(pages, p => p.Text is "Lead In" or "Lead Out");
                 var outside = pages.Single(p => p.Text == "Outside Cuts");
                 Assert.DoesNotContain(All<ComboBox>(outside), c => c.Items.Contains("Clean Hole"));
@@ -160,7 +160,7 @@ public class MachineCutsFormsTests
                     .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
                 var shown = (ThicknessConfig)node.Tag;
 
-                var page = All<TabControl>(form).Single().TabPages.Cast<TabPage>().Single(p => p.Text == "General");
+                var page = All<TabControl>(form).Single(t => t.Name == "thicknessTabs").TabPages.Cast<TabPage>().Single(p => p.Text == "General");
                 var value = All<NumericUpDown>(page).First();
                 var name = All<TextBox>(page).Single(b => b.PlaceholderText == "e.g. 16 ga");
                 Assert.Equal("", shown.Name);

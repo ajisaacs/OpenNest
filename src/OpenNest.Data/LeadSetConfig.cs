@@ -35,6 +35,16 @@ public class LeadSetConfig
         };
     }
 
+    /// <summary>Makes these the leads of <paramref name="thickness"/>, sharing the lead objects.</summary>
+    public void StoreOn(ThicknessConfig thickness)
+    {
+        ArgumentNullException.ThrowIfNull(thickness);
+        thickness.LeadIn = LeadIn;
+        thickness.LeadOut = LeadOut;
+        thickness.InsideLeadIn = InsideLeadIn;
+        thickness.InsideLeadOut = InsideLeadOut;
+    }
+
     /// <summary>The same leads sharing nothing with these, fields a newer OpenNest wrote included.</summary>
     public LeadSetConfig Copy() =>
         JsonSerializer.Deserialize<LeadSetConfig>(

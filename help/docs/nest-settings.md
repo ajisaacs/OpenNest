@@ -51,7 +51,7 @@ and thickness; hover over it to see which is missing.
 - **Process:** shown when this material and thickness can be cut more than one way, such as at
   260 A or 130 A on the Hypertherm Phoenix plasma, or with a laser
   [cut profile](machines.md#cut-profiles) (lens, nozzle and gas). **Default** uses the first one
-  in the post's settings or on the thickness's **Profiles** tab; anything else is kept with this
+  in the post's settings or on the thickness's **Cut Profiles** tab; anything else is kept with this
   nest. Only processes set up there are listed. If the one a nest uses is later removed, posting
   stops until you pick another.
 - **Units:** **Inches** or **Millimeters**.

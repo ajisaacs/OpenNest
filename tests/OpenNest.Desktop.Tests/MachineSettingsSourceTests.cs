@@ -292,6 +292,34 @@ public sealed class MachineSettingsSourceTests : IDisposable
         Assert.Equal(0.05, Assert.IsType<LineLeadIn>(machines.DefaultCuttingParameters(nest).ExternalLeadIn).Length);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SavingLeads_ProfilesThatSharedThem_RecordsThemForTheNestsProfile_OnlyOnceSaved(bool online)
+    {
+        var laser = CuttingMachine();
+        laser.Materials[0].Thicknesses[0].Profiles = [new() { AssistGas = "O2" }, new() { AssistGas = "N2" }];
+        server.Hold(SharedSettingKinds.Machine, laser.Id.ToString("D"), SharedMachineProvider.Serialize(laser));
+        var shared = server.Source(Path.Combine(directory, "shared.json"));
+        shared.Current(refresh: true);
+        server.Online = online;
+        var machines = Machines(shared);
+        var nest = NestFor(laser, 0.25);
+        nest.CutProcess = "N2";
+        var parameters = machines.DefaultCuttingParameters(nest);
+        parameters.ExternalLeadIn = new LineLeadIn { Length = 0.3 };
+        Assert.Null(parameters.CutProcess);
+
+        Assert.Equal(online, machines.SaveCuttingParameters(nest, parameters, _ => { }));
+
+        // Either way a plate planned with them now, and the next one, fit what the machine has on file.
+        Assert.Equal(online ? "N2" : null, parameters.CutProcess);
+        Assert.Null(machines.CuttingSettingsMismatch(parameters, nest));
+        Assert.Equal(0.3, Assert.IsType<LineLeadIn>(machines.DefaultCuttingParameters(nest).ExternalLeadIn).Length);
+        nest.CutProcess = "O2";
+        Assert.Equal(!online, machines.CuttingSettingsMismatch(parameters, nest) == null);
+    }
+
     [Fact]
     public void ALaserWithoutProfiles_IsNotLinked_AndKeepsTheUsersKerf()
     {

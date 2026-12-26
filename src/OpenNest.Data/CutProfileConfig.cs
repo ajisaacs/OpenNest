@@ -7,7 +7,8 @@ namespace OpenNest.Data;
 /// One way a laser cuts a thickness: the lens and nozzle loaded, the assist gas, and the kerf,
 /// feeds, pierce time and leads they cut with, in the machine's <see cref="MachineConfig.Units"/> (feeds as
 /// <see cref="ProcessConfig"/> holds them). A nest picks one by its <see cref="Key"/>
-/// (<see cref="Nest.CutProcess"/>); a null value keeps the thickness's own.
+/// (<see cref="Nest.CutProcess"/>). A null value keeps the thickness's own, unless the profile
+/// <see cref="IsComplete"/>.
 /// </summary>
 public class CutProfileConfig
 {
@@ -17,10 +18,22 @@ public class CutProfileConfig
     public double? Kerf { get; set; }
     public double? Feedrate { get; set; }
     public double? HoleFeedrate { get; set; }
+
+    /// <summary>The feed of scribe and etch moves; left out of the JSON when not set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? EtchFeedrate { get; set; }
     public double? PierceSeconds { get; set; }
 
     /// <summary>The leads cut with this profile, all of them; null uses the thickness's.</summary>
     public LeadSetConfig? Leads { get; set; }
+
+    /// <summary>
+    /// Whether the profile holds every value it cuts with, as Machine Configuration stores one it
+    /// edited (<see cref="MachineCutProfiles.Complete"/>): a null feed or pierce time is then not
+    /// set, rather than the thickness's. Left out of the JSON when false.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsComplete { get; set; }
 
     /// <summary>
     /// The control's cut library for this profile, for posts that call one by name; blank looks
@@ -39,6 +52,11 @@ public class CutProfileConfig
     /// </summary>
     [JsonIgnore]
     public string Key => Describe(AssistGas, Lens, Nozzle);
+
+    /// <summary>The same profile sharing nothing with this one, fields a newer OpenNest wrote included.</summary>
+    public CutProfileConfig Copy() =>
+        JsonSerializer.Deserialize<CutProfileConfig>(
+            JsonSerializer.Serialize(this, LocalJsonProvider.JsonOptions), LocalJsonProvider.JsonOptions)!;
 
     /// <summary>
     /// The key of a profile with <paramref name="gas"/>, <paramref name="lens"/> and
