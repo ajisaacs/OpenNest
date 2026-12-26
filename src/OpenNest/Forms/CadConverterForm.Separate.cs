@@ -211,6 +211,8 @@ namespace OpenNest.Forms
                 Customer = item.Customer,
                 Quantity = item.Quantity,
                 Path = item.Path,
+                // Every part records the same file, so each carries the file's findings.
+                DimensionFindings = item.DimensionFindings,
                 Entities = entities,
                 OriginalEntities = item.OriginalEntities?.Where(Owns).ToList(),
                 RawEntities = item.RawEntities?.Where(Owns).ToList(),

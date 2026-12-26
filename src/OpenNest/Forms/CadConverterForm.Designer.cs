@@ -37,6 +37,7 @@ namespace OpenNest.Forms
             btnExport = new System.Windows.Forms.Button();
             btnDimension = new System.Windows.Forms.CheckBox();
             btnHoleTable = new System.Windows.Forms.Button();
+            btnDimensionCheck = new System.Windows.Forms.Button();
             btnLabelBox = new System.Windows.Forms.Button();
             chkShowOriginal = new System.Windows.Forms.CheckBox();
             chkLabels = new System.Windows.Forms.CheckBox();
@@ -183,6 +184,7 @@ namespace OpenNest.Forms
             detailBar.Controls.Add(btnExport);
             detailBar.Controls.Add(btnDimension);
             detailBar.Controls.Add(btnHoleTable);
+            detailBar.Controls.Add(btnDimensionCheck);
             detailBar.Controls.Add(btnLabelBox);
             detailBar.Controls.Add(chkShowOriginal);
             detailBar.Controls.Add(chkLabels);
@@ -373,6 +375,19 @@ namespace OpenNest.Forms
             btnHoleTable.Text = "Holes...";
             btnHoleTable.Click += OnHoleTableClick;
             // 
+            // btnDimensionCheck
+            // 
+            btnDimensionCheck.AutoSize = true;
+            btnDimensionCheck.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnDimensionCheck.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnDimensionCheck.Location = new System.Drawing.Point(600, 6);
+            btnDimensionCheck.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            btnDimensionCheck.Name = "btnDimensionCheck";
+            btnDimensionCheck.Size = new System.Drawing.Size(96, 27);
+            btnDimensionCheck.TabIndex = 8;
+            btnDimensionCheck.Text = "Check Dims...";
+            btnDimensionCheck.Click += OnDimensionCheckClick;
+            // 
             // btnLabelBox
             // 
             btnLabelBox.AutoSize = true;
@@ -538,6 +553,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Button btnExport;
         private System.Windows.Forms.CheckBox btnDimension;
         private System.Windows.Forms.Button btnHoleTable;
+        private System.Windows.Forms.Button btnDimensionCheck;
         private System.Windows.Forms.Button btnLabelBox;
         private System.Windows.Forms.CheckBox chkShowOriginal;
         private System.Windows.Forms.CheckBox chkLabels;

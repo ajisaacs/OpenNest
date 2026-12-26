@@ -169,6 +169,7 @@ namespace OpenNest.Controls
             DrawTexts(e.Graphics);
             DrawDimensions(e.Graphics);
             DrawDimensionPick(e.Graphics);
+            DrawCheckedSpan(e.Graphics);
             DrawBendLabels(e.Graphics);
             DrawLabelBox(e.Graphics);
             DrawPartPreviewLabels(e.Graphics);

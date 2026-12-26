@@ -35,7 +35,9 @@ nest: what you see in the preview is what will be cut.
    through 2018) or SVG; the save window starts on the type you picked last time. The file keeps its layers and includes the bend lines with
    notes for their direction, angle and radius, so if you import it again the bends
    come back with it. **Dimension** adds [dimensions](#dimensions) by clicking.
-   **Holes...** opens the [hole table](#hole-table). **Label Box...**
+   **Holes...** opens the [hole table](#hole-table). **Check Dims...** compares the
+   dimensions on the drawing with its geometry; see
+   [Checking the drawing's dimensions](#dimension-check). **Label Box...**
    sets where the part number is etched; see [Part number label](#label-box).
 8. **Original** shows the file's geometry as it was read, before any cleanup, faded
    behind the current drawing, so you can compare it with what will be cut. **Labels** numbers each entity. **Bends**
@@ -111,6 +113,39 @@ in or out. Drag a length or distance past either end of its line when the value 
 between the arrows.
 
 Dimensions are saved with the drawing in the nest.
+
+## Checking the drawing's dimensions {#dimension-check}
+
+A customer drawing can say one size and be drawn another: someone typed a new number
+over a dimension, or a view is marked not to scale. OpenNest cuts what is drawn, so it
+compares every dimension in a DXF or DWG with the geometry under it when you add the
+file.
+
+- A file with a dimension that doesn't match turns light red in the list on the left, and
+  the line under its name says how many differ, for example **2 dimensions differ**.
+- **Check Dims...** turns red and shows the count, for example **Check Dims (2)**. Click it
+  to open the **Dimension Check** window beside the preview.
+- The window has one row for each dimension: what the drawing says, what the geometry
+  measures, and the result. Rows that differ are red and come first.
+- Click a row to see what was measured: the two points, and the line between them, are
+  marked on the preview.
+- When you click **Accept** with a red file in the list, OpenNest names it and asks
+  whether to add it anyway. Fix the drawing in CAD if the dimension is the size you need.
+
+The results are:
+
+- **Matches**: the geometry measures what the drawing says, to the last place shown.
+  `58.0` over a length of 57.8 doesn't match; `451` over 450.8 does.
+- **Differs**: the drawing says one size and the geometry is another.
+- **Not to scale**: it differs, and the drawing itself marks the dimension NTS.
+- **Not verified**: OpenNest couldn't compare it, and says why. The dimension isn't
+  attached to the part, its text is a note or a thread callout, it's an angle or an
+  ordinate dimension, or it's inside a block.
+
+The check only tells you. It never changes the drawing, and the part is cut as drawn. A
+file with no dimensions, or none that could be verified, isn't checked at all, and the
+window says so. A view drawn at another scale shows every one of its dimensions as
+differing.
 
 ## Hole table {#hole-table}
 

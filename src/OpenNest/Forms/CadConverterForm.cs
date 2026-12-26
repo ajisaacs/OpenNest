@@ -102,6 +102,8 @@ namespace OpenNest.Forms
             cboBendDetector.SelectedIndex = 0;
 
             viewTabs.SelectedIndexChanged += OnViewTabChanged;
+            FormClosing += OnAcceptingDrawings;
+            RefreshDimensionCheck();
 
             // Drag & drop
             AllowDrop = true;
@@ -148,6 +150,7 @@ namespace OpenNest.Forms
                     EntityCount = result.Entities.Count,
                     Texts = ExtractTexts(result.Document),
                     Labels = result.Labels,
+                    DimensionFindings = result.CheckDimensions(),
                 };
 
                 if (InvokeRequired)
@@ -216,6 +219,7 @@ namespace OpenNest.Forms
         private void OnFileSelected(object sender, int index)
         {
             var item = CurrentItem;
+            RefreshDimensionCheck();
             if (item == null)
             {
                 ClearDetailBar();

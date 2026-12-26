@@ -19,6 +19,9 @@ A drawing can carry dimensions, shown in the CAD Converter:
 Pressing a dimension selects it. **Remove** in the Dimensions panel deletes the selected
 dimension, and so does Delete: always while dimensioning, otherwise when no entity is selected.
 
+These are OpenNest's own dimensions. The ones a customer's file carries are read separately and
+compared with its geometry; see [dimension check](dimension-check.md).
+
 ## Contract
 
 Dimensions are annotations. They never affect the program, nesting, cut time or posts, and

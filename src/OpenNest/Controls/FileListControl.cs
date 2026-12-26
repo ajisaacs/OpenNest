@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Bending;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.Controls
@@ -47,6 +48,12 @@ namespace OpenNest.Controls
 
         /// <summary>Names the source file gives to regions of its geometry; they name the parts it separates into.</summary>
         public List<LabeledRegion> Labels { get; set; } = new();
+
+        /// <summary>
+        /// The dimensions the source file carries, compared with its geometry at import; a file
+        /// with one that differs is flagged in the list.
+        /// </summary>
+        public DimensionCheckResult DimensionFindings { get; set; } = DimensionCheckResult.None;
     }
 
     public class FileListControl : Control
@@ -68,6 +75,15 @@ namespace OpenNest.Controls
 
         private readonly SolidBrush selectedBrush = new SolidBrush(Color.FromArgb(230, 238, 255));
         private readonly SolidBrush hoveredBrush = new SolidBrush(Color.FromArgb(242, 245, 250));
+
+        // A file with a dimension that differs from its geometry: light red, a shade deeper when
+        // selected so the selection still shows.
+        internal static readonly Color FlaggedColor = Color.FromArgb(255, 226, 224);
+        internal static readonly Color FlaggedSelectedColor = Color.FromArgb(250, 200, 198);
+        private static readonly Color FlaggedTextColor = Color.FromArgb(170, 30, 30);
+        private static readonly Color DetailTextColor = Color.FromArgb(130, 130, 130);
+        private readonly SolidBrush flaggedBrush = new SolidBrush(FlaggedColor);
+        private readonly SolidBrush flaggedSelectedBrush = new SolidBrush(FlaggedSelectedColor);
         private readonly SolidBrush accentBrush = new SolidBrush(Color.FromArgb(60, 120, 216));
         private readonly Pen separatorPen = new Pen(Color.FromArgb(230, 230, 230));
         private readonly SolidBrush emptyStateBrush = new SolidBrush(Color.FromArgb(160, 160, 160));
@@ -255,14 +271,22 @@ namespace OpenNest.Controls
             return TextLeft + widest + QuantityRoom;
         }
 
-        /// <summary>A row's second line: the part's size and its entity count.</summary>
-        private static string DetailText(FileListItem item)
+        /// <summary>
+        /// A row's second line: the part's size and its entity count. A flagged row first says
+        /// how many of the file's dimensions differ from its geometry, so the reason is in words
+        /// too and stays in view in a narrow list.
+        /// </summary>
+        internal static string DetailText(FileListItem item)
         {
             var bounds = item.Bounds;
-            return bounds != null
+            var detail = bounds != null
                 ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
                 : $"{item.EntityCount} entities";
+            var differing = DimensionCheckText.Differing(item.DimensionFindings);
+            return differing == null ? detail : $"{differing} — {detail}";
         }
+
+        private static bool IsFlagged(FileListItem item) => item.DimensionFindings.Differing > 0;
 
         private void EnsureVisible(int index)
         {
@@ -358,7 +382,10 @@ namespace OpenNest.Controls
                 var rect = new Rectangle(left, y, contentWidth, ItemHeight);
 
                 // Background
-                if (i == selectedIndex)
+                var flagged = IsFlagged(item);
+                if (flagged)
+                    g.FillRectangle(i == selectedIndex ? flaggedSelectedBrush : flaggedBrush, rect);
+                else if (i == selectedIndex)
                     g.FillRectangle(selectedBrush, rect);
                 else if (i == hoveredIndex)
                     g.FillRectangle(hoveredBrush, rect);
@@ -386,7 +413,7 @@ namespace OpenNest.Controls
                     DetailText(item),
                     smallFont,
                     dimRect,
-                    Color.FromArgb(130, 130, 130),
+                    flagged ? FlaggedTextColor : DetailTextColor,
                     TextFormatFlags.Left
                 );
 
@@ -498,6 +525,8 @@ namespace OpenNest.Controls
             {
                 selectedBrush.Dispose();
                 hoveredBrush.Dispose();
+                flaggedBrush.Dispose();
+                flaggedSelectedBrush.Dispose();
                 accentBrush.Dispose();
                 separatorPen.Dispose();
                 emptyStateBrush.Dispose();
