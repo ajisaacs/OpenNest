@@ -66,7 +66,8 @@ why. Picking a post other than the machine's asks first, on every attempt. The c
 the same post when none is named ([below](#console)).
 
 The desktop's **Nest > Post > (post processor)** workflow checks every plate after
-post settings are accepted and before asking where to save CNC output. Before any of it,
+post settings are accepted and before writing CNC output, in the window that shows
+[where the programs go](#where-the-programs-go). Before any of it,
 a nest whose plates carry MaterialLedger item codes has them
 [re-checked](material-ledger.md) with the same per-attempt consent. The review
 shows the first three check categories, even when there are no findings:
@@ -228,6 +229,26 @@ lead-outs) pass, and so do its tabbed perimeters followed by a lead-out that sta
 tab. A configured lead-out that may cut its tab free is a warning in Plan Cutting instead (see
 [support tabs](support-tabs.md#support-tabs-in-plan-cutting)), and stays incomplete here. A program that still has a tabbed cutout's `Tab` motions (never planned) is
 incomplete: a post may cut through them.
+
+## Where the programs go
+
+The review also shows the folder and file name (`PostDestination`). Each machine's folder is
+remembered on this PC, in `%APPDATA%\OpenNest\post-folders.json` (`PostFolders`, by machine id),
+never in the shared machine settings: a path may not exist on another workstation. The first post
+for a machine asks for its folder; later ones write there without a save dialog. **Change Folder**
+remembers another one, and **Save Elsewhere** picks a place for one post only.
+
+A nest with no machine, or one posted with a post other than its machine's, has no remembered
+folder and always asks, so its program is never put where another machine would pick it up.
+
+Every existing file the post would replace is listed and asked about, No by default. A missing
+folder stops the post and is never created. `PostFileWriter` posts to a temporary folder, copies
+each program in under a `.tmp` name and renames it, so a program watching the folder never reads
+half a file; one that ignores renames sees the program at its next scan. A file that appears after
+the question stops the post. When a later program of several cannot be written, the message names
+those already there.
+
+The console and MCP still write to the path they are given.
 
 ## Explicit override
 

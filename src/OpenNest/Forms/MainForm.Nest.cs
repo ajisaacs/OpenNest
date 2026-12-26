@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -354,11 +356,18 @@ namespace OpenNest.Forms
                     "Verify Nest Before Posting"))
                 return;
 
-            if (new PostCommand(this, editForm.Nest, postProcessor, editForm.PostSource).Run())
+            var isMachinesPost = FindMachinePost(editForm.Nest).Mismatch(postProcessor) == null;
+            var command = new PostCommand(this, editForm.Nest, postProcessor, editForm.PostSource, isMachinesPost);
+            if (command.Run())
                 editForm.NotePosted();
             else
                 editForm.RefreshProgress();
+            if (command.Posted.Count > 0)
+                statusLabel1.Text = $"Posted {PostedText(command.Posted)}";
         }
+
+        private static string PostedText(IReadOnlyList<string> files) =>
+            files.Count == 1 ? files[0] : $"{files.Count} programs to {Path.GetDirectoryName(files[0])}";
 
         private void CalculateNestCutTime_Click(object sender, EventArgs e) => WithActive(f => f.CalculateNestCutTime());
 

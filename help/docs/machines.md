@@ -243,6 +243,7 @@ programs. Pick it once and click **Save**. After that:
   is checked, and is listed even when it's hidden in
   [**Tools > Options > Post Processors**](nest-settings.md#options).
 - Picking a different post asks first, so a nest isn't posted for the wrong machine by mistake.
+- Each PC remembers [the folder this machine's programs go to](first-nest.md#post-folder).
 
 While it's **Not set**, the **Post** button opens the list for you to pick from, and the status
 bar says why. The same happens when the nest has no machine, or when this PC doesn't have the

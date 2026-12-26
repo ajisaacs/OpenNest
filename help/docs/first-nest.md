@@ -196,11 +196,28 @@ OpenNest checks the nest before it writes any CNC code.
 3. **Continue Posting** writes the program. **Cancel** goes back without writing
    anything.
 
+The bottom of the window shows [where the program goes](#post-folder).
+
 When the check does find something, the button reads **Post Anyway** instead. To post
 despite the findings, tick the box saying you understand the risks; it accepts them for
 this one post only. Otherwise click **Cancel** and fix the problems.
 
 [Check a nest](validate.md#before-posting) explains every check.
 
-When the checks pass, OpenNest asks where to save the program, then writes it.
+### Where the program goes {#post-folder}
+
+The first time you post for a machine, OpenNest asks which folder its programs go to. This PC
+remembers it, so from then on **Continue Posting** writes the program straight there.
+
+- **Change Folder…** picks another folder for this machine and remembers it.
+- **Save Elsewhere…** saves this one program somewhere else, such as a USB stick. The machine's
+  folder stays the same.
+- **File name** starts as the nest's name. Type another if you need to.
+
+If a program with that name is already in the folder, OpenNest asks before replacing it. If the
+folder can't be found, nothing is written.
+
+OpenNest asks where to save every time when the nest has no machine, or when you picked a post
+that isn't the machine's own.
+
 Remember to save the nest itself with **File > Save** (++ctrl+s++).

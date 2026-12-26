@@ -24,8 +24,16 @@ partial class PostVerificationForm
     private Label footnoteLabel;
     private Panel acknowledgePanel;
     private CheckBox acknowledgeBox;
+    private TableLayoutPanel destinationPanel;
+    private Label sendToLabel;
+    private Label folderLabel;
+    private Button changeFolderButton;
+    private Label fileNameLabel;
+    private TextBox fileNameBox;
+    private ToolTip toolTip;
     private TableLayoutPanel buttonRow;
     private Button copyButton;
+    private Button elsewhereButton;
     private Button postButton;
     private Button cancelButton;
     private bool disposedResources;
@@ -44,6 +52,7 @@ partial class PostVerificationForm
 
     private void InitializeComponent()
     {
+        components = new System.ComponentModel.Container();
         banner = new TableLayoutPanel();
         statusIcon = new Label();
         headlineLabel = new Label();
@@ -62,14 +71,23 @@ partial class PostVerificationForm
         footnoteLabel = new Label();
         acknowledgePanel = new Panel();
         acknowledgeBox = new CheckBox();
+        destinationPanel = new TableLayoutPanel();
+        sendToLabel = new Label();
+        folderLabel = new Label();
+        changeFolderButton = new Button();
+        fileNameLabel = new Label();
+        fileNameBox = new TextBox();
+        toolTip = new ToolTip(components);
         buttonRow = new TableLayoutPanel();
         copyButton = new Button();
+        elsewhereButton = new Button();
         postButton = new Button();
         cancelButton = new Button();
         banner.SuspendLayout();
         layout.SuspendLayout();
         findingsHost.SuspendLayout();
         acknowledgePanel.SuspendLayout();
+        destinationPanel.SuspendLayout();
         buttonRow.SuspendLayout();
         SuspendLayout();
 
@@ -117,9 +135,10 @@ partial class PostVerificationForm
         layout.Name = "layout";
         layout.ColumnCount = 1;
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        layout.RowCount = 6;
+        layout.RowCount = 7;
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -131,7 +150,8 @@ partial class PostVerificationForm
         layout.Controls.Add(findingDetailLabel, 0, 2);
         layout.Controls.Add(footnoteLabel, 0, 3);
         layout.Controls.Add(acknowledgePanel, 0, 4);
-        layout.Controls.Add(buttonRow, 0, 5);
+        layout.Controls.Add(destinationPanel, 0, 5);
+        layout.Controls.Add(buttonRow, 0, 6);
 
         tilesPanel.Name = "tilesPanel";
         tilesPanel.AutoSize = true;
@@ -216,20 +236,70 @@ partial class PostVerificationForm
         acknowledgeBox.TabIndex = 0;
         acknowledgeBox.CheckedChanged += AcknowledgeBox_CheckedChanged;
 
+        destinationPanel.Name = "destinationPanel";
+        destinationPanel.AutoSize = true;
+        destinationPanel.Dock = DockStyle.Fill;
+        destinationPanel.Margin = new Padding(0, 0, 0, 10);
+        destinationPanel.ColumnCount = 3;
+        destinationPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        destinationPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        destinationPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        destinationPanel.RowCount = 2;
+        destinationPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        destinationPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        destinationPanel.Controls.Add(sendToLabel, 0, 0);
+        destinationPanel.Controls.Add(folderLabel, 1, 0);
+        destinationPanel.Controls.Add(changeFolderButton, 2, 0);
+        destinationPanel.Controls.Add(fileNameLabel, 0, 1);
+        destinationPanel.Controls.Add(fileNameBox, 1, 1);
+
+        sendToLabel.Name = "sendToLabel";
+        sendToLabel.AutoSize = true;
+        sendToLabel.Anchor = AnchorStyles.Left;
+
+        folderLabel.Name = "folderLabel";
+        folderLabel.AutoEllipsis = true;
+        folderLabel.Dock = DockStyle.Fill;
+        folderLabel.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Regular, GraphicsUnit.Point);
+        folderLabel.TextAlign = ContentAlignment.MiddleLeft;
+        folderLabel.UseMnemonic = false;
+
+        changeFolderButton.Name = "changeFolderButton";
+        changeFolderButton.Text = "Change Folder…";
+        changeFolderButton.AutoSize = true;
+        changeFolderButton.MinimumSize = new Size(120, 28);
+        changeFolderButton.TabIndex = 0;
+        changeFolderButton.Click += ChangeFolderButton_Click;
+
+        fileNameLabel.Name = "fileNameLabel";
+        fileNameLabel.AutoSize = true;
+        fileNameLabel.Anchor = AnchorStyles.Left;
+        fileNameLabel.Text = "File name:";
+
+        fileNameBox.Name = "fileNameBox";
+        fileNameBox.Width = 280;
+        fileNameBox.Anchor = AnchorStyles.Left;
+        fileNameBox.AccessibleName = "File name";
+        fileNameBox.TabIndex = 1;
+        fileNameBox.Enter += FileNameBox_Enter;
+        fileNameBox.Leave += FileNameBox_Leave;
+
         buttonRow.Name = "buttonRow";
         buttonRow.AutoSize = true;
         buttonRow.Dock = DockStyle.Fill;
         buttonRow.Margin = new Padding(0);
-        buttonRow.ColumnCount = 4;
+        buttonRow.ColumnCount = 5;
         buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttonRow.RowCount = 1;
         buttonRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         buttonRow.Controls.Add(copyButton, 0, 0);
-        buttonRow.Controls.Add(postButton, 2, 0);
-        buttonRow.Controls.Add(cancelButton, 3, 0);
+        buttonRow.Controls.Add(elsewhereButton, 2, 0);
+        buttonRow.Controls.Add(postButton, 3, 0);
+        buttonRow.Controls.Add(cancelButton, 4, 0);
 
         copyButton.Name = "copyButton";
         copyButton.Text = "Copy Report";
@@ -239,12 +309,20 @@ partial class PostVerificationForm
         copyButton.TabIndex = 0;
         copyButton.Click += CopyButton_Click;
 
+        elsewhereButton.Name = "elsewhereButton";
+        elsewhereButton.Text = "Save Elsewhere…";
+        elsewhereButton.AutoSize = true;
+        elsewhereButton.MinimumSize = new Size(120, 30);
+        elsewhereButton.Enabled = false;
+        elsewhereButton.TabIndex = 1;
+        elsewhereButton.Click += ElsewhereButton_Click;
+
         postButton.Name = "postButton";
         postButton.Text = "Continue Posting";
         postButton.AutoSize = true;
         postButton.MinimumSize = new Size(120, 30);
         postButton.Enabled = false;
-        postButton.TabIndex = 1;
+        postButton.TabIndex = 2;
         postButton.Click += PostButton_Click;
 
         cancelButton.Name = "cancelButton";
@@ -252,15 +330,15 @@ partial class PostVerificationForm
         cancelButton.AutoSize = true;
         cancelButton.MinimumSize = new Size(100, 30);
         cancelButton.DialogResult = DialogResult.Cancel;
-        cancelButton.TabIndex = 2;
+        cancelButton.TabIndex = 3;
 
         AcceptButton = cancelButton;
         CancelButton = cancelButton;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Color.White;
-        ClientSize = new Size(880, 600);
-        MinimumSize = new Size(720, 480);
+        ClientSize = new Size(880, 660);
+        MinimumSize = new Size(720, 540);
         Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
         // Fill first, then the top banner, so the banner docks ahead of the content.
         Controls.Add(layout);
@@ -271,11 +349,15 @@ partial class PostVerificationForm
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
         Text = "Verify Nest Before Posting";
+        // The first control with a tab stop is Change Folder; Cancel stays the safe start.
+        ActiveControl = cancelButton;
         banner.ResumeLayout(false);
         banner.PerformLayout();
         findingsHost.ResumeLayout(false);
         acknowledgePanel.ResumeLayout(false);
         acknowledgePanel.PerformLayout();
+        destinationPanel.ResumeLayout(false);
+        destinationPanel.PerformLayout();
         buttonRow.ResumeLayout(false);
         buttonRow.PerformLayout();
         layout.ResumeLayout(false);
