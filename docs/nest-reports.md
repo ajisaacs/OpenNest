@@ -61,11 +61,14 @@ itself (not its bounding box). The part and its dimensions are scaled and
 centered together 28 pt inside the drawing border. The drawing's saved radius and diameter
 [dimensions](dimensions.md) are drawn as the CAD Converter draws them, at their saved angle and
 offset, labeled with an `R` or
-`Ø` prefix, three decimals and the unit: each curve is found by ID among the unsuppressed source
+`Ø` prefix, three decimals and the unit. Its saved lengths and distances keep their line where
+the CAD Converter put it, with a level boxed label. A label moved past an end there, or too long
+to fit between the arrows on the page, sits past an end with the arrows outside pointing in.
+What each measures is found by ID among the unsuppressed source
 entities with roles applied and moved into the program frame by `-Source.Offset`. A dimension
 that does not resolve, or any on a drawing whose program is rotated, is left out. Saved overall
-dimensions add nothing, since the overall dimensions are always drawn; they sit outside any
-radial label. Bend lines are drawn dashed in blue at `Drawing.BendsInProgramFrame()` (so an
+dimensions add nothing, since the overall dimensions are always drawn; they sit outside every
+saved one. Bend lines are drawn dashed in blue at `Drawing.BendsInProgramFrame()` (so an
 offset or rotated program keeps them on the part), each labeled at its middle along the line
 (never upside down; a vertical label reads upward) with whatever the bend gives of its
 direction, angle and inside radius. A label stays on its line only when the line is at least as

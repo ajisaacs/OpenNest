@@ -177,9 +177,9 @@ public static class PartPrintoutWriter
     }
 
     /// <summary>
-    /// Strokes every contour, the drawing's saved radius and diameter dimensions and the overall
-    /// dimensions around them, scaled uniformly and centered in the area together. Each contour is its own path so a tab gap never gets a
-    /// false joining segment.
+    /// Strokes every contour, the drawing's saved dimensions and the overall dimensions around
+    /// them, scaled uniformly and centered in the area together. Each contour is its own path so a
+    /// tab gap never gets a false joining segment.
     /// </summary>
     private static void DrawPart(XGraphics gfx, PrintoutPart part, string units, PrintoutBendAngle bendAngle, XRect area,
         XRect labelBounds)
@@ -189,8 +189,11 @@ public static class PartPrintoutWriter
             .Select(dimension => new RadialLabel(dimension,
                 (dimension.Diameter ? "Ø" : "R") + Length(dimension.Value, units, "0.000")))
             .ToList();
+        var linears = part.LinearDimensions
+            .Select(dimension => new LinearLabel(dimension, Length(dimension.Value, units, "0.000")))
+            .ToList();
         var layout = PrintoutDimensions.Layout(part.Geometry, area, Length(part.Length, units),
-            Length(part.Width, units), text => ReportText.Size(text, labelFont), radials);
+            Length(part.Width, units), text => ReportText.Size(text, labelFont), radials, linears);
         var fit = layout.Fit;
         var pen = new XPen(Ink, 0.75) { LineCap = XLineCap.Round, LineJoin = XLineJoin.Round };
         foreach (var contour in part.Geometry.Contours)

@@ -305,6 +305,154 @@ public sealed class PartPrintoutTests : IDisposable
         Assert.Contains("R1.000\"", text);
     }
 
+    // Bracket's left edge and its 1-radius hole at (5, 5), drawn 100 right and 200 up of the
+    // program, with the edge to the hole's center dimensioned 2 above the center.
+    private static Drawing LocatedBracket(out Nest nest)
+    {
+        var bracket = DimensionedBracket(out nest);
+        var hole = bracket.SourceEntities[0];
+        var edge = new Line(100, 200, 100, 210) { Id = Guid.NewGuid() };
+        bracket.SourceEntities.Add(edge);
+        bracket.Dimensions =
+        [
+            new DrawingDimension
+            {
+                Kind = DimensionKind.Aligned, EntityId = edge.Id, Anchor = DimensionAnchor.Center,
+                ToEntityId = hole.Id, Offset = 2,
+            },
+            new DrawingDimension { Kind = DimensionKind.Aligned, EntityId = edge.Id, Offset = 1.5, Along = 12 },
+            new DrawingDimension { Kind = DimensionKind.Aligned, EntityId = Guid.NewGuid(), Offset = 1 },
+        ];
+        return bracket;
+    }
+
+    [Fact]
+    public void Capture_ReadsSavedLengthsAndDistancesInTheProgramFrame()
+    {
+        var bracket = LocatedBracket(out var nest);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        // The one whose line is gone is left out.
+        Assert.Equal(2, part.LinearDimensions.Length);
+        var distance = part.LinearDimensions[0];
+        Assert.Equal(5, distance.Value, 6);
+        AssertNear(0, 7, distance.LineStart);
+        AssertNear(5, 7, distance.LineEnd);
+        AssertNear(5, 5, distance.MeasuredEnd);
+        Assert.Null(distance.OutsideLabel);
+        var length = part.LinearDimensions[1];
+        Assert.Equal(10, length.Value, 6);
+        AssertNear(-1.5, 12, length.OutsideLabel!);
+        Assert.Empty(part.RadialDimensions);
+    }
+
+    [Fact]
+    public void Capture_LeavesOutLengthsAndDistancesOfARotatedProgram()
+    {
+        var bracket = LocatedBracket(out var nest);
+        bracket.Program.Rotate(System.Math.PI / 2);
+
+        var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
+
+        Assert.Empty(part.LinearDimensions);
+    }
+
+    [SkippableFact]
+    public void Write_PageCarriesTheSavedLengthsAndDistances()
+    {
+        var bracket = LocatedBracket(out var nest);
+        var path = Path.Combine(directory, "located.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.Contains("5.000\"", text);
+        Assert.Contains("10.000\"", text);
+    }
+
+    private static LinearLabel Linear(double x1, double y1, double x2, double y2, double? outsideX = null) =>
+        new(new PrintoutLinearDimension(new ReportPoint(x1, 5), new ReportPoint(x2, 5), new ReportPoint(x1, y1),
+            new ReportPoint(x2, y2), outsideX is { } x ? new ReportPoint(x, y1) : null, x2 - x1), "S");
+
+    private static PrintoutDrawingLayout LayoutWith(XRect area, params LinearLabel[] linears) =>
+        PrintoutDimensions.Layout(Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program), area, "L", "W",
+            _ => new XSize(30, 9), linears: linears);
+
+    [Fact]
+    public void Dimensions_ALengthKeepsItsSavedPlace_WithTheOverallOnesOutsideIt()
+    {
+        var layout = LayoutWith(new XRect(100, 100, 400, 300), Linear(0, -3, 5, -3));
+
+        var fit = layout.Fit;
+        // Two extension lines, then the dimension line where it was saved.
+        Assert.Equal((fit.Point(0, -3), fit.Point(5, -3)), layout.Lines[2]);
+        var box = layout.Labels[0].Box;
+        Assert.Equal(fit.Point(2.5, -3).X, box.X + box.Width / 2, 6);
+        Assert.Equal(fit.Point(2.5, -3).Y, box.Y + box.Height / 2, 6);
+        // Arrows between the extension lines, tips on the ends.
+        Assert.Equal((fit.Point(0, -3), fit.Point(5, -3)), layout.Arrows[0]);
+        // The extension line starts short of the measured point and runs past the line.
+        Assert.Equal(fit.Point(0, 5).Y + PrintoutDimensions.ExtensionClearance, layout.Lines[0].A.Y, 6);
+        Assert.Equal(fit.Point(0, -3).Y + PrintoutDimensions.ExtensionOverrun, layout.Lines[0].B.Y, 6);
+        Assert.True(layout.Labels[1].Box.Top >= box.Bottom + PrintoutDimensions.LabelClearance - 1e-6);
+    }
+
+    [Theory]
+    [InlineData(1.0, 1.3, null, false)] // Too short for its label: past the end away from the middle.
+    [InlineData(8.7, 9.0, null, true)]
+    [InlineData(1.0, 1.3, 6.0, true)] // Moved past its end in the CAD Converter.
+    public void Dimensions_AValueThatDoesNotFit_SitsPastAnEndWithTheArrowsOutside(
+        double from, double to, double? outside, bool pastEnd)
+    {
+        var layout = LayoutWith(new XRect(100, 100, 400, 300), Linear(from, 7, to, 7, outside));
+
+        var start = layout.Fit.Point(from, 7);
+        var end = layout.Fit.Point(to, 7);
+        var box = layout.Labels[0].Box;
+        if (pastEnd)
+            Assert.True(box.Left >= end.X + PrintoutDimensions.ArrowLength);
+        else
+            Assert.True(box.Right <= start.X - PrintoutDimensions.ArrowLength);
+        if (outside is { } x)
+            Assert.Equal(layout.Fit.Point(x, 7).X, box.X + box.Width / 2, 6);
+        // Tips on the ends, tails outside them.
+        Assert.Equal(start, layout.Arrows[0].Tip);
+        Assert.True(layout.Arrows[0].From.X < start.X);
+        Assert.Equal(end, layout.Arrows[1].Tip);
+        Assert.True(layout.Arrows[1].From.X > end.X);
+    }
+
+    [Theory]
+    [InlineData(484, 440)] // About what a page has.
+    [InlineData(220, 500)]
+    [InlineData(500, 160)]
+    public void Dimensions_SavedLengthsStayInsideTheArea(double width, double height)
+    {
+        var area = new XRect(100, 100, width, height);
+        for (var x = -40.0; x <= 45; x += 1.7)
+        {
+            for (var y = -60.0; y <= 70; y += 5.3)
+            {
+                foreach (var size in new[] { 0.05, 1, 4, 30 })
+                {
+                    var layout = LayoutWith(area, Linear(x, y, x + size, y), Linear(x, y, x + size, y + size),
+                        Linear(x, y, x + size, y, x - 3));
+                    foreach (var (a, b) in layout.Lines)
+                        Assert.True(Contains(area, a) && Contains(area, b), $"{x} {y} {size}: {a} {b}");
+                    foreach (var label in layout.Labels)
+                        Assert.True(Contains(area, label.Box), $"{x} {y} {size}: {label.Text} {label.Box}");
+                }
+            }
+        }
+    }
+
+    private static void AssertNear(double x, double y, ReportPoint point)
+    {
+        Assert.Equal(x, point.X, 6);
+        Assert.Equal(y, point.Y, 6);
+    }
+
     [Fact]
     public void Capture_ReadsBendsInTheProgramFrame()
     {

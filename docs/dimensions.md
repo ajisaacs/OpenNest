@@ -27,7 +27,7 @@ compared with its geometry; see [dimension check](dimension-check.md).
 Dimensions are annotations. They never affect the program, nesting, cut time or posts, and
 they do not appear on plates, in the nest report or in DXF export (the plate view's own
 [Dimension tool](#plate-dimension-tool) measures plates without storing anything). Part
-printouts draw the saved radius and diameter dimensions (see
+printouts draw the saved radius, diameter, length and distance dimensions (see
 [part printouts](nest-reports.md#part-printouts)).
 
 - `Drawing.Dimensions` stores only placement, so a value cannot go stale:

@@ -21,6 +21,9 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
     /// <summary>The radius and diameter dimensions saved with the drawing, in its program frame.</summary>
     public ImmutableArray<PrintoutRadialDimension> RadialDimensions { get; init; } = [];
 
+    /// <summary>The length and distance dimensions saved with the drawing, in its program frame.</summary>
+    public ImmutableArray<PrintoutLinearDimension> LinearDimensions { get; init; } = [];
+
     /// <summary>The drawing's bend lines, in its program frame.</summary>
     public ImmutableArray<PrintoutBend> Bends { get; init; } = [];
 
@@ -59,6 +62,15 @@ public sealed record PrintoutRadialDimension(bool Diameter, ReportPoint Center, 
 {
     public double Value => Diameter ? 2 * Radius : Radius;
 }
+
+/// <summary>
+/// A saved length or distance dimension, resolved against the drawing: its line from
+/// <paramref name="LineStart"/> to <paramref name="LineEnd"/>, beside the measured points.
+/// <paramref name="OutsideLabel"/> is where on the line, extended, a value moved past an end sits;
+/// null when it is centered.
+/// </summary>
+public sealed record PrintoutLinearDimension(ReportPoint MeasuredStart, ReportPoint MeasuredEnd,
+    ReportPoint LineStart, ReportPoint LineEnd, ReportPoint? OutsideLabel, double Value);
 
 /// <summary>A detached value snapshot of the parts to print, one page each.</summary>
 public sealed record PartPrintoutSnapshot(string Title, string Material, double Thickness, string Units,
@@ -138,6 +150,7 @@ public static class PartPrintoutBuilder
             geometry)
         {
             RadialDimensions = RadialDimensions(drawing),
+            LinearDimensions = LinearDimensions(drawing),
             Bends = Bends(drawing),
             BendGroups = BendGroups(drawing, nest.Units),
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
@@ -179,30 +192,54 @@ public static class PartPrintoutBuilder
         direction switch { BendDirection.Up => "UP", BendDirection.Down => "DOWN", _ => null };
 
     /// <summary>
-    /// The drawing's saved radius and diameter dimensions, measured as the CAD Converter measures
-    /// them: the curve found by ID among the unsuppressed source entities with roles applied, so a
-    /// display-only curve is not dimensioned. Source coordinates move into the program frame by
-    /// -<c>Source.Offset</c>; a rotated program is not in that frame, so it gets none. Overall
-    /// dimensions are always drawn, so saved ones add nothing; a dimension that cannot be resolved
-    /// is left out, as the CAD Converter does not show it.
+    /// The drawing's saved dimensions that <paramref name="include"/> accepts, measured as the CAD
+    /// Converter measures them: entities found by ID among the unsuppressed source entities with
+    /// roles applied, so display-only geometry is not dimensioned. Source coordinates move into the
+    /// program frame by -<c>Source.Offset</c>; a rotated program is not in that frame, so it gets
+    /// none. Overall dimensions are always drawn, so saved ones add nothing; a dimension that cannot
+    /// be resolved is left out, as the CAD Converter does not show it.
     /// </summary>
-    internal static ImmutableArray<PrintoutRadialDimension> RadialDimensions(Drawing drawing)
+    private static List<(DrawingDimension Saved, DimensionLayout Layout)> SavedDimensions(Drawing drawing,
+        Func<DrawingDimension, bool> include)
     {
-        var saved = drawing.Dimensions?.Where(dimension => dimension?.IsRadial == true).ToList();
+        var saved = drawing.Dimensions?.Where(dimension => dimension != null && include(dimension)).ToList();
         if (saved == null || saved.Count == 0 || drawing.SourceEntities == null || drawing.Program == null
             || !OpenNest.Math.Tolerance.IsEqualTo(drawing.Program.Rotation, 0))
             return [];
 
         var suppressed = drawing.SuppressedEntityIds ?? [];
-        var curves = EntityRoles.ForProgram(
+        var entities = EntityRoles.ForProgram(
             drawing.SourceEntities.Where(entity => entity != null && !suppressed.Contains(entity.Id)), drawing.EntityRoles);
+        return saved.Select(dimension => (dimension, DimensionBuilder.Layout(entities, dimension)))
+            .Where(resolved => resolved.Item2.IsValid)
+            .ToList();
+    }
+
+    /// <summary>The drawing's saved length and distance dimensions (<see cref="SavedDimensions"/>).</summary>
+    internal static ImmutableArray<PrintoutLinearDimension> LinearDimensions(Drawing drawing)
+    {
+        var offset = drawing.Source?.Offset ?? Vector.Zero;
+        ReportPoint Move(Vector point) => new(point.X - offset.X, point.Y - offset.Y);
+
+        var result = ImmutableArray.CreateBuilder<PrintoutLinearDimension>();
+        foreach (var (_, layout) in SavedDimensions(drawing, dimension => dimension.Kind == DimensionKind.Aligned))
+        {
+            Vector[] points = [layout.ExtensionStart, layout.ExtensionEnd, layout.LineStart, layout.LineEnd, layout.LabelPoint];
+            if (points.All(point => double.IsFinite(point.X) && double.IsFinite(point.Y)))
+                result.Add(new PrintoutLinearDimension(Move(layout.ExtensionStart), Move(layout.ExtensionEnd),
+                    Move(layout.LineStart), Move(layout.LineEnd),
+                    layout.OutsideLabel is { } outside ? Move(outside) : null, layout.Value));
+        }
+        return result.ToImmutable();
+    }
+
+    /// <summary>The drawing's saved radius and diameter dimensions (<see cref="SavedDimensions"/>).</summary>
+    internal static ImmutableArray<PrintoutRadialDimension> RadialDimensions(Drawing drawing)
+    {
         var offset = drawing.Source?.Offset ?? Vector.Zero;
         var result = ImmutableArray.CreateBuilder<PrintoutRadialDimension>();
-        foreach (var dimension in saved)
+        foreach (var (dimension, layout) in SavedDimensions(drawing, dimension => dimension.IsRadial))
         {
-            var layout = DimensionBuilder.Layout(curves, dimension);
-            if (!layout.IsValid)
-                continue;
             var dimensioned = new PrintoutRadialDimension(layout.Kind == DimensionKind.Diameter,
                 new ReportPoint(layout.Center.X - offset.X, layout.Center.Y - offset.Y), layout.Radius, layout.Angle,
                 layout.Radius + dimension.Offset);

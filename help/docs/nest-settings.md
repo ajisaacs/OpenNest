@@ -193,7 +193,8 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   on the first page; they are etched on the surface, not cut.
 - **File > Part Printouts...** opens a one-page printout for every part in the
   nest, with **Save As...** and **Print...**: the part drawn to fit the page with its
-  overall dimensions, the material and thickness in a gray band as on the nest report,
+  overall dimensions and any [dimensions](cad-converter.md#dimensions) you added in the
+  CAD Converter, the material and thickness in a gray band as on the nest report,
   and a table with its size, cut length, pierce count, area, weight and quantity needed.
   Bend lines are drawn dashed in blue, each labeled with its direction (UP or DOWN),
   angle and inside radius, and etch marks are drawn in green; a key in the drawing's
