@@ -193,10 +193,9 @@ OpenNest checks the nest before it writes any CNC code.
 
 1. A summary of the checks. A green check means that check found nothing.
 2. Each finding, by plate and part. Click one to read it in full. This nest has none.
-3. **Continue Posting** writes the program. **Cancel** goes back without writing
+3. [Where the program goes](#post-folder): the machine's folder and the file name.
+4. **Continue Posting** writes the program. **Cancel** goes back without writing
    anything.
-
-The bottom of the window shows [where the program goes](#post-folder).
 
 When the check does find something, the button reads **Post Anyway** instead. To post
 despite the findings, tick the box saying you understand the risks; it accepts them for
