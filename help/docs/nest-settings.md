@@ -29,6 +29,9 @@ and thickness; hover over it to see which is missing.
   file name; change it with **File > Save As**.
 - **Customer**, **Job #**, **Made By** and the dates it was made and last changed. A blank **Made
   By** starts with your name: the one you last typed there, or your Windows user name.
+  The arrows on **Customer** and **Job #** list ones you have used before (in Database mode,
+  also those of nests saved on the server); you can still type a new one. Picking a job
+  number replaces what is in the box. To enter several, type them separated by commas.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
 - **Material:** **Material** and **Thickness**. **Material** is the material

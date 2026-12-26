@@ -1027,6 +1027,7 @@ public sealed class SavedNestsForm : Form
             dialog.SetThicknessMachines(MachineSettings.LoadThicknessNameMachines(nest));
             dialog.SetProcessPost(MachineSettings.ProcessPostFor(nest));
             dialog.LoadNestInfo(nest);
+            _ = dialog.AddSavedJobsAsync(() => repository);
             while (true)
             {
                 if (ShowNestInfoDialog(dialog) != DialogResult.OK)

@@ -35,8 +35,8 @@ namespace OpenNest.Avalonia
         private readonly EditableCombo material = new() { Name = "Material" };
         private readonly EditableCombo grade = new() { Name = "Grade" };
         private readonly ComboBox processBox = new() { Name = "Process", HorizontalAlignment = HorizontalAlignment.Stretch };
-        private readonly TextBox customer = new() { Name = "Customer" };
-        private readonly TextBox jobNumber = new() { Name = "JobNumber", Watermark = "Separate several with commas" };
+        private readonly EditableCombo customer = new() { Name = "Customer" };
+        private readonly EditableCombo jobNumber = new() { Name = "JobNumber", Watermark = "Separate several with commas" };
         private readonly RadioButton inches = new() { Name = "Inches", Content = "Inches", GroupName = "NestUnits" };
         private readonly RadioButton millimeters = new() { Name = "Millimeters", Content = "Millimeters", GroupName = "NestUnits" };
         private readonly ComboBox status = new() { Name = "Status", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -68,7 +68,8 @@ namespace OpenNest.Avalonia
         private bool showingProcess;
 
         private EditNestDialog(NestInfoValues values, IEnumerable<MaterialConfig> materials, bool allowRename,
-            bool offerNewNestDefaults, string releaseOriginText, IPostProcessChoices processPost)
+            bool offerNewNestDefaults, string releaseOriginText, IPostProcessChoices processPost,
+            PreviousJobs previousJobs, Func<INestRepository> openRepository)
         {
             shown = values;
             process = new NestProcessPicker(processPost, values);
@@ -92,6 +93,8 @@ namespace OpenNest.Avalonia
             modified.Text = values.DateLastModified.ToShortDateString();
             customer.Text = values.Customer;
             jobNumber.Text = values.JobNumber;
+            ShowPreviousJobs(previousJobs);
+            Opened += async (_, _) => ShowPreviousJobs(await previousJobs.WithSavedNestsAsync(openRepository));
             madeBy.Text = values.MadeBy;
             notes.Text = values.Notes;
             size.Text = values.SizeText;
@@ -190,13 +193,23 @@ namespace OpenNest.Avalonia
 
         /// <summary>
         /// Shows the dialog on <paramref name="nest"/>'s info. Returns what Done applies, or null
-        /// when the user cancelled.
+        /// when the user cancelled. The customer and job number lists show
+        /// <paramref name="previousJobs"/>, then also those of the nests in
+        /// <paramref name="openRepository"/>'s repository (null in File mode) once read.
         /// </summary>
         public static Task<EditNestResult> ShowAsync(Window owner, Nest nest, IEnumerable<MaterialConfig> materials,
+            PreviousJobs previousJobs, Func<INestRepository> openRepository,
             bool allowRename = false, bool offerNewNestDefaults = true, string releaseOrigin = null,
             IPostProcessChoices processPost = null) =>
-            new EditNestDialog(NestInfoValues.FromNest(nest), materials, allowRename, offerNewNestDefaults, releaseOrigin, processPost)
+            new EditNestDialog(NestInfoValues.FromNest(nest), materials, allowRename, offerNewNestDefaults, releaseOrigin, processPost,
+                    previousJobs, openRepository)
                 .ShowDialog<EditNestResult>(owner);
+
+        private void ShowPreviousJobs(PreviousJobs previous)
+        {
+            customer.Items = previous.Customers;
+            jobNumber.Items = previous.JobNumbers;
+        }
 
         private Control InfoTab()
         {
@@ -381,8 +394,8 @@ namespace OpenNest.Avalonia
                 CutProcess = process.Key,
                 MaterialName = material.Text,
                 MaterialGrade = grade.Text,
-                Customer = customer.Text ?? "",
-                JobNumber = jobNumber.Text ?? "",
+                Customer = customer.Text,
+                JobNumber = jobNumber.Text,
                 Units = SelectedUnits,
                 Status = status.SelectedItem is NestStatus value ? value : NestStatus.Quote,
                 MadeBy = madeBy.Text ?? "",

@@ -166,6 +166,49 @@ public class EditNestInfoFormTests
     }
 
     [Fact]
+    public void CustomerAndJobNumber_ListWhatEarlierNestsUsed()
+    {
+        RunSta(() =>
+        {
+            var settings = Properties.Settings.Default;
+            var saved = (settings.PreviousCustomers, settings.PreviousJobNumbers);
+            try
+            {
+                settings.PreviousCustomers = settings.PreviousJobNumbers = "";
+                using (var form = new EditNestInfoForm())
+                {
+                    form.LoadNestInfo(AcceptanceNest());
+                    form.Customer = "Acme";
+                    form.JobNumber = "1001-88R, 1002-02";
+                    form.SaveNestInfo(new Nest());
+                }
+
+                using (var form = new EditNestInfoForm())
+                {
+                    var nest = AcceptanceNest();
+                    nest.Customer = "Zenith";
+                    nest.JobNumber = "1003";
+                    form.LoadNestInfo(nest);
+                    var customers = (ComboBox)form.Controls.Find("customerBox", true).Single();
+                    var jobs = (ComboBox)form.Controls.Find("jobNumberBox", true).Single();
+
+                    Assert.Equal(new[] { "Acme" }, customers.Items.Cast<string>());
+                    Assert.Equal(new[] { "1001-88R", "1002-02" }, jobs.Items.Cast<string>());
+                    Assert.Equal(("Zenith", "1003"), (form.Customer, form.JobNumber));
+
+                    jobs.SelectedIndex = 1;
+                    Assert.Equal("1002-02", form.JobNumber);
+                }
+            }
+            finally
+            {
+                (settings.PreviousCustomers, settings.PreviousJobNumbers) = saved;
+                settings.Save();
+            }
+        });
+    }
+
+    [Fact]
     public void ThicknessName_ComesWithTheThickness_FromTheMachineConfiguration()
     {
         RunSta(() =>

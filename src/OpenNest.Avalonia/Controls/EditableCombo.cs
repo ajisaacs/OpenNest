@@ -54,6 +54,13 @@ namespace OpenNest.Avalonia.Controls
             set => box.Text = value ?? "";
         }
 
+        /// <summary>The hint shown while the box is empty.</summary>
+        public string Watermark
+        {
+            get => box.Watermark;
+            set => box.Watermark = value;
+        }
+
         /// <summary>The items listed, in order; the text is kept.</summary>
         public IReadOnlyList<string> Items
         {

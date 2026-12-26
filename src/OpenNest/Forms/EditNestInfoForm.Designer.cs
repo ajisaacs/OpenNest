@@ -36,9 +36,9 @@
             this.labelName = new System.Windows.Forms.Label();
             this.nameBox = new System.Windows.Forms.TextBox();
             this.labelCustomer = new System.Windows.Forms.Label();
-            this.customerBox = new System.Windows.Forms.TextBox();
+            this.customerBox = new System.Windows.Forms.ComboBox();
             this.labelJobNumber = new System.Windows.Forms.Label();
-            this.jobNumberBox = new System.Windows.Forms.TextBox();
+            this.jobNumberBox = new System.Windows.Forms.ComboBox();
             this.labelStatus = new System.Windows.Forms.Label();
             this.statusBox = new System.Windows.Forms.ComboBox();
             this.labelMadeBy = new System.Windows.Forms.Label();
@@ -177,8 +177,12 @@
             // customerBox
             //
             this.customerBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.customerBox.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Suggest;
+            this.customerBox.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.customerBox.FormattingEnabled = true;
+            this.customerBox.MaxDropDownItems = 16;
             this.customerBox.Name = "customerBox";
-            this.customerBox.Size = new System.Drawing.Size(170, 22);
+            this.customerBox.Size = new System.Drawing.Size(170, 24);
             this.customerBox.TabIndex = 3;
             //
             // labelJobNumber
@@ -194,8 +198,12 @@
             // jobNumberBox
             //
             this.jobNumberBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.jobNumberBox.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Suggest;
+            this.jobNumberBox.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.jobNumberBox.FormattingEnabled = true;
+            this.jobNumberBox.MaxDropDownItems = 16;
             this.jobNumberBox.Name = "jobNumberBox";
-            this.jobNumberBox.Size = new System.Drawing.Size(170, 22);
+            this.jobNumberBox.Size = new System.Drawing.Size(170, 24);
             this.jobNumberBox.TabIndex = 5;
             this.toolTip.SetToolTip(this.jobNumberBox, "The job this nest cuts parts for. Separate several with commas, such as 1001-88R, 1002-02.");
             //
@@ -556,9 +564,9 @@
         private System.Windows.Forms.Label labelName;
         private System.Windows.Forms.TextBox nameBox;
         private System.Windows.Forms.Label labelCustomer;
-        private System.Windows.Forms.TextBox customerBox;
+        private System.Windows.Forms.ComboBox customerBox;
         private System.Windows.Forms.Label labelJobNumber;
-        private System.Windows.Forms.TextBox jobNumberBox;
+        private System.Windows.Forms.ComboBox jobNumberBox;
         private System.Windows.Forms.Label labelStatus;
         private System.Windows.Forms.ComboBox statusBox;
         private System.Windows.Forms.Label labelMadeBy;

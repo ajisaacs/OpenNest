@@ -61,7 +61,8 @@ namespace OpenNest.Avalonia
             var processPost = await Task.Run(() => machines.ProcessPostFor(nest, DesktopSettings.PostProcessors));
             if (!tabs.Tabs.Contains(tab) || IsNesting(tab, "editing its info"))
                 return;
-            var result = await EditNestDialog.ShowAsync(this, nest, machines.LoadMaterials(), processPost: processPost);
+            var result = await EditNestDialog.ShowAsync(this, nest, machines.LoadMaterials(),
+                DesktopSettings.LoadPreviousJobs(), DesktopSettings.OpenRepository, processPost: processPost);
             if (result == null || !tabs.Tabs.Contains(tab) || IsNesting(tab, "editing its info"))
                 return;
 
@@ -78,6 +79,7 @@ namespace OpenNest.Avalonia
                 view.RefreshInPlace();
                 return;
             }
+            DesktopSettings.RememberJobs(result.Values.Customer, result.Values.JobNumber);
             // A Made By the user typed is what later new nests start from, as WinForms keeps it.
             if (NestInfoValues.MadeByToRemember(shownMadeBy, result.Values.MadeBy) is { } madeBy)
                 UserSettingsFile.Update(UserSettingsFile.DefaultPath,

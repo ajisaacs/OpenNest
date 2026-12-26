@@ -125,8 +125,8 @@ namespace OpenNest.Forms
         private void ApplyChoices(DrawingLibraryChoices loaded)
         {
             choices = loaded;
-            SetItems(customerBox, choices.Customers);
-            SetItems(materialBox, choices.Materials);
+            customerBox.SetSuggestions(choices.Customers);
+            materialBox.SetSuggestions(choices.Materials);
             RefreshGrades();
         }
 
@@ -137,22 +137,8 @@ namespace OpenNest.Forms
 
         private void RefreshGrades()
         {
-            SetItems(gradeBox, choices.GradesOf(materialBox.Text));
+            gradeBox.SetSuggestions(choices.GradesOf(materialBox.Text));
             thicknessBox.SetUsedValues(choices.ThicknessesOf(materialBox.Text, gradeBox.Text));
-        }
-
-        // Replaces a drop-down's list, keeping what is typed.
-        private static void SetItems(ComboBox box, IReadOnlyList<string> items)
-        {
-            if (box.Items.Cast<string>().SequenceEqual(items))
-                return;
-            var text = box.Text;
-            box.BeginUpdate();
-            box.Items.Clear();
-            box.Items.AddRange(items.ToArray<object>());
-            box.EndUpdate();
-            if (box.Text != text)
-                box.Text = text;
         }
 
         private async void AddFilesButton_Click(object sender, EventArgs e)

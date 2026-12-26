@@ -34,7 +34,7 @@ namespace OpenNest.Avalonia
         public static NewNestSource NewNests { get; } = new(
             Machines,
             new NewNestUserSettingsFile(UserSettingsFile.DefaultPath),
-            () => storage.IsDatabaseMode ? Repository(storage.ServerUrl) : null);
+            OpenRepository);
 
         /// <summary>The nest server URL saved in storage.json (blank when none).</summary>
         public static string ServerUrl => storage.ServerUrl;
@@ -45,6 +45,28 @@ namespace OpenNest.Avalonia
         /// </summary>
         public static void SaveServerUrl(string serverUrl) =>
             storage = NestServerUrlOption.SaveToFile(NestStorageSettings.DefaultPath, serverUrl);
+
+        /// <summary>The nest server's nests in Database mode; null in File mode.</summary>
+        public static INestRepository OpenRepository() => storage.IsDatabaseMode ? Repository(storage.ServerUrl) : null;
+
+        /// <summary>The customers and job numbers entered in Edit Nest on this PC, in either desktop app.</summary>
+        public static PreviousJobs LoadPreviousJobs()
+        {
+            var settings = UserSettingsFile.Read(UserSettingsFile.DefaultPath);
+            return PreviousJobs.FromSettings(
+                settings.GetValueOrDefault(PreviousJobs.CustomersSettingName),
+                settings.GetValueOrDefault(PreviousJobs.JobNumbersSettingName));
+        }
+
+        /// <summary>Remembers a nest's customer and job numbers for <see cref="LoadPreviousJobs"/>.</summary>
+        public static void RememberJobs(string customer, string jobNumbers) =>
+            UserSettingsFile.Update(UserSettingsFile.DefaultPath, settings =>
+            {
+                settings[PreviousJobs.CustomersSettingName] = PreviousJobs.RememberCustomer(
+                    settings.GetValueOrDefault(PreviousJobs.CustomersSettingName), customer);
+                settings[PreviousJobs.JobNumbersSettingName] = PreviousJobs.RememberJobNumbers(
+                    settings.GetValueOrDefault(PreviousJobs.JobNumbersSettingName), jobNumbers);
+            });
 
         // One client per server, recreated when the URL changes.
         private static RemoteNestRepository Repository(string url)

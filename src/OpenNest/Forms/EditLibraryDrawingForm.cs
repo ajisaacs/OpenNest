@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Data;
 using OpenNest.Math;
+using static OpenNest.Controls.ComboBoxSuggestions;
 
 namespace OpenNest.Forms
 {
@@ -116,8 +117,8 @@ namespace OpenNest.Forms
         private void ApplyChoices(DrawingLibraryChoices loaded)
         {
             choices = loaded;
-            SetItems(customerBox, choices.Customers);
-            SetItems(materialBox, choices.Materials);
+            customerBox.SetSuggestions(choices.Customers);
+            materialBox.SetSuggestions(choices.Materials);
             RefreshGrades();
         }
 
@@ -136,26 +137,8 @@ namespace OpenNest.Forms
         /// <summary>Lists the grades and thicknesses used for the material as typed.</summary>
         private void RefreshGrades()
         {
-            SetItems(gradeBox, choices.GradesOf(materialBox.Text));
+            gradeBox.SetSuggestions(choices.GradesOf(materialBox.Text));
             thicknessBox.SetUsedValues(choices.ThicknessesOf(materialBox.Text, gradeBox.Text));
-        }
-
-        // Replaces a drop-down's list, keeping what is typed and where the caret is.
-        private static void SetItems(ComboBox box, IReadOnlyList<string> items)
-        {
-            if (box.Items.Cast<string>().SequenceEqual(items))
-                return;
-            var text = box.Text;
-            var (start, length) = (box.SelectionStart, box.SelectionLength);
-            box.BeginUpdate();
-            box.Items.Clear();
-            box.Items.AddRange(items.ToArray<object>());
-            box.EndUpdate();
-            if (box.Text != text)
-            {
-                box.Text = text;
-                box.Select(start, length);
-            }
         }
 
         /// <summary>The details as currently entered.</summary>

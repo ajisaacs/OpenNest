@@ -568,6 +568,32 @@ namespace OpenNest.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // Customers entered in Edit Nest, one per line, last used first (OpenNest.Data.PreviousJobs).
+        public string PreviousCustomers {
+            get {
+                return ((string)(this["PreviousCustomers"]));
+            }
+            set {
+                this["PreviousCustomers"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        // Job numbers entered in Edit Nest, one per line, last used first (OpenNest.Data.PreviousJobs).
+        public string PreviousJobNumbers {
+            get {
+                return ((string)(this["PreviousJobNumbers"]));
+            }
+            set {
+                this["PreviousJobNumbers"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("ClosestToCorner")]
         // Where Shift+click in Clone Parts pushes the copy: an OpenNest.Engine.Fill.SettleOrder name.
         public string ClonePlacementOrder {

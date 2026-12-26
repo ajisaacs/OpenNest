@@ -1234,6 +1234,13 @@ Edit Nest has a **Job #** box beside Customer; several jobs go in it separated b
 commas. The Open list has a **Job #** column that sorts as text, the Find box matches it,
 and the nest report lists it under the customer.
 
+Customer and Job # are drop-downs of previous values that also take any typed text
+(`PreviousJobs`): customers by name, and single job numbers with the last used first. They
+list what was entered in Edit Nest on this PC (the last 100 of each, in the user settings
+`PreviousCustomers` and `PreviousJobNumbers`) and, in Database mode, what the 2,000 nests
+last saved on the server hold, read in the background when the dialog opens. A server that
+cannot be read adds nothing.
+
 ## Material list endpoints
 
 The server keeps the company material list: each material with its grades. Both

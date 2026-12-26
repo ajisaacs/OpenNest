@@ -1046,6 +1046,7 @@ namespace OpenNest.Forms
             form.SetProcessPost(MachineSettings.ProcessPostFor(Nest));
             form.LoadNestInfo(Nest);
             _ = ShowReleaseOriginAsync(form);
+            _ = form.AddSavedJobsAsync(() => NestStorage.Settings.IsDatabaseMode ? NestStorage.CreateRepository() : null);
             var statusBefore = Nest.Status;
 
             while (form.ShowDialog() == System.Windows.Forms.DialogResult.OK)
@@ -1063,7 +1064,7 @@ namespace OpenNest.Forms
                 // have changed the view's cut-off defaults; a refused edit keeps them.
                 NestCommands.EditNestInfo(Nest, PlateManager, form.GetValues(), MachineSettings.FindMachine(Nest.Machine),
                     label => BeginChange(label), () => MachineSettings.ApplyCutOffDefaults(PlateView, Nest));
-                form.RememberMadeBy();
+                form.RememberEntries();
                 if (form.UseForNewNests)
                     MachineSettings.SaveNestDefaults(this,
                         NestCommands.NewNestDefaults(Nest, MachineSettings.LoadSavedNestDefaults(out _)));

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using OpenNest.Controls;
 using OpenNest.Data;
 using OpenNest.Desktop;
 using Timer = System.Windows.Forms.Timer;
@@ -40,6 +42,7 @@ namespace OpenNest.Forms
             InitializeComponent();
 
             RefreshMaterials();
+            ShowPreviousJobs(RememberedJobs());
             machineWarningLabel.ForeColor = MainStatusBar.WarningColor;
 
             statusBox.Format += (sender, e) =>
@@ -398,12 +401,47 @@ namespace OpenNest.Forms
             set { madeByBox.Text = value; }
         }
 
+        private static PreviousJobs RememberedJobs() =>
+            PreviousJobs.FromSettings(Properties.Settings.Default.PreviousCustomers, Properties.Settings.Default.PreviousJobNumbers);
+
+        private void ShowPreviousJobs(PreviousJobs previous)
+        {
+            customerBox.SetSuggestions(previous.Customers);
+            jobNumberBox.SetSuggestions(previous.JobNumbers);
+        }
+
         /// <summary>
-        /// Remembers a Made By the user typed, so later new nests start from it
-        /// (<see cref="NewNestFactory.DefaultMadeBy"/>); clearing the box falls back to the
-        /// Windows user name again.
+        /// Adds the customers and job numbers of the nests on the server to the two lists, in the
+        /// background; a null repository is File mode, which lists only those entered on this PC.
         /// </summary>
-        internal void RememberMadeBy()
+        internal async Task AddSavedJobsAsync(Func<INestRepository> openRepository)
+        {
+            var previous = await RememberedJobs().WithSavedNestsAsync(openRepository);
+            if (!IsDisposed)
+                ShowPreviousJobs(previous);
+        }
+
+        /// <summary>
+        /// Remembers what Done accepted for later nests: the customer and job numbers for their
+        /// lists, and a Made By the user typed.
+        /// </summary>
+        internal void RememberEntries()
+        {
+            RememberJobs();
+            RememberMadeBy();
+        }
+
+        private void RememberJobs()
+        {
+            var settings = Properties.Settings.Default;
+            settings.PreviousCustomers = PreviousJobs.RememberCustomer(settings.PreviousCustomers, Customer);
+            settings.PreviousJobNumbers = PreviousJobs.RememberJobNumbers(settings.PreviousJobNumbers, JobNumber);
+            settings.Save();
+        }
+
+        // Later new nests start from a typed Made By (NewNestFactory.DefaultMadeBy); clearing the
+        // box falls back to the Windows user name again.
+        private void RememberMadeBy()
         {
             if (NestInfoValues.MadeByToRemember(shownMadeBy, MadeBy) is not { } typed)
                 return;
@@ -547,7 +585,7 @@ namespace OpenNest.Forms
         public void SaveNestInfo(Nest nest)
         {
             GetValues().ApplyTo(nest);
-            RememberMadeBy();
+            RememberEntries();
         }
 
         private void sizeBox_TextChanged(object sender, System.EventArgs e)
