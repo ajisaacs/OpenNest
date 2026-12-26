@@ -20,6 +20,8 @@ public sealed partial class IrregularNestingEngine
 
         private readonly Dictionary<int, IReadOnlyList<Orientation>> squeezeOrientations = new();
 
+        private readonly Dictionary<int, IReadOnlyList<Orientation>> contactOrientations = new();
+
         /// <summary>Next private orientation index: far above the catalog's, pair and block poses.</summary>
         private int solvedOrientations = 1_000_000;
 
@@ -313,25 +315,84 @@ public sealed partial class IrregularNestingEngine
                     $"outlined stock, or {last.Parts.Count} part(s) outside 2..{OrderedSqueeze.MaxParts}");
                 return plan;
             }
+            return ShortenLast(plan, "irregular.squeeze", axis =>
+                new OrderedSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work,
+                    SqueezeOrientations).Fill(last.Parts, axis, token));
+        }
+
+        /// <summary>
+        /// Packs the last sheet of a complete plan again when it holds only a few parts, searching
+        /// their rotations as well as their order (<see cref="InterlockSqueeze"/>); a shorter sheet
+        /// replaces it when the plan then beats the one given.
+        /// </summary>
+        public Plan Interlock(Plan plan)
+        {
+            if (plan.Unplaced != 0 || plan.Sheets.Count == 0)
+                return plan;
+            var last = plan.Sheets[^1];
+            var stock = last.Stock;
+            var demand = types.Select(t => last.Parts.Count(p => p.Orientation.TypeIndex == t.Index))
+                .ToArray();
+            if (stock.Outline != null || !InterlockSqueeze.Applies(demand))
+            {
+                Skip("InterlockLastSheet",
+                    $"outlined stock, or {last.Parts.Count} part(s) in too many mixes");
+                return plan;
+            }
+            var present = types.Where(t => demand[t.Index] > 0).ToList();
+            return ShortenLast(plan, "irregular.interlock", axis =>
+                new InterlockSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work,
+                    type => ContactOrientations(type, present)).Fill(last.Parts, axis, token));
+        }
+
+        /// <summary>The plan with its last sheet as <paramref name="pack"/> packs it along one of
+        /// <see cref="SqueezeAxes"/>, the best of those that beat it; the plan itself when none
+        /// does.</summary>
+        private Plan ShortenLast(Plan plan, string trace, Func<PackAxis, SheetFill?> pack)
+        {
+            var last = plan.Sheets[^1];
             var best = plan;
-            foreach (var axis in SqueezeAxes(job, stock))
+            foreach (var axis in SqueezeAxes(job, last.Stock))
             {
                 token.ThrowIfCancellationRequested();
-                var fill = new OrderedSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work, SqueezeOrientations)
-                    .Fill(last.Parts, axis, token);
-                NestTrace.Current?.Write("irregular.squeeze", new { axis, packed = fill != null });
+                var fill = pack(axis);
+                NestTrace.Current?.Write(trace, new { axis, packed = fill != null });
                 if (fill == null)
                     continue;
-                var sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList();
                 var candidate = plan with
                 {
-                    Sheets = sheets,
+                    Sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList(),
                     Cost = NestJobCost.RequireFinite(plan.Cost - NetCost(job.Options, last) + NetCost(job.Options, fill)),
                 };
                 if (candidate.IsBetterThan(best))
                     best = candidate;
             }
             return best;
+        }
+
+        /// <summary>
+        /// The catalog's orientations, or for a part that may turn freely its quarter turns and the
+        /// rotations that lay it along a neighbor's edge (<see cref="ContactAngles"/>). The
+        /// catalog's other angles are left out: they crowd better sheets out of the beam. Built
+        /// once per type per solve: only the last sheet asks.
+        /// </summary>
+        private IReadOnlyList<Orientation> ContactOrientations(PartType type,
+            IReadOnlyList<PartType> neighbors)
+        {
+            if (contactOrientations.TryGetValue(type.Index, out var found))
+                return found;
+            var all = type.Orientations.ToList();
+            if (type.Perimeter != null && all.Count > 0
+                && type.Part.Rotation.Kind == RotationPolicyKind.Automatic)
+            {
+                all.RemoveAll(o => !ContactAngles.IsQuarterTurn(o.Rotation));
+                var angles = all.Select(o => o.Rotation).Concat(ContactAngles.For(type, neighbors));
+                var distinct = RotationCandidates.DistinctOutlines(type.Perimeter, angles);
+                foreach (var angle in distinct.Skip(all.Count))
+                    if (Orient(type, angle) is { } extra)
+                        all.Add(extra);
+            }
+            return contactOrientations[type.Index] = all;
         }
 
         /// <summary>

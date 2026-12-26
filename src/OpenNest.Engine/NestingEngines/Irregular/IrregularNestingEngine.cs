@@ -127,6 +127,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>Whether the last sheet is squeezed; off only in tests of the search before it.</summary>
     internal bool SqueezeLastSheet { get; init; } = true;
 
+    /// <summary>Whether a last sheet of a few parts is searched over their rotations too; off only
+    /// in tests of the search before it.</summary>
+    internal bool InterlockLastSheet { get; init; } = true;
+
     /// <summary>
     /// Step, in radians (30 degrees), of the extra orientations the squeeze offers a part that
     /// may turn freely, beside the catalog's.
@@ -280,10 +284,15 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         if (ReduceSheets)
             search.Traced("ReduceSheets", search.ReduceSheets);
 
-        // Last, shorten the last sheet: its parts packed again in a given order, largest first,
+        // Then shorten the last sheet: its parts packed again in a given order, largest first,
         // inside ever shorter strips. Replaces the result only by beating it.
         if (SqueezeLastSheet)
             search.Traced("SqueezeLastSheet", search.SqueezeLastSheet);
+
+        // The squeeze takes each part's lowest rotation; with few parts on the sheet, search the
+        // rotations too, for parts that only interlock standing up or turned to a neighbor's edge.
+        if (InterlockLastSheet)
+            search.Traced("InterlockLastSheet", search.InterlockLastSheet);
 
         if (untilCancelled)
             search.Traced("SeededVariants", () => search.SeededVariants(groups));
@@ -559,6 +568,8 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         }
 
         public void SqueezeLastSheet() => Replace(solver.Squeeze(Best));
+
+        public void InterlockLastSheet() => Replace(solver.Interlock(Best));
 
         /// <summary>
         /// Decodes seed after seed, cycling the variants and, when the job groups, the grouped

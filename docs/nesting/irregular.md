@@ -106,7 +106,8 @@ after the strategy variants replaces the best plan only by beating it:
 8. [Value correction](#value-correction).
 9. [Sheet reduction](#sheet-reduction).
 10. The [last-sheet squeeze](#last-sheet-squeeze).
-11. Under a time limit, seeded variants until the limit (see [time limits](plans-and-time-limits.md#time-limits)).
+11. The [interlocked last sheet](#interlocked-last-sheet).
+12. Under a time limit, seeded variants until the limit (see [time limits](plans-and-time-limits.md#time-limits)).
 
 Each plan that becomes the best also has its last sheet packed again as bands, beside the search
 (see [last-sheet bands](#last-sheet-bands)).
@@ -354,7 +355,7 @@ pass packs two bars, two gussets and a plate per sheet, the middle bar turned 4.
 
 ## Last-sheet squeeze
 
-Last, before the seeded search under a time limit, Irregular shortens the last sheet of a complete
+Then Irregular shortens the last sheet of a complete
 plan (`OrderedSqueeze`), when that sheet is rectangular and holds 2 to 30 parts. The frontier rule
 lets the sheet state pick the next part and sends small parts first, so a part as long as the layout
 can end up behind them and set the sheet's length. A person lays the big parts along one edge,
@@ -384,3 +385,26 @@ On a job of eleven one-off parts (two 55-inch plates, two rings, four sectors, a
 strips on 48 x 96 with a clamp rail) the search ended the layout at 75.2 with a 55-inch plate
 behind the sectors; the squeeze stacks both plates along the bottom with everything else above
 and beside them, ends at 62.1, and leaves a 33.4 x 47.5 drop rather than 20.3 x 47.5.
+
+## Interlocked last sheet
+
+Last, before the seeded search under a time limit, Irregular searches the last sheet again when it
+is rectangular and holds only a few parts (`InterlockSqueeze`): 2 to 12, in at most 64 different
+part mixes (the product of each type's count plus one). The squeeze above orders the parts but gives
+each the rotation that lies lowest, so parts that interlock only when some stand up, or when one is
+turned to lie along another's slanted side, never do.
+
+- Every rotation of every part left is tried on each partial sheet, as near the strip's start as it
+  goes, then lowest. The strip ends 0.5% of the work area short of where the parts reach now.
+- Partial sheets are compared only with others holding the same parts. Up to 400 are carried from
+  part to part, shared evenly by the mixes and at most 200 for one: those that end soonest, then
+  whose material lies nearest the start.
+- A part that may turn freely is offered its quarter turns and up to 24 rotations that lay one of
+  its two longest hull edges along one of a neighbor's (`ContactAngles`), the neighbor at a quarter
+  turn. A part with a rotation policy keeps the catalog's rotations.
+- Positions, clamps, spacing and the axes tried are the squeeze's. The search stops, keeping the
+  plan, at the first level that would start past 3,000,000 counted blockers. The sheet replaces the
+  plan's only when the plan then ranks better.
+
+Three 48 x 31 plates with one slanted side and a smaller wedge on 60 x 120 left a 22.8-inch drop;
+interlocked they leave 37.8.
