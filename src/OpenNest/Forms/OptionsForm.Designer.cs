@@ -220,7 +220,7 @@ namespace OpenNest.Forms
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            ClientSize = new Size(800, 540);
+            ClientSize = new Size(880, 640);
             MinimumSize = new Size(700, 460);
             Controls.Add(pageHost);
             Controls.Add(navDivider);
@@ -398,11 +398,7 @@ namespace OpenNest.Forms
             };
             summary.SizeChanged += (_, _) => FitLabelHeight(summary);
             if (body is TableLayoutPanel fields)
-            {
-                // A last row takes the spare height, so the fields stay packed at the top.
-                fields.RowCount++;
-                fields.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            }
+                body = new Controls.FieldScroller(fields);
             body.Dock = DockStyle.Fill;
             page.Controls.Add(body);
             page.Controls.Add(summary);
