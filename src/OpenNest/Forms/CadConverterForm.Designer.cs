@@ -168,6 +168,8 @@ namespace OpenNest.Forms
             // 
             // detailBar
             // 
+            detailBar.AutoSize = true;
+            detailBar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             detailBar.BackColor = System.Drawing.Color.FromArgb(245, 245, 245);
             detailBar.Controls.Add(lblQty);
             detailBar.Controls.Add(numQuantity);
@@ -189,10 +191,9 @@ namespace OpenNest.Forms
             detailBar.Dock = System.Windows.Forms.DockStyle.Bottom;
             detailBar.Location = new System.Drawing.Point(0, 606);
             detailBar.Name = "detailBar";
-            detailBar.Padding = new System.Windows.Forms.Padding(4, 6, 4, 4);
+            detailBar.Padding = new System.Windows.Forms.Padding(4, 6, 4, 0);
             detailBar.Size = new System.Drawing.Size(546, 36);
             detailBar.TabIndex = 1;
-            detailBar.WrapContents = false;
             // 
             // lblQty
             // 
@@ -282,7 +283,7 @@ namespace OpenNest.Forms
             separateGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             separateGroup.Controls.Add(chkPreviewParts);
             separateGroup.Controls.Add(btnSeparate);
-            separateGroup.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            separateGroup.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             separateGroup.Name = "separateGroup";
             separateGroup.TabIndex = 6;
             separateGroup.Visible = false;
@@ -312,7 +313,7 @@ namespace OpenNest.Forms
             btnSplit.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnSplit.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnSplit.Location = new System.Drawing.Point(289, 6);
-            btnSplit.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnSplit.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnSplit.Name = "btnSplit";
             btnSplit.Size = new System.Drawing.Size(60, 27);
             btnSplit.TabIndex = 6;
@@ -324,7 +325,7 @@ namespace OpenNest.Forms
             btnSimplify.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnSimplify.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnSimplify.Location = new System.Drawing.Point(359, 6);
-            btnSimplify.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnSimplify.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnSimplify.Name = "btnSimplify";
             btnSimplify.Size = new System.Drawing.Size(75, 27);
             btnSimplify.TabIndex = 7;
@@ -337,7 +338,7 @@ namespace OpenNest.Forms
             btnExport.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnExport.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnExport.Location = new System.Drawing.Point(444, 6);
-            btnExport.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnExport.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnExport.Name = "btnExport";
             btnExport.Size = new System.Drawing.Size(76, 27);
             btnExport.TabIndex = 8;
@@ -352,7 +353,7 @@ namespace OpenNest.Forms
             btnDimension.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnDimension.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnDimension.Location = new System.Drawing.Point(530, 6);
-            btnDimension.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnDimension.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnDimension.Name = "btnDimension";
             btnDimension.Size = new System.Drawing.Size(76, 27);
             btnDimension.TabIndex = 8;
@@ -365,7 +366,7 @@ namespace OpenNest.Forms
             btnHoleTable.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnHoleTable.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnHoleTable.Location = new System.Drawing.Point(530, 6);
-            btnHoleTable.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnHoleTable.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnHoleTable.Name = "btnHoleTable";
             btnHoleTable.Size = new System.Drawing.Size(60, 27);
             btnHoleTable.TabIndex = 8;
@@ -378,7 +379,7 @@ namespace OpenNest.Forms
             btnLabelBox.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnLabelBox.Font = new System.Drawing.Font("Segoe UI", 9F);
             btnLabelBox.Location = new System.Drawing.Point(600, 6);
-            btnLabelBox.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnLabelBox.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
             btnLabelBox.Name = "btnLabelBox";
             btnLabelBox.Size = new System.Drawing.Size(86, 27);
             btnLabelBox.TabIndex = 8;
