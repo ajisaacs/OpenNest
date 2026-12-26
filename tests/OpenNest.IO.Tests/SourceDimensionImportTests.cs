@@ -1,0 +1,180 @@
+using ACadSharp;
+using ACadSharp.Entities;
+using ACadSharp.IO;
+using ACadSharp.Tables;
+using CSMath;
+using OpenNest.Dimensions;
+using CadCircle = ACadSharp.Entities.Circle;
+using CadLine = ACadSharp.Entities.Line;
+
+namespace OpenNest.IO.Tests;
+
+/// <summary>
+/// The dimensions a customer drawing carries are read on import and compared with the geometry
+/// they sit on, while the imported geometry stays exactly what it was.
+/// </summary>
+public class SourceDimensionImportTests
+{
+    // A 10 x 4 plate with a 1.5 diameter hole.
+    private static CadDocument Plate()
+    {
+        var doc = new CadDocument();
+        var points = new[] { new XYZ(0, 0, 0), new XYZ(10, 0, 0), new XYZ(10, 4, 0), new XYZ(0, 4, 0) };
+        for (var i = 0; i < points.Length; i++)
+            doc.Entities.Add(new CadLine(points[i], points[(i + 1) % points.Length]));
+        doc.Entities.Add(new CadCircle { Center = new XYZ(3, 2, 0), Radius = 0.75 });
+        return doc;
+    }
+
+    private static DimensionLinear Width(string text) => new()
+    {
+        FirstPoint = new XYZ(0, 0, 0),
+        SecondPoint = new XYZ(10, 0, 0),
+        DefinitionPoint = new XYZ(10, -1, 0),
+        Text = text,
+    };
+
+    private static DimensionLinear Height(string text) => new()
+    {
+        FirstPoint = new XYZ(10, 0, 0),
+        SecondPoint = new XYZ(10, 4, 0),
+        DefinitionPoint = new XYZ(11, 4, 0),
+        Rotation = System.Math.PI / 2,
+        Text = text,
+    };
+
+    private static DimensionDiameter Hole(string text) => new()
+    {
+        DefinitionPoint = new XYZ(3.75, 2, 0),
+        AngleVertex = new XYZ(2.25, 2, 0),
+        Text = text,
+    };
+
+    private static CadImportResult ImportFile(CadDocument doc)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"opennest-source-dims-{Guid.NewGuid()}.dxf");
+        try
+        {
+            DxfWriter.Write(path, doc, false);
+            return CadImporter.Import(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // The DXF writer leaves out the text typed over a dimension, so the geometry goes through a
+    // file and the dimensions are read from the document that still has their text.
+    private static CadImportResult Import(CadDocument doc)
+    {
+        var result = ImportFile(doc);
+        result.SourceDimensions = DxfDimensions.Read(doc);
+        return result;
+    }
+
+    [Fact]
+    public void ImportReadsTheDimensionsOfAFile()
+    {
+        var doc = Plate();
+        doc.Entities.Add(Width(null));
+        doc.Entities.Add(Height(null));
+        doc.Entities.Add(Hole(null));
+
+        var result = ImportFile(doc);
+
+        Assert.Equal(3, result.SourceDimensions.Count);
+        Assert.Equal(3, result.CheckDimensions().Verified);
+        Assert.Equal(0, result.CheckDimensions().Differing);
+    }
+
+    [Fact]
+    public void ImportReadsEachDimensionWithItsTypedText()
+    {
+        var doc = Plate();
+        doc.Entities.Add(Width("10.25"));
+        doc.Entities.Add(Height(null));
+        doc.Entities.Add(Hole("%%c1.50 TYP"));
+
+        var dimensions = Import(doc).SourceDimensions;
+
+        Assert.Equal(3, dimensions.Count);
+        var width = Assert.Single(dimensions, d => d.Text == "10.25");
+        Assert.Equal(SourceDimensionKind.Linear, width.Kind);
+        Assert.Equal(10, width.First.DistanceTo(width.Second), 9);
+        Assert.Null(width.Space);
+        var height = Assert.Single(dimensions, d => !d.IsTyped);
+        Assert.Equal(System.Math.PI / 2, height.Direction, 9);
+        var hole = Assert.Single(dimensions, d => d.Kind == SourceDimensionKind.Diameter);
+        Assert.Equal(0, hole.First.DistanceTo(new Geometry.Vector(3, 2)), 9);
+        Assert.Equal(0.75, hole.First.DistanceTo(hole.Second), 9);
+    }
+
+    [Fact]
+    public void CheckDimensions_FlagsOnlyTheValueTheGeometryDoesNotMeasure()
+    {
+        var doc = Plate();
+        doc.Entities.Add(Width("10.25"));
+        doc.Entities.Add(Height("4.00"));
+        doc.Entities.Add(Hole("%%c1.50 TYP"));
+
+        var result = Import(doc).CheckDimensions();
+
+        Assert.Equal(3, result.Verified);
+        var differing = Assert.Single(result.Findings, f => f.IsDiscrepancy);
+        Assert.Equal("10.25", differing.Says);
+        Assert.Equal(10, differing.Measured.Value, 9);
+    }
+
+    [Fact]
+    public void StyleScale_IsReadFromTheDimensionStyle()
+    {
+        var doc = Plate();
+        var half = new DimensionStyle("HALF") { LinearScaleFactor = 2 };
+        doc.DimensionStyles.Add(half);
+        var width = Width("20.00");
+        width.Style = half;
+        doc.Entities.Add(width);
+
+        var result = Import(doc);
+
+        Assert.Equal(2, Assert.Single(result.SourceDimensions).Scale, 9);
+        Assert.Equal(DimensionStatus.Matches, Assert.Single(result.CheckDimensions().Findings).Status);
+    }
+
+    [Fact]
+    public void DimensionInsideABlock_IsReadWithItsBlockAndNotVerified()
+    {
+        var doc = Plate();
+        var detail = new BlockRecord("DETAIL-A");
+        detail.Entities.Add(Width("12.00"));
+        doc.BlockRecords.Add(detail);
+        doc.Entities.Add(new Insert(detail));
+
+        var result = Import(doc);
+
+        Assert.Equal("DETAIL-A", Assert.Single(result.SourceDimensions).Space);
+        var finding = Assert.Single(result.CheckDimensions().Findings);
+        Assert.Equal(DimensionStatus.NotVerified, finding.Status);
+        Assert.Equal(DimensionCheck.NotImported("DETAIL-A"), finding.Reason);
+    }
+
+    [Fact]
+    public void DimensionsChangeNothingTheImportBuilds()
+    {
+        var plain = ImportFile(Plate());
+        var doc = Plate();
+        doc.Entities.Add(Width(null));
+        doc.Entities.Add(Hole(null));
+        var dimensioned = ImportFile(doc);
+
+        Assert.Empty(plain.SourceDimensions);
+        Assert.Equal(2, dimensioned.SourceDimensions.Count);
+        Assert.Equal(0, plain.CheckDimensions().Verified);
+        Assert.Equal(plain.Entities.Count, dimensioned.Entities.Count);
+        Assert.Equal(plain.RawEntities.Count, dimensioned.RawEntities.Count);
+        Assert.Equal(plain.Bounds.Width, dimensioned.Bounds.Width, 9);
+        Assert.Equal(plain.Bounds.Length, dimensioned.Bounds.Length, 9);
+        Assert.Empty(dimensioned.Warnings);
+    }
+}

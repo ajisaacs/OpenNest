@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ACadSharp;
 using OpenNest.Bending;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.IO
@@ -66,5 +67,18 @@ namespace OpenNest.IO
         /// Source content the import left out, worded for the user.
         /// </summary>
         public List<string> Warnings { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The dimensions the source file draws, with the text typed over them; empty when it
+        /// draws none.
+        /// </summary>
+        public List<SourceDimension> SourceDimensions { get; set; } = new List<SourceDimension>();
+
+        /// <summary>
+        /// Compares <see cref="SourceDimensions"/> with the geometry the file draws them on:
+        /// <see cref="RawEntities"/>, where import cleanup has joined and removed nothing.
+        /// </summary>
+        public DimensionCheckResult CheckDimensions() =>
+            DimensionCheck.Run(SourceDimensions, RawEntities);
     }
 }

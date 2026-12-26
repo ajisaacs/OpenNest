@@ -119,6 +119,7 @@ namespace OpenNest.IO
                 Name = options.Name ?? Path.GetFileNameWithoutExtension(path),
                 Document = dxf.Document,
                 Warnings = dxf.Warnings,
+                SourceDimensions = DxfDimensions.Read(dxf.Document),
             };
         }
 
