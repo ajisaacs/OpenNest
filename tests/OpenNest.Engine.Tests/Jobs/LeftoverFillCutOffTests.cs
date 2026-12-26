@@ -124,7 +124,7 @@ public class LeftoverFillCutOffTests
         var proposal = await CurrentPlatesNest.RunAsync(nest, manager, NestPlateSource.Current,
             new[] { new NestItem { Drawing = layout.Drawing, Quantity = 100 } }, "stub",
             PlateFillService.DefaultStrategy, null, null,
-            plan => Task.FromResult(plan(null!)),
+            plan => Task.FromResult(plan(null!, null!, CancellationToken.None)),
             _ => throw new InvalidOperationException("No empty plate to solve."));
         Assert.True(proposal.IsValid, string.Join("; ", proposal.Violations));
         var added = Assert.Single(proposal.Leftover.Plates).Parts;

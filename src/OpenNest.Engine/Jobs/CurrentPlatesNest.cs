@@ -40,16 +40,7 @@ public sealed class CurrentPlatesProposal
         New = fresh;
         Unplaced = unplaced;
         var sheets = new List<ProposedPlate>();
-        foreach (var fill in leftover.Plates)
-        {
-            sheets.Add(new ProposedPlate(sheets.Count,
-                DrawingJobMapper.FromPlate("existing", fill.Plate, 1), fill.Parts)
-            {
-                Occupants = fill.Occupants,
-                Quantity = System.Math.Max(1, fill.Plate.Quantity),
-                ExistingPlateNumber = plateNumbers.GetValueOrDefault(fill.Plate),
-            });
-        }
+        sheets.AddRange(leftover.Sheets(plate => plateNumbers.GetValueOrDefault(plate)));
         if (empty != null)
             foreach (var proposed in empty.Plates.Where(p => p.Parts.Count > 0))
                 sheets.Add(proposed with
@@ -97,10 +88,14 @@ public sealed class CurrentPlatesProposal
     public bool PlacesAnything => Sheets.Any(s => s.Parts.Count > 0);
 }
 
+/// <summary>Runs the leftover search, sending each layout it finds to <paramref name="layouts"/>.</summary>
+public delegate LeftoverFillResult LeftoverFillPlan(IProgress<NestProgress> progress,
+    IProgress<LeftoverFillReport> layouts, CancellationToken token);
+
 /// <summary>
 /// Auto Nest on the nest's current plates (<see cref="NestPlateSource.Current"/> and
 /// <see cref="NestPlateSource.Both"/>), in stages that each ask only for what the earlier ones left:
-/// the free space beside parts already placed (<see cref="PlateLeftoverFill"/>), then the nest's
+/// the free space beside parts already placed (<see cref="LeftoverFillSearch"/>), then the nest's
 /// empty plates as one whole-job solve with one sheet per plate, then, for Both, new sheets.
 /// Whole-job placements only ever go onto empty plates. <see cref="NestPlateSource.New"/> does
 /// not come here.
@@ -123,7 +118,8 @@ public static class CurrentPlatesNest
 
     /// <summary>
     /// Runs the stages <paramref name="source"/> calls for. <paramref name="fill"/> runs the
-    /// leftover fill (typically off the UI thread), <paramref name="solve"/> each whole-job
+    /// leftover search (typically off the UI thread; the layout it returns is used, so it may be any
+    /// the search reported), <paramref name="solve"/> each whole-job
     /// request; <paramref name="currentOptions"/> gives the empty-plate stage's options for that
     /// many sheets (no salvage: the sheets are already the nest's); <paramref name="newPlatesRequest"/> builds the new-sheet request for the demand
     /// left (Both only). The nest is not changed.
@@ -137,7 +133,7 @@ public static class CurrentPlatesNest
         string fillStrategy,
         Func<int, NestJobOptions> currentOptions,
         Func<IReadOnlyList<NestItem>, NestPipelineRequest> newPlatesRequest,
-        Func<Func<IProgress<NestProgress>, LeftoverFillResult>, Task<LeftoverFillResult>> fill,
+        Func<LeftoverFillPlan, Task<LeftoverFillResult>> fill,
         Func<NestPipelineRequest, Task<NestPipelineResult>> solve,
         CancellationToken token = default)
     {
@@ -162,7 +158,8 @@ public static class CurrentPlatesNest
         if (plates.Any(PlateLeftoverFill.HasParts) && remaining.Count > 0)
         {
             var plan = remaining;
-            leftover = await fill(progress => PlateLeftoverFill.Run(plates, plan, fillStrategy, progress, token));
+            leftover = await fill((progress, layouts, stop) =>
+                LeftoverFillSearch.Run(plates, plan, fillStrategy, progress, layouts, stop));
             token.ThrowIfCancellationRequested();
             remaining = Subtract(remaining, leftover.Placed());
         }

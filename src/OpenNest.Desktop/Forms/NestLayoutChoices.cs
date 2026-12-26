@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Math;
 
 namespace OpenNest.Forms
 {
     /// <summary>
-    /// One whole-job layout a user may choose: its sheets, what it places, the free strip its
-    /// last sheet leaves, and how to turn it into a proposal.
+    /// One layout a user may choose: its sheets, what it places, the free strip its last sheet
+    /// leaves, and how to turn it into a proposal.
     /// </summary>
     internal sealed class NestLayoutChoice
     {
@@ -22,14 +23,33 @@ namespace OpenNest.Forms
             SheetCount = Sheets.Sum(s => s.Quantity);
             PartCount = Sheets.Sum(s => s.Quantity * s.Parts.Count);
             SheetArea = Sheets.Sum(s => s.Quantity * s.Stock.Area);
-            PartArea = Sheets.Sum(s => s.Quantity * s.Parts.Sum(p => p.BaseDrawing.Area));
+            PartArea = Sheets.Sum(s => s.Quantity * s.Parts.Sum(p => p.BaseDrawing.Area)
+                + s.Occupants.Where(p => !p.BaseDrawing.IsCutOff).Sum(p => p.BaseDrawing.Area));
             // The last sheet holds the leftovers, so its free strip is the usable drop.
             if (Sheets.Count > 0)
                 Remnant = SheetRemnant.Of(Sheets[^1]);
         }
 
+        /// <summary>A layout beside the parts already on the nest's plates.</summary>
+        public NestLayoutChoice(LeftoverFillResult leftover, IReadOnlyList<ProposedPlate> sheets)
+            : this(sheets)
+        {
+            Leftover = leftover ?? throw new ArgumentNullException(nameof(leftover));
+            FirstDrawing = leftover.Plates.FirstOrDefault()?.Parts[0].BaseDrawing.Name;
+        }
+
         public IReadOnlyList<ProposedPlate> Sheets { get; }
         public Func<CancellationToken, NestPipelineResult> Accept { get; }
+
+        /// <summary>The fill beside existing parts this layout shows; null for a whole-job layout.</summary>
+        public LeftoverFillResult Leftover { get; }
+
+        /// <summary>The drawing a leftover layout placed first; null for a whole-job layout.</summary>
+        private string FirstDrawing { get; }
+
+        /// <summary>False for a layout that can only be shown.</summary>
+        public bool CanUse => Accept != null || Leftover != null;
+
         public int SheetCount { get; }
         public int PartCount { get; }
         public double SheetArea { get; }
@@ -102,9 +122,11 @@ namespace OpenNest.Forms
 
         /// <summary>
         /// Layouts alike enough that only the better one is offered: the same number of sheets
-        /// of the same sizes, leaving the free strip the same way.
+        /// of the same sizes, leaving the free strip the same way. Leftover layouts all share the
+        /// nest's plates, so there the part placed first tells them apart too.
         /// </summary>
-        internal (int Sheets, string Sizes, bool? AlongLength) Family => (SheetCount, sizes ??= SizeKey(), Remnant?.AlongLength);
+        internal (int Sheets, string Sizes, bool? AlongLength, string FirstDrawing) Family =>
+            (SheetCount, sizes ??= SizeKey(), Remnant?.AlongLength, FirstDrawing);
 
         private string sizes;
 

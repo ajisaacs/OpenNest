@@ -5,6 +5,7 @@ using System.Threading;
 using OpenNest.Clamps;
 using OpenNest.CutOffs;
 using OpenNest.Engine.Fill;
+using OpenNest.Engine.Jobs.Adapters;
 using OpenNest.Geometry;
 using OpenNest.Labels;
 using OpenNest.Math;
@@ -56,6 +57,17 @@ public sealed record LeftoverFillResult(
                     + System.Math.Max(1, fill.Plate.Quantity);
         return placed;
     }
+
+    /// <summary>The filled plates as proposed sheets, with the parts already there as occupants.
+    /// <paramref name="plateNumber"/> gives each plate's number in the nest.</summary>
+    public IReadOnlyList<ProposedPlate> Sheets(Func<Plate, int?> plateNumber) =>
+        Plates.Select((fill, index) => new ProposedPlate(index,
+            DrawingJobMapper.FromPlate("existing", fill.Plate, 1), fill.Parts)
+        {
+            Occupants = fill.Occupants,
+            Quantity = System.Math.Max(1, fill.Plate.Quantity),
+            ExistingPlateNumber = plateNumber(fill.Plate),
+        }).ToList();
 }
 
 /// <summary>
@@ -103,9 +115,25 @@ public static class PlateLeftoverFill
     {
         ArgumentNullException.ThrowIfNull(plates);
         ArgumentNullException.ThrowIfNull(items);
-        var remaining = items.Where(i => i?.Drawing != null && i.Quantity > 0)
-            .Select(i => (Item: i, Left: i.Quantity))
+        return RunInOrder(plates, DefaultOrder(items), strategy, progress, token);
+    }
+
+    /// <summary>The items to place, by priority, then larger parts first.</summary>
+    internal static List<NestItem> DefaultOrder(IEnumerable<NestItem> items) =>
+        items.Where(i => i?.Drawing != null && i.Quantity > 0)
+            .OrderByDescending(i => i.Priority)
+            .ThenByDescending(i => i.Drawing.Area)
             .ToList();
+
+    /// <summary><see cref="Run"/>, placing <paramref name="items"/> in the order given.</summary>
+    internal static LeftoverFillResult RunInOrder(
+        IReadOnlyList<Plate> plates,
+        IReadOnlyList<NestItem> items,
+        string strategy,
+        IProgress<NestProgress> progress,
+        CancellationToken token)
+    {
+        var remaining = items.Select(i => (Item: i, Left: i.Quantity)).ToList();
         var fills = new List<LeftoverPlateFill>();
         var violations = new List<string>();
         var skipped = new List<Plate>();
@@ -129,9 +157,7 @@ public static class PlateLeftoverFill
             var accepted = new List<Part>();
             var caps = new Dictionary<Drawing, int>(ReferenceEqualityComparer.Instance);
             var unplaced = new List<NestItem>();
-            foreach (var (item, left) in remaining
-                .OrderByDescending(r => r.Item.Priority)
-                .ThenByDescending(r => r.Item.Drawing.Area))
+            foreach (var (item, left) in remaining)
             {
                 var cap = left / copies;
                 if (cap <= 0)

@@ -1,5 +1,6 @@
 using OpenNest.CNC;
 using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Forms;
 using OpenNest.Geometry;
 
@@ -68,6 +69,42 @@ public class NestLayoutChoicesTests
 
         Assert.Equal(SheetEdge.Left, remnant!.Value.Edge);
         Assert.Equal(76, remnant.Value.Distance, 6);
+    }
+
+    /// <summary>A leftover layout placing <paramref name="names"/> in a column beside one part.</summary>
+    private static NestLayoutChoice Leftover(double x, params string[] names)
+    {
+        var plate = new Plate(new Size(48, 96));
+        var occupant = new Part(Bracket, new Vector(0, 0));
+        var parts = names.Select((name, i) => new Part(new Drawing(name, Rectangle()), new Vector(x, i * 20))).ToList();
+        var result = new LeftoverFillResult(new[] { new LeftoverPlateFill(plate, new[] { occupant }, parts) },
+            Array.Empty<string>(), Array.Empty<Plate>());
+        return new NestLayoutChoice(result, result.Sheets(_ => 3));
+    }
+
+    [Fact]
+    public void LeftoverLayoutsStartingWithDifferentPartsAreAlternatives()
+    {
+        var choices = new NestLayoutChoices();
+        var best = Leftover(10, "a", "b");
+        var other = Leftover(12, "b", "a");
+        choices.Add(best, best: true);
+        choices.Add(Leftover(11, "a", "b"), best: false);
+        choices.Add(other, best: false);
+
+        Assert.Equal(new[] { best, other }, choices.Top);
+        Assert.All(choices.Top, c => Assert.True(c.CanUse));
+        Assert.False(Layout(Sheet(Stock(), (0, 0))).CanUse);
+    }
+
+    [Fact]
+    public void ALeftoverLayoutCountsOnlyNewPartsButAllMaterial()
+    {
+        var layout = Leftover(10, "a", "b");
+
+        Assert.Equal(2, layout.PartCount);
+        Assert.Equal(600.0 / (48 * 96), layout.Utilization, 9);
+        Assert.Equal(3, Assert.Single(layout.Sheets).ExistingPlateNumber);
     }
 
     [Fact]

@@ -43,8 +43,8 @@ public class CurrentPlatesNestTests
     private static Task<NestPipelineResult> Solve(NestPipelineRequest request) =>
         Task.FromResult(NestPipeline.Run(new OnePerSheetEngine(), "stub", request));
 
-    private static Task<LeftoverFillResult> Fill(Func<IProgress<NestProgress>, LeftoverFillResult> plan) =>
-        Task.FromResult(plan(null!));
+    private static Task<LeftoverFillResult> Fill(LeftoverFillPlan plan) =>
+        Task.FromResult(plan(null!, null!, CancellationToken.None));
 
     /// <summary>A nest without a plate manager yet: a live manager collapses a second empty
     /// plate at the tail, so tests add their plates first.</summary>

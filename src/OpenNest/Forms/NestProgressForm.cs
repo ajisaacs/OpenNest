@@ -339,12 +339,12 @@ namespace OpenNest.Forms
         private void UpdateUseLayout()
         {
             if (useLayoutButton != null && ChosenLayout == null)
-                useLayoutButton.Enabled = layoutList.Selected?.Accept != null;
+                useLayoutButton.Enabled = layoutList.Selected?.CanUse == true;
         }
 
         private void UseSelectedLayout()
         {
-            if (useLayoutButton == null || ChosenLayout != null || layoutList.Selected?.Accept == null)
+            if (useLayoutButton == null || ChosenLayout != null || layoutList.Selected?.CanUse != true)
                 return;
             StopChoiceCountdown();
             ChosenLayout = layoutList.Selected;

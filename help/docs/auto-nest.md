@@ -134,6 +134,10 @@ time.
   the cut-offs are trimmed around the new parts. It nests around any
   [grain mark you placed](cutting-planner.md#grain-marks-by-hand), as around a clamp.
   The sheet sizes are hidden, since none are used.
+  Beside placed parts it keeps trying the parts in other orders and offers the
+  [best layouts](#pick-layout) it finds. A layout that fits more of your
+  higher-[priority](#parts) parts always wins; when the same parts fit, the one leaving the
+  larger free strip does.
 - **Current, then new** fills the current plates first, then lays out new sheets for
   what's left.
 
@@ -227,8 +231,8 @@ the run away and leaves your nest as it was. See
 A layout you picked goes straight onto the nest, without the
 [Keep or Discard review](#review); you already chose it. If parts couldn't be placed, a
 message names them afterwards. The review still opens when there was only one layout to
-choose from, for [server nests](#nest-on-server) and for
-[current plates](#plate-source).
+choose from, for [server nests](#nest-on-server), and on [current plates](#plate-source)
+when parts went both beside placed parts and onto empty or new plates.
 
 ## Nest on the server {#nest-on-server}
 

@@ -37,9 +37,8 @@ namespace OpenNest.Forms.Commands
         private bool nestOnServer;
         private CommonLineUsage commonLineUsage;
         private PartOrientation partOrientation;
-        private NestPlateSource plateSource;
 
-        private AutoNestCommand(IWin32Window owner, EditNestForm target, List<NestItem> items,
+        internal AutoNestCommand(IWin32Window owner, EditNestForm target, List<NestItem> items,
             List<PlateOption> plateOptions, string engineName, double salvageRate, double minRemnantSize)
         {
             this.owner = owner;
@@ -64,6 +63,9 @@ namespace OpenNest.Forms.Commands
 
         /// <summary>The engine chosen in the dialog, or the current selection when it named none.</summary>
         public string EngineName { get; }
+
+        /// <summary>Which plates the run may use.</summary>
+        internal NestPlateSource PlateSource { get; init; }
 
         /// <summary>
         /// Shows the Auto Nest dialog for <paramref name="target"/>. Returns null when it is
@@ -103,7 +105,7 @@ namespace OpenNest.Forms.Commands
                 nestOnServer = form.NestOnServer,
                 commonLineUsage = form.CommonLineUsage,
                 partOrientation = form.PartOrientation,
-                plateSource = form.PlateSource,
+                PlateSource = form.PlateSource,
             };
         }
 
@@ -113,7 +115,7 @@ namespace OpenNest.Forms.Commands
         /// </summary>
         public async Task RunAsync(CancellationTokenSource cts)
         {
-            if (plateSource != NestPlateSource.New)
+            if (PlateSource != NestPlateSource.New)
             {
                 await RunOnCurrentPlatesAsync(cts);
                 return;
@@ -241,14 +243,14 @@ namespace OpenNest.Forms.Commands
             }
             // Never drop demand silently: without the review, name what was left out here.
             if (layoutPicked && result.Unplaced.Count > 0)
-                MessageBox.Show(owner, UnplacedNotice(result), Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(owner, UnplacedNotice(result.Unplaced), Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
             ShowResultNotices(owner, target, applied);
             return applied;
         }
 
-        internal static string UnplacedNotice(NestPipelineResult result) =>
-            $"Not placed ({result.Unplaced.Sum(u => u.Count)}):\n\n"
-                + string.Join("\n", result.Unplaced.Select(u => u.Describe()));
+        internal static string UnplacedNotice(IReadOnlyList<NestUnplacedPart> unplaced) =>
+            $"Not placed ({unplaced.Sum(u => u.Count)}):\n\n"
+                + string.Join("\n", unplaced.Select(u => u.Describe()));
 
         /// <summary>
         /// Solves <paramref name="request"/> off the UI thread behind the owned modal progress
@@ -351,7 +353,16 @@ namespace OpenNest.Forms.Commands
             try
             {
                 var kerf = CommonLineKerf(target);
-                var proposal = await CurrentPlatesNest.RunAsync(target.Nest, target.PlateManager, plateSource,
+                // A layout the user picked needs no second review when it is the whole proposal.
+                var stages = 0;
+                var picks = 0;
+                T Picked<T>((T Result, bool Picked) stage)
+                {
+                    stages++;
+                    picks += stage.Picked ? 1 : 0;
+                    return stage.Result;
+                }
+                var proposal = await CurrentPlatesNest.RunAsync(target.Nest, target.PlateManager, PlateSource,
                     items, EngineName, EngineSelection.FillStrategy,
                     sheets => new NestJobOptions(maxPlates: sheets, salvageRate: 0,
                         minimumSalvageDimension: minRemnantSize)
@@ -370,29 +381,28 @@ namespace OpenNest.Forms.Commands
                             CommonLineKerf = kerf,
                             PartOrientation = partOrientation,
                         }),
-                    plan => FillLeftoverAsync(plan, cts),
-                    async request => (await SolveAndPickAsync(owner, target, request, cts)).Result,
+                    async plan => Picked(await FillAndPickAsync(plan, cts)),
+                    async request => Picked(await SolveAndPickAsync(owner, target, request, cts, chooseLayout: true)),
                     cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
 
                 if (!proposal.PlacesAnything)
                 {
-                    var why = plateSource == NestPlateSource.Current
+                    var why = PlateSource == NestPlateSource.Current
                         && CurrentPlatesNest.EmptyPlates(target.Nest, target.PlateManager).Count == 0
                         && !target.Nest.Plates.Any(PlateLeftoverFill.CanFill)
                             ? "The nest has no current plate Auto Nest can use: no empty plate you have set up, "
                                 + "and no rectangular plate with parts."
-                            : plateSource == NestPlateSource.Current
+                            : PlateSource == NestPlateSource.Current
                                 ? "Auto Nest placed nothing on the current plates."
                                 : "Auto Nest placed nothing on the current plates or new sheets.";
                     if (proposal.Unplaced.Count > 0)
-                        why += "\n\n" + $"Not placed ({proposal.Unplaced.Sum(u => u.Count)}):\n"
-                            + string.Join("\n", proposal.Unplaced.Select(u => u.Describe()));
+                        why += "\n\n" + UnplacedNotice(proposal.Unplaced);
                     MessageBox.Show(owner, why, Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
-                await ReviewAndCommitAsync(proposal, cts.Token);
+                await ReviewAndCommitAsync(proposal, layoutPicked: stages == 1 && picks == 1, cts.Token);
             }
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
@@ -405,26 +415,58 @@ namespace OpenNest.Forms.Commands
             }
         }
 
-        /// <summary>Runs the leftover fill off the UI thread behind a cancellable progress window.</summary>
-        private async Task<LeftoverFillResult> FillLeftoverAsync(
-            Func<IProgress<NestProgress>, LeftoverFillResult> plan, CancellationTokenSource cts)
+        /// <summary>
+        /// Runs the leftover search off the UI thread behind the progress window, its layouts as
+        /// cards to pick from as in <see cref="SolveAndPickAsync"/>. Picked tells whether the user
+        /// picked the layout there.
+        /// </summary>
+        private async Task<(LeftoverFillResult Result, bool Picked)> FillAndPickAsync(LeftoverFillPlan plan,
+            CancellationTokenSource cts)
         {
             using var progressForm = new NestProgressForm(cts, showPlateRow: true)
             {
                 AllowAccept = false,
                 HoldOpenUntilCompleted = true,
             };
+            // Using a layout stops the search only; the caller's source still discards everything.
+            using var search = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            progressForm.ShowPlanStrip(target.PlateView.ColorScheme, search.Cancel, target.Nest.Units);
+            NestLayoutChoice Choice(LeftoverFillResult layout) =>
+                new(layout, layout.Sheets(plate => target.Nest.Plates.IndexOf(plate) + 1));
             var receiving = true;
+            bool Receiving() => receiving && !target.IsDisposed && !search.IsCancellationRequested;
             var progress = new Progress<NestProgress>(p =>
             {
-                if (receiving && !target.IsDisposed)
+                if (Receiving())
                     progressForm.UpdateProgress(p);
             });
-            async Task<LeftoverFillResult> RunFillAsync()
+            var layouts = new Progress<LeftoverFillReport>(report =>
+            {
+                if (Receiving())
+                    progressForm.AddLayout(Choice(report.Layout), report.Best);
+            });
+
+            async Task<(LeftoverFillResult, bool)> RunFillAsync()
             {
                 try
                 {
-                    return await Task.Run(() => plan(progress));
+                    LeftoverFillResult result = null;
+                    try
+                    {
+                        result = await Task.Run(() => plan(progress, layouts, search.Token));
+                    }
+                    catch (OperationCanceledException)
+                        when (progressForm.ChosenLayout != null && !cts.IsCancellationRequested)
+                    {
+                        // The user stopped the search to use a layout it had already found.
+                    }
+                    receiving = false;
+                    if (result != null && !await progressForm.ChooseLayoutAsync(Choice(result)))
+                    {
+                        cts.Cancel();
+                        throw new OperationCanceledException(cts.Token);
+                    }
+                    return (progressForm.ChosenLayout.Leftover, progressForm.LayoutPickedByUser);
                 }
                 finally
                 {
@@ -443,9 +485,11 @@ namespace OpenNest.Forms.Commands
         /// <summary>
         /// The current-plates counterpart of the shared review: the validation review when a stage
         /// broke layout rules, the Keep/Discard review of every sheet (parts already placed shown in
-        /// one color), then one commit in one undo record.
+        /// one color; skipped when the user picked it in the progress window), then one commit in one
+        /// undo record.
         /// </summary>
-        private async Task ReviewAndCommitAsync(CurrentPlatesProposal proposal, CancellationToken token)
+        private async Task ReviewAndCommitAsync(CurrentPlatesProposal proposal, bool layoutPicked,
+            CancellationToken token)
         {
             var allowInvalid = false;
             if (!proposal.IsValid)
@@ -455,10 +499,11 @@ namespace OpenNest.Forms.Commands
                     return;
                 allowInvalid = true;
             }
-            using (var review = new NestReviewForm($"Review Auto Nest — {EngineName}", proposal.Sheets,
-                proposal.IsValid ? 0 : proposal.Violations.Count, proposal.Unplaced,
-                target.PlateView.ColorScheme, null))
+            if (!layoutPicked)
             {
+                using var review = new NestReviewForm($"Review Auto Nest — {EngineName}", proposal.Sheets,
+                    proposal.IsValid ? 0 : proposal.Violations.Count, proposal.Unplaced,
+                    target.PlateView.ColorScheme, null);
                 if (review.ShowDialog(owner) != DialogResult.OK)
                     return;
             }
@@ -493,6 +538,10 @@ namespace OpenNest.Forms.Commands
                 target.OverlapDisplay = OverlapDisplayMode.Both;
                 await target.CheckOverlapsAsync();
             }
+            // Never drop demand silently: without the review, name what was left out here.
+            if (layoutPicked && proposal.Unplaced.Count > 0)
+                MessageBox.Show(owner, UnplacedNotice(proposal.Unplaced), Caption, MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             ShowResultNotices(owner, target, applied);
         }
 
