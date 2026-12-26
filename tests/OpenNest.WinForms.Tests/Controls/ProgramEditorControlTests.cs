@@ -33,6 +33,24 @@ public class ProgramEditorControlTests
         Assert.Equal(3, GetControl<EntityView>(control, "preview").Entities.Count);
     });
 
+    [Fact]
+    public void AnOutlineStartingAtTheOriginAfterAHole_ListsEveryCut() => RunSta(() =>
+    {
+        using var control = new ProgramEditorControl();
+
+        control.LoadEntities(
+        [
+            new Line(0, 0, 6, 0), new Line(6, 0, 6, 4), new Line(6, 4, 0, 4), new Line(0, 4, 0, 0),
+            new Circle(3, 2, 0.5),
+        ]);
+
+        var text = GetControl<RichTextBox>(control, "gcodeEditor").Text;
+        var lines = text.Split('\n').Select(l => l.Trim()).ToList();
+        Assert.Equal(control.Program.Codes.Count,
+            lines.Count(l => Regex.IsMatch(l, "^G0[0-3] ")));
+        Assert.Equal(4, lines.Count(l => l.StartsWith("G01 ")));
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

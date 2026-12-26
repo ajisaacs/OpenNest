@@ -114,10 +114,15 @@ namespace OpenNest.Controls
                 sb.AppendLine();
                 sb.AppendLine($"; {contour.Label} ({contour.DirectionLabel})");
 
+                // Count cuts, not codes: a contour starting at the origin has no rapid of its own
+                // in sub, but has one in the program when another contour comes before it.
+                var cutsLeft = sub.Codes.Count(c => c is not RapidMove);
                 var lastWasRapid = false;
-                for (var i = 0; i < sub.Length && codeIndex < codes.Count; i++, codeIndex++)
+                for (; cutsLeft > 0 && codeIndex < codes.Count; codeIndex++)
                 {
                     var code = codes[codeIndex];
+                    if (code is not RapidMove)
+                        cutsLeft--;
                     if (code is RapidMove rapid)
                     {
                         if (!lastWasRapid)
