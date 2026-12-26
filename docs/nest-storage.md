@@ -1236,7 +1236,8 @@ commas. The Open list has a **Job #** column that sorts as text, the Find box ma
 and the nest report lists it under the customer.
 
 Customer and Job # are drop-downs of previous values that also take any typed text
-(`PreviousJobs`): customers by name, and single job numbers with the last used first. They
+(`PreviousJobs`): customers by name, and single job numbers with the last used first. Job #
+lists only the jobs used with the customer in the box, or every job when it is blank. They
 list what was entered in Edit Nest on this PC (the last 100 of each, in the user settings
 `PreviousCustomers` and `PreviousJobNumbers`) and, in Database mode, what the 2,000 nests
 last saved on the server hold, read in the background when the dialog opens. A server that

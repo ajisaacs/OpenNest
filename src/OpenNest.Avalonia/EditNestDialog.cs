@@ -66,10 +66,11 @@ namespace OpenNest.Avalonia
         private readonly NestProcessPicker process;
         private TextBlock processLabel;
         private bool showingProcess;
+        private PreviousJobs previousJobs;
 
         private EditNestDialog(NestInfoValues values, IEnumerable<MaterialConfig> materials, bool allowRename,
             bool offerNewNestDefaults, string releaseOriginText, IPostProcessChoices processPost,
-            PreviousJobs previousJobs, Func<INestRepository> openRepository)
+            PreviousJobs rememberedJobs, Func<INestRepository> openRepository)
         {
             shown = values;
             process = new NestProcessPicker(processPost, values);
@@ -93,8 +94,9 @@ namespace OpenNest.Avalonia
             modified.Text = values.DateLastModified.ToShortDateString();
             customer.Text = values.Customer;
             jobNumber.Text = values.JobNumber;
-            ShowPreviousJobs(previousJobs);
-            Opened += async (_, _) => ShowPreviousJobs(await previousJobs.WithSavedNestsAsync(openRepository));
+            ShowPreviousJobs(rememberedJobs);
+            customer.TextChanged += (_, _) => RefreshJobNumbers();
+            Opened += async (_, _) => ShowPreviousJobs(await rememberedJobs.WithSavedNestsAsync(openRepository));
             madeBy.Text = values.MadeBy;
             notes.Text = values.Notes;
             size.Text = values.SizeText;
@@ -207,9 +209,13 @@ namespace OpenNest.Avalonia
 
         private void ShowPreviousJobs(PreviousJobs previous)
         {
+            previousJobs = previous;
             customer.Items = previous.Customers;
-            jobNumber.Items = previous.JobNumbers;
+            RefreshJobNumbers();
         }
+
+        // Lists the chosen customer's jobs; the job number already in the box stays.
+        private void RefreshJobNumbers() => jobNumber.Items = previousJobs.JobNumbersFor(customer.Text);
 
         private Control InfoTab()
         {

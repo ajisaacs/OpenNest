@@ -582,7 +582,7 @@ namespace OpenNest.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
-        // Job numbers entered in Edit Nest, one per line, last used first (OpenNest.Data.PreviousJobs).
+        // Job numbers entered in Edit Nest, one per line with their customer, last used first (OpenNest.Data.PreviousJobs).
         public string PreviousJobNumbers {
             get {
                 return ((string)(this["PreviousJobNumbers"]));

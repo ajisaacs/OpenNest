@@ -11,13 +11,28 @@ public class PreviousJobsTests
         customers = PreviousJobs.RememberCustomer(customers, " Acme ");
         customers = PreviousJobs.RememberCustomer(customers, "ZENITH");
         customers = PreviousJobs.RememberCustomer(customers, " ");
-        var jobs = PreviousJobs.RememberJobNumbers(null, "1001-88R, 1002-02");
-        jobs = PreviousJobs.RememberJobNumbers(jobs, "1003,1002-02");
+        var jobs = PreviousJobs.RememberJobNumbers(null, "Acme", "1001-88R, 1002-02");
+        jobs = PreviousJobs.RememberJobNumbers(jobs, "Acme", "1003,1002-02");
 
         var previous = PreviousJobs.FromSettings(customers, jobs);
 
         Assert.Equal(["Acme", "ZENITH"], previous.Customers);
-        Assert.Equal(["1003", "1002-02", "1001-88R"], previous.JobNumbers);
+        Assert.Equal(["1003", "1002-02", "1001-88R"], previous.JobNumbersFor("Acme"));
+    }
+
+    [Fact]
+    public void JobNumbers_AreOnlyTheCustomers_OrEveryonesWithNoCustomer()
+    {
+        var jobs = PreviousJobs.RememberJobNumbers("1000", "Acme", "1001-88R, 1002-02");
+        jobs = PreviousJobs.RememberJobNumbers(jobs, "Zenith", "1002-02, 1003");
+
+        var previous = PreviousJobs.FromSettings("", jobs);
+
+        Assert.Equal(["1001-88R", "1002-02"], previous.JobNumbersFor(" ACME"));
+        Assert.Equal(["1002-02", "1003"], previous.JobNumbersFor("Zenith"));
+        Assert.Empty(previous.JobNumbersFor("Zen"));
+        // 1000 was stored by the first build, which kept no customer with it.
+        Assert.Equal(["1002-02", "1003", "1001-88R", "1000"], previous.JobNumbersFor(""));
     }
 
     [Fact]
@@ -25,9 +40,9 @@ public class PreviousJobsTests
     {
         var jobs = "";
         for (var number = 0; number <= PreviousJobs.MaxRemembered; number++)
-            jobs = PreviousJobs.RememberJobNumbers(jobs, $"J{number}");
+            jobs = PreviousJobs.RememberJobNumbers(jobs, "Acme", $"J{number}");
 
-        var listed = PreviousJobs.FromSettings("", jobs).JobNumbers;
+        var listed = PreviousJobs.FromSettings("", jobs).JobNumbersFor("Acme");
 
         Assert.Equal(PreviousJobs.MaxRemembered, listed.Count);
         Assert.Equal($"J{PreviousJobs.MaxRemembered}", listed[0]);
@@ -42,10 +57,11 @@ public class PreviousJobsTests
             .ToList();
         var repository = new Repository(records);
 
-        var previous = await PreviousJobs.FromSettings("acme\nZenith", "2000\n1001-88R").WithSavedNestsAsync(() => repository);
+        var previous = await PreviousJobs.FromSettings("acme\nZenith", "2000\tacme\n1001-88R\tacme\n1003\tZenith").WithSavedNestsAsync(() => repository);
 
         Assert.Equal(["Acme", "Zenith"], previous.Customers);
-        Assert.Equal(records.Select(r => r.JobNumber).Append("1001-88R"), previous.JobNumbers);
+        Assert.Equal(records.Select(r => r.JobNumber).Append("1001-88R"), previous.JobNumbersFor("Acme"));
+        Assert.Equal(["1003"], previous.JobNumbersFor("Zenith"));
         Assert.Equal([0, NestQuery.MaxLimit], repository.Queries.Select(q => q.Offset));
         Assert.All(repository.Queries, q => Assert.Equal((NestSortField.SavedAt, true), (q.Sort, q.Descending)));
     }

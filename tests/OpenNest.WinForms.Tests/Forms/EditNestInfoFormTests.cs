@@ -193,8 +193,11 @@ public class EditNestInfoFormTests
                     var jobs = (ComboBox)form.Controls.Find("jobNumberBox", true).Single();
 
                     Assert.Equal(new[] { "Acme" }, customers.Items.Cast<string>());
+                    Assert.Empty(jobs.Items);
+
+                    customers.SelectedIndex = 0;
                     Assert.Equal(new[] { "1001-88R", "1002-02" }, jobs.Items.Cast<string>());
-                    Assert.Equal(("Zenith", "1003"), (form.Customer, form.JobNumber));
+                    Assert.Equal(("Acme", "1003"), (form.Customer, form.JobNumber));
 
                     jobs.SelectedIndex = 1;
                     Assert.Equal("1002-02", form.JobNumber);

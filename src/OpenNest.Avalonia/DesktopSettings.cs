@@ -65,7 +65,7 @@ namespace OpenNest.Avalonia
                 settings[PreviousJobs.CustomersSettingName] = PreviousJobs.RememberCustomer(
                     settings.GetValueOrDefault(PreviousJobs.CustomersSettingName), customer);
                 settings[PreviousJobs.JobNumbersSettingName] = PreviousJobs.RememberJobNumbers(
-                    settings.GetValueOrDefault(PreviousJobs.JobNumbersSettingName), jobNumbers);
+                    settings.GetValueOrDefault(PreviousJobs.JobNumbersSettingName), customer, jobNumbers);
             });
 
         // One client per server, recreated when the URL changes.

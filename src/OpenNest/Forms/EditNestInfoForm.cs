@@ -36,6 +36,7 @@ namespace OpenNest.Forms
         private NestProcessPicker process = new(null, new NestInfoValues());
         private bool showingProcess;
         private const int ProcessRowHeight = 32;
+        private PreviousJobs previousJobs;
 
         public EditNestInfoForm()
         {
@@ -43,6 +44,7 @@ namespace OpenNest.Forms
 
             RefreshMaterials();
             ShowPreviousJobs(RememberedJobs());
+            customerBox.TextChanged += (sender, e) => RefreshJobNumbers();
             machineWarningLabel.ForeColor = MainStatusBar.WarningColor;
 
             statusBox.Format += (sender, e) =>
@@ -406,9 +408,13 @@ namespace OpenNest.Forms
 
         private void ShowPreviousJobs(PreviousJobs previous)
         {
+            previousJobs = previous;
             customerBox.SetSuggestions(previous.Customers);
-            jobNumberBox.SetSuggestions(previous.JobNumbers);
+            RefreshJobNumbers();
         }
+
+        // Lists the chosen customer's jobs; the job number already in the box stays.
+        private void RefreshJobNumbers() => jobNumberBox.SetSuggestions(previousJobs.JobNumbersFor(Customer));
 
         /// <summary>
         /// Adds the customers and job numbers of the nests on the server to the two lists, in the
@@ -435,7 +441,7 @@ namespace OpenNest.Forms
         {
             var settings = Properties.Settings.Default;
             settings.PreviousCustomers = PreviousJobs.RememberCustomer(settings.PreviousCustomers, Customer);
-            settings.PreviousJobNumbers = PreviousJobs.RememberJobNumbers(settings.PreviousJobNumbers, JobNumber);
+            settings.PreviousJobNumbers = PreviousJobs.RememberJobNumbers(settings.PreviousJobNumbers, Customer, JobNumber);
             settings.Save();
         }
 
