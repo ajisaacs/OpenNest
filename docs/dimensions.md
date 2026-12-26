@@ -9,8 +9,15 @@ A drawing can carry dimensions, shown in the CAD Converter:
   right-click and choose **Add Radius Dimension** or **Add Diameter Dimension**. Each curve
   gets at most one of each. Drag the leader to swing the label around the curve and move it
   in or out; a radius on an arc stays on the arc's sweep.
+- Dimensions added by clicking: the bottom bar's **Dimension** button starts a mode with the
+  [plate Dimension tool](#plate-dimension-tool)'s pick rules (`DimensionPicker`, shared by both)
+  over the entities that are cut or etched. A line then empty space gives its length, a second
+  line or a point the distance, a circle its diameter and an arc its radius. The mode stays on
+  until the button or Escape ends it (Escape drops a pick in progress first); the next step is
+  written in the view's top left corner. Dimensioning the same thing again moves its dimension.
 
-**Remove** in the Dimensions panel deletes the selected dimension.
+Pressing a dimension selects it. **Remove** in the Dimensions panel deletes the selected
+dimension, and so does Delete: always while dimensioning, otherwise when no entity is selected.
 
 ## Contract
 
@@ -26,7 +33,10 @@ printouts draw the saved radius and diameter dimensions (see
   - Radius and diameter: the kind, the measured curve's entity ID, the leader angle from the
     curve's center (radians) and the signed offset from the curve to the label along the
     leader, positive outside.
-  - Zero is never a valid offset.
+  - Aligned (a length or distance): the kind, the line's entity ID, what it is measured to
+    (`DimensionAnchor`) and that entity's ID, the signed offset of the dimension line from the
+    measured points, and where along it a value moved past an end sits.
+  - Zero is never a valid offset, except for an aligned dimension.
 - `DimensionBuilder` (`src/OpenNest.Core/Dimensions`) measures overall dimensions from the
   entities as they will be cut: visible, with roles, breakoffs and tabbed cutouts applied, as
   the Program tab builds them. `FileListItem.Bounds` is not used because it includes hidden
@@ -36,9 +46,10 @@ printouts draw the saved radius and diameter dimensions (see
   rejects (rapids, break cuts). `IsMaterial` compares layer objects, so it alone would count
   source marks on their own layers. Tabs and a breakoff's scrap count: both are material of
   the part as cut.
-- Radius and diameter find their curve by ID among the visible entities with roles applied,
-  before breakoffs and tabbed cutouts, which split a curve into new pieces. A cut or etched
-  curve can be dimensioned; an excluded, hidden or display-only one is not shown. Adding one
+- Radius, diameter and aligned dimensions find what they measure by ID among the visible
+  entities with roles applied,
+  before breakoffs and tabbed cutouts, which split an entity into new pieces. A cut or etched
+  one can be dimensioned; an excluded, hidden or display-only one is not shown. Adding one
   to a display-only curve explains that it must be set to Cut or Etch first. An arc that is
   a full circle is measured as a circle.
 - New radius and diameter labels sit outside the curve by half its radius, or a twentieth of
@@ -57,7 +68,8 @@ printouts draw the saved radius and diameter dimensions (see
 
 **Tools > Dimension** (or the toolbar's **Dimension** button) on the plate view measures the
 plate shown, without storing anything. The shared logic is `DimensionTool`
-(`OpenNest.Desktop/Interaction`). WinForms draws it with the converter's `DimensionPainter`
+(`OpenNest.Desktop/Interaction`), which picks with `DimensionPicker`. WinForms draws it with
+the converter's `DimensionPainter`
 (`ActionDimension`); Avalonia's `PlateCanvas` draws the same layouts with Skia. Both use the
 colors in `PlateDimensionColors` (placed blue, preview and selected orange, each value on a white box
 outlined in its color, readable on the light sheet and the gray background) and the value size
@@ -68,8 +80,7 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
 (`OpenNest.Desktop/Rendering`).
 
 - Temporary: dimensions live only in the tool. They are never written to `Drawing.Dimensions`,
-  the `.nest`, reports, posts or DXF (a `.nest` holding an aligned dimension has it skipped
-  with a warning on reading), and the tool never edits the plate or the undo history. Ending
+  the `.nest`, reports, posts or DXF, and the tool never edits the plate or the undo history. Ending
   the tool (Escape when no pick is in progress, or another tool), showing another plate, or
   any change to the plate's parts or cut-offs (a part added, removed, replaced, moved,
   rotated or reordered, or a cut-off rebuilt) clears them; the geometry is reread at the next

@@ -34,7 +34,8 @@ nest: what you see in the preview is what will be cut.
    as it is now, to a new file. Pick the file type in the save window: DXF (R14 through 2018), DWG (2004
    through 2018) or SVG; the save window starts on the type you picked last time. The file keeps its layers and includes the bend lines with
    notes for their direction, angle and radius, so if you import it again the bends
-   come back with it. **Holes...** opens the [hole table](#hole-table). **Label Box...**
+   come back with it. **Dimension** adds [dimensions](#dimensions) by clicking.
+   **Holes...** opens the [hole table](#hole-table). **Label Box...**
    sets where the part number is etched; see [Part number label](#label-box).
 8. **Original** shows the file's geometry as it was read, before any cleanup, faded
    behind the current drawing, so you can compare it with what will be cut. **Labels** numbers each entity. **Bends**
@@ -83,9 +84,22 @@ reports or exported files (DXF, DWG or SVG).
    in the preview.
 4. **Remove** deletes the selected dimension.
 
+To dimension anything else, click **Dimension** in the bar under the preview, then click
+what to measure. The next step is written in the top left corner of the preview.
+
+- **A line's length:** click the line, then empty space where the dimension should go.
+- **Between two lines:** click one line, then the other, then where to put the dimension.
+- **From a line to a point:** click the line, then the end or middle of a line, the center of
+  a hole, or the edge of a hole or arc. This is how to locate a hole from the edge of a part.
+- **A hole or radius:** click the circle or arc, then where to put the dimension.
+
+**Dimension** stays on so you can add several. ++esc++ cancels a pick, and ++esc++ again (or
+the button) turns it off. ++delete++ removes the dimension you just placed or clicked.
+
 Drag a dimension by its line or its value to move it, across the part to its other side
 if you like. Drag a radius or diameter dimension to swing it around the curve or move it
-in or out.
+in or out. Drag a length or distance past either end of its line when the value doesn't fit
+between the arrows.
 
 Dimensions are saved with the drawing in the nest.
 

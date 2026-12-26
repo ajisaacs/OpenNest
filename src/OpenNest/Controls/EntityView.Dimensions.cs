@@ -10,11 +10,13 @@ namespace OpenNest.Controls
 {
     public sealed class DimensionDragEventArgs : EventArgs
     {
-        public DimensionDragEventArgs(int dimension, double offset, double? angle = null)
+        public DimensionDragEventArgs(int dimension, double offset, double? angle = null,
+            double? along = null)
         {
             Dimension = dimension;
             Offset = offset;
             Angle = angle;
+            Along = along;
         }
 
         public int Dimension { get; }
@@ -25,8 +27,11 @@ namespace OpenNest.Controls
         /// </summary>
         public double Offset { get; }
 
-        /// <summary>Radius and diameter: the new leader angle; null for overall dimensions.</summary>
+        /// <summary>Radius and diameter: the new leader angle; null for the other kinds.</summary>
         public double? Angle { get; }
+
+        /// <summary>Aligned: <see cref="DrawingDimension.Along"/>; null when centered.</summary>
+        public double? Along { get; }
     }
 
     public partial class EntityView
@@ -38,7 +43,9 @@ namespace OpenNest.Controls
         private int? draggedDimension;
 
         // A press on a dimension's value: the label's center minus the pressed point, so the label
-        // keeps its place under the pointer. Null when the dimension line itself was pressed.
+        // keeps its place under the pointer. For an aligned dimension, the point its placement is
+        // read from minus the pressed point, wherever it was pressed. Null when another kind's
+        // line was pressed.
         private Vector? draggedDimensionLabelGrab;
         private Graphics measureGraphics;
         private Bitmap measureBitmap;
@@ -68,27 +75,52 @@ namespace OpenNest.Controls
                 DimensionDragged?.Invoke(this, new DimensionDragEventArgs(index, radialOffset, angle));
                 return;
             }
+            if (layout.Measurement is { } measurement)
+            {
+                var (alignedOffset, along) = measurement.PlacementAt(point);
+                DimensionDragged?.Invoke(this,
+                    new DimensionDragEventArgs(index, alignedOffset, along: along));
+                return;
+            }
             var offset = layout.OffsetAt(point, minimum);
             DimensionDragged?.Invoke(this, new DimensionDragEventArgs(index, offset));
         }
 
-        /// <summary>Starts dragging the dimension under <paramref name="location"/>, by its value or its line.</summary>
+        /// <summary>
+        /// Selects the dimension under <paramref name="location"/> and starts dragging it, by its
+        /// value or its line.
+        /// </summary>
         private bool BeginDimensionDrag(Point location)
         {
+            if (!GrabDimension(location))
+                return false;
+            DimensionPressed?.Invoke(this, draggedDimension.Value);
+            return true;
+        }
+
+        private bool GrabDimension(Point location)
+        {
             draggedDimensionLabelGrab = null;
-            draggedDimension = HitTestDimensionLabel(location);
-            if (draggedDimension is { } index)
+            var label = HitTestDimensionLabel(location);
+            draggedDimension = label ?? HitTestDimension(location);
+            if (draggedDimension is not { } index)
+                return false;
+            if (DimensionLayouts[index].Kind == DimensionKind.Aligned)
             {
-                var g = MeasureGraphics();
-                var label = DimensionLabelAt(g, DimensionLayouts[index]);
-                var labelCenter = new PointF(
-                    label.Left + label.Width / 2f, label.Top + label.Height / 2f);
                 draggedDimensionLabelGrab =
-                    PointGraphToWorld(labelCenter) - PointControlToWorld(location);
+                    DimensionLayouts[index].LabelPoint - PointControlToWorld(location);
                 return true;
             }
-            draggedDimension = HitTestDimension(location);
-            return draggedDimension != null;
+            if (label != null)
+            {
+                var g = MeasureGraphics();
+                var box = DimensionLabelAt(g, DimensionLayouts[index]);
+                var labelCenter = new PointF(
+                    box.Left + box.Width / 2f, box.Top + box.Height / 2f);
+                draggedDimensionLabelGrab =
+                    PointGraphToWorld(labelCenter) - PointControlToWorld(location);
+            }
+            return true;
         }
 
         private void EndDimensionDrag()
@@ -171,6 +203,8 @@ namespace OpenNest.Controls
             {
                 points.Add(layout.LineStart);
                 points.Add(layout.LineEnd);
+                if (layout.OutsideLabel is { } outside)
+                    points.Add(outside);
                 if (layout.IsRadial)
                 {
                     points.Add(layout.ArrowPoint);

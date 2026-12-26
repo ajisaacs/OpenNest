@@ -272,6 +272,9 @@ namespace OpenNest.Controls
 
         private bool HandleSelectionKey(KeyEventArgs e)
         {
+            var deletesDimension = IsDimensioning || !IsPicking && selectedEntities.Count == 0;
+            if (e.KeyCode == Keys.Delete && deletesDimension && DeleteSelectedDimension())
+                return true;
             if (IsPicking)
                 return false;
             if (e.KeyCode == Keys.Escape && selectedEntities.Count > 0)

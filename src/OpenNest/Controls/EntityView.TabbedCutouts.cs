@@ -52,7 +52,8 @@ namespace OpenNest.Controls
             }
         }
 
-        private bool IsPicking => IsPickingBendLine || IsPickingBreakoff || IsPickingTabbedCutout;
+        private bool IsPicking =>
+            IsPickingBendLine || IsPickingBreakoff || IsPickingTabbedCutout || IsDimensioning;
 
         private bool HandleTabbedCutoutClick(MouseEventArgs e) =>
             HandlePickClick(e, IsPickingTabbedCutout, entity => entity is Line or Arc or Circle, TabbedCutoutPicked);

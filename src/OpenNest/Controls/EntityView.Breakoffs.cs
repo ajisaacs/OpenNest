@@ -60,6 +60,11 @@ namespace OpenNest.Controls
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && IsDimensioning)
+            {
+                PressDimensioning(e.Location);
+                return;
+            }
             if (e.Button != MouseButtons.Left || IsPicking)
                 return;
             draggedTab = HitTestTab(e.Location);

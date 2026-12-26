@@ -231,6 +231,122 @@ public class CadConverterDimensionTests
         form.Close();
     });
 
+    [Fact]
+    public void DimensionButton_ClicksAddDimensions_ThatDragDeleteAndSurviveReopening() => ArchUnitsTests.RunSta(() =>
+    {
+        var part = Part();
+        var hole = new Circle(4, 3, 1) { Layer = part.SourceEntities![0].Layer };
+        part.SourceEntities.Add(hole);
+
+        using var form = new DimensionTestForm();
+        Show(form);
+        form.LoadDrawings([part]);
+        var view = Field<EntityView>(form, "entityView1");
+        var button = Field<CheckBox>(form, "btnDimension");
+        var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+        button.Checked = true;
+        Assert.True(view.IsDimensioning);
+
+        Application.DoEvents(); // Loading a drawing queues its filters, which would drop a pick.
+
+        // Left edge to the hole's center, then the bottom edge's length, then the diameter.
+        Click(view, 0, 1.5);
+        Click(view, 4, 3);
+        Click(view, 2, 7);
+        Click(view, 2, 0);
+        Click(view, 5, -1);
+        Click(view, 5, 3);
+        Click(view, 7, 4.5);
+
+        Assert.Equal(new[] { 4.0, 10.0, 2.0 }, view.DimensionLayouts.Select(l => System.Math.Round(l.Value, 9)));
+        Assert.Equal(new[] { DimensionKind.Aligned, DimensionKind.Aligned, DimensionKind.Diameter },
+            item.Dimensions.Select(d => d.Kind));
+        Assert.Empty(view.SelectedEntities);
+
+        // Dimensioning the same edge again moves its dimension.
+        Click(view, 2, 0);
+        Click(view, 5, -2);
+        Assert.Equal(3, item.Dimensions.Count);
+        Assert.InRange(view.DimensionLayouts[1].LineStart.Y, -2.1, -1.9);
+
+        // Still in the mode, drag the length back up by its line.
+        Mouse(view, "OnMouseDown", view.PointWorldToControl(new Vector(2, -2)));
+        Mouse(view, "OnMouseMove", view.PointWorldToControl(new Vector(2, -1)));
+        Mouse(view, "OnMouseUp", view.PointWorldToControl(new Vector(2, -1)));
+        Assert.InRange(view.DimensionLayouts[1].LineStart.Y, -1.1, -0.9);
+        Assert.Equal(1, view.SelectedDimensionIndex);
+
+        Key(view, Keys.Delete);
+        Assert.Equal(2, item.Dimensions.Count);
+        Assert.Empty(item.ExcludedEntityIds);
+
+        // The first Escape drops the pick, the second ends the mode.
+        Click(view, 2, 0);
+        Key(view, Keys.Escape);
+        Assert.True(button.Checked);
+        Key(view, Keys.Escape);
+        Assert.False(button.Checked);
+        Assert.False(view.IsDimensioning);
+
+        var saved = Assert.Single(form.GetDrawings());
+        form.Close();
+
+        using var reopened = new DimensionTestForm();
+        Show(reopened);
+        reopened.LoadDrawings([saved]);
+        Assert.Equal(new[] { 4.0, 2.0 }, Field<EntityView>(reopened, "entityView1").DimensionLayouts
+            .Select(l => System.Math.Round(l.Value, 9)));
+        reopened.Close();
+    });
+
+    [Fact]
+    public void DimensionButton_AndTheOtherPickModes_TurnEachOtherOff() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new DimensionTestForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var view = Field<EntityView>(form, "entityView1");
+        var button = Field<CheckBox>(form, "btnDimension");
+
+        button.Checked = true;
+        Invoke(form, "OnAddBendLineClicked", null, EventArgs.Empty);
+        Assert.False(button.Checked);
+        Assert.False(view.IsDimensioning);
+        Assert.True(view.IsPickingBendLine);
+
+        button.Checked = true;
+        Assert.True(view.IsDimensioning);
+        Assert.False(view.IsPickingBendLine);
+        form.Close();
+    });
+
+    [Fact]
+    public void ANarrowWindow_WrapsTheBottomBar_SoEveryControlCanBeReached() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new DimensionTestForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        Application.DoEvents();
+
+        var bar = Field<FlowLayoutPanel>(form, "detailBar");
+        Assert.All(bar.Controls.Cast<Control>().Where(c => c.Visible),
+            c => Assert.True(bar.ClientRectangle.Contains(c.Bounds), $"{c.Name} {c.Bounds} in {bar.Size}"));
+        form.Close();
+    });
+
+    private static void Click(EntityView view, double x, double y)
+    {
+        var at = view.PointWorldToControl(new Vector(x, y));
+        Mouse(view, "OnMouseMove", at);
+        Mouse(view, "OnMouseDown", at);
+        Mouse(view, "OnMouseClick", at);
+        Mouse(view, "OnMouseUp", at);
+    }
+
+    private static void Key(EntityView view, Keys key) =>
+        typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(view, [new KeyEventArgs(key)]);
+
     private static Drawing Part()
     {
         var entities = new List<Entity>

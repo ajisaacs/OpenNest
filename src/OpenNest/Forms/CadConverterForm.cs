@@ -72,6 +72,12 @@ namespace OpenNest.Forms
             filterPanel.DimensionSelected += OnDimensionSelected;
             filterPanel.DimensionRemoved += OnDimensionRemoved;
             entityView1.DimensionDragged += OnDimensionDragged;
+            entityView1.DimensionSource = () =>
+                CurrentItem is { } item ? VisibleEntities(item) : new List<Entity>();
+            entityView1.DimensionPlaced += OnDimensionPlaced;
+            entityView1.DimensionPressed += OnDimensionPressed;
+            entityView1.DimensionDeleteRequested += OnDimensionRemoved;
+            btnDimension.CheckedChanged += OnDimensionButtonChanged;
             entityView1.LabelBoxChanged += OnLabelBoxChanged;
             entityView1.LabelPreviewText = () => CurrentItem is { } item ? PartLabels.PreviewText(item.Name) : null;
             entityView1.BendLabelPreview = () => BendLabelPreview(CurrentItem);
@@ -83,6 +89,8 @@ namespace OpenNest.Forms
             var separateTips = new ToolTip(components);
             separateTips.SetToolTip(chkPreviewParts, "Color each part Separate would make and show its name");
             separateTips.SetToolTip(btnSeparate, "Make each part its own drawing");
+            separateTips.SetToolTip(btnDimension,
+                "Click lines, points, circles and arcs to dimension them");
             numQuantity.ValueChanged += OnQuantityChanged;
             txtCustomer.TextChanged += OnCustomerChanged;
             cboBendDetector.SelectedIndexChanged += OnBendDetectorChanged;
@@ -334,6 +342,7 @@ namespace OpenNest.Forms
             lblEntityCount.Text = "";
             entityView1.Entities.Clear();
             entityView1.DimensionLayouts = Array.Empty<DimensionLayout>();
+            entityView1.RefreshDimensionTargets();
             RefreshLabelBox(null);
             entityView1.Invalidate();
             RefreshHoleTable();
@@ -562,13 +571,14 @@ namespace OpenNest.Forms
 
         private void OnAddBendLineClicked(object sender, EventArgs e) => TogglePickMode(PickTarget.BendLine);
 
-        private enum PickTarget { BendLine, Breakoff, TabbedCutout }
+        private enum PickTarget { BendLine, Breakoff, TabbedCutout, Dimension }
 
         private bool IsPicking(PickTarget target) => target switch
         {
             PickTarget.BendLine => entityView1.IsPickingBendLine,
             PickTarget.Breakoff => entityView1.IsPickingBreakoff,
-            _ => entityView1.IsPickingTabbedCutout,
+            PickTarget.TabbedCutout => entityView1.IsPickingTabbedCutout,
+            _ => entityView1.IsDimensioning,
         };
 
         private void SetPickMode(PickTarget target, bool active)
@@ -583,9 +593,13 @@ namespace OpenNest.Forms
                     entityView1.IsPickingBreakoff = active;
                     filterPanel.SetBreakoffPickMode(active);
                     break;
-                default:
+                case PickTarget.TabbedCutout:
                     entityView1.IsPickingTabbedCutout = active;
                     filterPanel.SetTabbedCutoutPickMode(active);
+                    break;
+                default:
+                    entityView1.IsDimensioning = active;
+                    btnDimension.Checked = active;
                     break;
             }
         }
@@ -1048,27 +1062,33 @@ namespace OpenNest.Forms
         private static List<Entity> DimensionedEntities(FileListItem item) =>
             TabbedCutoutBuilder.Apply(CutoutEntities(item), item.TabbedCutouts, out _);
 
-        // Radius and diameter find their curve by ID before tabbed cutouts split it into pieces.
+        // Dimensions that name entities find them by ID, before tabbed cutouts split them.
         private void RefreshDimensions(FileListItem item)
         {
-            var entities = item.Dimensions.Any(d => !d.IsRadial) ? DimensionedEntities(item) : new List<Entity>();
-            var curves = item.Dimensions.Any(d => d.IsRadial) ? VisibleEntities(item) : new List<Entity>();
+            var cut = item.Dimensions.Any(d => !d.MeasuresEntities)
+                ? DimensionedEntities(item)
+                : new List<Entity>();
+            var named = item.Dimensions.Any(d => d.MeasuresEntities)
+                ? VisibleEntities(item)
+                : new List<Entity>();
             var layouts = item.Dimensions
-                .Select(d => DimensionBuilder.Layout(d.IsRadial ? curves : entities, d))
+                .Select(d => DimensionBuilder.Layout(d.MeasuresEntities ? named : cut, d))
                 .ToList();
             entityView1.DimensionLayouts = layouts;
+            entityView1.RefreshDimensionTargets();
             filterPanel.LoadDimensions(layouts
-                .Select(l => DimensionLabel(l))
+                .Select((l, i) => DimensionLabel(l, item.Dimensions[i].Anchor))
                 .ToList(), entityView1.SelectedDimensionIndex);
         }
 
-        private static string DimensionLabel(DimensionLayout layout)
+        private static string DimensionLabel(DimensionLayout layout, DimensionAnchor anchor)
         {
             var name = layout.Kind switch
             {
                 DimensionKind.OverallHorizontal => "Horizontal",
                 DimensionKind.OverallVertical => "Vertical",
                 DimensionKind.Radius => "Radius",
+                DimensionKind.Aligned => anchor == DimensionAnchor.Length ? "Length" : "Distance",
                 _ => "Diameter",
             };
             return layout.IsValid ? $"{name}: {layout.ValueText}" : $"{name} (not shown): {layout.Error}";
@@ -1136,6 +1156,7 @@ namespace OpenNest.Forms
             item.Dimensions[e.Dimension].Offset = e.Offset;
             if (e.Angle is { } angle)
                 item.Dimensions[e.Dimension].Angle = angle;
+            item.Dimensions[e.Dimension].Along = e.Along;
             entityView1.SelectedDimensionIndex = e.Dimension;
             RefreshDimensions(item);
             entityView1.Invalidate();

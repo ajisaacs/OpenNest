@@ -74,6 +74,10 @@ namespace OpenNest.Controls
             if (!Focused)
                 Focus();
 
+            // Dimensioning takes the press, and has no menu.
+            if (IsDimensioning)
+                return;
+
             if (HandleBreakoffClick(e) || HandleTabbedCutoutClick(e))
                 return;
 
@@ -164,6 +168,7 @@ namespace OpenNest.Controls
             DrawSelection(e.Graphics);
             DrawTexts(e.Graphics);
             DrawDimensions(e.Graphics);
+            DrawDimensionPick(e.Graphics);
             DrawBendLabels(e.Graphics);
             DrawLabelBox(e.Graphics);
             DrawPartPreviewLabels(e.Graphics);
@@ -204,6 +209,7 @@ namespace OpenNest.Controls
             e.Graphics.ResetTransform();
             e.Graphics.SmoothingMode = SmoothingMode.HighSpeed;
             DrawRulers(e.Graphics);
+            DrawDimensionHint(e.Graphics);
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -246,6 +252,7 @@ namespace OpenNest.Controls
                 CurrentPoint = PointControlToWorld(e.Location);
                 HandleBreakoffMouseMove(e);
                 HandleSelectionMouseMove(e);
+                HandleDimensioningMouseMove(e);
             }
 
             lastPoint = e.Location;
@@ -272,11 +279,12 @@ namespace OpenNest.Controls
             if (HandleSelectionKey(e))
                 return;
 
-            if (IsPicking && e.KeyCode == Keys.Escape)
+            if (IsPicking && e.KeyCode == Keys.Escape && !CancelDimensionPick())
             {
                 IsPickingBendLine = false;
                 IsPickingBreakoff = false;
                 IsPickingTabbedCutout = false;
+                IsDimensioning = false;
                 PickCanceled?.Invoke(this, EventArgs.Empty);
             }
         }

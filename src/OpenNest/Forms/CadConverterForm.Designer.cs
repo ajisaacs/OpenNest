@@ -35,6 +35,7 @@ namespace OpenNest.Forms
             chkPreviewParts = new System.Windows.Forms.CheckBox();
             separateGroup = new System.Windows.Forms.FlowLayoutPanel();
             btnExport = new System.Windows.Forms.Button();
+            btnDimension = new System.Windows.Forms.CheckBox();
             btnHoleTable = new System.Windows.Forms.Button();
             btnLabelBox = new System.Windows.Forms.Button();
             chkShowOriginal = new System.Windows.Forms.CheckBox();
@@ -178,6 +179,7 @@ namespace OpenNest.Forms
             detailBar.Controls.Add(btnSplit);
             detailBar.Controls.Add(btnSimplify);
             detailBar.Controls.Add(btnExport);
+            detailBar.Controls.Add(btnDimension);
             detailBar.Controls.Add(btnHoleTable);
             detailBar.Controls.Add(btnLabelBox);
             detailBar.Controls.Add(chkShowOriginal);
@@ -341,6 +343,21 @@ namespace OpenNest.Forms
             btnExport.TabIndex = 8;
             btnExport.Text = "Export...";
             btnExport.Click += OnExportClick;
+            // 
+            // btnDimension
+            // 
+            btnDimension.Appearance = System.Windows.Forms.Appearance.Button;
+            btnDimension.AutoSize = true;
+            btnDimension.FlatAppearance.CheckedBackColor = System.Drawing.Color.FromArgb(255, 214, 140);
+            btnDimension.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnDimension.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnDimension.Location = new System.Drawing.Point(530, 6);
+            btnDimension.Margin = new System.Windows.Forms.Padding(0, 0, 10, 0);
+            btnDimension.Name = "btnDimension";
+            btnDimension.Size = new System.Drawing.Size(76, 27);
+            btnDimension.TabIndex = 8;
+            btnDimension.Text = "Dimension";
+            btnDimension.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // btnHoleTable
             // 
@@ -518,6 +535,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.FlowLayoutPanel separateGroup;
         private System.Windows.Forms.Button btnSimplify;
         private System.Windows.Forms.Button btnExport;
+        private System.Windows.Forms.CheckBox btnDimension;
         private System.Windows.Forms.Button btnHoleTable;
         private System.Windows.Forms.Button btnLabelBox;
         private System.Windows.Forms.CheckBox chkShowOriginal;

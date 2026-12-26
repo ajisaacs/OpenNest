@@ -221,7 +221,8 @@ namespace OpenNest.Forms
                     .ToList() ?? new List<Bending.Bend>(),
                 Breakoffs = item.Breakoffs.Where(b => OwnsIds(b.EdgeIds)).ToList(),
                 TabbedCutouts = item.TabbedCutouts.Where(c => OwnsIds(c.EdgeIds)).ToList(),
-                Dimensions = item.Dimensions.Where(d => ids.Contains(d.EntityId)).ToList(),
+                Dimensions = item.Dimensions.Where(d => ids.Contains(d.EntityId)
+                    && (d.ToEntityId == Guid.Empty || ids.Contains(d.ToEntityId))).ToList(),
                 SuppressedEntityIds = item.SuppressedEntityIds?.Where(ids.Contains).ToHashSet(),
                 ExcludedEntityIds = item.ExcludedEntityIds.Where(ids.Contains).ToHashSet(),
                 EntityRoles = item.EntityRoles.Where(r => ids.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value),
