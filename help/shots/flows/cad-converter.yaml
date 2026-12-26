@@ -12,7 +12,7 @@ steps:
   - wait_window: {title: ^CAD Converter, as: converter}
   - wait: 2
   # Wide enough for the whole bar under the preview, Bends included.
-  - move_window: {window: converter, x: 40, y: 40, width: 1650, height: 860}
+  - move_window: {window: converter, x: 40, y: 40, width: 1760, height: 860}
   # The parts list on the left is owner-drawn, so its rows are window positions.
   - click: {window: converter, at: [120, 55]}
   - keys: {window: converter, id: numQuantity, text: "^a30{TAB}"}
@@ -28,7 +28,7 @@ steps:
   # Hole table, moved off the holes (it opens over the top-right one), checked against
   # 5/8 plate so the 0.5 holes show as too small to cut.
   - click: {window: converter, id: btnHoleTable, wait: 1.5}
-  - move_window: {window: '^Hole Table', x: 1195, y: 136, width: 270, height: 215}
+  - move_window: {window: '^Hole Table', x: 1250, y: 136, width: 270, height: 215}
   - keys: {window: '^Hole Table', id: numThickness, text: "^a0.625{ENTER}", wait: 1}
   - wait: 1
   - capture: {name: converter-hole-table, window: converter}
@@ -39,19 +39,19 @@ steps:
   # hole's radius, with the radius picked in the list.
   - click: {window: converter, at: [330, 513], wait: 1}
   - click: {window: converter, control: Add Overall Dimensions, type: Hyperlink, wait: 1}
-  - click: {window: converter, at: [911, 353], right: true, wait: 1}
+  - click: {window: converter, at: [966, 353], right: true, wait: 1}
   - click: {window: converter, control: Add Diameter Dimension, type: MenuItem, wait: 1}
-  - click: {window: converter, at: [637, 162], right: true, wait: 1}
+  - click: {window: converter, at: [692, 162], right: true, wait: 1}
   - click: {window: converter, control: Add Radius Dimension, type: MenuItem, wait: 1}
   - click: {window: converter, at: [300, 600], wait: 1}
   - capture: {name: converter-dimensions, window: converter}
 
   # The Dimension button: the plate's left edge picked, the pointer on the center hole.
   # The first click, on empty space, deselects the corner hole.
-  - click: {window: converter, at: [1250, 250], wait: 1}
+  - click: {window: converter, at: [1305, 250], wait: 1}
   - click: {window: converter, id: btnDimension, wait: 1}
-  - click: {window: converter, at: [583, 400], wait: 1}
-  - hover: {window: converter, at: [1021, 353], wait: 1}
+  - click: {window: converter, at: [638, 400], wait: 1}
+  - hover: {window: converter, at: [1076, 353], wait: 1}
   - capture: {name: converter-dimension-button, window: converter}
   - keys: {window: converter, text: "{ESC}{ESC}"}
 
@@ -63,5 +63,5 @@ steps:
   # Right-click the L Bracket's upper hole on its lower right, so the menu leaves it in view.
   - select_tab: {window: converter, tab: CAD View}
   - wait: 1
-  - click: {window: converter, at: [881, 202], right: true, wait: 1}
+  - click: {window: converter, at: [936, 202], right: true, wait: 1}
   - capture: {name: converter-entity-menu, window: converter}
