@@ -64,7 +64,6 @@ public class ServerAutoNestTests
 
         StaTestThread.Run(() =>
         {
-            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             using var cts = new CancellationTokenSource();
             using var form = new NestProgressForm(cts, showPlateRow: false) { AllowAccept = false, HoldOpenUntilCompleted = true };
             form.ShowPlanStrip(new ColorScheme());

@@ -220,7 +220,6 @@ public class ServerJobsFormTests
 
         StaTestThread.Run(() =>
         {
-            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             using var strip = new StatusStrip();
             using var status = new ServerJobsStatus(strip, 0, () => { }, SystemFonts.StatusFont!, () => enabled, connect, "aj");
 

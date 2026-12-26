@@ -688,15 +688,15 @@ public class DrawingLibraryFormTests
                     PumpUntilListed(grid, "the library page");
                     Assert.True(Field<Button>(form, "exportButton").Enabled);
 
-                    RunFromUi(form.View.ExportSelectedAsync);
+                    Run(form.View.ExportSelectedAsync());
                     Assert.Contains("mm", File.ReadAllText(single));
                     Assert.StartsWith("Exported 'SYN-EXPORT' revision 2", Field<Label>(form, "statusLabel").Text);
 
-                    RunFromUi(() => form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
+                    Run(form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
                     Assert.NotEmpty(Dxf.GetGeometry(Path.Combine(folder, "SYN-EXPORT.dxf")));
 
                     // A second run asks once before replacing the file it wrote.
-                    RunFromUi(() => form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
+                    Run(form.View.ExportListedAsync(OpenNest.Desktop.LibraryExportFormat.Dxf));
                     Assert.Contains("1 of the 1 files already exist", Assert.Single(messages));
                     Assert.Equal(3, library.Downloads.Count);
                 },
@@ -716,24 +716,11 @@ public class DrawingLibraryFormTests
         Material = new Material("Synthetic Steel", "Grade A"),
     };
 
-    /// <summary>Adds the selected drawing and waits for it, as from the button (see <see cref="RunFromUi"/>).</summary>
-    private static void Add(DrawingLibraryForm form) => RunFromUi(form.View.AddSelectedAsync);
+    /// <summary>Adds the selected drawing and waits for it.</summary>
+    private static void Add(DrawingLibraryForm form) => Run(form.View.AddSelectedAsync());
 
-    /// <summary>Prints the label queue and waits for it, as from the button (see <see cref="RunFromUi"/>).</summary>
-    private static void Print(DrawingLibraryForm form) => RunFromUi(form.View.PrintLabelQueueAsync);
-
-    /// <summary>
-    /// Starts a view command and waits for it as its button would. Each DoEvents leaves a plain
-    /// synchronization context on the thread, so the WinForms one is put back first: as in the
-    /// dialog's own message loop, the command's awaits and progress updates then return to the UI
-    /// thread. On the thread pool, setting a label's text can fail to create a window handle and
-    /// crash the test host.
-    /// </summary>
-    private static void RunFromUi(Func<Task> command)
-    {
-        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-        Run(command());
-    }
+    /// <summary>Prints the label queue and waits for it.</summary>
+    private static void Print(DrawingLibraryForm form) => Run(form.View.PrintLabelQueueAsync());
 
     // A faulted task rethrows here, so a failed step reports its own error instead of a later timeout.
     private static void Run(Task task)
