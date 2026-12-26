@@ -1,0 +1,61 @@
+{
+  "source": "raw/converter-dimension-button.png",
+  "crop": [
+    470,
+    52,
+    1166,
+    752
+  ],
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        1087,
+        766,
+        78,
+        28
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        1087,
+        767
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        500,
+        60,
+        440,
+        24
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        940,
+        72
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        560,
+        430
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        1050,
+        325
+      ]
+    }
+  ]
+}

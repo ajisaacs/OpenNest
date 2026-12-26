@@ -85,7 +85,16 @@ reports or exported files (DXF, DWG or SVG).
 4. **Remove** deletes the selected dimension.
 
 To dimension anything else, click **Dimension** in the bar under the preview, then click
-what to measure. The next step is written in the top left corner of the preview.
+what to measure. Here it locates the center hole from the plate's left edge:
+
+![Dimension turned on, with the plate's left edge picked and the pointer on the center hole](images/converter-dimension-button.png)
+
+1. **Dimension** is on.
+2. The next step is written in the top left corner of the preview.
+3. The left edge was clicked first.
+4. The pointer is on the hole's center. Click it, then click where to put the dimension.
+
+What you click decides what's measured:
 
 - **A line's length:** click the line, then empty space where the dimension should go.
 - **Between two lines:** click one line, then the other, then where to put the dimension.
