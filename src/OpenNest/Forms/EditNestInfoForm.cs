@@ -37,6 +37,8 @@ namespace OpenNest.Forms
         private bool showingProcess;
         private const int ProcessRowHeight = 32;
         private PreviousJobs previousJobs;
+        private readonly JobNumberOwner jobNumberOwner = new();
+        private bool fillingJobLists;
 
         public EditNestInfoForm()
         {
@@ -44,7 +46,9 @@ namespace OpenNest.Forms
 
             RefreshMaterials();
             ShowPreviousJobs(RememberedJobs());
-            customerBox.TextChanged += (sender, e) => RefreshJobNumbers();
+            customerBox.TextChanged += (sender, e) => CustomerChanged();
+            customerBox.Leave += (sender, e) => jobNumberOwner.CustomerEntered(Customer);
+            jobNumberBox.TextChanged += (sender, e) => JobNumberChanged();
             machineWarningLabel.ForeColor = MainStatusBar.WarningColor;
 
             statusBox.Format += (sender, e) =>
@@ -409,12 +413,36 @@ namespace OpenNest.Forms
         private void ShowPreviousJobs(PreviousJobs previous)
         {
             previousJobs = previous;
+            fillingJobLists = true;
             customerBox.SetSuggestions(previous.Customers);
+            fillingJobLists = false;
             RefreshJobNumbers();
         }
 
         // Lists the chosen customer's jobs; the job number already in the box stays.
-        private void RefreshJobNumbers() => jobNumberBox.SetSuggestions(previousJobs.JobNumbersFor(Customer));
+        private void RefreshJobNumbers()
+        {
+            fillingJobLists = true;
+            jobNumberBox.SetSuggestions(previousJobs.JobNumbersFor(Customer));
+            fillingJobLists = false;
+        }
+
+        // A job number belongs to its customer, so another customer starts with an empty box.
+        private void CustomerChanged()
+        {
+            // Filling a list can blank its box for a moment.
+            if (fillingJobLists)
+                return;
+            if (jobNumberOwner.IsAnotherCustomers(Customer))
+                JobNumber = "";
+            RefreshJobNumbers();
+        }
+
+        private void JobNumberChanged()
+        {
+            if (!fillingJobLists)
+                jobNumberOwner.JobNumberChanged(Customer, JobNumber);
+        }
 
         /// <summary>
         /// Adds the customers and job numbers of the nests on the server to the two lists, in the

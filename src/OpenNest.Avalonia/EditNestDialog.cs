@@ -67,6 +67,8 @@ namespace OpenNest.Avalonia
         private TextBlock processLabel;
         private bool showingProcess;
         private PreviousJobs previousJobs;
+        private readonly JobNumberOwner jobNumberOwner = new();
+        private bool fillingJobLists;
 
         private EditNestDialog(NestInfoValues values, IEnumerable<MaterialConfig> materials, bool allowRename,
             bool offerNewNestDefaults, string releaseOriginText, IPostProcessChoices processPost,
@@ -95,7 +97,10 @@ namespace OpenNest.Avalonia
             customer.Text = values.Customer;
             jobNumber.Text = values.JobNumber;
             ShowPreviousJobs(rememberedJobs);
-            customer.TextChanged += (_, _) => RefreshJobNumbers();
+            JobNumberChanged();
+            customer.TextChanged += (_, _) => CustomerChanged();
+            customer.LostFocusText += (_, _) => jobNumberOwner.CustomerEntered(customer.Text);
+            jobNumber.TextChanged += (_, _) => JobNumberChanged();
             Opened += async (_, _) => ShowPreviousJobs(await rememberedJobs.WithSavedNestsAsync(openRepository));
             madeBy.Text = values.MadeBy;
             notes.Text = values.Notes;
@@ -210,12 +215,36 @@ namespace OpenNest.Avalonia
         private void ShowPreviousJobs(PreviousJobs previous)
         {
             previousJobs = previous;
+            fillingJobLists = true;
             customer.Items = previous.Customers;
+            fillingJobLists = false;
             RefreshJobNumbers();
         }
 
         // Lists the chosen customer's jobs; the job number already in the box stays.
-        private void RefreshJobNumbers() => jobNumber.Items = previousJobs.JobNumbersFor(customer.Text);
+        private void RefreshJobNumbers()
+        {
+            fillingJobLists = true;
+            jobNumber.Items = previousJobs.JobNumbersFor(customer.Text);
+            fillingJobLists = false;
+        }
+
+        // A job number belongs to its customer, so another customer starts with an empty box.
+        private void CustomerChanged()
+        {
+            // Filling a list can blank its box for a moment.
+            if (fillingJobLists)
+                return;
+            if (jobNumberOwner.IsAnotherCustomers(customer.Text))
+                jobNumber.Text = "";
+            RefreshJobNumbers();
+        }
+
+        private void JobNumberChanged()
+        {
+            if (!fillingJobLists)
+                jobNumberOwner.JobNumberChanged(customer.Text, jobNumber.Text);
+        }
 
         private Control InfoTab()
         {

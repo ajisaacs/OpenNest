@@ -197,7 +197,7 @@ public class EditNestInfoFormTests
 
                     customers.SelectedIndex = 0;
                     Assert.Equal(new[] { "1001-88R", "1002-02" }, jobs.Items.Cast<string>());
-                    Assert.Equal(("Acme", "1003"), (form.Customer, form.JobNumber));
+                    Assert.Equal(("Acme", ""), (form.Customer, form.JobNumber));
 
                     jobs.SelectedIndex = 1;
                     Assert.Equal("1002-02", form.JobNumber);
@@ -207,6 +207,48 @@ public class EditNestInfoFormTests
             {
                 (settings.PreviousCustomers, settings.PreviousJobNumbers) = saved;
                 settings.Save();
+            }
+        });
+    }
+
+    [Fact]
+    public void JobNumber_StaysWhenTheListsFillOrItsCustomerIsTypedAfterIt()
+    {
+        RunSta(() =>
+        {
+            var settings = Properties.Settings.Default;
+            var saved = (settings.PreviousCustomers, settings.PreviousJobNumbers);
+            try
+            {
+                settings.PreviousCustomers = "Acme\nZenith";
+                settings.PreviousJobNumbers = "1003\tZenith\n1001-88R\tAcme";
+                using var form = new EditNestInfoForm();
+                var nest = AcceptanceNest();
+                nest.Customer = "Acme";
+                nest.JobNumber = "1001-88R";
+                form.LoadNestInfo(nest);
+
+                settings.PreviousCustomers = "Acme\nBolt\nZenith";
+                Assert.True(form.AddSavedJobsAsync(() => null).IsCompletedSuccessfully);
+                Assert.Equal(("Acme", "1001-88R"), (form.Customer, form.JobNumber));
+
+                form.Customer = "";
+                Assert.Equal("", form.JobNumber);
+
+                form.JobNumber = "1003";
+                foreach (var typed in new[] { "Z", "Ze", "Zenith" })
+                    form.Customer = typed;
+                Assert.Equal(("Zenith", "1003"), (form.Customer, form.JobNumber));
+
+                form.Show();
+                form.Controls.Find("customerBox", true).Single().Focus();
+                form.Controls.Find("jobNumberBox", true).Single().Focus();
+                form.Customer = "Acme";
+                Assert.Equal("", form.JobNumber);
+            }
+            finally
+            {
+                (settings.PreviousCustomers, settings.PreviousJobNumbers) = saved;
             }
         });
     }

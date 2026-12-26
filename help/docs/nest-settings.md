@@ -31,8 +31,9 @@ and thickness; hover over it to see which is missing.
   By** starts with your name: the one you last typed there, or your Windows user name.
   The arrows on **Customer** and **Job #** list ones you have used before (in Database mode,
   also those of nests saved on the server); you can still type a new one. **Job #** lists
-  only the chosen customer's jobs, or all of them while **Customer** is blank. Picking a job
-  number replaces what is in the box. To enter several, type them separated by commas.
+  only the chosen customer's jobs, or all of them while **Customer** is blank. Changing
+  the customer clears the job number. Picking a job number replaces what is in the box. To
+  enter several, type them separated by commas.
 - **Status:** **Draft**, **Quote**, **To Be Cut**, **Has Been Cut** or **Superseded**; see
   [Nest status](nest-server.md#nest-status).
 - **Material:** **Material** and **Thickness**. **Material** is the material
