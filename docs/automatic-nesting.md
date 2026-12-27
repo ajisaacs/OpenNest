@@ -43,10 +43,11 @@ With **Plates: New plates** (the default; the dialog always opens on it), Auto N
 
   The free rectangles count each part's whole bounding box as full, so what they leave unplaced then goes to a polygon pass (`LeftoverPolygonFill`): the work area less the keep-outs (clamps, grain marks and the cut-off keep-outs below) and the real outline of every part already there or just added, grown by the part spacing (their cutouts count as full), is the Irregular engine's `PackBoundary`, packed by its `FrontierPacker` as an outlined sheet is, so parts reach the notch of an L-shaped part, the room between curved edges or under a bounding box's overhang. A part whose largest inscribed disk has no room in that space is skipped before packing, so slivers between packed parts cost nothing. Each of the engine's variants packs it and is certified like the fills; the one certifying the most part area at the highest item priority where they differ is kept (ties keep the earlier variant).
 
-  At part spacing 0, rounding can leave neighbors up to a few hundred-thousandths apart. Before the
-  final layout check, `SeamCloser` moves the new parts against each other and against the parts
-  already there, which stay, so shared edges coincide. If that breaks a rule, the parts stay as
-  they were placed.
+  At part spacing 0, rounding can leave neighbors a hair apart. Before the final layout check,
+  `SeamCloser` closes gaps up to 0.0007: it moves the new parts against each other and against the
+  parts already there, which stay, so those shared edges coincide. If that breaks a rule, the parts
+  stay as they were placed. Wider gaps are left: parts placed by the polygon pass keep its margin
+  and can stand 0.002 to 0.01 from a neighbor.
 
   Every proposal is then checked by `NestLayoutCheck` with the existing parts held fixed (only new parts, and their pairs with existing parts, are reported). It skips outlined plates and plates holding cut-off parts that no definition regenerates.
 
