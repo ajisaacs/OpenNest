@@ -262,6 +262,25 @@ public class FillRemainingSpaceTests
             fill.UnfinishedOrderWarning());
     }
 
+    [Theory]
+    [InlineData(10, "Part 10: 1 of 1 not placed")]
+    [InlineData(12, "and 3 more drawings")]
+    public void A_long_unfinished_order_is_cut_short(int unplaced, string lastLine)
+    {
+        var nest = Strips(3);
+        for (var i = 1; i <= unplaced; i++)
+        {
+            var part = Rectangle($"Part {i}", 1, 1);
+            part.Quantity.Required = 1;
+            nest.Drawings.Add(part);
+        }
+
+        var lines = Pick(nest, ("Bracket A", 1)).UnfinishedOrderWarning().Split('\n');
+
+        Assert.Equal(14, lines.Length);
+        Assert.Equal(lastLine, lines[^3]);
+    }
+
     [Fact]
     public void Nothing_fitting_names_the_parts_and_plates()
     {

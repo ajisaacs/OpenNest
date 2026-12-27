@@ -73,6 +73,9 @@ namespace OpenNest.Forms
         /// <summary>The command's name, on its windows and its undo record.</summary>
         public const string Title = "Fill Remaining Space";
 
+        /// <summary>The most parts the unfinished order warning names; it must fit a screen.</summary>
+        private const int MostNamed = 10;
+
         private readonly Nest nest;
         private readonly Plate currentPlate;
         private bool thisPlateOnly;
@@ -141,6 +144,12 @@ namespace OpenNest.Forms
                 .Select(d => $"{d.Name}: {d.Quantity.Remaining} of {d.Quantity.Required} "
                     + "not placed")
                 .ToList();
+            if (missing.Count > MostNamed)
+            {
+                var more = missing.Count - MostNamed + 1;
+                missing.RemoveRange(MostNamed - 1, more);
+                missing.Add($"and {more} more drawings");
+            }
             return missing.Count == 0
                 ? null
                 : "The order is not all placed yet:\n\n" + string.Join("\n", missing)

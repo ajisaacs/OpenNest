@@ -13,6 +13,9 @@ namespace OpenNest.Forms
     /// </summary>
     internal sealed class FillRemainingSpaceForm : Form
     {
+        /// <summary>The most height the notes take before they scroll.</summary>
+        private const int MaxNotesHeight = 72;
+
         private readonly FillRemainingSpace fill;
         private readonly Label statusLabel = new()
         {
@@ -36,7 +39,7 @@ namespace OpenNest.Forms
             ShowInTaskbar = false;
             MinimizeBox = false;
             ClientSize = new Size(560, 420);
-            MinimumSize = new Size(460, 320);
+            MinimumSize = new Size(460, 360);
 
             Grid = NewGrid();
             ratioColumn = AddColumns();
@@ -71,6 +74,16 @@ namespace OpenNest.Forms
         {
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
+            Margin = Padding.Empty,
+            // A drawing name may hold an ampersand.
+            UseMnemonic = false,
+        };
+
+        /// <summary>Holds the notes; many of them scroll instead of squeezing the grid.</summary>
+        internal Panel NotesPanel { get; } = new()
+        {
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            AutoScroll = true,
             Margin = new Padding(0, 6, 0, 0),
         };
 
@@ -188,11 +201,19 @@ namespace OpenNest.Forms
             }, 0, 0);
             body.Controls.Add(Grid, 0, 1);
             body.Controls.Add(ThisPlateBox, 0, 2);
-            body.Controls.Add(NotesLabel, 0, 3);
-            // Long notes wrap at the dialog's width.
-            body.SizeChanged += (_, _) => NotesLabel.MaximumSize =
-                new Size(System.Math.Max(1, body.ClientSize.Width - body.Padding.Horizontal), 0);
+            NotesPanel.Controls.Add(NotesLabel);
+            body.Controls.Add(NotesPanel, 0, 3);
+            NotesPanel.SizeChanged += (_, _) => FitNotes();
             return body;
+        }
+
+        /// <summary>Wraps the notes at the dialog's width, beside a scroll bar, and gives them
+        /// the height they need up to <see cref="MaxNotesHeight"/>.</summary>
+        private void FitNotes()
+        {
+            var width = NotesPanel.Width - SystemInformation.VerticalScrollBarWidth;
+            NotesLabel.MaximumSize = new Size(System.Math.Max(1, width), 0);
+            NotesPanel.Height = System.Math.Min(NotesLabel.PreferredHeight, MaxNotesHeight);
         }
 
         private TableLayoutPanel NewButtonBar()
@@ -248,7 +269,8 @@ namespace OpenNest.Forms
         private void UpdateNotes()
         {
             NotesLabel.Text = string.Join("\n", fill.SkippedPlates.Concat(fill.SkippedDrawings));
-            NotesLabel.Visible = NotesLabel.Text.Length > 0;
+            NotesPanel.Visible = NotesLabel.Text.Length > 0;
+            FitNotes();
         }
     }
 }

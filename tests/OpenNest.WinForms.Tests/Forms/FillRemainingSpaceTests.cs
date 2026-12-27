@@ -80,10 +80,30 @@ public class FillRemainingSpaceTests
 
         Assert.True(Button(form, "fillButton").Enabled);
         Assert.Equal("Bracket A", fill.Rows.Single(r => r.Picked).DrawingName);
-        Assert.False(form.NotesLabel.Visible);
+        Assert.False(form.NotesPanel.Visible);
         form.ThisPlateBox.Checked = true;
         Assert.True(fill.ThisPlateOnly);
     });
+
+    [Fact]
+    public void ManyNotesScrollAndLeaveTheGridItsRoom()
+    {
+        var nest = Strips();
+        for (var i = 1; i <= 30; i++)
+            nest.Drawings.Add(new Drawing($"Mark & Label {i}", new OpenNest.CNC.Program()));
+        WithForm(nest, (form, fill) =>
+        {
+            Assert.Equal(30, fill.SkippedDrawings.Count);
+            Assert.True(form.NotesPanel.Visible);
+            Assert.True(form.NotesPanel.VerticalScroll.Visible);
+            Assert.InRange(form.NotesPanel.Height, 1, 72);
+            Assert.True(form.Grid.Height > 150, $"The grid is {form.Grid.Height} high.");
+            Assert.False(form.NotesLabel.UseMnemonic);
+
+            form.Size = form.MinimumSize;
+            Assert.True(form.Grid.Height > 80, $"The grid is {form.Grid.Height} high.");
+        });
+    }
 
     [Fact]
     public void ARatioBelowOneIsRefusedAndAWholeNumberIsTaken() => WithForm(
