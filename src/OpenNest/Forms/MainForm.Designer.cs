@@ -119,6 +119,7 @@
             mnuNestPreviousPlate = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem12 = new System.Windows.Forms.ToolStripSeparator();
             runAutoNestToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            mnuNestFillRemainingSpace = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestServerJobs = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestRemoveEmptyPlates = new System.Windows.Forms.ToolStripMenuItem();
             mnuNestClear = new System.Windows.Forms.ToolStripMenuItem();
@@ -703,7 +704,7 @@
             // 
             // mnuNest
             // 
-            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, mnuNestUpdateDrawings, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, mnuNestCostEstimate, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns, mnuNestRemoveImportedLeadIns });
+            mnuNest.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuNestEdit, mnuNestMachine, mnuNestClamps, mnuNestSupportGrid, mnuNestImportDrawing, mnuNestShapeLibrary, mnuNestDrawingLibrary, mnuNestUpdateDrawings, toolStripMenuItem7, mnuNestFirstPlate, mnuNestLastPlate, toolStripMenuItem6, mnuNestNextPlate, mnuNestPreviousPlate, toolStripMenuItem12, runAutoNestToolStripMenuItem, mnuNestFillRemainingSpace, mnuNestServerJobs, mnuNestRemoveEmptyPlates, mnuNestClear, mnuNestValidate, mnuNestPost, toolStripMenuItem19, calculateCutTimeToolStripMenuItem, mnuNestCostEstimate, toolStripMenuItem22, mnuNestAutomaticCutOff, mnuNestPlanCutting, mnuNestRemoveLeadIns, mnuNestRemoveImportedLeadIns });
             mnuNest.Name = "mnuNest";
             mnuNest.Size = new System.Drawing.Size(43, 20);
             mnuNest.Text = "&Nest";
@@ -820,6 +821,13 @@
             runAutoNestToolStripMenuItem.Size = new System.Drawing.Size(205, 22);
             runAutoNestToolStripMenuItem.Text = "Auto Nest";
             runAutoNestToolStripMenuItem.Click += RunAutoNest_Click;
+            //
+            // mnuNestFillRemainingSpace
+            //
+            mnuNestFillRemainingSpace.Name = "mnuNestFillRemainingSpace";
+            mnuNestFillRemainingSpace.Size = new System.Drawing.Size(205, 22);
+            mnuNestFillRemainingSpace.Text = "Fill Remaining Space...";
+            mnuNestFillRemainingSpace.Click += FillRemainingSpace_Click;
             //
             // mnuNestServerJobs
             //
@@ -1651,6 +1659,7 @@
         private System.Windows.Forms.ToolStripMenuItem mnuSequenceParts;
         private System.Windows.Forms.ToolStripMenuItem closeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem runAutoNestToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem mnuNestFillRemainingSpace;
         private System.Windows.Forms.ToolStripMenuItem mnuNestServerJobs;
         private System.Windows.Forms.ToolStripMenuItem manualSequenceToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem sequenceByPathToolStripMenuItem;

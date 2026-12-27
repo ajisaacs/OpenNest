@@ -24,9 +24,10 @@ namespace OpenNest.Forms
         /// Any set of proposed sheets: <paramref name="acceptedViolations"/> is how many layout
         /// violations the validation review accepted (zero for a valid proposal). Parts already on a
         /// plate (<see cref="ProposedPlate.Occupants"/>) show in one color and do not count as placed.
+        /// <paramref name="note"/> is shown under the counts, such as the costs.
         /// </summary>
         public NestReviewForm(string title, IReadOnlyList<ProposedPlate> sheets, int acceptedViolations,
-            IReadOnlyList<NestUnplacedPart> unplaced, ColorScheme colorScheme, string costSummary = null)
+            IReadOnlyList<NestUnplacedPart> unplaced, ColorScheme colorScheme, string note = null)
         {
             Text = title;
             StartPosition = FormStartPosition.CenterParent;
@@ -48,8 +49,8 @@ namespace OpenNest.Forms
                 lines.Add($"Parts already on the plates ({strip.ExistingPartCount}) are shown in gray and stay where they are.");
             if (acceptedViolations > 0)
                 lines.Add($"{acceptedViolations} layout violation(s) accepted in the validation review; overlaps are marked after Keep.");
-            if (!string.IsNullOrEmpty(costSummary))
-                lines.Add(costSummary);
+            if (!string.IsNullOrEmpty(note))
+                lines.AddRange(note.Split("\r\n"));
             // Never drop demand silently: name every unplaced part and why.
             if (unplaced.Count > 0)
             {

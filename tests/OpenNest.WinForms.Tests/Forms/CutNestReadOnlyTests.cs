@@ -10,6 +10,7 @@ public class CutNestReadOnlyTests
     private static readonly string[] EditCommands =
     {
         "mnuEditCut", "mnuNestImportDrawing", "runAutoNestToolStripMenuItem", "mnuNestPlanCutting",
+        "mnuNestFillRemainingSpace",
         "mnuNestRemoveLeadIns", "mnuNestRemoveImportedLeadIns", "mnuPlateEdit", "mnuPlateRotate", "mnuPlateArrange", "mnuSequenceParts", "mnuPlateCutOff",
     };
 

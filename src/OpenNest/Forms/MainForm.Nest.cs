@@ -52,8 +52,9 @@ namespace OpenNest.Forms
             mnuNestDrawingLibrary.ToolTipText = databaseMode ? "" : NestStorage.DatabaseModeOnly;
             mnuNestUpdateDrawings.Enabled = mnuNestDrawingLibrary.Enabled;
             mnuNestUpdateDrawings.ToolTipText = mnuNestDrawingLibrary.ToolTipText;
-            // Parts can be added without a plate change, so refresh the clear state on open.
+            // Parts can be added without a plate change, so refresh these on open.
             mnuNestClear.Enabled = CanClearActive;
+            mnuNestFillRemainingSpace.Enabled = CanFillActive;
             BuildMachineMenu();
         }
 
@@ -270,6 +271,35 @@ namespace OpenNest.Forms
             }
         }
 
+        /// <summary>Shows what Fill Remaining Space has to say; null shows message boxes.</summary>
+        internal Action<string> FillRemainingSpaceNotice { get; set; }
+
+        private async void FillRemainingSpace_Click(object sender, EventArgs e)
+        {
+            var target = activeForm;
+            if (target == null || target.IsDisposed || !CanFillActive)
+                return;
+            if (!TryBeginPlateCommand(target.Nest,
+                    "Finish or cancel the current plate operation before Fill Remaining Space.",
+                    FillRemainingSpace.Title))
+                return;
+
+            var command = FillRemainingSpaceCommand.Prompt(this, target, FillRemainingSpaceNotice);
+            if (command == null)
+                return;
+            using var cts = new CancellationTokenSource();
+            nestingCts = cts;
+            SetNestingLockout(true);
+            try
+            {
+                await command.RunAsync(cts);
+            }
+            finally
+            {
+                SetNestingLockout(false);
+                nestingCts = null;
+            }
+        }
 
         private void ValidateNest_Click(object sender, EventArgs e)
         {

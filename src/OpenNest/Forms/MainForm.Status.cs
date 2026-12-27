@@ -19,6 +19,7 @@ namespace OpenNest.Forms
             btnSaveAs.Enabled = hasValue && !storage.IsSaving;
             mnuFileSaveAs.Enabled = hasValue && !storage.IsSaving;
             mnuNestClear.Enabled = CanClearActive;
+            mnuNestFillRemainingSpace.Enabled = CanFillActive;
             ReadOnlyEnableCheck();
             UpdatePasteMenu();
             mnuNestServerJobs.Visible = NestStorage.Settings.IsDatabaseMode;

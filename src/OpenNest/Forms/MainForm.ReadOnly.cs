@@ -5,8 +5,8 @@ namespace OpenNest.Forms
 {
     // A nest marked Has Been Cut is read-only (EditNestForm.IsReadOnly): every command that only
     // edits it is disabled while it is the active nest. Commands whose enabling also depends on
-    // something else (Clear Nest, Paste, the cut-off and planning buttons, the Drawing Library)
-    // fold the read-only state into their own checks.
+    // something else (Clear Nest, Fill Remaining Space, Paste, the cut-off and planning
+    // buttons, the Drawing Library) fold the read-only state into their own checks.
     public partial class MainForm
     {
         private ToolStripItem[] nestEditCommands;
@@ -44,6 +44,10 @@ namespace OpenNest.Forms
 
         /// <summary>True when Clear Nest has parts to clear on an editable active nest.</summary>
         private bool CanClearActive => activeForm?.PlateManager.CanClearAll == true && !ActiveIsReadOnly;
+
+        /// <summary>True when the active nest is editable and has a plate to fill.</summary>
+        private bool CanFillActive =>
+            activeForm != null && !ActiveIsReadOnly && FillRemainingSpace.CanFill(activeForm.Nest);
 
         private void ReadOnlyEnableCheck()
         {
