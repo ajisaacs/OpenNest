@@ -65,6 +65,38 @@ namespace OpenNest.Forms
     }
 
     /// <summary>
+    /// One part's <b>Room for</b> count, ready to run. It holds the plates as they were chosen, so
+    /// <see cref="Run"/> can work off the UI thread while the nest is left alone.
+    /// </summary>
+    public sealed class FillerRoomCount
+    {
+        private readonly IReadOnlyList<Plate> plates;
+        private readonly string strategy;
+
+        internal FillerRoomCount(FillerRow row, bool oneOfSeveralPlates,
+            IReadOnlyList<Plate> plates, string strategy)
+        {
+            Row = row;
+            OneOfSeveralPlates = oneOfSeveralPlates;
+            this.plates = plates;
+            this.strategy = strategy;
+        }
+
+        public FillerRow Row { get; }
+
+        /// <summary>True when the count leaves out other plates that could be filled.</summary>
+        internal bool OneOfSeveralPlates { get; }
+
+        /// <summary>The copies <b>Fill</b> places with only this part ticked.</summary>
+        public int Run(CancellationToken token)
+        {
+            var filler = Row.ToFiller() with { Ratio = 1 };
+            var result = FillerSearch.Run(plates, new[] { filler }, strategy, null, null, token);
+            return result.Layout.Placed().GetValueOrDefault(Row.Drawing);
+        }
+    }
+
+    /// <summary>
     /// Nest > Fill Remaining Space without its windows: which drawings and plates can be used,
     /// what the user is told, and the one undoable step that keeps the result.
     /// </summary>
@@ -78,6 +110,12 @@ namespace OpenNest.Forms
 
         private readonly Nest nest;
         private readonly Plate currentPlate;
+        private readonly bool hasOtherPlates;
+
+        /// <summary>The finished counts, null for one that failed, for each row and choice of
+        /// plates: switching <see cref="ThisPlateOnly"/> back shows them again.</summary>
+        private readonly Dictionary<(FillerRow Row, bool OneOfSeveralPlates), int?> rooms = new();
+
         private bool thisPlateOnly;
 
         /// <param name="currentPlate">The plate shown; <see cref="ThisPlateOnly"/> fills it.</param>
@@ -85,6 +123,8 @@ namespace OpenNest.Forms
         {
             this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
             this.currentPlate = currentPlate;
+            hasOtherPlates = nest.Plates.Any(plate =>
+                !ReferenceEquals(plate, currentPlate) && PlateLeftoverFill.CanFill(plate));
             var skipped = new List<string>();
             var rows = new List<FillerRow>();
             foreach (var drawing in nest.Drawings)
@@ -155,6 +195,33 @@ namespace OpenNest.Forms
                 : "The order is not all placed yet:\n\n" + string.Join("\n", missing)
                     + "\n\nFilling now may use the space these parts need. Fill anyway?";
         }
+
+        /// <summary>The next <b>Room for</b> count to run on the chosen plates, ticked parts
+        /// first; null when every part has one.</summary>
+        public FillerRoomCount NextRoomCount(string strategy)
+        {
+            var row = Rows.Where(r => !rooms.ContainsKey((r, OneOfSeveralPlates)))
+                .OrderByDescending(r => r.Picked)
+                .FirstOrDefault();
+            return row == null
+                ? null
+                : new FillerRoomCount(row, OneOfSeveralPlates, PlatesToSearch(), strategy);
+        }
+
+        /// <summary>Records what <paramref name="count"/> came to; null when it failed.</summary>
+        public void SetRoom(FillerRoomCount count, int? copies)
+        {
+            ArgumentNullException.ThrowIfNull(count);
+            rooms[(count.Row, count.OneOfSeveralPlates)] = copies;
+        }
+
+        /// <summary>What <b>Room for</b> shows for <paramref name="row"/> on the chosen plates:
+        /// the count, "..." until it is known, or "?" when it failed.</summary>
+        public string RoomText(FillerRow row) =>
+            !rooms.TryGetValue((row, OneOfSeveralPlates), out var copies) ? "..."
+            : copies?.ToString(CultureInfo.CurrentCulture) ?? "?";
+
+        private bool OneOfSeveralPlates => ThisPlateOnly && hasOtherPlates;
 
         /// <summary>Finds the most sets of the ticked parts that fit. Changes nothing, so it can
         /// run off the UI thread while the nest is left alone.</summary>

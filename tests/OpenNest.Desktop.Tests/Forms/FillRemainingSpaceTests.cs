@@ -199,6 +199,87 @@ public class FillRemainingSpaceTests
         Assert.Equal(2, Assert.Single(fill.Propose(result).Sheets).ExistingPlateNumber);
     }
 
+    private static string RoomText(FillRemainingSpace fill, string name) =>
+        fill.RoomText(fill.Rows.Single(r => r.DrawingName == name));
+
+    private static void CountEveryRoom(FillRemainingSpace fill)
+    {
+        while (fill.NextRoomCount(PlateFillService.DefaultStrategy) is { } count)
+            fill.SetRoom(count, count.Run(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Room_for_is_what_filling_with_that_part_alone_places(int copies)
+    {
+        var nest = Strips(4, 7);
+        nest.Plates[0].Quantity = copies;
+        nest.Drawings.Add(Rectangle("Rail", 10, 5));
+        nest.Drawings.Add(Rectangle("Panel", 9, 9));
+        // The ratio shares space between parts, so it has no say in a part alone.
+        var fill = Pick(nest, ("Rail", 2));
+        Assert.Equal("...", RoomText(fill, "Rail"));
+
+        CountEveryRoom(fill);
+
+        Assert.Equal($"{4 * copies + 7}", RoomText(fill, "Bracket A"));
+        Assert.Equal($"{2 * copies + 3}", RoomText(fill, "Rail"));
+        Assert.Equal("0", RoomText(fill, "Panel"));
+        Assert.Equal($"{RoomText(fill, "Rail")} Rail", fill.Describe(Run(fill)));
+    }
+
+    [Fact]
+    public void Ticked_parts_are_counted_first_and_a_failed_count_is_not_repeated()
+    {
+        var fill = Pick(Strips(2), ("Bracket B", 1));
+
+        var first = fill.NextRoomCount(PlateFillService.DefaultStrategy);
+        Assert.Equal("Bracket B", first.Row.DrawingName);
+        fill.SetRoom(first, null);
+
+        Assert.Equal("?", RoomText(fill, "Bracket B"));
+        Assert.NotEqual("Bracket B",
+            fill.NextRoomCount(PlateFillService.DefaultStrategy).Row.DrawingName);
+    }
+
+    [Fact]
+    public void Room_for_follows_the_plates_chosen_and_keeps_both_counts()
+    {
+        var nest = Strips(2, 3);
+        var fill = new FillRemainingSpace(nest, nest.Plates[1]);
+        var late = fill.NextRoomCount(PlateFillService.DefaultStrategy);
+        fill.ThisPlateOnly = true;
+
+        // A count begun for every plate is not shown for the one.
+        fill.SetRoom(late, late.Run(CancellationToken.None));
+        Assert.Equal("...", RoomText(fill, late.Row.DrawingName));
+        CountEveryRoom(fill);
+        Assert.Equal("3", RoomText(fill, "Bracket A"));
+
+        fill.ThisPlateOnly = false;
+        Assert.Equal("5", RoomText(fill, late.Row.DrawingName));
+        CountEveryRoom(fill);
+        Assert.Equal("5", RoomText(fill, "Bracket A"));
+
+        fill.ThisPlateOnly = true;
+        Assert.Equal("3", RoomText(fill, "Bracket A"));
+    }
+
+    [Fact]
+    public void The_only_plate_to_fill_is_counted_once()
+    {
+        var nest = Strips(2);
+        nest.Plates.Add(new Plate(new Size(20, 20)));
+        var fill = new FillRemainingSpace(nest, nest.Plates[0]);
+        CountEveryRoom(fill);
+
+        fill.ThisPlateOnly = true;
+
+        Assert.Null(fill.NextRoomCount(PlateFillService.DefaultStrategy));
+        Assert.Equal("2", RoomText(fill, "Bracket A"));
+    }
+
     [Fact]
     public void Plates_that_cannot_be_filled_are_named_with_the_reason()
     {
