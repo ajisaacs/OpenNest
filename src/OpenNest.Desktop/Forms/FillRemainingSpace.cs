@@ -286,7 +286,43 @@ namespace OpenNest.Forms
         /// thread. Canceling <paramref name="stop"/> returns the best so far.</summary>
         public FillerRenestResult Renest(FillerFillResult quick, FillerRenest.Solver solve,
             CancellationToken stop) =>
-            FillerRenest.Run(PlatesToSearch(), Fillers(), quick, solve, null, stop);
+            FillerRenest.Run(PlatesToSearch(), Fillers(), quick, solve, stop);
+
+        /// <summary>Why <paramref name="result"/> holds no new layout: stopped, no room or an
+        /// engine error, and that the fill is still there.</summary>
+        public string NoBetterMessage(FillerRenestResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            var why = RenestErrors(result).ToList();
+            if (result.Stopped)
+                why.Insert(0, "Stopped before a layout with more parts was found.");
+            else if (why.Count == 0)
+                why.Add("No layout with more parts was found.");
+            return string.Join("\n", why)
+                + "\n\nThe fill you just reviewed is still there to keep.";
+        }
+
+        /// <summary>What the review of a renest says below its counts.</summary>
+        public IReadOnlyList<string> RenestNotes(FillerRenestResult result, FillerFillResult quick)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            var numbers = result.Plates.Select(p => nest.Plates.IndexOf(p.Plate) + 1)
+                .Select(number => number.ToString(CultureInfo.CurrentCulture))
+                .ToList();
+            var plates = numbers.Count == 1 ? "Plate" : "Plates";
+            return new[]
+                {
+                    $"Without moving parts it was {Describe(quick)}. Discard goes back to that.",
+                    $"{plates} {Join(numbers, "and")}: the parts already there moved too, and are "
+                        + "counted as placed above.",
+                }
+                .Concat(RenestErrors(result))
+                .ToList();
+        }
+
+        private IEnumerable<string> RenestErrors(FillerRenestResult result) =>
+            result.Errors.Select(e =>
+                $"Plate {nest.Plates.IndexOf(e.Plate) + 1} could not be renested: {e.Error}");
 
         /// <summary>The job options of a renest: one sheet, turned as the nest asks.</summary>
         public NestJobOptions RenestOptions => new(maxPlates: 1, salvageRate: 0)

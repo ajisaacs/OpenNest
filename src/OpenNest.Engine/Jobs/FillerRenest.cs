@@ -31,7 +31,15 @@ public sealed record RenestedPlate(Plate Plate, IReadOnlyList<Part> Before,
 /// <param name="Placed">Copies of each filler added over all plates, by drawing.</param>
 /// <param name="Sets">Whole sets added.</param>
 public sealed record FillerRenestResult(IReadOnlyList<RenestedPlate> Plates,
-    LeftoverFillResult Fill, IReadOnlyDictionary<Drawing, int> Placed, int Sets);
+    LeftoverFillResult Fill, IReadOnlyDictionary<Drawing, int> Placed, int Sets)
+{
+    /// <summary>True when the search was stopped, so more might have fitted.</summary>
+    public bool Stopped { get; init; }
+
+    /// <summary>The plates the engine could not nest at all, and what it said.</summary>
+    public IReadOnlyList<(Plate Plate, string Error)> Errors { get; init; } =
+        Array.Empty<(Plate, string)>();
+}
 
 /// <summary>
 /// Looks for more filler sets than <see cref="FillerSearch"/> found by nesting a plate's own parts
@@ -57,20 +65,23 @@ public static class FillerRenest
             return "holds display-only parts";
         if (plate.CommonLines.Count > 0)
             return "has common-line parts";
-        return plate.Parts.Any(part => part.HasManualLeadIns || part.LeadInsLocked)
-            ? "holds parts with their own lead-ins"
+        // Plan Cutting's lead-ins count too: a new layout would drop its plan.
+        if (plate.Parts.Any(part => part.HasManualLeadIns || part.LeadInsLocked))
+            return "holds parts with lead-ins";
+        return plate.Parts.Any(part => part.DrawingPinsOff)
+            ? "holds parts that ignore their drawing's pinned contours"
             : null;
     }
 
     /// <summary>
     /// Adds whole sets to <paramref name="quick"/>, the fill of <paramref name="plates"/> with
-    /// <paramref name="fillers"/>, for as long as a plate takes one more. Each better result goes
-    /// to <paramref name="found"/>. Canceling <paramref name="stop"/> returns the best so far.
-    /// The plates are not changed.
+    /// <paramref name="fillers"/>, for as long as a plate takes one more. A plate the engine
+    /// cannot nest keeps its quick fill. Canceling <paramref name="stop"/> returns the best so
+    /// far. The plates are not changed.
     /// </summary>
     public static FillerRenestResult Run(IReadOnlyList<Plate> plates,
         IReadOnlyList<FillerPart> fillers, FillerFillResult quick, Solver solve,
-        IProgress<FillerRenestResult> found, CancellationToken stop)
+        CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(plates);
         ArgumentNullException.ThrowIfNull(fillers);
@@ -78,21 +89,24 @@ public static class FillerRenest
         ArgumentNullException.ThrowIfNull(solve);
         if (fillers.Count == 0)
             throw new ArgumentException("Choose at least one filler part.", nameof(fillers));
+        // As in FillerSearch, a single filler's ratio only says how to count it.
+        if (fillers is [{ Ratio: > 1 } only])
+        {
+            var copies = Run(plates, new[] { only with { Ratio = 1 } }, quick, solve, stop);
+            return copies with { Sets = copies.Sets / only.Ratio };
+        }
         var search = new Search(plates, fillers, quick.Layout, solve);
-        var best = search.Current();
         try
         {
             while (search.AddSet(stop))
             {
-                best = search.Current();
-                found?.Report(best);
             }
+            return search.Current();
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            // Stop keeps the best found so far.
+            return search.Current() with { Stopped = true };
         }
-        return best;
     }
 
     /// <summary>Puts a renested layout on its plate. The plate keeps its sheet, clamps, grain
@@ -150,6 +164,9 @@ public static class FillerRenest
         /// <summary>No larger request fits once one failed.</summary>
         public bool Failed { get; set; }
 
+        /// <summary>What the engine threw; null when it ran.</summary>
+        public string Error { get; set; }
+
         public int Copies => System.Math.Max(1, Plate.Quantity);
 
         private static Dictionary<Drawing, int> Count(IEnumerable<Part> parts)
@@ -197,7 +214,12 @@ public static class FillerRenest
             }
             return new FillerRenestResult(
                 renested.Select(s => new RenestedPlate(s.Plate, s.Before, s.Result)).ToList(),
-                quick with { Plates = rest }, placed, SetsIn(placed));
+                quick with { Plates = rest }, placed, SetsIn(placed))
+            {
+                Errors = states.Where(state => state.Error != null)
+                    .Select(state => (state.Plate, state.Error))
+                    .ToList(),
+            };
         }
 
         private int SetsIn(IReadOnlyDictionary<Drawing, int> placed) =>
@@ -212,7 +234,7 @@ public static class FillerRenest
             {
                 stop.ThrowIfCancellationRequested();
                 var counts = WithOneMoreSet(state, current);
-                var result = Solve(state, counts);
+                var result = TrySolve(state, counts, stop);
                 stop.ThrowIfCancellationRequested();
                 if (result == null)
                 {
@@ -241,6 +263,23 @@ public static class FillerRenest
                         + (missing + state.Copies - 1) / state.Copies;
             }
             return counts;
+        }
+
+        /// <summary><see cref="Solve"/>, with an engine's failure noted on the plate: a part it
+        /// cannot nest, such as one with an open outline, must not cost the other plates' layouts
+        /// or the quick fill.</summary>
+        private NestPipelineResult TrySolve(PlateState state, Dictionary<Drawing, int> counts,
+            CancellationToken stop)
+        {
+            try
+            {
+                return Solve(state, counts);
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                state.Error = ex.Message;
+                return null;
+            }
         }
 
         /// <summary>The plate's own parts and <paramref name="counts"/> of the fillers on its one

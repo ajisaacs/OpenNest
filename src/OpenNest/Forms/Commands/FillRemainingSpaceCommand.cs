@@ -166,14 +166,10 @@ namespace OpenNest.Forms.Commands
                 offerRenest = false;
                 var renest = await RenestAsync(result, cts);
                 if (renest.Plates.Count == 0)
-                    Tell("No more would fit. The fill you just reviewed is still there to keep.",
-                        MessageBoxIcon.Information);
-                else if (Review(FillRemainingSpace.RenestTitle, fill.Propose(renest), new[]
-                    {
-                        fill.Describe(renest),
-                        $"The fill without moving parts: {fill.Describe(result)}",
-                        "The parts already placed have moved. Discard goes back to that fill.",
-                    }, offerRenest: false) == DialogResult.OK)
+                    Tell(fill.NoBetterMessage(renest), MessageBoxIcon.Information);
+                else if (Review(FillRemainingSpace.RenestTitle, fill.Propose(renest),
+                    fill.RenestNotes(renest, result).Prepend(fill.Describe(renest)),
+                    offerRenest: false) == DialogResult.OK)
                     return;
             }
         }

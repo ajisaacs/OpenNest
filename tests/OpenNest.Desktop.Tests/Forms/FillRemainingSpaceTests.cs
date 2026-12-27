@@ -459,6 +459,8 @@ public class FillRemainingSpaceTests
         var renest = Renest(fill, quick);
 
         Assert.Equal("2 sets: 2 Bracket A + 2 Bracket B", fill.Describe(renest));
+        Assert.Equal("Plate 1: the parts already there moved too, and are counted as placed above.",
+            fill.RenestNotes(renest, quick)[1]);
         fill.Keep(fill.Propose(renest), manager, label => recorder.BeginChange(label));
 
         Assert.Equal(5, nest.Plates[0].Parts.Count);
@@ -472,6 +474,27 @@ public class FillRemainingSpaceTests
     }
 
     [Fact]
+    public void No_better_layout_is_explained_by_what_happened()
+    {
+        var nest = Wasteful();
+        var fill = Pick(nest, ("Bracket A", 1));
+        var quick = Run(fill);
+        const string Kept = "\n\nThe fill you just reviewed is still there to keep.";
+
+        var failed = fill.Renest(quick, (_, _) => throw new ArgumentException("Bad part."),
+            CancellationToken.None);
+        Assert.Equal("Plate 1 could not be renested: Bad part." + Kept,
+            fill.NoBetterMessage(failed));
+
+        var stopped = fill.Renest(quick, (_, _) => null, new CancellationToken(true));
+        Assert.Equal("Stopped before a layout with more parts was found." + Kept,
+            fill.NoBetterMessage(stopped));
+
+        Assert.Equal("No layout with more parts was found." + Kept,
+            fill.NoBetterMessage(stopped with { Stopped = false }));
+    }
+
+    [Fact]
     public void A_plate_that_cannot_be_renested_is_named_with_the_reason()
     {
         var nest = Strips(2, 2);
@@ -479,7 +502,7 @@ public class FillRemainingSpaceTests
         var fill = new FillRemainingSpace(nest, nest.Plates[0]);
 
         Assert.True(fill.CanRenest);
-        Assert.Equal("Plate 1 can't be renested: it holds parts with their own lead-ins.",
+        Assert.Equal("Plate 1 can't be renested: it holds parts with lead-ins.",
             Assert.Single(fill.PlatesNotRenested));
 
         fill.ThisPlateOnly = true;

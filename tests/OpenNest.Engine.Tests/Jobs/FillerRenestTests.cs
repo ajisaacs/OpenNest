@@ -38,7 +38,7 @@ public class FillerRenestTests
 
     private static FillerRenestResult Run(IReadOnlyList<Plate> plates, List<FillerPart> fillers,
         FillerRenest.Solver solve) =>
-        FillerRenest.Run(plates, fillers, Quick(plates, fillers), solve, null,
+        FillerRenest.Run(plates, fillers, Quick(plates, fillers), solve,
             CancellationToken.None);
 
     private static int CountOn(RenestedPlate plate, Drawing drawing) =>
@@ -99,7 +99,7 @@ public class FillerRenestTests
         {
             asked.Add(plates.First(p => p.Size.Length == stock.Size.Length));
             return requests.Solve(items, stock);
-        }, null, CancellationToken.None);
+        }, CancellationToken.None);
 
         Assert.Equal(quick.Sets + 2, result.Sets);
         Assert.Equal(plates.Skip(1), result.Plates.Select(p => p.Plate));
@@ -172,6 +172,50 @@ public class FillerRenestTests
         Assert.Single(result.Fill.Plates);
     }
 
+    [Theory]
+    [InlineData(1, 4)]
+    [InlineData(3, 1)]
+    [InlineData(5, 0)]
+    public void ASingleFillersRatioOnlyChangesHowItIsCounted(int ratio, int sets)
+    {
+        var (cover, a) = (Cell("Cover"), Cell("A"));
+
+        var result = Run(new[] { Wasteful(cover, 5) }, Fillers((a, ratio)),
+            new Requests().Solve);
+
+        Assert.Equal((4, sets), (result.Placed[a], result.Sets));
+        Assert.False(result.Stopped);
+    }
+
+    [Fact]
+    public void APlateTheEngineCannotNestKeepsItsFillAndTheOthersGoOn()
+    {
+        var (cover, a) = (Cell("Cover"), Cell("A"));
+        var open = OpenOutline();
+        var plates = new[] { Wasteful(open, 5), Wasteful(cover, 5) };
+
+        var result = Run(plates, Fillers((a, 1)), new Requests().Solve);
+
+        Assert.Equal(7, result.Sets);
+        Assert.Same(plates[1], Assert.Single(result.Plates).Plate);
+        Assert.Same(plates[0], Assert.Single(result.Fill.Plates).Plate);
+        var (plate, error) = Assert.Single(result.Errors);
+        Assert.Same(plates[0], plate);
+        Assert.Contains("closed", error);
+    }
+
+    /// <summary>The 10 x 20 cell with a gap in its outline.</summary>
+    private static Drawing OpenOutline()
+    {
+        var program = new OpenNest.CNC.Program();
+        program.MoveTo(0, 0);
+        program.LineTo(10, 0);
+        program.LineTo(10, 20);
+        program.LineTo(0, 20);
+        program.LineTo(0, 0.25);
+        return new Drawing("Open", program);
+    }
+
     [Fact]
     public void StoppingKeepsTheBestFoundSoFar()
     {
@@ -189,9 +233,10 @@ public class FillerRenestTests
                 stop.Token.ThrowIfCancellationRequested();
             }
             return new Requests().Solve(items, stock);
-        }, null, stop.Token);
+        }, stop.Token);
 
         Assert.Equal(7, result.Sets);
+        Assert.True(result.Stopped);
         Assert.Same(plates[0], Assert.Single(result.Plates).Plate);
         Assert.Same(plates[1], Assert.Single(result.Fill.Plates).Plate);
     }
@@ -212,7 +257,12 @@ public class FillerRenestTests
 
         var led = Wasteful(cover, 5);
         led.Parts[0].HasManualLeadIns = true;
-        Assert.Equal("holds parts with their own lead-ins", FillerRenest.WhyNot(led));
+        Assert.Equal("holds parts with lead-ins", FillerRenest.WhyNot(led));
+
+        var pinless = Wasteful(cover, 5);
+        pinless.Parts[0].DrawingPinsOff = true;
+        Assert.Equal("holds parts that ignore their drawing's pinned contours",
+            FillerRenest.WhyNot(pinless));
 
         var a = Cell("A");
         var solves = 0;

@@ -310,7 +310,7 @@ public class FillRemainingSpaceTests
             Assert.Contains("Renest with Fillers may fit more", reviews[0]);
             Assert.StartsWith("Review Renest with Fillers", reviews[1]);
             Assert.Contains("4 Bracket A", reviews[1]);
-            Assert.Contains("have moved", reviews[1]);
+            Assert.Contains("moved too", reviews[1]);
             Assert.Equal(5, env.Nest.Plates[0].Parts.Count);
             Assert.Equal(4, Find(env.Nest, "Bracket A").Quantity.Required);
         });
@@ -339,7 +339,18 @@ public class FillRemainingSpaceTests
             Quantity = 1,
         }).ToList(), stock), notices, DialogResult.Retry, DialogResult.OK);
 
-        Assert.StartsWith("No more would fit.", Assert.Single(notices));
+        Assert.StartsWith("No layout with more parts was found.", Assert.Single(notices));
+        Assert.Equal(4, env.Nest.Plates[0].Parts.Count);
+    }, Wasteful);
+
+    [Fact]
+    public void AnEngineErrorGoesBackToTheFill() => UndoTestEnv.Run(env =>
+    {
+        var notices = new List<string>();
+        RunRenest(env, (_, _) => throw new InvalidOperationException("Bad part."), notices,
+            DialogResult.Retry, DialogResult.OK);
+
+        Assert.StartsWith("Plate 1 could not be renested: Bad part.", Assert.Single(notices));
         Assert.Equal(4, env.Nest.Plates[0].Parts.Count);
     }, Wasteful);
 
