@@ -524,16 +524,20 @@ public class FillerSearchTests
     }
 
     [Fact]
-    public void APlateThatTakesTwoCopiesButNotOneIsUsed()
+    public void APlateWhereOneFillerOnlyTouchesItsNeighborIsUsed()
     {
-        // The fill is a heuristic: it finds no legal place for one triangle, but does for two.
+        // The layout check once refused a single triangle here, where it only touches the part
+        // beside it, but took two.
         var plate = PlateWithCorner(14, 22, 8.5, 2.5);
         var item = new NestItem { Drawing = new Drawing("triangle", Triangle(3, 5)) };
         LeftoverFillResult Ask(int copies) => PlateLeftoverFill.Run(new[] { plate },
             new[] { item.WithQuantity(copies) }, PlateFillService.DefaultStrategy, null, default);
-        var one = Ask(1);
-        Assert.True(one.Plates.Count == 0 || one.Violations.Count > 0);
-        Assert.Empty(Ask(2).Violations);
+        foreach (var copies in new[] { 1, 2 })
+        {
+            var layout = Ask(copies);
+            Assert.Empty(layout.Violations);
+            Assert.Equal(copies, layout.Placed()[item.Drawing]);
+        }
 
         var result = FillerSearch.Run(new[] { plate }, new[] { new FillerPart(item, 1) },
             PlateFillService.DefaultStrategy, null, null, default);
