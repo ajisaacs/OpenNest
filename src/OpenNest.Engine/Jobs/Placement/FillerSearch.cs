@@ -38,30 +38,62 @@ public static class FillerSearch
         // Without an area there is no telling how many copies the free space could take.
         if (fillers.Any(filler => filler.Item.Drawing.Area <= Tolerance.Epsilon))
             return FillerFillResult.Empty;
-        var open = plates
-            .Select(plate => TakesAFiller(plate, fillers, strategy, token) ? plate : null)
-            .ToList();
-        return new Search(open, fillers, strategy, progress, layouts, token).Run();
+        var open = Keep(plates, plate => TakesAFiller(plate, fillers, strategy, token));
+        var search = new Search(open, fillers, strategy, progress, layouts, token);
+        var best = search.Run();
+        if (!search.BrokeRules)
+            return best;
+
+        // A plate that breaks the rules when filled has every larger request refused, even when
+        // the other plates could take more: see whether they hold more sets without it.
+        var sound = Keep(open, plate => KeepsRulesWhenFilled(plate, fillers, strategy, token));
+        var without = new Search(sound, fillers, strategy, progress, null, token).Run();
+        if (without.Sets <= best.Sets)
+            return best;
+        layouts?.Report(new LeftoverFillReport(without.Layout, true));
+        return without;
     }
+
+    /// <summary>The plates with null in place of those that fail <paramref name="test"/>: the
+    /// fill passes over a null, so the others keep their numbers. Plates the fill skips stay, so
+    /// that they are reported as skipped.</summary>
+    private static List<Plate> Keep(IEnumerable<Plate> plates, Func<Plate, bool> test) =>
+        plates.Select(plate => !PlateLeftoverFill.CanFill(plate) || test(plate) ? plate : null)
+            .ToList();
 
     /// <summary>False when no filler has room for one copy on <paramref name="plate"/> within
     /// the layout rules: every layout adding to it would be refused, whatever the other plates
-    /// hold, and its copies would loosen the ratio. A plate the fill skips stays, so that it is
-    /// reported as skipped. The search passes over the null left in place of a plate, so the
-    /// others keep their numbers.</summary>
+    /// hold, and its copies would loosen the ratio.</summary>
     private static bool TakesAFiller(Plate plate, IReadOnlyList<FillerPart> fillers,
+        string strategy, CancellationToken token) => fillers.Any(filler =>
+    {
+        var layout = FillAlone(plate, new[] { filler }, _ => 1, strategy, token);
+        return layout.Plates.Count > 0 && layout.Violations.Count == 0;
+    });
+
+    /// <summary>True when <paramref name="plate"/> keeps the layout rules with as many fillers as
+    /// go in.</summary>
+    private static bool KeepsRulesWhenFilled(Plate plate, IReadOnlyList<FillerPart> fillers,
         string strategy, CancellationToken token)
     {
-        return !PlateLeftoverFill.CanFill(plate) || fillers.Any(TakesOne);
-
-        bool TakesOne(FillerPart filler)
-        {
-            var oneEach = filler.Item.WithQuantity(System.Math.Max(1, plate.Quantity));
-            var layout = PlateLeftoverFill.RunInOrder(new[] { plate }, new[] { oneEach },
-                strategy, null, token);
-            return layout.Plates.Count > 0 && layout.Violations.Count == 0;
-        }
+        var area = plate.WorkArea().Area();
+        var layout = FillAlone(plate, fillers,
+            filler => (int)(area / filler.Item.Drawing.Area) + 1, strategy, token);
+        return layout.Violations.Count == 0;
     }
+
+    /// <summary>One quick fill of <paramref name="plate"/> by itself, asking each of its copies
+    /// for <paramref name="perCopy"/> of each filler.</summary>
+    private static LeftoverFillResult FillAlone(Plate plate, IEnumerable<FillerPart> fillers,
+        Func<FillerPart, int> perCopy, string strategy, CancellationToken token)
+    {
+        var items = fillers
+            .Select(filler => filler.Item.WithQuantity(perCopy(filler) * Copies(plate)))
+            .ToList();
+        return PlateLeftoverFill.RunInOrder(new[] { plate }, items, strategy, null, token);
+    }
+
+    private static int Copies(Plate plate) => System.Math.Max(1, plate.Quantity);
 
     private static void CheckFillers(IReadOnlyList<FillerPart> fillers)
     {
@@ -129,6 +161,9 @@ public static class FillerSearch
 
         private bool Found => best.Layout.Plates.Count > 0;
 
+        /// <summary>True when a request broke the layout rules in every part order.</summary>
+        public bool BrokeRules { get; private set; }
+
         public FillerFillResult Run()
         {
             // One filler has nothing to share the space with: ask for all that could fit.
@@ -191,7 +226,9 @@ public static class FillerSearch
             token.ThrowIfCancellationRequested();
             tried.Add(sets);
             var items = fillers.Select(f => f.Item.WithQuantity(sets * f.Ratio)).ToList();
-            return LeftoverFillSearch.Run(plates, items, strategy, progress, this, token);
+            var layout = LeftoverFillSearch.Run(plates, items, strategy, progress, this, token);
+            BrokeRules |= layout.Violations.Count > 0;
+            return layout;
         }
 
         /// <summary>Keeps a layout when it holds the ratio and beats the best so far.</summary>
@@ -216,8 +253,6 @@ public static class FillerSearch
 
         private static double PlacedArea(LeftoverFillResult layout) =>
             layout.Placed().Sum(placed => placed.Key.Area * placed.Value);
-
-        private static int Copies(Plate plate) => System.Math.Max(1, plate.Quantity);
 
         /// <summary>The area new parts can add before the layout check refuses the plate for
         /// holding more part area than its work area, over every copy.</summary>

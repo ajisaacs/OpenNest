@@ -371,6 +371,40 @@ public class FillerSearchTests
     }
 
     [Fact]
+    public void APlateThatCanTakeOnlyAFewPartsDoesNotStopTheOthers()
+    {
+        var open = new Plate(new Size(24, 36)) { EdgeSpacing = new Spacing(1, 1) };
+        open.Parts.Add(new Part(new Drawing("placed", Rectangle(4, 4)), new Vector(1, 1)));
+        // The overhung plate has part area left for one small part.
+        var fillers = new[] { Filler("a", 4, 3), Filler("small", 2, 2) };
+        var alone = Search(new[] { open }, fillers).Sets;
+        var layouts = new Recorder<LeftoverFillReport>();
+
+        var result = Search(new[] { Overhung(), open }, fillers, layouts);
+
+        Assert.True(alone > 0);
+        Assert.Equal(alone, result.Sets);
+        Assert.Same(result.Layout, layouts[^1].Layout);
+    }
+
+    [Fact]
+    public void APlateThatCanTakeOnlyAFewPartsIsKeptWhenItHoldsMore()
+    {
+        // Part area for three on the overhung plate, room for two on the other.
+        var overhung = PlateWithCorner(10, 10, 10, 5);
+        overhung.EdgeSpacing = new Spacing(1, 1);
+        var plates = new[] { overhung, PlateWithCorner(5, 7, 5, 5) };
+
+        var layouts = new Recorder<LeftoverFillReport>();
+
+        var result = Search(plates, new[] { Filler("a", 2, 2) }, layouts);
+
+        Assert.Equal(3, result.Sets);
+        Assert.Same(result.Layout, layouts[^1].Layout);
+        Assert.Same(overhung, Assert.Single(result.Layout.Plates).Plate);
+    }
+
+    [Fact]
     public void ARefusedRequestIsNotRepeatedOnARepeatedPlate()
     {
         // Eight fit by position, but the overhang leaves part area for three.
