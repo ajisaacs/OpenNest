@@ -21,11 +21,12 @@ internal sealed class PackBoundary
 {
     /// <summary>Extra erosion beyond the half clearance, covering the outline's flattening and
     /// the round-offset chords at its reflex corners.</summary>
-    private const double Margin = 0.002;
+    public const double Margin = 0.002;
 
     private const double ArcTolerance = 0.001;
 
     private readonly PathsD eroded;
+    private readonly bool flush;
     private readonly Orientation[] obstacles;
     private readonly ConcurrentDictionary<(int, int), PathsD> innerFits = new();
 
@@ -72,15 +73,20 @@ internal sealed class PackBoundary
     /// less the half clearance the footprints already carry (grown when that is negative), plus
     /// the margin; <paramref name="bounds"/> is the packer's work area and front origin.
     /// </summary>
-    public PackBoundary(PathsD material, double edgeClearance, Box bounds, NoFitCache nfps)
+    /// <param name="flush">Straight sides may touch (see <see cref="FlushSides"/>):
+    /// <paramref name="material"/> is on the grid and already leaves <see cref="Margin"/>
+    /// wherever it needs one.</param>
+    public PackBoundary(PathsD material, double edgeClearance, Box bounds, NoFitCache nfps,
+        bool flush = false)
     {
         Nfps = nfps;
         Bounds = bounds;
-        var inset = edgeClearance - nfps.Clearance / 2 + Margin;
+        var inset = edgeClearance - nfps.Clearance / 2 + (flush ? 0 : Margin);
         eroded = Clipper.InflatePaths(material, -inset, JoinType.Round, EndType.Polygon, 2.0,
             NoFitCache.Precision, ArcTolerance);
         eroded.RemoveAll(p => p.Count < 3);
         obstacles = System.Array.Empty<Orientation>();
+        this.flush = flush;
     }
 
     public NoFitCache Nfps { get; }
@@ -99,7 +105,25 @@ internal sealed class PackBoundary
     /// <summary>A fresh copy of the orientation's starting free region.</summary>
     public PathsD InnerFit(Orientation orientation) =>
         new(innerFits.GetOrAdd((orientation.TypeIndex, orientation.Index),
-            _ => InnerFit(Nfps.Footprint(orientation), eroded)));
+            _ => InnerFit(Nfps.Footprint(orientation), RoomFor(Nfps.Footprint(orientation)))));
+
+    /// <summary>
+    /// The eroded outline; when sides may touch, without the pieces too small to hold
+    /// <paramref name="footprint"/>. Nothing erodes the corners beside a rounded part then, and
+    /// rounding around such a piece can leave a sliver of false positions in the inner fit.
+    /// </summary>
+    private PathsD RoomFor(PathD footprint)
+    {
+        if (!flush)
+            return eroded;
+        var size = Clipper.GetBounds(footprint);
+        return new PathsD(eroded.Where(path =>
+        {
+            var room = Clipper.GetBounds(path);
+            var isHole = !Clipper.IsPositive(path);
+            return isHole || (room.Width >= size.Width && room.Height >= size.Height);
+        }));
+    }
 
     /// <summary>
     /// Reference points t at which <paramref name="grown"/> lies inside one component of

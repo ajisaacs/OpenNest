@@ -169,11 +169,12 @@ public static class PlateLeftoverFill
                 if (shortfall > 0)
                     unplaced.Add(item.WithQuantity(shortfall));
             }
+            var firstPacked = accepted.Count;
             accepted.AddRange(LeftoverPolygonFill.Fill(plate, unplaced, KeepOuts(plate), accepted, token));
 
             if (accepted.Count == 0)
                 continue;
-            accepted = SeamsClosed(plate, occupants, accepted, caps);
+            accepted = SeamsClosed(plate, occupants, accepted, firstPacked, caps);
             var check = Check(plate, occupants, accepted, caps);
             violations.AddRange(check.Select(v => $"Plate {index + 1}: {v}"));
             fills.Add(new LeftoverPlateFill(plate, occupants.AsReadOnly(), accepted.AsReadOnly())
@@ -366,23 +367,37 @@ public static class PlateLeftoverFill
     /// <summary>
     /// <paramref name="accepted"/> with the gaps rounding left between neighbors closed
     /// (<see cref="SeamCloser"/>), so at part spacing 0 their edges coincide. The parts already on
-    /// the plate stay. The parts are returned as they are when the spacing is positive, or when
-    /// moving them would break a rule.
+    /// the plate stay. The polygon pass's parts, from <paramref name="firstPacked"/> on, are first
+    /// moved on their own; when that would break a rule, they are held to the parts their boxes
+    /// interlock with, as the others are. The parts are returned as they are when the spacing is
+    /// positive, or when both would break a rule.
     /// </summary>
     private static List<Part> SeamsClosed(Plate plate, List<Part> occupants, List<Part> accepted,
-        IReadOnlyDictionary<Drawing, int> caps)
+        int firstPacked, IReadOnlyDictionary<Drawing, int> caps)
     {
         if (plate.PartSpacing > 0)
             return accepted;
         var fixedBoxes = occupants.Where(part => !part.BaseDrawing.IsCutOff)
             .Select(part => part.BoundingBox).ToList();
-        var moves = SeamCloser.Moves(accepted.Select(part => part.BoundingBox).ToList(),
-            fixedBoxes, plate.WorkArea());
-        var closed = accepted.Select((part, i) => part.CloneAtOffset(moves[i])).ToList();
-        var clear = PlateFillService.CertifyClear(plate, plate.WorkArea(), closed, null, null,
+        var boxes = accepted.Select(part => part.BoundingBox).ToList();
+        foreach (var loose in new[] { firstPacked, accepted.Count }.Distinct())
+        {
+            var moves = SeamCloser.Moves(boxes, fixedBoxes, plate.WorkArea(), loose);
+            var closed = accepted.Select((part, i) => part.CloneAtOffset(moves[i])).ToList();
+            if (KeepsRules(plate, occupants, closed, caps))
+                return closed;
+        }
+        return accepted;
+    }
+
+    /// <summary>Whether <paramref name="parts"/> are certified clear beside the plate's own parts
+    /// and keep-outs and pass the layout check.</summary>
+    private static bool KeepsRules(Plate plate, List<Part> occupants, List<Part> parts,
+        IReadOnlyDictionary<Drawing, int> caps)
+    {
+        var clear = PlateFillService.CertifyClear(plate, plate.WorkArea(), parts, null, null,
             KeepOuts(plate));
-        return clear.Count == closed.Count && Check(plate, occupants, closed, caps).Count == 0
-            ? closed : accepted;
+        return clear.Count == parts.Count && Check(plate, occupants, parts, caps).Count == 0;
     }
 
     /// <summary>The whole-job layout rules on the plate's parts plus the proposal, the parts

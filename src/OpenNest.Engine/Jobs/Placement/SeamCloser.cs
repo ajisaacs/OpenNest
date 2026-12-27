@@ -33,16 +33,17 @@ internal static class SeamCloser
     /// How far each of <paramref name="boxes"/> moves to close its seams with the others, with
     /// <paramref name="occupants"/>, which stay, and with the work area's left and bottom edges.
     /// Parts whose boxes overlap are interlocked and move together; those interlocked with an
-    /// occupant stay.
+    /// occupant stay. The parts from index <paramref name="loose"/> on, packed with a margin
+    /// inside their boxes, always move on their own: the margin takes up what they move by.
     /// </summary>
     public static IReadOnlyList<Vector> Moves(IReadOnlyList<Box> boxes,
-        IReadOnlyList<Box> occupants, Box work)
+        IReadOnlyList<Box> occupants, Box work, int loose = int.MaxValue)
     {
         var x = Moves(boxes.Select(AlongX).ToArray(), occupants.Select(AlongX).ToArray(),
-            work.Left);
+            work.Left, loose);
         var moved = boxes.Select((box, i) => box.Translate(x[i], 0));
         var y = Moves(moved.Select(AlongY).ToArray(), occupants.Select(AlongY).ToArray(),
-            work.Bottom);
+            work.Bottom, loose);
         return x.Zip(y, (dx, dy) => new Vector(dx, dy)).ToArray();
     }
 
@@ -52,16 +53,16 @@ internal static class SeamCloser
 
     /// <summary>The moves along one axis, lowest group first so that each follows the parts it
     /// touches.</summary>
-    private static double[] Moves(Span[] spans, Span[] occupants, double edge)
+    private static double[] Moves(Span[] spans, Span[] occupants, double edge, int loose)
     {
         var moves = new double[spans.Length];
         var settled = new HighSides();
         foreach (var span in occupants)
             settled.Add(span, span.High);
-        foreach (var group in InterlockedGroups(spans).OrderBy(g => g.Min(i => spans[i].Low))
+        foreach (var group in InterlockedGroups(spans, loose).OrderBy(g => g.Min(i => spans[i].Low))
             .ThenBy(g => g.Min()))
         {
-            var isHeld = group.Any(i => occupants.Any(spans[i].Interlocks));
+            var isHeld = group.Any(i => i < loose && occupants.Any(spans[i].Interlocks));
             var move = isHeld ? 0 : Move(group.Select(i => spans[i]), settled, edge);
             foreach (var i in group)
             {
@@ -116,14 +117,17 @@ internal static class SeamCloser
     }
 
     /// <summary>The parts joined by interlocking, directly or through others. Taken from low to
-    /// high, a part can only interlock with those that reach past its low side.</summary>
-    private static IEnumerable<List<int>> InterlockedGroups(Span[] spans)
+    /// high, a part can only interlock with those that reach past its low side. A loose part is
+    /// a group of its own.</summary>
+    private static IEnumerable<List<int>> InterlockedGroups(Span[] spans, int loose)
     {
         var groupOf = new List<int>[spans.Length];
         var reaching = new List<int>();
         foreach (var i in Enumerable.Range(0, spans.Length).OrderBy(i => spans[i].Low))
         {
             groupOf[i] = new() { i };
+            if (i >= loose)
+                continue;
             reaching.RemoveAll(other => spans[other].High - spans[i].Low <= Rounding);
             foreach (var other in reaching.Where(other => spans[i].Interlocks(spans[other])))
                 Join(groupOf, i, other);

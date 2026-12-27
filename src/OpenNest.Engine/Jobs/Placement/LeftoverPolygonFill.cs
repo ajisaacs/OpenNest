@@ -55,7 +55,9 @@ internal static class LeftoverPolygonFill
         var work = plate.WorkArea();
         if (work.Length <= 0 || work.Width <= 0)
             return new List<Part>();
-        var free = FreeMaterial(plate, work, accepted, spacing);
+        var stock = KeepOutStock(work, spacing, keepOuts);
+        var flush = FlushSides.Apply(stock);
+        var free = FreeMaterial(plate, work, accepted, spacing, flush);
         var room = new FreeRoom(Clipper.Difference(free, new PathsD(keepOuts.Select(Rectangle)), FillRule.NonZero,
             NoFitCache.Precision));
         demand.RemoveAll(item => !room.MayHold(item.Drawing));
@@ -63,7 +65,6 @@ internal static class LeftoverPolygonFill
             return new List<Part>();
         token.ThrowIfCancellationRequested();
 
-        var stock = KeepOutStock(work, spacing, keepOuts);
         var drawings = new Dictionary<string, Drawing>(StringComparer.Ordinal);
         var jobParts = new List<NestJobPart>(demand.Count);
         for (var i = 0; i < demand.Count; i++)
@@ -72,14 +73,14 @@ internal static class LeftoverPolygonFill
             drawings[id] = demand[i].Drawing;
             jobParts.Add(DrawingJobMapper.FromItem(id, demand[i]));
         }
-        var types = PartCatalog.Build(new NestJob(jobParts, new[] { stock }));
+        var types = PartCatalog.Build(new NestJob(jobParts, new[] { stock }), flush);
         if (types.All(t => t.Orientations.Count == 0))
             return new List<Part>();
 
         var nfps = new NoFitCache(spacing);
         // The edge clearance is zero: the work area already leaves the edge spacing, and the
-        // occupants were grown by the part spacing.
-        var boundary = new PackBoundary(free, 0, work, nfps);
+        // occupants were grown by the part spacing, and by the margin when sides may touch.
+        var boundary = new PackBoundary(free, 0, work, nfps, flush);
         var pairs = new Dictionary<int, IReadOnlyList<PairPose>>();
         var counter = new WorkCounter();
         var quantities = types.Select(t => t.Part.Quantity).ToArray();
@@ -164,12 +165,14 @@ internal static class LeftoverPolygonFill
     /// Where new parts may lie, in the parts' frame: the work area less the outline of every
     /// part on the plate or already accepted, grown by the part spacing (outer paths positive,
     /// holes negative). A part's cutouts count as full. The keep-outs are the stock's clamps.
+    /// With <paramref name="flush"/> the outlines let straight sides touch.
     /// </summary>
-    private static PathsD FreeMaterial(Plate plate, Box work, IReadOnlyList<Part> accepted, double spacing)
+    private static PathsD FreeMaterial(Plate plate, Box work, IReadOnlyList<Part> accepted,
+        double spacing, bool flush)
     {
         var occupied = new PathsD();
         foreach (var part in plate.Parts.Where(p => !p.BaseDrawing.IsCutOff).Concat(accepted))
-            occupied.AddRange(Occupied(part, spacing));
+            occupied.AddRange(flush ? FlushOccupied(part) : Occupied(part, spacing));
         return Clipper.Difference(new PathsD { Rectangle(work) }, occupied, FillRule.NonZero,
             NoFitCache.Precision);
     }
@@ -195,6 +198,26 @@ internal static class LeftoverPolygonFill
         return Clipper.InflatePaths(new PathsD { outline }, spacing, JoinType.Miter, EndType.Polygon,
                 MiterLimit, NoFitCache.Precision)
             .Where(path => path.Count >= 3 && Clipper.IsPositive(path));
+    }
+
+    /// <summary>
+    /// The room <paramref name="part"/> takes on a sheet without part spacing: its outline as
+    /// <see cref="Occupied"/> gives it, grown by the margin the boundary then need not add, and
+    /// cut to its exact box as the new parts' footprints are. Flattened arcs and that margin
+    /// reach past the part only on curves, slants and notches inside the box.
+    /// </summary>
+    /// <remarks>
+    /// Rounding, in grid units: the cut puts each side 1.5 to 2.5 past the part's, wherever the
+    /// part stands, and a new part's footprint reaches 1.5 to 2.5 past its own. Both are on the
+    /// grid, so the inner fit adds nothing and the two parts start 3 to 5 apart: never
+    /// overlapping, and within the 7 that <see cref="SeamCloser"/> closes. A sheet edge off the
+    /// grid is rounded by 1/2, so a new part starts 1 to 3 from it.
+    /// </remarks>
+    private static IEnumerable<PathD> FlushOccupied(Part part)
+    {
+        var box = NestLayoutCheck.Profile(part)?.Perimeter.BoundingBox
+            .Translate(part.Location) ?? part.BoundingBox;
+        return Occupied(part, PackBoundary.Margin).Select(path => FlushSides.Cut(path, box));
     }
 
     /// <summary>

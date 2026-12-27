@@ -1,5 +1,9 @@
+using Clipper2Lib;
 using OpenNest.CNC;
+using OpenNest.CutOffs;
+using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Engine.NestingEngines.Irregular;
 using OpenNest.Geometry;
 
 namespace OpenNest.Engine.Tests.Jobs;
@@ -18,7 +22,7 @@ public class LeftoverFillZeroSpacingTests
     }
 
     private static Drawing Rectangle(double x, double y) =>
-        new("rectangle", Outline((0, 0), (x, 0), (x, y), (0, y)));
+        new($"rectangle {x} x {y}", Outline((0, 0), (x, 0), (x, y), (0, y)));
 
     private static Drawing Triangle(double x, double y) =>
         new("triangle", Outline((0, 0), (x, 0), (0, y)));
@@ -26,6 +30,22 @@ public class LeftoverFillZeroSpacingTests
     /// <summary>An L whose legs are 0.3 of its sides.</summary>
     private static Drawing Angle(double x, double y) => new("angle",
         Outline((0, 0), (x, 0), (x, y * 0.3), (x * 0.3, y * 0.3), (x * 0.3, y), (0, y)));
+
+    /// <summary>A rectangle with rounded corners.</summary>
+    private static Drawing RoundedTag(double x, double y, double radius)
+    {
+        var program = new Program();
+        program.MoveTo(radius, 0);
+        program.LineTo(x - radius, 0);
+        program.ArcTo(x, radius, x - radius, radius, RotationType.CCW);
+        program.LineTo(x, y - radius);
+        program.ArcTo(x - radius, y, x - radius, y - radius, RotationType.CCW);
+        program.LineTo(radius, y);
+        program.ArcTo(0, y - radius, radius, y - radius, RotationType.CCW);
+        program.LineTo(0, radius);
+        program.ArcTo(radius, 0, radius, radius, RotationType.CCW);
+        return new Drawing("rounded", program);
+    }
 
     private static Plate PlateWith(Size size, Drawing occupant, double edge = 0)
     {
@@ -49,8 +69,9 @@ public class LeftoverFillZeroSpacingTests
             new[] { new NestItem { Drawing = filler, Quantity = quantity } },
             PlateFillService.DefaultStrategy, null, default);
 
-    /// <summary>The gaps under 0.001 between facing box edges, overlaps included.</summary>
-    private static List<double> Seams(IReadOnlyList<Part> parts)
+    /// <summary>The gaps under <paramref name="widest"/> between facing box edges, overlaps
+    /// included.</summary>
+    private static List<double> Seams(IReadOnlyList<Part> parts, double widest = 0.001)
     {
         var seams = new List<double>();
         var boxes = parts.Select(part => part.BoundingBox).ToList();
@@ -64,7 +85,7 @@ public class LeftoverFillZeroSpacingTests
                     seams.Add(System.Math.Abs(b.Bottom - a.Top));
             }
         }
-        return seams.Where(gap => gap < 0.001).ToList();
+        return seams.Where(gap => gap < widest).ToList();
     }
 
     [Theory]
@@ -126,5 +147,110 @@ public class LeftoverFillZeroSpacingTests
 
         Assert.Empty(result.Violations);
         Assert.Single(Assert.Single(result.Plates).Parts);
+    }
+
+    [Fact]
+    public void TagsThePolygonPassPlacesShareTheirEdges()
+    {
+        // A rounded tag in a corner; the polygon pass turns some of the new tags.
+        var plate = new Plate(new Size(15, 20))
+        {
+            PartSpacing = 0,
+            EdgeSpacing = new Spacing(0.25, 0.25),
+            Quadrant = 3,
+        };
+        var work = plate.WorkArea();
+        plate.Parts.Add(new Part(RoundedTag(5.125, 5.875, 0.5),
+            new Vector(work.Left, work.Bottom)));
+        var line = new CutOff(new Vector(work.Left + work.Length * 0.75, 0), CutOffAxis.Vertical);
+        plate.CutOffs.Add(line);
+        plate.RegenerateCutOffs(new CutOffSettings());
+
+        var result = PlateLeftoverFill.Run(new[] { plate }, new[]
+        {
+            new NestItem { Drawing = Rectangle(3.875, 3.125), Quantity = 10 },
+            new NestItem { Drawing = Rectangle(4, 2.875), Quantity = 20 },
+        }, PlateFillService.DefaultStrategy, null, default);
+
+        var added = Assert.Single(result.Plates).Parts;
+        Assert.Empty(result.Violations);
+        Assert.True(added.Count >= 12, $"{added.Count}");
+        var parts = plate.Parts.Where(part => !part.BaseDrawing.IsCutOff).Concat(added).ToList();
+        var seams = Seams(parts, 0.02);
+        Assert.NotEmpty(seams);
+        Assert.All(seams, gap => Assert.True(gap < 1e-9, $"{gap}"));
+    }
+
+    /// <summary>The widest gap <see cref="SeamCloser"/> closes.</summary>
+    private const double Closable = 7e-4;
+
+    [Theory]
+    [InlineData(0.5, 0)]
+    [InlineData(2, 0)] // Its end is one arc, highest between two chords.
+    [InlineData(0.5, 0.3)]
+    [InlineData(2, 1.1)]
+    public void ThePolygonPassPacksAgainstARoundedOccupantsBox(double radius, double angle)
+    {
+        var occupant = new Part(RoundedTag(6, 4, radius));
+        occupant.Rotate(angle);
+        occupant.UpdateBounds();
+        var box = occupant.BoundingBox;
+        // Off the 1e-4 grid.
+        occupant = occupant.CloneAtOffset(
+            new Vector(0.12345678 - box.Left, 0.23456789 - box.Bottom));
+        var plate = new Plate(new Size(8, 14)) { PartSpacing = 0 };
+        plate.Parts.Add(occupant);
+        // Nearly as tall as the sheet, so it only fits beside the occupant.
+        var filler = new NestItem { Drawing = Rectangle(4, 7.9), Quantity = 1 };
+        filler.RotationStart = filler.RotationEnd = 0;
+
+        var placed = LeftoverPolygonFill.Fill(plate, new[] { filler }, Array.Empty<Box>(),
+            Array.Empty<Part>(), default);
+
+        var gap = Assert.Single(placed).BoundingBox.Left - occupant.BoundingBox.Right;
+        Assert.InRange(gap, 0, Closable);
+    }
+
+    [Fact]
+    public void PartsInAnOccupantsNotchKeepOffIt()
+    {
+        // Legs of 2.4 leave a notch of 5.6 x 5.6 inside the occupant's box, which is the sheet.
+        var plate = PlateWith(new Size(8, 8), Angle(8, 8));
+
+        var result = Fill(plate, RoundedTag(1.8, 1.8, 0.2), 20);
+
+        var added = Assert.Single(result.Plates).Parts;
+        Assert.Empty(result.Violations);
+        Assert.Equal(9, added.Count);
+        Assert.All(added, part =>
+        {
+            Assert.True(part.BoundingBox.Left >= 2.4, $"{part.BoundingBox.Left}");
+            Assert.True(part.BoundingBox.Bottom >= 2.4, $"{part.BoundingBox.Bottom}");
+        });
+        Assert.All(Seams(added, 0.02), gap => Assert.InRange(gap, 0, Closable));
+    }
+
+    [Fact]
+    public void AFootprintHasNoRoomInAPieceSmallerThanItself()
+    {
+        // The corner a rounded occupant leaves at the sheet's edge, beside the rest of the sheet.
+        var corner = new PathD
+        {
+            new(-15.696, 0.32), new(-15.7662, 0.4418), new(-15.7662, 0.8168),
+            new(-15.831, 0.6176), new(-15.9583, 0.4423), new(-16.1336, 0.315),
+            new(-16.3336, 0.25), new(-15.5744, 0.25),
+        };
+        // The radii round differently; without the rule some leave false positions.
+        var tags = Enumerable.Range(50, 150).Select(thousandths => new NestJobPart(
+            $"tag {thousandths}", PartGeometrySnapshot.FromProgram(
+                RoundedTag(1.0252, 1.8617, thousandths / 1000.0).Program), 1));
+        var job = new NestJob(tags.ToList(),
+            new[] { new NestPlateStock("sheet", new Size(10, 21), null, 0) });
+        var orientations = PartCatalog.Build(job, flush: true)
+            .SelectMany(type => type.Orientations);
+        var boundary = new PackBoundary(new PathsD { corner }, 0, new Box(-20.75, 0.25, 20.5, 9.5),
+            new NoFitCache(0), flush: true);
+
+        Assert.All(orientations, orientation => Assert.Empty(boundary.InnerFit(orientation)));
     }
 }

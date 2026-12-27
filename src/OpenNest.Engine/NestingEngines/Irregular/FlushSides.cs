@@ -36,7 +36,11 @@ internal static class FlushSides
 
     /// <summary>Whether every sheet of the job is a rectangle without part spacing.</summary>
     public static bool Apply(NestJob job) =>
-        job.Plates.Count > 0 && job.Plates.All(s => s.PartSpacing <= 0 && s.Outline == null);
+        job.Plates.Count > 0 && job.Plates.All(Apply);
+
+    /// <summary>Whether the sheet is a rectangle without part spacing.</summary>
+    public static bool Apply(NestPlateStock stock) =>
+        stock.PartSpacing <= 0 && stock.Outline == null;
 
     /// <summary>The part of <paramref name="footprint"/> inside the box and its margin.</summary>
     public static PathD Cut(PathD footprint, Box box)
