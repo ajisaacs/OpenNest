@@ -334,6 +334,85 @@ public class FillerSearchTests
         Assert.Equal(2, result.Layout.Plates.Count);
     }
 
+    /// <summary>A plate that can take no part: its own overhangs the edge spacing, so any more
+    /// puts the part area past the work area.</summary>
+    private static Plate Overhung() => new(new Size(10, 10))
+    {
+        EdgeSpacing = new Spacing(1, 1),
+        Parts = { new Part(new Drawing("placed", Rectangle(10, 6)), new Vector(0, 0)) },
+    };
+
+    [Theory]
+    [InlineData(1, 40)]
+    [InlineData(2, 22)]
+    public void APlateThatCanTakeNoPartDoesNotStopTheOthers(int fillerCount, int sets)
+    {
+        var open = new Plate(new Size(20, 30)) { EdgeSpacing = new Spacing(1, 1) };
+        open.Parts.Add(new Part(new Drawing("placed", Rectangle(4, 4)), new Vector(1, 1)));
+        var outlined = Strip(2);
+        outlined.Outline = new SheetOutline(new[]
+        {
+            new Vector(0, 0), new Vector(15, 0), new Vector(0, 5),
+        });
+        var fillers = new[] { Filler("a", 4, 3), Filler("b", 3, 3) }.Take(fillerCount).ToArray();
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { outlined, Overhung(), open }, fillers, progress: progress);
+
+        Assert.Equal(sets, result.Sets);
+        Assert.Same(open, Assert.Single(result.Layout.Plates).Plate);
+        Assert.Same(outlined, Assert.Single(result.Layout.Skipped));
+        Assert.All(progress, p => Assert.Equal(3, p.PlateNumber));
+        Assert.InRange(FillsTried(progress), 0, 5);
+    }
+
+    [Fact]
+    public void APlateThatTakesOnlyOneOfTheFillersIsUsed()
+    {
+        var fillers = new[] { Filler("long", 10, 5), Cell("short") };
+
+        var result = Search(new[] { Strip(1), Strip(2) }, fillers);
+
+        Assert.Equal(1, result.Sets);
+        Assert.Equal(2, result.Layout.Plates.Count);
+    }
+
+    /// <summary>Plates that stop the search as soon as the first one is read.</summary>
+    private sealed class StoppingPlates(Plate[] plates, CancellationTokenSource stop)
+        : IReadOnlyList<Plate>
+    {
+        public int Read { get; private set; }
+
+        public int Count => plates.Length;
+
+        public Plate this[int index] => plates[index];
+
+        public IEnumerator<Plate> GetEnumerator()
+        {
+            foreach (var plate in plates)
+            {
+                Read++;
+                stop.Cancel();
+                yield return plate;
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() =>
+            GetEnumerator();
+    }
+
+    [Fact]
+    public void StoppingIsHeardWhilePlatesAreTriedOut()
+    {
+        using var stop = new CancellationTokenSource();
+        var plates = new StoppingPlates(new[] { Strip(2), Strip(2) }, stop);
+
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => Search(plates, new[] { Cell("a") }, token: stop.Token));
+
+        Assert.Equal(1, plates.Read);
+    }
+
     [Fact]
     public void MessagesKeepTheNestsPlateNumbers()
     {
