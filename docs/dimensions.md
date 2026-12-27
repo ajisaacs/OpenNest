@@ -12,7 +12,8 @@ A drawing can carry dimensions, shown in the CAD Converter:
 - Dimensions added by clicking: the bottom bar's **Dimension** button starts a mode with the
   [plate Dimension tool](#plate-dimension-tool)'s pick rules (`DimensionPicker`, shared by both)
   over the entities that are cut or etched. A line then empty space gives its length, a second
-  line or a point the distance, a circle its diameter and an arc its radius. The mode stays on
+  line or a point the distance, a circle its diameter and an arc its radius, or its distance from
+  a line clicked next. The mode stays on
   until the button or Escape ends it (Escape drops a pick in progress first); the next step is
   written in the view's top left corner. Dimensioning the same thing again moves its dimension.
 
@@ -109,7 +110,10 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
   reads "the lines meet: click a line that does not touch it, or empty space for its length".
   A circle or full-circle arc gives a
   diameter, a partial arc a radius kept on its sweep, laid out by `DimensionBuilder` as in the
-  converter.
+  converter. Clicking a line instead of placing it measures the line's distance from the
+  curve's center, or from the tangent point within 8 pixels of where the curve was clicked
+  when its radius is at least 24 pixels; it is stored like the same distance picked line
+  first. A line through that point is passed over.
 - Placed dimensions: with no pick in progress, pressing one by its value or its line (within 6
   pixels, unless other geometry is nearer) selects it and dragging moves it without a jump;
   the measured geometry stays the same. Delete removes the selected one and never the plate's

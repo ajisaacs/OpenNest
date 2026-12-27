@@ -10,8 +10,9 @@ namespace OpenNest.Desktop.Interaction;
 /// length, a second line for the distance between them, or a snap point (an end, middle or
 /// center) for its perpendicular distance from the line extended; anywhere on a circle or arc
 /// measures to its tangent point or center, whichever is nearest the pointer. Click a circle for
-/// its diameter or an arc for its radius. Once measured, the dimension follows the pointer and a
-/// click places it. The owner keeps the placed dimensions.
+/// its diameter or an arc for its radius, or then a line for the distance between them, from the
+/// curve's center or the tangent point it was clicked at. Once measured, the dimension follows the
+/// pointer and a click places it. The owner keeps the placed dimensions.
 /// </summary>
 public sealed class DimensionPicker
 {
@@ -30,10 +31,19 @@ public sealed class DimensionPicker
     public const string SecondHint =
         "click a point or a second line, or empty space for its length";
     public const string PlaceHint = "click to place the dimension";
+    public const string CurveHint =
+        "click to place the dimension, or click a line for its distance";
+
+    // How large a curve's radius must be, in pixels, for a click on it to tell its tangent
+    // points from the rest of it; on a smaller one every click means the center.
+    private const double TangentRadiusPixels = 3 * SnapPixels;
 
     private readonly Func<double, double> pixelsToWorld;
     private DimensionTargets targets = DimensionTargets.None;
     private DimensionPick measured;
+    private Vector tracked;
+    private Vector curvePoint;
+    private double? tangentTolerance;
     private string refusal;
 
     /// <param name="pixelsToWorld">Maps a length in pixels to a world length.</param>
@@ -90,10 +100,13 @@ public sealed class DimensionPicker
     /// <summary>Shows what a click at <paramref name="world"/> would pick or place.</summary>
     public void Track(Vector world)
     {
+        tracked = world;
         var entity = (Entity)null;
         var snap = (DimensionSnap?)null;
         if (First != null)
             (entity, snap) = SecondPickAt(world);
+        else if (measured?.Curve != null)
+            (entity, snap) = LineFromCurveAt(world);
         else if (measured == null)
             entity = targets.EntityAt(world, pixelsToWorld(HitPixels));
         if (!ReferenceEquals(entity, HoverEntity) || !Equals(snap, HoverSnap))
@@ -110,6 +123,11 @@ public sealed class DimensionPicker
     /// <returns>What the click placed there, or null.</returns>
     public DimensionPick Press()
     {
+        if (LineCandidate() is { } distance)
+        {
+            measured = distance;
+            return null;
+        }
         if (measured != null)
         {
             var placed = Preview is { IsValid: true } ? measured : null;
@@ -127,8 +145,36 @@ public sealed class DimensionPicker
         if (HoverEntity is Line line)
             First = line;
         else if (HoverEntity != null && DimensionBuilder.IsRadialTarget(HoverEntity))
+        {
             measured = DimensionPick.OfCurve(HoverEntity);
+            curvePoint = tracked;
+            tangentTolerance = Radius(HoverEntity) >= pixelsToWorld(TangentRadiusPixels)
+                ? pixelsToWorld(SnapPixels)
+                : null;
+        }
     }
+
+    /// <summary>
+    /// The line under the pointer and the point of the picked curve it would be measured from:
+    /// the tangent point the curve was clicked at, else its center. Null for both when there is
+    /// no line, or it has no distance from that point.
+    /// </summary>
+    private (Entity Entity, DimensionSnap? Snap) LineFromCurveAt(Vector world)
+    {
+        if (targets.EntityAt(world, pixelsToWorld(HitPixels)) is not Line line)
+            return (null, null);
+        var snap = targets.CurvePointFrom(line, measured.Curve, curvePoint, tangentTolerance);
+        return snap == null ? (null, null) : (line, snap);
+    }
+
+    private static double Radius(Entity curve) =>
+        curve is Circle circle ? circle.Radius : ((Arc)curve).Radius;
+
+    /// <summary>The distance between the picked curve and the line under the pointer, or null.</summary>
+    private DimensionPick LineCandidate() =>
+        measured?.Curve != null && HoverEntity is Line line && HoverSnap is { } snap
+            ? DimensionPick.ToPoint(line, snap)
+            : null;
 
     private DimensionPick PickSecond()
     {
@@ -180,7 +226,7 @@ public sealed class DimensionPicker
     private DimensionLayout PreviewAt(Vector world)
     {
         if (measured != null)
-            return measured.LayoutAt(world, RadialMinimum);
+            return (LineCandidate() ?? measured).LayoutAt(world, RadialMinimum);
         if (First == null)
             return null;
         var candidate = Candidate() ?? DimensionPick.OfLength(First);
@@ -190,7 +236,11 @@ public sealed class DimensionPicker
     private string StepHint()
     {
         if (measured != null)
-            return PlaceHint;
+        {
+            if (LineCandidate() != null)
+                return $"click the line for its distance from the {SnapName(HoverSnap.Value.Kind)}";
+            return measured.Curve != null ? CurveHint : PlaceHint;
+        }
         if (First != null)
         {
             if (HoverSnap is { } snap)

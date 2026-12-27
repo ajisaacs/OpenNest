@@ -164,6 +164,18 @@ public class DimensionToolTests
         Assert.Equal(value, Last.DisplayText);
     }
 
+    [Fact]
+    public void A_circle_then_a_line_measures_between_them()
+    {
+        host.Click(32.5, 53);
+        host.Click(23, 50);
+        Assert.Equal(DimensionTool.PlaceHint, tool.Hint);
+        host.Click(35, 51.5);
+
+        Assert.Equal("3.000", Assert.Single(tool.Placed).DisplayText);
+        Assert.False(tool.IsBusy);
+    }
+
     // A 13.5 flange far larger than the snap distance: its outline is split between them.
     [Theory]
     [InlineData(20, "56.750")]

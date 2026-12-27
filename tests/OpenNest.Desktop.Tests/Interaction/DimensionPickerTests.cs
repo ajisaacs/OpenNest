@@ -94,6 +94,59 @@ public class DimensionPickerTests
             d => Assert.True(DimensionBuilder.Layout(Part, d).IsValid));
     }
 
+    // The hole's radius is 20 pixels, too small to tell its tangent points apart, and the corner
+    // arc's 40.
+    [Theory]
+    [InlineData(5, 3, DimensionAnchor.Center, 3)]
+    [InlineData(4, 4, DimensionAnchor.Center, 3)]
+    [InlineData(9.414, 5.414, DimensionAnchor.Center, 4)]
+    [InlineData(8.1, 6, DimensionAnchor.End, 6)]
+    public void A_curve_then_a_line_measures_from_its_center_or_the_tangent_point_clicked(
+        double x, double y, DimensionAnchor anchor, double value)
+    {
+        Assert.Null(Click(x, y));
+        Assert.Equal(DimensionPicker.CurveHint, picker.Hint);
+        picker.Track(new Vector(2, 0));
+        Assert.Contains("line", picker.Hint);
+        Assert.Equal(value, picker.Preview.Value, 12);
+
+        Assert.Null(Click(2, 0));
+        Assert.Equal(DimensionPicker.PlaceHint, picker.Hint);
+        var stored = Click(12, 2)!;
+
+        Assert.Equal(DimensionKind.Aligned, stored.Kind);
+        Assert.Equal((Bottom.Id, anchor), (stored.EntityId, stored.Anchor));
+        Assert.Equal(value, DimensionBuilder.Layout(Part, stored).Value, 12);
+        Assert.False(picker.IsPicking);
+    }
+
+    [Fact]
+    public void A_curve_then_a_line_stores_the_same_as_the_line_then_its_center()
+    {
+        Click(2, 0);
+        Click(4, 3);
+        var lineFirst = Click(12, 2)!;
+        Click(5, 3);
+        Click(2, 0);
+
+        var curveFirst = Click(12, 2)!;
+
+        Assert.True(curveFirst.MeasuresSameAs(lineFirst));
+        Assert.Equal(lineFirst.Offset, curveFirst.Offset, 12);
+    }
+
+    [Fact]
+    public void A_line_through_the_center_is_passed_over_and_the_diameter_placed()
+    {
+        var through = WithId(new Line(6, 3, 9, 3));
+        picker.Targets = DimensionTargets.FromEntities([Hole, through]);
+        Click(4, 4);
+
+        var stored = Click(7, 3)!;
+
+        Assert.Equal(DimensionKind.Diameter, stored.Kind);
+    }
+
     [Fact]
     public void An_entity_without_an_id_cannot_be_picked()
     {

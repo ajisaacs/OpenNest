@@ -325,7 +325,9 @@ are left as drawn.
       left edge, then the right side of a flange, to measure to the flange's far edge. Point
       at the side facing the line for its near edge, or at the top, bottom or center for its
       center. An arc offers only the edges it reaches.
-    - Click a circle for its diameter (Ø) or an arc for its radius (R).
+    - Click a circle or arc, then a line: the distance from its center to the line. On a large
+      circle, click right at the near or far side to measure from there instead.
+    - Click a circle, then empty space, for its diameter (Ø), or an arc for its radius (R).
 
     The dimension then follows the pointer in orange; click to place it, and it turns blue
     once the pointer leaves it. To move a placed dimension, drag it by its value or its line;

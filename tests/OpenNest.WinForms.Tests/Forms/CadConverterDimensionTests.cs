@@ -300,6 +300,33 @@ public class CadConverterDimensionTests
     });
 
     [Fact]
+    public void DimensionButton_AHoleThenAnEdge_MeasuresFromItsCenterOrTheSideClicked() => ArchUnitsTests.RunSta(() =>
+    {
+        var part = Part();
+        part.SourceEntities!.Add(new Circle(4, 3, 1) { Layer = part.SourceEntities[0].Layer });
+        using var form = new DimensionTestForm();
+        Show(form);
+        form.LoadDrawings([part]);
+        var view = Field<EntityView>(form, "entityView1");
+        Field<CheckBox>(form, "btnDimension").Checked = true;
+        Application.DoEvents(); // Loading a drawing queues its filters, which would drop a pick.
+
+        // Between the hole's sides, then right at its far side.
+        Click(view, 4 + System.Math.Sqrt(0.5), 3 + System.Math.Sqrt(0.5));
+        Click(view, 0, 1.5);
+        Click(view, 2, 7);
+        Click(view, 5, 3);
+        Click(view, 0, 1.5);
+        Click(view, 2, 8);
+
+        Assert.Equal(new[] { 4.0, 5.0 }, view.DimensionLayouts.Select(l => System.Math.Round(l.Value, 9)));
+        var stored = Field<FileListControl>(form, "fileList").SelectedItem!.Dimensions;
+        Assert.All(stored, d => Assert.Equal(DimensionKind.Aligned, d.Kind));
+        Assert.Equal(DimensionAnchor.Center, stored[0].Anchor);
+        form.Close();
+    });
+
+    [Fact]
     public void DimensionButton_AndTheOtherPickModes_TurnEachOtherOff() => ArchUnitsTests.RunSta(() =>
     {
         using var form = new DimensionTestForm();

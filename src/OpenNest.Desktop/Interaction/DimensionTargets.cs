@@ -147,11 +147,21 @@ public sealed class DimensionTargets
     /// </summary>
     public DimensionSnap? CurveSnapFrom(Line first, Entity curve, Vector world)
     {
-        var centers = snaps.Where(s =>
-            s.Kind == DimensionSnapKind.Center && ReferenceEquals(s.Source, curve));
         return Nearest(first, world, double.PositiveInfinity,
-            centers.Concat(Tangents(first, curve)));
+            Centers(curve).Concat(Tangents(first, curve)));
     }
+
+    /// <summary>
+    /// The tangent point of <paramref name="curve"/> within <paramref name="tolerance"/> of
+    /// <paramref name="clicked"/> (none when that is null), else its center; null when that has no
+    /// distance from <paramref name="line"/> extended.
+    /// </summary>
+    public DimensionSnap? CurvePointFrom(Line line, Entity curve, Vector clicked, double? tolerance) =>
+        (tolerance is { } near ? Nearest(line, clicked, near, Tangents(line, curve)) : null)
+            ?? Nearest(line, clicked, double.PositiveInfinity, Centers(curve));
+
+    private IEnumerable<DimensionSnap> Centers(Entity curve) =>
+        snaps.Where(s => s.Kind == DimensionSnapKind.Center && ReferenceEquals(s.Source, curve));
 
     private static IEnumerable<DimensionSnap> Tangents(Line first, Entity curve) =>
         LinearMeasure.TangentPoints(first, curve)

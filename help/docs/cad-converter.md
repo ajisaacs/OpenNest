@@ -102,7 +102,9 @@ What you click decides what's measured:
 - **Between two lines:** click one line, then the other, then where to put the dimension.
 - **From a line to a point:** click the line, then the end or middle of a line, the center of
   a hole, or the edge of a hole or arc. This is how to locate a hole from the edge of a part.
-- **A hole or radius:** click the circle or arc, then where to put the dimension.
+- **From a hole or arc to a line:** click the circle or arc, then the line. This measures from
+  the center. On a large circle, click right at the near or far side to measure from there.
+- **A hole or radius:** click the circle or arc, then empty space where the dimension should go.
 
 **Dimension** stays on so you can add several. ++esc++ cancels a pick, and ++esc++ again (or
 the button) turns it off. ++delete++ removes the dimension you just placed or clicked.
