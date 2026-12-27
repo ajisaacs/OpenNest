@@ -64,6 +64,12 @@ offset, labeled with an `R` or
 `Ø` prefix, three decimals and the unit. Its saved lengths and distances keep their line where
 the CAD Converter put it, with a level boxed label. A label moved past an end there, or too long
 to fit between the arrows on the page, sits past an end with the arrows outside pointing in.
+Side by side, a saved length whose line would run under a shorter one's label is moved out to a
+row of its own. Saved labels that would still overlap, or cover another's arrowhead, are moved apart, never off their own line: a length's
+label slides along its line or past an end, and a radius or diameter's leader runs longer. The
+spot chosen is near and hides little of the part and the other dimensions; the others
+stay put. When there is no room the part is drawn smaller, down to 60%, and past that
+labels may still overlap.
 What each measures is found by ID among the unsuppressed source
 entities with roles applied, then put on the part by `Drawing.ToProgramFrame`, so an offset or
 rotated program keeps its dimensions. A dimension that does not resolve is left out. Saved overall

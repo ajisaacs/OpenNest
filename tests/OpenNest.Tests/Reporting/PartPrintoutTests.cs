@@ -458,6 +458,104 @@ public sealed class PartPrintoutTests : IDisposable
         }
     }
 
+    private static bool Overlaps(XRect a, XRect b) =>
+        a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom;
+
+    // Each saved label's center is still on its own dimension line; returns their boxes.
+    private static List<XRect> AssertApartOnTheirLines(PrintoutDrawingLayout layout, IReadOnlyList<LinearLabel> linears)
+    {
+        var boxes = layout.Labels.Select(label => label.Box).ToList();
+        for (var i = 0; i < boxes.Count; i++)
+        {
+            for (var k = i + 1; k < boxes.Count; k++)
+                Assert.False(Overlaps(boxes[i], boxes[k]), $"{i} {boxes[i]} and {k} {boxes[k]}");
+        }
+        for (var i = 0; i < linears.Count; i++)
+        {
+            var from = layout.Arrows[2 * i].Tip;
+            var along = layout.Arrows[2 * i + 1].Tip - from;
+            Assert.Equal(linears[i].Dimension.LineEnd.X - linears[i].Dimension.LineStart.X, along.X / layout.Fit.Scale, 6);
+            along.Normalize();
+            var center = new XPoint(boxes[i].X + boxes[i].Width / 2, boxes[i].Y + boxes[i].Height / 2) - from;
+            Assert.Equal(0, along.X * center.Y - along.Y * center.X, 6);
+        }
+        return boxes;
+    }
+
+    [Fact]
+    public void Dimensions_LinesTooCloseToTellApart_GetRowsWithTheShorterNearerThePart()
+    {
+        // Lines 0.1 apart, far closer than a label is tall.
+        LinearLabel[] linears = [Linear(0, -3, 5, -3), Linear(0, -3.1, 6, -3.1), Linear(0, 13, 5, 13)];
+
+        var layout = LayoutWith(new XRect(100, 100, 484, 440), linears);
+
+        var boxes = AssertApartOnTheirLines(layout, linears);
+        // The shorter one and the one near no other keep their saved place; all stay centered.
+        Assert.Equal(layout.Fit.Point(0, -3), layout.Arrows[0].Tip);
+        Assert.Equal(layout.Fit.Point(0, 13), layout.Arrows[4].Tip);
+        Assert.Equal(layout.Fit.Point(2.5, 0).X, boxes[0].X + boxes[0].Width / 2, 6);
+        Assert.Equal(layout.Fit.Point(3, 0).X, boxes[1].X + boxes[1].Width / 2, 6);
+        // The longer one's line runs clear below the shorter one's label.
+        Assert.True(layout.Arrows[2].Tip.Y > boxes[0].Bottom);
+    }
+
+    [Fact]
+    public void Dimensions_AChainKeepsOneLine_WithNoValueOverAnArrow()
+    {
+        LinearLabel[] linears = [Linear(0, -3, 4, -3), Linear(4, -3, 4.3, -3)];
+
+        var layout = LayoutWith(new XRect(100, 100, 484, 440), linears);
+
+        // End to end they keep one line; the short one's label is past an end, over neither arrow.
+        var box = AssertApartOnTheirLines(layout, linears)[1];
+        Assert.Equal(layout.Fit.Point(4, -3), layout.Arrows[2].Tip);
+        Assert.True(box.Left > layout.Fit.Point(4.3, -3).X || box.Right < layout.Fit.Point(4, -3).X - PrintoutDimensions.ArrowLength);
+    }
+
+    [Fact]
+    public void Dimensions_DiametersThatWouldOverlap_MoveOutAlongTheirLeaders()
+    {
+        var geometry = Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program);
+        // Concentric, dimensioned at the same place.
+        var radials = new[] { 1.0, 0.8 }
+            .Select(radius => new RadialLabel(
+                new PrintoutRadialDimension(true, new ReportPoint(5, 5), radius, 0.5, 2), "D"))
+            .ToList();
+
+        var layout = PrintoutDimensions.Layout(geometry, new XRect(100, 100, 484, 440), "L", "W",
+            _ => new XSize(30, 9), radials);
+
+        Assert.False(Overlaps(layout.Labels[0].Box, layout.Labels[1].Box));
+        var leader = layout.Lines[1].B - layout.Fit.Point(5, 5);
+        Assert.True(leader.Length > 2 * layout.Fit.Scale);
+        Assert.Equal(-0.5, System.Math.Atan2(leader.Y, leader.X), 6); // Page Y runs down.
+    }
+
+    [Fact]
+    public void Dimensions_CrowdedValuesNeverOverlapOnAPage()
+    {
+        var area = new XRect(100, 100, 484, 440);
+        var random = new Random(7);
+        double Next(double from, double to) => from + random.NextDouble() * (to - from);
+        for (var trial = 0; trial < 400; trial++)
+        {
+            // Five dimensions within a label's height or so of each other, some short, some slanted.
+            var (x, y) = (Next(-2, 9), Next(-3, 12));
+            var linears = Enumerable.Range(0, 5).Select(_ =>
+            {
+                var (x1, y1) = (x + Next(-0.3, 0.3), y + Next(-0.3, 0.3));
+                return Linear(x1, y1, x1 + Next(0.1, 5), y1 + (random.Next(3) == 0 ? Next(-3, 3) : 0));
+            }).ToArray();
+
+            var layout = LayoutWith(area, linears);
+
+            AssertApartOnTheirLines(layout, linears);
+            Assert.All(layout.Labels, label => Assert.True(Contains(area, label.Box), $"{trial}: {label.Box}"));
+            Assert.All(layout.Lines, line => Assert.True(Contains(area, line.A) && Contains(area, line.B), $"{trial}"));
+        }
+    }
+
     private static void AssertNear(double x, double y, ReportPoint point)
     {
         Assert.Equal(x, point.X, 6);

@@ -26,9 +26,10 @@ internal sealed record LinearLabel(PrintoutLinearDimension Dimension, string Tex
 /// CAD Converter draws them: a leader at the saved angle, arrows on the curve and the label past the
 /// leader's end, all where the CAD Converter put them. Saved lengths and distances keep their line
 /// where the CAD Converter put it, with a level label; one too short on the page for its label and
-/// arrows has them outside instead. The overall dimensions sit outside every saved one.
+/// arrows has them outside instead. Saved lines too close to tell apart are drawn in rows, and
+/// labels that would still overlap are moved apart, each along its own line or leader. The overall dimensions sit outside every saved one.
 /// </summary>
-internal static class PrintoutDimensions
+internal static partial class PrintoutDimensions
 {
     // Page points; the Shape Library's screen sizes in pixels.
     internal const double Gap = 18;
@@ -76,9 +77,10 @@ internal static class PrintoutDimensions
         var lengthSpill = 0.0;
         var widthSpill = 0.0;
 
-        // How far saved dimensions' labels, arrows and overruns hang past the content on each side. A smaller scale only brings a
-        // leader's end nearer the content's edge, so each pass can only grow these; if they have
-        // not settled, every label is assumed to sit on the edge it points past.
+        // How far saved dimensions' labels, arrows and overruns hang past the content on each side. A
+        // smaller scale only brings a leader's end nearer the content's edge, so each pass can only
+        // grow these; if they have not settled, every label is assumed to sit on the edge it points
+        // past.
         var overhang = new Overhang();
 
         Fit Place()
@@ -92,6 +94,20 @@ internal static class PrintoutDimensions
                 area.Y + (area.Height - groupHeight) / 2 + overhang.Top);
         }
 
+        List<ISavedDimension> Saved(Fit at)
+        {
+            var rows = Rows(at, linears, linearSizes, middle);
+            return
+            [
+                .. radials.Select((radial, i) => new SavedRadial(at, radial, radialSizes[i])),
+                .. linears.Select((linear, i) => new SavedLinear(at, linear, linearSizes[i], middle, rows[i])),
+            ];
+        }
+
+        bool HasRoom() =>
+            area.Width - right - 2 * lengthSpill - overhang.Left - overhang.Right > 0
+            && area.Height - below - 2 * widthSpill - overhang.Top - overhang.Bottom > 0;
+
         var fit = default(Fit);
         var settled = false;
         for (var pass = 0; pass < 8 && !settled; pass++)
@@ -103,8 +119,8 @@ internal static class PrintoutDimensions
             var next = overhang;
             for (var i = 0; i < radials.Count; i++)
                 next = next.Include(rect, RadialLabelBox(fit, radials[i].Dimension, radialSizes[i]));
-            for (var i = 0; i < linears.Count; i++)
-                next = next.Include(rect, DrawLinear(fit, linears[i], linearSizes[i], middle).Bounds);
+            foreach (var linear in Saved(fit).OfType<SavedLinear>())
+                next = next.Include(rect, linear.Drawn.Bounds);
             settled = nextLengthSpill <= lengthSpill && nextWidthSpill <= widthSpill && next == overhang;
             lengthSpill = System.Math.Max(lengthSpill, nextLengthSpill);
             widthSpill = System.Math.Max(widthSpill, nextWidthSpill);
@@ -121,27 +137,54 @@ internal static class PrintoutDimensions
             // A saved dimension reaches farthest past its own points with its label centered, with it
             // outside, or shrunk to nothing, where only its fixed page sizes are left.
             var shrunk = fit with { Scale = fit.Scale * 1e-6 };
-            foreach (var (linear, size) in linears.Zip(linearSizes))
+            // Shrunk, its line is also moved the most rows out.
+            var rows = Rows(shrunk, linears, linearSizes, middle);
+            for (var i = 0; i < linears.Count; i++)
             {
+                var (linear, size) = (linears[i], linearSizes[i]);
                 foreach (var (at, outside) in new[] { (fit, false), (fit, true), (shrunk, true) })
                 {
                     overhang = overhang.Include(Enclose(ModelPoints(linear.Dimension).Select(at.Point)),
-                        DrawLinear(at, linear, size, middle, outside).Bounds);
+                        DrawLinear(at, linear, size, SavedSpot(at, linear, size, middle, outside), rows[i]).Bounds);
                 }
             }
             fit = Place();
         }
 
+        // What Place left for the content and its overhang; the overall dimensions go outside it.
+        XRect Reserved(Fit at)
+        {
+            var rect = at.Rect(content);
+            return new XRect(rect.X - overhang.Left, rect.Y - overhang.Top,
+                rect.Width + overhang.Left + overhang.Right, rect.Height + overhang.Top + overhang.Bottom);
+        }
+
+        var (saved, overlaps) = Separate(Saved(fit), geometry, fit, Reserved(fit));
+        // Labels with nowhere to go get a wider margin, at the cost of a smaller part.
+        var (settledFit, settledOverhang) = (fit, overhang);
+        for (var step = 1; overlaps > 0 && step <= MaxMarginSteps; step++)
+        {
+            var margin = step * MarginStep;
+            overhang = new Overhang(settledOverhang.Left + margin, settledOverhang.Top + margin,
+                settledOverhang.Right + margin, settledOverhang.Bottom + margin);
+            if (!HasRoom())
+                break;
+            var smaller = Place();
+            if (smaller.Scale < settledFit.Scale * SmallestShrink)
+                break;
+            var (moved, left) = Separate(Saved(smaller), geometry, smaller, Reserved(smaller));
+            var fits = moved.All(drawn => Holds(Reserved(smaller), drawn.Bounds));
+            if (fits && left < overlaps)
+                (fit, saved, overlaps) = (smaller, moved, left);
+        }
+
         var lines = new List<(XPoint, XPoint)>();
         var arrows = new List<(XPoint, XPoint)>();
         var labels = new List<DimensionLabel>();
-        for (var i = 0; i < radials.Count; i++)
-            AddRadial(fit, radials[i], radialSizes[i], lines, arrows, labels);
         // Overall dimensions sit outside the saved ones too.
-        var part = labels.Aggregate(fit.Rect(bounds), (rect, label) => XRect.Union(rect, label.Box));
-        for (var i = 0; i < linears.Count; i++)
+        var part = fit.Rect(bounds);
+        foreach (var drawn in saved)
         {
-            var drawn = DrawLinear(fit, linears[i], linearSizes[i], middle);
             lines.AddRange(drawn.Lines);
             arrows.AddRange(drawn.Arrows);
             labels.Add(drawn.Label);
@@ -177,16 +220,18 @@ internal static class PrintoutDimensions
     /// with arrows on the curve. A diameter's tails cross the circle; a radius's runs toward the
     /// label when it is outside the curve and toward the center otherwise, and its center is marked.
     /// </summary>
-    private static void AddRadial(Fit fit, RadialLabel radial, XSize labelSize, List<(XPoint, XPoint)> lines,
-        List<(XPoint, XPoint)> arrows, List<DimensionLabel> labels)
+    /// <param name="extra">How far past its saved end the leader runs, in points.</param>
+    private static DrawnDimension DrawRadial(Fit fit, RadialLabel radial, XSize labelSize, double extra)
     {
+        var lines = new List<(XPoint, XPoint)>();
+        var arrows = new List<(XPoint, XPoint)>();
         var dimension = radial.Dimension;
         var cos = System.Math.Cos(dimension.Angle);
         var sin = System.Math.Sin(dimension.Angle);
         var center = fit.Point(dimension.Center);
         var arrow = fit.Point(dimension.Center.X + cos * dimension.Radius, dimension.Center.Y + sin * dimension.Radius);
         var far = fit.Point(dimension.Center.X - cos * dimension.Radius, dimension.Center.Y - sin * dimension.Radius);
-        var end = fit.Point(LeaderEnd(dimension));
+        var end = LeaderEnd(fit, dimension, extra);
         lines.Add((dimension.Diameter ? far : center, end));
         if (dimension.Diameter)
         {
@@ -200,33 +245,31 @@ internal static class PrintoutDimensions
             lines.Add((new XPoint(center.X, center.Y - CenterMark), new XPoint(center.X, center.Y + CenterMark)));
         }
 
-        labels.Add(new DimensionLabel(RadialLabelBox(fit, dimension, labelSize), radial.Text));
+        var box = RadialLabelBox(fit, dimension, labelSize, extra);
+        return new DrawnDimension(lines, arrows, new DimensionLabel(box, radial.Text), box);
+    }
+
+    private static XPoint LeaderEnd(Fit fit, PrintoutRadialDimension dimension, double extra)
+    {
+        var end = fit.Point(LeaderEnd(dimension));
+        return new XPoint(end.X + System.Math.Cos(dimension.Angle) * extra,
+            end.Y - System.Math.Sin(dimension.Angle) * extra); // Page Y runs down.
     }
 
     /// <summary>A radial label's box: its center past the leader's end, its near side <see cref="RadialLabelGap"/> away.</summary>
-    private static XRect RadialLabelBox(Fit fit, PrintoutRadialDimension dimension, XSize size)
+    private static XRect RadialLabelBox(Fit fit, PrintoutRadialDimension dimension, XSize size, double extra = 0)
     {
         var cos = System.Math.Cos(dimension.Angle);
         var sin = System.Math.Sin(dimension.Angle);
-        var end = fit.Point(LeaderEnd(dimension));
+        var end = LeaderEnd(fit, dimension, extra);
         var reach = LabelReach(size, dimension.Angle);
         var center = new XPoint(end.X + cos * reach, end.Y - sin * reach); // Page Y runs down.
         return new XRect(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
     }
 
-    /// <summary>A saved length or distance as drawn, and the box around all of it.</summary>
-    private sealed record LinearDrawing(IReadOnlyList<(XPoint A, XPoint B)> Lines,
-        IReadOnlyList<(XPoint Tip, XPoint From)> Arrows, DimensionLabel Label)
-    {
-        // The arrows lie along the lines, so only their half width is added.
-        public XRect Bounds { get; } = Enclose(Lines.SelectMany(line => new[] { line.A, line.B })
-            .SelectMany(p => new[]
-            {
-                new XPoint(p.X - ArrowHalfWidth, p.Y - ArrowHalfWidth),
-                new XPoint(p.X + ArrowHalfWidth, p.Y + ArrowHalfWidth),
-            })
-            .Concat([Label.Box.TopLeft, Label.Box.BottomRight]));
-    }
+    /// <summary>A saved dimension as drawn, and the box around it that the overall ones stay outside.</summary>
+    private sealed record DrawnDimension(IReadOnlyList<(XPoint A, XPoint B)> Lines,
+        IReadOnlyList<(XPoint Tip, XPoint From)> Arrows, DimensionLabel Label, XRect Bounds);
 
     private static IEnumerable<ReportPoint> ModelPoints(PrintoutLinearDimension dimension)
     {
@@ -246,58 +289,97 @@ internal static class PrintoutDimensions
     }
 
     /// <summary>
-    /// A saved length or distance: its line, extension lines from near the measured points, and a
-    /// level label centered on the line between arrows. A label moved past an end in the CAD
-    /// Converter, or too long to fit between the arrows on the page, sits past an end with the
-    /// arrows outside pointing in; one that did not fit goes past the end farther from
+    /// A saved length's line on the page: its start, its direction, its length, and how much of it
+    /// a label covers.
+    /// </summary>
+    private readonly record struct PageLine(XPoint Start, XVector Along, double Length, double Covered)
+    {
+        public static PageLine Of(Fit fit, PrintoutLinearDimension dimension, XSize size)
+        {
+            var start = fit.Point(dimension.LineStart);
+            // From the model, so the direction holds at any scale.
+            var along = new XVector(dimension.LineEnd.X - dimension.LineStart.X,
+                dimension.LineStart.Y - dimension.LineEnd.Y); // Page Y runs down.
+            along.Normalize();
+            var covered = System.Math.Min(
+                along.X == 0 ? double.MaxValue : size.Width / System.Math.Abs(along.X),
+                along.Y == 0 ? double.MaxValue : size.Height / System.Math.Abs(along.Y));
+            return new PageLine(start, along, (fit.Point(dimension.LineEnd) - start).Length, covered);
+        }
+
+        /// <summary>The nearest a label's center comes to an end between the arrows.</summary>
+        public double Inset => Covered / 2 + ArrowLength;
+
+        /// <summary>The nearest a label's center comes to an end past it, clear of the arrow there.</summary>
+        public double Outset => Covered / 2 + OutsideRun;
+
+        public bool FitsLabel => Length >= 2 * Inset;
+    }
+
+    /// <summary>
+    /// Where a saved length's label belongs, as its center's distance along the line from its start:
+    /// in the middle, or past an end when it was moved there in the CAD Converter or is too long to
+    /// fit between the arrows on the page. One that did not fit goes past the end farther from
     /// <paramref name="middle"/>, the part's middle.
     /// </summary>
-    private static LinearDrawing DrawLinear(Fit fit, LinearLabel linear, XSize size, ReportPoint middle,
-        bool outside = false)
+    private static double SavedSpot(Fit fit, LinearLabel linear, XSize size, ReportPoint middle, bool outside = false)
     {
         var dimension = linear.Dimension;
-        var a = fit.Point(dimension.LineStart);
-        var b = fit.Point(dimension.LineEnd);
-        var length = (b - a).Length;
-        // From the model, so the direction holds at any scale.
-        var along = new XVector(dimension.LineEnd.X - dimension.LineStart.X,
-            dimension.LineStart.Y - dimension.LineEnd.Y); // Page Y runs down.
-        along.Normalize();
-        // How much of the line the label covers.
-        var covered = System.Math.Min(
-            along.X == 0 ? double.MaxValue : size.Width / System.Math.Abs(along.X),
-            along.Y == 0 ? double.MaxValue : size.Height / System.Math.Abs(along.Y));
+        var line = PageLine.Of(fit, dimension, size);
+        if (!outside && dimension.OutsideLabel == null && line.FitsLabel)
+            return line.Length / 2;
 
-        var lines = new List<(XPoint, XPoint)>();
+        // Chosen from the model, so rounding cannot change the side with the scale.
+        var (start, end) = (dimension.LineStart, dimension.LineEnd);
+        var from = dimension.OutsideLabel;
+        var pastEnd = from != null
+            ? PointDistance(from, end) < PointDistance(from, start)
+            : PointDistance(middle, end) >= PointDistance(middle, start);
+        var reach = System.Math.Max(line.Outset,
+            from == null ? 0 : PointDistance(from, pastEnd ? end : start) * fit.Scale);
+        return pastEnd ? line.Length + reach : -reach;
+    }
+
+    /// <summary>
+    /// A saved length or distance: its line, extension lines from near the measured points, and a
+    /// level label centered on the line <paramref name="spot"/> from its start. The arrows are
+    /// inside the ends when the label is between them, and outside pointing in otherwise.
+    /// <paramref name="row"/> is how far the line is moved from its saved place (<see cref="Rows"/>).
+    /// </summary>
+    private static DrawnDimension DrawLinear(Fit fit, LinearLabel linear, XSize size, double spot, XVector row)
+    {
+        var dimension = linear.Dimension;
+        var line = PageLine.Of(fit, dimension, size);
+        var a = line.Start + row;
+        var b = fit.Point(dimension.LineEnd) + row;
+
+        var lines = new List<(XPoint A, XPoint B)>();
         AddExtension(lines, fit.Point(dimension.MeasuredStart), a);
         AddExtension(lines, fit.Point(dimension.MeasuredEnd), b);
-
-        XPoint center;
         List<(XPoint, XPoint)> arrows;
-        if (!outside && dimension.OutsideLabel == null && length >= covered + 2 * ArrowLength)
+        if (spot >= 0 && spot <= line.Length)
         {
-            center = a + along * (length / 2);
             lines.Add((a, b));
             arrows = [(a, b), (b, a)];
         }
         else
         {
-            var spot = dimension.OutsideLabel is { } saved ? fit.Point(saved) : (XPoint?)null;
-            // Chosen from the model, so rounding cannot change the side with the scale.
-            var (start, end) = (dimension.LineStart, dimension.LineEnd);
-            var pastEnd = dimension.OutsideLabel is { } label
-                ? PointDistance(label, end) < PointDistance(label, start)
-                : PointDistance(middle, end) >= PointDistance(middle, start);
-            var reach = System.Math.Max(spot is { } moved ? (moved - (pastEnd ? b : a)).Length : 0,
-                OutsideRun + covered / 2);
-            var from = a - along * (pastEnd ? OutsideRun : reach);
-            var to = b + along * (pastEnd ? reach : OutsideRun);
-            center = pastEnd ? to : from;
-            lines.Add((from, to));
-            arrows = [(a, a - along * OutsideRun), (b, b + along * OutsideRun)];
+            lines.Add((a + line.Along * System.Math.Min(spot, -OutsideRun),
+                a + line.Along * System.Math.Max(spot, line.Length + OutsideRun)));
+            arrows = [(a, a - line.Along * OutsideRun), (b, b + line.Along * OutsideRun)];
         }
+
+        var center = a + line.Along * spot;
         var box = new XRect(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
-        return new LinearDrawing(lines, arrows, new DimensionLabel(box, linear.Text));
+        // The arrows lie along the lines, so only their half width is added.
+        var bounds = Enclose(lines.SelectMany(drawn => new[] { drawn.A, drawn.B })
+            .SelectMany(p => new[]
+            {
+                new XPoint(p.X - ArrowHalfWidth, p.Y - ArrowHalfWidth),
+                new XPoint(p.X + ArrowHalfWidth, p.Y + ArrowHalfWidth),
+            })
+            .Concat([box.TopLeft, box.BottomRight]));
+        return new DrawnDimension(lines, arrows, new DimensionLabel(box, linear.Text), bounds);
     }
 
     /// <summary>
