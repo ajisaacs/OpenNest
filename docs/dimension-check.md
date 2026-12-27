@@ -13,13 +13,18 @@ it (empty when the drawing shows the measurement itself), the text the file draw
 style's linear scale factor and the block or layout it sits in. `CadImportResult.SourceDimensions`
 holds them; an SVG has none.
 
+The dimensions of the block import reads are the drawing's own (`SourceDimension.Space` is
+null): model space, or the paper-space layout a file with nothing in model space is drawn in
+(`CadImportResult.Layout`, see [which block is read](extract-part.md#which-block-is-read)).
+Every other dimension keeps the name of the block or layout it sits in.
+
 Only what the file states is read. The value a dimension should show is measured by the check
 from the geometry, never taken from the file.
 
 ## How a dimension is compared
 
-`DimensionCheck.Run` compares each dimension with the file's model-space geometry as drawn
-(`CadImportResult.RawEntities`, before import cleanup) and gives it one status:
+`DimensionCheck.Run` compares each of the drawing's own dimensions with the geometry import
+read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives it one status:
 
 | Status | Meaning |
 |---|---|
@@ -35,7 +40,8 @@ from the geometry, never taken from the file.
 - Linear dimensions measure along their own direction, aligned ones the straight distance,
   radius and diameter the curve they sit on. The style's scale factor is applied, so a view
   drawn at half size with a factor of 2 compares at full size. A negative factor applies in
-  paper space only.
+  paper space only: it is left out in model space and applied, at its size, to the dimensions
+  of a layout import reads.
 - A dimension with no typed text shows the measurement, so it matches once its points are on
   the geometry.
 - Typed text is read by `DimensionText.Parse` and compared at the precision typed: the
@@ -64,8 +70,8 @@ the comparison.
 ### Not verified yet
 
 - Angular and ordinate dimensions.
-- Dimensions inside a block or a paper-space layout: import reads model space only, so their
-  geometry is not there to measure.
+- Dimensions inside a block, or in a layout import did not read: their geometry is not there
+  to measure. When a layout is read, that includes any dimension left in model space.
 - Dimensions exploded into plain lines and text are not dimension entities and are not seen.
 
 ## Views drawn to a scale

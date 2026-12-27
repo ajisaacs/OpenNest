@@ -64,6 +64,12 @@ namespace OpenNest.IO
         public CadDocument Document { get; set; }
 
         /// <summary>
+        /// The paper-space layout the geometry was read from, when the file draws nothing in
+        /// model space; null when it came from model space or the file is not a DXF or DWG.
+        /// </summary>
+        public string Layout { get; set; }
+
+        /// <summary>
         /// Source content the import left out, worded for the user.
         /// </summary>
         public List<string> Warnings { get; set; } = new List<string>();

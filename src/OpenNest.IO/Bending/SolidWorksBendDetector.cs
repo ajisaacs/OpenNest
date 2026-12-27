@@ -233,7 +233,11 @@ namespace OpenNest.IO.Bending
 
         private List<ACadSharp.Entities.Line> FindBendLines(CadDocument document)
         {
-            return document.Entities.OfType<ACadSharp.Entities.Line>().Where(IsBendLine).ToList();
+            return DxfDrawingSpace
+                .Find(document)
+                .Entities.OfType<ACadSharp.Entities.Line>()
+                .Where(IsBendLine)
+                .ToList();
         }
 
         /// <summary>
@@ -248,7 +252,8 @@ namespace OpenNest.IO.Bending
 
         private List<MText> FindBendNotes(CadDocument document)
         {
-            return document
+            return DxfDrawingSpace
+                .Find(document)
                 .Entities.OfType<MText>()
                 .Where(t => GetBendDirection(t.Value) != BendDirection.Unknown)
                 .ToList();

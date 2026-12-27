@@ -17,8 +17,6 @@ namespace OpenNest.IO
     /// </summary>
     public static class DxfDimensions
     {
-        private const string ModelSpace = "*Model_Space";
-
         // Each dimension's own drawing (lines, arrows, text) is kept in an anonymous block.
         private const string DimensionBlockPrefix = "*D";
 
@@ -28,22 +26,26 @@ namespace OpenNest.IO
             if (document == null)
                 return dimensions;
 
+            // The dimensions of the block import reads are the drawing's own; the others are
+            // in coordinates of their own and keep the name of where they sit.
+            var drawing = DxfDrawingSpace.Find(document);
             foreach (var block in document.BlockRecords)
             {
                 var name = block.Name ?? string.Empty;
                 if (name.StartsWith(DimensionBlockPrefix, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                var isModel = name.Equals(ModelSpace, StringComparison.OrdinalIgnoreCase);
-                var space = isModel ? null : name;
+                var space = drawing.Holds(block) ? null : name;
                 var drawn = block.Entities.OfType<Dimension>();
-                dimensions.AddRange(drawn.Select(dimension => Convert(dimension, space)));
+                dimensions.AddRange(
+                    drawn.Select(dimension => Convert(dimension, space, drawing.IsLayout))
+                );
             }
 
             return dimensions;
         }
 
-        private static SourceDimension Convert(Dimension dimension, string space)
+        private static SourceDimension Convert(Dimension dimension, string space, bool layoutRead)
         {
             var (kind, first, second, direction) = Measured(dimension);
             return new SourceDimension
@@ -54,7 +56,7 @@ namespace OpenNest.IO
                 Direction = direction,
                 Text = dimension.Text,
                 ShownText = ShownText(dimension),
-                Scale = Scale(dimension, space),
+                Scale = Scale(dimension, space, layoutRead),
                 Space = space,
             };
         }
@@ -99,11 +101,15 @@ namespace OpenNest.IO
                 _ => (SourceDimensionKind.Ordinate, Vector.Zero, Vector.Zero, 0),
             };
 
-        // A negative factor applies in paper space only.
-        private static double Scale(Dimension dimension, string space)
+        // A negative factor applies in paper space only: at its size to the drawing's own
+        // dimensions when a layout is read, and not at all to model space's.
+        private static double Scale(Dimension dimension, string space, bool layoutRead)
         {
             var factor = dimension.Style?.LinearScaleFactor ?? 1;
-            return factor < 0 && space == null ? 1 : factor;
+            if (factor >= 0 || space != null)
+                return factor;
+
+            return layoutRead ? -factor : 1;
         }
 
         private static string ShownText(Dimension dimension) =>

@@ -1820,7 +1820,7 @@ namespace OpenNest.Forms
             if (doc == null)
                 return texts;
 
-            foreach (var entity in doc.Entities)
+            foreach (var entity in Dxf.DrawingEntities(doc))
             {
                 switch (entity)
                 {

@@ -353,6 +353,9 @@ makes.
 
 - **A drawing looks wrong or has extra lines.** Untick the layers or colors that
   aren't part of the shape, or right-click the stray lines and **Exclude** them.
+- **"Read from the layout..."** The file has nothing in model space, so OpenNest read the
+  layout the drawing is on. Check it is the sheet you meant; its dimensions are checked
+  against it like any other drawing's.
 - **A file won't import.** OpenNest names the file and the error. Open the file in
   your CAD program, save it again as DXF, and import that.
 - **The outline has gaps.** Apart from the tiny gaps it closes in SVG files (see

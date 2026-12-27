@@ -20,6 +20,15 @@ namespace OpenNest.IO
         #region Import
 
         /// <summary>
+        /// The entities of the block import reads the drawing from: model space, or the layout
+        /// a file with nothing in model space is drawn in. For callers that read what import
+        /// does not convert, such as text.
+        /// </summary>
+        public static IEnumerable<ACadSharp.Entities.Entity> DrawingEntities(
+            CadDocument document
+        ) => DxfDrawingSpace.Find(document).Entities;
+
+        /// <summary>
         /// Imports a DXF file, returning both converted entities and the raw CadDocument
         /// for bend detection. The CadDocument is NOT disposed — caller can use it for
         /// additional analysis (e.g., MText extraction for bend notes).
@@ -27,24 +36,29 @@ namespace OpenNest.IO
         public static DxfImportResult Import(string path, bool preserveRepairMarks = false)
         {
             var doc = ReadDocument(path);
+            var space = DxfDrawingSpace.Find(doc);
             // Isolate marks before optimization, including cross-layer circle/arc deduplication.
             var entities = preserveRepairMarks
-                ? ConvertEntities(doc, name => IsNonCutLayer(name) || IsRepairMarkLayer(name))
-                : ConvertEntities(doc);
+                ? ConvertEntities(space, name => IsNonCutLayer(name) || IsRepairMarkLayer(name))
+                : ConvertEntities(space);
             if (preserveRepairMarks)
             {
                 // Keep source marks separate: optimization could merge two ticks or unrelated scribing.
                 entities.AddRange(
-                    ConvertEntities(doc, name => !IsRepairMarkLayer(name), optimize: false)
+                    ConvertEntities(space, name => !IsRepairMarkLayer(name), optimize: false)
                 );
             }
 
-            return new DxfImportResult
+            var result = new DxfImportResult
             {
                 Entities = entities,
-                RawEntities = ConvertEntities(doc, _ => false, optimize: false),
+                RawEntities = ConvertEntities(space, _ => false, optimize: false),
                 Document = doc,
+                Layout = space.Layout,
             };
+            if (space.IsLayout)
+                result.Warnings.Add(space.Note);
+            return result;
         }
 
         public static List<Entity> GetGeometry(string path) =>
@@ -124,7 +138,7 @@ namespace OpenNest.IO
         {
             try
             {
-                return ConvertEntities(read(), layerFilter);
+                return ConvertEntities(DxfDrawingSpace.Find(read()), layerFilter);
             }
             catch (Exception ex)
             {
@@ -156,7 +170,7 @@ namespace OpenNest.IO
         }
 
         private static List<Entity> ConvertEntities(
-            CadDocument doc,
+            DxfDrawingSpace space,
             Func<string, bool> layerFilter = null,
             bool optimize = true
         )
@@ -167,7 +181,7 @@ namespace OpenNest.IO
             var circles = new List<Circle>();
             var filter = layerFilter ?? IsNonCutLayer;
 
-            foreach (var entity in doc.Entities)
+            foreach (var entity in space.Entities)
             {
                 if (filter(LayerFor(entity)))
                     continue;

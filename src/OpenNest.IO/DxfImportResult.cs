@@ -17,6 +17,11 @@ namespace OpenNest.IO
         public CadDocument Document { get; set; }
 
         /// <summary>
+        /// The paper-space layout the geometry was read from; null when it is model space's.
+        /// </summary>
+        public string Layout { get; set; }
+
+        /// <summary>
         /// Bends the file states outright, as an SVG's BEND layer does; null when bends are
         /// detected from <see cref="Document"/> instead.
         /// </summary>

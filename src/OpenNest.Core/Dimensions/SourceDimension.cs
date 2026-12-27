@@ -59,14 +59,15 @@ namespace OpenNest.Dimensions
         public double Scale { get; init; } = 1;
 
         /// <summary>
-        /// The block or layout holding the dimension; null in model space, the only place whose
-        /// geometry is imported.
+        /// The block or layout holding the dimension; null in the block whose geometry is
+        /// imported: model space, or the layout read when model space is empty.
         /// </summary>
         public string Space { get; init; }
 
         /// <summary>
-        /// The points the dimension measures from, in the model's coordinates. None for a
-        /// dimension in a block or layout, whose coordinates are its own, nor for an angle or an
+        /// The points the dimension measures from, in the imported geometry's coordinates. None
+        /// for a dimension in another block or layout, whose coordinates are its own, nor for an
+        /// angle or an
         /// ordinate, whose points are not read.
         /// </summary>
         public IEnumerable<Vector> ModelPoints => HasModelPoints ? [First, Second] : [];

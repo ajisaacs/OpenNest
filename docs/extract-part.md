@@ -1,8 +1,24 @@
 # Extracting the part from a full drawing
 
 Customers send full drawings: a border, a title block, tables, an edge view and details beside
-the view that is the part. Import still makes one item of everything in model space. The CAD
-Converter offers to keep one view and set the rest aside.
+the view that is the part. Import still makes one item of everything in the block it reads.
+The CAD Converter offers to keep one view and set the rest aside.
+
+## Which block is read
+
+Import reads model space. Some drawings are drawn entirely in a paper-space layout and leave
+model space empty; for those `DxfDrawingSpace.Find` (IO) reads the layout instead, and every
+reader of a DXF or DWG (geometry, bends, dimensions) goes through it.
+
+- Model space is empty when it holds no line, arc, circle, polyline, ellipse or spline on any
+  layer, and no block insert. Anything else there, and model space is read as always.
+- The layout read is the paper-space block with the most such geometry; of two alike, the
+  first in the file. A layout holding only text, dimensions or its sheet viewport is not a
+  drawing.
+- A layout with a viewport onto model space is never read: the file is left as it imports
+  from model space, usually empty.
+- `CadImportResult.Layout` names the layout (null for model space), and the import's warnings
+  say so: `Read from the layout "Sheet1": model space is empty.`
 
 ## Finding the views
 
@@ -28,7 +44,8 @@ that cut, on material layers), and the points the file's dimensions measure from
   line's midpoint, an arc's midpoint, a circle's center), so a line that runs out of the view,
   such as a leader, stays only when its midpoint is inside.
 
-`ModelPoints` leaves out dimensions in a block or layout, whose coordinates are their own, and
+`ModelPoints` leaves out dimensions in a block or a layout import did not read, whose
+coordinates are their own, and
 angles and ordinates, whose points are not read.
 
 The proposal is a first guess. On a sample of customer drawings it was the part in about two of
@@ -53,6 +70,7 @@ The dimension check still lists the whole file's dimensions after a part is kept
 
 ## Limits
 
-- Only model-space geometry is searched. Geometry inside block inserts is not imported.
+- Only the block import reads is searched: model space, or the one layout read in its place.
+  Geometry inside block inserts is not imported.
 - A view drawn to a scale is extracted at its drawn size; the dimension check flags the scale.
 - Avalonia does not offer it yet.
