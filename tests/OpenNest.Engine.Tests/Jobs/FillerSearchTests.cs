@@ -418,6 +418,28 @@ public class FillerSearchTests
         Assert.True(result.Sets > 0);
     }
 
+    [Fact]
+    public void APlateWithPartAreaLeftForOneCopyIsUsed()
+    {
+        Assert.Equal(1, Search(new[] { Overhung() }, new[] { Filler("small", 2, 2) }).Sets);
+    }
+
+    [Fact]
+    public void APlateThatCanTakeOnlyAFewPartsDoesNotCostAFillPerSet()
+    {
+        var open = PlateWithCorner(24, 36, 4, 4);
+        open.PartSpacing = 0.25;
+        open.EdgeSpacing = new Spacing(1, 1);
+        var fillers = new[] { Filler("a", 4, 3), Filler("small", 2, 2) };
+        var progress = new Recorder<NestProgress>();
+        var alone = Search(new[] { open }, fillers).Sets;
+
+        var result = Search(new[] { Overhung(), open }, fillers, progress: progress);
+
+        Assert.Equal(alone, result.Sets);
+        Assert.InRange(FillsTried(progress), 1, 9);
+    }
+
     /// <summary>A plate whose own part overhangs the edge spacing, with part area left for 56
     /// square inches though more is free.</summary>
     private static Plate Tight()
@@ -499,6 +521,25 @@ public class FillerSearchTests
         Assert.Equal(36, result.Sets);
         Assert.Same(result.Layout, Assert.Single(layouts).Layout);
         Assert.Equal(2, progress.Count);
+    }
+
+    [Fact]
+    public void APlateThatTakesTwoCopiesButNotOneIsUsed()
+    {
+        // The fill is a heuristic: it finds no legal place for one triangle, but does for two.
+        var plate = PlateWithCorner(14, 22, 8.5, 2.5);
+        var item = new NestItem { Drawing = new Drawing("triangle", Triangle(3, 5)) };
+        LeftoverFillResult Ask(int copies) => PlateLeftoverFill.Run(new[] { plate },
+            new[] { item.WithQuantity(copies) }, PlateFillService.DefaultStrategy, null, default);
+        var one = Ask(1);
+        Assert.True(one.Plates.Count == 0 || one.Violations.Count > 0);
+        Assert.Empty(Ask(2).Violations);
+
+        var result = FillerSearch.Run(new[] { plate }, new[] { new FillerPart(item, 1) },
+            PlateFillService.DefaultStrategy, null, null, default);
+
+        Assert.Empty(result.Layout.Violations);
+        Assert.True(result.Sets >= 2);
     }
 
     [Fact]

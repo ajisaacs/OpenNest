@@ -56,15 +56,20 @@ public static class FillerSearch
         plates.Select(plate => !PlateLeftoverFill.CanFill(plate) || test(plate) ? plate : null)
             .ToList();
 
-    /// <summary>False when no filler has room for one copy on <paramref name="plate"/> within
-    /// the layout rules: every layout adding to it would be refused, whatever the other plates
-    /// hold, and its copies would loosen the ratio.</summary>
+    /// <summary>False when no filler goes on <paramref name="plate"/> within the layout rules:
+    /// every layout adding to it would be refused, whatever the other plates hold, and its copies
+    /// would loosen the ratio. The fill can miss with one copy where two go in.</summary>
     private static bool TakesAFiller(Plate plate, IReadOnlyList<FillerPart> fillers,
-        string strategy, CancellationToken token) => fillers.Any(filler =>
+        string strategy, CancellationToken token) =>
+        fillers.Any(filler => TakesCopies(plate, filler, 1, strategy, token))
+        || fillers.Any(filler => TakesCopies(plate, filler, 2, strategy, token));
+
+    private static bool TakesCopies(Plate plate, FillerPart filler, int copies, string strategy,
+        CancellationToken token)
     {
-        var layout = FillAlone(plate, new[] { filler }, _ => 1, strategy, token);
+        var layout = FillAlone(plate, new[] { filler }, _ => copies, strategy, token);
         return layout.Plates.Count > 0 && layout.Violations.Count == 0;
-    });
+    }
 
     /// <summary>True when <paramref name="plate"/> keeps the layout rules with as many fillers as
     /// go in.</summary>
