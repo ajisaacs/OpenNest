@@ -10,10 +10,11 @@ namespace OpenNest.Geometry
     /// confirm a part-spacing candidate that <see cref="SpacingOutline"/> found. The outline
     /// circumscribes arcs by up to its chord tolerance, more than <see cref="SpacingOutline.SpacingSlack"/>,
     /// so two convex arcs facing each other exactly at the spacing can overlap there; these
-    /// contours measure that gap to within a tenth of the slack. Every spacing verdict (Auto
-    /// Nest's layout check, the whole-job runner's candidate validation and the pre-post review)
-    /// confirms with them, so none can disagree. <see cref="Region"/> confirms an outlined
-    /// sheet's edge test the same way.
+    /// contours measure that gap to within a tenth of the slack. At a positive spacing every
+    /// verdict (Auto Nest's layout check, the whole-job runner's candidate validation and the
+    /// pre-post review) confirms with them, so none can disagree. Without spacing only the layout
+    /// check does (<see cref="Overlaps"/>); the others judge the area shared and can differ from
+    /// it near contact. <see cref="Region"/> confirms an outlined sheet's edge test the same way.
     /// </summary>
     public sealed class NativeContours
     {
@@ -115,10 +116,15 @@ namespace OpenNest.Geometry
         /// nearest boundary, so a corner that crosses another a hair from both tips reads as deep
         /// as the tips are wide there. Both must come from <see cref="ForContact"/>. Unlike
         /// <see cref="TooClose"/>, which measures a gap, this tells contact from overlap.
+        ///
+        /// One point stands for a whole part in the second test, which holds while its material
+        /// stays connected <see cref="ContactDepth"/> in from every boundary. A part with a neck
+        /// narrower than twice that is two parts to this test: two such parts that share one
+        /// lobe exactly, and no more, can pass when their points lie in the other lobes.
         /// </summary>
         public bool Overlaps(NativeContours other) =>
             RunsInto(other) || other.RunsInto(this)
-            // Neither boundary enters the other's material, so each core tells for its whole part.
+            // Neither boundary enters the other's material, so one point tells where a part lies.
             || other.InMaterial(Core) || InMaterial(other.Core);
 
         private bool RunsInto(NativeContours other)
@@ -131,9 +137,22 @@ namespace OpenNest.Geometry
         private IEnumerable<Line> Edges =>
             perimeterLines.Concat(holeLines.SelectMany(hole => hole));
 
-        /// <summary>A point well inside the material, away from every boundary.</summary>
-        private Vector Core => core ??= PolyLabel.Find(perimeter, holes,
-            PolyLabel.ThicknessPrecision(perimeter, holes));
+        /// <summary>A point inside the material, farther than <see cref="ContactDepth"/> from every
+        /// boundary; the deepest point when the quick way finds none.</summary>
+        private Vector Core =>
+            core ??= InteriorPoint.Find(Edges.ToList(), Bounds, 2 * ContactDepth) ?? DeepestPoint();
+
+        /// <summary>How many cells the search for the deepest point has tried; zero when it was not
+        /// needed.</summary>
+        internal int CoreSearchCells { get; private set; }
+
+        private Vector DeepestPoint()
+        {
+            var precision = PolyLabel.ThicknessPrecision(perimeter, holes);
+            var point = PolyLabel.Find(perimeter, holes, precision, int.MaxValue, out var cells);
+            CoreSearchCells = cells;
+            return point;
+        }
 
         /// <summary>These contours moved by <paramref name="offset"/>, reusing the flattening.</summary>
         public NativeContours Translated(Vector offset) => Transformed(0, offset);

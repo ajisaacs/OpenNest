@@ -104,6 +104,45 @@ public class NativeContoursTests
         Assert.True(Overlap(bar, Rectangle(1, 4), new Vector(1, -2))); // No corner inside either.
     }
 
+    private static ShapeProfile Ring(double radius, double web) => new(new List<Entity>
+    {
+        new Circle(Vector.Zero, radius), new Circle(Vector.Zero, radius - web),
+    });
+
+    [Theory]
+    [InlineData(12.03125, 0.13125)]
+    [InlineData(6.03125, 0.25)]
+    [InlineData(2.03125, 0.25)]
+    [InlineData(2.03125, 0.002)]
+    public void Overlaps_JudgesThinRingsWithoutSearchingForTheirDeepestPoint(double radius,
+        double web)
+    {
+        var ring = Ring(radius, web);
+        var first = NativeContours.ForContact(ring, Vector.Zero);
+        var beside = NativeContours.ForContact(ring, new Vector(2 * radius, 0));
+        var stacked = NativeContours.ForContact(ring, Vector.Zero);
+        var filling = NativeContours.ForContact(Disc(radius - web), Vector.Zero);
+        var covering = NativeContours.ForContact(Disc(radius), Vector.Zero);
+
+        Assert.False(first.Overlaps(beside));
+        Assert.True(first.Overlaps(stacked));
+        Assert.False(first.Overlaps(filling));
+        Assert.True(first.Overlaps(covering));
+        Assert.All(new[] { first, beside, stacked, filling, covering },
+            contours => Assert.Equal(0, contours.CoreSearchCells));
+    }
+
+    [Fact]
+    public void Overlaps_SearchesAPartTooThinForAScanLine()
+    {
+        // Thinner than the depth a scan line's point must have on every side.
+        var sliver = Rectangle(0.001, 0.00006);
+        var first = NativeContours.ForContact(sliver, Vector.Zero);
+
+        Assert.True(first.Overlaps(NativeContours.ForContact(sliver, Vector.Zero)));
+        Assert.True(first.CoreSearchCells > 0);
+    }
+
     [Fact]
     public void Overlaps_AllowsASlugInItsOwnCutout()
     {

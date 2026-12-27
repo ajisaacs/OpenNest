@@ -12,8 +12,9 @@ internal static class NestJobPlacementValidator
     internal const double WorkAreaTolerance = 0.0000001;
     private const double Epsilon = WorkAreaTolerance;
     // Flattening for the placement overlap check: the same 0.001 Part.Intersects uses. Part
-    // spacing is judged by NestLayoutCheck.KeepsSpacing instead, so this validator and the
-    // layout check accept exactly the same pairs.
+    // spacing is judged by NestLayoutCheck.KeepsSpacing instead, so at a positive spacing this
+    // validator accepts no pair the layout check rejects. Without spacing only the overlap check
+    // here applies, by shared area, and near contact the two can differ either way.
     private const double PlacementChordTolerance = NestTolerances.ValidationOutline;
 
     internal static void ValidateCandidate(
