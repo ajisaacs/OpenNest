@@ -297,4 +297,24 @@ public class DimensionCheckTests
         Assert.Equal(0, result.Differing);
         Assert.Equal(0, DimensionCheckResult.None.Verified);
     }
+
+    [Theory]
+    [InlineData(SourceDimensionKind.Linear, null, 2)]
+    [InlineData(SourceDimensionKind.Diameter, null, 2)]
+    [InlineData(SourceDimensionKind.Angular, null, 0)]
+    [InlineData(SourceDimensionKind.Ordinate, null, 0)]
+    [InlineData(SourceDimensionKind.Linear, "DETAIL-A", 0)]
+    public void ModelPoints_AreOnlyThePointsReadInModelCoordinates(
+        SourceDimensionKind kind, string space, int points)
+    {
+        var dimension = new SourceDimension
+        {
+            Kind = kind,
+            First = new Vector(1, 2),
+            Second = new Vector(3, 4),
+            Space = space,
+        };
+
+        Assert.Equal(points, dimension.ModelPoints.Count());
+    }
 }

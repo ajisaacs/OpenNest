@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OpenNest.Geometry;
 
 namespace OpenNest.Dimensions
@@ -62,6 +63,17 @@ namespace OpenNest.Dimensions
         /// geometry is imported.
         /// </summary>
         public string Space { get; init; }
+
+        /// <summary>
+        /// The points the dimension measures from, in the model's coordinates. None for a
+        /// dimension in a block or layout, whose coordinates are its own, nor for an angle or an
+        /// ordinate, whose points are not read.
+        /// </summary>
+        public IEnumerable<Vector> ModelPoints => HasModelPoints ? [First, Second] : [];
+
+        private bool HasModelPoints =>
+            Space == null
+            && Kind is not (SourceDimensionKind.Angular or SourceDimensionKind.Ordinate);
 
         /// <summary>True when the drafter typed a value or note over the measurement.</summary>
         public bool IsTyped => !string.IsNullOrWhiteSpace(Text) && !Text.Contains("<>");
