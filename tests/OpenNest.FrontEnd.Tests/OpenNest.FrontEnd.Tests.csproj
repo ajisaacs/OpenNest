@@ -21,4 +21,7 @@
     <!-- The nest server's shared settings in memory. -->
     <Compile Include="../OpenNest.Desktop.Tests/FakeSettingsServer.cs" Link="FakeSettingsServer.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../OpenNest.IO.Tests/LayoutOnlyDxf.cs" Link="LayoutOnlyDxf.cs" />
+  </ItemGroup>
 </Project>

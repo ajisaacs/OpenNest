@@ -139,8 +139,11 @@ namespace OpenNest.Benchmark
             {
                 drawing = CadImporter.ImportDrawing(
                     dxfPath,
-                    new CadImportOptions { Quantity = part.Quantity }
+                    new CadImportOptions { Quantity = part.Quantity },
+                    out var warnings
                 );
+                foreach (var warning in warnings)
+                    Console.Error.WriteLine($"Warning: {Path.GetFileName(dxfPath)}: {warning}");
             }
             catch (Exception ex)
             {

@@ -19,7 +19,8 @@ public sealed class BomSetDrawing
         string dxfPath,
         IReadOnlyList<BomPartRow> rows,
         Drawing drawing,
-        byte[] package
+        byte[] package,
+        IReadOnlyList<string> warnings
     )
     {
         Name = name;
@@ -30,6 +31,7 @@ public sealed class BomSetDrawing
         Rows = rows;
         Drawing = drawing;
         Package = package;
+        Warnings = warnings;
     }
 
     /// <summary>The drawing file's name without its extension.</summary>
@@ -53,6 +55,11 @@ public sealed class BomSetDrawing
 
     /// <summary>The drawing as a canonical <see cref="DrawingPackage"/>.</summary>
     public byte[] Package { get; }
+
+    /// <summary>
+    /// What import said about the drawing file: one read from a paper-space layout, say.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>True when the drawing still needs a material or thickness before it can be released.</summary>
     public bool NeedsDetails => Material.Length == 0 || Thickness <= 0;
@@ -91,6 +98,10 @@ public sealed class BomSetDrawings
 
     public IReadOnlyList<BomSetSkip> Skipped { get; }
 
+    /// <summary>What import said about the drawings it kept, as "label: note".</summary>
+    public IEnumerable<string> Notes =>
+        Drawings.SelectMany(d => d.Warnings.Select(warning => $"{d.Label}: {warning}"));
+
     /// <summary>
     /// Imports each drawing file named by <paramref name="rows"/> once and packages it in
     /// <paramref name="units"/>. Rows naming the same file with the same material
@@ -112,9 +123,7 @@ public sealed class BomSetDrawings
         }
 
         var drawings = new List<BomSetDrawing>();
-        var imported = new Dictionary<string, (Drawing Drawing, byte[] Package, string Error)>(
-            StringComparer.OrdinalIgnoreCase
-        );
+        var imported = new Dictionary<string, ImportedFile>(StringComparer.OrdinalIgnoreCase);
         var groups = kept.GroupBy(r => (
             Path: r.DxfPath,
             Material: (r.Material ?? "").Trim().ToUpperInvariant(),
@@ -144,7 +153,8 @@ public sealed class BomSetDrawings
                     first.DxfPath,
                     group.ToList(),
                     file.Drawing,
-                    file.Package
+                    file.Package,
+                    file.Warnings
                 )
             );
         }
@@ -164,18 +174,26 @@ public sealed class BomSetDrawings
         _ => "quantity is below 1",
     };
 
-    private static (Drawing, byte[], string) Import(string path, Units units)
+    // One drawing file as imported, or why it was not.
+    private sealed record ImportedFile(
+        Drawing Drawing, byte[] Package, IReadOnlyList<string> Warnings, string Error)
+    {
+        public static ImportedFile Failed(string error) =>
+            new(null, null, Array.Empty<string>(), error);
+    }
+
+    private static ImportedFile Import(string path, Units units)
     {
         if (!File.Exists(path))
-            return (null, null, "drawing file not found");
+            return ImportedFile.Failed("drawing file not found");
         try
         {
-            var drawing = CadImporter.ImportDrawing(path);
-            return (drawing, DrawingPackage.Write(drawing, units), null);
+            var drawing = CadImporter.ImportDrawing(path, null, out var warnings);
+            return new ImportedFile(drawing, DrawingPackage.Write(drawing, units), warnings, null);
         }
         catch (Exception ex)
         {
-            return (null, null, $"could not import the drawing: {ex.Message}");
+            return ImportedFile.Failed($"could not import the drawing: {ex.Message}");
         }
     }
 

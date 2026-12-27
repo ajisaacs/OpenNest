@@ -88,6 +88,11 @@ the material's name.
 - **Create Nests** builds each nest with `BomNestBuilder` and opens it. A drawing that fails to
   import is reported, as is a second file whose drawing has the name of one already in the nest
   (a nest's drawings are keyed by name); when no nest could be made the dialog stays open.
+  A drawing read from a paper-space layout
+  ([which block is read](extract-part.md#which-block-is-read)) is added to its nest and listed
+  in the same message under `Check these drawings:`, with the layout's name
+  (`BomNestBuildResult.Notes`, worded by `BomGroupNests.ImportReport`). Import BOM to a drawing
+  set shows the same note in the drawing's Note column (`BomSetDrawing.Warnings`).
 - With **Nest after creating** ticked (the default, remembered per user), the main window then
   runs Auto Nest on each new nest in its tab, in the order listed (`MainForm.NestImportedAsync`).
   It is Make Nests' live nesting without a ledger: the progress window and plan strip, a layout
@@ -122,6 +127,8 @@ drawings folder and every option are checked before anything is written.
 - A row that is not ready refuses the import, listing every such row, until an override settles it or
   `skipUnresolved` leaves it out. A drawing file that does not import does not stop the others: the
   answer lists it under `Drawings NOT imported`, and rows left out, skipped or taken as 1 as well.
+  A drawing read from a paper-space layout is imported and listed under `Drawings to check`,
+  with the layout's name, whether the answer is the session's nest, `.nest` files or a set.
 - `outputFolder` writes one `.nest` file per nest, named like the nest with characters a file name
   cannot hold as dashes. Every nest is built first. A file already there refuses the import unless
   `overwrite`, and so do two nests with one file name (their thicknesses read the same to three

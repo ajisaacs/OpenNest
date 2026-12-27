@@ -37,16 +37,24 @@ public sealed class BomGroupPlateSettings
 /// </summary>
 public sealed class BomNestBuildResult
 {
-    public BomNestBuildResult(Nest nest, IReadOnlyList<string> errors)
+    public BomNestBuildResult(
+        Nest nest, IReadOnlyList<string> errors, IReadOnlyList<string> notes = null)
     {
         Nest = nest;
         Errors = errors;
+        Notes = notes ?? Array.Empty<string>();
     }
 
     /// <summary>The new nest, or null when none of the group's drawings imported.</summary>
     public Nest Nest { get; }
 
     public IReadOnlyList<string> Errors { get; }
+
+    /// <summary>
+    /// What import said about a drawing that is in the nest (one read from a paper-space
+    /// layout, say), worded as <see cref="Errors"/> are: "file: note".
+    /// </summary>
+    public IReadOnlyList<string> Notes { get; }
 }
 
 /// <summary>Builds the nest for one BOM import group.</summary>
@@ -88,6 +96,7 @@ public static class BomNestBuilder
         material ??= new Material(group.Material);
         var thickness = group.Thickness;
         var errors = new List<string>();
+        var notes = new List<string>();
 
         var nest = new Nest(NestName(jobName, group));
         nest.DateCreated = DateTime.Now;
@@ -124,12 +133,15 @@ public static class BomNestBuilder
             {
                 var drawing = CadImporter.ImportDrawing(
                     part.DxfPath,
-                    new CadImportOptions { Quantity = rows.Sum(p => p.Qty ?? 1) }
+                    new CadImportOptions { Quantity = rows.Sum(p => p.Qty ?? 1) },
+                    out var warnings
                 );
                 drawing.Material = new Material(material.Name, material.Grade, material.Density);
                 // Two files of one name (one chosen by hand from another folder) cannot share a nest.
                 if (!nest.Drawings.Add(drawing))
                     errors.Add($"{part.FileName}: the nest already has a drawing named {drawing.Name}, from another file");
+                else
+                    notes.AddRange(warnings.Select(warning => $"{part.FileName}: {warning}"));
             }
             catch (Exception ex)
             {
@@ -138,9 +150,9 @@ public static class BomNestBuilder
         }
 
         if (nest.Drawings.Count == 0)
-            return new BomNestBuildResult(null, errors);
+            return new BomNestBuildResult(null, errors, notes);
 
         nest.CreatePlate();
-        return new BomNestBuildResult(nest, errors);
+        return new BomNestBuildResult(nest, errors, notes);
     }
 }

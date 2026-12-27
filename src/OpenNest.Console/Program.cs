@@ -619,17 +619,27 @@ static partial class NestConsole
         if (options.OutlineFile != null)
         {
             // The outline is the sheet: its bounds replace any size given.
-            plate.Outline = SheetOutline.FromGeometry(
-                CadImporter.Import(
-                    options.OutlineFile,
-                    new CadImportOptions
-                    {
-                        DrawingUnits = DrawingUnits(options),
-                        SvgUserUnitsPerInch = options.SvgUnitsPerInch,
-                    }
-                ).Entities
-            );
+            plate.Outline = ReadOutline(options);
             Console.WriteLine($"Outline: {options.OutlineFile} ({plate.Outline})");
+        }
+    }
+
+    // A file that holds no outline, or only a paper-space layout, is refused by name.
+    static SheetOutline ReadOutline(Options options)
+    {
+        var import = new CadImportOptions
+        {
+            DrawingUnits = DrawingUnits(options),
+            SvgUserUnitsPerInch = options.SvgUnitsPerInch,
+        };
+        try
+        {
+            return CadImporter.ImportSheetOutline(options.OutlineFile, import);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
+        {
+            throw new InvalidDataException(
+                $"no sheet outline from '{options.OutlineFile}': {ex.Message}", ex);
         }
     }
 

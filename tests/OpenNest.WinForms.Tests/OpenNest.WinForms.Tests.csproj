@@ -19,4 +19,7 @@
     <Compile Include="..\OpenNest.Tests\Data\InMemoryDrawingSets.cs" Link="Fixtures\InMemoryDrawingSets.cs" />
     <Compile Include="..\OpenNest.Tests\Data\InMemoryDrawingLibrary.cs" Link="Fixtures\InMemoryDrawingLibrary.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../OpenNest.IO.Tests/LayoutOnlyDxf.cs" Link="LayoutOnlyDxf.cs" />
+  </ItemGroup>
 </Project>

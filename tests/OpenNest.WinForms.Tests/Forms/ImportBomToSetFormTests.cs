@@ -174,6 +174,20 @@ public sealed class ImportBomToSetFormTests : IDisposable
             "The Import BOM menu test did not complete.");
     }
 
+    [Fact]
+    public void NoteFor_PutsWhatImportSaidBeforeWhatTheDrawingNeeds()
+    {
+        OpenNest.IO.Tests.LayoutOnlyDxf.Write(Path.Combine(folder, "PT05.dxf"), 10, 4);
+        var items = new List<BomItem> { new() { FileName = "PT05", Qty = 1 } };
+        var rows = BomImportRows.Build(items, folder);
+        var drawing = BomSetDrawings.Build(rows, Units.Inches).Drawings.Single();
+
+        var note = ImportBomToSetForm.NoteFor(drawing, imported: true);
+
+        Assert.StartsWith(OpenNest.IO.Tests.LayoutOnlyDxf.Note + " No material or thickness", note);
+        Assert.Equal("", ImportBomToSetForm.NoteFor(drawing, imported: false));
+    }
+
     private static List<BomItem> Items() => new()
     {
         new BomItem { ItemNum = 1, FileName = "PT01", Qty = 3, Material = "Steel", Thickness = 0.25 },

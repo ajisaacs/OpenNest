@@ -953,6 +953,7 @@ namespace OpenNest.Forms
             var jobName = txtJobName.Text.Trim();
             _created.Clear();
             var importErrors = new List<string>();
+            var importNotes = new List<string>();
             // Read when the nests are created, like New does.
             var machines = _loadMachines() ?? new List<MachineConfig>();
             var machine = MachineSettings.DefaultMachine(_defaults, machines);
@@ -971,6 +972,7 @@ namespace OpenNest.Forms
                     NewNestFactory.DefaultMadeBy
                 );
                 importErrors.AddRange(result.Errors);
+                importNotes.AddRange(result.Notes);
 
                 if (result.Nest == null)
                     continue;
@@ -981,13 +983,9 @@ namespace OpenNest.Forms
 
             // The new nests are on screen, so only what went wrong needs saying.
             var nestsCreated = _created.Count;
-            if (importErrors.Count > 0)
-                ShowMessage(
-                    $"{nestsCreated} nest{(nestsCreated != 1 ? "s" : "")} created.\n\n"
-                    + $"{importErrors.Count} drawing{(importErrors.Count != 1 ? "s" : "")} could not be imported:\n"
-                    + string.Join("\n", importErrors),
-                    MessageBoxIcon.Warning
-                );
+            var report = BomGroupNests.ImportReport(nestsCreated, importErrors, importNotes);
+            if (report != null)
+                ShowMessage(report, MessageBoxIcon.Warning);
 
             if (nestsCreated > 0)
                 Close();

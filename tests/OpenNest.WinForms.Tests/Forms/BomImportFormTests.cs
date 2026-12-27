@@ -178,6 +178,32 @@ public class BomImportFormTests
     }
 
     [Fact]
+    public void CreateNests_DrawingReadFromALayout_SaysSoAndMakesTheNest()
+    {
+        RunSta(() =>
+        {
+            using var files = new WindowsAcceptanceFiles();
+            var row = Ready("PT07", qty: 1);
+            row.DxfPath = OpenNest.IO.Tests.LayoutOnlyDxf.Write(
+                Path.Combine(files.Folder, "PT07.dxf"), 10, 4);
+            using var form = Show(out _);
+            var messages = new List<string>();
+            var shown = new List<Nest>();
+            form.ShowMessage = (text, _) => messages.Add(text);
+            form.ShowNest = nest => shown.Add(nest);
+            form.LoadRows(new[] { row });
+
+            Field<Button>(form, "btnCreateNests").PerformClick();
+
+            var message = Assert.Single(messages);
+            Assert.StartsWith("1 nest created.", message);
+            Assert.Contains(
+                "Check these drawings:\nPT07: " + OpenNest.IO.Tests.LayoutOnlyDxf.Note, message);
+            Assert.Equal("PT07", Assert.Single(Assert.Single(shown).Drawings).Name);
+        });
+    }
+
+    [Fact]
     public void LoadBom_PackagePartList_ListsItsPartsFromTheSubfoldersAtOnce()
     {
         RunSta(() =>

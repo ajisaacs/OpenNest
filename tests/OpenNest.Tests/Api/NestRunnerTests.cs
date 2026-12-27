@@ -7,6 +7,7 @@ using OpenNest.Converters;
 using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.IO.Tests;
 
 namespace OpenNest.Tests.Api;
 
@@ -27,6 +28,7 @@ public class NestRunnerTests
                     new NestRequestPlate { Id = "large", Size = new Size(12, 12), Quantity = 1, Cost = 7 }],
             });
             Assert.Equal(NestValidationStatus.Valid, response.ValidationStatus);
+            Assert.Empty(response.ImportWarnings);
             Assert.Equal("large", Assert.Single(response.PlateStockMappings).StockId);
             Assert.Equal("supplied-cost", response.Costs.Basis);
             Assert.Equal(7, response.Costs.GrossTotal);
@@ -370,6 +372,35 @@ public class NestRunnerTests
         var request = new NestRequest { Parts = [] };
 
         await Assert.ThrowsAsync<ArgumentException>(() => NestRunner.RunAsync(request));
+    }
+
+    [Fact]
+    public async Task APartReadFromALayout_IsNamedInTheResponseAndItsArchive()
+    {
+        var path = LayoutOnlyDxf.Write(
+            Path.Combine(Path.GetTempPath(), $"test-{Guid.NewGuid()}.dxf"), 4, 4);
+        var archive = Path.ChangeExtension(path, ".nestquote");
+        try
+        {
+            var response = await NestRunner.RunAsync(new NestRequest
+            {
+                Engine = "Rectangles",
+                Parts = [new NestRequestPart { DxfPath = path, Quantity = 1 }],
+                Plates = [new NestRequestPlate { Id = "small", Size = new Size(10, 10), Cost = 5 }],
+            });
+
+            var expected = $"{Path.GetFileName(path)}: {LayoutOnlyDxf.Note}";
+            Assert.Equal(expected, Assert.Single(response.ImportWarnings));
+            Assert.Equal(NestValidationStatus.Valid, response.ValidationStatus);
+            await response.SaveAsync(archive);
+            var reopened = await NestResponse.LoadAsync(archive);
+            Assert.Equal(expected, Assert.Single(reopened.ImportWarnings));
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(archive);
+        }
     }
 
     private static string CreateTempSquareDxf(double width, double height)

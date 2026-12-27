@@ -2,6 +2,7 @@ using OpenNest.Converters;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.IO.Bom;
+using OpenNest.IO.Tests;
 
 namespace OpenNest.Tests.Bom;
 
@@ -43,6 +44,7 @@ public sealed class BomNestBuilderTests : IDisposable
         );
 
         Assert.Empty(result.Errors);
+        Assert.Empty(result.Notes);
         var nest = Assert.IsType<Nest>(result.Nest);
         Assert.Equal("Job 42 - 0.25 Stainless", nest.Name);
         Assert.Equal(Units.Millimeters, nest.Units);
@@ -153,6 +155,19 @@ public sealed class BomNestBuilderTests : IDisposable
         Assert.Empty(nest.PlateOptions);
         Assert.Equal((60.0, 120.0), (nest.PlateDefaults.Size.Width, nest.PlateDefaults.Size.Length));
         Assert.Null(nest.Material.Grade);
+    }
+
+    [Fact]
+    public void Build_NotesADrawingReadFromALayout_AndStillAddsIt()
+    {
+        var row = Row("PT07", qty: 3);
+        LayoutOnlyDxf.Write(row.DxfPath, 10, 4);
+
+        var result = BomNestBuilder.Build(Group(row), Plate(), "Job", null);
+
+        Assert.Empty(result.Errors);
+        Assert.Equal($"{row.FileName}: {LayoutOnlyDxf.Note}", Assert.Single(result.Notes));
+        Assert.Equal(3, Assert.Single(result.Nest.Drawings).Quantity.Required);
     }
 
     private BomPartRow Row(string name, int? qty = 1) =>

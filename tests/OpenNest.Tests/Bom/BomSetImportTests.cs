@@ -3,6 +3,7 @@ using OpenNest.Data;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using OpenNest.IO.Bom;
+using OpenNest.IO.Tests;
 using OpenNest.Tests.Data;
 
 namespace OpenNest.Tests.Bom;
@@ -271,6 +272,24 @@ public sealed class BomSetImportTests : IDisposable
         Assert.True(rows[1].TrySetQuantity("3"));
         Assert.Equal(BomRowStatus.Ready, rows[1].Status);
         Assert.Equal(3, Assert.Single(BomSetDrawings.Build(rows, Units.Inches).Drawings).Quantity);
+    }
+
+    [Fact]
+    public void Build_KeepsADrawingReadFromALayout_WithItsNote()
+    {
+        LayoutOnlyDxf.Write(Path.Combine(folder, "PT05.dxf"), 10, 4);
+        WriteSquare("PT06", 2);
+        var rows = BomImportRows.Build(new List<BomItem>
+        {
+            Item(1, "PT05", 2, "Steel", 0.25),
+            Item(2, "PT06", 1, "Steel", 0.25),
+        }, folder);
+
+        var result = BomSetDrawings.Build(rows, Units.Inches);
+
+        Assert.Empty(result.Skipped);
+        Assert.Equal(new[] { 1, 0 }, result.Drawings.Select(d => d.Warnings.Count));
+        Assert.Equal($"PT05 (item 1): {LayoutOnlyDxf.Note}", Assert.Single(result.Notes));
     }
 
     private static BomItem Item(int itemNum, string? fileName, int? qty, string? material, double? thickness) => new()

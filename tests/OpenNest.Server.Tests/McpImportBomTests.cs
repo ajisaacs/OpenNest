@@ -68,6 +68,23 @@ public sealed class McpImportBomTests : IDisposable
     }
 
     [Fact]
+    public async Task SetName_ListsADrawingReadFromALayout_AndStillStoresIt()
+    {
+        OpenNest.IO.Tests.LayoutOnlyDxf.Write(bom.File("1001 A01 PT03.dxf"), 10, 4);
+        bom.Drawing("1001 A01 PT04");
+        bom.Bom(
+            ("1001 A01 PT03", 2, "Mild Steel A36", 0.25),
+            ("1001 A01 PT04", 1, "Mild Steel A36", 0.25));
+
+        var text = await tools.ImportBom(bom.BomPath, setName: "1001-88R Layout", customer: "Acme");
+
+        Assert.StartsWith("Created the drawing set.", text);
+        Assert.Contains("Drawings to check (1):", text);
+        Assert.Contains("1001 A01 PT03: " + OpenNest.IO.Tests.LayoutOnlyDxf.Note, text);
+        Assert.Equal(2, (await SetAsync("1001-88R Layout")).Members.Count);
+    }
+
+    [Fact]
     public async Task SetName_StoresTheDrawingsOnce_AndMakesASetTheReleaseToolsTake()
     {
         bom.Drawing("1001 A01 PT01");

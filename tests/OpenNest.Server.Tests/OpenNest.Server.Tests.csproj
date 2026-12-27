@@ -42,4 +42,7 @@
     <None Include="..\..\scripts\Server.Tests\legacy_fixture.py" Link="legacy_fixture.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../OpenNest.IO.Tests/LayoutOnlyDxf.cs" Link="LayoutOnlyDxf.cs" />
+  </ItemGroup>
 </Project>

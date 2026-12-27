@@ -140,19 +140,20 @@ namespace OpenNest.Forms
             {
                 var entry = plan.Entries[i];
                 var drawing = drawings.Drawings[i];
+                var note = NoteFor(drawing, entry.Action != DrawingSetImportAction.Skip);
                 var index = drawingGrid.Rows.Add(
                     entry.Item.Label,
                     drawing.Material,
                     drawing.Thickness > 0 ? drawing.Thickness.ToString("0.####") : "",
                     drawing.Quantity,
                     entry.Describe(),
-                    entry.Action != DrawingSetImportAction.Skip && drawing.NeedsDetails ? NeedsDetailsNote : "");
+                    note);
                 var row = drawingGrid.Rows[index];
                 row.Tag = entry;
                 if (entry.Action == DrawingSetImportAction.Skip)
                     row.DefaultCellStyle.ForeColor = Color.Gray;
-                else if (drawing.NeedsDetails)
-                    row.Cells[noteColumn.Index].ToolTipText = NeedsDetailsNote;
+                else if (note.Length > 0)
+                    row.Cells[noteColumn.Index].ToolTipText = note;
             }
 
             foreach (var skip in drawings.Skipped)
@@ -169,6 +170,18 @@ namespace OpenNest.Forms
 
             summaryLabel.Text = Describe(plan, drawings);
             UpdateCommands();
+        }
+
+        /// <summary>
+        /// The Note column of a drawing that joins the set: what import said about its file
+        /// (one read from a paper-space layout, say), then what it still needs.
+        /// </summary>
+        internal static string NoteFor(BomSetDrawing drawing, bool imported)
+        {
+            if (!imported)
+                return "";
+            var needs = drawing.NeedsDetails ? new[] { NeedsDetailsNote } : Array.Empty<string>();
+            return string.Join(" ", drawing.Warnings.Concat(needs));
         }
 
         /// <summary>One line on what Create Set would do and what to fix later.</summary>

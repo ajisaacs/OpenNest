@@ -242,6 +242,7 @@ namespace OpenNest.Mcp.Tools
                     DrawingLibrarySaveOutcome.Revised => $"Saved revision {saved.Revision} of '{saved.Name}'.",
                     _ => $"'{saved.Name}' already holds this file and these details; revision {saved.Revision} is unchanged.",
                 });
+                sb.Append(WarningLines(row.Warnings));
                 sb.AppendLine($"Id: {saved.Id}");
                 sb.AppendLine($"Name: {saved.Name}");
                 sb.AppendLine($"Revision: {saved.Revision}");

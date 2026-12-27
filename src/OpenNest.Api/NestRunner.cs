@@ -33,6 +33,7 @@ public static class NestRunner
         var parts = IdentifyParts(requestParts);
         var importedByPath = new Dictionary<string, Drawing>(StringComparer.Ordinal);
         var items = new List<NestItem>(parts.Count);
+        var importWarnings = new List<string>();
 
         foreach (var part in parts)
         {
@@ -49,8 +50,11 @@ public static class NestRunner
                 {
                     drawing = CadImporter.ImportDrawing(
                         part.Request.DxfPath,
-                        new CadImportOptions { Quantity = part.Request.Quantity }
+                        new CadImportOptions { Quantity = part.Request.Quantity },
+                        out var warnings
                     );
+                    var file = Path.GetFileName(part.Request.DxfPath);
+                    importWarnings.AddRange(warnings.Select(warning => $"{file}: {warning}"));
                 }
                 catch (Exception exception)
                 {
@@ -147,6 +151,7 @@ public static class NestRunner
                 ValidationStatus = !result.CanKeep ? NestValidationStatus.Unrepresentable
                     : result.IsValid ? NestValidationStatus.Valid : NestValidationStatus.Invalid,
                 Violations = result.Violations,
+                ImportWarnings = importWarnings,
                 Fulfillment = fulfillment,
                 Unplaced = unplaced,
                 StockUsage = usage,

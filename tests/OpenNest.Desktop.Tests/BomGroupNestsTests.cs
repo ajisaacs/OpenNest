@@ -49,4 +49,21 @@ public class BomGroupNestsTests
         Assert.Equal((48.0, 96.0), (plate.PlateWidth, plate.PlateLength));
         Assert.Single(plate.PlateSizes);
     }
+
+    [Fact]
+    public void ImportReport_ListsFailedDrawingsThenNotes_AndIsNullWithNeither()
+    {
+        Assert.Null(BomGroupNests.ImportReport(2, [], []));
+        Assert.Equal(
+            "1 nest created.\n\n2 drawings could not be imported:\nPT01: not found\nPT02: bad\n\n"
+                + "Check these drawings:\nPT03: read from a layout",
+            BomGroupNests.ImportReport(
+                1, ["PT01: not found", "PT02: bad"], ["PT03: read from a layout"]));
+        Assert.Equal(
+            "2 nests created.\n\n1 drawing could not be imported:\nPT01: not found",
+            BomGroupNests.ImportReport(2, ["PT01: not found"], []));
+        Assert.Equal(
+            "2 nests created.\n\nCheck these drawings:\nPT03: read from a layout",
+            BomGroupNests.ImportReport(2, [], ["PT03: read from a layout"]));
+    }
 }

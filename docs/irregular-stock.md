@@ -15,6 +15,9 @@ keeps working on the box; the outline narrows what may hold parts.
   takes material away (inside the outline, outside an obstacle), so the stored polygons never
   reach past the true edges; straight edges are kept exactly, so a sheet drawn 60 x 27 is
   60 x 27. The file's units are taken as the nest's, exactly as drawing import does.
+  A DXF or DWG with nothing in model space is refused, naming the paper-space layout drawing
+  import would have read (`CadImporter.ImportSheetOutline`): a layout is a whole drawing
+  sheet, and its border would become the sheet.
   - Desktop: **Plate > Edit** opens Edit Plate, whose **Outline...** reads a DXF, DWG or SVG
     file (an SVG that does not state its real-world size asks what its units are first);
     **Clear** makes the sheet a rectangle of its current size again. The size box is

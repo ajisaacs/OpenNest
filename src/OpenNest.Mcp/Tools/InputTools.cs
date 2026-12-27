@@ -246,19 +246,27 @@ namespace OpenNest.Mcp.Tools
                         Name = name,
                         DrawingUnits = _session.Nest.Units,
                         SvgUserUnitsPerInch = svgUnitsPerInch,
-                    }
+                    },
+                    out var warnings
                 );
                 if (!_session.TryAddDrawing(drawing))
                     return NameClash(drawing.Name, "imported");
 
                 var bbox = drawing.Program.BoundingBox();
-                return $"Imported drawing '{drawing.Name}': bbox={bbox.Width:F2} x {bbox.Length:F2}";
+                return $"Imported drawing '{drawing.Name}': bbox={bbox.Width:F2} x {bbox.Length:F2}"
+                    + ImportWarnings(warnings);
             }
             catch (System.Exception ex)
             {
                 return $"Error: failed to import '{path}': {ex.Message}";
             }
         }
+
+        // What import said about the file, each on its own line after the result.
+        private static string ImportWarnings(IReadOnlyList<string> warnings) =>
+            warnings.Count == 0
+                ? ""
+                : Environment.NewLine + NestServerText.WarningLines(warnings).TrimEnd();
 
         [McpServerTool(Name = "create_drawing", Title = "Create Drawing", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
         [Description(

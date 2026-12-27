@@ -1,3 +1,5 @@
+using OpenNest.IO.Tests;
+
 namespace OpenNest.Desktop.Tests.Plates;
 
 public sealed class SheetOutlineImportTests : IDisposable
@@ -67,5 +69,32 @@ public sealed class SheetOutlineImportTests : IDisposable
     {
         Assert.Equal("Imported size: 1.000 x 0.500 in", SvgScale.ImportedSizeText(96, 48, 96, Units.Inches));
         Assert.Equal("Imported size: 25.4 x 12.7 mm", SvgScale.ImportedSizeText(96, 48, 96, Units.Millimeters));
+    }
+
+    [Fact]
+    public void AFileDrawnInALayout_IsRefusedNamingTheLayout()
+    {
+        var path = LayoutOnlyDxf.Write(Path.Combine(directory, "sheet.dxf"), 96, 48);
+
+        var error = Record.Exception(() => SheetOutlineImport.Read(path, Units.Inches));
+
+        Assert.NotNull(error);
+        Assert.True(SheetOutlineImport.IsReadFailure(error));
+        Assert.Equal(
+            "The file does not hold a sheet outline: model space is empty, and the layout "
+                + "\"Sheet2\" is a whole drawing sheet, not a sheet outline. Draw the outline in "
+                + "model space.",
+            SheetOutlineImport.FailureText(error));
+    }
+
+    [Fact]
+    public void AnOutlineDrawnInModelSpace_IsRead()
+    {
+        var path = LayoutOnlyDxf.WriteInModelSpace(Path.Combine(directory, "sheet.dxf"), 96, 48);
+
+        var outline = SheetOutlineImport.Read(path, Units.Inches);
+
+        Assert.Equal(96, outline.Size.Length, 3);
+        Assert.Empty(outline.Obstacles);
     }
 }

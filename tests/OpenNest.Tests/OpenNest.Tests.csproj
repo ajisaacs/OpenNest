@@ -49,4 +49,7 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../OpenNest.IO.Tests/LayoutOnlyDxf.cs" Link="LayoutOnlyDxf.cs" />
+  </ItemGroup>
 </Project>

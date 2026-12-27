@@ -18,12 +18,15 @@ public static class SheetOutlineImport
     /// for an SVG without a stated size, null otherwise.
     /// </summary>
     /// <exception cref="ArgumentException">The file holds no closed contour with an area.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The file draws nothing in model space and was read from a paper-space layout.
+    /// </exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     public static SheetOutline Read(string path, Units units, double? svgUserUnitsPerInch = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var options = new CadImportOptions { DrawingUnits = units, SvgUserUnitsPerInch = svgUserUnitsPerInch };
-        return SheetOutline.FromGeometry(CadImporter.Import(path, options).Entities);
+        return CadImporter.ImportSheetOutline(path, options);
     }
 
     /// <summary>

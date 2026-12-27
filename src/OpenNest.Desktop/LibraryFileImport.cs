@@ -31,11 +31,13 @@ public enum LibraryImportAction
 /// </summary>
 public sealed class LibraryImportRow
 {
-    internal LibraryImportRow(string path, Drawing drawing, string importError)
+    internal LibraryImportRow(
+        string path, Drawing drawing, string importError, IReadOnlyList<string> warnings = null)
     {
         Path = path;
         Drawing = drawing;
         ImportError = importError;
+        Warnings = warnings ?? Array.Empty<string>();
         Name = drawing?.Name ?? System.IO.Path.GetFileNameWithoutExtension(path);
     }
 
@@ -45,6 +47,18 @@ public sealed class LibraryImportRow
     public Drawing Drawing { get; }
 
     public string ImportError { get; }
+
+    /// <summary>
+    /// What import said about a file it did read: one read from a paper-space layout, say.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>
+    /// <paramref name="status"/> with <see cref="Warnings"/> before it, so a narrow list
+    /// clips the status, not the warning.
+    /// </summary>
+    public string Noted(string status) =>
+        string.Concat(Warnings.Select(warning => warning + " ")) + status;
 
     public string Name { get; set; }
 
@@ -149,15 +163,16 @@ public sealed class LibraryFileImport
             return new LibraryImportRow(path, null, "not a DXF, DWG or SVG file");
         try
         {
-            var drawing = CadImporter.ImportDrawing(path, new CadImportOptions
+            var options = new CadImportOptions
             {
                 Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
                 DrawingUnits = Units,
                 SvgUserUnitsPerInch = svgUnitsPerInch,
-            });
+            };
+            var drawing = CadImporter.ImportDrawing(path, options, out var warnings);
             if (drawing.Program == null || drawing.Program.Length == 0)
                 return new LibraryImportRow(path, null, "no cut geometry");
-            return new LibraryImportRow(path, drawing, null);
+            return new LibraryImportRow(path, drawing, null, warnings);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

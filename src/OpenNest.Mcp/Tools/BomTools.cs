@@ -146,6 +146,7 @@ namespace OpenNest.Mcp.Tools
             sb.AppendLine(Echo($"The BOM's nest {result.Nest.Name} is in the session; not nested and not saved."));
             sb.Append(_session.Replace(result.Nest));
             AppendList(sb, "Drawings NOT imported", result.Errors.Select(Echo));
+            AppendList(sb, ImportNotesHeading, result.Notes.Select(Echo));
             AppendList(sb, "Nests", new[] { plan.Describe(groups[0], jobName) });
             AppendList(sb, "Drawings", result.Nest.Drawings.Select(d => Echo($"{d.Name}: {d.Quantity.Required} required")));
             AppendRowNotes(sb, plan);
@@ -177,6 +178,8 @@ namespace OpenNest.Mcp.Tools
             var sb = new StringBuilder();
             sb.AppendLine($"Wrote {made.Count} nest(s) to {folder}; not nested yet, and the session is unchanged.");
             AppendList(sb, "Drawings NOT imported", errors.Select(Echo));
+            AppendList(sb, ImportNotesHeading,
+                made.SelectMany(nest => nest.Result.Notes).Select(Echo));
             AppendList(sb, "Nests NOT made: none of their drawings could be imported",
                 built.Except(made).Select(nest => plan.Describe(nest.Group, jobName)));
             AppendList(sb, "Nests", made.Select(nest =>
@@ -288,12 +291,16 @@ namespace OpenNest.Mcp.Tools
             var sb = new StringBuilder();
             sb.AppendLine("Created the drawing set.");
             AppendList(sb, "Drawings NOT imported", FailedFiles(drawings).Concat(SkippedEntries(import)));
+            AppendList(sb, ImportNotesHeading, drawings.Notes.Select(Echo));
             AppendList(sb, "Library", import.Imported.Select(entry => Echo($"{entry.Item.Label}: {entry.Describe()}")));
             AppendRowNotes(sb, plan);
             sb.Append(FormatSet(saved));
             sb.AppendLine("Next: plan_release and make_nests with this set.");
             return sb.ToString();
         }
+
+        // Heads what import said about drawings it did import (one read from a layout, say).
+        private const string ImportNotesHeading = "Drawings to check";
 
         private static IEnumerable<string> SkippedEntries(DrawingSetImport import) =>
             import.Entries.Where(entry => entry.Action == DrawingSetImportAction.Skip)

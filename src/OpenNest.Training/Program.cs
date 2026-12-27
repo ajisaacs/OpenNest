@@ -136,8 +136,11 @@ int RunDataCollection(string dir, string dbPath, string saveDir, double s, strin
             {
                 drawing = CadImporter.ImportDrawing(
                     file,
-                    new CadImportOptions { DetectBends = false, Name = Path.GetFileName(file) }
+                    new CadImportOptions { DetectBends = false, Name = Path.GetFileName(file) },
+                    out var warnings
                 );
+                foreach (var warning in warnings)
+                    Console.Write($" - NOTE ({warning})");
             }
             catch (System.Exception ex)
             {

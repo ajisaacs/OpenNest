@@ -13,4 +13,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/OpenNest.Desktop/OpenNest.Desktop.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../OpenNest.IO.Tests/LayoutOnlyDxf.cs" Link="LayoutOnlyDxf.cs" />
+  </ItemGroup>
 </Project>

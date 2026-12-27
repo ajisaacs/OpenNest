@@ -523,6 +523,7 @@ public sealed class McpNestServerToolsTests
         // Named after the file, in the library's spelling, ready for plan_release.
         var added = await server.DrawingTools.AddLibraryDrawing(file, "synthetic STEEL", 0.5, grade: "grade a", customer: "Acme", notes: "Synthetic notes");
         Assert.StartsWith("Added a new library drawing.", added);
+        Assert.DoesNotContain("Warning", added);
         Assert.Contains("Name: SYN-FLANGE", added);
         Assert.Contains("Revision: 1", added);
         Assert.Contains("Bounding box: 4 x 2 in (X by Y)", added);
@@ -553,6 +554,32 @@ public sealed class McpNestServerToolsTests
     }
 
     [Fact]
+    public async Task AddLibraryDrawing_SaysAFileWasReadFromALayout_AndItsImportRowCarriesTheNote()
+    {
+        using var server = new Server();
+        await server.StoreAsync("SYN-A", 4, "Synthetic Steel");
+        var directory = Path.Combine(server.Factory.DirectoryPath, "files");
+        Directory.CreateDirectory(directory);
+        var note = OpenNest.IO.Tests.LayoutOnlyDxf.Note;
+        var file = OpenNest.IO.Tests.LayoutOnlyDxf.Write(
+            Path.Combine(directory, "SYN-PLATE.dxf"), 10, 4);
+
+        var import = new LibraryFileImport(server.Library, server.Url, "Synthetic operator");
+        var row = import.Read(file);
+
+        Assert.Null(row.ImportError);
+        Assert.Equal(note, Assert.Single(row.Warnings));
+        Assert.Equal(note + " New library drawing.", row.Noted("New library drawing."));
+
+        var added = await server.DrawingTools.AddLibraryDrawing(
+            file, "synthetic STEEL", 0.5, grade: "grade a");
+
+        Assert.StartsWith("Added a new library drawing.", added);
+        Assert.Contains("  Warning: " + note, added);
+        Assert.Contains("Name: SYN-PLATE", added);
+    }
+
+    [Fact]
     public async Task LibraryFileImport_PicksTheActionFromSameNames_AndRefusesWhatItCannotSave()
     {
         using var server = new Server();
@@ -564,6 +591,8 @@ public sealed class McpNestServerToolsTests
 
         var row = import.Read(file);
         Assert.Equal("SYN-A", row.Name);
+        Assert.Empty(row.Warnings);
+        Assert.Equal("Skipped.", row.Noted("Skipped."));
         row.MaterialName = "Synthetic Steel";
         row.Thickness = 0.25;
         Assert.Equal("the library has not been checked for this name", import.GetError(row));

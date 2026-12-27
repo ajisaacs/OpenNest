@@ -88,4 +88,25 @@ public static class BomGroupNests
             MachineSettingsSource.AssignMachine(nest, machine, supportGrid);
             nest.MadeBy = madeBy;
         }, material);
+
+    /// <summary>
+    /// What Create Nests tells the user once the nests are on screen: the drawings that could
+    /// not be imported, then what import said about those that were (one read from a
+    /// paper-space layout, say). Null when there is neither.
+    /// </summary>
+    public static string ImportReport(
+        int nestsCreated, IReadOnlyList<string> errors, IReadOnlyList<string> notes)
+    {
+        if (errors.Count == 0 && notes.Count == 0)
+            return null;
+        var sections = new List<string> { $"{nestsCreated} nest{Plural(nestsCreated)} created." };
+        if (errors.Count > 0)
+            sections.Add($"{errors.Count} drawing{Plural(errors.Count)} could not be imported:\n"
+                + string.Join("\n", errors));
+        if (notes.Count > 0)
+            sections.Add("Check these drawings:\n" + string.Join("\n", notes));
+        return string.Join("\n\n", sections);
+    }
+
+    private static string Plural(int count) => count == 1 ? "" : "s";
 }

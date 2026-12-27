@@ -153,10 +153,20 @@ namespace OpenNest.IO
         /// Convenience for headless callers: Import a file and build a Drawing
         /// in a single call, using all loaded entities and detected bends.
         /// </summary>
-        public static Drawing ImportDrawing(string path, CadImportOptions options = null)
+        public static Drawing ImportDrawing(string path, CadImportOptions options = null) =>
+            ImportDrawing(path, options, out _);
+
+        /// <summary>
+        /// <see cref="ImportDrawing(string, CadImportOptions)"/>, also handing back the import's
+        /// <see cref="CadImportResult.Warnings"/> (a drawing read from a paper-space layout is
+        /// one) for the caller to show beside the file.
+        /// </summary>
+        public static Drawing ImportDrawing(
+            string path, CadImportOptions options, out IReadOnlyList<string> warnings)
         {
             options ??= CadImportOptions.Default;
             var result = Import(path, options);
+            warnings = result.Warnings;
             return BuildDrawing(
                 result,
                 result.Entities,
@@ -166,6 +176,27 @@ namespace OpenNest.IO
                 editedProgram: null
             );
         }
+
+        /// <summary>
+        /// Reads a sheet outline (<see cref="SheetOutline.FromGeometry"/>) from a DXF, DWG or
+        /// SVG file. A file read from a paper-space layout is refused: a layout is a whole
+        /// drawing sheet, whose border would become the sheet and whose views its obstacles.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The file was read from a layout.</exception>
+        /// <exception cref="ArgumentException">
+        /// The file holds no closed contour with an area.
+        /// </exception>
+        public static SheetOutline ImportSheetOutline(string path, CadImportOptions options = null)
+        {
+            var import = Import(path, options);
+            if (import.Layout != null)
+                throw new InvalidDataException(LayoutOutlineRefusal(import.Layout));
+            return SheetOutline.FromGeometry(import.Entities);
+        }
+
+        private static string LayoutOutlineRefusal(string layout) =>
+            $"model space is empty, and the layout \"{layout}\" is a whole drawing sheet, not a "
+            + "sheet outline. Draw the outline in model space.";
 
         /// <summary>
         /// Build a fully-populated <see cref="Drawing"/> from an import result plus

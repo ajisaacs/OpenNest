@@ -47,6 +47,9 @@ public class NestResponse
     /// <summary>Fulfillment status is not geometry acceptance. Review this status before using Nest.</summary>
     public NestValidationStatus? ValidationStatus { get; init; }
     public IReadOnlyList<string> Violations { get; init; } = [];
+    /// <summary>What import said about a part file it read ("file: note"): one read from a
+    /// paper-space layout, say. Archives written before it was recorded load empty.</summary>
+    public IReadOnlyList<string> ImportWarnings { get; init; } = [];
     public IReadOnlyList<NestPartFulfillment> Fulfillment { get; init; } = [];
     /// <summary>Every unplaced copy by requested part and reason; empty when everything was
     /// placed. Archives before schema 5 did not record it and load empty.</summary>
@@ -93,6 +96,7 @@ public class NestResponse
                     StopReason = StopReason,
                     ValidationStatus = ValidationStatus,
                     Violations = Violations is null ? [] : new List<string>(Violations),
+                    ImportWarnings = ImportWarnings is null ? [] : new List<string>(ImportWarnings),
                     Fulfillment = Fulfillment is null
                         ? []
                         : new List<NestPartFulfillment>(Fulfillment),
@@ -180,6 +184,7 @@ public class NestResponse
             StopReason = hasStatusMetadata ? archive.StopReason : null,
             ValidationStatus = archive.ValidationStatus,
             Violations = archive.Violations ?? [],
+            ImportWarnings = archive.ImportWarnings ?? [],
             Fulfillment = hasStatusMetadata ? archive.Fulfillment ?? [] : [],
             Unplaced = hasSchemaVersion && archive.SchemaVersion >= 5 ? archive.Unplaced ?? [] : [],
             StockUsage = hasStatusMetadata ? archive.StockUsage ?? [] : [],
@@ -202,6 +207,7 @@ public class NestResponse
         public NestJobStopReason? StopReason { get; init; }
         public NestValidationStatus? ValidationStatus { get; init; }
         public List<string> Violations { get; init; } = [];
+        public List<string> ImportWarnings { get; init; } = [];
         public List<NestPartFulfillment> Fulfillment { get; init; } = [];
         public List<NestUnplacedRequestPart> Unplaced { get; init; } = [];
         public List<NestStockUsage> StockUsage { get; init; } = [];

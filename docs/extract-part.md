@@ -19,6 +19,18 @@ reader of a DXF or DWG (geometry, bends, dimensions) goes through it.
   from model space, usually empty.
 - `CadImportResult.Layout` names the layout (null for model space), and the import's warnings
   say so: `Read from the layout "Sheet1": model space is empty.`
+- A layout is a whole sheet (border, title block, views) and may not be the part, so every
+  front end shows that warning beside the file: the CAD Converter in its import warnings; the
+  console as `Warning: <file>: ...`; MCP's `import_drawing` and `add_library_drawing` on a
+  `Warning:` line; BOM import after its failed drawings (`Check these drawings:` in the
+  dialog, `Drawings to check` from `import_bom`); Import BOM to a set in the drawing's Note
+  column; Import Files to Library before the row's status; `NestRunner` in
+  `NestResponse.ImportWarnings`. Headless callers get the warnings from the
+  `CadImporter.ImportDrawing` overload that hands them back. The drawing is imported all the
+  same.
+- A sheet outline is never read from a layout: `CadImporter.ImportSheetOutline` (Edit Plate's
+  Outline button, the console's `--outline`, MCP's `set_plate_outline`) refuses the file and
+  names the layout, as a drawing border would become the sheet and its views the obstacles.
 
 ## Finding the views
 

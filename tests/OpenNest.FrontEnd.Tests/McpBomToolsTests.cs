@@ -34,6 +34,30 @@ public sealed class McpBomToolsTests : IDisposable
         machines.Save(new NestDefaults { Size = new Size(30, 40), PartSpacing = 1, MachineId = fiber.Id });
     }
 
+    [Fact]
+    public async Task ImportBom_ListsADrawingReadFromALayout_AndStillMakesItsNest()
+    {
+        SaveFiber();
+        OpenNest.IO.Tests.LayoutOnlyDxf.Write(bom.File("PT01.dxf"), 10, 4);
+        bom.Drawing("PT02");
+        bom.Bom(("PT01", 5, Steel, 0.25), ("PT02", 1, Steel, 0.25));
+        var note = "PT01: " + OpenNest.IO.Tests.LayoutOnlyDxf.Note;
+
+        var loaded = await Tools().ImportBom(bom.BomPath);
+
+        Assert.False(ToolErrorResults.IsErrorText(loaded), loaded);
+        Assert.Contains("Drawings to check (1):", loaded);
+        Assert.Contains(note, loaded);
+        Assert.Contains("PT01: 5 required", loaded);
+
+        var written = await Tools().ImportBom(bom.BomPath, outputFolder: Output);
+
+        Assert.False(ToolErrorResults.IsErrorText(written), written);
+        Assert.Contains("Drawings to check (1):", written);
+        Assert.Contains(note, written);
+        Assert.Equal(2, ReadNest(Directory.GetFiles(Output).Single()).Drawings.Count);
+    }
+
     private static void AssertRefused(string answer, string because)
     {
         Assert.StartsWith("Error:", answer);
@@ -193,6 +217,7 @@ public sealed class McpBomToolsTests : IDisposable
         Assert.False(ToolErrorResults.IsErrorText(text));
         Assert.Contains("Replaced the session's previous nest: its 1 drawing(s) and 0 plate(s)", text);
         Assert.Contains("PT01: 5 required", text);
+        Assert.DoesNotContain("Drawings to check", text);
         Assert.Equal("1001-88R - 0.25 Mild Steel A36", session.Nest.Name);
         Assert.False(Directory.Exists(Output));
 

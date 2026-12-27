@@ -77,7 +77,7 @@ namespace OpenNest.Mcp.Tools
             SheetOutline outline;
             try
             {
-                var import = CadImporter.Import(
+                outline = CadImporter.ImportSheetOutline(
                     path,
                     new CadImportOptions
                     {
@@ -85,7 +85,6 @@ namespace OpenNest.Mcp.Tools
                         SvgUserUnitsPerInch = svgUnitsPerInch,
                     }
                 );
-                outline = SheetOutline.FromGeometry(import.Entities);
             }
             catch (Exception ex)
             {

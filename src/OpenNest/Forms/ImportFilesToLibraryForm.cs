@@ -585,8 +585,12 @@ namespace OpenNest.Forms
             }
         }
 
-        /// <summary>The Library column: what the row will do or did.</summary>
-        internal string Describe(LibraryImportRow row)
+        /// <summary>
+        /// The Library column: what import said about the file, then what the row will do or did.
+        /// </summary>
+        internal string Describe(LibraryImportRow row) => row.Noted(Status(row));
+
+        private string Status(LibraryImportRow row)
         {
             if (row.Result is { } result)
             {
