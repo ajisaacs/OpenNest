@@ -246,15 +246,15 @@ public class DimensionCheckTests
         Assert.Equal("11 GA.", finding.Says);
     }
 
-    [Theory]
-    [InlineData(SourceDimensionKind.Angular, DimensionCheck.AngleNotChecked)]
-    [InlineData(SourceDimensionKind.Ordinate, DimensionCheck.OrdinateNotChecked)]
-    public void KindsNotCheckedYet_AreNotVerified(SourceDimensionKind kind, string reason)
+    [Fact]
+    public void Angles_AreNotVerified()
     {
-        var finding = Check(new SourceDimension { Kind = kind, Text = "45" });
+        var angle = new SourceDimension { Kind = SourceDimensionKind.Angular, Text = "45" };
+
+        var finding = Check(angle);
 
         Assert.Equal(DimensionStatus.NotVerified, finding.Status);
-        Assert.Equal(reason, finding.Reason);
+        Assert.Equal(DimensionCheck.AngleNotChecked, finding.Reason);
     }
 
     [Fact]

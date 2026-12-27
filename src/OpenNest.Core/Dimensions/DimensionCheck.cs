@@ -123,7 +123,8 @@ namespace OpenNest.Dimensions
         public const string NoCurve = "no circle or arc of that size is at its center";
         public const string NotAValue = "its text is a note, not a value";
         public const string AngleNotChecked = "angles are not checked yet";
-        public const string OrdinateNotChecked = "ordinate dimensions are not checked yet";
+        public const string NoDatum = "no 0 dimension shows where it is measured from";
+        public const string TurnedAxes = "its axes are turned from the drawing's X and Y";
 
         public static string NotImported(string space) =>
             $"it is in \"{space}\", which was not imported";
@@ -137,14 +138,17 @@ namespace OpenNest.Dimensions
             IReadOnlyList<Entity> geometry
         )
         {
-            var readings = dimensions.Select(dimension => Read(dimension, geometry)).ToList();
+            var drawn = dimensions.ToList();
+            var datums = OrdinateDatums.Find(drawn);
+            var readings = drawn.Select(dimension => Read(dimension, geometry, datums)).ToList();
             DimensionScales.Assign(readings);
             return new(readings.Select(Finding).ToList());
         }
 
         private static DimensionReading Read(
             SourceDimension dimension,
-            IReadOnlyList<Entity> geometry
+            IReadOnlyList<Entity> geometry,
+            OrdinateDatums datums
         )
         {
             var reading = new DimensionReading
@@ -157,9 +161,19 @@ namespace OpenNest.Dimensions
             if (dimension.Space != null)
                 reading.Reason = NotImported(dimension.Space);
             else
-                (reading.Drawn, reading.Reason) = Measure(dimension, geometry);
+                (reading.Drawn, reading.Reason) = Measure(dimension, geometry, datums);
+            if (MeasuresFromNowhere(reading, datums))
+                (reading.Drawn, reading.Reason) = (null, NoDatum);
             return reading;
         }
+
+        // A typed ordinate that disagrees with the origin the file stores, in a set that does
+        // not show its origin: the value may be right and the stored origin stale.
+        private static bool MeasuresFromNowhere(DimensionReading reading, OrdinateDatums datums) =>
+            reading.Dimension.Kind == SourceDimensionKind.Ordinate
+            && reading is { Drawn: not null, Stated: not null }
+            && datums.AnchorOf(reading.Dimension) == null
+            && !Agrees(reading, reading.Scale);
 
         private static DimensionFinding Finding(DimensionReading reading)
         {
@@ -193,7 +207,8 @@ namespace OpenNest.Dimensions
         // What the geometry measures for the dimension as drawn, before any scale; or why not.
         private static (double? Value, string Reason) Measure(
             SourceDimension dimension,
-            IReadOnlyList<Entity> geometry
+            IReadOnlyList<Entity> geometry,
+            OrdinateDatums datums
         )
         {
             switch (dimension.Kind)
@@ -217,7 +232,7 @@ namespace OpenNest.Dimensions
                     return (null, AngleNotChecked);
 
                 default:
-                    return (null, OrdinateNotChecked);
+                    return OrdinateMeasure.Measure(dimension, geometry, datums.AnchorOf(dimension));
             }
         }
 
@@ -255,7 +270,7 @@ namespace OpenNest.Dimensions
                 ? System.Math.Abs(dimension.Scale)
                 : 1;
 
-        private static bool IsOnGeometry(Vector point, IReadOnlyList<Entity> geometry) =>
+        internal static bool IsOnGeometry(Vector point, IReadOnlyList<Entity> geometry) =>
             geometry.Any(entity =>
                 entity.ClosestPointTo(point).DistanceTo(point) <= SnapTolerance
                 || CenterOf(entity) is { } center && center.DistanceTo(point) <= SnapTolerance);
@@ -278,7 +293,7 @@ namespace OpenNest.Dimensions
             return null;
         }
 
-        private static Vector? CenterOf(Entity entity) => entity switch
+        internal static Vector? CenterOf(Entity entity) => entity switch
         {
             Circle circle => circle.Center,
             Arc arc => arc.Center,

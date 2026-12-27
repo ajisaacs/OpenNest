@@ -42,6 +42,18 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
   drawn at half size with a factor of 2 compares at full size. A negative factor applies in
   paper space only: it is left out in model space and applied, at its size, to the dimensions
   of a layout import reads.
+- An ordinate dimension measures how far its feature is from its datum along X or Y
+  (`OrdinateMeasure`), and is then compared like a linear one; `0` at the datum itself
+  matches. Its feature must be on the geometry like any other point. The origin a file
+  stores for a set of ordinates (same axis, same stored origin) can be left anywhere once the
+  values are typed over, so `OrdinateDatums` takes the set's origin from what shows it: the
+  feature its `0` dimension points at, or the stored origin when a value in the set was not
+  typed (the file measured that one itself). Shown two ways that disagree, it is not shown.
+  A typed value in a set that shows no origin matches when it agrees with the stored one and
+  is otherwise not verified, never differing: the value may be right and the origin stale.
+  An ordinate drawn with the axes
+  turned a quarter or half turn measures along the axis that makes it; turned to any other
+  angle it is not verified. Each of these cases is not verified, never differing.
 - A dimension with no typed text shows the measurement, so it matches once its points are on
   the geometry.
 - Typed text is read by `DimensionText.Parse` and compared at the precision typed: the
@@ -69,7 +81,7 @@ the comparison.
 
 ### Not verified yet
 
-- Angular and ordinate dimensions.
+- Angular dimensions.
 - Dimensions inside a block, or in a layout import did not read: their geometry is not there
   to measure. When a layout is read, that includes any dimension left in model space.
 - Dimensions exploded into plain lines and text are not dimension entities and are not seen.
@@ -105,6 +117,8 @@ An implied scale is found this way:
   search repeats on the rest. Fewer than three pinning values stay differing dimensions, and
   so does a value off the shared ratio.
 - Values marked NTS never make or join an implied scale.
+- Ordinate values propose, pin and join scales like any other; a `0` at the datum agrees with
+  every scale and proposes none.
 
 Scales are found across the whole file, not view by view, so two views at one scale are one
 scale. A stated and an implied scale of one size are one scale too: scales that print alike

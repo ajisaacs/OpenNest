@@ -29,17 +29,21 @@ namespace OpenNest.Dimensions
         public SourceDimensionKind Kind { get; init; }
 
         /// <summary>
-        /// The first measured point; for a radius or diameter, the center of the curve.
+        /// The first measured point; for a radius or diameter, the center of the curve; for an
+        /// ordinate, the datum it measures from.
         /// </summary>
         public Vector First { get; init; }
 
         /// <summary>
-        /// The second measured point; for a radius or diameter, a point on the curve.
+        /// The second measured point; for a radius or diameter, a point on the curve; for an
+        /// ordinate, the feature it measures to.
         /// </summary>
         public Vector Second { get; init; }
 
         /// <summary>
-        /// Linear only: the angle of the direction it measures along, in radians.
+        /// Linear and ordinate only: the angle of the direction it measures along, in radians.
+        /// An ordinate measures along X (0) or Y (a quarter turn) unless it was drawn with the
+        /// axes turned.
         /// </summary>
         public double Direction { get; init; }
 
@@ -67,8 +71,8 @@ namespace OpenNest.Dimensions
         /// <summary>
         /// The points the dimension measures from, in the imported geometry's coordinates. None
         /// for a dimension in another block or layout, whose coordinates are its own, nor for an
-        /// angle or an
-        /// ordinate, whose points are not read.
+        /// angle, whose points are not read, nor for an ordinate, whose datum can lie far from
+        /// the part.
         /// </summary>
         public IEnumerable<Vector> ModelPoints => HasModelPoints ? [First, Second] : [];
 

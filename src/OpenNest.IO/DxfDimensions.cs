@@ -98,8 +98,23 @@ namespace OpenNest.IO
                     Vector.Zero,
                     0
                 ),
+                // An ordinate is read from its datum to the feature it locates.
+                DimensionOrdinate ordinate => (
+                    SourceDimensionKind.Ordinate,
+                    Point(ordinate.DefinitionPoint),
+                    Point(ordinate.FeatureLocation),
+                    OrdinateDirection(ordinate)
+                ),
                 _ => (SourceDimensionKind.Ordinate, Vector.Zero, Vector.Zero, 0),
             };
+
+        // The direction an ordinate measures along: X or Y of the axes it was drawn in, which
+        // the file gives as the negative of their angle from the drawing's own.
+        private static double OrdinateDirection(DimensionOrdinate ordinate)
+        {
+            var along = ordinate.IsOrdinateTypeX ? 0 : System.Math.PI / 2;
+            return along - ordinate.HorizontalDirection;
+        }
 
         // A negative factor applies in paper space only: at its size to the drawing's own
         // dimensions when a layout is read, and not at all to model space's.

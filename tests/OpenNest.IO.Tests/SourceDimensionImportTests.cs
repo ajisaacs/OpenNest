@@ -50,6 +50,26 @@ public class SourceDimensionImportTests
         Text = text,
     };
 
+    // Measures the hole's center from the plate's lower left corner.
+    private static DimensionOrdinate HoleOrdinate(bool measuresX, string text) => new()
+    {
+        DefinitionPoint = new XYZ(0, 0, 0),
+        FeatureLocation = new XYZ(3, 2, 0),
+        LeaderEndpoint = measuresX ? new XYZ(3, 5, 0) : new XYZ(-1, 2, 0),
+        IsOrdinateTypeX = measuresX,
+        Text = text,
+    };
+
+    // The 0 of the set measured up from the plate's corner: it shows where the set starts.
+    private static DimensionOrdinate ZeroAtTheCorner() => new()
+    {
+        DefinitionPoint = new XYZ(0, 0, 0),
+        FeatureLocation = new XYZ(0, 0, 0),
+        LeaderEndpoint = new XYZ(-1, 0, 0),
+        IsOrdinateTypeX = false,
+        Text = "0",
+    };
+
     private static CadImportResult ImportFile(CadDocument doc)
     {
         var path = Path.Combine(Path.GetTempPath(), $"opennest-source-dims-{Guid.NewGuid()}.dxf");
@@ -159,6 +179,52 @@ public class SourceDimensionImportTests
         var finding = Assert.Single(result.CheckDimensions().Findings);
         Assert.Equal(DimensionStatus.NotVerified, finding.Status);
         Assert.Equal(DimensionCheck.NotImported("DETAIL-A"), finding.Reason);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, System.Math.PI / 2)]
+    public void Ordinate_IsReadFromItsDatumToItsFeatureAlongItsAxis(bool measuresX, double along)
+    {
+        var doc = Plate();
+        doc.Entities.Add(HoleOrdinate(measuresX, null));
+
+        var ordinate = Assert.Single(Import(doc).SourceDimensions);
+
+        Assert.Equal(SourceDimensionKind.Ordinate, ordinate.Kind);
+        Assert.Equal(0, ordinate.First.DistanceTo(new Geometry.Vector(0, 0)), 9);
+        Assert.Equal(0, ordinate.Second.DistanceTo(new Geometry.Vector(3, 2)), 9);
+        Assert.Equal(along, ordinate.Direction, 9);
+    }
+
+    [Fact]
+    public void CheckDimensions_FlagsOnlyTheOrdinateTheGeometryDoesNotMeasure()
+    {
+        var doc = Plate();
+        doc.Entities.Add(HoleOrdinate(true, "3.00"));
+        doc.Entities.Add(HoleOrdinate(false, "2.25"));
+        doc.Entities.Add(ZeroAtTheCorner());
+
+        var result = Import(doc).CheckDimensions();
+
+        Assert.Equal(3, result.Verified);
+        var differing = Assert.Single(result.Findings, f => f.IsDiscrepancy);
+        Assert.Equal("2.25", differing.Says);
+        Assert.Equal(2, differing.Measured.Value, 9);
+    }
+
+    [Fact]
+    public void OrdinateDrawnWithTheAxesTurned_IsNotVerified()
+    {
+        var doc = Plate();
+        var turned = HoleOrdinate(true, "9.99");
+        turned.HorizontalDirection = System.Math.PI / 6;
+        doc.Entities.Add(turned);
+
+        var finding = Assert.Single(Import(doc).CheckDimensions().Findings);
+
+        Assert.Equal(DimensionStatus.NotVerified, finding.Status);
+        Assert.Equal(DimensionCheck.TurnedAxes, finding.Reason);
     }
 
     [Fact]

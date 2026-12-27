@@ -145,8 +145,9 @@ The results are:
 - **Differs**: the drawing says one size and the geometry is another.
 - **Not to scale**: it differs, and the drawing itself marks the dimension NTS.
 - **Not verified**: OpenNest couldn't compare it, and says why. The dimension isn't
-  attached to the part, its text is a note or a thread callout, it's an angle or an
-  ordinate dimension, or it's inside a block.
+  attached to the part, its text is a note or a thread callout, it's an angle, it's an
+  ordinate dimension in a set with no 0 dimension to show where it's measured from, or it's
+  inside a block.
 
 The check only tells you. It never changes the drawing, and the part is cut as drawn. A
 file with no dimensions, or none that could be verified, isn't checked at all, and the

@@ -45,8 +45,8 @@ that cut, on material layers), and the points the file's dimensions measure from
   such as a leader, stays only when its midpoint is inside.
 
 `ModelPoints` leaves out dimensions in a block or a layout import did not read, whose
-coordinates are their own, and
-angles and ordinates, whose points are not read.
+coordinates are their own, angles, whose points are not read, and ordinates, whose datum can
+lie far from the part.
 
 The proposal is a first guess. On a sample of customer drawings it was the part in about two of
 three; it misses when the face view is not a closed outline (a view shortened with break lines)
