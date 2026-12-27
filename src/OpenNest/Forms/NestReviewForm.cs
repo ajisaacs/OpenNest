@@ -75,15 +75,15 @@ namespace OpenNest.Forms
             var discard = new Button { Text = "Discard", DialogResult = DialogResult.Cancel, AutoSize = true, MinimumSize = new Size(93, 29) };
             AcceptButton = keep;
             CancelButton = discard;
-            var buttons = new FlowLayoutPanel
+            Buttons = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
                 AutoSize = true,
                 FlowDirection = FlowDirection.RightToLeft,
                 Padding = new Padding(9, 6, 9, 6),
             };
-            buttons.Controls.Add(discard);
-            buttons.Controls.Add(keep);
+            Buttons.Controls.Add(discard);
+            Buttons.Controls.Add(keep);
 
             var summaryPanel = new Panel
             {
@@ -96,8 +96,21 @@ namespace OpenNest.Forms
 
             Controls.Add(strip);
             Controls.Add(summaryPanel);
-            Controls.Add(buttons);
+            Controls.Add(Buttons);
         }
+
+        /// <summary>Adds a third choice beside Keep, which closes the review with
+        /// <see cref="DialogResult.Retry"/>.</summary>
+        internal void OfferRetry(string text) => Buttons.Controls.Add(new Button
+        {
+            Name = "retryButton",
+            Text = text,
+            DialogResult = DialogResult.Retry,
+            AutoSize = true,
+            MinimumSize = new Size(93, 29),
+        });
+
+        private FlowLayoutPanel Buttons { get; }
 
         internal SheetStripControl Strip { get; }
 

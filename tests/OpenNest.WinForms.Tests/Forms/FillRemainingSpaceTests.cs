@@ -1,4 +1,6 @@
 using System.Windows.Forms;
+using OpenNest.Engine;
+using OpenNest.Engine.Jobs;
 using OpenNest.Forms;
 using OpenNest.Forms.Commands;
 using OpenNest.Geometry;
@@ -248,6 +250,98 @@ public class FillRemainingSpaceTests
         });
         Assert.Contains("4 sets: 4 Bracket", summary);
     }, Strips);
+
+    /// <summary>A 5 x 25 sheet whose Cover stands half a cell in: a fill places 3 brackets
+    /// beside it, a renest 4.</summary>
+    private static Nest Wasteful()
+    {
+        var nest = Strips();
+        nest.Plates.RemoveAt(1);
+        nest.Plates[0].Parts.Clear();
+        nest.Plates[0].Parts.Add(new Part(Find(nest, "Cover"), new Vector(2.5, 0)));
+        return nest;
+    }
+
+    private static NestPipelineResult SolveRectangles(IReadOnlyList<NestItem> items,
+        NestPlateStock stock) => NestPipeline.Run(new NestPipelineRequest("Rectangles", items,
+            new[] { stock }, new NestJobOptions(maxPlates: 1)));
+
+    /// <summary>Runs the command with Bracket A and answers each review in turn.</summary>
+    private static List<string> RunRenest(UndoTestEnv env, FillerRenest.Solver solve,
+        List<string> notices, params DialogResult[] answers)
+    {
+        var fill = new FillRemainingSpace(env.Nest, env.Nest.Plates[0]);
+        fill.Rows.Single(r => r.DrawingName == "Bracket A").Picked = true;
+        var command = new FillRemainingSpaceCommand(env.Host, env.Editor, fill)
+        {
+            Notice = notices.Add,
+            Solve = solve,
+        };
+        var reviews = new List<string>();
+        void AnswerNext(int index) => UndoTestEnv.WhenShown<NestReviewForm>(form =>
+        {
+            reviews.Add($"{form.Text}\n{form.Summary}");
+            if (index + 1 < answers.Length)
+                AnswerNext(index + 1);
+            if (answers[index] == DialogResult.Retry)
+                Button(form, "retryButton").PerformClick();
+            else
+                form.DialogResult = answers[index];
+        });
+        AnswerNext(0);
+        using var cts = new CancellationTokenSource();
+        var run = command.RunAsync(cts);
+        PumpUntil(() => run.IsCompleted, "the renest");
+        Assert.True(run.IsCompletedSuccessfully);
+        Assert.Equal(answers.Length, reviews.Count);
+        return reviews;
+    }
+
+    [Fact]
+    public void KeepingARenestReplacesThePlatesPartsInOneUndoStep() => UndoTestEnv.Run(env =>
+    {
+        var notices = new List<string>();
+        env.AssertOneUndoableEdit("Fill Remaining Space", () =>
+        {
+            var reviews = RunRenest(env, SolveRectangles, notices,
+                DialogResult.Retry, DialogResult.OK);
+
+            Assert.Contains("3 Bracket A", reviews[0]);
+            Assert.Contains("Renest with Fillers may fit more", reviews[0]);
+            Assert.StartsWith("Review Renest with Fillers", reviews[1]);
+            Assert.Contains("4 Bracket A", reviews[1]);
+            Assert.Contains("have moved", reviews[1]);
+            Assert.Equal(5, env.Nest.Plates[0].Parts.Count);
+            Assert.Equal(4, Find(env.Nest, "Bracket A").Quantity.Required);
+        });
+        Assert.Empty(notices);
+    }, Wasteful);
+
+    [Fact]
+    public void DiscardingARenestGoesBackToTheFill() => UndoTestEnv.Run(env =>
+    {
+        var reviews = RunRenest(env, SolveRectangles, new List<string>(),
+            DialogResult.Retry, DialogResult.Cancel, DialogResult.OK);
+
+        Assert.DoesNotContain("may fit more", reviews[2]);
+        Assert.Equal(4, env.Nest.Plates[0].Parts.Count);
+        Assert.Equal(2.5, env.Nest.Plates[0].Parts[0].BoundingBox.Left, 6);
+    }, Wasteful);
+
+    [Fact]
+    public void ARenestThatFitsNoMoreSaysSoAndKeepsTheFill() => UndoTestEnv.Run(env =>
+    {
+        var notices = new List<string>();
+        // An extra part that has no room makes the layout incomplete.
+        RunRenest(env, (items, stock) => SolveRectangles(items.Append(new NestItem
+        {
+            Drawing = Find(env.Nest, "Panel"),
+            Quantity = 1,
+        }).ToList(), stock), notices, DialogResult.Retry, DialogResult.OK);
+
+        Assert.StartsWith("No more would fit.", Assert.Single(notices));
+        Assert.Equal(4, env.Nest.Plates[0].Parts.Count);
+    }, Wasteful);
 
     [Fact]
     public void DiscardingChangesNothing() => UndoTestEnv.Run(env =>
