@@ -120,6 +120,68 @@ public class IrregularZeroSpacingTests
         Assert.Equal(packed, kept);
     }
 
+    /// <summary>The upper tag's corner reaches past the left one's, so the two move together: down
+    /// 0.0005 to the sheet edge, but for the tag under the upper one, which stays.</summary>
+    [Fact]
+    public void AGroupStopsAtAPartUnderItsUpperMember()
+    {
+        var closed = SeamsClosed([], (Tag(2, 2.06, 0.3), 0, 0.0005),
+            (Tag(3, 1, 0.3), 1.94, 2.0002), (Tag(1.9, 1, 0.3), 2.5, 1));
+
+        Assert.Equal(closed[2].Top, closed[1].Bottom, 9);
+    }
+
+    /// <summary>The last tag follows a row that closes up by 0.0008, past a tag that stood 0.0008
+    /// off: too far to be a seam.</summary>
+    [Fact]
+    public void ATagStopsAtANeighborTooFarOffToTouch()
+    {
+        var closed = SeamsClosed([], (Tag(2, 1, 0), 0, 0), (Tag(2, 1, 0), 2.0004, 0),
+            (Tag(2, 1, 0), 4.0008, 0), (Tag(1, 1, 0), 6.0012, 0.5), (Tag(6.0004, 1, 0), 0, 1));
+
+        Assert.Equal(closed[0].Right, closed[1].Left, 9);
+        Assert.Equal(closed[1].Right, closed[2].Left, 9);
+        Assert.Equal(closed[4].Right, closed[3].Left, 9);
+    }
+
+    /// <summary>The last tag follows the two below it down by 0.0008 and would enter the corner of
+    /// the one before them, 0.0003 wide: too little for the layout check to see.</summary>
+    [Fact]
+    public void ATagStopsAtANeighborsCorner()
+    {
+        var closed = SeamsClosed([], (Tag(2, 2.06, 0.3), 0, 0.0005),
+            (Tag(3, 1, 0.3), 1.94, 2.0002), (Tag(1.9, 1, 0.3), 2.5, 1),
+            (Tag(1.0003, 1, 0), 6, 0), (Tag(1, 0.5, 0), 7.5, 0), (Tag(1, 0.4996, 0), 7.5, 0.5004),
+            (Tag(1.5, 1, 0), 7, 1.0004));
+
+        Assert.Equal(closed[4].Top, closed[5].Bottom, 9);
+        Assert.Equal(closed[3].Top, closed[6].Bottom, 9);
+    }
+
+    [Fact]
+    public void ATagStopsAtAClamp()
+    {
+        var clamp = new ClampZone("clamp", new Box(0, 0, 1, 1));
+
+        var closed = SeamsClosed([clamp], (Tag(0.9998, 1, 0), 0, 1), (Tag(1, 1, 0), 1.0002, 0.5));
+
+        Assert.Equal(1, closed[1].Left, 9);
+    }
+
+    /// <summary>The first three tags interlock at their corners. The fourth lies on the lowest of
+    /// them and under the highest, and on a tag that stays: closing the seam below the first would
+    /// push the highest into it.</summary>
+    [Fact]
+    public void TagsThatCannotCloseTheirSeamsStayAsPacked()
+    {
+        var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 0.0005),
+            (Tag(2, 1.1202, 0.3), 4, 0.9405), (Tag(2.06, 1, 0.3), 2, 2.0007),
+            (Tag(2.9, 1, 0.3), 1, 1.0006), (Tag(1.9, 1.0006, 0), 0, 0));
+
+        Assert.Equal([0.0005, 0.9405, 2.0007, 1.0006],
+            closed.Take(4).Select(box => System.Math.Round(box.Bottom, 9)));
+    }
+
     /// <summary>Before any seam is closed, a sheet must already pass the layout check: it is what
     /// is kept when closing them fails. Parts set against a sheet edge off Clipper's grid stand off
     /// it, and their neighbors' positions are rounded to it.</summary>
@@ -262,6 +324,31 @@ public class IrregularZeroSpacingTests
         result.AddSheet(job.Plates[0], parts.Select(p =>
             (job.Parts[p.Orientation.TypeIndex].Id, p.X, p.Y, p.Orientation.Rotation)));
         return result.Build(NestJobStopReason.Completed);
+    }
+
+    /// <summary>The boxes of <paramref name="tags"/>, each packed with its corner at X and Y, once
+    /// the sheet's seams are closed. Two more tags, 0.0003 apart and clear of the others, must
+    /// always meet.</summary>
+    private static List<Box> SeamsClosed(ClampZone[] clamps,
+        params (Program Tag, double X, double Y)[] tags)
+    {
+        var pair = Tag(1, 1, 0);
+        var all = tags.Append((pair, 10, 0)).Append((pair, 11.0003, 0)).ToList();
+        var job = Job(all.Select((tag, i) => Part($"tag {i}", tag.Item1, 1)).ToArray(),
+            [Stock("sheet", 10, 20, clampZones: clamps)]);
+        var types = PartCatalog.Build(job, flush: true);
+        var packed = all.Select((tag, i) => (tag, types[i].Orientations[0]))
+            .Select(t => new Placed(t.Item2, t.tag.Item2 - t.Item2.MinX,
+                t.tag.Item3 - t.Item2.MinY)).ToList();
+        LayoutAssert.Valid(job, ResultOf(job, packed));
+
+        var closed = IrregularNestingEngine.SeamsClosed(job, types,
+            new SheetFill(job.Plates[0], packed, 1));
+
+        LayoutAssert.Valid(job, ResultOf(job, closed));
+        Assert.Equal(closed[^2].Right, closed[^1].Left, 9);
+        return closed.Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom))
+            .ToList();
     }
 
     /// <summary>Touching copies from the sheet's corner on.</summary>

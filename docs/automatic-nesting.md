@@ -47,7 +47,9 @@ With **Plates: New plates** (the default; the dialog always opens on it), Auto N
   `SeamCloser` closes gaps up to 0.0007: it moves the new parts against each other and against the
   parts already there, which stay, so those shared edges coincide. A new part with nothing beside it
   to the left (or below) also shifts by a hair when that lets more edges meet; if that breaks a
-  rule, it is tried without. If every try breaks a rule, the parts stay as they were placed. The
+  rule, it is tried without. If those break a rule too, the seams are closed with care: no part is
+  moved past another, a clamp or another keep-out it faces, which leaves the seams beside parts in
+  each other's way open. If every try breaks a rule, the parts stay as they were placed. The
   polygon pass cuts every outline to its part's exact box there (`FlushSides`), so it packs straight
   sides at most 0.0005 apart, whether the neighbor is new or already on the plate, and keeps its
   margin only on curves, slants and notches. Its parts first move on their own; if that breaks a

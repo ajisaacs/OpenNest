@@ -725,17 +725,17 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         parts.Select(p =>
             (types[p.Orientation.TypeIndex].Part.Id, p.X, p.Y, p.Orientation.Rotation));
 
-    /// <summary>The sheet's parts with their seams closed where sides may touch: with free parts
-    /// shifted if the layout check passes that, else without. As they are when it passes neither.
+    /// <summary>The sheet's parts with their seams closed where sides may touch, by the first of
+    /// <see cref="SeamCloser.Ways"/> the layout check passes. As they are when it passes none.
     /// </summary>
     internal static IReadOnlyList<Placed> SeamsClosed(NestJob job, IReadOnlyList<PartType> types,
         SheetFill sheet)
     {
         if (sheet.Parts.Count == 0 || !types.Any(t => t.Flush))
             return sheet.Parts;
-        foreach (var shiftFree in new[] { true, false })
+        foreach (var way in SeamCloser.Ways)
         {
-            var closed = WithoutSeams(sheet, shiftFree);
+            var closed = WithoutSeams(sheet, way);
             if (PassesAlone(job, types, sheet.Stock, closed))
                 return closed;
         }
@@ -751,12 +751,17 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         return NestLayoutCheck.Violations(job, result).Count == 0;
     }
 
-    private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet, bool shiftFree)
+    private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet,
+        (bool ShiftFree, bool Careful) way)
     {
         var boxes = sheet.Parts
             .Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom)).ToList();
-        var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), sheet.Stock.WorkArea,
-            shiftFree: shiftFree);
+        var stock = sheet.Stock;
+        var held = way.Careful
+            ? stock.ClampZones.Select(zone => zone.Bounds.Offset(stock.ClampClearance)).ToArray()
+            : Array.Empty<Box>();
+        var moves = SeamCloser.Moves(boxes, held, stock.WorkArea,
+            shiftFree: way.ShiftFree, careful: way.Careful);
         return sheet.Parts
             .Select((p, i) => p with { X = p.X + moves[i].X, Y = p.Y + moves[i].Y }).ToList();
     }

@@ -299,6 +299,33 @@ public class LeftoverFillZeroSpacingTests
         Assert.Contains(Seams(closed), gap => gap < 1e-9);
     }
 
+    [Fact]
+    public void AGroupStopsAtAPartUnderItsUpperMemberAndOtherSeamsClose()
+    {
+        // The first two interlock at a corner. Set on the sheet edge, 0.0005 down, the second
+        // would enter the third, which lies under it.
+        var tags = new[]
+        {
+            (Tag: RoundedTag(2, 2.06, 0.3), At: new Vector(0, 0.0005)),
+            (Tag: RoundedTag(3, 1, 0.3), At: new Vector(1.94, 2.0002)),
+            (Tag: RoundedTag(1.9, 1, 0.3), At: new Vector(2.5, 1)),
+            (Tag: Rectangle(1, 1), At: new Vector(10, 0)),
+            (Tag: Rectangle(1, 1), At: new Vector(11.0003, 0)),
+        };
+        for (var i = 0; i < tags.Length; i++)
+            tags[i].Tag.Name = $"tag {i}"; // The layout check tells drawings apart by name.
+        var packed = tags.Select(tag => new Part(tag.Tag, tag.At)).ToList();
+        var plate = new Plate(new Size(10, 20)) { PartSpacing = 0 };
+        var caps = tags.ToDictionary(tag => tag.Tag, _ => 1,
+            (IEqualityComparer<Drawing>)ReferenceEqualityComparer.Instance);
+
+        var closed = PlateLeftoverFill.SeamsClosed(plate, new List<Part>(), packed, packed.Count,
+            caps).Select(part => part.BoundingBox).ToList();
+
+        Assert.Equal(closed[2].Top, closed[1].Bottom, 9);
+        Assert.Equal(closed[3].Right, closed[4].Left, 9);
+    }
+
     [Theory]
     [InlineData(0.0004)]
     [InlineData(-0.0004)]

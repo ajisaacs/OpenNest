@@ -369,7 +369,7 @@ public static class PlateLeftoverFill
     /// (<see cref="SeamCloser"/>), so at part spacing 0 their edges coincide. The parts already on
     /// the plate stay. The polygon pass's parts, from <paramref name="firstPacked"/> on, are first
     /// moved on their own; when that would break a rule, they are held to the parts their boxes
-    /// interlock with, as the others are. Each way is tried with free parts shifted, then without.
+    /// interlock with, as the others are. Both are tried in each of <see cref="SeamCloser.Ways"/>.
     /// The parts are returned as they are when the spacing is positive, or when every try would
     /// break a rule.
     /// </summary>
@@ -381,11 +381,13 @@ public static class PlateLeftoverFill
         var fixedBoxes = occupants.Where(part => !part.BaseDrawing.IsCutOff)
             .Select(part => part.BoundingBox).ToList();
         var boxes = accepted.Select(part => part.BoundingBox).ToList();
-        var tries = new[] { firstPacked, accepted.Count }.Distinct()
-            .SelectMany(loose => new[] { (loose, shiftFree: true), (loose, shiftFree: false) });
-        foreach (var (loose, shiftFree) in tries)
+        var tries = SeamCloser.Ways.GroupBy(way => way.Careful)
+            .SelectMany(ways => new[] { firstPacked, accepted.Count }.Distinct()
+                .SelectMany(loose => ways.Select(way => (loose, way.ShiftFree, way.Careful))));
+        foreach (var (loose, shiftFree, careful) in tries)
         {
-            var moves = SeamCloser.Moves(boxes, fixedBoxes, plate.WorkArea(), loose, shiftFree);
+            var held = careful ? fixedBoxes.Concat(KeepOuts(plate)).ToList() : fixedBoxes;
+            var moves = SeamCloser.Moves(boxes, held, plate.WorkArea(), loose, shiftFree, careful);
             var closed = accepted.Select((part, i) => part.CloneAtOffset(moves[i])).ToList();
             if (KeepsRules(plate, occupants, closed, caps))
                 return closed;
