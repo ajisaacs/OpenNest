@@ -1,0 +1,399 @@
+using OpenNest.CNC;
+using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Geometry;
+
+namespace OpenNest.Engine.Tests.Jobs;
+
+/// <summary>Filler parts top up plates that already hold parts, in whole sets at a ratio.</summary>
+public class FillerSearchTests
+{
+    /// <summary>More of each part than any plate here can take.</summary>
+    private const int Plenty = 200;
+
+    private sealed class Recorder<T>(Action<T>? then = null) : List<T>, IProgress<T>
+    {
+        public void Report(T value)
+        {
+            Add(value);
+            then?.Invoke(value);
+        }
+    }
+
+    private static Program Rectangle(double x, double y)
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(x, 0);
+        program.LineTo(x, y);
+        program.LineTo(0, y);
+        program.LineTo(0, 0);
+        return program;
+    }
+
+    private static FillerPart Filler(string name, double x, double y, int ratio = 1) =>
+        new(new NestItem { Drawing = new Drawing(name, Rectangle(x, y)) }, ratio);
+
+    /// <summary>A strip of 5 x 5 cells with no spacing, a part already in the first.</summary>
+    private static Plate Strip(int freeCells, int quantity = 1)
+    {
+        var plate = new Plate(new Size(5, 5 * (freeCells + 1))) { Quantity = quantity };
+        plate.Parts.Add(new Part(new Drawing("placed", Rectangle(5, 5)), new Vector(0, 0)));
+        return plate;
+    }
+
+    private static Plate PlateWithCorner(double width, double length, double x, double y)
+    {
+        var plate = new Plate(new Size(width, length));
+        plate.Parts.Add(new Part(new Drawing("placed", Rectangle(x, y)), new Vector(0, 0)));
+        return plate;
+    }
+
+    private static FillerPart Cell(string name, int ratio = 1) => Filler(name, 5, 5, ratio);
+
+    /// <summary>A plate with spacings and room for several <see cref="Uneven"/> parts.</summary>
+    private static Plate Roomy()
+    {
+        var plate = new Plate(new Size(30, 60))
+        {
+            PartSpacing = 0.25,
+            EdgeSpacing = new Spacing(0.5, 0.5),
+        };
+        plate.Parts.Add(new Part(new Drawing("placed", Rectangle(14, 12)), new Vector(0.5, 0.5)));
+        return plate;
+    }
+
+    private static FillerPart[] Uneven(int secondRatio) =>
+        new[] { Filler("large", 11, 9), Filler("small", 6, 4, secondRatio) };
+
+    private static FillerFillResult Search(IReadOnlyList<Plate> plates, FillerPart[] fillers,
+        IProgress<LeftoverFillReport>? layouts = null, IProgress<NestProgress>? progress = null,
+        CancellationToken token = default)
+    {
+        var result = FillerSearch.Run(plates, fillers, PlateFillService.DefaultStrategy, progress,
+            layouts, token);
+        Assert.Empty(result.Layout.Violations);
+        AssertClear(result);
+        return result;
+    }
+
+    private static LeftoverFillResult AskForPlenty(Plate plate, params FillerPart[] fillers) =>
+        LeftoverFillSearch.Run(new[] { plate },
+            fillers.Select(f => f.Item.WithQuantity(Plenty)).ToList(),
+            PlateFillService.DefaultStrategy, null, null, default);
+
+    /// <summary>The leftover searches run: each one names its second part order once.</summary>
+    private static int FillsTried(IEnumerable<NestProgress> progress) =>
+        progress.Count(p => p.Description?.StartsWith("Trying part order 2,") == true);
+
+    private static int[] Counts(LeftoverFillResult layout, FillerPart[] fillers)
+    {
+        var placed = layout.Placed();
+        return fillers.Select(f => placed.GetValueOrDefault(f.Item.Drawing)).ToArray();
+    }
+
+    private static int[] Extras(FillerFillResult result, FillerPart[] fillers)
+    {
+        var extras = result.Extras(fillers);
+        return fillers.Select(f => extras[f.Item.Drawing]).ToArray();
+    }
+
+    /// <summary>Checks the spacings on the parts' boxes, exact for square-on rectangles.</summary>
+    private static void AssertClear(FillerFillResult result)
+    {
+        const double slack = 1e-4;
+        foreach (var fill in result.Layout.Plates)
+        {
+            var plate = fill.Plate;
+            var parts = fill.Occupants.Concat(fill.Parts).ToList();
+            for (var i = fill.Occupants.Count; i < parts.Count; i++)
+            {
+                var box = parts[i].BoundingBox;
+                Assert.True(box.Left >= plate.EdgeSpacing.Left - slack);
+                Assert.True(box.Bottom >= plate.EdgeSpacing.Bottom - slack);
+                Assert.True(box.Right <= plate.Size.Length - plate.EdgeSpacing.Right + slack);
+                Assert.True(box.Top <= plate.Size.Width - plate.EdgeSpacing.Top + slack);
+                foreach (var other in parts.Take(i).Select(part => part.BoundingBox))
+                {
+                    var gapX = System.Math.Max(other.Left - box.Right, box.Left - other.Right);
+                    var gapY = System.Math.Max(other.Bottom - box.Top, box.Bottom - other.Top);
+                    Assert.True(System.Math.Max(gapX, gapY) >= plate.PartSpacing - slack);
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TheRatioHoldsWherePlentyOfBothWouldNotKeepIt(int secondRatio)
+    {
+        var plate = Roomy();
+        var fillers = Uneven(secondRatio);
+        var plenty = Counts(AskForPlenty(plate, fillers), fillers);
+        var plentySets = System.Math.Min(plenty[0], plenty[1] / secondRatio);
+        Assert.True(plenty[0] > plentySets + 1 || plenty[1] > (plentySets + 1) * secondRatio,
+            $"plenty kept the ratio: {plenty[0]} and {plenty[1]}");
+
+        var result = Search(new[] { plate }, fillers);
+
+        var counts = Counts(result.Layout, fillers);
+        Assert.True(result.Sets > plentySets, $"{result.Sets} sets, {plentySets} with plenty");
+        Assert.Equal(result.Sets, System.Math.Min(counts[0], counts[1] / secondRatio));
+        Assert.InRange(counts[0], result.Sets, result.Sets + 1);
+        Assert.InRange(counts[1], result.Sets * secondRatio, (result.Sets + 1) * secondRatio);
+    }
+
+    [Fact]
+    public void AnExtraGoesInPastTheLastWholeSet()
+    {
+        var fillers = new[] { Cell("a"), Cell("b") };
+
+        var result = Search(new[] { Strip(7) }, fillers);
+
+        Assert.Equal(3, result.Sets);
+        Assert.Equal(new[] { 0, 1 }, Extras(result, fillers).Order());
+    }
+
+    [Fact]
+    public void PartsPastOneMoreSetAreNotAdded()
+    {
+        // 18 long: nine narrow parts alone, or two wide ones with up to four narrow ones.
+        var plate = PlateWithCorner(5.9, 23, 5, 5);
+        var fillers = new[] { Cell("wide"), Filler("narrow", 2, 5) };
+        Assert.Equal(new[] { 0, 9 }, Counts(AskForPlenty(plate, fillers), fillers));
+
+        var result = Search(new[] { plate }, fillers);
+
+        Assert.Equal(2, result.Sets);
+        Assert.Equal(new[] { 0, 1 }, Extras(result, fillers));
+    }
+
+    [Fact]
+    public void OneFillerIsAskedForOnce()
+    {
+        var progress = new Recorder<NestProgress>();
+
+        // Half the area is wasted, so the free area allows more than fit.
+        var result = Search(new[] { PlateWithCorner(9, 45, 5, 5) }, new[] { Cell("a") },
+            progress: progress);
+
+        Assert.Equal(8, result.Sets);
+        Assert.Single(progress);
+    }
+
+    [Fact]
+    public void ARefusedRequestIsNotCutDownOneSetAtATime()
+    {
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { PlateWithCorner(9, 85, 5, 5) },
+            new[] { Cell("wide"), Filler("narrow", 4.6, 5) }, progress: progress);
+
+        Assert.Equal(8, result.Sets);
+        Assert.InRange(FillsTried(progress), 1, 5);
+    }
+
+    [Fact]
+    public void RoomForLessThanOneSetStillTakesAnExtra()
+    {
+        var fillers = new[] { Cell("a"), Cell("b") };
+
+        var result = Search(new[] { Strip(1) }, fillers);
+
+        Assert.Equal(0, result.Sets);
+        Assert.Equal(new[] { 0, 1 }, Extras(result, fillers).Order());
+    }
+
+    [Theory]
+    [InlineData(1, 7, 0)]
+    [InlineData(2, 3, 1)]
+    public void OneFillerFillsAsFarAsADirectFill(int ratio, int sets, int extra)
+    {
+        var fillers = new[] { Cell("a", ratio) };
+        Assert.Equal(new[] { 7 }, Counts(AskForPlenty(Strip(7), fillers), fillers));
+
+        var result = Search(new[] { Strip(7) }, fillers);
+
+        Assert.Equal(sets, result.Sets);
+        Assert.Equal(new[] { extra }, Extras(result, fillers));
+    }
+
+    [Fact]
+    public void OnlyNewCopiesOfAPlacedPartCount()
+    {
+        var plate = Strip(4);
+        var placed = plate.Parts[0].BaseDrawing;
+        var fillers = new[] { new FillerPart(new NestItem { Drawing = placed }, 1), Cell("b") };
+
+        var result = Search(new[] { plate }, fillers);
+
+        Assert.Equal(2, result.Sets);
+        Assert.Equal(new[] { 2, 2 }, Counts(result.Layout, fillers));
+    }
+
+    [Theory]
+    [InlineData(2, 3, 0)]
+    [InlineData(3, 3, 3)]
+    [InlineData(4, 6, 0)]
+    public void ARepeatedPlateTakesAPartOnEveryCopy(int freeCells, int sets, int extra)
+    {
+        var fillers = new[] { Cell("a"), Cell("b") };
+
+        var result = Search(new[] { Strip(freeCells, quantity: 3) }, fillers);
+
+        Assert.Equal(sets, result.Sets);
+        Assert.Equal(new[] { 0, extra }, Extras(result, fillers).Order());
+    }
+
+    [Fact]
+    public void ARepeatedPlateIsNotAskedForTheSameLayoutAgain()
+    {
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { Strip(4, quantity: 12) }, new[] { Cell("a"), Cell("b") },
+            progress: progress);
+
+        Assert.Equal(24, result.Sets);
+        Assert.InRange(FillsTried(progress), 1, 3);
+    }
+
+    [Fact]
+    public void AMissDoesNotHideALargerCountThatFits()
+    {
+        var plate = PlateWithCorner(20, 14, 2, 2);
+        var fillers = new[] { Filler("a", 10, 10), Filler("b", 4, 2) };
+
+        Assert.Equal(2, Search(new[] { plate }, fillers).Sets);
+    }
+
+    [Fact]
+    public void ARepeatedPlateIsReachedPastTheSetsOneCopyHolds()
+    {
+        var single = PlateWithCorner(23, 24, 2, 5);
+        var repeated = PlateWithCorner(16, 23, 2, 5);
+        repeated.Quantity = 3;
+        var fillers = new[] { Filler("a", 9, 9), Filler("b", 10, 6) };
+
+        Assert.Equal(7, Search(new[] { single, repeated }, fillers).Sets);
+    }
+
+    [Fact]
+    public void OccupiedPlatesShareTheSets()
+    {
+        var fillers = new[] { Cell("a"), Cell("b") };
+        var plates = new[] { Strip(3), Strip(3) };
+        Assert.Equal(1, Search(new[] { plates[0] }, fillers).Sets);
+
+        var result = Search(plates, fillers);
+
+        Assert.Equal(3, result.Sets);
+        Assert.Equal(2, result.Layout.Plates.Count);
+    }
+
+    [Fact]
+    public void MessagesKeepTheNestsPlateNumbers()
+    {
+        var progress = new Recorder<NestProgress>();
+
+        Search(new[] { new Plate(new Size(5, 5)), Strip(2) }, new[] { Cell("a"), Cell("b") },
+            progress: progress);
+
+        Assert.NotEmpty(progress);
+        Assert.All(progress, p => Assert.Equal(2, p.PlateNumber));
+    }
+
+    [Fact]
+    public void NoRoomPlacesNothing()
+    {
+        var fillers = new[] { Filler("a", 6, 6), Filler("b", 7, 7) };
+        var layouts = new Recorder<LeftoverFillReport>();
+
+        var empty = new Plate(new Size(5, 5));
+        foreach (var plates in new[] { new[] { Strip(2) }, new[] { empty }, [] })
+        {
+            var result = Search(plates, fillers, layouts);
+            Assert.Equal(0, result.Sets);
+            Assert.Empty(result.Layout.Plates);
+            Assert.Equal(new[] { 0, 0 }, Extras(result, fillers));
+        }
+        Assert.Empty(layouts);
+    }
+
+    [Fact]
+    public void AFillerWithoutAnAreaPlacesNothing()
+    {
+        var fillers = new[] { new FillerPart(new NestItem { Drawing = new Drawing("line") }, 1) };
+
+        Assert.Same(FillerFillResult.Empty, Search(new[] { Strip(2) }, fillers));
+    }
+
+    [Fact]
+    public void EachReportedLayoutBeatsTheOneBefore()
+    {
+        var fillers = Uneven(1);
+        var layouts = new Recorder<LeftoverFillReport>();
+
+        var result = Search(new[] { Roomy() }, fillers, layouts);
+
+        Assert.Same(result.Layout, layouts[^1].Layout);
+        Assert.All(layouts, report => Assert.True(report.Best));
+        var ranks = layouts.Select(report => Counts(report.Layout, fillers))
+            .Select(counts => (counts.Min(), counts[0] * 99 + counts[1] * 24)).ToList();
+        Assert.Equal(ranks.Distinct().Order(), ranks);
+
+        // Both part orders fill the strip alike: the first one stays.
+        var alike = new Recorder<LeftoverFillReport>();
+        Search(new[] { Strip(4) }, new[] { Cell("a"), Cell("b") }, alike);
+        Assert.Single(alike);
+    }
+
+    [Fact]
+    public void FillersThatMakeNoSenseAreRefused()
+    {
+        var plates = new[] { Strip(2) };
+        var a = Cell("a");
+
+        Assert.Throws<ArgumentNullException>(() => Search(null!, new[] { a }));
+        Assert.Throws<ArgumentNullException>(() => Search(plates, null!));
+        Assert.Throws<ArgumentException>(() => Search(plates, Array.Empty<FillerPart>()));
+        Assert.Throws<ArgumentException>(() => Search(plates, new[] { a, null! }));
+        var noDrawing = new FillerPart(new NestItem(), 1);
+        Assert.Throws<ArgumentException>(() => Search(plates, new[] { noDrawing }));
+        var noRatio = a with { Ratio = 0 };
+        Assert.Throws<ArgumentOutOfRangeException>(() => Search(plates, new[] { noRatio }));
+        Assert.Throws<ArgumentException>(() => Search(plates, new[] { a, a with { Ratio = 2 } }));
+    }
+
+    [Fact]
+    public void StoppingEndsTheSearch()
+    {
+        var fillers = new[] { Cell("a"), Cell("b") };
+        using var stop = new CancellationTokenSource();
+        var layouts = new Recorder<LeftoverFillReport>(_ => stop.Cancel());
+
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => Search(new[] { Strip(7) }, fillers, layouts, token: stop.Token));
+        Assert.Single(layouts);
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => Search(Array.Empty<Plate>(), fillers, token: stop.Token));
+    }
+
+    [Fact]
+    public void ThePlatesAndItemsAreNotChanged()
+    {
+        var plate = Roomy();
+        var occupant = plate.Parts[0];
+        plate.Quantity = 2;
+        var fillers = Uneven(1);
+        fillers[0].Item.Quantity = 5;
+
+        Assert.True(Search(new[] { plate }, fillers).Sets > 0);
+
+        Assert.Same(occupant, Assert.Single(plate.Parts));
+        Assert.Equal(new Vector(0.5, 0.5), occupant.Location);
+        Assert.Equal(0.25, plate.PartSpacing);
+        Assert.Equal(0.5, plate.EdgeSpacing.Left);
+        Assert.Equal(2, plate.Quantity);
+        Assert.Equal(new[] { 5, 0 }, fillers.Select(f => f.Item.Quantity));
+    }
+}
