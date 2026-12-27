@@ -146,10 +146,7 @@ public static class CurrentPlatesNest
         if (source == NestPlateSource.Both)
             ArgumentNullException.ThrowIfNull(newPlatesRequest);
 
-        var plateNumbers = new Dictionary<Plate, int>(ReferenceEqualityComparer.Instance);
-        for (var i = 0; i < nest.Plates.Count; i++)
-            plateNumbers[nest.Plates[i]] = i + 1;
-
+        var plateNumbers = PlateNumbers(nest);
         var remaining = Copy(items);
         // Every plate, in nest order, so the fill names plates by their nest number; it skips
         // plates without parts itself.
@@ -206,6 +203,20 @@ public static class CurrentPlatesNest
     }
 
     /// <summary>
+    /// A proposal holding only <paramref name="fill"/>, parts beside those already on
+    /// <paramref name="nest"/>'s plates, to review and <see cref="Commit"/> like any other. No
+    /// part counts as unplaced: a fill of free space asks for no set number. The nest is not
+    /// changed.
+    /// </summary>
+    public static CurrentPlatesProposal ProposeFill(Nest nest, LeftoverFillResult fill)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(fill);
+        return new CurrentPlatesProposal(fill, null, new Dictionary<string, Plate>(), null,
+            Array.Empty<NestUnplacedPart>(), PlateNumbers(nest));
+    }
+
+    /// <summary>
     /// Commits <paramref name="proposal"/> as one batch: the leftover parts onto their occupied
     /// plates, the empty-plate layouts onto those exact plates, then new sheets onto the untouched
     /// trailing sheet and new plates, never onto an empty plate the user set up (it was offered as
@@ -226,7 +237,9 @@ public static class CurrentPlatesNest
         foreach (var fill in proposal.Leftover.Plates)
         {
             if (!fill.IsCurrent() || !PlateLeftoverFill.CanFill(fill.Plate))
-                throw new InvalidOperationException("A plate changed after the nesting proposal was made; run Auto Nest again.");
+                throw new InvalidOperationException(
+                    "A plate changed after this layout was made. "
+                    + "Nothing was placed; run the command again.");
         }
         if (proposal.Empty != null)
             NestPipelineCommit.EnsureStockPlates(proposal.Empty, proposal.PlateByStockId, allowInvalid, token);
@@ -283,6 +296,15 @@ public static class CurrentPlatesNest
         plate.RegenerateCutOffs(plate.CutOffSettings ?? new CutOffSettings());
         var separating = CutOff.Separators(plate).Keys.Select(part => part.BaseDrawing).ToHashSet();
         PlateSequencing.PlaceCutOffs(plate, plate.CutOffs.Where(cutOff => separating.Contains(cutOff.Drawing)));
+    }
+
+    /// <summary>Each plate's number in the nest, from 1.</summary>
+    private static Dictionary<Plate, int> PlateNumbers(Nest nest)
+    {
+        var numbers = new Dictionary<Plate, int>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < nest.Plates.Count; i++)
+            numbers[nest.Plates[i]] = i + 1;
+        return numbers;
     }
 
     private static List<NestItem> Copy(IEnumerable<NestItem> items) => items

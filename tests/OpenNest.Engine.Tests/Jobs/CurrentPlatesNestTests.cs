@@ -1,3 +1,4 @@
+using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Geometry;
@@ -394,5 +395,82 @@ public class CurrentPlatesNestTests
 
         nest.Plates[^1].Size = new Size(60, 120);
         Assert.Same(nest.Plates[^1], Assert.Single(CurrentPlatesNest.EmptyPlates(nest, manager)));
+    }
+
+    /// <summary>A nest whose second plate holds a part, and a fill of that plate.</summary>
+    private static (Nest Nest, Plate Plate, LeftoverFillResult Fill) FilledSecondPlate(
+        Action<Plate>? setUp = null)
+    {
+        var (nest, drawing) = NewNest();
+        EmptyPlate(nest, 30, 40);
+        var plate = EmptyPlate(nest, 48, 96);
+        plate.Parts.Add(new Part(drawing, new Vector(0, 0)));
+        setUp?.Invoke(plate);
+        var fill = PlateLeftoverFill.Run(nest.Plates.ToList(),
+            new[] { new NestItem { Drawing = drawing, Quantity = 100 } },
+            PlateFillService.DefaultStrategy, null, CancellationToken.None);
+        return (nest, plate, fill);
+    }
+
+    [Fact]
+    public void ProposeFill_ShowsAndCommitsOnlyTheFill()
+    {
+        var (nest, plate, fill) = FilledSecondPlate();
+        var before = plate.Parts.ToList();
+        using var manager = new PlateManager(nest);
+
+        var proposal = CurrentPlatesNest.ProposeFill(nest, fill);
+
+        Assert.True(proposal.IsValid && proposal.CanKeep && proposal.PlacesAnything);
+        Assert.Empty(proposal.Unplaced);
+        Assert.Equal(2, Assert.Single(proposal.Sheets).ExistingPlateNumber);
+        Assert.Equal(before, plate.Parts);
+
+        var applied = CurrentPlatesNest.Commit(proposal, nest, manager, allowInvalid: false,
+            CancellationToken.None, out var newPlates);
+
+        Assert.Same(plate, Assert.Single(applied));
+        Assert.Empty(newPlates);
+        Assert.Equal(before.Concat(Assert.Single(fill.Plates).Parts), plate.Parts);
+        Assert.Empty(nest.Plates[0].Parts);
+        Assert.Equal(plate.Parts.Count, plate.Parts[0].BaseDrawing.Quantity.Nested);
+    }
+
+    [Fact]
+    public void ProposeFill_RefusesAPlateChangedSinceWithoutNamingOneCommand()
+    {
+        var (nest, plate, fill) = FilledSecondPlate();
+        using var manager = new PlateManager(nest);
+        var proposal = CurrentPlatesNest.ProposeFill(nest, fill);
+        plate.Parts.Add(new Part(plate.Parts[0].BaseDrawing, new Vector(60, 0)));
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => CurrentPlatesNest.Commit(
+            proposal, nest, manager, allowInvalid: false, CancellationToken.None, out _));
+
+        Assert.DoesNotContain("Auto Nest", refusal.Message);
+        Assert.Equal(2, plate.Parts.Count);
+    }
+
+    [Fact]
+    public void ProposeFill_CommitTrimsACutOffAroundTheNewParts()
+    {
+        // It runs through the part already there, so it splits nothing off to keep empty.
+        var cutOff = new CutOff(new Vector(5, 0), CutOffAxis.Vertical);
+        var (nest, plate, fill) = FilledSecondPlate(p =>
+        {
+            p.CutOffs.Add(cutOff);
+            p.RegenerateCutOffs(new CutOffSettings());
+        });
+        double CutLength() => plate.Parts
+            .Where(part => ReferenceEquals(part.BaseDrawing, cutOff.Drawing))
+            .Sum(part => part.BoundingBox.Width);
+        var before = CutLength();
+        using var manager = new PlateManager(nest);
+
+        CurrentPlatesNest.Commit(CurrentPlatesNest.ProposeFill(nest, fill), nest, manager,
+            allowInvalid: false, CancellationToken.None, out _);
+
+        Assert.True(Assert.Single(fill.Plates).Parts.Count > 0);
+        Assert.True(CutLength() < before, $"{CutLength()} of {before} left");
     }
 }
