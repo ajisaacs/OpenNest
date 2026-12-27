@@ -168,7 +168,7 @@ don't move, no sheet is added, and the part and edge spacing stay as set on each
 
 ![Review of a fill at 1 and 2, with the parts already placed in gray](images/fill-remaining-review.png)
 
-The last line gives the counts, here **68 sets: 68 Gusset + 136 L Bracket**. A set is one
+The line of sets gives the counts, here **68 sets: 68 Gusset + 136 L Bracket**. A set is one
 round of the ratio. Extras are single parts that still fit after the last whole set, always
 fewer than another set. On a plate cut more than once, a part goes on every copy, so the
 extras can be a few more.
@@ -183,6 +183,9 @@ parts first; **...** means a part isn't counted yet. You don't have to wait for 
 click **Fill**. Two parts share the space, so don't add their numbers together. **?** means
 the count failed.
 
+Outlined sheets aren't filled; the window and the review say which plates were left out.
+On a plate with cut-offs, a drop the cut-offs already free is left alone.
+
 ### Renest with Fillers {#renest-with-fillers}
 
 If you need one more part or set, click **Renest with Fillers** in the review. It nests the
@@ -191,14 +194,13 @@ own parts, and none is dropped. It can take several minutes and often finds no m
 
 - When it fits more, a second review shows the new layout. **Keep** uses it; **Discard** goes
   back to the first fill.
-- When it doesn't, OpenNest says so and the first fill is still there to keep.
+- When it doesn't, OpenNest says why and the first fill is still there to keep.
 - **Stop** ends the search and keeps the best layout found so far.
 
-A plate with cut-offs, common-line parts, display-only parts or lead-ins you set by hand can't
-be renested, because that work would be lost. The review says which plates and why.
-
-Outlined sheets aren't filled; the window and the review say which plates were left out.
-On a plate with cut-offs, a drop the cut-offs already free is left alone.
+A plate with cut-offs, common-line parts, display-only parts or lead-ins can't be renested,
+because that work would be lost. The review says which plates and why. Applying Plan Cutting
+adds lead-ins, so renest before you plan, or use **Plate > Remove Lead-ins** first and plan
+again after.
 
 ## Sheet sizes and stock {#stock-options}
 
