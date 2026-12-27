@@ -280,7 +280,15 @@ public class PaperSpaceImportTests
         doc.BlockRecords.Add(block);
         doc.ModelSpace.Entities.Add(new Insert(block));
 
-        AssertModelSpaceWasRead(Import(doc));
+        var result = Import(doc);
+
+        // Model space was read: its insert is offered as the part, and nothing of the layout.
+        Assert.Null(result.Layout);
+        Assert.Empty(result.Entities);
+        Assert.Empty(result.RawEntities);
+        Assert.Equal("VIEW", Assert.Single(result.BlockParts).Name);
+        Assert.StartsWith(
+            "The drawing has no closed outline of its own", Assert.Single(result.Warnings));
     }
 
     [Fact]

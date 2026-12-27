@@ -27,6 +27,13 @@ namespace OpenNest.IO
         public List<Entity> RawEntities { get; set; } = new List<Entity>();
 
         /// <summary>
+        /// The block inserts that could be the part, which import leaves out of
+        /// <see cref="Entities"/>: the CAD Converter's Extract Part brings one in. Their ids
+        /// follow the ids of <see cref="Entities"/>. Empty when the file has none.
+        /// </summary>
+        public List<BlockPart> BlockParts { get; set; } = new List<BlockPart>();
+
+        /// <summary>
         /// Bends detected during import. Mutable — callers may add, remove,
         /// or replace entries before building the drawing.
         /// </summary>

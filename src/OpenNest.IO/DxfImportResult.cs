@@ -14,6 +14,13 @@ namespace OpenNest.IO
         /// instances from <see cref="Entities"/>.
         /// </summary>
         public List<Entity> RawEntities { get; set; } = new();
+
+        /// <summary>
+        /// The geometry of the block inserts that could be the part; import leaves them out
+        /// of <see cref="Entities"/>.
+        /// </summary>
+        public List<BlockPart> BlockParts { get; set; } = new();
+
         public CadDocument Document { get; set; }
 
         /// <summary>

@@ -41,25 +41,30 @@ namespace OpenNest.IO
             var space = DxfDrawingSpace.Find(doc);
             // Isolate marks before optimization, including cross-layer circle/arc deduplication.
             var entities = preserveRepairMarks
-                ? ConvertEntities(space, name => IsNonCutLayer(name) || IsRepairMarkLayer(name))
-                : ConvertEntities(space);
+                ? ConvertEntities(
+                    space.Entities, name => IsNonCutLayer(name) || IsRepairMarkLayer(name))
+                : ConvertEntities(space.Entities);
             if (preserveRepairMarks)
             {
                 // Keep source marks separate: optimization could merge two ticks or unrelated scribing.
                 entities.AddRange(
-                    ConvertEntities(space, name => !IsRepairMarkLayer(name), optimize: false)
+                    ConvertEntities(
+                        space.Entities, name => !IsRepairMarkLayer(name), optimize: false)
                 );
             }
 
             var result = new DxfImportResult
             {
                 Entities = entities,
-                RawEntities = ConvertEntities(space, _ => false, optimize: false),
+                RawEntities = ConvertEntities(space.Entities, _ => false, optimize: false),
+                BlockParts = DxfBlockParts.Read(space),
                 Document = doc,
                 Layout = space.Layout,
             };
             if (space.IsLayout)
                 result.Warnings.Add(space.Note);
+            if (DxfBlockParts.HoldTheDrawing(result.BlockParts, result.Entities))
+                result.Warnings.Add(DxfBlockParts.Note(result.BlockParts.Count));
             return result;
         }
 
@@ -140,7 +145,7 @@ namespace OpenNest.IO
         {
             try
             {
-                return ConvertEntities(DxfDrawingSpace.Find(read()), layerFilter);
+                return ConvertEntities(DxfDrawingSpace.Find(read()).Entities, layerFilter);
             }
             catch (Exception ex)
             {
@@ -171,8 +176,8 @@ namespace OpenNest.IO
             }
         }
 
-        private static List<Entity> ConvertEntities(
-            DxfDrawingSpace space,
+        internal static List<Entity> ConvertEntities(
+            IEnumerable<ACadSharp.Entities.Entity> source,
             Func<string, bool> layerFilter = null,
             bool optimize = true
         )
@@ -182,9 +187,9 @@ namespace OpenNest.IO
             var arcs = new List<Arc>();
             var circles = new List<Circle>();
             var filter = layerFilter ?? IsNonCutLayer;
-            var tracedArcs = FindTracedArcs(space);
+            var tracedArcs = FindTracedArcs(source);
 
-            foreach (var entity in space.Entities)
+            foreach (var entity in source)
             {
                 if (filter(LayerFor(entity, tracedArcs)))
                     continue;
@@ -262,9 +267,10 @@ namespace OpenNest.IO
             };
 
         // The center-type arcs on layer 0 that lie on a solid arc there.
-        private static HashSet<AcadArc> FindTracedArcs(DxfDrawingSpace space)
+        private static HashSet<AcadArc> FindTracedArcs(
+            IEnumerable<ACadSharp.Entities.Entity> source)
         {
-            var arcs = space.Entities.OfType<AcadArc>()
+            var arcs = source.OfType<AcadArc>()
                 .Where(SolidWorksBendDetector.IsOnLayerZero)
                 .ToLookup(SolidWorksBendDetector.HasCenterLineType);
             var edges = arcs[false].Select(arc => arc.ToOpenNest()).ToList();

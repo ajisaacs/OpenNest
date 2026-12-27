@@ -75,7 +75,7 @@ namespace OpenNest.IO
         private static int CutGeometryCount(BlockRecord block) =>
             block.Entities.Count(IsCutGeometry);
 
-        private static bool IsCutGeometry(Entity entity) =>
+        internal static bool IsCutGeometry(Entity entity) =>
             entity
                 is Line
                     or Arc

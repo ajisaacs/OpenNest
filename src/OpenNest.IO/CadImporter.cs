@@ -49,9 +49,7 @@ namespace OpenNest.IO
                 options.BendRepair == null
                     ? dxf.Entities
                     : dxf.Entities.Where(e => !IsRepairMark(e)).ToList();
-            RemoveDuplicateArcs(cleanup);
-            RemoveZeroSweepArcs(cleanup);
-            GeometryOptimizer.JoinFullCircles(cleanup);
+            CleanUp(cleanup);
             if (options.BendRepair != null)
             {
                 dxf.Entities.RemoveAll(e => !IsRepairMark(e) && !cleanup.Contains(e));
@@ -105,12 +103,18 @@ namespace OpenNest.IO
                     repairReports = BendRepair.Apply(dxf.Entities, bends, options.BendRepair);
             }
 
-            AssignFileIds(path, dxf.Entities);
+            // Block geometry is numbered after the drawing's own, so the drawing's ids do not
+            // depend on its blocks.
+            foreach (var part in dxf.BlockParts)
+                CleanUp(part.Entities);
+            AssignFileIds(
+                path, dxf.Entities.Concat(dxf.BlockParts.SelectMany(p => p.Entities)).ToList());
 
             return new CadImportResult
             {
                 Entities = dxf.Entities,
                 RawEntities = dxf.RawEntities,
+                BlockParts = dxf.BlockParts,
                 Bends = bends,
                 Labels = dxf.Labels ?? new List<LabeledRegion>(),
                 BendRepairReports = repairReports,
@@ -122,6 +126,13 @@ namespace OpenNest.IO
                 Warnings = dxf.Warnings,
                 SourceDimensions = DxfDimensions.Read(dxf.Document),
             };
+        }
+
+        private static void CleanUp(List<Entity> entities)
+        {
+            RemoveDuplicateArcs(entities);
+            RemoveZeroSweepArcs(entities);
+            GeometryOptimizer.JoinFullCircles(entities);
         }
 
         /// <summary>
