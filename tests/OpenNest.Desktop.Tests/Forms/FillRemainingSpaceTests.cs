@@ -203,9 +203,13 @@ public class FillRemainingSpaceTests
     private static string RoomText(FillRemainingSpace fill, string name) =>
         fill.RoomText(fill.Rows.Single(r => r.DrawingName == name));
 
+    private static FillerRoomCount NextCount(FillRemainingSpace fill,
+        params FillerRow[] running) =>
+        fill.NextRoomCount(PlateFillService.DefaultStrategy, running);
+
     private static void CountEveryRoom(FillRemainingSpace fill)
     {
-        while (fill.NextRoomCount(PlateFillService.DefaultStrategy) is { } count)
+        while (NextCount(fill) is { } count)
             fill.SetRoom(count, count.Run(CancellationToken.None));
     }
 
@@ -235,13 +239,45 @@ public class FillRemainingSpaceTests
     {
         var fill = Pick(Strips(2), ("Bracket B", 1));
 
-        var first = fill.NextRoomCount(PlateFillService.DefaultStrategy);
+        var first = NextCount(fill);
         Assert.Equal("Bracket B", first.Row.DrawingName);
         fill.SetRoom(first, null);
 
         Assert.Equal("?", RoomText(fill, "Bracket B"));
         Assert.NotEqual("Bracket B",
-            fill.NextRoomCount(PlateFillService.DefaultStrategy).Row.DrawingName);
+            NextCount(fill).Row.DrawingName);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(4, 1)]
+    [InlineData(8, 2)]
+    [InlineData(16, 4)]
+    [InlineData(64, 4)]
+    public void Counts_leave_each_other_enough_threads(int processors, int atOnce) =>
+        Assert.Equal(atOnce, FillRemainingSpace.CountsAtOnce(processors));
+
+    [Fact]
+    public void Counts_run_together_come_to_what_they_do_one_at_a_time()
+    {
+        var nest = Strips(4, 7);
+        nest.Drawings.Add(Rectangle("Rail", 10, 5));
+        nest.Drawings.Add(Rectangle("Clip", 2, 3));
+        nest.Drawings.Add(Rectangle("Panel", 9, 9));
+        var alone = new FillRemainingSpace(nest, nest.Plates[0]);
+        CountEveryRoom(alone);
+        var together = new FillRemainingSpace(nest, nest.Plates[0]);
+        var counts = new List<FillerRoomCount>();
+        while (NextCount(together, counts.Select(c => c.Row).ToArray()) is { } count)
+            counts.Add(count);
+
+        var copies = new int[counts.Count];
+        Parallel.For(0, counts.Count, i => copies[i] = counts[i].Run(CancellationToken.None));
+        for (var i = 0; i < counts.Count; i++)
+            together.SetRoom(counts[i], copies[i]);
+
+        Assert.Equal(together.Rows, counts.Select(c => c.Row));
+        Assert.Equal(alone.Rows.Select(alone.RoomText), together.Rows.Select(together.RoomText));
     }
 
     [Fact]
@@ -249,7 +285,7 @@ public class FillRemainingSpaceTests
     {
         var nest = Strips(2, 3);
         var fill = new FillRemainingSpace(nest, nest.Plates[1]);
-        var late = fill.NextRoomCount(PlateFillService.DefaultStrategy);
+        var late = NextCount(fill);
         fill.ThisPlateOnly = true;
 
         // A count begun for every plate is not shown for the one.
@@ -277,7 +313,7 @@ public class FillRemainingSpaceTests
 
         fill.ThisPlateOnly = true;
 
-        Assert.Null(fill.NextRoomCount(PlateFillService.DefaultStrategy));
+        Assert.Null(NextCount(fill));
         Assert.Equal("2", RoomText(fill, "Bracket A"));
     }
 

@@ -111,6 +111,13 @@ namespace OpenNest.Forms
         /// <summary>The most parts the unfinished order warning names; it must fit a screen.</summary>
         private const int MostNamed = 10;
 
+        /// <summary>The most <b>Room for</b> counts worth running at once. Each already spreads
+        /// over several cores and the slowest part sets the finish, so more gain nothing.</summary>
+        private const int MostCountsAtOnce = 4;
+
+        /// <summary>Processor threads one count keeps busy.</summary>
+        private const int ThreadsPerCount = 4;
+
         private readonly Nest nest;
         private readonly Plate currentPlate;
         private readonly bool hasOtherPlates;
@@ -199,11 +206,19 @@ namespace OpenNest.Forms
                     + "\n\nFilling now may use the space these parts need. Fill anyway?";
         }
 
+        /// <summary>How many <b>Room for</b> counts to run at once on a computer with
+        /// <paramref name="processors"/> threads.</summary>
+        public static int CountsAtOnce(int processors) =>
+            System.Math.Clamp(processors / ThreadsPerCount, 1, MostCountsAtOnce);
+
         /// <summary>The next <b>Room for</b> count to run on the chosen plates, ticked parts
-        /// first; null when every part has one.</summary>
-        public FillerRoomCount NextRoomCount(string strategy)
+        /// first; null when every part has one or is among <paramref name="running"/>. Counts of
+        /// different parts can run at the same time.</summary>
+        public FillerRoomCount NextRoomCount(string strategy, IEnumerable<FillerRow> running)
         {
-            var row = Rows.Where(r => !rooms.ContainsKey((r, OneOfSeveralPlates)))
+            var busy = running.ToHashSet();
+            var row = Rows
+                .Where(r => !busy.Contains(r) && !rooms.ContainsKey((r, OneOfSeveralPlates)))
                 .OrderByDescending(r => r.Picked)
                 .FirstOrDefault();
             return row == null

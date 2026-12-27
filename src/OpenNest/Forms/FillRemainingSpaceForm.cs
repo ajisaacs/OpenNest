@@ -13,7 +13,7 @@ namespace OpenNest.Forms
     /// <summary>
     /// Picks the parts that fill the space left on the nest's plates and their ratio. The
     /// choices go straight into the <see cref="FillRemainingSpace"/> it is given. While it is open
-    /// it counts how many of each part would fit, one part at a time off the UI thread.
+    /// it counts how many of each part would fit, several parts at once off the UI thread.
     /// </summary>
     internal sealed class FillRemainingSpaceForm : Form
     {
@@ -36,10 +36,13 @@ namespace OpenNest.Forms
         // Captured here: outside a message loop there is no current context to post back to.
         private readonly SynchronizationContext uiContext;
 
-        /// <summary>The running count and what stops it; null between counts.</summary>
-        private Task<int> counting;
-        private CancellationTokenSource countingStop;
+        /// <summary>The counts not finished yet, stopped ones included.</summary>
+        private readonly List<RunningCount> counting = new();
         private bool countingEnded;
+
+        /// <summary>A count off the UI thread and what stops it.</summary>
+        private sealed record RunningCount(FillerRoomCount Count, CancellationTokenSource Stop,
+            Task<int> Result);
 
         public FillRemainingSpaceForm(FillRemainingSpace fill)
         {
@@ -107,7 +110,11 @@ namespace OpenNest.Forms
         internal Func<string, bool> ConfirmUnfinishedOrder { get; set; }
 
         /// <summary>True while a <b>Room for</b> count runs.</summary>
-        internal bool IsCounting => counting != null;
+        internal bool IsCounting => counting.Count > 0;
+
+        /// <summary>The most counts to run at once; the form's tests replace it.</summary>
+        internal int CountsAtOnce { get; set; } =
+            FillRemainingSpace.CountsAtOnce(Environment.ProcessorCount);
 
         /// <summary>Runs one count; the form's tests replace it.</summary>
         internal Func<FillerRoomCount, CancellationToken, int> RunCount { get; set; } =
@@ -116,7 +123,7 @@ namespace OpenNest.Forms
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            CountNext();
+            StartCounts();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -132,59 +139,71 @@ namespace OpenNest.Forms
             base.Dispose(disposing);
         }
 
-        /// <summary>Starts the next count unless one runs or none is left.</summary>
-        private void CountNext()
+        /// <summary>Starts counts until as many run as may or none is left.</summary>
+        private void StartCounts()
         {
-            if (countingEnded || IsCounting
-                || fill.NextRoomCount(EngineSelection.FillStrategy) is not { } count)
-                return;
+            while (!countingEnded && counting.Count < CountsAtOnce
+                && fill.NextRoomCount(EngineSelection.FillStrategy,
+                    counting.Select(running => running.Count.Row)) is { } count)
+                Start(count);
+        }
+
+        private void Start(FillerRoomCount count)
+        {
             var stop = new CancellationTokenSource();
+            var token = stop.Token;
             var run = RunCount;
-            countingStop = stop;
-            counting = Task.Run(() => run(count, stop.Token));
-            counting.ContinueWith(
-                done => uiContext.Post(_ => FinishCount(count, done), null),
+            var running = new RunningCount(count, stop, Task.Run(() => run(count, token)));
+            counting.Add(running);
+            running.Result.ContinueWith(
+                _ => uiContext.Post(_ => Finish(running), null),
                 CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
-        private void FinishCount(FillerRoomCount count, Task<int> done)
+        private void Finish(RunningCount running)
         {
             // Observes a failure even when the window has closed since.
-            var failed = done.Exception != null;
+            var failed = running.Result.Exception != null;
             if (countingEnded)
                 return;
-            var stopped = countingStop.IsCancellationRequested;
-            countingStop.Dispose();
-            countingStop = null;
-            counting = null;
-            if (!stopped)
+            counting.Remove(running);
+            if (!running.Stop.IsCancellationRequested)
             {
-                fill.SetRoom(count, failed ? null : done.Result);
+                fill.SetRoom(running.Count, failed ? null : running.Result.Result);
                 Grid.InvalidateColumn(roomColumn.Index);
             }
-            CountNext();
+            running.Stop.Dispose();
+            StartCounts();
         }
 
-        /// <summary>Counts for the plates now chosen; a count for the others is dropped.</summary>
+        /// <summary>Counts for the plates now chosen; counts for the others are dropped.</summary>
         private void RestartCounting()
         {
             Grid.InvalidateColumn(roomColumn.Index);
-            countingStop?.Cancel();
-            CountNext();
+            StopCounts();
+            StartCounts();
+        }
+
+        private void StopCounts()
+        {
+            foreach (var running in counting)
+                running.Stop.Cancel();
         }
 
         /// <summary>Stops counting and waits for it: the nest may change once the window is
-        /// closed. The count never waits for the UI thread.</summary>
+        /// closed. The counts never wait for the UI thread.</summary>
         private void EndCounting()
         {
             if (countingEnded)
                 return;
             countingEnded = true;
-            if (!IsCounting)
-                return;
-            countingStop.Cancel();
-            ((IAsyncResult)counting).AsyncWaitHandle.WaitOne();
-            countingStop.Dispose();
+            StopCounts();
+            foreach (var running in counting)
+            {
+                ((IAsyncResult)running.Result).AsyncWaitHandle.WaitOne();
+                running.Stop.Dispose();
+            }
+            counting.Clear();
         }
 
         private static Button NewButton(string name, string text) => new()

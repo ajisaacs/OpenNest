@@ -122,29 +122,64 @@ public class FillRemainingSpaceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ClosingWaitsForTheRunningCountToStop(bool close) => WithForm(
+    public void ClosingWaitsForTheRunningCountsToStop(bool close) => WithForm(
         Strips(), (form, _) =>
     {
         var runs = 0;
-        var stopped = false;
+        var stopped = 0;
+        form.CountsAtOnce = 3;
         form.RunCount = (_, token) =>
         {
             Interlocked.Increment(ref runs);
             token.WaitHandle.WaitOne();
             Thread.Sleep(100);
-            Volatile.Write(ref stopped, true);
+            Interlocked.Increment(ref stopped);
             throw new OperationCanceledException(token);
         };
-        PumpUntil(() => Volatile.Read(ref runs) == 1, "the count");
+        PumpUntil(() => Volatile.Read(ref runs) == 3, "the counts");
 
         if (close)
             form.Close();
         else
             form.Dispose();
 
-        Assert.True(Volatile.Read(ref stopped));
+        Assert.Equal(3, Volatile.Read(ref stopped));
         Application.DoEvents();
-        Assert.Equal(1, Volatile.Read(ref runs));
+        Assert.Equal(3, Volatile.Read(ref runs));
+    });
+
+    [Fact]
+    public void SeveralPartsAreCountedAtOnceAndNoPartTwice() => WithForm(
+        Strips(), (form, fill) =>
+    {
+        var gate = new object();
+        var running = new HashSet<string>();
+        var most = 0;
+        var twice = false;
+        form.CountsAtOnce = 2;
+        form.RunCount = (count, token) =>
+        {
+            var name = count.Row.DrawingName;
+            lock (gate)
+            {
+                twice |= !running.Add(name);
+                most = System.Math.Max(most, running.Count);
+            }
+            // A stopped count takes a moment to end, while the next ones start.
+            Thread.Sleep(50);
+            lock (gate)
+                running.Remove(name);
+            token.ThrowIfCancellationRequested();
+            return 7;
+        };
+        PumpUntil(() => { lock (gate) return running.Count == 2; }, "two counts at once");
+
+        form.ThisPlateBox.Checked = true;
+        PumpUntil(() => !form.IsCounting, "the counts");
+
+        Assert.All(fill.Rows, row => Assert.Equal("7", Room(form, row.DrawingName)));
+        Assert.Equal(2, most);
+        Assert.False(twice);
     });
 
     [Fact]
