@@ -17,23 +17,25 @@ namespace OpenNest.Dimensions
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
 
-        private static readonly Regex StackedFraction = New(@"\\S\s*(\d+)\s*[/#]\s*(\d+)\s*;");
+        private static readonly Regex StackedFraction =
+            New(@"\\S\s*([0-9]+)\s*[/#]\s*([0-9]+)\s*;");
         private static readonly Regex FormatCode = New(@"\\[ACFHQTWfp][^;]*;");
         private static readonly Regex SwitchCode = New(@"\\[LlOoKk]");
         private static readonly Regex BreakCode = New(@"\\[PX~]");
+        private static readonly Regex LineCode = New("%%[uUoO]");
         private static readonly Regex Quantity =
-            New(@"^(?:\(\d+\)\s*|\d+\s*X\s+|\d+\s*X(?=[R\u00D8]))");
+            New(@"^(?:\([0-9]+\)\s*|[0-9]+\s*X\s+|[0-9]+\s*X(?=[R\u00D8]))");
         private static readonly Regex DualValue = New(@"\[[^\]]*\]");
-        private static readonly Regex Tolerance = New(@"(?:\u00B1|\+/-)\s*\d*\.?\d+");
+        private static readonly Regex Tolerance = New(@"(?:\u00B1|\+/-)\s*[0-9]*\.?[0-9]+");
         private static readonly Regex NotToScale = New(@"\bNOT\s+TO\s+SCALE\b|\bN\.?T\.?S\b\.?");
         private static readonly Regex Reference = New(@"\bREF\b\.?");
-        private static readonly Regex Feet = New(@"^(\d+)'\s*-?\s*");
-        private static readonly Regex Mixed = New(@"^(\d+)[\s-]+(\d+)/(\d+)");
-        private static readonly Regex Fraction = New(@"^(\d+)/(\d+)");
-        private static readonly Regex Decimal = New(@"^(\d*\.(\d+)|\d+)");
+        private static readonly Regex Feet = New(@"^([0-9]+)'\s*-?\s*");
+        private static readonly Regex Mixed = New(@"^([0-9]+)[\s-]+([0-9]+)/([0-9]+)");
+        private static readonly Regex Fraction = New(@"^([0-9]+)/([0-9]+)");
+        private static readonly Regex Decimal = New(@"^([0-9]*\.([0-9]+)|[0-9]+)");
         private static readonly Regex InchMark = New("^(?:\"|'')");
         private static readonly Regex Remark =
-            New(@"\b(?:TYP|SQ|MAX|MIN|NOM|MM|IN|INCH|INCHES)\b\.?");
+            New(@"\b(?:TYP|SQ|NOM|MM|IN|INCH|INCHES)\b\.?");
 
         private DimensionText() { }
 
@@ -72,6 +74,7 @@ namespace OpenNest.Dimensions
                 text = FormatCode.Replace(text, string.Empty);
                 text = SwitchCode.Replace(text, string.Empty);
                 text = BreakCode.Replace(text, " ");
+                text = LineCode.Replace(text, string.Empty);
                 return text
                     .Replace("{", string.Empty)
                     .Replace("}", string.Empty)
@@ -212,6 +215,7 @@ namespace OpenNest.Dimensions
             return true;
         }
 
+        // The patterns take ASCII digits only, so this never meets one it cannot read.
         private static double Number(string digits) =>
             double.Parse(digits, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 

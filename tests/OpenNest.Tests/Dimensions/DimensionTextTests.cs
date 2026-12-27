@@ -26,6 +26,7 @@ public class DimensionTextTests
     [InlineData("1.250 \u00B1.005", 1.25, 0.001)]
     [InlineData("6 EQ SPACES @ 8.5\"= 51.0\"", 51, 0.1)]
     [InlineData("\\A1;{\\fArial|b0;27.88}", 27.88, 0.01)]
+    [InlineData("%%u2.50", 2.5, 0.01)]
     public void Parse_ReadsTheStatedValueAndItsLastPlace(string text, double value, double step)
     {
         var stated = DimensionText.Parse(text);
@@ -44,6 +45,11 @@ public class DimensionTextTests
     [InlineData("16.50 TO")]
     [InlineData("36%%d")]
     [InlineData("SEE NOTE 4")]
+    [InlineData("2.5 MAX")]
+    [InlineData("3 MIN")]
+    [InlineData("\uFF11\uFF12")]
+    [InlineData("\u0662.\u0665")]
+    [InlineData("\uFF12.5")]
     [InlineData("1/0")]
     [InlineData("")]
     public void Parse_RefusesTextThatIsNotOneValue(string text)
