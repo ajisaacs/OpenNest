@@ -257,6 +257,50 @@ public class FillerSearchTests
         Assert.InRange(FillsTried(progress), 1, 3);
     }
 
+    [Theory]
+    [InlineData(23, 19, 10, 0, 4, 5, 7.5, 3.5, 2, 9.5, 5.5, 3, 15)]
+    [InlineData(22, 16, 9, 0, 3, 3, 9, 5.5, 2, 7, 7, 2, 13)]
+    [InlineData(12, 16, 7, 0.25, 3, 2, 9, 5.5, 2, 5, 5.5, 4, 3)]
+    public void ARepeatedPlateIsAskedForEveryCountThatChangesIt(double width, double length,
+        int quantity, double spacing, double placedX, double placedY, double firstX, double firstY,
+        int firstRatio, double secondX, double secondY, int secondRatio, int sets)
+    {
+        var plate = PlateWithCorner(width, length, placedX, placedY);
+        plate.Quantity = quantity;
+        plate.PartSpacing = spacing;
+        var fillers = new[]
+        {
+            Filler("first", firstX, firstY, firstRatio),
+            Filler("second", secondX, secondY, secondRatio),
+        };
+
+        Assert.Equal(sets, Search(new[] { plate }, fillers).Sets);
+    }
+
+    [Fact]
+    public void ARepeatedPlateWithoutRoomForASetStillTakesAnExtra()
+    {
+        // The small part's area says one set, too few to put a part on every copy.
+        var fillers = new[] { Filler("small", 1, 1), Filler("wide", 6, 6) };
+
+        var result = Search(new[] { Strip(8, quantity: 10) }, fillers);
+
+        Assert.Equal(0, result.Sets);
+        Assert.Equal(new[] { 10, 0 }, Extras(result, fillers));
+    }
+
+    [Fact]
+    public void PlacedPartsLeaveLessToAskFor()
+    {
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { PlateWithCorner(5, 100, 90, 5) },
+            new[] { Cell("a"), Cell("b") }, progress: progress);
+
+        Assert.Equal(1, result.Sets);
+        Assert.InRange(FillsTried(progress), 1, 2);
+    }
+
     [Fact]
     public void AMissDoesNotHideALargerCountThatFits()
     {
