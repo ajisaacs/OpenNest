@@ -2,14 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Controls;
+using OpenNest.Engine;
 
 namespace OpenNest.Forms
 {
     /// <summary>
     /// Picks the parts that fill the space left on the nest's plates and their ratio. The
-    /// choices go straight into the <see cref="FillRemainingSpace"/> it is given.
+    /// choices go straight into the <see cref="FillRemainingSpace"/> it is given. While it is open
+    /// it counts how many of each part would fit, one part at a time off the UI thread.
     /// </summary>
     internal sealed class FillRemainingSpaceForm : Form
     {
@@ -27,10 +31,20 @@ namespace OpenNest.Forms
         };
         private readonly Button fillButton = NewButton("fillButton", "Fill");
         private readonly DataGridViewColumn ratioColumn;
+        private readonly DataGridViewColumn roomColumn;
+
+        // Captured here: outside a message loop there is no current context to post back to.
+        private readonly SynchronizationContext uiContext;
+
+        /// <summary>The running count and what stops it; null between counts.</summary>
+        private Task<int> counting;
+        private CancellationTokenSource countingStop;
+        private bool countingEnded;
 
         public FillRemainingSpaceForm(FillRemainingSpace fill)
         {
             this.fill = fill ?? throw new ArgumentNullException(nameof(fill));
+            uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             Text = FillRemainingSpace.Title;
             Font = new Font("Microsoft Sans Serif", 9.75F);
             AutoScaleMode = AutoScaleMode.None;
@@ -38,11 +52,11 @@ namespace OpenNest.Forms
             ShowIcon = false;
             ShowInTaskbar = false;
             MinimizeBox = false;
-            ClientSize = new Size(560, 420);
+            ClientSize = new Size(600, 420);
             MinimumSize = new Size(460, 360);
 
             Grid = NewGrid();
-            ratioColumn = AddColumns();
+            (roomColumn, ratioColumn) = AddColumns();
             Grid.DataSource = fill.Rows.ToList();
             HookGrid();
 
@@ -58,6 +72,7 @@ namespace OpenNest.Forms
             {
                 fill.ThisPlateOnly = ThisPlateBox.Checked;
                 UpdateNotes();
+                RestartCounting();
             };
             Controls.Add(NewBody());
             Controls.Add(NewButtonBar());
@@ -91,6 +106,87 @@ namespace OpenNest.Forms
         /// replace it.</summary>
         internal Func<string, bool> ConfirmUnfinishedOrder { get; set; }
 
+        /// <summary>True while a <b>Room for</b> count runs.</summary>
+        internal bool IsCounting => counting != null;
+
+        /// <summary>Runs one count; the form's tests replace it.</summary>
+        internal Func<FillerRoomCount, CancellationToken, int> RunCount { get; set; } =
+            (count, token) => count.Run(token);
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            CountNext();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            EndCounting();
+            base.OnFormClosed(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                EndCounting();
+            base.Dispose(disposing);
+        }
+
+        /// <summary>Starts the next count unless one runs or none is left.</summary>
+        private void CountNext()
+        {
+            if (countingEnded || IsCounting
+                || fill.NextRoomCount(EngineSelection.FillStrategy) is not { } count)
+                return;
+            var stop = new CancellationTokenSource();
+            var run = RunCount;
+            countingStop = stop;
+            counting = Task.Run(() => run(count, stop.Token));
+            counting.ContinueWith(
+                done => uiContext.Post(_ => FinishCount(count, done), null),
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        private void FinishCount(FillerRoomCount count, Task<int> done)
+        {
+            // Observes a failure even when the window has closed since.
+            var failed = done.Exception != null;
+            if (countingEnded)
+                return;
+            var stopped = countingStop.IsCancellationRequested;
+            countingStop.Dispose();
+            countingStop = null;
+            counting = null;
+            if (!stopped)
+            {
+                fill.SetRoom(count, failed ? null : done.Result);
+                Grid.InvalidateColumn(roomColumn.Index);
+            }
+            CountNext();
+        }
+
+        /// <summary>Counts for the plates now chosen; a count for the others is dropped.</summary>
+        private void RestartCounting()
+        {
+            Grid.InvalidateColumn(roomColumn.Index);
+            countingStop?.Cancel();
+            CountNext();
+        }
+
+        /// <summary>Stops counting and waits for it: the nest may change once the window is
+        /// closed. The count never waits for the UI thread.</summary>
+        private void EndCounting()
+        {
+            if (countingEnded)
+                return;
+            countingEnded = true;
+            if (!IsCounting)
+                return;
+            countingStop.Cancel();
+            ((IAsyncResult)counting).AsyncWaitHandle.WaitOne();
+            countingStop.Dispose();
+        }
+
         private static Button NewButton(string name, string text) => new()
         {
             Name = name,
@@ -111,8 +207,8 @@ namespace OpenNest.Forms
             RowHeadersVisible = false,
         });
 
-        /// <summary>Adds the grid's columns and returns the ratio's.</summary>
-        private DataGridViewColumn AddColumns()
+        /// <summary>Adds the grid's columns and returns the two the form works with.</summary>
+        private (DataGridViewColumn Room, DataGridViewColumn Ratio) AddColumns()
         {
             Grid.Columns.Add(new DataGridViewCheckBoxColumn
             {
@@ -133,9 +229,14 @@ namespace OpenNest.Forms
                 "The drawing's required quantity.").ReadOnly = true;
             AddNumberColumn(nameof(FillerRow.Nested), "Nested",
                 "Parts of the drawing already on the nest's plates.").ReadOnly = true;
-            return AddNumberColumn(nameof(FillerRow.Ratio), "Ratio",
+            var room = AddNumberColumn(null, "Room for",
+                "How many would fit if this were the only part ticked. "
+                + "\"...\" is still being counted.");
+            room.ReadOnly = true;
+            var ratio = AddNumberColumn(nameof(FillerRow.Ratio), "Ratio",
                 "Copies in each set: 1 and 1 fills with equal counts, 1 and 2 with twice as "
                 + "many of the second part.");
+            return (room, ratio);
         }
 
         private DataGridViewColumn AddNumberColumn(string property, string header, string toolTip)
@@ -163,6 +264,13 @@ namespace OpenNest.Forms
                     Grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             Grid.CellValueChanged += (_, _) => UpdateStatus();
+            Grid.CellFormatting += (_, e) =>
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex != roomColumn.Index)
+                    return;
+                e.Value = fill.RoomText((FillerRow)Grid.Rows[e.RowIndex].DataBoundItem);
+                e.FormattingApplied = true;
+            };
             Grid.CellValidating += Grid_CellValidating;
             Grid.CellEndEdit += (_, _) => UpdateStatus();
             // A ratio that slips past the check keeps the row's value.

@@ -68,9 +68,9 @@ public class FillRemainingSpaceTests
     public void TheDialogListsThePartsAndFillsOnlyWithTickedOnes() => WithForm(
         Strips(), (form, fill) =>
     {
-        Assert.Equal(new[] { "Fill", "Drawing", "Required", "Nested", "Ratio" },
+        Assert.Equal(new[] { "Fill", "Drawing", "Required", "Nested", "Room for", "Ratio" },
             form.Grid.Columns.Cast<DataGridViewColumn>().Select(c => c.HeaderText));
-        Assert.Equal(new object[] { false, "Cover", 2, 2, 1 },
+        Assert.Equal(new object?[] { false, "Cover", 2, 2, null, 1 },
             Row(form, "Cover").Cells.Cast<DataGridViewCell>().Select(c => c.Value));
         Assert.All(form.Grid.Columns.Cast<DataGridViewColumn>(),
             c => Assert.Equal(DataGridViewColumnSortMode.NotSortable, c.SortMode));
@@ -83,6 +83,66 @@ public class FillRemainingSpaceTests
         Assert.False(form.NotesPanel.Visible);
         form.ThisPlateBox.Checked = true;
         Assert.True(fill.ThisPlateOnly);
+    });
+
+    private static string Room(FillRemainingSpaceForm form, string name) =>
+        (string)Row(form, name).Cells[4].FormattedValue!;
+
+    [Fact]
+    public void RoomForIsCountedWhileTheDialogIsOpenAndFollowsThePlatesChosen() => WithForm(
+        Strips(), (form, fill) =>
+    {
+        PumpUntil(() => Room(form, "Panel") == "0" && !form.IsCounting, "the counts");
+        Assert.Equal("8", Room(form, "Bracket A"));
+
+        form.ThisPlateBox.Checked = true;
+        Assert.Equal("...", Room(form, "Bracket A"));
+        PumpUntil(() => Room(form, "Bracket A") == "4" && !form.IsCounting, "one plate's counts");
+
+        form.ThisPlateBox.Checked = false;
+        Assert.Equal("8", Room(form, "Bracket A"));
+    });
+
+    [Fact]
+    public void AFailedCountShowsAQuestionMarkAndTheOthersGoOn() => WithForm(
+        Strips(), (form, fill) =>
+    {
+        form.RunCount = (count, _) => count.Row.DrawingName == "Bracket A"
+            ? throw new InvalidOperationException("no")
+            : 7;
+
+        PumpUntil(() => fill.Rows.All(r => Room(form, r.DrawingName) != "..."), "the counts");
+
+        Assert.Equal("?", Room(form, "Bracket A"));
+        Assert.Equal("7", Room(form, "Bracket B"));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosingWaitsForTheRunningCountToStop(bool close) => WithForm(
+        Strips(), (form, _) =>
+    {
+        var runs = 0;
+        var stopped = false;
+        form.RunCount = (_, token) =>
+        {
+            Interlocked.Increment(ref runs);
+            token.WaitHandle.WaitOne();
+            Thread.Sleep(100);
+            Volatile.Write(ref stopped, true);
+            throw new OperationCanceledException(token);
+        };
+        PumpUntil(() => Volatile.Read(ref runs) == 1, "the count");
+
+        if (close)
+            form.Close();
+        else
+            form.Dispose();
+
+        Assert.True(Volatile.Read(ref stopped));
+        Application.DoEvents();
+        Assert.Equal(1, Volatile.Read(ref runs));
     });
 
     [Fact]
@@ -110,7 +170,7 @@ public class FillRemainingSpaceTests
         Strips(), (form, fill) =>
     {
         var row = fill.Rows.Single(r => r.DrawingName == "Bracket A");
-        form.Grid.CurrentCell = Row(form, "Bracket A").Cells[4];
+        form.Grid.CurrentCell = Row(form, "Bracket A").Cells[5];
 
         Assert.True(form.Grid.BeginEdit(true));
         form.Grid.EditingControl!.Text = "0";
