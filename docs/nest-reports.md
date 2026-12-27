@@ -60,7 +60,7 @@ to its right, each line at least 18 pt out with arrows and a boxed label kept
 itself (not its bounding box). The part and its dimensions are scaled and
 centered together 28 pt inside the drawing border. The drawing's saved radius and diameter
 [dimensions](dimensions.md) are drawn as the CAD Converter draws them, at their saved angle and
-offset, labeled with an `R` or
+offset with the leader run on to the label's box, labeled with an `R` or
 `Ø` prefix, three decimals and the unit. Its saved lengths and distances keep their line where
 the CAD Converter put it, with a level boxed label. A label moved past an end there, or too long
 to fit between the arrows on the page, sits past an end with the arrows outside pointing in.

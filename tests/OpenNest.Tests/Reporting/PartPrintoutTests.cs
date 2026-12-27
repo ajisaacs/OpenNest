@@ -278,13 +278,20 @@ public sealed class PartPrintoutTests : IDisposable
             Assert.True(Contains(area, a) && Contains(area, b));
         foreach (var label in layout.Labels)
             Assert.True(Contains(area, label.Box), $"{label.Text} {label.Box}");
-        // Each leader runs out along its saved angle to its saved reach.
-        var diameterEnd = fit.Model(layout.Lines[0].B);
-        Assert.Equal(5 + 9 * System.Math.Cos(-System.Math.PI / 4), diameterEnd.X, 6);
-        Assert.Equal(5 + 9 * System.Math.Sin(-System.Math.PI / 4), diameterEnd.Y, 6);
-        var (start, end) = layout.Lines[1];
-        Assert.Equal(fit.Point(5, 5), start);
-        Assert.Equal(2 * fit.Scale, (end - start).Length, 6);
+        // Each leader runs out along its saved angle, past its saved reach, to its label's edge.
+        foreach (var (end, box, angle, reach) in new[]
+        {
+            (layout.Lines[0].B, layout.Labels[0].Box, -System.Math.PI / 4, 9.0),
+            (layout.Lines[1].B, layout.Labels[1].Box, System.Math.PI * 0.75, 2.0),
+        })
+        {
+            var leader = end - fit.Point(5, 5);
+            Assert.Equal(-angle, System.Math.Atan2(leader.Y, leader.X), 6); // Page Y runs down.
+            Assert.InRange(leader.Length, reach * fit.Scale, reach * fit.Scale + 20);
+            Assert.Equal(0, System.Math.Min(System.Math.Min(System.Math.Abs(end.X - box.Left), System.Math.Abs(end.X - box.Right)),
+                System.Math.Min(System.Math.Abs(end.Y - box.Top), System.Math.Abs(end.Y - box.Bottom))), 6);
+        }
+        Assert.Equal(fit.Point(5, 5), layout.Lines[1].A);
         // The overall dimensions sit outside the label hanging past the part.
         var diameterLabel = layout.Labels[0].Box;
         var (lengthLabel, widthLabel) = (layout.Labels[2].Box, layout.Labels[3].Box);

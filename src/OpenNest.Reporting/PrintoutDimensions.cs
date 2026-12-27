@@ -231,7 +231,12 @@ internal static partial class PrintoutDimensions
         var center = fit.Point(dimension.Center);
         var arrow = fit.Point(dimension.Center.X + cos * dimension.Radius, dimension.Center.Y + sin * dimension.Radius);
         var far = fit.Point(dimension.Center.X - cos * dimension.Radius, dimension.Center.Y - sin * dimension.Radius);
-        var end = LeaderEnd(fit, dimension, extra);
+        var box = RadialLabelBox(fit, dimension, labelSize, extra);
+        // Along the leader, the box's edge can be farther out than the leader's saved end.
+        var middle = new XPoint(box.X + box.Width / 2, box.Y + box.Height / 2);
+        var inBox = System.Math.Min(cos == 0 ? double.MaxValue : box.Width / 2 / System.Math.Abs(cos),
+            sin == 0 ? double.MaxValue : box.Height / 2 / System.Math.Abs(sin));
+        var end = new XPoint(middle.X - cos * inBox, middle.Y + sin * inBox); // Page Y runs down.
         lines.Add((dimension.Diameter ? far : center, end));
         if (dimension.Diameter)
         {
@@ -245,7 +250,6 @@ internal static partial class PrintoutDimensions
             lines.Add((new XPoint(center.X, center.Y - CenterMark), new XPoint(center.X, center.Y + CenterMark)));
         }
 
-        var box = RadialLabelBox(fit, dimension, labelSize, extra);
         return new DrawnDimension(lines, arrows, new DimensionLabel(box, radial.Text), box);
     }
 
