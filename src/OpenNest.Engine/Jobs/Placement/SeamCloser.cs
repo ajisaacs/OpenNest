@@ -35,15 +35,18 @@ internal static class SeamCloser
     /// Parts whose boxes overlap are interlocked and move together; those interlocked with an
     /// occupant stay. The parts from index <paramref name="loose"/> on, packed with a margin
     /// inside their boxes, always move on their own: the margin takes up what they move by.
+    /// With <paramref name="shiftFree"/>, a group that touches nothing on its low side also
+    /// shifts by a hair where that leaves fewer seams open.
     /// </summary>
     public static IReadOnlyList<Vector> Moves(IReadOnlyList<Box> boxes,
-        IReadOnlyList<Box> occupants, Box work, int loose = int.MaxValue)
+        IReadOnlyList<Box> occupants, Box work, int loose = int.MaxValue,
+        bool shiftFree = false)
     {
         var x = Moves(boxes.Select(AlongX).ToArray(), occupants.Select(AlongX).ToArray(),
-            work.Left, loose);
+            work.Left, loose, shiftFree);
         var moved = boxes.Select((box, i) => box.Translate(x[i], 0));
         var y = Moves(moved.Select(AlongY).ToArray(), occupants.Select(AlongY).ToArray(),
-            work.Bottom, loose);
+            work.Bottom, loose, shiftFree);
         return x.Zip(y, (dx, dy) => new Vector(dx, dy)).ToArray();
     }
 
@@ -51,40 +54,136 @@ internal static class SeamCloser
 
     private static Span AlongY(Box box) => new(box.Bottom, box.Top, box.Left, box.Right);
 
-    /// <summary>The moves along one axis, lowest group first so that each follows the parts it
-    /// touches.</summary>
-    private static double[] Moves(Span[] spans, Span[] occupants, double edge, int loose)
+    private static double[] Moves(Span[] spans, Span[] occupants, double edge, int loose,
+        bool shiftFree)
     {
-        var moves = new double[spans.Length];
-        var settled = new HighSides();
-        foreach (var span in occupants)
-            settled.Add(span, span.High);
-        foreach (var group in InterlockedGroups(spans, loose).OrderBy(g => g.Min(i => spans[i].Low))
-            .ThenBy(g => g.Min()))
-        {
-            var isHeld = group.Any(i => i < loose && occupants.Any(spans[i].Interlocks));
-            var move = isHeld ? 0 : Move(group.Select(i => spans[i]), settled, edge);
-            foreach (var i in group)
-            {
-                moves[i] = move;
-                settled.Add(spans[i], spans[i].High + move);
-            }
-        }
-        return moves;
+        var row = new Row(spans, occupants, edge, loose);
+        return (shiftFree ? row.SettleShifted() : row.Settle(row.NoShifts)).Moves;
     }
 
-    /// <summary>The move that sets a group against the farthest of the sides it touches; none
-    /// when it touches nothing.</summary>
-    private static double Move(IEnumerable<Span> group, HighSides settled, double edge)
+    /// <summary>A side a group touches: the move that meets it, and the free group that side
+    /// moves with, or <see cref="Fixed"/>.</summary>
+    private readonly record struct Contact(double Move, int Root);
+
+    /// <summary>A seam left open because its group meets a higher side: how wide it is and the
+    /// free groups the two sides move with.</summary>
+    private readonly record struct OpenSeam(double Gap, int LowRoot, int HighRoot);
+
+    private sealed record Settled(double[] Moves, List<OpenSeam> Open);
+
+    /// <summary>The root of a side that moves with no free group: it goes back to the sheet's edge
+    /// or an occupant.</summary>
+    private const int Fixed = -1;
+
+    /// <summary>The parts along one axis, in the groups that move together.</summary>
+    private sealed class Row
     {
-        var moves = new List<double>();
-        foreach (var span in group)
+        /// <summary>Sides closer than this coincide.</summary>
+        private const double Coincident = 1e-9;
+
+        /// <summary>The most shifts tried on one axis. Few seams stay open between tags, but odd
+        /// shapes can leave many that no shift closes.</summary>
+        private const int MaxTries = 50;
+
+        private readonly Span[] spans;
+        private readonly Span[] occupants;
+        private readonly double edge;
+        private readonly List<List<int>> groups;
+        private readonly bool[] isHeld;
+
+        public Row(Span[] spans, Span[] occupants, double edge, int loose)
         {
-            if (System.Math.Abs(span.Low - edge) <= Rounding)
-                moves.Add(edge - span.Low);
-            moves.AddRange(settled.TouchedBy(span).Select(end => end - span.Low));
+            this.spans = spans;
+            this.occupants = occupants;
+            this.edge = edge;
+            groups = InterlockedGroups(spans, loose).OrderBy(g => g.Min(i => spans[i].Low))
+                .ThenBy(g => g.Min()).ToList();
+            isHeld = groups.Select(group =>
+                group.Any(i => i < loose && occupants.Any(spans[i].Interlocks))).ToArray();
         }
-        return moves.DefaultIfEmpty(0).Max();
+
+        public double[] NoShifts => new double[groups.Count];
+
+        /// <summary>Settles the groups, then shifts free ones while that leaves fewer seams
+        /// open.</summary>
+        public Settled SettleShifted()
+        {
+            var shifts = NoShifts;
+            var best = Settle(shifts);
+            var tries = 0;
+            while (tries < MaxTries && Improved(ref shifts, best, ref tries) is { } better)
+                best = better;
+            return best;
+        }
+
+        private Settled Improved(ref double[] shifts, Settled best, ref int tries)
+        {
+            foreach (var (root, shift) in best.Open.SelectMany(ClosingShifts))
+            {
+                if (tries++ >= MaxTries)
+                    return null;
+                var shifted = (double[])shifts.Clone();
+                shifted[root] += shift;
+                var settled = Settle(shifted);
+                if (settled.Open.Count >= best.Open.Count)
+                    continue;
+                shifts = shifted;
+                return settled;
+            }
+            return null;
+        }
+
+        /// <summary>The shifts of a free group that would close the seam: the higher side down, or
+        /// the lower one up.</summary>
+        private static IEnumerable<(int Root, double Shift)> ClosingShifts(OpenSeam seam)
+        {
+            if (seam.LowRoot == seam.HighRoot)
+                yield break;
+            if (seam.HighRoot != Fixed)
+                yield return (seam.HighRoot, -seam.Gap);
+            if (seam.LowRoot != Fixed)
+                yield return (seam.LowRoot, seam.Gap);
+        }
+
+        /// <summary>The moves, lowest group first so that each follows the parts it touches. A
+        /// group sits against the farthest of the sides it touches; one that touches nothing is
+        /// free and moves by its shift.</summary>
+        public Settled Settle(double[] shifts)
+        {
+            var moves = new double[spans.Length];
+            var open = new List<OpenSeam>();
+            var sides = new HighSides();
+            foreach (var span in occupants)
+                sides.Add(span, span.High, Fixed);
+            for (var g = 0; g < groups.Count; g++)
+            {
+                var contacts = isHeld[g] ? new() : Contacts(groups[g], sides);
+                var met = contacts.Count > 0 ? contacts.MaxBy(contact => contact.Move)
+                    : isHeld[g] ? new Contact(0, Fixed) : new Contact(shifts[g], g);
+                open.AddRange(contacts.Where(contact => met.Move - contact.Move > Coincident)
+                    .Select(contact =>
+                        new OpenSeam(met.Move - contact.Move, contact.Root, met.Root)));
+                foreach (var i in groups[g])
+                {
+                    moves[i] = met.Move;
+                    sides.Add(spans[i], spans[i].High + met.Move, met.Root);
+                }
+            }
+            return new Settled(moves, open);
+        }
+
+        private List<Contact> Contacts(List<int> group, HighSides sides)
+        {
+            var contacts = new List<Contact>();
+            foreach (var span in group.Select(i => spans[i]))
+            {
+                if (System.Math.Abs(span.Low - edge) <= Rounding)
+                    contacts.Add(new Contact(edge - span.Low, Fixed));
+                contacts.AddRange(sides.TouchedBy(span)
+                    .Select(side => new Contact(side.End - span.Low, side.Root)));
+            }
+            return contacts;
+        }
     }
 
     /// <summary>The high sides of the parts settled so far, found by where they were before
@@ -93,24 +192,24 @@ internal static class SeamCloser
     {
         private const double CellSize = 0.01;
 
-        private readonly Dictionary<long, List<(Span Before, double End)>> cells = new();
+        private readonly Dictionary<long, List<(Span Before, double End, int Root)>> cells = new();
 
-        public void Add(Span before, double end)
+        public void Add(Span before, double end, int root)
         {
             var cell = CellOf(before.High);
             if (!cells.TryGetValue(cell, out var sides))
                 cells[cell] = sides = new();
-            sides.Add((before, end));
+            sides.Add((before, end, root));
         }
 
-        /// <summary>Where the sides the span touches are now.</summary>
-        public IEnumerable<double> TouchedBy(Span span)
+        /// <summary>Where the sides the span touches are now, and what they move with.</summary>
+        public IEnumerable<(double End, int Root)> TouchedBy(Span span)
         {
             var last = CellOf(span.Low + Rounding);
             for (var cell = CellOf(span.Low - Rounding); cell <= last; cell++)
-                foreach (var (before, end) in cells.GetValueOrDefault(cell) ?? new())
+                foreach (var (before, end, root) in cells.GetValueOrDefault(cell) ?? new())
                     if (System.Math.Abs(span.Low - before.High) <= Rounding && span.Faces(before))
-                        yield return end;
+                        yield return (end, root);
         }
 
         private static long CellOf(double position) => (long)System.Math.Floor(position / CellSize);

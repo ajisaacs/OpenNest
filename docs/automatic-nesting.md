@@ -45,12 +45,13 @@ With **Plates: New plates** (the default; the dialog always opens on it), Auto N
 
   At part spacing 0, rounding can leave neighbors a hair apart. Before the final layout check,
   `SeamCloser` closes gaps up to 0.0007: it moves the new parts against each other and against the
-  parts already there, which stay, so those shared edges coincide. If that breaks a rule, the parts
-  stay as they were placed. The polygon pass cuts every outline to its part's exact box there
-  (`FlushSides`), so it packs straight sides at most 0.0005 apart, whether the neighbor is new or
-  already on the plate, and keeps its margin only on curves, slants and notches. Its parts first
-  move on their own; if that breaks a rule, they move together with, or stay with, the parts their
-  boxes interlock with.
+  parts already there, which stay, so those shared edges coincide. A new part with nothing beside it
+  to the left (or below) also shifts by a hair when that lets more edges meet; if that breaks a
+  rule, it is tried without. If every try breaks a rule, the parts stay as they were placed. The
+  polygon pass cuts every outline to its part's exact box there (`FlushSides`), so it packs straight
+  sides at most 0.0005 apart, whether the neighbor is new or already on the plate, and keeps its
+  margin only on curves, slants and notches. Its parts first move on their own; if that breaks a
+  rule, they move together with, or stay with, the parts their boxes interlock with.
 
   Gaps wider than 0.0007 stay open. Most are room the part sizes leave (a 3.88 part between a sheet
   edge and one that starts at 3.89), a part resting on a neighbor's curve, slant or notch, a part

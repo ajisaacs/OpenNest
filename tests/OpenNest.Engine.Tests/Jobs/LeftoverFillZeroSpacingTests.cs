@@ -298,4 +298,40 @@ public class LeftoverFillZeroSpacingTests
         Assert.NotSame(packed, closed);
         Assert.Contains(Seams(closed), gap => gap < 1e-9);
     }
+
+    [Theory]
+    [InlineData(0.0004)]
+    [InlineData(-0.0004)]
+    public void APartThatTouchesNothingShiftsSoItsNeighborMeetsBothSides(double offset)
+    {
+        // The first two end at 4, or a hair off it; the last rests against both.
+        var boxes = new[]
+        {
+            new Box(0, 2, 4, 2), new Box(2 + offset, 0, 2, 2), new Box(4.0002, 1, 2, 2),
+        };
+        var work = new Box(0, 0, 10, 10);
+
+        var held = SeamCloser.Moves(boxes, Array.Empty<Box>(), work);
+        var shifted = SeamCloser.Moves(boxes, Array.Empty<Box>(), work, shiftFree: true);
+
+        Assert.Equal(0, held[1].X, 9);
+        Assert.Equal(new[] { 0, -offset, -0.0002 }, shifted.Select(move => move.X),
+            (a, b) => System.Math.Abs(a - b) < 1e-9);
+    }
+
+    [Fact]
+    public void APartThatTouchesNothingStaysWhenAShiftClosesNoMoreSeams()
+    {
+        // Shifting the free part would close its seam with one neighbor and open the other.
+        var boxes = new[]
+        {
+            new Box(0, 4, 4, 2), new Box(0, 0, 4.0004, 2), new Box(2.0004, 2, 2, 2),
+            new Box(4.0004, 3, 2, 2), new Box(4.0004, 1, 2, 1.9),
+        };
+
+        var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), new Box(0, 0, 10, 10),
+            shiftFree: true);
+
+        Assert.All(moves, move => Assert.Equal(0, move.X, 9));
+    }
 }

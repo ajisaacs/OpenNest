@@ -732,18 +732,30 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     {
         if (sheet.Parts.Count == 0 || !types.Any(t => t.Flush))
             return sheet.Parts;
-        var closed = WithoutSeams(sheet);
-        var alone = new NestJobResultBuilder(job, null);
-        alone.AddSheet(sheet.Stock, Poses(types, closed));
-        var result = alone.Build(NestJobStopReason.Completed);
-        return NestLayoutCheck.Violations(job, result).Count == 0 ? closed : sheet.Parts;
+        foreach (var shiftFree in new[] { true, false })
+        {
+            var closed = WithoutSeams(sheet, shiftFree);
+            if (PassesAlone(job, types, sheet.Stock, closed))
+                return closed;
+        }
+        return sheet.Parts;
     }
 
-    private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet)
+    private static bool PassesAlone(NestJob job, IReadOnlyList<PartType> types,
+        NestPlateStock stock, IReadOnlyList<Placed> parts)
+    {
+        var alone = new NestJobResultBuilder(job, null);
+        alone.AddSheet(stock, Poses(types, parts));
+        var result = alone.Build(NestJobStopReason.Completed);
+        return NestLayoutCheck.Violations(job, result).Count == 0;
+    }
+
+    private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet, bool shiftFree)
     {
         var boxes = sheet.Parts
             .Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom)).ToList();
-        var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), sheet.Stock.WorkArea);
+        var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), sheet.Stock.WorkArea,
+            shiftFree: shiftFree);
         return sheet.Parts
             .Select((p, i) => p with { X = p.X + moves[i].X, Y = p.Y + moves[i].Y }).ToList();
     }

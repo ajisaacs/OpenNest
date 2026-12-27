@@ -60,6 +60,22 @@ public class IrregularZeroSpacingTests
         AssertSidesCoincide(job, result);
     }
 
+    /// <summary>A stack of tags with nothing to its left stands 0.0004 off the stack above it, and
+    /// another tag rests against both.</summary>
+    [Fact]
+    public void ATagBesideAFreeStackAndAHeldOneMeetsBoth()
+    {
+        var job = Job([Part("large", Tag(5.5, 3.1, 0.125), 2),
+            Part("small", Tag(2, 1.5, 0.0625), 36)],
+            [Stock("sheet", 10, 16)], new NestJobOptions(maxPlates: 1));
+
+        var result = new IrregularNestingEngine().Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        Assert.Equal(38, result.Plates.Single().Placements.Count);
+        AssertSidesCoincide(job, result);
+    }
+
     [Fact]
     public void DefaultSharesTheSidesOfTwoTagSizes()
     {
