@@ -302,31 +302,58 @@ internal sealed class BlockCatalog : IDisposable
     /// placed, their spacing included. Only the largest are searched for: on a sheet of many
     /// detailed parts, sorting out every maximal rectangle takes minutes.
     /// </summary>
+    /// <param name="flush">Whether sides may touch (<see cref="PartType.Flush"/>).</param>
     internal static IReadOnlyList<Box> Rectangles(Box work, IReadOnlyList<Placed> placed, double spacing,
-        CancellationToken token = default) =>
-        MaximalRectangles.InRegion(FreeRegion(work, placed, spacing, token), largest: MaxRectangles, token: token)
+        CancellationToken token = default, bool flush = false) =>
+        MaximalRectangles.InRegion(FreeRegion(work, placed, spacing, flush, token),
+                largest: MaxRectangles, token: token)
             .OrderByDescending(b => b.Area())
             .ThenBy(b => b.Left).ThenBy(b => b.Bottom).ThenBy(b => b.Length).Take(MaxRectangles).ToArray();
 
-    private static PathsD FreeRegion(Box work, IReadOnlyList<Placed> placed, double spacing, CancellationToken token)
+    /// <summary>
+    /// The work area less the material on it. Where rounded parts touch, every crossing of four
+    /// leaves a small free island, so a region cut part by part grows with each and takes minutes
+    /// on a large sheet: <paramref name="flush"/> parts are cut out in one operation. That can
+    /// round a vertex differently, so parts with a spacing, whose results are established, are
+    /// still cut one by one.
+    /// </summary>
+    private static PathsD FreeRegion(Box work, IReadOnlyList<Placed> placed, double spacing,
+        bool flush, CancellationToken token)
     {
         var free = new PathsD { new PathD
         {
             new(work.Left, work.Bottom), new(work.Right, work.Bottom),
             new(work.Right, work.Top), new(work.Left, work.Top),
         } };
+        if (flush)
+        {
+            var all = new PathsD();
+            foreach (var part in placed)
+            {
+                token.ThrowIfCancellationRequested();
+                all.AddRange(Occupied(part, spacing));
+            }
+            return Clipper.Difference(free, all, FillRule.NonZero, NoFitCache.Precision);
+        }
         foreach (var part in placed)
         {
             token.ThrowIfCancellationRequested();
-            // Physical occupied material, not a reference-point region for any moving part.
-            // The catalog currently prepares solid outlines; future profile preparation owns holes.
-            var blocked = Clipper.InflatePaths(new PathsD { part.Orientation.Outline },
-                spacing + part.Orientation.Tolerance + OccupiedMargin, JoinType.Miter, EndType.Polygon,
-                MiterLimit, NoFitCache.Precision);
-            free = Clipper.Difference(free, Clipper.TranslatePaths(blocked, part.X, part.Y),
-                FillRule.NonZero, NoFitCache.Precision);
+            free = Clipper.Difference(free, Occupied(part, spacing), FillRule.NonZero,
+                NoFitCache.Precision);
         }
         return free;
+    }
+
+    /// <summary>
+    /// Physical occupied material and its clearance, not a reference-point region for any moving
+    /// part. The catalog currently prepares solid outlines; future profile preparation owns holes.
+    /// </summary>
+    private static PathsD Occupied(Placed part, double spacing)
+    {
+        var blocked = Clipper.InflatePaths(new PathsD { part.Orientation.Outline },
+            spacing + part.Orientation.Tolerance + OccupiedMargin, JoinType.Miter, EndType.Polygon,
+            MiterLimit, NoFitCache.Precision);
+        return Clipper.TranslatePaths(blocked, part.X, part.Y);
     }
 
     /// <summary>

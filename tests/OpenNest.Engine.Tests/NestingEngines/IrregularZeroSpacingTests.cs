@@ -153,6 +153,42 @@ public class IrregularZeroSpacingTests
         Assert.Equal(20, result.Plates.Sum(p => p.Placements.Count));
     }
 
+    /// <summary>Rounded tags leave a small free island at every crossing of four. Cutting them out
+    /// of the sheet one by one took longer with each, 12 s before the first plan here. More are
+    /// asked for than fit, so the packer looks for room beside a full sheet.</summary>
+    [Fact]
+    public void ALargeSheetOfRoundedTagsIsPlannedWithinItsLimit()
+    {
+        var job = Job([Part("tag", Tag(1.09375, 0.53125, 0.0625), 2500)],
+            [Stock("sheet", 24, 48)], new NestJobOptions(maxPlates: 1));
+        var engine = new DeadlineNestingEngine(new IrregularNestingEngine(),
+            System.TimeSpan.FromSeconds(8));
+
+        var result = engine.Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        Assert.InRange(Assert.Single(result.Plates).Placements.Count, 1935, 2500);
+    }
+
+    [Fact]
+    public void FreeRectanglesBesideTouchingTagsMatchCuttingThemOutOneByOne()
+    {
+        var job = Job([Part("tag", Tag(1.09375, 0.53125, 0.0625), 200)], [Sheet(0)]);
+        var tag = PartCatalog.Build(job, flush: true)[0].Orientations[0];
+        var placed = Enumerable.Range(0, 200)
+            .Select(i => new Placed(tag, i % 10 * tag.Width - tag.MinX,
+                i / 10 * tag.Height - tag.MinY))
+            .ToList();
+        var work = job.Plates[0].WorkArea;
+
+        var together = BlockCatalog.Rectangles(work, placed, 0, flush: true);
+        var oneByOne = BlockCatalog.Rectangles(work, placed, 0);
+
+        Assert.Equal(2, together.Count);
+        Assert.Equal(oneByOne.Select(b => (b.Left, b.Bottom, b.Right, b.Top)),
+            together.Select(b => (b.Left, b.Bottom, b.Right, b.Top)));
+    }
+
     [Fact]
     public void RoundEndsStillClearEachOther()
     {

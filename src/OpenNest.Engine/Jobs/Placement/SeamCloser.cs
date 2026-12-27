@@ -55,15 +55,18 @@ internal static class SeamCloser
     private static double[] Moves(Span[] spans, Span[] occupants, double edge)
     {
         var moves = new double[spans.Length];
-        var settled = occupants.Select(span => (Before: span, End: span.High)).ToList();
-        foreach (var group in InterlockedGroups(spans).OrderBy(g => g.Min(i => spans[i].Low)))
+        var settled = new HighSides();
+        foreach (var span in occupants)
+            settled.Add(span, span.High);
+        foreach (var group in InterlockedGroups(spans).OrderBy(g => g.Min(i => spans[i].Low))
+            .ThenBy(g => g.Min()))
         {
             var isHeld = group.Any(i => occupants.Any(spans[i].Interlocks));
             var move = isHeld ? 0 : Move(group.Select(i => spans[i]), settled, edge);
             foreach (var i in group)
             {
                 moves[i] = move;
-                settled.Add((spans[i], spans[i].High + move));
+                settled.Add(spans[i], spans[i].High + move);
             }
         }
         return moves;
@@ -71,38 +74,72 @@ internal static class SeamCloser
 
     /// <summary>The move that sets a group against the farthest of the sides it touches; none
     /// when it touches nothing.</summary>
-    private static double Move(IEnumerable<Span> group, List<(Span Before, double End)> settled,
-        double edge)
+    private static double Move(IEnumerable<Span> group, HighSides settled, double edge)
     {
         var moves = new List<double>();
         foreach (var span in group)
         {
             if (System.Math.Abs(span.Low - edge) <= Rounding)
                 moves.Add(edge - span.Low);
-            moves.AddRange(settled
-                .Where(other => System.Math.Abs(span.Low - other.Before.High) <= Rounding
-                    && span.Faces(other.Before))
-                .Select(other => other.End - span.Low));
+            moves.AddRange(settled.TouchedBy(span).Select(end => end - span.Low));
         }
         return moves.DefaultIfEmpty(0).Max();
     }
 
-    private static List<List<int>> InterlockedGroups(Span[] spans)
+    /// <summary>The high sides of the parts settled so far, found by where they were before
+    /// moving. A sheet can hold thousands of parts, so they are kept in cells.</summary>
+    private sealed class HighSides
     {
-        var groups = new List<List<int>>();
-        var left = Enumerable.Range(0, spans.Length).ToList();
-        while (left.Count > 0)
+        private const double CellSize = 0.01;
+
+        private readonly Dictionary<long, List<(Span Before, double End)>> cells = new();
+
+        public void Add(Span before, double end)
         {
-            var group = new List<int> { left[0] };
-            left.RemoveAt(0);
-            for (var next = 0; next < group.Count; next++)
-            {
-                var member = spans[group[next]];
-                group.AddRange(left.Where(i => spans[i].Interlocks(member)));
-                left.RemoveAll(i => spans[i].Interlocks(member));
-            }
-            groups.Add(group);
+            var cell = CellOf(before.High);
+            if (!cells.TryGetValue(cell, out var sides))
+                cells[cell] = sides = new();
+            sides.Add((before, end));
         }
-        return groups;
+
+        /// <summary>Where the sides the span touches are now.</summary>
+        public IEnumerable<double> TouchedBy(Span span)
+        {
+            var last = CellOf(span.Low + Rounding);
+            for (var cell = CellOf(span.Low - Rounding); cell <= last; cell++)
+                foreach (var (before, end) in cells.GetValueOrDefault(cell) ?? new())
+                    if (System.Math.Abs(span.Low - before.High) <= Rounding && span.Faces(before))
+                        yield return end;
+        }
+
+        private static long CellOf(double position) => (long)System.Math.Floor(position / CellSize);
+    }
+
+    /// <summary>The parts joined by interlocking, directly or through others. Taken from low to
+    /// high, a part can only interlock with those that reach past its low side.</summary>
+    private static IEnumerable<List<int>> InterlockedGroups(Span[] spans)
+    {
+        var groupOf = new List<int>[spans.Length];
+        var reaching = new List<int>();
+        foreach (var i in Enumerable.Range(0, spans.Length).OrderBy(i => spans[i].Low))
+        {
+            groupOf[i] = new() { i };
+            reaching.RemoveAll(other => spans[other].High - spans[i].Low <= Rounding);
+            foreach (var other in reaching.Where(other => spans[i].Interlocks(spans[other])))
+                Join(groupOf, i, other);
+            reaching.Add(i);
+        }
+        return groupOf.Distinct();
+    }
+
+    private static void Join(List<int>[] groupOf, int first, int second)
+    {
+        var kept = groupOf[first];
+        var joined = groupOf[second];
+        if (ReferenceEquals(kept, joined))
+            return;
+        kept.AddRange(joined);
+        foreach (var member in joined)
+            groupOf[member] = kept;
     }
 }

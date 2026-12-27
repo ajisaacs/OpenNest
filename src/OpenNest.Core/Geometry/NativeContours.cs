@@ -123,9 +123,19 @@ namespace OpenNest.Geometry
         /// lobe exactly, and no more, can pass when their points lie in the other lobes.
         /// </summary>
         public bool Overlaps(NativeContours other) =>
-            RunsInto(other) || other.RunsInto(this)
-            // Neither boundary enters the other's material, so one point tells where a part lies.
-            || other.InMaterial(Core) || InMaterial(other.Core);
+            BoundsShareMoreThan(ContactDepth, other)
+            && (RunsInto(other) || other.RunsInto(this)
+                // Neither boundary enters the other's material: one point tells where a part lies.
+                || other.InMaterial(Core) || InMaterial(other.Core));
+
+        /// <summary>Whether the bounds overlap by more than <paramref name="depth"/> both ways. A
+        /// point that deep in one part's material and in the other's bounds needs as much, so parts
+        /// standing side by side need no closer look.</summary>
+        private bool BoundsShareMoreThan(double depth, NativeContours other) =>
+            System.Math.Min(Bounds.Right, other.Bounds.Right)
+                - System.Math.Max(Bounds.Left, other.Bounds.Left) > depth
+            && System.Math.Min(Bounds.Top, other.Bounds.Top)
+                - System.Math.Max(Bounds.Bottom, other.Bounds.Bottom) > depth;
 
         private bool RunsInto(NativeContours other)
         {

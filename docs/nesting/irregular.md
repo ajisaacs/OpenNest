@@ -18,7 +18,9 @@ every curve inside it. The growth covers what a position is rounded by, so a pac
 the layout check before anything is moved, with sides meant to touch up to 0.0006 apart. Each
 finished sheet's seams are then closed (`SeamCloser`): gaps up to 0.0007 between facing boxes go,
 parts whose boxes overlap move together, and a sheet whose closed layout fails the layout check is
-kept as packed.
+kept as packed. On such a job the free rectangles offered to Lattice blocks are found by cutting
+all the parts out of the sheet at once: touching rounded corners leave a free island at every
+crossing, which made cutting them out in turn take minutes on a large sheet.
 Only sides on a part's box coincide; a slanted or recessed side keeps the margin. A job with an
 outlined sheet, or with spacing on any sheet, keeps the margins.
 
