@@ -243,14 +243,19 @@ public sealed class PartPrintoutTests : IDisposable
     }
 
     [Fact]
-    public void Capture_LeavesOutRadialDimensionsOfARotatedProgram()
+    public void Capture_TurnsRadialDimensionsWithARotatedProgram()
     {
         var bracket = DimensionedBracket(out var nest);
         bracket.Program.Rotate(System.Math.PI / 2);
 
         var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
 
-        Assert.Empty(part.RadialDimensions);
+        // The hole at (5, 5) turned a quarter about the origin, its leader turned with it.
+        var diameter = part.RadialDimensions[0];
+        AssertNear(-5, 5, diameter.Center);
+        Assert.Equal(2, diameter.Value, 6);
+        Assert.Equal(System.Math.PI * 0.75, diameter.Angle, 6);
+        Assert.Equal(1.5, diameter.Reach, 6);
     }
 
     [Fact]
@@ -348,14 +353,20 @@ public sealed class PartPrintoutTests : IDisposable
     }
 
     [Fact]
-    public void Capture_LeavesOutLengthsAndDistancesOfARotatedProgram()
+    public void Capture_TurnsLengthsAndDistancesWithARotatedProgram()
     {
         var bracket = LocatedBracket(out var nest);
         bracket.Program.Rotate(System.Math.PI / 2);
 
         var part = Assert.Single(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt).Parts);
 
-        Assert.Empty(part.LinearDimensions);
+        // (0, 7)-(5, 7) turned a quarter about the origin; the value stays the measured one.
+        var distance = part.LinearDimensions[0];
+        Assert.Equal(5, distance.Value, 6);
+        AssertNear(-7, 0, distance.LineStart);
+        AssertNear(-7, 5, distance.LineEnd);
+        AssertNear(-5, 5, distance.MeasuredEnd);
+        AssertNear(-12, -1.5, part.LinearDimensions[1].OutsideLabel!);
     }
 
     [SkippableFact]

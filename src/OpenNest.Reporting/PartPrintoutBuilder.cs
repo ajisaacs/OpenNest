@@ -194,17 +194,16 @@ public static class PartPrintoutBuilder
     /// <summary>
     /// The drawing's saved dimensions that <paramref name="include"/> accepts, measured as the CAD
     /// Converter measures them: entities found by ID among the unsuppressed source entities with
-    /// roles applied, so display-only geometry is not dimensioned. Source coordinates move into the
-    /// program frame by -<c>Source.Offset</c>; a rotated program is not in that frame, so it gets
-    /// none. Overall dimensions are always drawn, so saved ones add nothing; a dimension that cannot
-    /// be resolved is left out, as the CAD Converter does not show it.
+    /// roles applied, so display-only geometry is not dimensioned. The layouts are in the source
+    /// frame; <see cref="Drawing.ToProgramFrame"/> puts them on the part. Overall dimensions are
+    /// always drawn, so saved ones add nothing; a dimension that cannot be resolved is left out, as
+    /// the CAD Converter does not show it.
     /// </summary>
     private static List<(DrawingDimension Saved, DimensionLayout Layout)> SavedDimensions(Drawing drawing,
         Func<DrawingDimension, bool> include)
     {
         var saved = drawing.Dimensions?.Where(dimension => dimension != null && include(dimension)).ToList();
-        if (saved == null || saved.Count == 0 || drawing.SourceEntities == null || drawing.Program == null
-            || !OpenNest.Math.Tolerance.IsEqualTo(drawing.Program.Rotation, 0))
+        if (saved == null || saved.Count == 0 || drawing.SourceEntities == null || drawing.Program == null)
             return [];
 
         var suppressed = drawing.SuppressedEntityIds ?? [];
@@ -218,8 +217,11 @@ public static class PartPrintoutBuilder
     /// <summary>The drawing's saved length and distance dimensions (<see cref="SavedDimensions"/>).</summary>
     internal static ImmutableArray<PrintoutLinearDimension> LinearDimensions(Drawing drawing)
     {
-        var offset = drawing.Source?.Offset ?? Vector.Zero;
-        ReportPoint Move(Vector point) => new(point.X - offset.X, point.Y - offset.Y);
+        ReportPoint Move(Vector point)
+        {
+            var moved = drawing.ToProgramFrame(point);
+            return new ReportPoint(moved.X, moved.Y);
+        }
 
         var result = ImmutableArray.CreateBuilder<PrintoutLinearDimension>();
         foreach (var (_, layout) in SavedDimensions(drawing, dimension => dimension.Kind == DimensionKind.Aligned))
@@ -236,12 +238,12 @@ public static class PartPrintoutBuilder
     /// <summary>The drawing's saved radius and diameter dimensions (<see cref="SavedDimensions"/>).</summary>
     internal static ImmutableArray<PrintoutRadialDimension> RadialDimensions(Drawing drawing)
     {
-        var offset = drawing.Source?.Offset ?? Vector.Zero;
         var result = ImmutableArray.CreateBuilder<PrintoutRadialDimension>();
         foreach (var (dimension, layout) in SavedDimensions(drawing, dimension => dimension.IsRadial))
         {
+            var center = drawing.ToProgramFrame(layout.Center);
             var dimensioned = new PrintoutRadialDimension(layout.Kind == DimensionKind.Diameter,
-                new ReportPoint(layout.Center.X - offset.X, layout.Center.Y - offset.Y), layout.Radius, layout.Angle,
+                new ReportPoint(center.X, center.Y), layout.Radius, layout.Angle + drawing.Program!.Rotation,
                 layout.Radius + dimension.Offset);
             if (double.IsFinite(dimensioned.Center.X) && double.IsFinite(dimensioned.Center.Y)
                 && double.IsFinite(dimensioned.Radius) && double.IsFinite(dimensioned.Reach) && dimensioned.Reach > 0)
