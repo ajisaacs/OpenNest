@@ -261,6 +261,7 @@ public class FillerSearchTests
     [InlineData(23, 19, 10, 0, 4, 5, 7.5, 3.5, 2, 9.5, 5.5, 3, 15)]
     [InlineData(22, 16, 9, 0, 3, 3, 9, 5.5, 2, 7, 7, 2, 13)]
     [InlineData(12, 16, 7, 0.25, 3, 2, 9, 5.5, 2, 5, 5.5, 4, 3)]
+    [InlineData(22, 14, 4, 0.25, 4, 2, 9.5, 3, 1, 7.5, 3.5, 3, 8)]
     public void ARepeatedPlateIsAskedForEveryCountThatChangesIt(double width, double length,
         int quantity, double spacing, double placedX, double placedY, double firstX, double firstY,
         int firstRatio, double secondX, double secondY, int secondRatio, int sets)
@@ -301,13 +302,16 @@ public class FillerSearchTests
         Assert.InRange(FillsTried(progress), 1, 2);
     }
 
-    [Fact]
-    public void AMissDoesNotHideALargerCountThatFits()
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(10, 20)]
+    public void AMissDoesNotHideALargerCountThatFits(int quantity, int sets)
     {
         var plate = PlateWithCorner(20, 14, 2, 2);
+        plate.Quantity = quantity;
         var fillers = new[] { Filler("a", 10, 10), Filler("b", 4, 2) };
 
-        Assert.Equal(2, Search(new[] { plate }, fillers).Sets);
+        Assert.Equal(sets, Search(new[] { plate }, fillers).Sets);
     }
 
     [Fact]
@@ -364,6 +368,21 @@ public class FillerSearchTests
         Assert.Same(outlined, Assert.Single(result.Layout.Skipped));
         Assert.All(progress, p => Assert.Equal(3, p.PlateNumber));
         Assert.InRange(FillsTried(progress), 0, 5);
+    }
+
+    [Fact]
+    public void ARefusedRequestIsNotRepeatedOnARepeatedPlate()
+    {
+        // Eight fit by position, but the overhang leaves part area for three.
+        var plate = PlateWithCorner(10, 10, 10, 5);
+        plate.EdgeSpacing = new Spacing(1, 1);
+        plate.Quantity = 12;
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { plate }, new[] { Filler("a", 2, 2) }, progress: progress);
+
+        Assert.Equal(36, result.Sets);
+        Assert.Equal(2, progress.Count);
     }
 
     [Fact]

@@ -20,9 +20,9 @@ public static class FillerSearch
 
     /// <summary>
     /// Returns the layout with the most whole sets, then the most part area past them. Each
-    /// filler stays within one more set, or one more set per copy of the most repeated plate with room.
-    /// <paramref name="plates"/> are the nest's plates, in order: messages name a plate by its
-    /// position here. Each better layout goes to <paramref name="layouts"/> as it is found. The
+    /// filler stays within one more set, or one more set per copy of the most repeated plate with
+    /// room. <paramref name="plates"/> are the nest's plates, in order: messages name a plate by
+    /// its position here. Each better layout goes to <paramref name="layouts"/> as it is found. The
     /// plates and items are not changed.
     /// </summary>
     public static FillerFillResult Run(
@@ -97,7 +97,8 @@ public static class FillerSearch
         /// <summary>Sets the free area could hold if none of it were lost.</summary>
         private readonly int room;
 
-        /// <summary>Copies of the most repeated plate with room: it takes that many at once.</summary>
+        /// <summary>Copies of the most repeated plate with room: it takes that many at
+        /// once.</summary>
         private readonly int batch;
 
         /// <summary>The most copies that divide every plate's: the plates take parts in multiples
@@ -158,7 +159,7 @@ public static class FillerSearch
                 }
                 // The part area it placed says how many sets the space can really take.
                 var taken = (int)(PlacedArea(layout) / setArea);
-                sets = System.Math.Min(sets - 1, System.Math.Max(1, taken));
+                sets = System.Math.Min(sets - 1, taken);
                 while (sets > 0 && WasTried(sets))
                     sets--;
             }
