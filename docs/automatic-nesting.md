@@ -52,9 +52,12 @@ With **Plates: New plates** (the default; the dialog always opens on it), Auto N
   move on their own; if that breaks a rule, they move together with, or stay with, the parts their
   boxes interlock with.
 
-  Gaps wider than 0.0007 stay open. They are room the part sizes leave (a 3.88 part between a sheet
+  Gaps wider than 0.0007 stay open. Most are room the part sizes leave (a 3.88 part between a sheet
   edge and one that starts at 3.89), a part resting on a neighbor's curve, slant or notch, a part
   turned to an odd angle, or a straight edge inside a notch, where parts keep 0.0055 from the edge.
+  Now and then a fill leaves a part up to a few thousandths short of a neighbor it could reach: the
+  free rectangles leave some such gaps, and the polygon pass cannot slide a part into a slot exactly
+  its size.
 
   Every proposal is then checked by `NestLayoutCheck` with the existing parts held fixed (only new parts, and their pairs with existing parts, are reported). It skips outlined plates and plates holding cut-off parts that no definition regenerates.
 

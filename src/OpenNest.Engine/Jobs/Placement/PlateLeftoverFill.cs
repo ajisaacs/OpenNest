@@ -372,7 +372,7 @@ public static class PlateLeftoverFill
     /// interlock with, as the others are. The parts are returned as they are when the spacing is
     /// positive, or when both would break a rule.
     /// </summary>
-    private static List<Part> SeamsClosed(Plate plate, List<Part> occupants, List<Part> accepted,
+    internal static List<Part> SeamsClosed(Plate plate, List<Part> occupants, List<Part> accepted,
         int firstPacked, IReadOnlyDictionary<Drawing, int> caps)
     {
         if (plate.PartSpacing > 0)

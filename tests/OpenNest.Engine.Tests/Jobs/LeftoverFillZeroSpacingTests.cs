@@ -253,4 +253,49 @@ public class LeftoverFillZeroSpacingTests
 
         Assert.All(orientations, orientation => Assert.Empty(boundary.InnerFit(orientation)));
     }
+
+    [Fact]
+    public void LoosePartsMoveOnTheirOwnThoughTheirBoxesOverlap()
+    {
+        var occupant = new Box(0.5, 2.5, 0.9998, 1);
+        var atTheEdge = new Box(0.0003, 0, 2, 2);
+        var besideTheOccupant = new Box(1.5, 1.5, 2, 2);
+
+        var moves = SeamCloser.Moves(new[] { atTheEdge, besideTheOccupant }, new[] { occupant },
+            new Box(0, 0, 10, 10), loose: 0);
+
+        Assert.Equal(-0.0003, moves[0].X, 9);
+        Assert.Equal(-0.0002, moves[1].X, 9);
+    }
+
+    [Fact]
+    public void PartsThatCannotCloseTheirSeamsAloneCloseThemTogether()
+    {
+        // Along a turned occupant, moving each tag on its own breaks the layout check.
+        var occupant = new Part(RoundedTag(3, 2, 0.3));
+        occupant.Rotate(0.4);
+        occupant.UpdateBounds();
+        var box = occupant.BoundingBox;
+        var plate = new Plate(new Size(8.123, 24)) { PartSpacing = 0 };
+        plate.Parts.Add(occupant.CloneAtOffset(
+            new Vector(14.99997 - box.Left, 1.70001 - box.Bottom)));
+        var tag = RoundedTag(1.5, 0.875, 0.0625);
+        var packed = LeftoverPolygonFill.Fill(plate,
+            new[] { new NestItem { Drawing = tag, Quantity = 400 } }, Array.Empty<Box>(),
+            Array.Empty<Part>(), default);
+        var occupants = plate.Parts.ToList();
+        var boxes = packed.Select(part => part.BoundingBox).ToList();
+        var alone = SeamCloser.Moves(boxes, occupants.Select(part => part.BoundingBox).ToList(),
+            plate.WorkArea(), loose: 0);
+        var movedAlone = packed.Select((part, i) => part.CloneAtOffset(alone[i])).ToList();
+        Assert.True(PlateFillService.CertifyClear(plate, plate.WorkArea(), movedAlone, null, null,
+            Array.Empty<Box>()).Count < packed.Count);
+
+        var closed = PlateLeftoverFill.SeamsClosed(plate, occupants, packed, 0,
+            new Dictionary<Drawing, int> { [tag] = packed.Count });
+
+        Assert.Equal(packed.Count, closed.Count);
+        Assert.NotSame(packed, closed);
+        Assert.Contains(Seams(closed), gap => gap < 1e-9);
+    }
 }
