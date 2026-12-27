@@ -377,6 +377,21 @@ public class FillerSearchTests
         Assert.Equal(2, result.Layout.Plates.Count);
     }
 
+    [Fact]
+    public void ARepeatedPlateThatCanTakeNoPartDoesNotLoosenTheRatio()
+    {
+        var full = Strip(0, quantity: 50);
+        var strip = PlateWithCorner(5.9, 23, 5, 5);
+        var fillers = new[] { Cell("wide"), Filler("narrow", 2, 5) };
+        var progress = new Recorder<NestProgress>();
+
+        var result = Search(new[] { full, strip }, fillers, progress: progress);
+
+        Assert.Equal(2, result.Sets);
+        Assert.Equal(new[] { 0, 1 }, Extras(result, fillers));
+        Assert.InRange(FillsTried(progress), 1, 5);
+    }
+
     /// <summary>Plates that stop the search as soon as the first one is read.</summary>
     private sealed class StoppingPlates(Plate[] plates, CancellationTokenSource stop)
         : IReadOnlyList<Plate>

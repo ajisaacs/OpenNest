@@ -20,7 +20,7 @@ public static class FillerSearch
 
     /// <summary>
     /// Returns the layout with the most whole sets, then the most part area past them. Each
-    /// filler stays within one more set, or one more set per copy of the most repeated plate.
+    /// filler stays within one more set, or one more set per copy of the most repeated plate with room.
     /// <paramref name="plates"/> are the nest's plates, in order: messages name a plate by its
     /// position here. Each better layout goes to <paramref name="layouts"/> as it is found. The
     /// plates and items are not changed.
@@ -44,10 +44,11 @@ public static class FillerSearch
         return new Search(open, fillers, strategy, progress, layouts, token).Run();
     }
 
-    /// <summary>False when one copy of any filler breaks the layout rules on
-    /// <paramref name="plate"/>: every layout reaching it would be refused, whatever the other
-    /// plates hold. A plate the fill skips stays, so that it is reported as skipped. The search
-    /// passes over the null left in place of a plate, so the others keep their numbers.</summary>
+    /// <summary>False when no filler has room for one copy on <paramref name="plate"/> within
+    /// the layout rules: every layout adding to it would be refused, whatever the other plates
+    /// hold, and its copies would loosen the ratio. A plate the fill skips stays, so that it is
+    /// reported as skipped. The search passes over the null left in place of a plate, so the
+    /// others keep their numbers.</summary>
     private static bool TakesAFiller(Plate plate, IReadOnlyList<FillerPart> fillers,
         string strategy, CancellationToken token)
     {
@@ -58,7 +59,7 @@ public static class FillerSearch
             var oneEach = filler.Item.WithQuantity(System.Math.Max(1, plate.Quantity));
             var layout = PlateLeftoverFill.RunInOrder(new[] { plate }, new[] { oneEach },
                 strategy, null, token);
-            return layout.Violations.Count == 0;
+            return layout.Plates.Count > 0 && layout.Violations.Count == 0;
         }
     }
 
@@ -96,7 +97,7 @@ public static class FillerSearch
         /// <summary>Sets the free area could hold if none of it were lost.</summary>
         private readonly int room;
 
-        /// <summary>Copies of the most repeated plate: it takes that many at once.</summary>
+        /// <summary>Copies of the most repeated plate with room: it takes that many at once.</summary>
         private readonly int batch;
 
         /// <summary>The most copies that divide every plate's: the plates take parts in multiples
