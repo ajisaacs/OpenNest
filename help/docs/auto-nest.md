@@ -183,6 +183,20 @@ parts first; **...** means a part isn't counted yet. You don't have to wait for 
 click **Fill**. Two parts share the space, so don't add their numbers together. **?** means
 the count failed.
 
+### Renest with Fillers {#renest-with-fillers}
+
+If you need one more part or set, click **Renest with Fillers** in the review. It nests the
+parts already placed and the fillers together, so the placed parts move. Each sheet keeps its
+own parts, and none is dropped. It can take several minutes and often finds no more room.
+
+- When it fits more, a second review shows the new layout. **Keep** uses it; **Discard** goes
+  back to the first fill.
+- When it doesn't, OpenNest says so and the first fill is still there to keep.
+- **Stop** ends the search and keeps the best layout found so far.
+
+A plate with cut-offs, common-line parts, display-only parts or lead-ins you set by hand can't
+be renested, because that work would be lost. The review says which plates and why.
+
 Outlined sheets aren't filled; the window and the review say which plates were left out.
 On a plate with cut-offs, a drop the cut-offs already free is left alone.
 
