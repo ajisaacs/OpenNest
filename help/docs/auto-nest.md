@@ -178,7 +178,7 @@ for, so reports don't show it as extra. One **Edit > Undo** takes back the parts
 new Required.
 
 **Room for** shows how many of each part would fit if it were the only one ticked, so you can
-tell a customer what's possible before they pick. OpenNest counts one part at a time, ticked
+tell a customer what's possible before they pick. OpenNest counts several parts at once, ticked
 parts first; **...** means a part isn't counted yet. You don't have to wait for the counts to
 click **Fill**. Two parts share the space, so don't add their numbers together. **?** means
 the count failed.
