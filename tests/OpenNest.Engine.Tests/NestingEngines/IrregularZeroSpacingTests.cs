@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Adapters;
@@ -98,6 +101,42 @@ public class IrregularZeroSpacingTests
         Assert.Equal(19, Assert.Single(result.Plates).Placements.Count);
     }
 
+    /// <summary>Before any seam is closed, a sheet must already pass the layout check: it is what
+    /// is kept when closing them fails. Parts set against a sheet edge off Clipper's grid stand off
+    /// it, and their neighbors' positions are rounded to it.</summary>
+    [Fact]
+    public void SheetsAreValidAsPacked()
+    {
+        var random = new System.Random(5);
+        for (var round = 0; round < 60; round++)
+        {
+            var job = OffGridJob(random);
+            LayoutAssert.Valid(job, AsPacked(job));
+        }
+    }
+
+    /// <summary>A half disc on the sheet edge stands off the grid: plans once overlapped it by
+    /// 0.00005, and closing their seams failed too.</summary>
+    [Fact]
+    public void EveryPlanBesideAnOffGridPartIsValid()
+    {
+        var channel = Shapes.Polyline((0, 0), (2.0069, 0), (2.0069, 1.1886), (1.70975, 1.1886),
+            (1.70975, 0.29715), (0.29715, 0.29715), (0.29715, 1.1886), (0, 1.1886));
+        var clamp = new ClampZone("clamp", new Box(0, 4, 0.5, 1.25));
+        var job = Job([Part("channel", channel, 3, RotationPolicy.Automatic),
+            Part("tall", Triangle(1.5702, 3.2611), 4, RotationPolicy.Automatic),
+            Part("half", HalfDisc(1.36625), 2, RotationPolicy.Automatic),
+            Part("wide", Triangle(2.549, 1.7885), 3, RotationPolicy.Automatic)],
+            [Stock("sheet", 10, 12, edge: new Spacing(0.5, 0.25), clampZones: [clamp])]);
+        var plans = new PlanLog();
+
+        var result = new IrregularNestingEngine().Solve(job, plans);
+
+        LayoutAssert.Valid(job, result);
+        Assert.NotEmpty(plans.Plans);
+        Assert.All(plans.Plans, plan => Assert.Empty(NestLayoutCheck.Violations(job, plan)));
+    }
+
     [Fact]
     public void ATimeLimitStillReturnsAValidPlan()
     {
@@ -123,6 +162,46 @@ public class IrregularZeroSpacingTests
         LayoutAssert.Valid(job, new IrregularNestingEngine().Solve(job));
     }
 
+    private sealed class PlanLog : System.IProgress<NestJobProgress>
+    {
+        public ConcurrentQueue<NestJobResult> Plans { get; } = new();
+
+        public void Report(NestJobProgress value)
+        {
+            if (value.Plan != null)
+                Plans.Enqueue(value.Plan);
+        }
+    }
+
+    /// <summary>Three kinds of parts on one sheet, no side or edge on a round number.</summary>
+    private static NestJob OffGridJob(System.Random random)
+    {
+        double Size(double least, double most) => least + (most - least) * random.NextDouble();
+        var edge = Size(0, 0.3);
+        return Job([
+            Rectangle("box", Size(1, 3), Size(1, 2), 6, RotationPolicy.Automatic, Size(0, 1),
+                Size(0, 1)),
+            Part("tag", Tag(Size(1, 2), Size(1, 2), 0.1), 6, RotationPolicy.Automatic),
+            Part("triangle", Triangle(Size(1, 3), Size(1, 2)), 4, RotationPolicy.Automatic)],
+            [Stock("sheet", Size(6, 9), Size(8, 12), edge: new Spacing(edge, edge))]);
+    }
+
+    /// <summary>One sheet as the packer leaves it, its seams still open.</summary>
+    private static NestJobResult AsPacked(NestJob job)
+    {
+        var stock = job.Plates[0];
+        var types = PartCatalog.Build(job, flush: true);
+        var pairs = PairCatalog.Build(types, 0, stock.WorkArea.Length, stock.WorkArea.Width,
+            CancellationToken.None);
+        var packer = new FrontierPacker(types, new NoFitCache(0), pairs, stock, PackAxis.X, 1,
+            new WorkCounter());
+        var fill = packer.Fill(job.Parts.Select(p => p.Quantity).ToList(), CancellationToken.None);
+        var result = new NestJobResultBuilder(job, null);
+        result.AddSheet(stock, fill.Parts.Select(p =>
+            (job.Parts[p.Orientation.TypeIndex].Id, p.X, p.Y, p.Orientation.Rotation)));
+        return result.Build(NestJobStopReason.Completed);
+    }
+
     private static NestPlateStock Sheet(double edge) =>
         Stock("sheet", 12, 24, edge: new Spacing(edge, edge));
 
@@ -133,6 +212,15 @@ public class IrregularZeroSpacingTests
 
     private static Program Triangle(double w, double h) =>
         Shapes.Polyline((0, 0), (w, 0), (0, h));
+
+    private static Program HalfDisc(double r)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(0, 0));
+        program.Codes.Add(new LinearMove(2 * r, 0));
+        program.Codes.Add(new ArcMove(0, 0, r, 0, RotationType.CCW));
+        return program;
+    }
 
     private static Program Tag(double w, double h, double r) =>
         r > 0 ? Shapes.RoundedRectangle(w, h, r) : Shapes.Rectangle(w, h);

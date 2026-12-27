@@ -13,8 +13,10 @@ namespace OpenNest.Engine.Jobs.Placement;
 /// </summary>
 internal static class SeamCloser
 {
-    /// <summary>The widest gap or overlap between two sides that is rounding, not layout.</summary>
-    private const double Rounding = 5e-4;
+    /// <summary>The widest gap or overlap between two sides that is rounding, not layout: a little
+    /// more than the 6e-4 Irregular can leave between parts meant to touch (each footprint's margin
+    /// rounded outward, up to 2.5e-4, and up to 1e-4 for the position).</summary>
+    private const double Rounding = 7e-4;
 
     /// <summary>A part's extent along the axis it moves on and across it.</summary>
     private readonly record struct Span(double Low, double High, double Near, double Far)

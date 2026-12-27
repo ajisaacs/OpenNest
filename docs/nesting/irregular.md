@@ -12,11 +12,13 @@ footprints, no-fit polygons or layout validation tolerances; a part extending be
 work-area bounds remains invalid.
 
 On a job whose every sheet is a rectangle with no part spacing, straight sides touch instead
-(`FlushSides`): each orientation's bounds are its exact box and its footprint is cut to that box,
-rounded outward to Clipper's 0.0001 grid. No material lies past the box, so the flattening margin
-is kept on every curve inside it. Each finished sheet's seams are then closed (`SeamCloser`): gaps
-up to 0.0005 between facing boxes go, parts whose boxes overlap move together, and a sheet whose
-closed layout fails the layout check is kept as packed, a hair apart.
+(`FlushSides`): each orientation's bounds are its exact box and its footprint is cut to that box
+grown by 0.00015 and rounded outward to Clipper's 0.0001 grid. The flattening margin is kept on
+every curve inside it. The growth covers what a position is rounded by, so a packed sheet passes
+the layout check before anything is moved, with sides meant to touch up to 0.0006 apart. Each
+finished sheet's seams are then closed (`SeamCloser`): gaps up to 0.0007 between facing boxes go,
+parts whose boxes overlap move together, and a sheet whose closed layout fails the layout check is
+kept as packed.
 Only sides on a part's box coincide; a slanted or recessed side keeps the margin. A job with an
 outlined sheet, or with spacing on any sheet, keeps the margins.
 

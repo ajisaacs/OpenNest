@@ -7,24 +7,38 @@ using OpenNest.Geometry;
 namespace OpenNest.Engine.NestingEngines.Irregular;
 
 /// <summary>
-/// Footprints on a sheet without part spacing, where straight sides must touch. No material lies
-/// past a part's exact box, so footprints cut to it keep parts apart as well as whole ones do, and
-/// the flattening margin stays on every curve inside it. The box is rounded outward to Clipper's
-/// grid, which leaves neighbors up to two grid units apart but never overlapping: closing those
-/// gaps (<see cref="Jobs.Placement.SeamCloser"/>) only draws a row together.
+/// Footprints on a sheet without part spacing, where straight sides must touch. Each is cut to its
+/// part's exact box grown by <see cref="Margin"/>, and the flattening margin stays on every curve
+/// inside it. Clipper rounds to a grid the parts do not stand on, so sides that met exactly would
+/// overlap by that rounding; with the margin, neighbors are packed a hair apart instead, and
+/// <see cref="Jobs.Placement.SeamCloser"/> then brings them together.
 /// </summary>
 internal static class FlushSides
 {
     private static readonly double GridUnits = System.Math.Pow(10, NoFitCache.Precision);
 
-    /// <summary>How far past a grid line, in grid units, a side still counts as on it.</summary>
-    private const double OnGrid = 1e-4;
+    /// <summary>
+    /// How far past the part's box a footprint reaches on every side, in grid units and before
+    /// rounding outward to the grid. Two footprints keep twice this between their parts on each
+    /// axis, which covers all a chosen position can be off its exact no-fit polygon:
+    /// <list type="bullet">
+    /// <item>1/2 for the neighbor's position, which is off the grid when it stands against the
+    /// sheet edge, in a pair or in a block; its no-fit polygon is rounded once moved there;</item>
+    /// <item>1/2 more for a pair's or block's member, whose free region is moved by its place in
+    /// the piece and rounded again;</item>
+    /// <item>2 for the slack around the inner-fit rectangle: a position in it, at least one unit
+    /// inside its outer edge (itself rounded up to twice), is moved back to the sheet edge.</item>
+    /// </list>
+    /// The footprints and no-fit polygons add nothing: cut sides are on the grid, and so are their
+    /// sums. Slanted and curved sides keep a footprint's own, larger margin.
+    /// </summary>
+    private const double Margin = 1.5;
 
     /// <summary>Whether every sheet of the job is a rectangle without part spacing.</summary>
     public static bool Apply(NestJob job) =>
         job.Plates.Count > 0 && job.Plates.All(s => s.PartSpacing <= 0 && s.Outline == null);
 
-    /// <summary>The part of <paramref name="footprint"/> inside the box.</summary>
+    /// <summary>The part of <paramref name="footprint"/> inside the box and its margin.</summary>
     public static PathD Cut(PathD footprint, Box box)
     {
         var sides = new RectD(-Outward(-box.Left), -Outward(-box.Bottom), Outward(box.Right),
@@ -35,5 +49,5 @@ internal static class FlushSides
     }
 
     private static double Outward(double side) =>
-        System.Math.Ceiling(side * GridUnits - OnGrid) / GridUnits;
+        System.Math.Ceiling(side * GridUnits + Margin) / GridUnits;
 }
