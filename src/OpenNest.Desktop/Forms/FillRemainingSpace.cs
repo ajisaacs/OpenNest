@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using OpenNest.Engine;
+using OpenNest.Engine.Jobs;
+using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Math;
+using OpenNest.Undo;
+
+namespace OpenNest.Forms
+{
+    /// <summary>A drawing offered as a filler part, with its share of a set.</summary>
+    public sealed class FillerRow
+    {
+        /// <summary>The largest ratio taken, far past any real one.</summary>
+        public const int MaxRatio = 999;
+
+        private int ratio = 1;
+
+        public FillerRow(Drawing drawing)
+        {
+            Drawing = drawing ?? throw new ArgumentNullException(nameof(drawing));
+        }
+
+        public Drawing Drawing { get; }
+
+        public bool Picked { get; set; }
+
+        public string DrawingName => Drawing.Name;
+
+        public int Required => Drawing.Quantity.Required;
+
+        public int Nested => Drawing.Quantity.Nested;
+
+        /// <summary>Copies of the part in one set.</summary>
+        public int Ratio
+        {
+            get => ratio;
+            set => ratio = value is >= 1 and <= MaxRatio
+                ? value
+                : throw new ArgumentOutOfRangeException(nameof(value), RatioError);
+        }
+
+        /// <summary>What a refused ratio tells the user.</summary>
+        public static string RatioError => $"Enter a whole number from 1 to {MaxRatio}.";
+
+        /// <summary>Reads a typed ratio; false for anything <see cref="Ratio"/> refuses.</summary>
+        public static bool TryParseRatio(string text, out int ratio) =>
+            int.TryParse(text?.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out ratio)
+            && ratio is >= 1 and <= MaxRatio;
+
+        /// <summary>The part as the search takes it, turned only as its drawing allows. Priority
+        /// is left out: the ratio says how the fillers share the space.</summary>
+        internal FillerPart ToFiller() => new(
+            new NestItem
+            {
+                Drawing = Drawing,
+                RotationStart = Drawing.Constraints.StartAngle,
+                RotationEnd = Drawing.Constraints.EndAngle,
+                StepAngle = Drawing.Constraints.StepAngle,
+            },
+            Ratio);
+    }
+
+    /// <summary>
+    /// Nest > Fill Remaining Space without its windows: which drawings and plates can be used,
+    /// what the user is told, and the one undoable step that keeps the result.
+    /// </summary>
+    public sealed class FillRemainingSpace
+    {
+        /// <summary>The command's name, on its windows and its undo record.</summary>
+        public const string Title = "Fill Remaining Space";
+
+        private readonly Nest nest;
+        private readonly Plate currentPlate;
+        private bool thisPlateOnly;
+
+        /// <param name="currentPlate">The plate shown; <see cref="ThisPlateOnly"/> fills it.</param>
+        public FillRemainingSpace(Nest nest, Plate currentPlate)
+        {
+            this.nest = nest ?? throw new ArgumentNullException(nameof(nest));
+            this.currentPlate = currentPlate;
+            var skipped = new List<string>();
+            var rows = new List<FillerRow>();
+            foreach (var drawing in nest.Drawings)
+            {
+                if (WhyNotAFiller(drawing) is { } reason)
+                    skipped.Add($"{drawing.Name} is not listed: {reason}.");
+                else
+                    rows.Add(new FillerRow(drawing));
+            }
+            Rows = rows;
+            SkippedDrawings = skipped;
+        }
+
+        /// <summary>True when the fill can use a plate of <paramref name="nest"/>.</summary>
+        public static bool CanFill(Nest nest) =>
+            nest?.Plates.Any(PlateLeftoverFill.CanFill) == true;
+
+        /// <summary>The drawings that can be fillers, in the nest's order.</summary>
+        public IReadOnlyList<FillerRow> Rows { get; }
+
+        /// <summary>A sentence for each drawing left out of <see cref="Rows"/>.</summary>
+        public IReadOnlyList<string> SkippedDrawings { get; }
+
+        public bool CanFillThisPlate => PlateLeftoverFill.CanFill(currentPlate);
+
+        /// <summary>Fills only the plate shown; stays off when it cannot be filled.</summary>
+        public bool ThisPlateOnly
+        {
+            get => thisPlateOnly;
+            set => thisPlateOnly = value && CanFillThisPlate;
+        }
+
+        public bool HasFillers => Picked.Any();
+
+        private IEnumerable<FillerRow> Picked => Rows.Where(row => row.Picked);
+
+        /// <summary>A sentence for each plate that holds parts but cannot be filled; none with
+        /// <see cref="ThisPlateOnly"/>.</summary>
+        public IReadOnlyList<string> SkippedPlates => ThisPlateOnly
+            ? Array.Empty<string>()
+            : nest.Plates
+                .Select((plate, index) => (Plate: plate, Number: index + 1))
+                .Where(p => PlateLeftoverFill.HasParts(p.Plate)
+                    && !PlateLeftoverFill.CanFill(p.Plate))
+                .Select(p => $"Plate {p.Number} is not filled: {WhyNotFilled(p.Plate)}.")
+                .ToList();
+
+        /// <summary>
+        /// Warns that parts on the order, other than the fillers, still have to be placed and
+        /// may need the space; null when every one is placed.
+        /// </summary>
+        public string UnfinishedOrderWarning()
+        {
+            var fillers = Picked.Select(row => row.Drawing).ToHashSet();
+            var missing = nest.Drawings
+                .Where(d => !d.IsCutOff && d.Quantity.Remaining > 0 && !fillers.Contains(d))
+                .Select(d => $"{d.Name}: {d.Quantity.Remaining} of {d.Quantity.Required} "
+                    + "not placed")
+                .ToList();
+            return missing.Count == 0
+                ? null
+                : "The order is not all placed yet:\n\n" + string.Join("\n", missing)
+                    + "\n\nFilling now may use the space these parts need. Fill anyway?";
+        }
+
+        /// <summary>Finds the most sets of the ticked parts that fit. Changes nothing, so it can
+        /// run off the UI thread while the nest is left alone.</summary>
+        public FillerFillResult Run(string strategy, IProgress<NestProgress> progress,
+            CancellationToken token) =>
+            FillerSearch.Run(PlatesToSearch(), Fillers(), strategy, progress, null, token);
+
+        /// <summary>What <paramref name="result"/> places, such as "8 sets: 8 Bracket A + 8
+        /// Bracket B, 1 extra Bracket B", or "14 Bracket A" for one filler. Counts are totals
+        /// over every copy of a plate.</summary>
+        public string Describe(FillerFillResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            var fillers = Fillers();
+            var placed = result.Layout.Placed();
+            string Counted(FillerPart filler, int count) => $"{count} {filler.Item.Drawing.Name}";
+            if (fillers.Count == 1)
+                return Counted(fillers[0], placed.GetValueOrDefault(fillers[0].Item.Drawing));
+
+            var extras = result.Extras(fillers);
+            var extra = fillers.Where(f => extras[f.Item.Drawing] > 0).ToList();
+            if (result.Sets == 0)
+                return "No whole set: "
+                    + string.Join(" + ", extra.Select(f => Counted(f, extras[f.Item.Drawing])));
+
+            var sets = string.Join(" + ", fillers.Select(f => Counted(f, result.Sets * f.Ratio)));
+            var text = $"{result.Sets} {(result.Sets == 1 ? "set" : "sets")}: {sets}";
+            return text + string.Concat(extra.Select(
+                f => $", {extras[f.Item.Drawing]} extra {f.Item.Drawing.Name}"));
+        }
+
+        /// <summary>Says that nothing was placed, and why.</summary>
+        public string NothingFitsMessage()
+        {
+            var names = Join(Picked.Select(row => row.DrawingName).ToList(), "or");
+            var numbers = nest.Plates
+                .Select((plate, index) => (Plate: plate, Number: index + 1))
+                .Where(p => IsSearched(p.Plate) && PlateLeftoverFill.CanFill(p.Plate))
+                .Select(p => p.Number.ToString(CultureInfo.CurrentCulture))
+                .ToList();
+            var where = $"{(numbers.Count == 1 ? "plate" : "plates")} {Join(numbers, "and")}";
+            return string.Join("\n\n", SkippedPlates.Prepend(
+                $"Nothing was placed. No room was found for {names} on {where} "
+                + "with the part spacing and edge spacing set there."));
+        }
+
+        /// <summary>The proposal to review and give to <see cref="Keep"/>.</summary>
+        public CurrentPlatesProposal Propose(FillerFillResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            return CurrentPlatesNest.ProposeFill(nest, result.Layout);
+        }
+
+        /// <summary>
+        /// Adds the proposal's parts to the plates as one undoable step, which also raises the
+        /// Required of each part it placed past the order, so reports count no extra parts.
+        /// Refuses, changing nothing, when a plate changed since the proposal.
+        /// </summary>
+        public void Keep(CurrentPlatesProposal proposal, PlateManager manager,
+            Func<string, ChangeScope> beginChange)
+        {
+            ArgumentNullException.ThrowIfNull(proposal);
+            ArgumentNullException.ThrowIfNull(manager);
+            ArgumentNullException.ThrowIfNull(beginChange);
+            using var change = beginChange(Title);
+            change.MarkChanged();
+            var filled = CurrentPlatesNest.Commit(proposal, nest, manager, allowInvalid: false,
+                CancellationToken.None, out _);
+            RaiseRequired(proposal.Leftover.Placed().Keys);
+            // Stay on the plate shown when it received parts.
+            if (filled.Count > 0 && !filled.Contains(currentPlate))
+                manager.LoadAt(nest.Plates.IndexOf(filled[0]));
+            change.Complete();
+        }
+
+        private static void RaiseRequired(IEnumerable<Drawing> drawings)
+        {
+            foreach (var drawing in drawings)
+                drawing.Quantity.Required =
+                    System.Math.Max(drawing.Quantity.Required, drawing.Quantity.Nested);
+        }
+
+        private List<FillerPart> Fillers() => Picked.Select(row => row.ToFiller()).ToList();
+
+        /// <summary>
+        /// Every plate in the nest's order, as the search names a plate by its place in the list.
+        /// With <see cref="ThisPlateOnly"/> a blank sheet stands in for each other plate: the
+        /// search passes over sheets without parts, and the plate shown keeps its number.
+        /// </summary>
+        internal IReadOnlyList<Plate> PlatesToSearch() =>
+            nest.Plates.Select(plate => IsSearched(plate) ? plate : new Plate()).ToList();
+
+        private bool IsSearched(Plate plate) =>
+            !ThisPlateOnly || ReferenceEquals(plate, currentPlate);
+
+        private static string WhyNotAFiller(Drawing drawing)
+        {
+            if (drawing.IsCutOff)
+                return "it is a cut-off line";
+            return drawing.Area > Tolerance.Epsilon ? null : "it has no area";
+        }
+
+        private static string WhyNotFilled(Plate plate) => plate.Outline != null
+            ? "it is an outlined sheet"
+            : "it holds cut-off lines that cannot be trimmed around new parts";
+
+        /// <summary>"A", "A or B", "A, B or C".</summary>
+        private static string Join(IReadOnlyList<string> items, string word) => items.Count < 2
+            ? string.Concat(items)
+            : $"{string.Join(", ", items.Take(items.Count - 1))} {word} {items[^1]}";
+    }
+}
