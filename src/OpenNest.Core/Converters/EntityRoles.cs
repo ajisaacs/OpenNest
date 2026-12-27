@@ -29,6 +29,13 @@ namespace OpenNest.Converters
         public static EntityRole Default(Entity entity) =>
             ScribeLayerRepair.IsMarkLayer(entity.Layer) ? EntityRole.Etch : EntityRole.Cut;
 
+        /// <summary>
+        /// Whether <paramref name="entity"/> could be on a part's outline before any
+        /// override: it cuts, on a layer that makes material.
+        /// </summary>
+        public static bool CanOutline(Entity entity) =>
+            SpecialLayers.IsMaterial(entity.Layer) && Default(entity) == EntityRole.Cut;
+
         public static EntityRole Of(Entity entity, IReadOnlyDictionary<Guid, EntityRole> overrides) =>
             overrides != null && overrides.TryGetValue(entity.Id, out var role) ? role : Default(entity);
 
