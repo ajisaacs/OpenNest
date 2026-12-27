@@ -12,6 +12,8 @@ internal static partial class PrintoutDimensions
     // How far covering or crossing something counts against a spot, in points of extra travel.
     private const double HitCost = 60;
     private const double ArrowHitCost = 200;
+    // A leader running into a value that is not its own looks like that value's leader.
+    private const double LeaderHitCost = 120;
     // How far moving a label from between its arrows to past an end, or to the other end, counts.
     private const double SideCost = 20;
     // Extra margin tried around the part, and how small it may leave the part.
@@ -170,7 +172,7 @@ internal static partial class PrintoutDimensions
 
     /// <summary>
     /// The saved dimensions with overlapping labels moved apart inside <paramref name="reserved"/>.
-    /// Labels that overlap no other label or arrowhead stay put, and of those that do the ones with
+    /// Labels clear of every other label, arrowhead and leader stay put, and of those that do the ones with
     /// least room to slide are placed first. Each takes the spot, its own included, that is near,
     /// clear of the others, and hides or crosses the least of the part and the other dimensions; one
     /// with no clear spot stays put.
@@ -182,7 +184,8 @@ internal static partial class PrintoutDimensions
         var result = saved.Select(dimension => dimension.Drawn).ToArray();
         var overlapping = Enumerable.Range(0, result.Length)
             .Where(i => result.Where((_, other) => other != i)
-                .Any(other => Overlap(result[i].Label.Box, other.Label.Box, 0) || HiddenArrows(result[i], other) > 0))
+                .Any(other => Overlap(result[i].Label.Box, other.Label.Box, 0) || HiddenArrows(result[i], other) > 0
+                    || MeetsLeader(result[i], other)))
             .ToList();
         if (overlapping.Count == 0)
             return (result, 0);
@@ -218,13 +221,28 @@ internal static partial class PrintoutDimensions
         IReadOnlyList<IReadOnlyList<XPoint>> outline)
     {
         var box = drawn.Label.Box;
-        var hits = others.Sum(other => other.Lines.Count(line => BendLabelPlacement.SegmentTouches(box, line.A, line.B)))
-            + others.Count(other => drawn.Lines.Any(line =>
-                BendLabelPlacement.SegmentTouches(other.Label.Box, line.A, line.B)))
+        var hits = others.Where(other => !other.IsLeader)
+                .Sum(other => other.Lines.Count(line => BendLabelPlacement.SegmentTouches(box, line.A, line.B)))
+            + (drawn.IsLeader ? 0 : others.Count(other => drawn.Lines.Any(line =>
+                BendLabelPlacement.SegmentTouches(other.Label.Box, line.A, line.B))))
             + outline.Count(path => path.Zip(path.Skip(1))
                 .Any(pair => BendLabelPlacement.SegmentTouches(box, pair.First, pair.Second)));
         var arrows = others.Sum(other => HiddenArrows(drawn, other) + HiddenArrows(other, drawn));
-        return HitCost * hits + ArrowHitCost * arrows;
+        var leaders = others.Sum(other => (MeetsLeader(drawn, other) ? 1 : 0) + (MeetsLeader(other, drawn) ? 1 : 0));
+        return HitCost * hits + ArrowHitCost * arrows + LeaderHitCost * leaders;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="other"/> is a radius or diameter whose leader or center mark comes
+    /// within <see cref="LabelSpacing"/> of the label of <paramref name="drawn"/>.
+    /// </summary>
+    private static bool MeetsLeader(DrawnDimension drawn, DrawnDimension other)
+    {
+        if (!other.IsLeader)
+            return false;
+        var box = drawn.Label.Box;
+        box.Inflate(LabelSpacing, LabelSpacing);
+        return other.Lines.Any(line => BendLabelPlacement.SegmentTouches(box, line.A, line.B));
     }
 
     /// <summary>How many of <paramref name="other"/>'s arrowheads the label of <paramref name="drawn"/> covers.</summary>

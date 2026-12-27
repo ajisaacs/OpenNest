@@ -539,6 +539,90 @@ public sealed class PartPrintoutTests : IDisposable
         Assert.Equal(-0.5, System.Math.Atan2(leader.Y, leader.X), 6); // Page Y runs down.
     }
 
+    // Whether a radial's leader or center mark, drawn as its three or one lines, meets a box.
+    private static bool LeaderMeets(PrintoutDrawingLayout layout, int firstLine, bool diameter, XRect box) =>
+        layout.Lines.Skip(firstLine).Take(diameter ? 1 : 3)
+            .Any(line => BendLabelPlacement.SegmentTouches(box, line.A, line.B));
+
+    [Fact]
+    public void Dimensions_ADiameterOnARadiusLeadersEnd_MovesOutAlongItsOwnLeader()
+    {
+        var geometry = Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program);
+        PrintoutDrawingLayout Layout(params RadialLabel[] radials) => PrintoutDimensions.Layout(geometry,
+            new XRect(100, 100, 484, 440), "L", "W", _ => new XSize(30, 9), radials);
+        var diameter = new RadialLabel(new PrintoutRadialDimension(true, new ReportPoint(5, 5), 1, 0.6, 2), "D");
+        var alone = Layout(diameter);
+        var saved = alone.Labels[0].Box;
+        // The arc's center, where its leader ends, is on the top edge of the diameter's label.
+        var top = alone.Fit.Model(new XPoint(saved.X + saved.Width / 2, saved.Top));
+        var center = new ReportPoint(top.X, top.Y);
+        var radius = new RadialLabel(new PrintoutRadialDimension(false, center, 1, 1.2, 2), "R");
+
+        var layout = Layout(diameter, radius);
+
+        Assert.Equal(alone.Fit.Scale, layout.Fit.Scale, 9);
+        Assert.False(LeaderMeets(layout, 1, false, layout.Labels[0].Box));
+        Assert.False(LeaderMeets(layout, 0, true, layout.Labels[1].Box));
+        var leader = layout.Lines[0].B - layout.Fit.Point(5, 5);
+        Assert.Equal(-0.6, System.Math.Atan2(leader.Y, leader.X), 6); // Page Y runs down.
+        // The radius, clear of the diameter, keeps its place.
+        Assert.Equal(layout.Fit.Point(center), layout.Lines[1].A);
+        Assert.Equal(Layout(radius).Labels[0].Box, layout.Labels[1].Box);
+    }
+
+    [Fact]
+    public void Dimensions_ALengthsValueUnderALeader_SlidesAlongItsLine()
+    {
+        var geometry = Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program);
+        var linear = Linear(1, 8, 9, 8);
+        // Straight up from the hole, through the middle of the length's line.
+        var radial = new RadialLabel(
+            new PrintoutRadialDimension(true, new ReportPoint(5, 5), 1, System.Math.PI / 2, 6), "D");
+
+        var layout = PrintoutDimensions.Layout(geometry, new XRect(100, 100, 484, 440), "L", "W",
+            _ => new XSize(30, 9), [radial], [linear]);
+
+        var box = layout.Labels[1].Box;
+        Assert.False(LeaderMeets(layout, 0, true, box));
+        Assert.Equal(layout.Fit.Point(5, 8).Y, box.Y + box.Height / 2, 6);
+        Assert.InRange(box.X + box.Width / 2, layout.Fit.Point(1, 8).X, layout.Fit.Point(9, 8).X);
+    }
+
+    [Fact]
+    public void Dimensions_CrowdedLeadersRarelyTouchAnotherValue_AndNoValuesOverlap()
+    {
+        var geometry = Capture(NestReportTestData.CreateHoledDrawing("part", 1).Program);
+        var area = new XRect(100, 100, 484, 440);
+        var random = new Random(11);
+        double Next(double from, double to) => from + random.NextDouble() * (to - from);
+        var met = 0;
+        for (var trial = 0; trial < 400; trial++)
+        {
+            var radials = Enumerable.Range(0, 3).Select(i => new RadialLabel(new PrintoutRadialDimension(i > 0,
+                new ReportPoint(Next(3, 7), Next(3, 7)), Next(0.3, 1), Next(0, 2 * System.Math.PI), Next(0.5, 3)), "D"))
+                .ToList();
+            var linears = Enumerable.Range(0, 2).Select(_ =>
+            {
+                var (x, y) = (Next(1, 5), Next(2, 8));
+                return Linear(x, y, x + Next(1, 4), y);
+            }).ToArray();
+
+            var layout = PrintoutDimensions.Layout(geometry, area, "L", "W", _ => new XSize(30, 9), radials, linears);
+
+            var boxes = layout.Labels.Select(label => label.Box).ToList();
+            Assert.All(boxes, box => Assert.True(Contains(area, box), $"{trial}: {box}"));
+            for (var i = 0; i < boxes.Count; i++)
+                Assert.DoesNotContain(boxes.Skip(i + 1), other => Overlaps(boxes[i], other));
+            // The radius draws lines 0-2 and the diameters 3 and 4.
+            (int Line, bool Diameter)[] leaders = [(0, false), (3, true), (4, true)];
+            if (Enumerable.Range(0, 5).Any(box => leaders.Where((_, i) => i != box)
+                .Any(leader => LeaderMeets(layout, leader.Line, leader.Diameter, boxes[box]))))
+                met++;
+        }
+        // Leaders keep their angle, so a few have no way clear; left alone, 119 touch one.
+        Assert.InRange(met, 0, 40);
+    }
+
     [Fact]
     public void Dimensions_CrowdedValuesNeverOverlapOnAPage()
     {

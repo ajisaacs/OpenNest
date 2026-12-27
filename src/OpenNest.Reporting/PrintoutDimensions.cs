@@ -27,7 +27,8 @@ internal sealed record LinearLabel(PrintoutLinearDimension Dimension, string Tex
 /// leader's end, all where the CAD Converter put them. Saved lengths and distances keep their line
 /// where the CAD Converter put it, with a level label; one too short on the page for its label and
 /// arrows has them outside instead. Saved lines too close to tell apart are drawn in rows, and
-/// labels that would still overlap are moved apart, each along its own line or leader. The overall dimensions sit outside every saved one.
+/// labels that would still overlap, or that another's leader runs into, are moved apart, each along
+/// its own line or leader. The overall dimensions sit outside every saved one.
 /// </summary>
 internal static partial class PrintoutDimensions
 {
@@ -250,7 +251,7 @@ internal static partial class PrintoutDimensions
             lines.Add((new XPoint(center.X, center.Y - CenterMark), new XPoint(center.X, center.Y + CenterMark)));
         }
 
-        return new DrawnDimension(lines, arrows, new DimensionLabel(box, radial.Text), box);
+        return new DrawnDimension(lines, arrows, new DimensionLabel(box, radial.Text), box, IsLeader: true);
     }
 
     private static XPoint LeaderEnd(Fit fit, PrintoutRadialDimension dimension, double extra)
@@ -271,9 +272,13 @@ internal static partial class PrintoutDimensions
         return new XRect(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
     }
 
-    /// <summary>A saved dimension as drawn, and the box around it that the overall ones stay outside.</summary>
+    /// <summary>
+    /// A saved dimension as drawn, the box around it that the overall ones stay outside, and whether
+    /// its lines are a radius or diameter's leader.
+    /// </summary>
     private sealed record DrawnDimension(IReadOnlyList<(XPoint A, XPoint B)> Lines,
-        IReadOnlyList<(XPoint Tip, XPoint From)> Arrows, DimensionLabel Label, XRect Bounds);
+        IReadOnlyList<(XPoint Tip, XPoint From)> Arrows, DimensionLabel Label, XRect Bounds,
+        bool IsLeader = false);
 
     private static IEnumerable<ReportPoint> ModelPoints(PrintoutLinearDimension dimension)
     {
