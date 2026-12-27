@@ -427,6 +427,34 @@ public class FillerSearchTests
         return plate;
     }
 
+    [Theory]
+    [InlineData(1, 14, 0)]
+    [InlineData(3, 4, 2)]
+    [InlineData(50, 0, 14)]
+    public void TheRatioOfASingleFillerOnlyCountsTheSets(int ratio, int sets, int extra)
+    {
+        var fillers = new[] { Filler("a", 2, 2, ratio) };
+
+        var result = Search(new[] { Tight() }, fillers);
+
+        Assert.Equal(sets, result.Sets);
+        Assert.Equal(new[] { extra }, Extras(result, fillers));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void APlateAlreadyPastItsPartAreaIsFilledAsFarAsADirectFill(int ratio)
+    {
+        // The placed part covers more than the work area, so the part area is not checked.
+        var plate = PlateWithCorner(13, 11, 11, 8);
+        plate.EdgeSpacing = new Spacing(2, 2);
+        var fillers = new[] { Filler("a", 2.5, 1.5, ratio) };
+        Assert.Equal(new[] { 5 }, Counts(AskForPlenty(plate, fillers), fillers));
+
+        Assert.Equal(new[] { 5 }, Counts(Search(new[] { plate }, fillers).Layout, fillers));
+    }
+
     [Fact]
     public void APlateThatCanTakeOnlyAFewPartsDoesNotStopAnExtra()
     {

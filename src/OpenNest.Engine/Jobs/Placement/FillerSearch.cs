@@ -38,6 +38,13 @@ public static class FillerSearch
         // Without an area there is no telling how many copies the free space could take.
         if (fillers.Any(filler => filler.Item.Drawing.Area <= Tolerance.Epsilon))
             return FillerFillResult.Empty;
+        // A single filler shares the space with nothing: its ratio only says how to count it.
+        if (fillers is [{ Ratio: > 1 } only])
+        {
+            var copies = Run(plates, new[] { only with { Ratio = 1 } }, strategy, progress,
+                layouts, token);
+            return copies with { Sets = copies.Sets / only.Ratio };
+        }
         var open = Keep(plates, plate => TakesAFiller(plate, fillers, strategy, token));
         return new Search(open, fillers, strategy, progress, layouts, token).Run();
     }
@@ -277,13 +284,16 @@ public static class FillerSearch
             layout.Placed().Sum(placed => placed.Key.Area * placed.Value);
 
         /// <summary>The area new parts can add before the layout check refuses the plate for
-        /// holding more part area than its work area, over every copy.</summary>
+        /// holding more part area than its work area, over every copy. A plate already past that
+        /// is not checked for it: its whole work area is the only bound.</summary>
         private static double FreeArea(Plate plate)
         {
             var covered = plate.Parts
                 .Where(part => !part.BaseDrawing.IsCutOff)
                 .Sum(part => part.BaseDrawing.Area);
-            return System.Math.Max(0, plate.WorkArea().Area() - covered) * Copies(plate);
+            var workArea = plate.WorkArea().Area();
+            var free = covered > workArea + Tolerance.Epsilon ? workArea : workArea - covered;
+            return free * Copies(plate);
         }
 
         private static int GreatestCommonDivisor(int a, int b) =>
