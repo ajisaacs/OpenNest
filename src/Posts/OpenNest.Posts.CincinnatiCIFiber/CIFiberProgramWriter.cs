@@ -81,6 +81,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>The header line naming what posted the program (<see cref="PostSource"/>); null for none.</summary>
         public string SourceComment { get; init; }
 
+        /// <summary>The time in the header; now unless a caller sets it.</summary>
+        public Func<DateTime> Clock { get; init; } = () => DateTime.Now;
+
         /// <param name="config">The post settings.</param>
         /// <param name="machine">
         /// What the nest's machine holds for the nest's material and thickness (assist gas and
@@ -376,7 +379,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(
                 w,
                 "( "
-                    + DateTime.Now.ToString("MMMM d, yyyy   hh:mm tt", CultureInfo.InvariantCulture)
+                    + Clock().ToString("MMMM d, yyyy   hh:mm tt", CultureInfo.InvariantCulture)
                     + " )"
             );
 

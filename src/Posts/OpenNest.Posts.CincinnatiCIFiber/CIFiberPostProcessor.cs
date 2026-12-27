@@ -71,6 +71,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Takes the version, revision and user the header comment names.</summary>
         public void UseSource(Nest nest, PostSource source) => _source.Use(nest, source);
 
+        /// <summary>The time in the program header; now unless a caller sets it.</summary>
+        public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
+
         private CIFiberProgramWriter Writer(Nest nest)
         {
             var mine = _machineValuesNest != null
@@ -79,6 +82,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             return new CIFiberProgramWriter(Config, mine ? _machineValues : null)
             {
                 SourceComment = _source.CommentFor(nest),
+                Clock = Clock,
             };
         }
 

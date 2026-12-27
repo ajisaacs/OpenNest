@@ -273,7 +273,8 @@ public class PartLeadInSerializationTests
     private static string Post(Nest nest)
     {
         using var stream = new MemoryStream();
-        new CIFiberPostProcessor(new CIFiberPostConfig()).Post(nest, stream);
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig()) { Clock = PostClock.Fixed };
+        post.Post(nest, stream);
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 

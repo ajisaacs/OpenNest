@@ -72,6 +72,9 @@ namespace OpenNest.Posts.Cincinnati
         /// <summary>Takes the version, revision and user the header comment names.</summary>
         public void UseSource(Nest nest, PostSource source) => _source.Use(nest, source);
 
+        /// <summary>The time in the program header; now unless a caller sets it.</summary>
+        public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
+
         private PostMachineValues MachineValues(Nest nest) =>
             _machineValuesNest != null
             && _machineValuesNest.TryGetTarget(out var known)
@@ -216,7 +219,7 @@ namespace OpenNest.Posts.Cincinnati
             );
 
             // 6. Create writers
-            var preamble = new CincinnatiPreambleWriter(Config);
+            var preamble = new CincinnatiPreambleWriter(Config) { Clock = Clock };
             var sheetWriter = new CincinnatiSheetWriter(
                 Config,
                 vars,

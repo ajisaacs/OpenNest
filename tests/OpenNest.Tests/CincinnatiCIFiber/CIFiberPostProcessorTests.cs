@@ -31,7 +31,7 @@ public class CIFiberPostProcessorTests
 
     private static string Post(Nest nest, CIFiberPostConfig? config = null)
     {
-        var post = new CIFiberPostProcessor(config ?? MakeConfig());
+        var post = new CIFiberPostProcessor(config ?? MakeConfig()) { Clock = PostClock.Fixed };
         using var ms = new MemoryStream();
         post.Post(nest, ms);
         return Encoding.UTF8.GetString(ms.ToArray());
@@ -579,7 +579,7 @@ public class CIFiberPostProcessorTests
         try
         {
             var chosen = Path.Combine(dir, "JOB.cnc");
-            var post = new CIFiberPostProcessor(PerSheetConfig());
+            var post = new CIFiberPostProcessor(PerSheetConfig()) { Clock = PostClock.Fixed };
 
             Assert.Equal(new[] { chosen }, post.GetOutputFiles(nest, chosen));
             post.Post(nest, chosen);

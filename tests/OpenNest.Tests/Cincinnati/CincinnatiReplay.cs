@@ -28,7 +28,7 @@ internal static class CincinnatiReplay
     internal static string Post(Nest nest, CincinnatiPostConfig config)
     {
         using var ms = new MemoryStream();
-        new CincinnatiPostProcessor(config).Post(nest, ms);
+        new CincinnatiPostProcessor(config) { Clock = PostClock.Fixed }.Post(nest, ms);
         return Encoding.UTF8.GetString(ms.ToArray()).Replace("\r", "");
     }
 

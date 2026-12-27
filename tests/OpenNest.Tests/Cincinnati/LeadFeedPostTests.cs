@@ -38,7 +38,7 @@ public class LeadFeedPostTests
         nest.Plates.Add(plate);
 
         var config = new CincinnatiPostConfig { RequireLibraries = false };
-        var post = new CincinnatiPostProcessor(config);
+        var post = new CincinnatiPostProcessor(config) { Clock = PostClock.Fixed };
         var stream = new MemoryStream();
         post.Post(nest, stream);
         return stream.ToArray();

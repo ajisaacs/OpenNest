@@ -14,6 +14,9 @@ public sealed class CincinnatiPreambleWriter
 {
     private readonly CincinnatiPostConfig _config;
 
+    /// <summary>The time in the header; now unless a caller sets it.</summary>
+    public Func<DateTime> Clock { get; init; } = () => DateTime.Now;
+
     public CincinnatiPreambleWriter(CincinnatiPostConfig config)
     {
         _config = config;
@@ -41,7 +44,7 @@ public sealed class CincinnatiPreambleWriter
         w.WriteLine(CoordinateFormatter.Comment($"CONFIGURATION - {_config.ConfigurationName}"));
         w.WriteLine(
             CoordinateFormatter.Comment(
-                DateTime.Now.ToString(
+                Clock().ToString(
                     "MM-dd-yyyy hh:mm:ss tt",
                     System.Globalization.CultureInfo.InvariantCulture
                 )

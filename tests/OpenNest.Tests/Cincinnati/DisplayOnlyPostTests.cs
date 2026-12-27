@@ -21,8 +21,8 @@ public class DisplayOnlyPostTests
     {
         var config = new CincinnatiPostConfig { RequireLibraries = false, UsePartSubprograms = partSubprograms };
 
-        Assert.Equal(Post(new CincinnatiPostProcessor(config), Nest(withDisplayOnly: false)),
-            Post(new CincinnatiPostProcessor(config), Nest(withDisplayOnly: true)));
+        Assert.Equal(Post(new CincinnatiPostProcessor(config) { Clock = PostClock.Fixed }, Nest(withDisplayOnly: false)),
+            Post(new CincinnatiPostProcessor(config) { Clock = PostClock.Fixed }, Nest(withDisplayOnly: true)));
     }
 
     [Fact]
@@ -30,9 +30,12 @@ public class DisplayOnlyPostTests
     {
         // CI Fiber refuses a contour without a lead-in, so the unplanned display-only part
         // would fail the post if it were written.
-        Assert.Equal(Post(new CIFiberPostProcessor(new CIFiberPostConfig()), WithLeadIns(Nest(withDisplayOnly: false))),
-            Post(new CIFiberPostProcessor(new CIFiberPostConfig()), WithLeadIns(Nest(withDisplayOnly: true))));
+        Assert.Equal(Post(CiFiber(), WithLeadIns(Nest(withDisplayOnly: false))),
+            Post(CiFiber(), WithLeadIns(Nest(withDisplayOnly: true))));
     }
+
+    private static CIFiberPostProcessor CiFiber() =>
+        new(new CIFiberPostConfig()) { Clock = PostClock.Fixed };
 
     private static Nest WithLeadIns(Nest nest)
     {
