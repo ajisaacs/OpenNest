@@ -32,15 +32,23 @@ public sealed class CurrentPlatesProposal
 {
     internal CurrentPlatesProposal(LeftoverFillResult leftover, NestPipelineResult empty,
         IReadOnlyDictionary<string, Plate> plateByStockId, NestPipelineResult fresh,
-        IReadOnlyList<NestUnplacedPart> unplaced, IReadOnlyDictionary<Plate, int> plateNumbers)
+        IReadOnlyList<NestUnplacedPart> unplaced, IReadOnlyDictionary<Plate, int> plateNumbers,
+        IReadOnlyList<RenestedPlate> renested = null)
     {
         Leftover = leftover;
+        Renested = renested ?? Array.Empty<RenestedPlate>();
         Empty = empty;
         PlateByStockId = plateByStockId;
         New = fresh;
         Unplaced = unplaced;
         var sheets = new List<ProposedPlate>();
         sheets.AddRange(leftover.Sheets(plate => plateNumbers.GetValueOrDefault(plate)));
+        sheets.AddRange(Renested.Select(renest =>
+            renest.Result.Plates.Single(p => p.Parts.Count > 0) with
+            {
+                Quantity = System.Math.Max(1, renest.Plate.Quantity),
+                ExistingPlateNumber = plateNumbers.GetValueOrDefault(renest.Plate),
+            }));
         if (empty != null)
             foreach (var proposed in empty.Plates.Where(p => p.Parts.Count > 0))
                 sheets.Add(proposed with
@@ -59,6 +67,10 @@ public sealed class CurrentPlatesProposal
 
     /// <summary>Parts proposed beside the parts already on occupied plates.</summary>
     public LeftoverFillResult Leftover { get; }
+
+    /// <summary>Occupied plates whose parts a new layout replaces; only
+    /// <see cref="CurrentPlatesNest.ProposeRenest"/> has any.</summary>
+    public IReadOnlyList<RenestedPlate> Renested { get; }
 
     /// <summary>The whole-job result on the nest's empty plates; null when that stage did not run.</summary>
     public NestPipelineResult Empty { get; }
@@ -216,10 +228,21 @@ public static class CurrentPlatesNest
             Array.Empty<NestUnplacedPart>(), PlateNumbers(nest));
     }
 
+    /// <summary>As <see cref="ProposeFill"/>, for a renest: the new layouts and the quick fill of
+    /// the other plates.</summary>
+    public static CurrentPlatesProposal ProposeRenest(Nest nest, FillerRenestResult renest)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(renest);
+        return new CurrentPlatesProposal(renest.Fill, null, new Dictionary<string, Plate>(), null,
+            Array.Empty<NestUnplacedPart>(), PlateNumbers(nest), renest.Plates);
+    }
+
     /// <summary>
     /// Commits <paramref name="proposal"/> as one batch: the leftover parts onto their occupied
-    /// plates, the empty-plate layouts onto those exact plates, then new sheets onto the untouched
-    /// trailing sheet and new plates, never onto an empty plate the user set up (it was offered as
+    /// plates, renested layouts in place of the parts on theirs, the empty-plate layouts onto
+    /// those exact plates, then new sheets onto the untouched trailing sheet and new plates,
+    /// never onto an empty plate the user set up (it was offered as
     /// a current plate). Every check runs before anything changes, and nothing after them can
     /// fail; a plate that changed since the proposal refuses the whole commit. Returns every
     /// plate that received parts, and in <paramref name="newPlates"/> those of the new-sheet
@@ -241,6 +264,14 @@ public static class CurrentPlatesNest
                     "A plate changed after this layout was made. "
                     + "Nothing was placed; run the command again.");
         }
+        foreach (var renested in proposal.Renested)
+        {
+            if (!renested.IsCurrent())
+                throw new InvalidOperationException(
+                    "A plate changed after this layout was made. "
+                    + "Nothing was placed; run the command again.");
+            NestPipelineCommit.EnsureCanApply(renested.Result, allowInvalid, token);
+        }
         if (proposal.Empty != null)
             NestPipelineCommit.EnsureStockPlates(proposal.Empty, proposal.PlateByStockId, allowInvalid, token);
         if (proposal.New != null)
@@ -256,6 +287,11 @@ public static class CurrentPlatesNest
             {
                 AddLeftoverParts(fill);
                 applied.Add(fill.Plate);
+            }
+            foreach (var renested in proposal.Renested)
+            {
+                FillerRenest.Apply(renested);
+                applied.Add(renested.Plate);
             }
             // Checked above; no token here, so a late cancel cannot leave half a commit.
             if (proposal.Empty != null)
