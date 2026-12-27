@@ -1,0 +1,17 @@
+description: >
+  Extract Part picture (cad-converter.md): a made-up customer drawing with a border, title
+  block, face view and edge view, with the suggested view shown before Keep Part.
+steps:
+  - launch: file
+  - click: {control: Import Drawings}
+  - wait_window: {title: ^Open$, as: files}
+  - set_text: {window: files, edit: 0, text: '{help}\samples'}
+  - click: {window: files, button: Open, wait: 1.5}
+  - set_text: {window: files, edit: 0, text: '"Bracket Drawing.dxf"'}
+  - click: {window: files, button: Open}
+  - wait_window: {title: ^CAD Converter, as: converter}
+  - wait: 2
+  - move_window: {window: converter, x: 40, y: 40, width: 1760, height: 860}
+  - click: {window: converter, at: [120, 55], wait: 2}
+  - click: {window: converter, control: Extract Part, wait: 1.5}
+  - capture: {name: converter-extract, window: converter}

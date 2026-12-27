@@ -251,6 +251,37 @@ the sheet, so it's worked out when the cutting is planned.
 - The CAD Converter previews the letters beside the bend lines, as they'd be for the
   part cut unturned on a sheet whose grain runs along X, at the standard sizes.
 
+## Customer drawings with a border and title block {#extract-part}
+
+A customer's drawing often holds more than the part: a border, a title block, tables, an
+edge view, details. OpenNest brings all of it in. **Extract Part** shows in the bar
+under the preview when it finds a view that looks like the part.
+
+![A customer drawing in the CAD Converter with the suggested view in color and labeled
+Part, the border, title block and edge view in gray](images/converter-extract.png)
+
+1. Click **Extract Part**. The view OpenNest suggests is drawn in color and labeled
+   **Part**; everything else turns gray. Nothing has changed yet.
+2. If it picked the wrong view, such as the edge view, click a line of the right one.
+3. Click **Keep Part**. Everything outside the view is excluded from the drawing.
+   **Cancel** leaves the drawing as it was.
+
+Check the result before accepting:
+
+- OpenNest suggests the largest outline that the drawing's dimensions measure. It is a
+  starting point, and on formed parts it can pick an edge view or a detail.
+- Everything inside the view's outline is kept, including centerlines. Exclude those as
+  you would any other line (see [Choose what's cut](#entities)).
+- A view shortened with break lines, or one whose outline does not close, cannot be
+  picked. Exclude the rest by hand.
+- Nothing is deleted. Excluded lines can be included again from the same right-click
+  menu.
+- No **Extract Part** button means OpenNest found no view to suggest: the drawing has no
+  dimensions it can read, no closed outline, or nothing drawn outside the part. Exclude
+  what you don't want by hand.
+- A part drawn at half size is kept at half size. See
+  [Checking the drawing's dimensions](#dimension-check).
+
 ## Files with several parts {#separate}
 
 A file can draw several separate parts, such as a sheet of brackets. It comes in as one

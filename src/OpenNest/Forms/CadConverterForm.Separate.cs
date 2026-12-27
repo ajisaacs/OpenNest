@@ -89,6 +89,9 @@ namespace OpenNest.Forms
         // with the name it would get. The toggle stays on across items, so each multi-part item shows.
         private void RefreshPartPreview()
         {
+            // The Extract Part preview owns the colors while it shows.
+            if (IsExtracting)
+                return;
             var item = CurrentItem;
             var bodies = CurrentBodies;
             entityView1.PartPreview = chkPreviewParts.Checked && item != null && bodies is { Count: >= 2 }

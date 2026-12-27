@@ -85,6 +85,7 @@ namespace OpenNest.Forms
             entityView1.EntityActionRequested += OnEntityActionRequested;
             btnSplit.Click += OnSplitClicked;
             btnSeparate.Click += OnSeparateClicked;
+            InitializeExtract();
             components ??= new System.ComponentModel.Container();
             var separateTips = new ToolTip(components);
             separateTips.SetToolTip(chkPreviewParts, "Color each part Separate would make and show its name");
@@ -286,6 +287,7 @@ namespace OpenNest.Forms
             entityView1.ZoomToFit();
             CheckSimplifiable(item);
             RefreshSeparable(item);
+            RefreshExtractable(item);
             RefreshHoleTable();
         }
 
@@ -351,6 +353,7 @@ namespace OpenNest.Forms
             entityView1.Invalidate();
             RefreshHoleTable();
             RefreshSeparable(null);
+            RefreshExtractable(null);
         }
 
         private void OnFilterChanged(object sender, EventArgs e)
@@ -367,6 +370,7 @@ namespace OpenNest.Forms
             RefreshTabbedCutouts(item);
             RefreshHoleTable();
             RefreshSeparable(item);
+            RefreshExtractable(item);
             staleProgram = true;
         }
 
@@ -1366,6 +1370,7 @@ namespace OpenNest.Forms
                 item.EntityCount = entities.Count;
                 item.Bounds = entities.GetBoundingBox();
                 RefreshDimensions(item);
+                RefreshExtractable(item);
             }
 
             lblEntityCount.Text = $"{entities.Count} entities";

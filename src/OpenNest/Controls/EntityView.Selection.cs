@@ -64,6 +64,9 @@ namespace OpenNest.Controls
 
         public event EventHandler<EntityActionEventArgs> EntityActionRequested;
 
+        /// <summary>Raised when a left click lands on an entity, after it is selected.</summary>
+        public event EventHandler<Entity> EntityClicked;
+
         public void ClearSelection()
         {
             if (selectedEntities.Count == 0)
@@ -161,6 +164,7 @@ namespace OpenNest.Controls
                 else
                     selectedEntities.Add(hit);
                 Invalidate();
+                EntityClicked?.Invoke(this, hit);
                 return true;
             }
 

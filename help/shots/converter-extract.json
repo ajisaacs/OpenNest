@@ -1,0 +1,53 @@
+{
+  "source": "raw/converter-extract.png",
+  "crop": [
+    470,
+    52,
+    1276,
+    752
+  ],
+  "annotations": [
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        1018,
+        168
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        772,
+        526,
+        406,
+        26
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        1194,
+        539
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        1046,
+        734,
+        89,
+        31
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        1040,
+        726
+      ]
+    }
+  ]
+}
