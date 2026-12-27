@@ -725,8 +725,9 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         parts.Select(p =>
             (types[p.Orientation.TypeIndex].Part.Id, p.X, p.Y, p.Orientation.Rotation));
 
-    /// <summary>The sheet's parts with their seams closed where sides may touch, when the layout
-    /// check passes the result; else as they are.</summary>
+    /// <summary>The sheet's parts with their seams closed where sides may touch: with free parts
+    /// shifted if the layout check passes that, else without. As they are when it passes neither.
+    /// </summary>
     internal static IReadOnlyList<Placed> SeamsClosed(NestJob job, IReadOnlyList<PartType> types,
         SheetFill sheet)
     {

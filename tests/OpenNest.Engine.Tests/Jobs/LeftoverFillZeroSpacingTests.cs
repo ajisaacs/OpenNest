@@ -322,11 +322,12 @@ public class LeftoverFillZeroSpacingTests
     [Fact]
     public void APartThatTouchesNothingStaysWhenAShiftClosesNoMoreSeams()
     {
-        // Shifting the free part would close its seam with one neighbor and open the other.
+        // Three free parts end a hair past the held one above them. Setting the top one back
+        // closes its seam with the held part and opens one with the free part below it.
         var boxes = new[]
         {
-            new Box(0, 4, 4, 2), new Box(0, 0, 4.0004, 2), new Box(2.0004, 2, 2, 2),
-            new Box(4.0004, 3, 2, 2), new Box(4.0004, 1, 2, 1.9),
+            new Box(0, 3, 4, 2), new Box(2, 0, 2.0004, 1), new Box(2, 1, 2.0004, 1),
+            new Box(2, 2, 2.0004, 1), new Box(4.0004, 0.5, 2, 2), new Box(4.0004, 2.5, 2, 2),
         };
 
         var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), new Box(0, 0, 10, 10),

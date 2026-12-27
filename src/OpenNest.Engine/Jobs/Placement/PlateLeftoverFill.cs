@@ -369,8 +369,9 @@ public static class PlateLeftoverFill
     /// (<see cref="SeamCloser"/>), so at part spacing 0 their edges coincide. The parts already on
     /// the plate stay. The polygon pass's parts, from <paramref name="firstPacked"/> on, are first
     /// moved on their own; when that would break a rule, they are held to the parts their boxes
-    /// interlock with, as the others are. The parts are returned as they are when the spacing is
-    /// positive, or when both would break a rule.
+    /// interlock with, as the others are. Each way is tried with free parts shifted, then without.
+    /// The parts are returned as they are when the spacing is positive, or when every try would
+    /// break a rule.
     /// </summary>
     internal static List<Part> SeamsClosed(Plate plate, List<Part> occupants, List<Part> accepted,
         int firstPacked, IReadOnlyDictionary<Drawing, int> caps)

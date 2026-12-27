@@ -110,27 +110,18 @@ internal static class SeamCloser
         {
             var shifts = NoShifts;
             var best = Settle(shifts);
-            var tries = 0;
-            while (tries < MaxTries && Improved(ref shifts, best, ref tries) is { } better)
-                best = better;
-            return best;
-        }
-
-        private Settled Improved(ref double[] shifts, Settled best, ref int tries)
-        {
-            foreach (var (root, shift) in best.Open.SelectMany(ClosingShifts))
+            var untried = new Queue<(int Root, double Shift)>(best.Open.SelectMany(ClosingShifts));
+            for (var tries = 0; tries < MaxTries && untried.TryDequeue(out var next); tries++)
             {
-                if (tries++ >= MaxTries)
-                    return null;
                 var shifted = (double[])shifts.Clone();
-                shifted[root] += shift;
+                shifted[next.Root] += next.Shift;
                 var settled = Settle(shifted);
                 if (settled.Open.Count >= best.Open.Count)
                     continue;
-                shifts = shifted;
-                return settled;
+                (shifts, best) = (shifted, settled);
+                untried = new(best.Open.SelectMany(ClosingShifts));
             }
-            return null;
+            return best;
         }
 
         /// <summary>The shifts of a free group that would close the seam: the higher side down, or
