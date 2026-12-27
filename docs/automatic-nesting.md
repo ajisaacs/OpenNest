@@ -86,6 +86,15 @@ Every invalid result shows the validation report before any plates are changed:
 
 Overlap Check displays material overlaps, not every spacing/stock/rotation failure in the report. A layout passing validation may still be incomplete; completeness and stop reason are separate from geometric validity.
 
+## Filler sets
+
+`FillerSearch` finds the most sets of filler parts that fit beside the parts already on the nest's plates, where a set holds each filler's ratio (1 and 1, or 1 and 2). It is an engine service; no screen uses it yet. `LeftoverFillSearch` favors part area, so asked for plenty of two parts it can give one of them all the space.
+
+- The search asks `LeftoverFillSearch` for whole sets, starting from the free area over the area of one set. It asks for fewer until a layout is accepted, using the part area a refused layout placed as the next estimate, then for more. The fill is a heuristic, so two requests that fail do not end the search. One filler is asked for once, for all the free area could hold.
+- A layout is accepted when it keeps the layout rules and no filler goes past one more set, so 7 and 8 is fine at 1 and 1, and 7 and 9 never is. Most sets wins, then the most part area past them, then the first found. Every part order the leftover search tries is considered, not only the one with the most part area.
+- Counts are physical copies over all plates. A plate repeated `Plate.Quantity` times takes that many of a part at once, so the extras may reach one more set per copy of the most repeated plate.
+- Only new copies count when a filler is also a part already placed. The plates' part and edge spacing are used as they are, and the plates are not changed. The leftover fill's rules above apply, including the plates it skips. A filler whose drawing has no area places nothing.
+
 ## Unplaced parts
 
 Unplaced demand is never dropped silently. `NestPipelineResult.Unplaced` lists every requested copy the proposal leaves unplaced, by requirement (caller drawing) and `NestUnplacedReason`, counted from the returned placements rather than engine metadata:
