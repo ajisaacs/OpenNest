@@ -30,6 +30,16 @@ public class FillerSearchTests
         return program;
     }
 
+    private static Program Triangle(double x, double y)
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(x, 0);
+        program.LineTo(0, y);
+        program.LineTo(0, 0);
+        return program;
+    }
+
     private static FillerPart Filler(string name, double x, double y, int ratio = 1) =>
         new(new NestItem { Drawing = new Drawing(name, Rectangle(x, y)) }, ratio);
 
@@ -385,6 +395,47 @@ public class FillerSearchTests
         Assert.True(alone > 0);
         Assert.Equal(alone, result.Sets);
         Assert.Same(result.Layout, layouts[^1].Layout);
+        Assert.Distinct(layouts.Select(report => report.Layout));
+    }
+
+    [Fact]
+    public void ARefusedRequestEndsWhenNoPlateIsToBlame()
+    {
+        // Filled as far as it goes the plate keeps the rules; a smaller request does not.
+        var plate = PlateWithCorner(20, 19, 8, 5);
+        plate.EdgeSpacing = new Spacing(0.5, 0.5);
+        plate.Parts[0].Location = new Vector(0.5, 0.5);
+        var fillers = new[]
+        {
+            new FillerPart(new NestItem { Drawing = new Drawing("t", Triangle(2.5, 3.5)) }, 1),
+            Filler("large", 8.5, 7.5),
+        };
+
+        var result = FillerSearch.Run(new[] { plate }, fillers, PlateFillService.DefaultStrategy,
+            null, null, default);
+
+        Assert.Empty(result.Layout.Violations);
+        Assert.True(result.Sets > 0);
+    }
+
+    /// <summary>A plate whose own part overhangs the edge spacing, with part area left for 56
+    /// square inches though more is free.</summary>
+    private static Plate Tight()
+    {
+        var plate = PlateWithCorner(20, 20, 20, 10);
+        plate.EdgeSpacing = new Spacing(2, 2);
+        return plate;
+    }
+
+    [Fact]
+    public void APlateThatCanTakeOnlyAFewPartsDoesNotStopAnExtra()
+    {
+        var fillers = new[] { Cell("a", 3), Cell("b", 3) };
+
+        var result = Search(new[] { Tight(), Strip(1) }, fillers);
+
+        Assert.Equal(0, result.Sets);
+        Assert.Equal(new[] { 0, 1 }, Extras(result, fillers).Order());
     }
 
     [Fact]
@@ -413,9 +464,12 @@ public class FillerSearchTests
         plate.Quantity = 12;
         var progress = new Recorder<NestProgress>();
 
-        var result = Search(new[] { plate }, new[] { Filler("a", 2, 2) }, progress: progress);
+        var layouts = new Recorder<LeftoverFillReport>();
+
+        var result = Search(new[] { plate }, new[] { Filler("a", 2, 2) }, layouts, progress);
 
         Assert.Equal(36, result.Sets);
+        Assert.Same(result.Layout, Assert.Single(layouts).Layout);
         Assert.Equal(2, progress.Count);
     }
 

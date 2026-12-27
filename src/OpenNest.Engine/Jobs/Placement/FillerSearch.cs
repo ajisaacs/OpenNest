@@ -39,19 +39,7 @@ public static class FillerSearch
         if (fillers.Any(filler => filler.Item.Drawing.Area <= Tolerance.Epsilon))
             return FillerFillResult.Empty;
         var open = Keep(plates, plate => TakesAFiller(plate, fillers, strategy, token));
-        var search = new Search(open, fillers, strategy, progress, layouts, token);
-        var best = search.Run();
-        if (!search.BrokeRules)
-            return best;
-
-        // A plate that breaks the rules when filled has every larger request refused, even when
-        // the other plates could take more: see whether they hold more sets without it.
-        var sound = Keep(open, plate => KeepsRulesWhenFilled(plate, fillers, strategy, token));
-        var without = new Search(sound, fillers, strategy, progress, null, token).Run();
-        if (without.Sets <= best.Sets)
-            return best;
-        layouts?.Report(new LeftoverFillReport(without.Layout, true));
-        return without;
+        return new Search(open, fillers, strategy, progress, layouts, token).Run();
     }
 
     /// <summary>The plates with null in place of those that fail <paramref name="test"/>: the
@@ -124,6 +112,10 @@ public static class FillerSearch
         private readonly CancellationToken token;
 
         private readonly HashSet<int> tried = new();
+
+        /// <summary>The fewest sets a request broke the layout rules with.</summary>
+        private int fewestBroken = int.MaxValue;
+
         private readonly double setArea;
 
         /// <summary>Sets the free area could hold if none of it were lost.</summary>
@@ -161,24 +153,18 @@ public static class FillerSearch
 
         private bool Found => best.Layout.Plates.Count > 0;
 
-        /// <summary>True when a request broke the layout rules in every part order.</summary>
-        public bool BrokeRules { get; private set; }
-
         public FillerFillResult Run()
         {
-            // One filler has nothing to share the space with: ask for all that could fit.
-            if (fillers.Count == 1)
-            {
-                StepDown(room + batch);
-                return best;
-            }
-            // Below the batch the most repeated plate may be asked for nothing.
-            StepDown(System.Math.Max(room, batch));
-            StepUp();
+            // One filler has nothing to share the space with: ask for all that could fit. Below
+            // the batch the most repeated plate may be asked for nothing.
+            StepDown(fillers.Count == 1 ? room + batch : System.Math.Max(room, batch));
+            CloseIn();
+            if (fillers.Count > 1)
+                StepUp();
             return best;
         }
 
-        /// <summary>Asks for fewer sets until a layout is accepted or places nothing.</summary>
+        /// <summary>Asks for fewer sets until a layout is found or nothing is placed.</summary>
         private void StepDown(int start)
         {
             var sets = start;
@@ -200,6 +186,21 @@ public static class FillerSearch
             }
         }
 
+        /// <summary>Halves the gap between the best and the fewest sets that broke the
+        /// rules.</summary>
+        private void CloseIn()
+        {
+            var above = fewestBroken;
+            while (above < int.MaxValue && above - best.Sets > 1)
+            {
+                var middle = best.Sets + (above - best.Sets) / 2;
+                if (!WasTried(middle))
+                    Try(middle);
+                if (best.Sets < middle)
+                    above = middle;
+            }
+        }
+
         /// <summary>Asks for more sets than the best has until enough requests fail.</summary>
         private void StepUp()
         {
@@ -211,7 +212,7 @@ public static class FillerSearch
         private int? NextAboveBest()
         {
             var last = System.Math.Min(room + batch, best.Sets + AllowedMisses * shared + batch);
-            for (var sets = best.Sets + 1; sets <= last; sets++)
+            for (var sets = best.Sets + 1; sets <= last && sets < fewestBroken; sets++)
                 if (!WasTried(sets))
                     return sets;
             return null;
@@ -227,24 +228,45 @@ public static class FillerSearch
             tried.Add(sets);
             var items = fillers.Select(f => f.Item.WithQuantity(sets * f.Ratio)).ToList();
             var layout = LeftoverFillSearch.Run(plates, items, strategy, progress, this, token);
-            BrokeRules |= layout.Violations.Count > 0;
+            if (layout.Violations.Count == 0)
+                return layout;
+            var first = fewestBroken == int.MaxValue;
+            fewestBroken = sets;
+            if (first)
+                TryWithoutRuleBreakers();
             return layout;
         }
 
-        /// <summary>Keeps a layout when it holds the ratio and beats the best so far.</summary>
-        void IProgress<LeftoverFillReport>.Report(LeftoverFillReport report)
+        /// <summary>A plate that breaks the rules when filled has every larger request refused,
+        /// even when the other plates could take more: sees what they hold without it.</summary>
+        private void TryWithoutRuleBreakers()
         {
-            var placed = report.Layout.Placed();
+            var sound = Keep(plates, plate =>
+                KeepsRulesWhenFilled(plate, fillers, strategy, token));
+            if (sound.SequenceEqual(plates))
+                return;
+            var without = new Search(sound, fillers, strategy, progress, null, token).Run();
+            if (without.Layout.Plates.Count > 0)
+                Consider(without.Layout);
+        }
+
+        void IProgress<LeftoverFillReport>.Report(LeftoverFillReport report) =>
+            Consider(report.Layout);
+
+        /// <summary>Keeps a layout when it holds the ratio and beats the best so far.</summary>
+        private void Consider(LeftoverFillResult layout)
+        {
+            var placed = layout.Placed();
             var sets = fillers.Min(f => placed.GetValueOrDefault(f.Item.Drawing) / f.Ratio);
             var most = sets + batch;
             if (fillers.Any(f => placed.GetValueOrDefault(f.Item.Drawing) > most * f.Ratio))
                 return;
-            var extraArea = PlacedArea(report.Layout) - sets * setArea;
+            var extraArea = PlacedArea(layout) - sets * setArea;
             if (Found && !IsBetter(sets, extraArea))
                 return;
-            best = new FillerFillResult(report.Layout, sets);
+            best = new FillerFillResult(layout, sets);
             bestExtraArea = extraArea;
-            layouts?.Report(new LeftoverFillReport(report.Layout, true));
+            layouts?.Report(new LeftoverFillReport(layout, true));
         }
 
         private bool IsBetter(int sets, double extraArea) => sets != best.Sets
