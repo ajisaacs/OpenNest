@@ -727,7 +727,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
 
     /// <summary>The sheet's parts with their seams closed where sides may touch, when the layout
     /// check passes the result; else as they are.</summary>
-    private static IReadOnlyList<Placed> SeamsClosed(NestJob job, IReadOnlyList<PartType> types,
+    internal static IReadOnlyList<Placed> SeamsClosed(NestJob job, IReadOnlyList<PartType> types,
         SheetFill sheet)
     {
         if (sheet.Parts.Count == 0 || !types.Any(t => t.Flush))

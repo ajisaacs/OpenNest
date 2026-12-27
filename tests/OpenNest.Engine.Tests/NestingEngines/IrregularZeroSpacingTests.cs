@@ -84,21 +84,24 @@ public class IrregularZeroSpacingTests
         LayoutAssert.Valid(job, new IrregularNestingEngine().Solve(job));
     }
 
-    /// <summary>Closing the seams here makes two of the parts overlap, so the sheet is
-    /// kept as it was packed.</summary>
+    /// <summary>Two triangles on a sheet exactly as high as they are packed, their boxes
+    /// overlapping by less than a seam: closing it sets the upper one past the sheet.</summary>
     [Fact]
     public void ASheetWhoseSeamsCannotCloseIsKeptAsPacked()
     {
-        var angle = Shapes.Polyline((0, 0), (3.275812, 0), (3.275812, 0.46349),
-            (0.9827436, 0.46349), (0.9827436, 1.5449666), (0, 1.5449666));
-        var job = Job([Part("angle", angle, 9, RotationPolicy.Automatic),
-            Part("tag", Tag(1.4837418, 3.9813162, 0), 10, RotationPolicy.Automatic)],
-            [Stock("sheet", 12, 18, edge: new Spacing(0.25, 0.25))]);
+        const double overlap = 0.0004;
+        var job = Job([Part("triangle", Triangle(2, 1), 2, RotationPolicy.Automatic)],
+            [Stock("sheet", 2 - overlap, 2)]);
+        var types = PartCatalog.Build(job, flush: true);
+        var upright = PartCatalog.CreateOrientation(types[0], 100, 0)!;
+        var turned = PartCatalog.CreateOrientation(types[0], 101, System.Math.PI)!;
+        var packed = new[] { new Placed(upright, 0, 0), new Placed(turned, 2, 2 - overlap) };
+        LayoutAssert.Valid(job, ResultOf(job, packed));
 
-        var result = new IrregularNestingEngine().Solve(job);
+        var kept = IrregularNestingEngine.SeamsClosed(job, types,
+            new SheetFill(job.Plates[0], packed, 2));
 
-        LayoutAssert.Valid(job, result);
-        Assert.Equal(19, Assert.Single(result.Plates).Placements.Count);
+        Assert.Equal(packed, kept);
     }
 
     /// <summary>Before any seam is closed, a sheet must already pass the layout check: it is what
@@ -153,21 +156,26 @@ public class IrregularZeroSpacingTests
         Assert.Equal(20, result.Plates.Sum(p => p.Placements.Count));
     }
 
-    /// <summary>Rounded tags leave a small free island at every crossing of four. Cutting them out
-    /// of the sheet one by one took longer with each, 12 s before the first plan here. More are
-    /// asked for than fit, so the packer looks for room beside a full sheet.</summary>
+    /// <summary>Rounded tags leave a small free island at every crossing of four. Cut out of the
+    /// sheet one by one, each tag meets the islands of all before it, which took minutes on a
+    /// large sheet; the vertices cut must only grow with the number of tags.</summary>
     [Fact]
-    public void ALargeSheetOfRoundedTagsIsPlannedWithinItsLimit()
+    public void FreeRoomBesideManyRoundedTagsTakesWorkInProportionToThem()
     {
-        var job = Job([Part("tag", Tag(1.09375, 0.53125, 0.0625), 2500)],
-            [Stock("sheet", 24, 48)], new NestJobOptions(maxPlates: 1));
-        var engine = new DeadlineNestingEngine(new IrregularNestingEngine(),
-            System.TimeSpan.FromSeconds(8));
+        const int columns = 20, rows = 40;
+        var tag = Tag(1.09375, 0.53125, 0.0625);
+        var job = Job([Part("tag", tag, columns * rows + 3)],
+            [Stock("sheet", rows * 0.53125, columns * 1.09375 + 0.5)]);
+        var types = PartCatalog.Build(job, flush: true);
+        var pairs = new Dictionary<int, IReadOnlyList<PairPose>>();
+        using var blocks = new BlockCatalog(0, types, pairs, new WorkCounter(), long.MaxValue);
+        var packer = new FrontierPacker(types, new NoFitCache(0), pairs, job.Plates[0],
+            PackAxis.X, 1, new WorkCounter(), blocks);
 
-        var result = engine.Solve(job);
+        packer.Fill([3], CancellationToken.None,
+            GridOf(types[0].Orientations[0], columns, rows));
 
-        LayoutAssert.Valid(job, result);
-        Assert.InRange(Assert.Single(result.Plates).Placements.Count, 1935, 2500);
+        Assert.InRange(packer.FreeRegionVertices.Value, 1, 100 * columns * rows);
     }
 
     [Fact]
@@ -175,10 +183,7 @@ public class IrregularZeroSpacingTests
     {
         var job = Job([Part("tag", Tag(1.09375, 0.53125, 0.0625), 200)], [Sheet(0)]);
         var tag = PartCatalog.Build(job, flush: true)[0].Orientations[0];
-        var placed = Enumerable.Range(0, 200)
-            .Select(i => new Placed(tag, i % 10 * tag.Width - tag.MinX,
-                i / 10 * tag.Height - tag.MinY))
-            .ToList();
+        var placed = GridOf(tag, 10, 20);
         var work = job.Plates[0].WorkArea;
 
         var together = BlockCatalog.Rectangles(work, placed, 0, flush: true);
@@ -232,11 +237,23 @@ public class IrregularZeroSpacingTests
         var packer = new FrontierPacker(types, new NoFitCache(0), pairs, stock, PackAxis.X, 1,
             new WorkCounter());
         var fill = packer.Fill(job.Parts.Select(p => p.Quantity).ToList(), CancellationToken.None);
+        return ResultOf(job, fill.Parts);
+    }
+
+    private static NestJobResult ResultOf(NestJob job, IReadOnlyList<Placed> parts)
+    {
         var result = new NestJobResultBuilder(job, null);
-        result.AddSheet(stock, fill.Parts.Select(p =>
+        result.AddSheet(job.Plates[0], parts.Select(p =>
             (job.Parts[p.Orientation.TypeIndex].Id, p.X, p.Y, p.Orientation.Rotation)));
         return result.Build(NestJobStopReason.Completed);
     }
+
+    /// <summary>Touching copies from the sheet's corner on.</summary>
+    private static List<Placed> GridOf(Orientation tag, int columns, int rows) =>
+        Enumerable.Range(0, columns * rows)
+            .Select(i => new Placed(tag, i % columns * tag.Width - tag.MinX,
+                i / columns * tag.Height - tag.MinY))
+            .ToList();
 
     private static NestPlateStock Sheet(double edge) =>
         Stock("sheet", 12, 24, edge: new Spacing(edge, edge));

@@ -326,6 +326,9 @@ internal sealed class FrontierPacker
         sheet.Pairs.RemoveAll(p => p.A.IsEmpty || p.B.IsEmpty);
     }
 
+    /// <summary>The vertices cut to find the free rectangles blocks are offered.</summary>
+    internal WorkCounter FreeRegionVertices { get; } = new();
+
     /// <summary>
     /// Offers Lattice blocks: for each of the types with the most part area left, the block the
     /// catalog fills each free rectangle of the sheet with, when it holds copies enough and fits.
@@ -339,7 +342,7 @@ internal sealed class FrontierPacker
         if (left.All(copies => copies < MinBlockCopies))
             return;
         var rectangles = BlockCatalog.Rectangles(work, sheet.Placed, stock.PartSpacing, sheet.Token,
-            types.Any(t => t.Flush));
+            types.Any(t => t.Flush), FreeRegionVertices);
         foreach (var type in types.Where(t => left[t.Index] >= MinBlockCopies)
             .OrderByDescending(t => t.Area * left[t.Index]).ThenBy(t => t.Index).Take(MaxBlockTypes))
             foreach (var rectangle in rectangles)

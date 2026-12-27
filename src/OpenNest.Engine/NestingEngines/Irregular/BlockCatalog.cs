@@ -303,9 +303,10 @@ internal sealed class BlockCatalog : IDisposable
     /// detailed parts, sorting out every maximal rectangle takes minutes.
     /// </summary>
     /// <param name="flush">Whether sides may touch (<see cref="PartType.Flush"/>).</param>
+    /// <param name="cutVertices">Charged with the vertices handed to Clipper.</param>
     internal static IReadOnlyList<Box> Rectangles(Box work, IReadOnlyList<Placed> placed, double spacing,
-        CancellationToken token = default, bool flush = false) =>
-        MaximalRectangles.InRegion(FreeRegion(work, placed, spacing, flush, token),
+        CancellationToken token = default, bool flush = false, WorkCounter? cutVertices = null) =>
+        MaximalRectangles.InRegion(FreeRegion(work, placed, spacing, flush, cutVertices, token),
                 largest: MaxRectangles, token: token)
             .OrderByDescending(b => b.Area())
             .ThenBy(b => b.Left).ThenBy(b => b.Bottom).ThenBy(b => b.Length).Take(MaxRectangles).ToArray();
@@ -318,7 +319,7 @@ internal sealed class BlockCatalog : IDisposable
     /// still cut one by one.
     /// </summary>
     private static PathsD FreeRegion(Box work, IReadOnlyList<Placed> placed, double spacing,
-        bool flush, CancellationToken token)
+        bool flush, WorkCounter? cutVertices, CancellationToken token)
     {
         var free = new PathsD { new PathD
         {
@@ -333,15 +334,20 @@ internal sealed class BlockCatalog : IDisposable
                 token.ThrowIfCancellationRequested();
                 all.AddRange(Occupied(part, spacing));
             }
-            return Clipper.Difference(free, all, FillRule.NonZero, NoFitCache.Precision);
+            return Without(free, all, cutVertices);
         }
         foreach (var part in placed)
         {
             token.ThrowIfCancellationRequested();
-            free = Clipper.Difference(free, Occupied(part, spacing), FillRule.NonZero,
-                NoFitCache.Precision);
+            free = Without(free, Occupied(part, spacing), cutVertices);
         }
         return free;
+    }
+
+    private static PathsD Without(PathsD free, PathsD occupied, WorkCounter? cutVertices)
+    {
+        cutVertices?.Add(free.Sum(p => p.Count) + occupied.Sum(p => p.Count));
+        return Clipper.Difference(free, occupied, FillRule.NonZero, NoFitCache.Precision);
     }
 
     /// <summary>

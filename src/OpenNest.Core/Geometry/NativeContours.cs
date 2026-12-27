@@ -129,8 +129,9 @@ namespace OpenNest.Geometry
                 || other.InMaterial(Core) || InMaterial(other.Core));
 
         /// <summary>Whether the bounds overlap by more than <paramref name="depth"/> both ways. A
-        /// point that deep in one part's material and in the other's bounds needs as much, so parts
-        /// standing side by side need no closer look.</summary>
+        /// point that deep in the other's material needs as much, so parts standing side by side
+        /// need no closer look. Only a part with a side under about twice the depth differs: its
+        /// inner point can lie in the other's material where the bounds share less.</summary>
         private bool BoundsShareMoreThan(double depth, NativeContours other) =>
             System.Math.Min(Bounds.Right, other.Bounds.Right)
                 - System.Math.Max(Bounds.Left, other.Bounds.Left) > depth
