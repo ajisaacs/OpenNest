@@ -146,6 +146,40 @@ Auto Nest added. **Keep** adds it all as one step, so one **Edit >
 Undo** takes it back. If nothing fits, a message says so and names the parts it couldn't
 place. Current plates are always nested on this PC, never [on the server](#nest-on-server).
 
+## Fill the remaining space {#fill-remaining}
+
+When a customer wants the rest of the sheet filled with one or two other parts, nest the
+order first, then use **Nest > Fill Remaining Space...**. It finds the most parts that fit
+in the ratio you give, so you don't have to guess quantities. The parts already placed
+don't move, no sheet is added, and the part and edge spacing stay as set on each plate.
+
+![Fill Remaining Space window with two parts ticked](images/fill-remaining-parts.png)
+
+1. Tick **Fill** beside each part to fill with. A part that's also on the order can be
+   ticked.
+2. For two or more parts, set the **Ratio**. 1 and 1 places equal counts; 1 and 2 places
+   twice as many of the second part.
+3. Every plate that holds parts is filled. Tick **This plate only** to fill just the one
+   on screen.
+4. Click **Fill**. If parts on the order aren't placed yet, OpenNest names them and asks
+   first, since filling may use the space they need. **Stop** drops the search and changes
+   nothing.
+5. Check the counts and click **Keep** or **Discard**.
+
+![Review of a fill at 1 and 2, with the parts already placed in gray](images/fill-remaining-review.png)
+
+The last line gives the counts, here **68 sets: 68 Gusset + 136 L Bracket**. A set is one
+round of the ratio. Extras are single parts that still fit after the last whole set, always
+fewer than another set. On a plate cut more than once, a part goes on every copy, so the
+extras can be a few more.
+
+**Keep** also raises a part's **Required** when the fill places more than the order asked
+for, so reports don't show it as extra. One **Edit > Undo** takes back the parts and the
+new Required.
+
+Outlined sheets aren't filled; the window and the review say which plates were left out.
+On a plate with cut-offs, a drop the cut-offs already free is left alone.
+
 ## Sheet sizes and stock {#stock-options}
 
 With **Choose from these sheet sizes** off, Auto Nest uses sheets the size of the plate you're looking

@@ -1,0 +1,73 @@
+{
+  "source": "raw/fill-remaining-parts.png",
+  "annotations": [
+    {
+      "type": "box",
+      "rect": [
+        11,
+        61,
+        36,
+        110
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 1,
+      "at": [
+        29,
+        182
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        280,
+        61,
+        54,
+        110
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 2,
+      "at": [
+        307,
+        182
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        9,
+        381,
+        114,
+        22
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 3,
+      "at": [
+        134,
+        392
+      ]
+    },
+    {
+      "type": "box",
+      "rect": [
+        362,
+        410,
+        92,
+        30
+      ]
+    },
+    {
+      "type": "callout",
+      "n": 4,
+      "at": [
+        362,
+        410
+      ]
+    }
+  ]
+}

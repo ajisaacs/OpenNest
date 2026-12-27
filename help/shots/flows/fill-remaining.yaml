@@ -1,0 +1,17 @@
+description: >
+  Fill Remaining Space (auto-nest.md#fill-remaining): two parts ticked at 1 and 2, then the
+  review with its counts. Starts from the nested, unplanned tutorial nest.
+steps:
+  - launch: {nest: test-data/help-tutorial/first-nest.nest}
+  - wait: 2
+  - click: {menu: [Nest, Fill Remaining Space...]}
+  - wait_window: {title: ^Fill Remaining Space$, as: fill}
+  - wait: 1
+  # Tick Gusset, then L Bracket at a ratio of 2 (a grid needs F2 before posted characters).
+  - keys: {window: fill, id: partsGrid, text: '{SPACE}{DOWN}{SPACE}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{F2}^a2{ENTER}'}
+  - wait: 1
+  - capture: {name: fill-remaining-parts, window: fill}
+  - click: {window: fill, id: fillButton}
+  - wait_window: {title: ^Review Fill Remaining Space, as: review, timeout: 240}
+  - wait: 1
+  - capture: {name: fill-remaining-review, window: review}
