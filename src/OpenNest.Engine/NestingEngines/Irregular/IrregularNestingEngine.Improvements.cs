@@ -20,7 +20,11 @@ public sealed partial class IrregularNestingEngine
 
         private readonly Dictionary<int, IReadOnlyList<Orientation>> squeezeOrientations = new();
 
-        private readonly Dictionary<int, IReadOnlyList<Orientation>> contactOrientations = new();
+        private readonly Dictionary<string, IReadOnlyList<Orientation>> contactOrientations =
+            new(StringComparer.Ordinal);
+
+        /// <summary>Work after which <see cref="Interlock"/> starts no further sheet.</summary>
+        private const long MaxInterlockWork = InterlockSqueeze.MaxWork;
 
         /// <summary>Next private orientation index: far above the catalog's, pair and block poses.</summary>
         private int solvedOrientations = 1_000_000;
@@ -315,54 +319,86 @@ public sealed partial class IrregularNestingEngine
                     $"outlined stock, or {last.Parts.Count} part(s) outside 2..{OrderedSqueeze.MaxParts}");
                 return plan;
             }
-            return ShortenLast(plan, "irregular.squeeze", axis =>
+            return Shorten(plan, new[] { plan.Sheets.Count - 1 }, "irregular.squeeze", axis =>
                 new OrderedSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work,
                     SqueezeOrientations).Fill(last.Parts, axis, token));
         }
 
         /// <summary>
-        /// Packs the last sheet of a complete plan again when it holds only a few parts, searching
-        /// their rotations as well as their order (<see cref="InterlockSqueeze"/>); a shorter sheet
-        /// replaces it when the plan then beats the one given.
+        /// Packs the sheets of a complete plan that hold only a few parts again, searching their
+        /// rotations as well as their order (<see cref="InterlockSqueeze"/>): the last sheet first,
+        /// then the others in order, sheets of the same stock and parts once for all of them. A
+        /// shorter sheet replaces them when the plan then beats the one given. No sheet's search
+        /// starts once the pass has spent <see cref="MaxInterlockWork"/>.
         /// </summary>
         public Plan Interlock(Plan plan)
         {
             if (plan.Unplaced != 0 || plan.Sheets.Count == 0)
                 return plan;
-            var last = plan.Sheets[^1];
-            var stock = last.Stock;
-            var demand = types.Select(t => last.Parts.Count(p => p.Orientation.TypeIndex == t.Index))
-                .ToArray();
-            if (stock.Outline != null || !InterlockSqueeze.Applies(demand))
+            var alike = Enumerable.Range(0, plan.Sheets.Count).Reverse()
+                .GroupBy(i => plan.Sheets[i].Stock.Id + ":" + string.Join(",", DemandOf(plan.Sheets[i])))
+                .Select(g => g.ToArray()).ToList();
+            var limit = Work.Value + MaxInterlockWork;
+            var searched = 0;
+            foreach (var indices in alike.Take(1).Concat(alike.Skip(1).Reverse()))
             {
-                Skip("InterlockLastSheet",
-                    $"outlined stock, or {last.Parts.Count} part(s) in too many mixes");
-                return plan;
+                var sheet = plan.Sheets[indices[0]];
+                var demand = DemandOf(sheet);
+                if (sheet.Stock.Outline != null || !InterlockSqueeze.Applies(demand))
+                    continue;
+                if (Work.Value >= limit)
+                    break;
+                searched++;
+                plan = InterlockAlike(plan, indices, demand);
             }
-            var present = types.Where(t => demand[t.Index] > 0).ToList();
-            return ShortenLast(plan, "irregular.interlock", axis =>
-                new InterlockSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work,
-                    type => ContactOrientations(type, present)).Fill(last.Parts, axis, token));
+            if (searched < alike.Count)
+                Skip("InterlockSheets", $"{alike.Count - searched} of {alike.Count} different sheet(s): "
+                    + "outlined stock, too many parts or mixes, or work spent");
+            return plan;
         }
 
-        /// <summary>The plan with its last sheet as <paramref name="pack"/> packs it along one of
-        /// <see cref="SqueezeAxes"/>, the best of those that beat it; the plan itself when none
-        /// does.</summary>
-        private Plan ShortenLast(Plan plan, string trace, Func<PackAxis, SheetFill?> pack)
+        /// <summary>The plan with its sheets of one stock and part mix interlocked.</summary>
+        private Plan InterlockAlike(Plan plan, int[] indices, int[] demand)
         {
-            var last = plan.Sheets[^1];
+            var stock = plan.Sheets[indices[0]].Stock;
+            // Sheets alike may be packed differently; the search is to beat the shortest.
+            var shortest = indices.Select(i => plan.Sheets[i]).MaxBy(s => Offcut(job.Options, s))!;
+            var present = types.Where(t => demand[t.Index] > 0).ToList();
+            return Shorten(plan, indices, "irregular.interlock", axis =>
+                new InterlockSqueeze(types, CacheFor(stock), stock, ClampsFor(stock), Work,
+                    type => ContactOrientations(type, present)).Fill(shortest.Parts, axis, token));
+        }
+
+        /// <summary>How many copies of each type a sheet holds.</summary>
+        private int[] DemandOf(SheetFill sheet)
+        {
+            var demand = new int[types.Count];
+            foreach (var part in sheet.Parts)
+                demand[part.Orientation.TypeIndex]++;
+            return demand;
+        }
+
+        /// <summary>The plan with the sheets at <paramref name="indices"/>, which hold the same
+        /// parts, as <paramref name="pack"/> packs them along one of <see cref="SqueezeAxes"/>, the
+        /// best of those that beat it; the plan itself when none does.</summary>
+        private Plan Shorten(Plan plan, int[] indices, string trace, Func<PackAxis, SheetFill?> pack)
+        {
             var best = plan;
-            foreach (var axis in SqueezeAxes(job, last.Stock))
+            foreach (var axis in SqueezeAxes(job, plan.Sheets[indices[0]].Stock))
             {
                 token.ThrowIfCancellationRequested();
                 var fill = pack(axis);
-                NestTrace.Current?.Write(trace, new { axis, packed = fill != null });
+                NestTrace.Current?.Write(trace, new { axis, sheets = indices.Length, packed = fill != null });
                 if (fill == null)
                     continue;
+                var sheets = plan.Sheets.ToList();
+                foreach (var index in indices)
+                    sheets[index] = fill;
+                var saved = indices.Sum(i => NetCost(job.Options, plan.Sheets[i]) - NetCost(job.Options, fill));
                 var candidate = plan with
                 {
-                    Sheets = plan.Sheets.Take(plan.Sheets.Count - 1).Append(fill).ToList(),
-                    Cost = NestJobCost.RequireFinite(plan.Cost - NetCost(job.Options, last) + NetCost(job.Options, fill)),
+                    Sheets = sheets,
+                    Cost = NestJobCost.RequireFinite(plan.Cost - saved),
                 };
                 if (candidate.IsBetterThan(best))
                     best = candidate;
@@ -374,12 +410,13 @@ public sealed partial class IrregularNestingEngine
         /// The catalog's orientations, or for a part that may turn freely its quarter turns and the
         /// rotations that lay it along a neighbor's edge (<see cref="ContactAngles"/>). The
         /// catalog's other angles are left out: they crowd better sheets out of the beam. Built
-        /// once per type per solve: only the last sheet asks.
+        /// once per type and set of neighbors, as the angles depend on both.
         /// </summary>
         private IReadOnlyList<Orientation> ContactOrientations(PartType type,
             IReadOnlyList<PartType> neighbors)
         {
-            if (contactOrientations.TryGetValue(type.Index, out var found))
+            var key = type.Index + ":" + string.Join(",", neighbors.Select(n => n.Index));
+            if (contactOrientations.TryGetValue(key, out var found))
                 return found;
             var all = type.Orientations.ToList();
             if (type.Perimeter != null && all.Count > 0
@@ -392,7 +429,7 @@ public sealed partial class IrregularNestingEngine
                     if (Orient(type, angle) is { } extra)
                         all.Add(extra);
             }
-            return contactOrientations[type.Index] = all;
+            return contactOrientations[key] = all;
         }
 
         /// <summary>

@@ -13,7 +13,7 @@ layouts are identical with or without a progress sink.
 
 - Irregular reports whenever one of its passes beats its best plan so far: a strategy variant, a
   tail re-plan, a rationed, large-first, grouped or banded variant, a sheet reduction, a
-  last-sheet squeeze or an interlocked last sheet. Under a time limit it reports a quick plan before them and, after them, any
+  last-sheet squeeze or interlocked sheets. Under a time limit it reports a quick plan before them and, after them, any
   seeded variant that beats the best (see [time limits](#time-limits)). It also
   reports such a plan with its last sheet banded (see [last-sheet bands](irregular.md#last-sheet-bands)) when
   that beats every plan reported, and then skips the search's next best plans until one beats it.

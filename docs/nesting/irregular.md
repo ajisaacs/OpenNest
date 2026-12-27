@@ -106,7 +106,7 @@ after the strategy variants replaces the best plan only by beating it:
 8. [Value correction](#value-correction).
 9. [Sheet reduction](#sheet-reduction).
 10. The [last-sheet squeeze](#last-sheet-squeeze).
-11. The [interlocked last sheet](#interlocked-last-sheet).
+11. The [interlocked sheets](#interlocked-sheets).
 12. Under a time limit, seeded variants until the limit (see [time limits](plans-and-time-limits.md#time-limits)).
 
 Each plan that becomes the best also has its last sheet packed again as bands, beside the search
@@ -386,13 +386,15 @@ strips on 48 x 96 with a clamp rail) the search ended the layout at 75.2 with a 
 behind the sectors; the squeeze stacks both plates along the bottom with everything else above
 and beside them, ends at 62.1, and leaves a 33.4 x 47.5 drop rather than 20.3 x 47.5.
 
-## Interlocked last sheet
+## Interlocked sheets
 
-Last, before the seeded search under a time limit, Irregular searches the last sheet again when it
-is rectangular and holds only a few parts (`InterlockSqueeze`): 2 to 12, in at most 64 different
-part mixes (the product of each type's count plus one). The squeeze above orders the parts but gives
-each the rotation that lies lowest, so parts that interlock only when some stand up, or when one is
-turned to lie along another's slanted side, never do.
+Last, before the seeded search under a time limit, Irregular searches again each sheet of a complete
+plan that is rectangular and holds only a few parts (`InterlockSqueeze`): 2 to 12, in at most 64
+different part mixes (the product of each type's count plus one). The last sheet goes first, then
+the others in order; sheets of one stock holding the same parts are searched once, and the layout
+found replaces them all. Which parts share a sheet never changes. The squeeze above orders the parts
+but gives each the rotation that lies lowest, so parts that interlock only when some stand up, or
+when one is turned to lie along another's slanted side, never do.
 
 - Every rotation of every part left is tried on each partial sheet, as near the strip's start as it
   goes, then lowest. The strip ends 0.5% of the work area short of where the parts reach now.
@@ -402,9 +404,10 @@ turned to lie along another's slanted side, never do.
 - A part that may turn freely is offered its quarter turns and up to 24 rotations that lay one of
   its two longest hull edges along one of a neighbor's (`ContactAngles`), the neighbor at a quarter
   turn. A part with a rotation policy keeps the catalog's rotations.
-- Positions, clamps, spacing and the axes tried are the squeeze's. The search stops, keeping the
-  plan, at the first level that would start past 3,000,000 counted blockers. The sheet replaces the
-  plan's only when the plan then ranks better.
+- Positions, clamps, spacing and the axes tried are the squeeze's. A sheet's search stops,
+  keeping the sheet, at the first level that would start past 3,000,000 counted blockers, and no
+  further sheet is searched once all of them have spent that much. A sheet replaces the plan's only
+  when the plan then ranks better.
 
 Three 48 x 31 plates with one slanted side and a smaller wedge on 60 x 120 left a 22.8-inch drop;
 interlocked they leave 37.8.

@@ -127,9 +127,9 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>Whether the last sheet is squeezed; off only in tests of the search before it.</summary>
     internal bool SqueezeLastSheet { get; init; } = true;
 
-    /// <summary>Whether a last sheet of a few parts is searched over their rotations too; off only
-    /// in tests of the search before it.</summary>
-    internal bool InterlockLastSheet { get; init; } = true;
+    /// <summary>Whether sheets of a few parts are searched over their rotations too; off only in
+    /// tests of the search before it.</summary>
+    internal bool InterlockSheets { get; init; } = true;
 
     /// <summary>
     /// Step, in radians (30 degrees), of the extra orientations the squeeze offers a part that
@@ -289,10 +289,10 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         if (SqueezeLastSheet)
             search.Traced("SqueezeLastSheet", search.SqueezeLastSheet);
 
-        // The squeeze takes each part's lowest rotation; with few parts on the sheet, search the
+        // The squeeze takes each part's lowest rotation; on every sheet of few parts, search the
         // rotations too, for parts that only interlock standing up or turned to a neighbor's edge.
-        if (InterlockLastSheet)
-            search.Traced("InterlockLastSheet", search.InterlockLastSheet);
+        if (InterlockSheets)
+            search.Traced("InterlockSheets", search.InterlockSheets);
 
         if (untilCancelled)
             search.Traced("SeededVariants", () => search.SeededVariants(groups));
@@ -569,7 +569,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
 
         public void SqueezeLastSheet() => Replace(solver.Squeeze(Best));
 
-        public void InterlockLastSheet() => Replace(solver.Interlock(Best));
+        public void InterlockSheets() => Replace(solver.Interlock(Best));
 
         /// <summary>
         /// Decodes seed after seed, cycling the variants and, when the job groups, the grouped
@@ -733,6 +733,11 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>Runs the sheet-reduction pass on a test-owned complete plan.</summary>
     internal NestJobResult ReduceSheetsForTesting(NestJob job, IReadOnlyList<SheetFill> physicalPlan) =>
         ForTesting(job, (solver, _) => solver.ReduceSheets(PlanOf(job, physicalPlan,
+            physicalPlan.Sum(s => NetCost(job.Options, s)), 0, NestJobStopReason.Completed)));
+
+    /// <summary>Runs the interlocking pass on a test-owned complete plan.</summary>
+    internal NestJobResult InterlockForTesting(NestJob job, IReadOnlyList<SheetFill> physicalPlan) =>
+        ForTesting(job, (solver, _) => solver.Interlock(PlanOf(job, physicalPlan,
             physicalPlan.Sum(s => NetCost(job.Options, s)), 0, NestJobStopReason.Completed)));
 
     /// <summary>Decodes one variant with the given type weights, whole demand placeable; for
