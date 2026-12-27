@@ -105,6 +105,9 @@ namespace OpenNest.Forms
         /// <summary>The command's name, on its windows and its undo record.</summary>
         public const string Title = "Fill Remaining Space";
 
+        /// <summary>The slower search that also moves the parts already placed.</summary>
+        public const string RenestTitle = "Renest with Fillers";
+
         /// <summary>The most parts the unfinished order warning names; it must fit a screen.</summary>
         private const int MostNamed = 10;
 
@@ -235,23 +238,61 @@ namespace OpenNest.Forms
         public string Describe(FillerFillResult result)
         {
             ArgumentNullException.ThrowIfNull(result);
+            return Describe(result.Layout.Placed(), result.Sets);
+        }
+
+        /// <summary>As <see cref="Describe(FillerFillResult)"/>, for a renest.</summary>
+        public string Describe(FillerRenestResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            return Describe(result.Placed, result.Sets);
+        }
+
+        private string Describe(IReadOnlyDictionary<Drawing, int> placed, int sets)
+        {
             var fillers = Fillers();
-            var placed = result.Layout.Placed();
             string Counted(FillerPart filler, int count) => $"{count} {filler.Item.Drawing.Name}";
             if (fillers.Count == 1)
                 return Counted(fillers[0], placed.GetValueOrDefault(fillers[0].Item.Drawing));
 
-            var extras = result.Extras(fillers);
-            var extra = fillers.Where(f => extras[f.Item.Drawing] > 0).ToList();
-            if (result.Sets == 0)
+            int Extra(FillerPart filler) =>
+                placed.GetValueOrDefault(filler.Item.Drawing) - sets * filler.Ratio;
+            var extra = fillers.Where(f => Extra(f) > 0).ToList();
+            if (sets == 0)
                 return "No whole set: "
-                    + string.Join(" + ", extra.Select(f => Counted(f, extras[f.Item.Drawing])));
+                    + string.Join(" + ", extra.Select(f => Counted(f, Extra(f))));
 
-            var sets = string.Join(" + ", fillers.Select(f => Counted(f, result.Sets * f.Ratio)));
-            var text = $"{result.Sets} {(result.Sets == 1 ? "set" : "sets")}: {sets}";
+            var whole = string.Join(" + ", fillers.Select(f => Counted(f, sets * f.Ratio)));
+            var text = $"{sets} {(sets == 1 ? "set" : "sets")}: {whole}";
             return text + string.Concat(extra.Select(
-                f => $", {extras[f.Item.Drawing]} extra {f.Item.Drawing.Name}"));
+                f => $", {Extra(f)} extra {f.Item.Drawing.Name}"));
         }
+
+        /// <summary>True when a plate being filled can be renested with the fillers.</summary>
+        public bool CanRenest => PlatesToSearch().Any(plate =>
+            PlateLeftoverFill.HasParts(plate) && FillerRenest.WhyNot(plate) == null);
+
+        /// <summary>A sentence for each plate being filled that a renest leaves as it is.</summary>
+        public IReadOnlyList<string> PlatesNotRenested => PlatesToSearch()
+            .Select((plate, index) => (Plate: plate, Number: index + 1))
+            .Where(p => PlateLeftoverFill.CanFill(p.Plate))
+            .Select(p => (p.Number, Reason: FillerRenest.WhyNot(p.Plate)))
+            .Where(p => p.Reason != null)
+            .Select(p => $"Plate {p.Number} can't be renested: it {p.Reason}.")
+            .ToList();
+
+        /// <summary>Nests the parts already placed again together with the ticked parts, to fit
+        /// more sets than <paramref name="quick"/>. Changes nothing, so it can run off the UI
+        /// thread. Canceling <paramref name="stop"/> returns the best so far.</summary>
+        public FillerRenestResult Renest(FillerFillResult quick, FillerRenest.Solver solve,
+            CancellationToken stop) =>
+            FillerRenest.Run(PlatesToSearch(), Fillers(), quick, solve, null, stop);
+
+        /// <summary>The job options of a renest: one sheet, turned as the nest asks.</summary>
+        public NestJobOptions RenestOptions => new(maxPlates: 1, salvageRate: 0)
+        {
+            PartOrientation = nest.PartOrientation,
+        };
 
         /// <summary>Says that nothing was placed, and why.</summary>
         public string NothingFitsMessage()
@@ -275,6 +316,13 @@ namespace OpenNest.Forms
             return CurrentPlatesNest.ProposeFill(nest, result.Layout);
         }
 
+        /// <summary>As <see cref="Propose(FillerFillResult)"/>, for a renest.</summary>
+        public CurrentPlatesProposal Propose(FillerRenestResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            return CurrentPlatesNest.ProposeRenest(nest, result);
+        }
+
         /// <summary>
         /// Adds the proposal's parts to the plates as one undoable step, which also raises the
         /// Required of each part it placed past the order, so reports count no extra parts.
@@ -290,7 +338,10 @@ namespace OpenNest.Forms
             change.MarkChanged();
             var filled = CurrentPlatesNest.Commit(proposal, nest, manager, allowInvalid: false,
                 CancellationToken.None, out _);
-            RaiseRequired(proposal.Leftover.Placed().Keys);
+            var placed = proposal.Leftover.Placed().Keys
+                .Concat(proposal.Renested.SelectMany(r => r.Parts).Select(p => p.BaseDrawing))
+                .ToHashSet();
+            RaiseRequired(Picked.Select(row => row.Drawing).Where(placed.Contains));
             // Stay on the plate shown when it received parts.
             if (filled.Count > 0 && !filled.Contains(currentPlate))
                 manager.LoadAt(nest.Plates.IndexOf(filled[0]));

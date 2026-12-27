@@ -1,6 +1,7 @@
 using OpenNest.CNC;
 using OpenNest.CutOffs;
 using OpenNest.Engine;
+using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Forms;
 using OpenNest.Geometry;
@@ -427,6 +428,62 @@ public class FillRemainingSpaceTests
 
         recorder.Redo();
         AssertKept();
+    }
+
+    /// <summary>A 5 x 25 sheet whose Cover stands half a cell in, so the quick fill loses a
+    /// cell.</summary>
+    private static Nest Wasteful()
+    {
+        var nest = Strips();
+        var plate = new Plate(new Size(5, 25)) { Quantity = 1 };
+        plate.Parts.Add(new Part(Find(nest, "Cover"), new Vector(2.5, 0)));
+        nest.Plates.Add(plate);
+        return nest;
+    }
+
+    private static FillerRenestResult Renest(FillRemainingSpace fill, FillerFillResult quick) =>
+        fill.Renest(quick, (items, stock) => NestPipeline.Run(new NestPipelineRequest(
+            "Rectangles", items, new[] { stock }, fill.RenestOptions)), CancellationToken.None);
+
+    [Fact]
+    public void Keeping_a_renest_is_one_step_that_undo_takes_back_whole()
+    {
+        var nest = Wasteful();
+        Find(nest, "Cover").Quantity.Required = 1;
+        var recorder = NewRecorder(nest);
+        using var manager = new PlateManager(nest);
+        var fill = Pick(nest, ("Bracket A", 1), ("Bracket B", 1));
+        var quick = Run(fill);
+        Assert.Matches("^1 set: 1 Bracket A \\+ 1 Bracket B, 1 extra", fill.Describe(quick));
+
+        var renest = Renest(fill, quick);
+
+        Assert.Equal("2 sets: 2 Bracket A + 2 Bracket B", fill.Describe(renest));
+        fill.Keep(fill.Propose(renest), manager, label => recorder.BeginChange(label));
+
+        Assert.Equal(5, nest.Plates[0].Parts.Count);
+        Assert.Equal(new[] { 1, 2, 2 }, new[] { "Cover", "Bracket A", "Bracket B" }
+            .Select(name => Find(nest, name).Quantity.Required));
+
+        recorder.Undo();
+        var part = Assert.Single(recorder.Document.Nest.Plates[0].Parts);
+        Assert.Equal(2.5, part.BoundingBox.Left, 6);
+        Assert.False(recorder.CanUndo);
+    }
+
+    [Fact]
+    public void A_plate_that_cannot_be_renested_is_named_with_the_reason()
+    {
+        var nest = Strips(2, 2);
+        nest.Plates[0].Parts[0].HasManualLeadIns = true;
+        var fill = new FillRemainingSpace(nest, nest.Plates[0]);
+
+        Assert.True(fill.CanRenest);
+        Assert.Equal("Plate 1 can't be renested: it holds parts with their own lead-ins.",
+            Assert.Single(fill.PlatesNotRenested));
+
+        fill.ThisPlateOnly = true;
+        Assert.False(fill.CanRenest);
     }
 
     [Fact]
