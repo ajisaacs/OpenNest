@@ -38,6 +38,10 @@ internal sealed class Orientation
     /// <summary>How far the bounds are grown past the outline's own on every side.</summary>
     public double Padding { get; init; }
 
+    /// <summary>The part's exact box, which footprints are cut to so that straight sides can
+    /// touch; null leaves them whole. See <see cref="FlushSides"/>.</summary>
+    public Box? Sides { get; init; }
+
     public double Width => MaxX - MinX;
     public double Height => MaxY - MinY;
 }
@@ -51,6 +55,9 @@ internal sealed class PartType
 
     /// <summary>Analytic perimeter the orientations were flattened from; null when unreadable.</summary>
     public Shape? Perimeter { get; init; }
+
+    /// <summary>Whether the orientations have <see cref="Orientation.Sides"/>.</summary>
+    public bool Flush { get; init; }
 }
 
 /// <summary>
@@ -69,7 +76,9 @@ internal static class PartCatalog
     /// <summary>Hard cap on distinct orientations evaluated per part type.</summary>
     private const int MaxOrientations = 8;
 
-    public static IReadOnlyList<PartType> Build(NestJob job)
+    /// <param name="flush">Whether straight sides may touch (see <see cref="FlushSides"/>); the
+    /// caller must then close the seams.</param>
+    public static IReadOnlyList<PartType> Build(NestJob job, bool flush = false)
     {
         // Fewer orientations per type for jobs with many distinct parts; every (type, rotation)
         // pair costs a feasible-region update per placement.
@@ -103,7 +112,8 @@ internal static class PartCatalog
                 var outline = Polygonize(perimeter, angle, tolerance);
                 if (outline.Count < 3)
                     continue;
-                orientations.Add(MakeOrientation(index, orientations.Count, angle, outline, tolerance, perimeter));
+                orientations.Add(MakeOrientation(index, orientations.Count, angle, outline,
+                    tolerance, perimeter, flush));
             }
 
             var area = orientations.Count == 0 ? 0 : System.Math.Abs(Clipper.Area(orientations[0].Outline));
@@ -114,6 +124,7 @@ internal static class PartCatalog
                 Area = area,
                 Orientations = orientations,
                 Perimeter = perimeter,
+                Flush = flush,
             });
         }
         return types;
@@ -130,7 +141,10 @@ internal static class PartCatalog
             return null;
         var tolerance = type.Orientations[0].Tolerance;
         var outline = Polygonize(type.Perimeter, angle, tolerance);
-        return outline.Count < 3 ? null : MakeOrientation(type.Index, index, angle, outline, tolerance, type.Perimeter);
+        return outline.Count < 3
+            ? null
+            : MakeOrientation(type.Index, index, angle, outline, tolerance, type.Perimeter,
+                type.Flush);
     }
 
     private static Shape? ReadPerimeter(PartGeometrySnapshot geometry) =>
@@ -171,17 +185,18 @@ internal static class PartCatalog
     }
 
     private static Orientation MakeOrientation(int typeIndex, int index, double angle, PathD outline,
-        double tolerance, Shape perimeter)
+        double tolerance, Shape perimeter, bool flush)
     {
         var bounds = Clipper.GetBounds(outline);
-        // Curves retain flattening-error padding. For lines, use analytic endpoint bounds:
-        // polygon cleanup can discard short-edge chains and shrink the material's true extent.
+        // Curves retain flattening-error padding unless sides may touch. For lines, use analytic
+        // endpoint bounds: polygon cleanup can discard short-edge chains and shrink the
+        // material's true extent.
         var padding = tolerance;
-        if (perimeter.Entities.All(e => e.Type == EntityType.Line))
+        var nominal = (Shape)perimeter.Clone();
+        nominal.Rotate(angle);
+        var box = nominal.BoundingBox;
+        if (flush || perimeter.Entities.All(e => e.Type == EntityType.Line))
         {
-            var nominal = (Shape)perimeter.Clone();
-            nominal.Rotate(angle);
-            var box = nominal.BoundingBox;
             bounds = new RectD(box.Left, box.Bottom, box.Right, box.Top);
             padding = 0;
         }
@@ -193,6 +208,7 @@ internal static class PartCatalog
             Outline = outline,
             Tolerance = tolerance,
             Padding = padding,
+            Sides = flush ? box : null,
             MinX = bounds.left - padding,
             MinY = bounds.top - padding, // Clipper RectD: top is the minimum Y.
             MaxX = bounds.right + padding,

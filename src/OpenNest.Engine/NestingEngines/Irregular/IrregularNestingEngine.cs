@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Adapters;
+using OpenNest.Engine.Jobs.Placement;
+using OpenNest.Geometry;
 
 namespace OpenNest.Engine.NestingEngines.Irregular;
 
@@ -201,7 +203,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     {
         ArgumentNullException.ThrowIfNull(job);
         token.ThrowIfCancellationRequested();
-        var types = PartCatalog.Build(job);
+        var types = PartCatalog.Build(job, FlushSides.Apply(job));
         using var solver = new Solver(this, job, types, progress, token);
         var demand = solver.PlaceableDemand();
         var search = new Search(this, job, types, solver, demand, progress, token);
@@ -712,11 +714,38 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         foreach (var sheet in plan.Sheets)
         {
             token.ThrowIfCancellationRequested();
-            builder.AddSheet(sheet.Stock, sheet.Parts.Select(p =>
-                (types[p.Orientation.TypeIndex].Part.Id, p.X, p.Y, p.Orientation.Rotation)));
+            builder.AddSheet(sheet.Stock, Poses(types, SeamsClosed(job, types, sheet)));
         }
         token.ThrowIfCancellationRequested();
         return builder.Build(plan.Reason);
+    }
+
+    private static IEnumerable<(string, double, double, double)> Poses(
+        IReadOnlyList<PartType> types, IReadOnlyList<Placed> parts) =>
+        parts.Select(p =>
+            (types[p.Orientation.TypeIndex].Part.Id, p.X, p.Y, p.Orientation.Rotation));
+
+    /// <summary>The sheet's parts with their seams closed where sides may touch, when the layout
+    /// check passes the result; else as they are.</summary>
+    private static IReadOnlyList<Placed> SeamsClosed(NestJob job, IReadOnlyList<PartType> types,
+        SheetFill sheet)
+    {
+        if (sheet.Parts.Count == 0 || !types.Any(t => t.Flush))
+            return sheet.Parts;
+        var closed = WithoutSeams(sheet);
+        var alone = new NestJobResultBuilder(job, null);
+        alone.AddSheet(sheet.Stock, Poses(types, closed));
+        var result = alone.Build(NestJobStopReason.Completed);
+        return NestLayoutCheck.Violations(job, result).Count == 0 ? closed : sheet.Parts;
+    }
+
+    private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet)
+    {
+        var boxes = sheet.Parts
+            .Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom)).ToList();
+        var moves = SeamCloser.Moves(boxes, Array.Empty<Box>(), sheet.Stock.WorkArea);
+        return sheet.Parts
+            .Select((p, i) => p with { X = p.X + moves[i].X, Y = p.Y + moves[i].Y }).ToList();
     }
 
     /// <summary>Exercises the production physical-tail lifecycle from a test-owned incumbent.
@@ -753,7 +782,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>The result of a plan made on a solver of this engine's, given the whole demand.</summary>
     private NestJobResult ForTesting(NestJob job, Func<Solver, int[], Plan> plan)
     {
-        var types = PartCatalog.Build(job);
+        var types = PartCatalog.Build(job, FlushSides.Apply(job));
         using var solver = new Solver(this, job, types, null, default);
         return BuildResult(job, types, plan(solver, types.Select(t => t.Part.Quantity).ToArray()), null, default);
     }

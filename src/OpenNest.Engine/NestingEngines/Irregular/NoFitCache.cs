@@ -77,7 +77,7 @@ internal sealed class NoFitCache
         var best = inflated.OrderByDescending(p => System.Math.Abs(Clipper.Area(p))).First();
         if (!Clipper.IsPositive(best))
             best.Reverse();
-        return best;
+        return o.Sides == null ? best : FlushSides.Cut(best, o.Sides);
     }
 
     private Nfp Build(Orientation fixedPart, Orientation moving)

@@ -11,6 +11,15 @@ Curved outlines retain conservative flattening-error padding. This does not rela
 footprints, no-fit polygons or layout validation tolerances; a part extending beyond the accepted
 work-area bounds remains invalid.
 
+On a job whose every sheet is a rectangle with no part spacing, straight sides touch instead
+(`FlushSides`): each orientation's bounds are its exact box and its footprint is cut to that box,
+rounded outward to Clipper's 0.0001 grid. No material lies past the box, so the flattening margin
+is kept on every curve inside it. Each finished sheet's seams are then closed (`SeamCloser`): gaps
+up to 0.0005 between facing boxes go, parts whose boxes overlap move together, and a sheet whose
+closed layout fails the layout check is kept as packed, a hair apart.
+Only sides on a part's box coincide; a slanted or recessed side keeps the margin. A job with an
+outlined sheet, or with spacing on any sheet, keeps the margins.
+
 Irregular fills gaps and open notches using outer profiles; as an engine it does not place parts
 inside enclosed cutouts, but its packer also fills one cutout for the pre-pass described under
 [Filling cutouts](filling-cutouts.md). For a part with two or more copies it also offers its best-fit
@@ -222,9 +231,10 @@ scatters the smallest parts into the gaps between groups.
   grid unit (0.0001) wider than the part spacing and certified at the spacing as the layout check
   and the runner judge it (`NestLayoutCheck.KeepsSpacing`): a pair the spacing outlines put too
   close is rejected only when the native contours agree. The outlines circumscribe arcs by more than
-  the spacing slack, so certified on the outlines alone (`Clears`, as blocks and pairs still are) a
-  part whose rounded end sits the spacing from its neighbor lost its band at every length. On a job
-  of two round-ended links, keeping the larger link's band ends the layout at 63.9 rather than 68.7.
+  the spacing slack, so certified on the outlines alone (`Clears`, as pairs, and
+  blocks with a spacing, still are) a part whose rounded end sits the spacing from its neighbor
+  lost its band at every length. On a job of two round-ended links, keeping the larger link's band
+  ends the layout at 63.9 rather than 68.7.
   Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches
   of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the
   search asks again just short of its length, where Fill has to choose another (at most as many

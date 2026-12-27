@@ -42,6 +42,22 @@ public static class Shapes
         return program;
     }
 
+    /// <summary>Rectangle with every corner rounded to radius <paramref name="r"/>.</summary>
+    public static Program RoundedRectangle(double w, double h, double r)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(r, 0));
+        program.Codes.Add(new LinearMove(w - r, 0));
+        program.Codes.Add(new ArcMove(w, r, w - r, r, RotationType.CCW));
+        program.Codes.Add(new LinearMove(w, h - r));
+        program.Codes.Add(new ArcMove(w - r, h, w - r, h - r, RotationType.CCW));
+        program.Codes.Add(new LinearMove(r, h));
+        program.Codes.Add(new ArcMove(0, h - r, r, h - r, RotationType.CCW));
+        program.Codes.Add(new LinearMove(0, r));
+        program.Codes.Add(new ArcMove(r, 0, r, r, RotationType.CCW));
+        return program;
+    }
+
     /// <summary>Round head of radius <paramref name="head"/> on a stem <paramref name="stem"/>
     /// wide and <paramref name="length"/> long, the stem's foot centered on the origin.</summary>
     public static Program Lollipop(double head, double stem, double length)

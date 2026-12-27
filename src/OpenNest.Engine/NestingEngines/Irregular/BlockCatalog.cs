@@ -604,13 +604,13 @@ internal sealed class BlockCatalog : IDisposable
     /// the spacing outlines put too close is rejected only when the native contours agree. The
     /// outlines circumscribe arcs by more than the spacing slack, so without the confirmation a
     /// part with a rounded end set exactly the spacing from its neighbor fails, and a band of it
-    /// is lost at every length. Without spacing there is no gap to confirm, only overlap, which
-    /// the outlines decide either way.
+    /// is lost at every length. Without spacing every pair is confirmed: the outlines are rounded
+    /// to a grid, so parts that touch off that grid would fail.
     /// </summary>
     private static bool KeepSpacing(JobPartGeometry geometry, NestJobPlacement[] poses, double spacing,
         bool confirmed, CancellationToken token)
     {
-        confirmed &= spacing > 0;
+        confirmed |= spacing <= 0;
         // Each member outlined once, not once per pair it is tested in.
         var prepared = poses.Select(p => NestLayoutCheck.Prepare(geometry, p, spacing)).ToArray();
         for (var i = 0; i < poses.Length; i++)
