@@ -173,6 +173,7 @@ public static class PlateLeftoverFill
 
             if (accepted.Count == 0)
                 continue;
+            accepted = SeamsClosed(plate, occupants, accepted, caps);
             var check = Check(plate, occupants, accepted, caps);
             violations.AddRange(check.Select(v => $"Plate {index + 1}: {v}"));
             fills.Add(new LeftoverPlateFill(plate, occupants.AsReadOnly(), accepted.AsReadOnly())
@@ -360,6 +361,28 @@ public static class PlateLeftoverFill
         const double slack = 1e-6;
         return (region.Length + slack >= size.Length && region.Width + slack >= size.Width)
             || (region.Length + slack >= size.Width && region.Width + slack >= size.Length);
+    }
+
+    /// <summary>
+    /// <paramref name="accepted"/> with the gaps rounding left between neighbors closed
+    /// (<see cref="SeamCloser"/>), so at part spacing 0 their edges coincide. The parts already on
+    /// the plate stay. The parts are returned as they are when the spacing is positive, or when
+    /// moving them would break a rule.
+    /// </summary>
+    private static List<Part> SeamsClosed(Plate plate, List<Part> occupants, List<Part> accepted,
+        IReadOnlyDictionary<Drawing, int> caps)
+    {
+        if (plate.PartSpacing > 0)
+            return accepted;
+        var fixedBoxes = occupants.Where(part => !part.BaseDrawing.IsCutOff)
+            .Select(part => part.BoundingBox).ToList();
+        var moves = SeamCloser.Moves(accepted.Select(part => part.BoundingBox).ToList(),
+            fixedBoxes, plate.WorkArea());
+        var closed = accepted.Select((part, i) => part.CloneAtOffset(moves[i])).ToList();
+        var clear = PlateFillService.CertifyClear(plate, plate.WorkArea(), closed, null, null,
+            KeepOuts(plate));
+        return clear.Count == closed.Count && Check(plate, occupants, closed, caps).Count == 0
+            ? closed : accepted;
     }
 
     /// <summary>The whole-job layout rules on the plate's parts plus the proposal, the parts
