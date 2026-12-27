@@ -8,8 +8,9 @@ steps:
   - wait_window: {title: ^Fill Remaining Space$, as: fill}
   - wait: 1
   # Tick Gusset, then L Bracket at a ratio of 2 (a grid needs F2 before posted characters).
-  - keys: {window: fill, id: partsGrid, text: '{SPACE}{DOWN}{SPACE}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{F2}^a2{ENTER}'}
-  - wait: 1
+  - keys: {window: fill, id: partsGrid, text: '{SPACE}{DOWN}{SPACE}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{F2}^a2{ENTER}'}
+  # Room for is counted in the background.
+  - wait: 60
   - capture: {name: fill-remaining-parts, window: fill}
   - click: {window: fill, id: fillButton}
   - wait_window: {title: ^Review Fill Remaining Space, as: review, timeout: 240}

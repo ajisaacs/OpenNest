@@ -177,6 +177,12 @@ extras can be a few more.
 for, so reports don't show it as extra. One **Edit > Undo** takes back the parts and the
 new Required.
 
+**Room for** shows how many of each part would fit if it were the only one ticked, so you can
+tell a customer what's possible before they pick. OpenNest counts one part at a time, ticked
+parts first; **...** means a part isn't counted yet. You don't have to wait for the counts to
+click **Fill**. Two parts share the space, so don't add their numbers together. **?** means
+the count failed.
+
 Outlined sheets aren't filled; the window and the review say which plates were left out.
 On a plate with cut-offs, a drop the cut-offs already free is left alone.
 
