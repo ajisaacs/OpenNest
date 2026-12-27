@@ -281,6 +281,12 @@ Check the result before accepting:
   picked. Exclude the rest by hand.
 - Nothing is deleted. Excluded lines can be included again from the same right-click
   menu.
+- Some drawings keep the part in a block. OpenNest leaves blocks out when it reads a file,
+  so such a drawing can come in with the part missing, or empty. **Extract Part** shows
+  the blocks that could be a part: pick the part and **Keep Part** adds its blocks to the
+  drawing and stops offering the others. Blocks holding text, blocks inside other blocks
+  and blocks placed mirrored or stretched are not shown, and bend lines and etch marks
+  inside a block are not brought in.
 - No **Extract Part** button means OpenNest found no view to suggest: the drawing has no
   dimensions it can read, no closed outline, or nothing drawn outside the part. It can also
   mean the border was taken for the part; untick the border's layer under **Layers** and the

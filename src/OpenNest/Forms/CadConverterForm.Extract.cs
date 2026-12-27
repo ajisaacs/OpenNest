@@ -6,13 +6,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Controls;
+using OpenNest.Converters;
 using OpenNest.Geometry;
+using OpenNest.IO;
 
 namespace OpenNest.Forms
 {
     // Extracting the part from a full drawing: a sheet with a border, a title block and several
     // views. The view the dimensions measure is proposed, the user confirms or picks another,
-    // and everything else is excluded, never deleted.
+    // and everything else is excluded, never deleted. Block inserts that could be the part are
+    // not in the item: the preview shows them, and Keep Part brings in the one it keeps.
     public partial class CadConverterForm
     {
         private static readonly Color OutsidePartColor = Color.LightGray;
@@ -27,6 +30,7 @@ namespace OpenNest.Forms
         private int viewsVersion;
         private bool hasEntitiesOutsidePart;
         private DrawingView pickedView;
+        private HashSet<Entity> previewedBlocks = new();
 
         /// <summary>
         /// The views found on the shown item, once the background search has finished; null
@@ -41,7 +45,8 @@ namespace OpenNest.Forms
         internal Task ViewsSearch { get; private set; } = Task.CompletedTask;
 
         /// <summary>
-        /// Whether the shown item has a proposed part with something drawn outside it.
+        /// Whether the shown item has a proposed part and something to do about it: the item
+        /// shows something outside it, or the file has block inserts not yet brought in.
         /// </summary>
         internal bool CanExtract => CurrentViews?.Proposed != null && hasEntitiesOutsidePart;
 
@@ -119,7 +124,7 @@ namespace OpenNest.Forms
         }
 
         // Finds the item's views off the UI thread, as the parts search does, and offers
-        // Extract Part when a view is proposed and something is drawn outside it.
+        // Extract Part when a view is proposed and there is something to do about it.
         internal void RefreshExtractable(FileListItem item)
         {
             var version = ++viewsVersion;
@@ -136,8 +141,9 @@ namespace OpenNest.Forms
             var outlines = Outlines(item);
             var points = DimensionPoints(item);
             var texts = TextPoints(item);
+            var blocks = BlockOutlines(item);
             var shown = item.Entities.Where(IsShown).ToList();
-            ViewsSearch = Task.Run(() => FindViews(outlines, points, texts, shown))
+            ViewsSearch = Task.Run(() => FindViews(outlines, points, texts, blocks, shown))
                 .ContinueWith(
                     t =>
                     {
@@ -155,12 +161,18 @@ namespace OpenNest.Forms
         }
 
         private static (DrawingViews Views, bool AnyOutside) FindViews(
-            List<Entity> outlines, List<Vector> points, List<Vector> texts, List<Entity> shown)
+            List<Entity> outlines,
+            List<Vector> points,
+            List<Vector> texts,
+            List<List<Entity>> blocks,
+            List<Entity> shown)
         {
-            var views = DrawingViews.Find(outlines, points, texts);
+            var views = DrawingViews.Find(outlines, points, texts, blocks);
             var proposed = views.Proposed;
+            // Block inserts are not in the item yet: Keep Part brings in or drops each one.
             var anyOutside = proposed != null
-                && shown.Any(entity => !DrawingViews.Holds(proposed, entity));
+                && (blocks.Count > 0
+                    || shown.Any(entity => !DrawingViews.Holds(proposed, entity)));
             return (views, anyOutside);
         }
 
@@ -176,6 +188,22 @@ namespace OpenNest.Forms
                 .Where(text => !text.IsReplacedByBendNote(item.Bends))
                 .Select(text => text.Position)
                 .ToList() ?? new List<Vector>();
+
+        private static IEnumerable<Entity> BlockEntities(FileListItem item) =>
+            item.BlockParts.SelectMany(part => part.Entities);
+
+        // What each block insert draws that could outline a part, one list an insert.
+        private static List<List<Entity>> BlockOutlines(FileListItem item) =>
+            item.BlockParts
+                .Select(part => part.Entities.Where(EntityRoles.CanOutline).ToList())
+                .ToList();
+
+        // The item's own entities are all shown when it loads, whatever the file hides.
+        private static void Show(Entity entity)
+        {
+            entity.IsVisible = true;
+            entity.Layer.IsVisible = true;
+        }
 
         private static bool IsShown(Entity entity) =>
             entity.Layer is { IsVisible: true } && entity.IsVisible;
@@ -197,6 +225,10 @@ namespace OpenNest.Forms
         {
             if (!CanExtract || IsExtracting)
                 return false;
+            previewedBlocks = BlockEntities(CurrentItem).ToHashSet();
+            foreach (var entity in previewedBlocks)
+                Show(entity);
+            entityView1.Entities.AddRange(previewedBlocks);
             ShowPicked(CurrentViews.Proposed);
             return true;
         }
@@ -220,7 +252,8 @@ namespace OpenNest.Forms
         /// <summary>
         /// Excludes every shown entity outside the picked view, as excluding them by hand does,
         /// so including them again brings them back. What a layer filter hides is left alone.
-        /// Returns false outside the preview.
+        /// A block insert drawing any of the view joins the item first; the other inserts are
+        /// dropped, as import dropped them. Returns false outside the preview.
         /// </summary>
         internal bool KeepPart()
         {
@@ -229,12 +262,52 @@ namespace OpenNest.Forms
             if (item == null || view == null)
                 return false;
 
+            var kept = BlocksDrawing(view, item);
+            var hadBlocks = item.BlockParts.Count > 0;
+            EndExtractPreview();
+            item.BlockParts = new List<BlockPart>();
+            BringIn(item, kept);
+
             var outside = item.Entities
                 .Where(entity => IsShown(entity) && !DrawingViews.Holds(view, entity))
                 .ToList();
-            EndExtractPreview();
-            OnEntityActionRequested(this, new EntityActionEventArgs(EntityAction.Exclude, outside));
+            if (outside.Count > 0)
+                OnEntityActionRequested(
+                    this, new EntityActionEventArgs(EntityAction.Exclude, outside));
+            else if (hadBlocks)
+                OnFilterChanged(this, EventArgs.Empty);
             return true;
+        }
+
+        // What the inserts drawing any of the view draw: the view itself, or a hole in it.
+        private static List<Entity> BlocksDrawing(DrawingView view, FileListItem item) =>
+            item.BlockParts
+                .Where(part => part.Entities.Any(entity => DrawingViews.Holds(view, entity)))
+                .SelectMany(part => part.Entities)
+                .ToList();
+
+        // Shows the item's entities, with the block inserts while they are previewed.
+        private void ShowEntities(FileListItem item)
+        {
+            entityView1.Entities.Clear();
+            entityView1.Entities.AddRange(item.Entities);
+            entityView1.Entities.AddRange(previewedBlocks);
+        }
+
+        // Adds block geometry to the item for good, as converting a text to geometry does.
+        private void BringIn(FileListItem item, List<Entity> entities)
+        {
+            if (entities.Count == 0)
+                return;
+
+            item.Entities.AddRange(entities);
+            item.OriginalEntities?.AddRange(entities);
+            item.EntityCount = item.Entities.Count;
+            item.Bounds = item.Entities.GetBoundingBox();
+            ShowEntities(item);
+            filterPanel.LoadItem(item.Entities, item.Bends);
+            lblDimensions.Text = $"{item.Bounds.Width:0.#} x {item.Bounds.Length:0.#}";
+            lblEntityCount.Text = $"{item.EntityCount} entities";
         }
 
         /// <summary>Leaves the preview with the item as it was.</summary>
@@ -255,6 +328,8 @@ namespace OpenNest.Forms
                 return;
             }
             pickedView = null;
+            entityView1.Entities.RemoveAll(previewedBlocks.Contains);
+            previewedBlocks = new HashSet<Entity>();
             ShowExtractable();
             RefreshPartPreview();
         }
@@ -263,7 +338,7 @@ namespace OpenNest.Forms
         {
             var partColor = HoleTableForm.ColorFor(0);
             var colors = new Dictionary<Guid, Color>();
-            foreach (var entity in item.Entities)
+            foreach (var entity in item.Entities.Concat(BlockEntities(item)))
                 colors.TryAdd(
                     entity.Id, DrawingViews.Holds(view, entity) ? partColor : OutsidePartColor);
 

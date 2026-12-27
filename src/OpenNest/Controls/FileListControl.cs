@@ -50,6 +50,12 @@ namespace OpenNest.Controls
         public List<LabeledRegion> Labels { get; set; } = new();
 
         /// <summary>
+        /// The file's block inserts that could be the part, which import left out of
+        /// <see cref="Entities"/>; Extract Part shows them and brings in the one that is kept.
+        /// </summary>
+        public List<IO.BlockPart> BlockParts { get; set; } = new();
+
+        /// <summary>
         /// The dimensions the source file carries, compared with its geometry at import; a file
         /// with one that differs is flagged in the list.
         /// </summary>

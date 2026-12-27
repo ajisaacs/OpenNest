@@ -135,7 +135,7 @@ namespace OpenNest.Forms
                 var result = CadImporter.Import(file, options);
                 if (result.Warnings.Count > 0)
                     ReportImportWarnings(file, result.Warnings);
-                if (result.Entities.Count == 0)
+                if (result.Entities.Count == 0 && result.BlockParts.Count == 0)
                     return;
 
                 var item = new FileListItem
@@ -152,6 +152,7 @@ namespace OpenNest.Forms
                     Texts = ExtractTexts(result.Document),
                     Labels = result.Labels,
                     DimensionFindings = result.CheckDimensions(),
+                    BlockParts = result.BlockParts,
                 };
 
                 if (InvokeRequired)
@@ -423,8 +424,7 @@ namespace OpenNest.Forms
 
             item.Bends.RemoveAt(index);
             Bend.UpdateEtchEntities(item.Entities, item.Bends);
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             entityView1.Bends = item.Bends;
             entityView1.SelectedBendIndex = -1;
             filterPanel.LoadItem(item.Entities, item.Bends);
@@ -450,8 +450,7 @@ namespace OpenNest.Forms
             bend.Radius = dialog.BendRadius;
 
             Bend.UpdateEtchEntities(item.Entities, item.Bends);
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
             entityView1.Invalidate();
@@ -644,8 +643,7 @@ namespace OpenNest.Forms
             line.IsVisible = false;
             item.Bends.Add(bend);
             Bend.UpdateEtchEntities(item.Entities, item.Bends);
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
             RefreshDimensions(item);
@@ -773,8 +771,7 @@ namespace OpenNest.Forms
             }
 
             item.EntityCount = item.Entities.Count;
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             lblEntityCount.Text = $"{item.EntityCount} entities";
         }
 
@@ -1239,8 +1236,7 @@ namespace OpenNest.Forms
             item.EntityCount = item.Entities.Count;
             item.Bounds = item.Entities.GetBoundingBox();
 
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             entityView1.Texts = item.Texts;
             filterPanel.LoadItem(item.Entities, item.Bends);
             RefreshDimensions(item);
@@ -1466,8 +1462,7 @@ namespace OpenNest.Forms
                 return;
 
             item.EntityCount = item.Entities.Count;
-            entityView1.Entities.Clear();
-            entityView1.Entities.AddRange(item.Entities);
+            ShowEntities(item);
             filterPanel.LoadItem(item.Entities, item.Bends);
             lblEntityCount.Text = $"{item.EntityCount} entities";
             OnFilterChanged(this, EventArgs.Empty);

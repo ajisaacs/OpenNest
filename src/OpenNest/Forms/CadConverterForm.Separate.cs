@@ -28,7 +28,7 @@ namespace OpenNest.Forms
         // The outlines that make parts: shown entities that cut, on material layers.
         private static List<Entity> Outlines(FileListItem item) =>
             item.Entities
-                .Where(e => e.Layer is { IsVisible: true } && e.IsVisible
+                .Where(e => IsShown(e)
                     && SpecialLayers.IsMaterial(e.Layer)
                     && EntityRoles.Of(e, item.EntityRoles) == EntityRole.Cut)
                 .ToList();
