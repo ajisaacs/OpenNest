@@ -21,8 +21,22 @@ namespace OpenNest.Geometry
         /// understates a gap by at most twice this, a tenth of <see cref="SpacingOutline.SpacingSlack"/>.</summary>
         public const double ChordTolerance = SpacingOutline.SpacingSlack / 20;
 
+        /// <summary>Chord tolerance of the contours that judge touching parts; see
+        /// <see cref="Overlaps"/>.</summary>
+        public const double ContactChordTolerance = Tolerance.Epsilon / 2;
+
+        /// <summary>
+        /// How deep two parts may read into each other and still count as touching: the flattening
+        /// of two facing arcs, each circumscribed by up to <see cref="ContactChordTolerance"/>,
+        /// plus the geometry tolerance that slides stop at. A contour also understates a concave
+        /// arc by one chord tolerance, so true material never overlaps by more than this plus two
+        /// of those, 0.00003.
+        /// </summary>
+        public const double ContactDepth = 2 * ContactChordTolerance + Tolerance.Epsilon;
+
         private Polygon perimeter;
         private List<Polygon> holes;
+        private Vector? core;
         private List<Line> perimeterLines;
         private List<List<Line>> holeLines;
 
@@ -88,6 +102,38 @@ namespace OpenNest.Geometry
         /// a cutout or outside: with no boundary crossing, one part is inside the other.</summary>
         public bool Nested(NativeContours other) =>
             other.InMaterial(perimeter.Vertices[0]) || InMaterial(other.perimeter.Vertices[0]);
+
+        /// <summary>A part's contours for <see cref="Overlaps"/>, flattened at
+        /// <see cref="ContactChordTolerance"/>.</summary>
+        public static NativeContours ForContact(ShapeProfile profile, Vector location) =>
+            Of(profile, location, ContactChordTolerance);
+
+        /// <summary>
+        /// True when two parts allowed to touch share material deeper than
+        /// <see cref="ContactDepth"/>: one's boundary runs that far into the other's material, or
+        /// their boundaries coincide and one lies on the other. The depth is the distance to the
+        /// nearest boundary, so a corner that crosses another a hair from both tips reads as deep
+        /// as the tips are wide there. Both must come from <see cref="ForContact"/>. Unlike
+        /// <see cref="TooClose"/>, which measures a gap, this tells contact from overlap.
+        /// </summary>
+        public bool Overlaps(NativeContours other) =>
+            RunsInto(other) || other.RunsInto(this)
+            // Neither boundary enters the other's material, so each core tells for its whole part.
+            || other.InMaterial(Core) || InMaterial(other.Core);
+
+        private bool RunsInto(NativeContours other)
+        {
+            var boundary = Near(other.Edges, Bounds, ContactDepth);
+            return Near(Edges, other.Bounds, 0).Any(edge =>
+                BoundaryDepth.Exceeds(edge, boundary, ContactDepth, other.InMaterial));
+        }
+
+        private IEnumerable<Line> Edges =>
+            perimeterLines.Concat(holeLines.SelectMany(hole => hole));
+
+        /// <summary>A point well inside the material, away from every boundary.</summary>
+        private Vector Core => core ??= PolyLabel.Find(perimeter, holes,
+            PolyLabel.ThicknessPrecision(perimeter, holes));
 
         /// <summary>These contours moved by <paramref name="offset"/>, reusing the flattening.</summary>
         public NativeContours Translated(Vector offset) => Transformed(0, offset);
@@ -171,7 +217,7 @@ namespace OpenNest.Geometry
         private bool InMaterial(Vector point) =>
             perimeter.ContainsPoint(point) && !holes.Any(hole => hole.ContainsPoint(point));
 
-        private static List<Line> Near(List<Line> lines, Box other, double reach) =>
+        private static List<Line> Near(IEnumerable<Line> lines, Box other, double reach) =>
             lines.Where(line =>
                 System.Math.Min(line.StartPoint.X, line.EndPoint.X) <= other.Right + reach
                 && System.Math.Max(line.StartPoint.X, line.EndPoint.X) >= other.Left - reach

@@ -56,6 +56,23 @@ starting at (5.5, 2), a slide to the left must stop after 4.375. Testing endpoin
 - The layout check's spacing outline circumscribes arcs by more than its slack, so it confirms
   each pair it flags on the native contours (`NativeContours`) before reporting it.
 
+## Touching parts at zero spacing
+
+Without part spacing, neighbors may share an edge, so the layout check has no gap to measure. Its
+outlines are rounded to a 0.0001 grid, and parts that touch exactly with sides off that grid (1/32
+sizes, or any odd angle) read there as overlapping. The check therefore judges each pair the
+outlines flag on unrounded contours (`NativeContours.Overlaps`, flattened at 0.000005): the pair is
+an overlap when either part's boundary runs more than 0.00002 into the other's material, measured
+to the nearest boundary, or when the boundaries coincide and one part lies on the other. That limit
+is the flattening error of two facing arcs plus the geometry tolerance (0.00001) that slides stop
+at. The outlines still choose the pairs, and their overlap test ignores shared areas of up to about
+0.00001 square units, so a sharp corner may enter a neighbor deeper than the limit unflagged.
+
+`NestLayoutCheck.Clears`, which engines certify with, reads the outlines alone and stays stricter.
+The runner's candidate validation, `PlateFillService.CertifyClear`, `PartOverlapChecker` and the
+material-overlap diagnostics test zero spacing by shared area on their own unrounded polygons, so
+near the limit they can differ from the layout check either way.
+
 ## Tests
 
 ```bash

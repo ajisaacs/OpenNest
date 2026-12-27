@@ -128,7 +128,8 @@ shows the first three check categories, even when there are no findings:
   `NativeContours`). The review warns only when that gap falls short of the spacing by more
   than `SpacingSlack`, which lets interactive fills that place arcs exactly at the spacing
   pass. Auto Nest's layout check and the whole-job runner's candidate validation confirm the
-  same way, so all three agree. Zero spacing allows contact.
+  same way, so all three agree. Zero spacing allows contact, and this check then does nothing:
+  parts that share material are reported as overlaps.
   Two members of one [common-line group](common-line-cutting.md) are held to the group's kerf
   instead (they are placed one kerf apart on purpose); the finding then names that kerf.
   A part inside another's cutout is held to the spacing from the hole edge. Cut-offs and

@@ -54,4 +54,67 @@ public class NativeContoursTests
         Assert.True(inner.Nested(outer));
         Assert.False(outer.Nested(apart));
     }
+
+    private static ShapeProfile Disc(double radius) =>
+        new(new List<Entity> { new Circle(Vector.Zero, radius) });
+
+    private static bool Overlap(ShapeProfile first, ShapeProfile second, Vector at)
+    {
+        var a = NativeContours.ForContact(first, Vector.Zero);
+        var b = NativeContours.ForContact(second, at);
+        Assert.Equal(a.Overlaps(b), b.Overlaps(a));
+        return a.Overlaps(b);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0.00001, false)]
+    [InlineData(0.00003, true)]
+    [InlineData(0.01, true)]
+    public void Overlaps_ComparesTheDepthOfFlatSidesWithTheLimit(double depth, bool expected)
+    {
+        var part = Rectangle(1.09375, 0.53125);
+
+        Assert.Equal(expected, Overlap(part, part, new Vector(1.09375 - depth, 0.2)));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0.00004, true)]
+    public void Overlaps_AllowsForTheFlatteningOfTwoFacingArcs(double depth, bool expected)
+    {
+        for (var degrees = 0; degrees < 360; degrees += 7)
+        {
+            var angle = degrees * System.Math.PI / 180;
+            var at = new Vector(System.Math.Cos(angle), System.Math.Sin(angle)) * (2.5 - depth);
+
+            Assert.Equal(expected, Overlap(Disc(1.5), Disc(1), at));
+        }
+    }
+
+    [Fact]
+    public void Overlaps_FindsIdenticalContainedAndCrossingParts()
+    {
+        var bar = Rectangle(4, 1);
+
+        Assert.True(Overlap(bar, bar, Vector.Zero));
+        Assert.True(Overlap(Disc(1), Disc(1), Vector.Zero));
+        Assert.True(Overlap(bar, Rectangle(1, 0.5), new Vector(1, 0.25)));
+        Assert.True(Overlap(bar, Rectangle(1, 0.5), Vector.Zero)); // In a corner, two sides shared.
+        Assert.True(Overlap(bar, Rectangle(1, 4), new Vector(1, -2))); // No corner inside either.
+    }
+
+    [Fact]
+    public void Overlaps_AllowsASlugInItsOwnCutout()
+    {
+        var frame = new ShapeProfile(new List<Entity>
+        {
+            new Circle(Vector.Zero, 3), new Circle(Vector.Zero, 1),
+        });
+
+        Assert.False(Overlap(frame, Disc(1), Vector.Zero));
+        Assert.False(Overlap(frame, Disc(0.5), new Vector(0.5, 0)));
+        Assert.True(Overlap(frame, Disc(0.5), new Vector(0.501, 0)));
+        Assert.True(Overlap(frame, frame, Vector.Zero));
+    }
 }

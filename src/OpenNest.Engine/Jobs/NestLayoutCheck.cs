@@ -171,13 +171,14 @@ public static class NestLayoutCheck
     }
 
     /// <summary>
-    /// The layout check's spacing verdict for two prepared parts, prepared with the same positive
-    /// spacing: true unless the leftmost part's inflated outline overlaps the other's raw outline
-    /// (ties inflate <paramref name="a"/>) and their <see cref="NativeContours"/> confirm the gap
-    /// is short of the spacing by more than the slack. The whole-job runner validates candidates
-    /// with it, so it accepts exactly the pairs <see cref="Violations(NestJob, NestJobResult)"/>
-    /// accepts. Unlike <see cref="Clears(PreparedPlacement, JobPartGeometry, NestJobPlacement)"/>,
-    /// it does not reject arcs the outline alone puts too close.
+    /// The layout check's spacing verdict for two parts prepared with the same spacing: true unless
+    /// the leftmost part's inflated outline overlaps the other's raw outline (ties inflate
+    /// <paramref name="a"/>) and their <see cref="NativeContours"/> confirm that the gap is short
+    /// of the spacing by more than the slack or, without spacing, that they share material. The
+    /// whole-job runner validates candidates at a positive spacing with it, so it accepts exactly
+    /// the pairs <see cref="Violations(NestJob, NestJobResult)"/> accepts. Unlike
+    /// <see cref="Clears(PreparedPlacement, JobPartGeometry, NestJobPlacement)"/>, it does not
+    /// reject arcs or off-grid sides the outline alone puts too close.
     /// </summary>
     internal static bool KeepsSpacing(PreparedPlacement a, PreparedPlacement b)
     {
@@ -186,8 +187,18 @@ public static class NestLayoutCheck
             : (a, b);
         return !BoxesTouch(left.Inflated.Perimeter.BoundingBox, right.Raw.Perimeter.BoundingBox)
             || !Overlaps(left.Inflated, right.Raw)
-            || !left.Native.TooClose(right.Native, left.Spacing);
+            || !IsConfirmed(left, right);
     }
+
+    /// <summary>
+    /// Whether two parts the outlines flag really are too close. The outlines circumscribe arcs by
+    /// more than the slack and are rounded to the Clipper grid, so the unrounded contours decide:
+    /// the gap where a spacing is enforced, or the material shared where parts may touch.
+    /// </summary>
+    private static bool IsConfirmed(PreparedPlacement a, PreparedPlacement b) =>
+        a.InflateBy > Tolerance.Epsilon
+            ? a.Native.TooClose(b.Native, a.Spacing)
+            : a.Contact.Overlaps(b.Contact);
 
     /// <summary>A part at a pose with its outlines prepared once; see
     /// <see cref="Prepare(JobPartGeometry, NestJobPlacement, double)"/>.</summary>
@@ -197,6 +208,7 @@ public static class NestLayoutCheck
         private readonly Vector location;
         private SpacingOutline inflated;
         private NativeContours native;
+        private NativeContours contact;
 
         internal PreparedPlacement(ShapeProfile profile, Vector location, SpacingOutline raw, double spacing)
         {
@@ -217,6 +229,7 @@ public static class NestLayoutCheck
             inflated ??= InflateBy > Tolerance.Epsilon ? Outline(profile, location, InflateBy) : Raw;
 
         internal NativeContours Native => native ??= NativeContours.Of(profile, location);
+        internal NativeContours Contact => contact ??= NativeContours.ForContact(profile, location);
     }
 
     /// <summary>
@@ -671,8 +684,8 @@ public static class NestLayoutCheck
     /// nested inside another part's cutout (part-in-part) is legal as long as
     /// it clears the cutout's edge by the spacing. Pairs are pruned with an
     /// X-sorted sweep over bounding boxes so only neighbors reach the
-    /// polygon clipper. A pair the outlines flag at a positive spacing is
-    /// reported only when <see cref="NativeContours"/> confirm it.
+    /// polygon clipper. A pair the outlines flag is reported only when
+    /// <see cref="IsConfirmed"/>.
     /// </summary>
     private static void ValidateSpacing(
         List<Part> parts,
@@ -689,38 +702,23 @@ public static class NestLayoutCheck
             foreach (var group in commonLines)
                 foreach (var member in group.Members)
                     groupOf.TryAdd(member, group);
-        var profiles = new ShapeProfile[parts.Count];
-        var raw = new SpacingOutline[parts.Count];
-        var inflated = new SpacingOutline[parts.Count];
-        var native = new NativeContours[parts.Count];
-        var inflateBy = InflationFor(spacing);
-
-        for (var i = 0; i < parts.Count; i++)
-        {
-            profiles[i] = Profile(parts[i]);
-            if (profiles[i] == null)
-                continue;
-            raw[i] = Outline(profiles[i], parts[i].Location, 0);
-            inflated[i] = inflateBy > Tolerance.Epsilon
-                ? Outline(profiles[i], parts[i].Location, inflateBy)
-                : raw[i];
-        }
+        var prepared = parts.Select(part => Prepare(part, spacing)).ToArray();
 
         var order = Enumerable
             .Range(0, parts.Count)
-            .Where(i => raw[i] != null && inflated[i] != null)
-            .OrderBy(i => raw[i].Perimeter.BoundingBox.Left)
+            .Where(i => prepared[i]?.Inflated != null)
+            .OrderBy(i => prepared[i].Raw.Perimeter.BoundingBox.Left)
             .ToList();
 
         for (var a = 0; a < order.Count; a++)
         {
             var i = order[a];
-            var reach = inflated[i].Perimeter.BoundingBox;
+            var reach = prepared[i].Inflated.Perimeter.BoundingBox;
 
             for (var b = a + 1; b < order.Count; b++)
             {
                 var j = order[b];
-                var other = raw[j].Perimeter.BoundingBox;
+                var other = prepared[j].Raw.Perimeter.BoundingBox;
 
                 // Sorted by Left, so nothing further along can reach part i either.
                 if (other.Left > reach.Right + Tolerance.Epsilon)
@@ -736,36 +734,36 @@ public static class NestLayoutCheck
                 // Inflating one side by the full spacing covers both cases: part j
                 // inside part i's (shrunk) cutout, or part i's inflated outline
                 // inside part j's raw cutout.
-                if (!Overlaps(inflated[i], raw[j]))
+                if (!Overlaps(prepared[i].Inflated, prepared[j].Raw))
                     continue;
 
                 if (groupOf.TryGetValue(parts[i], out var shared)
                     && groupOf.TryGetValue(parts[j], out var partnerGroup) && ReferenceEquals(shared, partnerGroup))
                 {
-                    native[i] ??= NativeContours.Of(profiles[i], parts[i].Location);
-                    native[j] ??= NativeContours.Of(profiles[j], parts[j].Location);
-                    if (native[i].TooClose(native[j], shared.Kerf))
+                    if (prepared[i].Native.TooClose(prepared[j].Native, shared.Kerf))
                         result.Add(
                             $"'{DisplayName(parts[i], requirements)}' and '{DisplayName(parts[j], requirements)}' share a common line but are closer than its kerf ({shared.Kerf:F4})"
                         );
                     continue;
                 }
 
-                // The outline circumscribes arcs by more than the slack, so confirm a spacing
-                // candidate on the native contours. Zero spacing has no gap to confirm.
-                if (inflateBy > Tolerance.Epsilon)
-                {
-                    native[i] ??= NativeContours.Of(profiles[i], parts[i].Location);
-                    native[j] ??= NativeContours.Of(profiles[j], parts[j].Location);
-                    if (!native[i].TooClose(native[j], spacing))
-                        continue;
-                }
+                if (!IsConfirmed(prepared[i], prepared[j]))
+                    continue;
 
                 result.Add(
                     $"'{DisplayName(parts[i], requirements)}' and '{DisplayName(parts[j], requirements)}' are closer than the required spacing ({spacing:F3})"
                 );
             }
         }
+    }
+
+    /// <summary>A placed part prepared for the spacing check; null when it has no closed
+    /// perimeter.</summary>
+    private static PreparedPlacement Prepare(Part part, double spacing)
+    {
+        var profile = Profile(part);
+        var raw = profile == null ? null : Outline(profile, part.Location, 0);
+        return raw == null ? null : new PreparedPlacement(profile, part.Location, raw, spacing);
     }
 
     /// <summary>
