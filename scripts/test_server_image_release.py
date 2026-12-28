@@ -199,6 +199,62 @@ class RegistrySafety(unittest.TestCase):
                     release.preflight(client, "1.2.3", SHA)
 
 
+class PagedTagList(unittest.TestCase):
+    """GHCR lists 100 tags a page and links to the next one (observed 2026-12-27)."""
+    FIRST = release.registry_path("tags/list")
+    NEXT = "/v2/" + release.REGISTRY_NAME + "/tags/list?last=%s&n=100"
+
+    def link(self, last):
+        return "<" + self.NEXT % last + '>; rel="next"'
+
+    def page(self, tags, link=None):
+        return response(200, {"name": release.REGISTRY_NAME, "tags": tags}, {"link": link} if link else {})
+
+    def client(self, first, others=None):
+        client = RegistrySafety().preflight_client()
+        client.responses[self.FIRST] = first
+        for last, answer in (others or {}).items():
+            client.responses["https://ghcr.io" + self.NEXT % last] = answer
+        return client
+
+    def test_every_page_is_read(self):
+        client = self.client(self.page(["a", "b"], self.link("b")),
+                             {"b": self.page(["c"], self.link("c")), "c": self.page(["d"])})
+        self.assertEqual(release.listed_tags(client, client.get(self.FIRST)), ["a", "b", "c", "d"])
+        self.assertEqual(release.preflight(client, "1.2.3", SHA), {"package": release.IMAGE, "visibility": "public"})
+
+    def test_an_immutable_tag_on_a_later_page_is_refused(self):
+        for tag in ("1.2.3", "sha-" + SHA):
+            client = self.client(self.page(["a"], self.link("a")), {"a": self.page([tag])})
+            with self.subTest(tag=tag), self.assertRaisesRegex(release.ReleaseError, "existing immutable tag"):
+                release.preflight(client, "1.2.3", SHA)
+
+    def test_a_bad_later_page_fails_closed(self):
+        for bad in (release.ReleaseError("network"), response(401, {}), response(404, {}), response(200, {}),
+                    response(200, {"name": "other/image", "tags": []}), self.page([1])):
+            client = self.client(self.page(["a"], self.link("a")), {"a": bad})
+            with self.subTest(bad=bad), self.assertRaises(release.ReleaseError):
+                release.preflight(client, "1.2.3", SHA)
+
+    def test_only_a_next_link_within_this_tag_list_is_followed(self):
+        path = self.NEXT % "a"
+        for link in ("<https://example.com" + path + '>; rel="next"', "<//example.com" + path + '>; rel="next"',
+                     '</v2/other/image/tags/list?last=a>; rel="next"', "<" + path + '>; rel="prev"',
+                     "<" + path.replace("tags/list", "manifests/x") + '>; rel="next"', path, "<>",
+                     self.link("a") + ", " + self.link("b")):
+            client = self.client(self.page(["a"], link))
+            with self.subTest(link=link), self.assertRaisesRegex(release.ReleaseError, "incomplete registry tag list"):
+                release.preflight(client, "1.2.3", SHA)
+            self.assertEqual(client.calls[-1], self.FIRST)
+
+    def test_an_endless_list_is_refused(self):
+        client = self.client(self.page(["a"], self.link("a")), {"a": self.page(["a"], self.link("a"))})
+        with self.assertRaisesRegex(release.ReleaseError, "incomplete registry tag list"):
+            release.preflight(client, "1.2.3", SHA)
+        # The repository, the package and the first page, then a bounded number of next links.
+        self.assertEqual(len(client.calls), 3 + release.MAX_TAG_PAGES)
+
+
 class ReadbackSafety(unittest.TestCase):
     def fixture(self):
         blob = encoded(config())

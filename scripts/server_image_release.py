@@ -253,6 +253,35 @@ class Client:
         return result
 
 
+# GHCR sends 100 tags a page, and every green master push adds one.
+MAX_TAG_PAGES = 200
+NEXT_TAG_PAGE = re.compile(r'<(/v2/' + re.escape(REGISTRY_NAME) + r'/tags/list\?[^<>\s]+)>; *rel="?next"?')
+
+
+def tag_page(status, body):
+    require(status == 200, "existing package registry read access unproven")
+    data = json_body(body)
+    require(isinstance(data, dict) and data.get("name") == REGISTRY_NAME and "tags" in data and
+            (data["tags"] is None or (isinstance(data["tags"], list) and
+             all(isinstance(tag, str) for tag in data["tags"]))), "malformed registry tag list")
+    return data["tags"] or []
+
+
+def listed_tags(client, first_response):
+    """Every tag, following GHCR's next links. A list that cannot be finished is refused."""
+    tags = []
+    page = first_response
+    for _ in range(MAX_TAG_PAGES):
+        status, headers, body = page
+        tags += tag_page(status, body)
+        if "link" not in headers:
+            return tags
+        following = NEXT_TAG_PAGE.fullmatch(headers["link"])
+        require(following, "incomplete registry tag list")
+        page = client.get("https://ghcr.io" + following[1])
+    raise ReleaseError("incomplete registry tag list")
+
+
 def preflight(client, release_version, sha, reserved_tags=None):
     status, _, body = client.get(REPO_API)
     repo = json_body(body)
@@ -264,15 +293,10 @@ def preflight(client, release_version, sha, reserved_tags=None):
         # A package hidden from this token would still have a registry repository.
         require(absent(*tags_response), "package metadata missing but registry repository exists")
         return {"package": IMAGE, "visibility": "public", "first_publication": True}
-    require(tags_response[0] == 200, "existing package registry read access unproven")
-    data = json_body(tags_response[2])
-    require(isinstance(data, dict) and data.get("name") == REGISTRY_NAME and
-            (data.get("tags") is None or (isinstance(data.get("tags"), list) and
-             all(isinstance(tag, str) for tag in data["tags"]))), "malformed registry tag list")
-    require("tags" in data and "link" not in tags_response[1], "incomplete registry tag list")
+    existing_tags = listed_tags(client, tags_response)
     if reserved_tags is None:
         reserved_tags = immutable_tags("release", release_version, sha)
-    require(not any(tag in (data["tags"] or []) for tag in reserved_tags), "refusing existing immutable tag")
+    require(not any(tag in existing_tags for tag in reserved_tags), "refusing existing immutable tag")
     for tag in reserved_tags:
         require(absent(*client.get(registry_path("manifests/" + tag))), "refusing existing immutable tag")
     return {"package": IMAGE, "visibility": "public"}
