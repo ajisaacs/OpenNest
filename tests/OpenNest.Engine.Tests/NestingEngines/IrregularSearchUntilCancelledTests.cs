@@ -71,17 +71,20 @@ public class IrregularSearchUntilCancelledTests
     public void ASolveThatCanEndUnlimitedReportsNoQuickPlan()
     {
         // The quick plan belongs to a solve that ends only at its limit: without the option, or
-        // without a token that can cancel it, the plans reported are the usual ones.
+        // without a token that can cancel it, the plans reported are the usual ones. The last sheet
+        // is banded beside the search and reported when that finishes, so which plans are reported
+        // then depends on the machine's speed, though the result does not; this runs without it.
+        static IrregularNestingEngine Engine() => new() { BandLastSheet = false };
         var plain = new Recorder();
-        var plainResult = new IrregularNestingEngine().Solve(MixedJob(false), plain);
-        var quick = new IrregularNestingEngine().QuickPlanForTesting(MixedJob(false));
+        var plainResult = Engine().Solve(MixedJob(false), plain);
+        var quick = Engine().QuickPlanForTesting(MixedJob(false));
         Assert.DoesNotContain(plain.All, p => Placements(p).SequenceEqual(Placements(quick)));
 
         using var cancel = new CancellationTokenSource();
         var cancellable = new Recorder();
         var flagged = new Recorder();
-        var cancellableResult = new IrregularNestingEngine().Solve(MixedJob(false), cancellable, cancel.Token);
-        var flaggedResult = new IrregularNestingEngine().Solve(MixedJob(true), flagged);
+        var cancellableResult = Engine().Solve(MixedJob(false), cancellable, cancel.Token);
+        var flaggedResult = Engine().Solve(MixedJob(true), flagged);
 
         foreach (var (recorder, result) in new[] { (cancellable, cancellableResult), (flagged, flaggedResult) })
         {
