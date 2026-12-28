@@ -648,8 +648,9 @@ namespace OpenNest.Controls
                 var state = g.Save();
                 g.TranslateTransform(pos.X, pos.Y);
 
+                // CAD turns text counterclockwise; the screen, with Y down, turns clockwise.
                 if (text.Rotation != 0)
-                    g.RotateTransform((float)OpenNest.Math.Angle.ToDegrees(text.Rotation));
+                    g.RotateTransform(-(float)Angle.ToDegrees(text.Rotation));
 
                 sf.Alignment = text.HAlign;
                 sf.LineAlignment = text.VAlign;
