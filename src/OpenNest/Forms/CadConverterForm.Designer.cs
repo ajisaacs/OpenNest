@@ -15,6 +15,7 @@ namespace OpenNest.Forms
 
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             mainSplit = new System.Windows.Forms.SplitContainer();
             fileList = new OpenNest.Controls.FileListControl();
             viewTabs = new System.Windows.Forms.TabControl();
@@ -29,20 +30,34 @@ namespace OpenNest.Forms
             txtCustomer = new System.Windows.Forms.TextBox();
             lblDimensions = new System.Windows.Forms.Label();
             lblEntityCount = new System.Windows.Forms.Label();
-            btnSplit = new System.Windows.Forms.Button();
+            drawingPanel = new System.Windows.Forms.TableLayoutPanel();
+            sizePanel = new System.Windows.Forms.FlowLayoutPanel();
             btnSimplify = new System.Windows.Forms.Button();
             btnSeparate = new System.Windows.Forms.Button();
-            chkPreviewParts = new System.Windows.Forms.CheckBox();
+            btnMakeDrawings = new System.Windows.Forms.Button();
+            btnCancelSeparate = new System.Windows.Forms.Button();
             separateGroup = new System.Windows.Forms.FlowLayoutPanel();
-            btnExport = new System.Windows.Forms.Button();
+            fixDivider = new System.Windows.Forms.Label();
             btnDimension = new System.Windows.Forms.CheckBox();
             btnHoleTable = new System.Windows.Forms.Button();
             btnDimensionCheck = new System.Windows.Forms.Button();
-            btnLabelBox = new System.Windows.Forms.Button();
-            chkShowOriginal = new System.Windows.Forms.CheckBox();
-            chkLabels = new System.Windows.Forms.CheckBox();
-            lblDetect = new System.Windows.Forms.Label();
-            cboBendDetector = new System.Windows.Forms.ComboBox();
+            menuDivider = new System.Windows.Forms.Label();
+            btnTools = new System.Windows.Forms.Button();
+            btnView = new System.Windows.Forms.Button();
+            toolsMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            mnuSplit = new System.Windows.Forms.ToolStripMenuItem();
+            mnuScale = new System.Windows.Forms.ToolStripMenuItem();
+            mnuFlip = new System.Windows.Forms.ToolStripMenuItem();
+            mnuSimplify = new System.Windows.Forms.ToolStripMenuItem();
+            mnuLabelBox = new System.Windows.Forms.ToolStripMenuItem();
+            mnuFindLabelBox = new System.Windows.Forms.ToolStripMenuItem();
+            mnuTurnLabelBox = new System.Windows.Forms.ToolStripMenuItem();
+            mnuLevelLabelBox = new System.Windows.Forms.ToolStripMenuItem();
+            mnuRemoveLabelBox = new System.Windows.Forms.ToolStripMenuItem();
+            mnuExport = new System.Windows.Forms.ToolStripMenuItem();
+            viewMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            mnuShowOriginal = new System.Windows.Forms.ToolStripMenuItem();
+            mnuShowLabels = new System.Windows.Forms.ToolStripMenuItem();
             tabProgram = new System.Windows.Forms.TabPage();
             programEditor = new OpenNest.Controls.ProgramEditorControl();
             bottomPanel1 = new OpenNest.Controls.BottomPanel();
@@ -58,6 +73,10 @@ namespace OpenNest.Forms
             cadViewSplit.Panel1.SuspendLayout();
             cadViewSplit.Panel2.SuspendLayout();
             cadViewSplit.SuspendLayout();
+            drawingPanel.SuspendLayout();
+            sizePanel.SuspendLayout();
+            toolsMenu.SuspendLayout();
+            viewMenu.SuspendLayout();
             detailBar.SuspendLayout();
             separateGroup.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numQuantity).BeginInit();
@@ -75,6 +94,7 @@ namespace OpenNest.Forms
             // mainSplit.Panel1
             // 
             mainSplit.Panel1.Controls.Add(fileList);
+            mainSplit.Panel1.Controls.Add(drawingPanel);
             mainSplit.Panel1MinSize = 200;
             // 
             // mainSplit.Panel2
@@ -172,24 +192,15 @@ namespace OpenNest.Forms
             detailBar.AutoSize = true;
             detailBar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             detailBar.BackColor = System.Drawing.Color.FromArgb(245, 245, 245);
-            detailBar.Controls.Add(lblQty);
-            detailBar.Controls.Add(numQuantity);
-            detailBar.Controls.Add(lblCust);
-            detailBar.Controls.Add(txtCustomer);
-            detailBar.Controls.Add(lblDimensions);
-            detailBar.Controls.Add(lblEntityCount);
             detailBar.Controls.Add(separateGroup);
-            detailBar.Controls.Add(btnSplit);
             detailBar.Controls.Add(btnSimplify);
-            detailBar.Controls.Add(btnExport);
+            detailBar.Controls.Add(fixDivider);
             detailBar.Controls.Add(btnDimension);
             detailBar.Controls.Add(btnHoleTable);
             detailBar.Controls.Add(btnDimensionCheck);
-            detailBar.Controls.Add(btnLabelBox);
-            detailBar.Controls.Add(chkShowOriginal);
-            detailBar.Controls.Add(chkLabels);
-            detailBar.Controls.Add(lblDetect);
-            detailBar.Controls.Add(cboBendDetector);
+            detailBar.Controls.Add(menuDivider);
+            detailBar.Controls.Add(btnTools);
+            detailBar.Controls.Add(btnView);
             detailBar.Dock = System.Windows.Forms.DockStyle.Bottom;
             detailBar.Location = new System.Drawing.Point(0, 606);
             detailBar.Name = "detailBar";
@@ -197,46 +208,72 @@ namespace OpenNest.Forms
             detailBar.Size = new System.Drawing.Size(546, 36);
             detailBar.TabIndex = 1;
             // 
+            // drawingPanel
+            // 
+            drawingPanel.AutoSize = true;
+            drawingPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            drawingPanel.BackColor = System.Drawing.Color.FromArgb(245, 245, 245);
+            drawingPanel.ColumnCount = 2;
+            drawingPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            drawingPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            drawingPanel.Controls.Add(lblQty, 0, 0);
+            drawingPanel.Controls.Add(numQuantity, 1, 0);
+            drawingPanel.Controls.Add(lblCust, 0, 1);
+            drawingPanel.Controls.Add(txtCustomer, 1, 1);
+            drawingPanel.Controls.Add(sizePanel, 0, 2);
+            drawingPanel.SetColumnSpan(sizePanel, 2);
+            drawingPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
+            drawingPanel.Name = "drawingPanel";
+            drawingPanel.Padding = new System.Windows.Forms.Padding(4, 6, 4, 4);
+            drawingPanel.RowCount = 3;
+            drawingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            drawingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            drawingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            drawingPanel.TabIndex = 1;
+            // 
+            // sizePanel
+            // 
+            sizePanel.AutoSize = true;
+            sizePanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            sizePanel.Controls.Add(lblDimensions);
+            sizePanel.Controls.Add(lblEntityCount);
+            sizePanel.Margin = new System.Windows.Forms.Padding(0);
+            sizePanel.Name = "sizePanel";
+            sizePanel.TabIndex = 4;
+            // 
             // lblQty
             // 
+            lblQty.Anchor = System.Windows.Forms.AnchorStyles.Left;
             lblQty.AutoSize = true;
             lblQty.Font = new System.Drawing.Font("Segoe UI", 9F);
-            lblQty.Location = new System.Drawing.Point(6, 9);
-            lblQty.Margin = new System.Windows.Forms.Padding(2, 3, 0, 0);
             lblQty.Name = "lblQty";
-            lblQty.Size = new System.Drawing.Size(29, 15);
             lblQty.TabIndex = 0;
-            lblQty.Text = "Qty:";
+            lblQty.Text = "Qty";
             // 
             // numQuantity
             // 
             numQuantity.Font = new System.Drawing.Font("Segoe UI", 9F);
-            numQuantity.Location = new System.Drawing.Point(37, 6);
-            numQuantity.Margin = new System.Windows.Forms.Padding(2, 0, 8, 0);
             numQuantity.Maximum = new decimal(new int[] { 9999, 0, 0, 0 });
             numQuantity.Minimum = new decimal(new int[] { 0, 0, 0, 0 });
             numQuantity.Name = "numQuantity";
-            numQuantity.Size = new System.Drawing.Size(50, 23);
+            numQuantity.Size = new System.Drawing.Size(70, 23);
             numQuantity.TabIndex = 1;
             numQuantity.Value = new decimal(new int[] { 1, 0, 0, 0 });
             // 
             // lblCust
             // 
+            lblCust.Anchor = System.Windows.Forms.AnchorStyles.Left;
             lblCust.AutoSize = true;
             lblCust.Font = new System.Drawing.Font("Segoe UI", 9F);
-            lblCust.Location = new System.Drawing.Point(97, 9);
-            lblCust.Margin = new System.Windows.Forms.Padding(2, 3, 0, 0);
             lblCust.Name = "lblCust";
-            lblCust.Size = new System.Drawing.Size(62, 15);
             lblCust.TabIndex = 2;
-            lblCust.Text = "Customer:";
+            lblCust.Text = "Customer";
             // 
             // txtCustomer
             // 
+            txtCustomer.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtCustomer.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             txtCustomer.Font = new System.Drawing.Font("Segoe UI", 9F);
-            txtCustomer.Location = new System.Drawing.Point(161, 6);
-            txtCustomer.Margin = new System.Windows.Forms.Padding(2, 0, 8, 0);
             txtCustomer.Name = "txtCustomer";
             txtCustomer.Size = new System.Drawing.Size(100, 23);
             txtCustomer.TabIndex = 3;
@@ -246,119 +283,101 @@ namespace OpenNest.Forms
             lblDimensions.AutoSize = true;
             lblDimensions.Font = new System.Drawing.Font("Segoe UI", 9F);
             lblDimensions.ForeColor = System.Drawing.Color.Gray;
-            lblDimensions.Location = new System.Drawing.Point(271, 9);
-            lblDimensions.Margin = new System.Windows.Forms.Padding(2, 3, 8, 0);
+            lblDimensions.Margin = new System.Windows.Forms.Padding(3, 3, 8, 3);
             lblDimensions.Name = "lblDimensions";
-            lblDimensions.Size = new System.Drawing.Size(0, 15);
-            lblDimensions.TabIndex = 4;
+            lblDimensions.TabIndex = 0;
             // 
             // lblEntityCount
             // 
             lblEntityCount.AutoSize = true;
             lblEntityCount.Font = new System.Drawing.Font("Segoe UI", 9F);
             lblEntityCount.ForeColor = System.Drawing.Color.Gray;
-            lblEntityCount.Location = new System.Drawing.Point(281, 9);
-            lblEntityCount.Margin = new System.Windows.Forms.Padding(2, 3, 8, 0);
+            lblEntityCount.Margin = new System.Windows.Forms.Padding(3, 3, 8, 3);
             lblEntityCount.Name = "lblEntityCount";
-            lblEntityCount.Size = new System.Drawing.Size(0, 15);
-            lblEntityCount.TabIndex = 5;
+            lblEntityCount.TabIndex = 1;
             // 
             // btnSeparate
             // 
             btnSeparate.AutoSize = true;
-            btnSeparate.BackColor = System.Drawing.Color.FromArgb(60, 120, 60);
-            btnSeparate.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(60, 120, 60);
             btnSeparate.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnSeparate.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnSeparate.ForeColor = System.Drawing.Color.White;
-            btnSeparate.Margin = new System.Windows.Forms.Padding(0);
-            btnSeparate.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
+            btnSeparate.Margin = new System.Windows.Forms.Padding(0, 0, 4, 0);
             btnSeparate.Name = "btnSeparate";
-            btnSeparate.Size = new System.Drawing.Size(85, 27);
-            btnSeparate.TabIndex = 1;
-            btnSeparate.Text = "Separate...";
-            btnSeparate.UseVisualStyleBackColor = false;
+            btnSeparate.Size = new System.Drawing.Size(75, 27);
+            btnSeparate.TabIndex = 0;
+            btnSeparate.Text = "Separate";
+            btnSeparate.Click += OnSeparateClicked;
+            // 
+            // btnMakeDrawings
+            // 
+            btnMakeDrawings.AutoSize = true;
+            btnMakeDrawings.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnMakeDrawings.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnMakeDrawings.Margin = new System.Windows.Forms.Padding(0, 0, 4, 0);
+            btnMakeDrawings.Name = "btnMakeDrawings";
+            btnMakeDrawings.Size = new System.Drawing.Size(75, 27);
+            btnMakeDrawings.TabIndex = 1;
+            btnMakeDrawings.Text = "Make Drawings";
+            btnMakeDrawings.Click += OnMakeDrawingsClicked;
+            // 
+            // btnCancelSeparate
+            // 
+            btnCancelSeparate.AutoSize = true;
+            btnCancelSeparate.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnCancelSeparate.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnCancelSeparate.Margin = new System.Windows.Forms.Padding(0, 0, 4, 0);
+            btnCancelSeparate.Name = "btnCancelSeparate";
+            btnCancelSeparate.Size = new System.Drawing.Size(75, 27);
+            btnCancelSeparate.TabIndex = 2;
+            btnCancelSeparate.Text = "Cancel";
+            btnCancelSeparate.Click += OnCancelSeparateClicked;
             // 
             // separateGroup
             // 
             separateGroup.AutoSize = true;
             separateGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            separateGroup.Controls.Add(chkPreviewParts);
             separateGroup.Controls.Add(btnSeparate);
-            separateGroup.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            separateGroup.Controls.Add(btnMakeDrawings);
+            separateGroup.Controls.Add(btnCancelSeparate);
+            separateGroup.Margin = new System.Windows.Forms.Padding(0, 0, 4, 4);
             separateGroup.Name = "separateGroup";
-            separateGroup.TabIndex = 6;
+            separateGroup.TabIndex = 1;
             separateGroup.Visible = false;
             separateGroup.WrapContents = false;
-            // 
-            // chkPreviewParts
-            // 
-            chkPreviewParts.Appearance = System.Windows.Forms.Appearance.Button;
-            chkPreviewParts.AutoSize = true;
-            chkPreviewParts.BackColor = System.Drawing.Color.White;
-            chkPreviewParts.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(60, 120, 60);
-            chkPreviewParts.FlatAppearance.CheckedBackColor = System.Drawing.Color.FromArgb(200, 228, 200);
-            chkPreviewParts.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            chkPreviewParts.Font = new System.Drawing.Font("Segoe UI", 9F);
-            chkPreviewParts.ForeColor = System.Drawing.Color.FromArgb(40, 95, 40);
-            chkPreviewParts.Margin = new System.Windows.Forms.Padding(0);
-            chkPreviewParts.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
-            chkPreviewParts.Name = "chkPreviewParts";
-            chkPreviewParts.Size = new System.Drawing.Size(60, 27);
-            chkPreviewParts.TabIndex = 0;
-            chkPreviewParts.Text = "Preview Parts";
-            chkPreviewParts.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            chkPreviewParts.CheckedChanged += OnPreviewPartsChanged;
-            // 
-            // btnSplit
-            // 
-            btnSplit.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btnSplit.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnSplit.Location = new System.Drawing.Point(289, 6);
-            btnSplit.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
-            btnSplit.Name = "btnSplit";
-            btnSplit.Size = new System.Drawing.Size(60, 27);
-            btnSplit.TabIndex = 6;
-            btnSplit.Text = "Split...";
             // 
             // btnSimplify
             // 
             btnSimplify.AutoSize = true;
             btnSimplify.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnSimplify.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnSimplify.Location = new System.Drawing.Point(359, 6);
-            btnSimplify.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            btnSimplify.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
             btnSimplify.Name = "btnSimplify";
             btnSimplify.Size = new System.Drawing.Size(75, 27);
-            btnSimplify.TabIndex = 7;
-            btnSimplify.Text = "Simplify...";
+            btnSimplify.TabIndex = 2;
+            btnSimplify.Text = "Simplify";
+            btnSimplify.Visible = false;
             btnSimplify.Click += OnSimplifyClick;
             // 
-            // btnExport
+            // fixDivider
             // 
-            btnExport.AutoSize = true;
-            btnExport.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btnExport.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnExport.Location = new System.Drawing.Point(444, 6);
-            btnExport.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
-            btnExport.Name = "btnExport";
-            btnExport.Size = new System.Drawing.Size(76, 27);
-            btnExport.TabIndex = 8;
-            btnExport.Text = "Export...";
-            btnExport.Click += OnExportClick;
+            fixDivider.BackColor = System.Drawing.Color.FromArgb(200, 200, 200);
+            fixDivider.Margin = new System.Windows.Forms.Padding(2, 3, 10, 4);
+            fixDivider.Name = "fixDivider";
+            fixDivider.Size = new System.Drawing.Size(1, 21);
+            fixDivider.TabIndex = 3;
+            fixDivider.Visible = false;
             // 
             // btnDimension
             // 
+            btnDimension.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
             btnDimension.Appearance = System.Windows.Forms.Appearance.Button;
-            btnDimension.AutoSize = true;
             btnDimension.FlatAppearance.CheckedBackColor = System.Drawing.Color.FromArgb(255, 214, 140);
             btnDimension.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnDimension.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnDimension.Location = new System.Drawing.Point(530, 6);
-            btnDimension.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            btnDimension.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
             btnDimension.Name = "btnDimension";
-            btnDimension.Size = new System.Drawing.Size(76, 27);
-            btnDimension.TabIndex = 8;
+            btnDimension.Size = new System.Drawing.Size(80, 27);
+            btnDimension.TabIndex = 4;
             btnDimension.Text = "Dimension";
             btnDimension.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
@@ -367,11 +386,10 @@ namespace OpenNest.Forms
             btnHoleTable.AutoSize = true;
             btnHoleTable.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnHoleTable.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnHoleTable.Location = new System.Drawing.Point(530, 6);
-            btnHoleTable.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            btnHoleTable.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
             btnHoleTable.Name = "btnHoleTable";
             btnHoleTable.Size = new System.Drawing.Size(60, 27);
-            btnHoleTable.TabIndex = 8;
+            btnHoleTable.TabIndex = 5;
             btnHoleTable.Text = "Holes...";
             btnHoleTable.Click += OnHoleTableClick;
             // 
@@ -380,71 +398,137 @@ namespace OpenNest.Forms
             btnDimensionCheck.AutoSize = true;
             btnDimensionCheck.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btnDimensionCheck.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnDimensionCheck.Location = new System.Drawing.Point(600, 6);
-            btnDimensionCheck.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
+            btnDimensionCheck.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
             btnDimensionCheck.Name = "btnDimensionCheck";
             btnDimensionCheck.Size = new System.Drawing.Size(96, 27);
-            btnDimensionCheck.TabIndex = 8;
+            btnDimensionCheck.TabIndex = 6;
             btnDimensionCheck.Text = "Check Dims...";
             btnDimensionCheck.Click += OnDimensionCheckClick;
             // 
-            // btnLabelBox
+            // menuDivider
             // 
-            btnLabelBox.AutoSize = true;
-            btnLabelBox.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btnLabelBox.Font = new System.Drawing.Font("Segoe UI", 9F);
-            btnLabelBox.Location = new System.Drawing.Point(600, 6);
-            btnLabelBox.Margin = new System.Windows.Forms.Padding(0, 0, 10, 4);
-            btnLabelBox.Name = "btnLabelBox";
-            btnLabelBox.Size = new System.Drawing.Size(86, 27);
-            btnLabelBox.TabIndex = 8;
-            btnLabelBox.Text = "Label Box...";
-            btnLabelBox.Click += OnLabelBoxClick;
+            menuDivider.BackColor = System.Drawing.Color.FromArgb(200, 200, 200);
+            menuDivider.Margin = new System.Windows.Forms.Padding(2, 3, 10, 4);
+            menuDivider.Name = "menuDivider";
+            menuDivider.Size = new System.Drawing.Size(1, 21);
+            menuDivider.TabIndex = 7;
             // 
-            // chkShowOriginal
+            // btnTools
             // 
-            chkShowOriginal.AutoSize = true;
-            chkShowOriginal.Font = new System.Drawing.Font("Segoe UI", 9F);
-            chkShowOriginal.Location = new System.Drawing.Point(536, 9);
-            chkShowOriginal.Margin = new System.Windows.Forms.Padding(6, 3, 0, 0);
-            chkShowOriginal.Name = "chkShowOriginal";
-            chkShowOriginal.Size = new System.Drawing.Size(68, 19);
-            chkShowOriginal.TabIndex = 9;
-            chkShowOriginal.Text = "Original";
-            chkShowOriginal.CheckedChanged += OnShowOriginalChanged;
+            btnTools.AutoSize = true;
+            btnTools.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnTools.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnTools.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
+            btnTools.Name = "btnTools";
+            btnTools.Size = new System.Drawing.Size(60, 27);
+            btnTools.TabIndex = 8;
+            btnTools.Text = "Tools ▾";
+            btnTools.Click += OnToolsClicked;
             // 
-            // chkLabels
+            // btnView
             // 
-            chkLabels.AutoSize = true;
-            chkLabels.Font = new System.Drawing.Font("Segoe UI", 9F);
-            chkLabels.Location = new System.Drawing.Point(610, 9);
-            chkLabels.Margin = new System.Windows.Forms.Padding(6, 3, 0, 0);
-            chkLabels.Name = "chkLabels";
-            chkLabels.Size = new System.Drawing.Size(59, 19);
-            chkLabels.TabIndex = 10;
-            chkLabels.Text = "Labels";
-            chkLabels.CheckedChanged += OnLabelsChanged;
+            btnView.AutoSize = true;
+            btnView.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            btnView.Font = new System.Drawing.Font("Segoe UI", 9F);
+            btnView.Margin = new System.Windows.Forms.Padding(0, 0, 8, 4);
+            btnView.Name = "btnView";
+            btnView.Size = new System.Drawing.Size(60, 27);
+            btnView.TabIndex = 9;
+            btnView.Text = "View ▾";
+            btnView.Click += OnViewClicked;
             // 
-            // lblDetect
+            // toolsMenu
             // 
-            lblDetect.AutoSize = true;
-            lblDetect.Font = new System.Drawing.Font("Segoe UI", 9F);
-            lblDetect.Location = new System.Drawing.Point(671, 9);
-            lblDetect.Margin = new System.Windows.Forms.Padding(2, 3, 0, 0);
-            lblDetect.Name = "lblDetect";
-            lblDetect.Size = new System.Drawing.Size(42, 15);
-            lblDetect.TabIndex = 7;
-            lblDetect.Text = "Bends:";
+            toolsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuSplit, mnuScale, mnuFlip, mnuSimplify, new System.Windows.Forms.ToolStripSeparator(), mnuLabelBox, new System.Windows.Forms.ToolStripSeparator(), mnuExport });
+            toolsMenu.Name = "toolsMenu";
+            toolsMenu.Opening += OnToolsMenuOpening;
             // 
-            // cboBendDetector
+            // mnuSplit
             // 
-            cboBendDetector.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            cboBendDetector.Font = new System.Drawing.Font("Segoe UI", 9F);
-            cboBendDetector.Location = new System.Drawing.Point(715, 6);
-            cboBendDetector.Margin = new System.Windows.Forms.Padding(2, 0, 0, 0);
-            cboBendDetector.Name = "cboBendDetector";
-            cboBendDetector.Size = new System.Drawing.Size(90, 23);
-            cboBendDetector.TabIndex = 8;
+            mnuSplit.Name = "mnuSplit";
+            mnuSplit.Text = "Split...";
+            mnuSplit.ToolTipText = "Cut a part too big for your sheets into pieces";
+            mnuSplit.Click += OnSplitClicked;
+            // 
+            // mnuScale
+            // 
+            mnuScale.Name = "mnuScale";
+            mnuScale.Text = "Scale...";
+            mnuScale.Enabled = false;
+            mnuScale.ToolTipText = "Not available yet";
+            // 
+            // mnuFlip
+            // 
+            mnuFlip.Name = "mnuFlip";
+            mnuFlip.Text = "Flip";
+            mnuFlip.Enabled = false;
+            mnuFlip.ToolTipText = "Not available yet";
+            // 
+            // mnuSimplify
+            // 
+            mnuSimplify.Name = "mnuSimplify";
+            mnuSimplify.Text = "Simplify...";
+            mnuSimplify.ToolTipText = "Replace runs of short lines with arcs";
+            mnuSimplify.Click += OnSimplifyClick;
+            // 
+            // mnuLabelBox
+            // 
+            mnuLabelBox.Name = "mnuLabelBox";
+            mnuLabelBox.Text = "Label Box";
+            mnuLabelBox.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuFindLabelBox, mnuTurnLabelBox, mnuLevelLabelBox, new System.Windows.Forms.ToolStripSeparator(), mnuRemoveLabelBox });
+            // 
+            // mnuFindLabelBox
+            // 
+            mnuFindLabelBox.Name = "mnuFindLabelBox";
+            mnuFindLabelBox.Text = "Find Best Location";
+            mnuFindLabelBox.ToolTipText = "Put the etched part number on the roomiest flat spot";
+            mnuFindLabelBox.Click += OnFindLabelBoxClicked;
+            // 
+            // mnuTurnLabelBox
+            // 
+            mnuTurnLabelBox.Name = "mnuTurnLabelBox";
+            mnuTurnLabelBox.Text = "Rotate 90°";
+            mnuTurnLabelBox.Click += OnTurnLabelBoxClicked;
+            // 
+            // mnuLevelLabelBox
+            // 
+            mnuLevelLabelBox.Name = "mnuLevelLabelBox";
+            mnuLevelLabelBox.Text = "Make Horizontal";
+            mnuLevelLabelBox.Click += OnLevelLabelBoxClicked;
+            // 
+            // mnuRemoveLabelBox
+            // 
+            mnuRemoveLabelBox.Name = "mnuRemoveLabelBox";
+            mnuRemoveLabelBox.Text = "Remove";
+            mnuRemoveLabelBox.Click += OnRemoveLabelBoxClicked;
+            // 
+            // mnuExport
+            // 
+            mnuExport.Name = "mnuExport";
+            mnuExport.Text = "Export...";
+            mnuExport.ToolTipText = "Save the drawing as DXF, DWG or SVG";
+            mnuExport.Click += OnExportClick;
+            // 
+            // viewMenu
+            // 
+            viewMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuShowOriginal, mnuShowLabels });
+            viewMenu.Name = "viewMenu";
+            // 
+            // mnuShowOriginal
+            // 
+            mnuShowOriginal.Name = "mnuShowOriginal";
+            mnuShowOriginal.Text = "Original";
+            mnuShowOriginal.CheckOnClick = true;
+            mnuShowOriginal.CheckedChanged += OnShowOriginalChanged;
+            mnuShowOriginal.ToolTipText = "Show the file as it was read, faded behind the drawing";
+            // 
+            // mnuShowLabels
+            // 
+            mnuShowLabels.Name = "mnuShowLabels";
+            mnuShowLabels.Text = "Labels";
+            mnuShowLabels.CheckOnClick = true;
+            mnuShowLabels.CheckedChanged += OnLabelsChanged;
+            mnuShowLabels.ToolTipText = "Number each entity";
             // 
             // tabProgram
             // 
@@ -525,6 +609,12 @@ namespace OpenNest.Forms
             cadViewSplit.ResumeLayout(false);
             separateGroup.ResumeLayout(false);
             separateGroup.PerformLayout();
+            sizePanel.ResumeLayout(false);
+            sizePanel.PerformLayout();
+            drawingPanel.ResumeLayout(false);
+            drawingPanel.PerformLayout();
+            toolsMenu.ResumeLayout(false);
+            viewMenu.ResumeLayout(false);
             detailBar.ResumeLayout(false);
             detailBar.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numQuantity).EndInit();
@@ -545,22 +635,36 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Label lblEntityCount;
         private System.Windows.Forms.NumericUpDown numQuantity;
         private System.Windows.Forms.TextBox txtCustomer;
-        private System.Windows.Forms.Button btnSplit;
+        private System.Windows.Forms.TableLayoutPanel drawingPanel;
+        private System.Windows.Forms.FlowLayoutPanel sizePanel;
         private System.Windows.Forms.Button btnSeparate;
-        private System.Windows.Forms.CheckBox chkPreviewParts;
+        private System.Windows.Forms.Button btnMakeDrawings;
+        private System.Windows.Forms.Button btnCancelSeparate;
         private System.Windows.Forms.FlowLayoutPanel separateGroup;
         private System.Windows.Forms.Button btnSimplify;
-        private System.Windows.Forms.Button btnExport;
+        private System.Windows.Forms.Label fixDivider;
         private System.Windows.Forms.CheckBox btnDimension;
         private System.Windows.Forms.Button btnHoleTable;
         private System.Windows.Forms.Button btnDimensionCheck;
-        private System.Windows.Forms.Button btnLabelBox;
-        private System.Windows.Forms.CheckBox chkShowOriginal;
-        private System.Windows.Forms.CheckBox chkLabels;
-        private System.Windows.Forms.ComboBox cboBendDetector;
+        private System.Windows.Forms.Label menuDivider;
+        private System.Windows.Forms.Button btnTools;
+        private System.Windows.Forms.Button btnView;
+        private System.Windows.Forms.ContextMenuStrip toolsMenu;
+        private System.Windows.Forms.ToolStripMenuItem mnuSplit;
+        private System.Windows.Forms.ToolStripMenuItem mnuScale;
+        private System.Windows.Forms.ToolStripMenuItem mnuFlip;
+        private System.Windows.Forms.ToolStripMenuItem mnuSimplify;
+        private System.Windows.Forms.ToolStripMenuItem mnuLabelBox;
+        private System.Windows.Forms.ToolStripMenuItem mnuFindLabelBox;
+        private System.Windows.Forms.ToolStripMenuItem mnuTurnLabelBox;
+        private System.Windows.Forms.ToolStripMenuItem mnuLevelLabelBox;
+        private System.Windows.Forms.ToolStripMenuItem mnuRemoveLabelBox;
+        private System.Windows.Forms.ToolStripMenuItem mnuExport;
+        private System.Windows.Forms.ContextMenuStrip viewMenu;
+        private System.Windows.Forms.ToolStripMenuItem mnuShowOriginal;
+        private System.Windows.Forms.ToolStripMenuItem mnuShowLabels;
         private System.Windows.Forms.Label lblQty;
         private System.Windows.Forms.Label lblCust;
-        private System.Windows.Forms.Label lblDetect;
         private Controls.BottomPanel bottomPanel1;
         private System.Windows.Forms.Button acceptButton;
         private System.Windows.Forms.Button cancelButton;

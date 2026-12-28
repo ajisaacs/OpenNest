@@ -66,8 +66,7 @@ namespace OpenNest.Forms
             if (result.Issues > 0)
             {
                 btnDimensionCheck.Text = $"Check Dims ({result.Issues})";
-                btnDimensionCheck.BackColor = Color.FromArgb(200, 60, 40);
-                btnDimensionCheck.ForeColor = Color.White;
+                FlatButtonStyle.Alert(btnDimensionCheck);
                 dimensionCheckTips.SetToolTip(btnDimensionCheck,
                     $"The drawing's dimensions and its geometry disagree "
                         + $"({DimensionCheckText.Flagged(result)}): "
@@ -76,8 +75,7 @@ namespace OpenNest.Forms
             else
             {
                 btnDimensionCheck.Text = "Check Dims...";
-                btnDimensionCheck.BackColor = SystemColors.Control;
-                btnDimensionCheck.ForeColor = SystemColors.ControlText;
+                FlatButtonStyle.Plain(btnDimensionCheck);
                 dimensionCheckTips.SetToolTip(btnDimensionCheck,
                     "Compare the dimensions on the drawing with what its geometry measures");
             }

@@ -2,7 +2,7 @@
 
 A tabbed cutout is a hole whose slug stays attached to the part by small uncut tabs,
 so it cannot drop or tip up while the sheet is cut and is knocked out afterwards. In the
-CAD Converter's **Tabbed Cutouts** panel, **Add Tabbed Cutout**, then click a circle or
+CAD Converter's **Tabbed Cutouts** panel, **+ Add**, then click a circle or
 any line or arc of a closed hole. The clicked entity grows into the loop that continues
 as a single path and closes on itself (within 0.001); it must lie inside another closed
 outline drawn with it, so the part's perimeter is refused.

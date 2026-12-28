@@ -58,9 +58,9 @@ namespace OpenNest.Forms
 
         private void InitializeExtract()
         {
-            btnExtract = ExtractButton("Extract Part", accented: true);
-            btnKeepPart = ExtractButton("Keep Part", accented: true);
-            btnCancelExtract = ExtractButton("Cancel", accented: false);
+            btnExtract = ExtractButton("Extract Part", nameof(btnExtract), FlatButtonStyle.Fix);
+            btnKeepPart = ExtractButton("Keep Part", nameof(btnKeepPart), FlatButtonStyle.Confirm);
+            btnCancelExtract = ExtractButton("Cancel", nameof(btnCancelExtract), FlatButtonStyle.Plain);
             btnExtract.Click += (_, _) => BeginExtract();
             btnKeepPart.Click += (_, _) => KeepPart();
             btnCancelExtract.Click += (_, _) => CancelExtract();
@@ -84,30 +84,22 @@ namespace OpenNest.Forms
             extractGroup.Controls.AddRange(
                 new Control[] { btnExtract, btnKeepPart, btnCancelExtract, lblExtractHint });
             detailBar.Controls.Add(extractGroup);
-            detailBar.Controls.SetChildIndex(
-                extractGroup, detailBar.Controls.GetChildIndex(separateGroup) + 1);
             SetExtractToolTips();
             ShowExtractable();
         }
 
-        private Button ExtractButton(string text, bool accented)
+        private Button ExtractButton(string text, string name, Action<ButtonBase> style)
         {
             var button = new Button
             {
                 AutoSize = true,
-                FlatStyle = FlatStyle.Flat,
                 Font = btnSeparate.Font,
                 Margin = new Padding(0, 0, 4, 0),
+                Name = name,
                 Size = new System.Drawing.Size(85, 27),
                 Text = text,
             };
-            if (accented)
-            {
-                button.BackColor = Color.FromArgb(60, 120, 60);
-                button.FlatAppearance.BorderColor = button.BackColor;
-                button.ForeColor = Color.White;
-                button.UseVisualStyleBackColor = false;
-            }
+            style(button);
             return button;
         }
 
@@ -210,7 +202,7 @@ namespace OpenNest.Forms
 
         private void ShowExtractable()
         {
-            extractGroup.Visible = IsExtracting || CanExtract;
+            ShowFixes();
             btnExtract.Visible = !IsExtracting;
             btnKeepPart.Visible = IsExtracting;
             btnCancelExtract.Visible = IsExtracting;
@@ -225,6 +217,7 @@ namespace OpenNest.Forms
         {
             if (!CanExtract || IsExtracting)
                 return false;
+            CancelSeparate();
             previewedBlocks = BlockEntities(CurrentItem).ToHashSet();
             foreach (var entity in previewedBlocks)
                 Show(entity);

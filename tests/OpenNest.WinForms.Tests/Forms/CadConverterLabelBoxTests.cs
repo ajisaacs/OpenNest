@@ -23,7 +23,7 @@ public class CadConverterLabelBoxTests
         Assert.Null(item.LabelBox);
         Assert.Null(view.LabelBox);
 
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         Assert.NotNull(item.LabelBox);
         Assert.NotNull(view.LabelBox);
@@ -54,7 +54,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(10, 6)]);
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
         var before = item.LabelBox!.Clone();
         var corners = before.Corners();
 
@@ -85,7 +85,7 @@ public class CadConverterLabelBoxTests
             form.LoadDrawings([Part(width, height)]);
             var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
-            Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+            Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
             Assert.Equal(textHeight, item.LabelBox!.Height, 6);
             Assert.Empty(form.Messages);
@@ -101,7 +101,7 @@ public class CadConverterLabelBoxTests
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         var box = item.LabelBox!;
         var full = LabelBoxOptions.Smallest(Units.Inches);
@@ -123,7 +123,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(2.04, 1, [new Bend { StartPoint = new Vector(1.02, 0), EndPoint = new Vector(1.02, 1) }])]);
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         var center = item.LabelBox!.Center;
         Assert.True(System.Math.Abs(center.X - 1.02) > 0.25, $"Box centered at {center.X} sits on the bend line.");
@@ -139,7 +139,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(10, 6)]);
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
         var before = item.LabelBox!.Clone();
         Assert.Equal(0, before.Rotation, 9);
 
@@ -166,7 +166,7 @@ public class CadConverterLabelBoxTests
         Show(form);
         form.LoadDrawings([Part(10, 6)]);
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         Invoke(form, "TurnLabelBox", (Func<LabelBox, double>)(b => b.Rotation + System.Math.PI / 2));
         Assert.Equal(System.Math.PI / 2, item.LabelBox!.Rotation, 9);
@@ -183,7 +183,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(10, 6, [new Bend { StartPoint = new Vector(5, 0), EndPoint = new Vector(5, 6) }])]);
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         var xs = item.LabelBox!.Corners().Select(c => c.X).ToList();
         Assert.True(xs.Max() <= 5 - 0.125 + 1e-3 || xs.Min() >= 5 + 0.125 - 1e-3);
@@ -198,7 +198,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(10, 6)]);
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
         Assert.NotNull(view.LabelBox);
 
         form.FindLabelBox(item);
@@ -221,7 +221,7 @@ public class CadConverterLabelBoxTests
         form.LoadDrawings([Part(10, 6)]);
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
-        Invoke(form, "OnLabelBoxClick", null, EventArgs.Empty);
+        Invoke(form, "OnFindLabelBoxClicked", null, EventArgs.Empty);
 
         Assert.Equal("LABELLED", view.LabelPreviewText!());
 

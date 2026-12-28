@@ -33,6 +33,8 @@ namespace OpenNest.Forms
                 fileList.ProcessArrowKey(keyData);
                 return true;
             }
+            if (keyData == Keys.Escape && CancelPreview())
+                return true;
 
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -77,24 +79,20 @@ namespace OpenNest.Forms
             entityView1.BendLabelPreview = () => BendLabelPreview(CurrentItem);
             entityView1.TextConvertRequested += OnTextConvertRequested;
             entityView1.EntityActionRequested += OnEntityActionRequested;
-            btnSplit.Click += OnSplitClicked;
-            btnSeparate.Click += OnSeparateClicked;
             InitializeExtract();
+            StyleToolbar();
             components ??= new System.ComponentModel.Container();
             var separateTips = new ToolTip(components);
-            separateTips.SetToolTip(chkPreviewParts, "Color each part Separate would make and show its name");
-            separateTips.SetToolTip(btnSeparate, "Make each part its own drawing");
+            separateTips.SetToolTip(btnSeparate,
+                "Show the parts found on this drawing, before making each its own drawing");
+            separateTips.SetToolTip(btnMakeDrawings, "Make each colored part its own drawing");
+            separateTips.SetToolTip(btnCancelSeparate, "Leave the drawing as it is");
+            separateTips.SetToolTip(btnSimplify, "Replace runs of short lines with arcs");
             separateTips.SetToolTip(btnDimension,
                 "Click lines, points, circles and arcs to dimension them");
             numQuantity.ValueChanged += OnQuantityChanged;
             txtCustomer.TextChanged += OnCustomerChanged;
-            cboBendDetector.SelectedIndexChanged += OnBendDetectorChanged;
-
-            // Populate bend detector dropdown
-            cboBendDetector.Items.Add("Auto");
-            foreach (var detector in BendDetectorRegistry.Detectors)
-                cboBendDetector.Items.Add(detector.Name);
-            cboBendDetector.SelectedIndex = 0;
+            filterPanel.LoadBendFinders(BendDetectorRegistry.Detectors.Select(d => d.Name));
 
             viewTabs.SelectedIndexChanged += OnViewTabChanged;
             FormClosing += OnAcceptingDrawings;
@@ -113,12 +111,12 @@ namespace OpenNest.Forms
         /// <summary>The units of the nest receiving the drawings; SVGs import in these.</summary>
         internal Units DrawingUnits { get; set; }
 
-        public void AddFile(string file) => AddFile(file, NewImportOptions(0, null));
+        public void AddFile(string file) => AddFile(file, NewImportOptions(null));
 
-        private CadImportOptions NewImportOptions(int detectorIndex, string detectorName) =>
+        private CadImportOptions NewImportOptions(string detectorName) =>
             new CadImportOptions
             {
-                BendDetectorName = detectorIndex == 0 ? null : detectorName,
+                BendDetectorName = detectorName,
                 DrawingUnits = DrawingUnits,
             };
 
@@ -185,12 +183,11 @@ namespace OpenNest.Forms
         public void AddFiles(IEnumerable<string> files)
         {
             // Capture UI state and ask about scale on the main thread before the parallel loop
-            var detectorIndex = cboBendDetector.SelectedIndex;
-            var detectorName = cboBendDetector.SelectedItem?.ToString();
+            var detectorName = filterPanel.SelectedBendFinder;
             var imports = new List<(string File, CadImportOptions Options)>();
             foreach (var file in files)
             {
-                var options = NewImportOptions(detectorIndex, detectorName);
+                var options = NewImportOptions(detectorName);
                 try
                 {
                     if (!ResolveScale(file, options))
@@ -260,7 +257,7 @@ namespace OpenNest.Forms
             entityView1.SelectedBreakoffIndex = -1;
             entityView1.SelectedTabbedCutoutIndex = -1;
             entityView1.SelectedDimensionIndex = -1;
-            entityView1.OriginalEntities = chkShowOriginal.Checked ? item.OverlayEntities : null;
+            entityView1.OriginalEntities = mnuShowOriginal.Checked ? item.OverlayEntities : null;
             entityView1.Entities.Clear();
             entityView1.Entities.AddRange(item.Entities);
             entityView1.Bends = item.Bends ?? new List<Bend>();
@@ -296,9 +293,14 @@ namespace OpenNest.Forms
             RefreshHoleTable();
         }
 
+        // How many arcs Simplify could make of the shown drawing's lines.
+        private int simplifiableCount;
+        private int simplifiableVersion;
+
         private void CheckSimplifiable(FileListItem item)
         {
-            ResetSimplifyButton();
+            ClearSimplifiable();
+            var version = simplifiableVersion;
 
             // Only check original (unsimplified) entities
             var entities = item.OriginalEntities ?? item.Entities;
@@ -324,25 +326,20 @@ namespace OpenNest.Forms
                 .ContinueWith(
                     t =>
                     {
-                        if (t.IsCompletedSuccessfully && t.Result > 0)
-                            HighlightSimplifyButton(t.Result);
+                        if (version != simplifiableVersion || !t.IsCompletedSuccessfully)
+                            return;
+                        simplifiableCount = t.Result;
+                        ShowFixes();
                     },
                     TaskScheduler.FromCurrentSynchronizationContext()
                 );
         }
 
-        private void HighlightSimplifyButton(int candidateCount)
+        private void ClearSimplifiable()
         {
-            btnSimplify.Text = $"Simplify ({candidateCount})";
-            btnSimplify.BackColor = Color.FromArgb(60, 120, 60);
-            btnSimplify.ForeColor = Color.White;
-        }
-
-        private void ResetSimplifyButton()
-        {
-            btnSimplify.Text = "Simplify...";
-            btnSimplify.BackColor = SystemColors.Control;
-            btnSimplify.ForeColor = SystemColors.ControlText;
+            simplifiableVersion++;
+            simplifiableCount = 0;
+            ShowFixes();
         }
 
         private void ClearDetailBar()
@@ -351,6 +348,7 @@ namespace OpenNest.Forms
             txtCustomer.Text = "";
             lblDimensions.Text = "";
             lblEntityCount.Text = "";
+            ClearSimplifiable();
             entityView1.Entities.Clear();
             entityView1.DimensionLayouts = Array.Empty<DimensionLayout>();
             entityView1.RefreshDimensionTargets();
@@ -473,12 +471,6 @@ namespace OpenNest.Forms
         {
             if (shownItem != null)
                 shownItem.Customer = txtCustomer.Text;
-        }
-
-        private void OnBendDetectorChanged(object sender, EventArgs e)
-        {
-            // Re-run bend detection on current item if it has a document
-            // For now, bend detection only runs at import time
         }
 
         private void OnSplitClicked(object sender, EventArgs e)
@@ -1347,11 +1339,12 @@ namespace OpenNest.Forms
                 item.EntityCount = entities.Count;
                 item.Bounds = entities.GetBoundingBox();
                 RefreshDimensions(item);
+                RefreshSeparable(item);
                 RefreshExtractable(item);
             }
 
             lblEntityCount.Text = $"{entities.Count} entities";
-            ResetSimplifyButton();
+            ClearSimplifiable();
             RefreshHoleTable();
         }
 
@@ -1416,16 +1409,14 @@ namespace OpenNest.Forms
             if (count > 0)
             {
                 btnHoleTable.Text = $"Holes ({count})";
-                btnHoleTable.BackColor = Color.FromArgb(200, 60, 40);
-                btnHoleTable.ForeColor = Color.White;
+                FlatButtonStyle.Alert(btnHoleTable);
                 holeTips.SetToolTip(btnHoleTable,
                     $"{count} hole{(count == 1 ? " is" : "s are")} smaller than the material thickness and too small to laser cut");
             }
             else
             {
                 btnHoleTable.Text = "Holes...";
-                btnHoleTable.BackColor = SystemColors.Control;
-                btnHoleTable.ForeColor = SystemColors.ControlText;
+                FlatButtonStyle.Plain(btnHoleTable);
                 holeTips.SetToolTip(btnHoleTable, null);
             }
         }
@@ -1455,13 +1446,13 @@ namespace OpenNest.Forms
         private void OnShowOriginalChanged(object sender, EventArgs e)
         {
             var item = CurrentItem;
-            entityView1.OriginalEntities = chkShowOriginal.Checked ? item?.OverlayEntities : null;
+            entityView1.OriginalEntities = mnuShowOriginal.Checked ? item?.OverlayEntities : null;
             entityView1.Invalidate();
         }
 
         private void OnLabelsChanged(object sender, EventArgs e)
         {
-            entityView1.ShowEntityLabels = chkLabels.Checked;
+            entityView1.ShowEntityLabels = mnuShowLabels.Checked;
             entityView1.Invalidate();
         }
 
@@ -1693,7 +1684,7 @@ namespace OpenNest.Forms
                     return;
 
                 case EntityAction.SeparateAllParts:
-                    SeparateParts(null);
+                    BeginSeparate();
                     return;
 
                 case EntityAction.AddRadiusDimension:

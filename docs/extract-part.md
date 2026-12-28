@@ -128,7 +128,7 @@ be cleaned up by hand.
   other inserts are dropped, as import dropped them. It then excludes every shown entity
   outside the view, the same exclusion the entity menu makes: nothing is deleted, and the
   excluded entities can be included again. Entities a layer filter hides are left alone, and
-  bends detected outside the view are not removed. **Cancel** leaves the item as it was, its
+  bends detected outside the view are not removed. **Cancel** or Escape leaves the item as it was, its
   block inserts still to be offered.
 - Changing a filter, simplifying or switching items ends the preview and changes nothing.
 

@@ -11,7 +11,6 @@ steps:
   - click: {window: files, button: Open}
   - wait_window: {title: ^CAD Converter, as: converter}
   - wait: 2
-  # Wide enough for the whole bar under the preview, Bends included.
   - move_window: {window: converter, x: 40, y: 40, width: 1760, height: 860}
   # The parts list on the left is owner-drawn, so its rows are window positions.
   - click: {window: converter, at: [120, 55]}
@@ -37,13 +36,12 @@ steps:
 
   # Dimensions on the Mounting Plate: overall, the center hole's diameter and a corner
   # hole's radius, with the radius picked in the list.
-  - click: {window: converter, at: [330, 513], wait: 1}
-  - click: {window: converter, control: Add Overall Dimensions, type: Hyperlink, wait: 1}
+  - click: {window: converter, id: btnAddOverallDimensions, wait: 1}
   - click: {window: converter, at: [966, 353], right: true, wait: 1}
   - click: {window: converter, control: Add Diameter Dimension, type: MenuItem, wait: 1}
   - click: {window: converter, at: [692, 162], right: true, wait: 1}
   - click: {window: converter, control: Add Radius Dimension, type: MenuItem, wait: 1}
-  - click: {window: converter, at: [300, 600], wait: 1}
+  - click: {window: converter, at: [300, 608], wait: 1}
   - capture: {name: converter-dimensions, window: converter}
 
   # The Dimension button: the plate's left edge picked, the pointer on the center hole.

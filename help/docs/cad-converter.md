@@ -18,31 +18,42 @@ nest: what you see in the preview is what will be cut.
    everything on it out of the drawing: dimensions, title blocks, notes or a border.
    **All** and **None** tick or untick every layer. An SVG file's colors are its line
    colors. In a Boxes.py file, green and cyan lines come in on the **ETCH** layer as etch marks.
-4. **Bend Lines**, **Breakoffs**, **Tabbed Cutouts** and **Dimensions.** Expand a section
-   to see or add them. Bend lines are found in the file when it's imported.
+4. **Bend Lines**, **Breakoffs**, **Tabbed Cutouts** and **Dimensions.** Click **+ Add** to
+   add one (**+ Overall** adds the overall dimensions). Expand a section to see what's there;
+   select a row to turn on the buttons above it, such as **Edit** and **Remove**. Bend lines are
+   found in the file when it's imported. **Find in new files**, in the **Bend Lines** section,
+   chooses how for files you add from now on; **Auto** suits most files.
 5. **Preview.** Scroll to zoom, drag with the middle button to pan, and double-click
    the middle button to fit the drawing. Rulers along the left and bottom edges measure
    in the drawing's units and mark where the pointer is; the grid lines follow the
    ruler marks as you zoom. Right-click a line to change how it's used
    (see [below](#entities)).
-6. **Qty** is how many of this drawing you need. **Customer** is saved with the
-   drawing.
-7. **Split** cuts a part too big for your sheets into pieces. **Simplify** replaces
-   runs of short lines with true arcs; when it finds some, the button shows how many,
-   for example **Simplify (3)**. **Separate (2)** shows when the file draws more than
-   one part; see [Files with several parts](#separate). **Export...** saves the drawing,
-   as it is now, to a new file. Pick the file type in the save window: DXF (R14 through 2018), DWG (2004
-   through 2018) or SVG; the save window starts on the type you picked last time. The file keeps its layers and includes the bend lines with
-   notes for their direction, angle and radius, so if you import it again the bends
-   come back with it. **Dimension** adds [dimensions](#dimensions) by clicking.
-   **Holes...** opens the [hole table](#hole-table). **Check Dims...** compares the
-   dimensions on the drawing with its geometry; see
-   [Checking the drawing's dimensions](#dimension-check). **Label Box...**
-   sets where the part number is etched; see [Part number label](#label-box).
-8. **Original** shows the file's geometry as it was read, before any cleanup, faded
-   behind the current drawing, so you can compare it with what will be cut. **Labels** numbers each entity. **Bends**
-   chooses how bend lines are found in files you add from now on; **Auto** suits most
-   files.
+6. **Qty** is how many of the selected drawing you need. **Customer** is saved with the
+   drawing. Its size and number of entities are below.
+7. **The bar under the preview.** Buttons with a green outline show up on the left only when
+   the drawing could use them, with how many were found:
+    - **Extract Part** when the file is a full drawing with a border and title block; see
+      [Customer drawings](#extract-part).
+    - **Separate (2)** when the file draws more than one part; see
+      [Files with several parts](#separate).
+    - **Simplify (3)** when runs of short lines could be true arcs.
+
+    The checks are always there. **Dimension** adds [dimensions](#dimensions) by clicking.
+    **Holes...** opens the [hole table](#hole-table). **Check Dims...** compares the
+    dimensions on the drawing with its geometry; see
+    [Checking the drawing's dimensions](#dimension-check). **Holes** and **Check Dims** turn
+    red when there's a problem.
+8. **Tools** and **View** hold the rest.
+    - **Tools > Split...** cuts a part too big for your sheets into pieces. **Simplify...**
+      replaces runs of short lines with true arcs. **Label Box** sets where the part number
+      is etched; see [Part number label](#label-box). **Export...** saves the drawing, as it is
+      now, to a new file. Pick the file type in the save window: DXF (R14 through 2018), DWG
+      (2004 through 2018) or SVG; the save window starts on the type you picked last time. The
+      file keeps its layers and includes the bend lines with notes for their direction, angle
+      and radius, so if you import it again the bends come back with it.
+    - **View > Original** shows the file's geometry as it was read, before any cleanup, faded
+      behind the current drawing, so you can compare it with what will be cut. **View >
+      Labels** numbers each entity.
 9. **Accept** adds every drawing in the list to the nest. **Cancel** adds none.
 
 ## Choose what's cut {#entities}
@@ -78,7 +89,7 @@ reports or exported files (DXF, DWG or SVG).
 
 ![Mounting Plate with overall, diameter and radius dimensions](images/converter-dimensions.png)
 
-1. **Overall size:** in the **Dimensions** section, click **Add Overall Dimensions**. It
+1. **Overall size:** in the **Dimensions** section, click **+ Overall**. It
    adds the width and the height, below and to the right of the part.
 2. **Holes and radii:** select one or more circles or arcs, right-click and choose **Add
    Radius Dimension** or **Add Diameter Dimension**. Only a curve that's cut or etched
@@ -224,15 +235,14 @@ cutting. The label box sets where the number goes on each drawing. Nothing is et
 until **Etch part label** is turned on in
 [Leads & Tabs…](cutting-planner.md#part-labels).
 
-- Click **Label Box...**. OpenNest puts the box on flat material clear of the edges,
-  holes and bend lines, where it has the most room, level when it can. It uses half-inch
-  text when the part has room for it, else 3/8 in, else 1/4 in (12, 9 or 6 mm).
+- Click **Tools > Label Box > Find Best Location**. OpenNest puts the box on flat material
+  clear of the edges, holes and bend lines, where it has the most room, level when it can. It
+  uses half-inch text when the part has room for it, else 3/8 in, else 1/4 in (12, 9 or 6 mm).
 - The box is drawn dashed, with the number inside as it will be etched. Drag the box to
   move it, a corner to resize it (the text is as tall as the box), or the round handle
   above it to turn it, in 5° steps or freely with ++shift++ held.
-- Once the drawing has a box, **Label Box...** opens a menu: **Find Best Location**,
-  **Rotate 90°**, **Make Horizontal** and **Remove**. However you turn it, the text never
-  reads upside down.
+- Once the drawing has a box, the same menu has **Rotate 90°**, **Make Horizontal** and
+  **Remove**. However you turn it, the text never reads upside down.
 - The text reads along the box's width and shrinks to fit a short box. If it would end
   up under half the box's height, the box turns red and shows **Too small to etch**:
   nothing is etched there. To run the text up the part, click **Rotate 90°** first, then
@@ -286,7 +296,7 @@ Part, the border, title block and edge view in gray](images/converter-extract.pn
    **Part**; everything else turns gray. Nothing has changed yet.
 2. If it picked the wrong view, such as the edge view, click a line of the right one.
 3. Click **Keep Part**. Everything outside the view is excluded from the drawing.
-   **Cancel** leaves the drawing as it was.
+   **Cancel** or ++esc++ leaves the drawing as it was.
 
 Check the result before accepting:
 
@@ -318,11 +328,17 @@ drawing, which would cut every part as one. When OpenNest finds two or more part
 **Separate** shows in the bar under the preview with how many, for example **Separate
 (4)**.
 
-- Click **Preview Parts**, just before it, to check first: each part is drawn in its own color and
-  labeled with the name it will get. Click it again to turn it off.
-- Click **Separate (4)** to make each part its own drawing in the list.
-- To take out only some, select a line of each, right-click and choose **Separate This
-  Part**. **Separate All 4 Parts** on the same menu separates them all.
+1. Click **Separate (4)**. Each part is drawn in its own color and labeled with the name it
+   will get. Nothing has changed yet.
+2. Click **Make 4 Drawings** to make each part its own drawing in the list. **Cancel** or
+   ++esc++ leaves the drawing as it was.
+
+If a border or a title block is colored as a part, cancel and use
+[Extract Part](#extract-part) instead.
+
+To take out only some, select a line of each, right-click and choose **Separate This Part**;
+it separates them right away. **Separate All 4 Parts** on the same menu shows the parts first,
+as the button does.
 
 Each part keeps what you set on its lines (cut, etch, excluded, breakoffs, tabbed
 cutouts and dimensions), and the **Qty** and **Customer**. An SVG's titles name the parts

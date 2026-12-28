@@ -11,43 +11,23 @@ namespace OpenNest.Forms
     // clear of edges, holes and bend lines, and adjustable by dragging. It stores placement only.
     public partial class CadConverterForm
     {
-        private ContextMenuStrip labelBoxMenu;
-
-        private void OnLabelBoxClick(object sender, EventArgs e)
+        private void OnFindLabelBoxClicked(object sender, EventArgs e)
         {
-            var item = CurrentItem;
-            if (item == null)
-                return;
-
-            if (item.LabelBox == null)
-            {
+            if (CurrentItem is { } item)
                 FindLabelBox(item);
-                return;
-            }
-
-            labelBoxMenu ??= BuildLabelBoxMenu();
-            labelBoxMenu.Show(btnLabelBox, new System.Drawing.Point(0, btnLabelBox.Height));
         }
 
-        private ContextMenuStrip BuildLabelBoxMenu()
+        private void OnTurnLabelBoxClicked(object sender, EventArgs e) =>
+            TurnLabelBox(box => box.Rotation + Math.Angle.HalfPI);
+
+        private void OnLevelLabelBoxClicked(object sender, EventArgs e) => TurnLabelBox(_ => 0);
+
+        private void OnRemoveLabelBoxClicked(object sender, EventArgs e)
         {
-            var menu = new ContextMenuStrip();
-            menu.Items.Add("Find Best Location", null, (_, _) =>
-            {
-                if (CurrentItem is { } item)
-                    FindLabelBox(item);
-            });
-            menu.Items.Add("Rotate 90°", null, (_, _) => TurnLabelBox(box => box.Rotation + Math.Angle.HalfPI));
-            menu.Items.Add("Make Horizontal", null, (_, _) => TurnLabelBox(_ => 0));
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Remove", null, (_, _) =>
-            {
-                if (CurrentItem is not { } item)
-                    return;
-                item.LabelBox = null;
-                RefreshLabelBox(item);
-            });
-            return menu;
+            if (CurrentItem is not { } item)
+                return;
+            item.LabelBox = null;
+            RefreshLabelBox(item);
         }
 
         // A label that does not fit is tried at these shares of its size, to find the roomiest
@@ -107,7 +87,7 @@ namespace OpenNest.Forms
                 + "clear of its edges, holes and bend lines. A box has been placed "
                 + (spot != null ? "on the roomiest flat spot" : "in the middle of the part")
                 + " for you to adjust: drag its body to move it, a corner to resize it and the round "
-                + "handle to turn it. Label Box... > Remove leaves it off.");
+                + "handle to turn it. Tools > Label Box > Remove leaves it off.");
         }
 
         private static Geometry.Vector? PartCenter(System.Collections.Generic.List<Geometry.Entity> entities)

@@ -9,14 +9,14 @@ placement; Plan Cutting etches the text when **Etch part label** is not Off (see
 A part with no room for a box, or a job that needs more than a number on each part, can get
 printed stick-on labels instead or as well ([printed part labels](part-labels.md)).
 
-In the CAD Converter, **Label Box...** (bottom bar) finds the best spot for the shown part, for
+In the CAD Converter, **Tools > Label Box > Find Best Location** finds the best spot for the shown part, for
 the largest text that fits: half inch text if the part has room for it, so the shop can read it
 from farther off, else three eighths, else a quarter inch (12, 9 or 6 mm). The box height is the
 text height, so a box can also be resized by hand to change it.
 The box is drawn as a dashed rectangle. Drag its body to move it, a corner to resize it
 (the opposite corner stays put) and the round handle above its top side to turn it about its
-center, in 5° steps or freely with Shift held. Once a box exists the button offers **Find Best
-Location** again, **Rotate 90°**, **Make Horizontal** and **Remove**. However it is turned, the
+center, in 5° steps or freely with Shift held. Once a box exists the menu also
+offers **Rotate 90°**, **Make Horizontal** and **Remove**. However it is turned, the
 angle is kept within a quarter turn either way of horizontal, so the text never reads upside
 down (a half turn covers the same rectangle).
 

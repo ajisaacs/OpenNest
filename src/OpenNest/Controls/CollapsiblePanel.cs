@@ -41,6 +41,7 @@ namespace OpenNest.Controls
                 Text = "Section",
                 AutoSize = false,
                 Dock = DockStyle.Fill,
+                AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
             };
@@ -85,6 +86,27 @@ namespace OpenNest.Controls
         }
 
         public Panel ContentPanel => contentPanel;
+
+        /// <summary>
+        /// Adds a button at the right of the header, usable while the section is collapsed.
+        /// </summary>
+        internal Button AddHeaderButton(string text, string name)
+        {
+            var button = ListActionBar.SmallButton(text, name);
+            button.Cursor = Cursors.Default;
+            button.Dock = DockStyle.Right;
+            var host = new Panel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Dock = DockStyle.Right,
+                Padding = new Padding(0, 2, 3, 2),
+            };
+            host.Controls.Add(button);
+            // Added last, so it is laid out before the title fills what is left.
+            headerPanel.Controls.Add(host);
+            return button;
+        }
 
         public void Toggle()
         {

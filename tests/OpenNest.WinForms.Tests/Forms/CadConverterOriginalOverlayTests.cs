@@ -36,7 +36,7 @@ public class CadConverterOriginalOverlayTests
             var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
             Assert.Null(view.OriginalEntities);
-            Field<CheckBox>(form, "chkShowOriginal").Checked = true;
+            Field<ToolStripMenuItem>(form, "mnuShowOriginal").Checked = true;
             Assert.Same(item.RawEntities, view.OriginalEntities);
             Assert.Equal(2, view.OriginalEntities!.OfType<Arc>().Count());
             Assert.Empty(view.OriginalEntities.OfType<Circle>());
@@ -66,7 +66,7 @@ public class CadConverterOriginalOverlayTests
         var view = Field<EntityView>(form, "entityView1");
         var item = Field<FileListControl>(form, "fileList").SelectedItem!;
 
-        Field<CheckBox>(form, "chkShowOriginal").Checked = true;
+        Field<ToolStripMenuItem>(form, "mnuShowOriginal").Checked = true;
         Assert.Null(view.OriginalEntities);
 
         Invoke(form, "OnSimplifyClick", null, EventArgs.Empty);

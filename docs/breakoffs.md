@@ -2,7 +2,7 @@
 
 A breakoff is scrap drawn on a part, such as a forming backgauge tab, that must stay
 attached through cutting and forming and is snapped off afterwards. In the CAD
-Converter's **Breakoffs** panel, **Add Breakoff**, then click the line that joins the
+Converter's **Breakoffs** panel, **+ Add**, then click the line that joins the
 part and the scrap. Lines or arcs that end partway along another visible line or arc
 first split it there (the first piece keeps its entity ID), so a joining line can end
 exactly where it meets the outline. The clicked entity then grows into the chain that

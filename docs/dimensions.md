@@ -3,7 +3,7 @@
 A drawing can carry dimensions, shown in the CAD Converter:
 
 - Overall dimensions: the part's size along X and along Y. In the **Dimensions** panel,
-  **Add Overall Dimensions** adds whichever of the two is missing, below and to the right of
+  **+ Overall** adds whichever of the two is missing, below and to the right of
   the part. Drag a dimension line to move it, across the part to its other side if wanted.
 - Radius and diameter dimensions on circles and arcs. Select one or more circles or arcs,
   right-click and choose **Add Radius Dimension** or **Add Diameter Dimension**. Each curve

@@ -41,7 +41,7 @@ namespace OpenNest.Forms
             currentBodies = null;
             currentOwners = null;
             bodiesItem = null;
-            ShowSeparable(0);
+            ShowSeparable();
             if (item == null)
             {
                 BodiesSearch = Task.CompletedTask;
@@ -67,35 +67,70 @@ namespace OpenNest.Forms
                         currentBodies = t.Result.bodies;
                         currentOwners = t.Result.owners;
                         bodiesItem = item;
-                        ShowSeparable(currentBodies.Count);
+                        ShowSeparable();
                     },
                     CancellationToken.None,
                     TaskContinuationOptions.None,
                     TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        private void ShowSeparable(int count)
+        /// <summary>Whether the parts Separate would make are being shown.</summary>
+        internal bool IsSeparating { get; private set; }
+
+        private int SeparableCount => CurrentBodies is { Count: >= 2 } bodies ? bodies.Count : 0;
+
+        // A new search leaves a preview showing parts that may no longer be there, so it ends.
+        private void ShowSeparable()
         {
-            var separable = count >= 2;
-            separateGroup.Visible = separable;
-            btnSeparate.Text = separable ? $"Separate ({count})" : "Separate...";
-            entityView1.SeparablePartCount = separable ? count : 0;
+            entityView1.SeparablePartCount = SeparableCount;
+            btnSeparate.Text = $"Separate ({SeparableCount})";
+            btnMakeDrawings.Text = $"Make {SeparableCount} Drawings";
+            SetSeparating(false);
+        }
+
+        private void SetSeparating(bool separating)
+        {
+            IsSeparating = separating;
+            btnSeparate.Visible = !separating;
+            btnMakeDrawings.Visible = separating;
+            btnCancelSeparate.Visible = separating;
+            ShowFixes();
             RefreshPartPreview();
         }
 
-        private void OnPreviewPartsChanged(object sender, EventArgs e) => RefreshPartPreview();
+        /// <summary>
+        /// Colors each part separating would make and labels it with the name it would get,
+        /// changing nothing in the item. Returns false when there is nothing to separate, or a
+        /// feature joins parts, which is said now rather than after the preview.
+        /// </summary>
+        internal bool BeginSeparate()
+        {
+            if (SeparableCount == 0 || IsSeparating
+                || RefusesSeparating(CurrentItem, CurrentBodies))
+                return false;
+            CancelExtract();
+            entityView1.ClearSelection();
+            separatingSince = Environment.TickCount64;
+            SetSeparating(true);
+            entityView1.Focus();
+            return true;
+        }
 
-        // While Preview is checked, draws each part separating would make in its own color, labeled
-        // with the name it would get. The toggle stays on across items, so each multi-part item shows.
+        /// <summary>Leaves the preview with the item as it was.</summary>
+        internal void CancelSeparate()
+        {
+            if (IsSeparating)
+                SetSeparating(false);
+        }
+
         private void RefreshPartPreview()
         {
             // The Extract Part preview owns the colors while it shows.
             if (IsExtracting)
                 return;
             var item = CurrentItem;
-            var bodies = CurrentBodies;
-            entityView1.PartPreview = chkPreviewParts.Checked && item != null && bodies is { Count: >= 2 }
-                ? BuildPartPreview(item, bodies, currentOwners, TakenNames(item))
+            entityView1.PartPreview = IsSeparating
+                ? BuildPartPreview(item, CurrentBodies, currentOwners, TakenNames(item))
                 : null;
         }
 
@@ -122,7 +157,19 @@ namespace OpenNest.Forms
             return new PartPreview(colors, labels);
         }
 
-        private void OnSeparateClicked(object sender, EventArgs e) => SeparateParts(null);
+        private long separatingSince;
+
+        private void OnSeparateClicked(object sender, EventArgs e) => BeginSeparate();
+
+        private void OnCancelSeparateClicked(object sender, EventArgs e) => CancelSeparate();
+
+        // The button appears where Separate was, so the second click of a double-click lands on
+        // it before the preview has been seen.
+        private void OnMakeDrawingsClicked(object sender, EventArgs e)
+        {
+            if (Environment.TickCount64 - separatingSince > SystemInformation.DoubleClickTime)
+                SeparateParts(null);
+        }
 
         /// <summary>
         /// Replaces the shown item with one item per part. With <paramref name="chosen"/>, only those
@@ -135,13 +182,8 @@ namespace OpenNest.Forms
             if (item == null || bodies == null || bodies.Count < 2)
                 return false;
 
-            var spanning = SpanningFeature(item, bodies);
-            if (spanning != null)
-            {
-                ShowSeparateMessage($"A {spanning} joins more than one of these parts, so they cannot be separated. "
-                    + "Remove it first.");
+            if (RefusesSeparating(item, bodies))
                 return false;
-            }
             if (programEditor.IsDirty && !ConfirmSeparate(
                     "Separating rebuilds each part's program, so your edits to this program will be lost. Separate anyway?"))
                 return false;
@@ -179,6 +221,16 @@ namespace OpenNest.Forms
             var chosen = selection.Select(bodies.IndexOf).Where(i => i >= 0).ToHashSet();
             if (chosen.Count > 0)
                 SeparateParts(chosen);
+        }
+
+        private bool RefusesSeparating(FileListItem item, PartBodies bodies)
+        {
+            var spanning = SpanningFeature(item, bodies);
+            if (spanning == null)
+                return false;
+            ShowSeparateMessage($"A {spanning} joins more than one of these parts, so they "
+                + "cannot be separated. Remove it first.");
+            return true;
         }
 
         // A breakoff or tabbed cutout whose edges lie in more than one part cannot follow either.

@@ -55,6 +55,11 @@ namespace OpenNest.Controls
         private bool IsPicking =>
             IsPickingBendLine || IsPickingBreakoff || IsPickingTabbedCutout || IsDimensioning;
 
+        /// <summary>
+        /// Whether Escape has something to end here: a pick under way or a selection.
+        /// </summary>
+        internal bool UsesEscape => Focused && (IsPicking || selectedEntities.Count > 0);
+
         private bool HandleTabbedCutoutClick(MouseEventArgs e) =>
             HandlePickClick(e, IsPickingTabbedCutout, entity => entity is Line or Arc or Circle, TabbedCutoutPicked);
 

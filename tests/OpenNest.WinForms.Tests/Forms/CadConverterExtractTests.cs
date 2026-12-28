@@ -34,6 +34,26 @@ public class CadConverterExtractTests
         }));
 
     [Fact]
+    public void Fixes_KeepTheirPlaces_WhicheverIsFoundFirst() => ArchUnitsTests.RunSta(() =>
+        WithDrawing(Sheet(), SheetDimensions(), (form, item) =>
+        {
+            PumpUntil(() => Field<Button>(form, "btnSeparate").Visible, "the parts search");
+
+            string[] inOrder =
+                ["extractGroup", "separateGroup", "fixDivider", "btnDimension", "btnHoleTable", "btnTools"];
+            var places = inOrder.Select(name => Field<Control>(form, name).Left).ToList();
+            Assert.Equal(places.Order(), places);
+            Assert.Equal(places.Count, places.Distinct().Count());
+
+            // A preview leaves one decision on the bar.
+            Assert.True(form.BeginExtract());
+            Assert.False(Field<Control>(form, "separateGroup").Visible);
+            Assert.True(form.BeginSeparate());
+            Assert.False(form.IsExtracting);
+            Assert.False(Field<Control>(form, "extractGroup").Visible);
+        }));
+
+    [Fact]
     public void PlateWithNoHoles_IsOffered_WhenTheBorderHasATitleBlock() =>
         ArchUnitsTests.RunSta(() =>
             WithDrawing(SolidPlateSheet(), PlateDimensions(PlateOutline), (form, item) =>

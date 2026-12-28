@@ -75,40 +75,124 @@ public class CadConverterSeparateTests
         }));
 
     [Fact]
-    public void Preview_ColorsEachPartAndNamesIt_UntilTurnedOff() => ArchUnitsTests.RunSta(() =>
+    public void Separate_ShowsTheParts_UntilConfirmed() => ArchUnitsTests.RunSta(() =>
         WithFile(form =>
         {
             var list = Field<FileListControl>(form, "fileList");
             var view = Field<EntityView>(form, "entityView1");
-            var preview = Field<CheckBox>(form, "chkPreviewParts");
-            Assert.True(preview.Visible);
-            // Preview sits just before Separate, joined to it, so they read as one control.
-            var separate = Field<Button>(form, "btnSeparate");
-            Assert.Same(preview.Parent, separate.Parent);
-            Assert.Equal(separate.Left, preview.Right);
-            Assert.Equal(separate.Bounds.Top, preview.Bounds.Top);
-            Assert.Equal(separate.Height, preview.Height);
+            var source = list.SelectedItem!;
             Assert.Null(view.PartPreview);
 
-            preview.Checked = true;
+            Field<Button>(form, "btnSeparate").PerformClick();
 
+            Assert.Same(source, Assert.Single(list.Items));
             var shown = view.PartPreview!;
             var bodies = form.CurrentBodies!;
-            var entities = list.SelectedItem!.Entities;
-            Assert.All(entities, e => Assert.Equal(HoleTableForm.ColorFor(bodies.IndexOf(e)), shown.Colors[e.Id]));
+            Assert.All(source.Entities, e =>
+                Assert.Equal(HoleTableForm.ColorFor(bodies.IndexOf(e)), shown.Colors[e.Id]));
             Assert.Equal(4, shown.Colors.Values.Distinct().Count());
             Assert.Equal(new[] { "tag", "bauble", "parts-3", "parts-4" }, shown.Labels.Select(l => l.Name));
-            preview.Checked = false;
-            Assert.Null(view.PartPreview);
+            Assert.False(Field<Button>(form, "btnSeparate").Visible);
+            Assert.True(Field<Button>(form, "btnCancelSeparate").Visible);
+            var make = Field<Button>(form, "btnMakeDrawings");
+            Assert.True(make.Visible);
+            Assert.Equal("Make 4 Drawings", make.Text);
 
-            // The toggle stays on across items; an item with one part shows no preview.
-            preview.Checked = true;
-            Assert.True(form.SeparateParts(new[] { 1 }));
-            WaitForParts(form);
+            Thread.Sleep(SystemInformation.DoubleClickTime + 100);
+            make.PerformClick();
+
+            Assert.Equal(
+                new[] { "bauble", "parts-3", "parts-4", "tag" }, list.Items.Select(i => i.Name));
+            Assert.False(form.IsSeparating);
             Assert.Null(view.PartPreview);
-            Assert.False(preview.Visible);
-            Assert.True(preview.Checked);
         }));
+
+    [Fact]
+    public void DoubleClickingSeparate_OnlyShowsTheParts() => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            Field<Button>(form, "btnSeparate").PerformClick();
+            Field<Button>(form, "btnMakeDrawings").PerformClick();
+
+            Assert.True(form.IsSeparating);
+            Assert.Single(Field<FileListControl>(form, "fileList").Items);
+        }));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CancelOrEscape_LeavesTheDrawingAsItWas(bool escape) => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            Assert.True(form.BeginSeparate());
+
+            if (escape)
+                Assert.True(PressEscape(form));
+            else
+                Field<Button>(form, "btnCancelSeparate").PerformClick();
+
+            Assert.False(form.IsSeparating);
+            Assert.Null(Field<EntityView>(form, "entityView1").PartPreview);
+            Assert.Single(Field<FileListControl>(form, "fileList").Items);
+            Assert.True(Field<Button>(form, "btnSeparate").Visible);
+            Assert.False(Field<Button>(form, "btnMakeDrawings").Visible);
+            // With no preview, Escape is not the form's.
+            Assert.False(PressEscape(form));
+        }));
+
+    [Fact]
+    public void AFilterChange_EndsThePreview() => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            Assert.True(form.BeginSeparate());
+
+            Invoke(form, "OnFilterChanged", form, EventArgs.Empty);
+
+            Assert.False(form.IsSeparating);
+            Assert.Null(Field<EntityView>(form, "entityView1").PartPreview);
+        }));
+
+    [Fact]
+    public void SeparateAllOnTheMenu_ShowsThePartsFirst() => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            var list = Field<FileListControl>(form, "fileList");
+            Invoke(form, "OnEntityActionRequested", form, new EntityActionEventArgs(
+                EntityAction.SeparateAllParts, [list.SelectedItem!.Entities[0]]));
+
+            Assert.True(form.IsSeparating);
+            Assert.Single(list.Items);
+        }));
+
+    [Fact]
+    public void PartsJoinedByABreakoff_AreRefused_BeforeThePreview() => ArchUnitsTests.RunSta(() =>
+        WithFile(form =>
+        {
+            var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+            var bodies = form.CurrentBodies!;
+            var ends = new[] { 0, 1 }
+                .Select(part => item.Entities.First(e => bodies.IndexOf(e) == part).Id);
+            item.Breakoffs.Add(new OpenNest.Breakoffs.Breakoff { EdgeIds = ends.ToList() });
+
+            Assert.False(form.BeginSeparate());
+
+            Assert.Contains("breakoff joins more than one", ((SeparateTestForm)form).Message);
+            Assert.False(form.IsSeparating);
+        }));
+
+    private static bool PressEscape(CadConverterForm form) =>
+        (bool)Invoke(form, "ProcessCmdKey", new Message(), Keys.Escape)!;
+
+    private static object? Invoke(CadConverterForm form, string name, params object?[] args) =>
+        typeof(CadConverterForm).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(form, args);
+
+    private sealed class SeparateTestForm : CadConverterForm
+    {
+        public string? Message { get; private set; }
+
+        internal override void ShowSeparateMessage(string message) => Message = message;
+    }
 
     [Fact]
     public void OnePart_OffersNoSeparation() => ArchUnitsTests.RunSta(() =>
@@ -127,7 +211,7 @@ public class CadConverterSeparateTests
         {
             var path = Path.Combine(directory, "parts.svg");
             File.WriteAllText(path, svg);
-            using var form = new CadConverterForm { DrawingUnits = Units.Millimeters };
+            using var form = new SeparateTestForm { DrawingUnits = Units.Millimeters };
             Show(form);
             form.AddFile(path);
             WaitForParts(form);

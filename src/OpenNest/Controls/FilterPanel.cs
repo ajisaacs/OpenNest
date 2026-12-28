@@ -19,17 +19,23 @@ namespace OpenNest.Controls
         private readonly ListBox colorsList;
         private readonly CheckedListBox lineTypesList;
         private readonly ListBox bendLinesList;
-        private readonly LinkLabel bendAddLink;
+        private readonly Button bendAddButton;
+        private readonly ListActionBar bendActions;
+        private readonly ComboBox bendFinderBox;
         private readonly CollapsiblePanel breakoffsPanel;
         private readonly ListBox breakoffsList;
-        private readonly LinkLabel breakoffAddLink;
+        private readonly Button breakoffAddButton;
+        private readonly ListActionBar breakoffActions;
         private bool loadingBreakoffs;
         private readonly CollapsiblePanel cutoutsPanel;
         private readonly ListBox cutoutsList;
-        private readonly LinkLabel cutoutAddLink;
+        private readonly Button cutoutAddButton;
+        private readonly ListActionBar cutoutActions;
         private bool loadingCutouts;
         private readonly CollapsiblePanel dimensionsPanel;
         private readonly ListBox dimensionsList;
+        private readonly ListActionBar dimensionActions;
+        private readonly ToolTip tips = new();
         private bool loadingDimensions;
 
         private List<Entity> currentEntities;
@@ -63,7 +69,7 @@ namespace OpenNest.Controls
             {
                 HeaderText = "Breakoffs (0)",
                 Dock = DockStyle.Top,
-                ExpandedHeight = 110,
+                ExpandedHeight = 118,
                 IsExpanded = false,
             };
             breakoffsList = new ListBox
@@ -83,48 +89,26 @@ namespace OpenNest.Controls
                     BreakoffEdited?.Invoke(this, breakoffsList.SelectedIndex);
             };
 
-            breakoffAddLink = new LinkLabel { Text = "Add Breakoff", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            breakoffAddLink.LinkClicked += (s, e) => AddBreakoffClicked?.Invoke(this, EventArgs.Empty);
-            var breakoffEditLink = new LinkLabel { Text = "Edit", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            breakoffEditLink.LinkClicked += (s, e) =>
-            {
-                if (breakoffsList.SelectedIndex >= 0)
-                    BreakoffEdited?.Invoke(this, breakoffsList.SelectedIndex);
-            };
-            var breakoffFlipLink = new LinkLabel { Text = "Flip", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            breakoffFlipLink.LinkClicked += (s, e) =>
-            {
-                if (breakoffsList.SelectedIndex >= 0)
-                    BreakoffFlipped?.Invoke(this, breakoffsList.SelectedIndex);
-            };
-            var breakoffRemoveLink = new LinkLabel { Text = "Remove", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            breakoffRemoveLink.LinkClicked += (s, e) =>
-            {
-                if (breakoffsList.SelectedIndex >= 0)
-                    BreakoffRemoved?.Invoke(this, breakoffsList.SelectedIndex);
-            };
-
-            var breakoffLinksPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 20,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-            };
-            breakoffLinksPanel.Controls.Add(breakoffAddLink);
-            breakoffLinksPanel.Controls.Add(breakoffEditLink);
-            breakoffLinksPanel.Controls.Add(breakoffFlipLink);
-            breakoffLinksPanel.Controls.Add(breakoffRemoveLink);
+            breakoffAddButton = AddHeaderButton(breakoffsPanel, "btnAddBreakoff", "Add Breakoff",
+                "Click the line that joins the part to its scrap");
+            breakoffAddButton.Click += (s, e) => AddBreakoffClicked?.Invoke(this, EventArgs.Empty);
+            breakoffActions = new ListActionBar(breakoffsList);
+            breakoffActions.AddRowAction("Edit", "btnEditBreakoff",
+                i => BreakoffEdited?.Invoke(this, i));
+            breakoffActions.AddRowAction("Flip", "btnFlipBreakoff",
+                i => BreakoffFlipped?.Invoke(this, i));
+            breakoffActions.AddRowAction("Remove", "btnRemoveBreakoff",
+                i => BreakoffRemoved?.Invoke(this, i));
 
             breakoffsPanel.ContentPanel.Controls.Add(breakoffsList);
-            breakoffsPanel.ContentPanel.Controls.Add(breakoffLinksPanel);
+            breakoffsPanel.ContentPanel.Controls.Add(breakoffActions);
 
             // Tabbed cutouts
             cutoutsPanel = new CollapsiblePanel
             {
                 HeaderText = "Tabbed Cutouts (0)",
                 Dock = DockStyle.Top,
-                ExpandedHeight = 110,
+                ExpandedHeight = 118,
                 IsExpanded = false,
             };
             cutoutsList = new ListBox
@@ -144,34 +128,18 @@ namespace OpenNest.Controls
                     TabbedCutoutEdited?.Invoke(this, cutoutsList.SelectedIndex);
             };
 
-            cutoutAddLink = new LinkLabel { Text = "Add Tabbed Cutout", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            cutoutAddLink.LinkClicked += (s, e) => AddTabbedCutoutClicked?.Invoke(this, EventArgs.Empty);
-            var cutoutEditLink = new LinkLabel { Text = "Edit", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            cutoutEditLink.LinkClicked += (s, e) =>
-            {
-                if (cutoutsList.SelectedIndex >= 0)
-                    TabbedCutoutEdited?.Invoke(this, cutoutsList.SelectedIndex);
-            };
-            var cutoutRemoveLink = new LinkLabel { Text = "Remove", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            cutoutRemoveLink.LinkClicked += (s, e) =>
-            {
-                if (cutoutsList.SelectedIndex >= 0)
-                    TabbedCutoutRemoved?.Invoke(this, cutoutsList.SelectedIndex);
-            };
-
-            var cutoutLinksPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 20,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-            };
-            cutoutLinksPanel.Controls.Add(cutoutAddLink);
-            cutoutLinksPanel.Controls.Add(cutoutEditLink);
-            cutoutLinksPanel.Controls.Add(cutoutRemoveLink);
+            cutoutAddButton = AddHeaderButton(cutoutsPanel, "btnAddTabbedCutout",
+                "Add Tabbed Cutout", "Click a circle or an outline inside the part");
+            cutoutAddButton.Click += (s, e) =>
+                AddTabbedCutoutClicked?.Invoke(this, EventArgs.Empty);
+            cutoutActions = new ListActionBar(cutoutsList);
+            cutoutActions.AddRowAction("Edit", "btnEditTabbedCutout",
+                i => TabbedCutoutEdited?.Invoke(this, i));
+            cutoutActions.AddRowAction("Remove", "btnRemoveTabbedCutout",
+                i => TabbedCutoutRemoved?.Invoke(this, i));
 
             cutoutsPanel.ContentPanel.Controls.Add(cutoutsList);
-            cutoutsPanel.ContentPanel.Controls.Add(cutoutLinksPanel);
+            cutoutsPanel.ContentPanel.Controls.Add(cutoutActions);
 
             // Dimensions
             dimensionsPanel = new CollapsiblePanel
@@ -193,34 +161,23 @@ namespace OpenNest.Controls
                     DimensionSelected?.Invoke(this, dimensionsList.SelectedIndex);
             };
 
-            var dimensionAddLink = new LinkLabel { Text = "Add Overall Dimensions", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            dimensionAddLink.LinkClicked += (s, e) => AddDimensionsClicked?.Invoke(this, EventArgs.Empty);
-            var dimensionRemoveLink = new LinkLabel { Text = "Remove", AutoSize = true, Font = new Font("Segoe UI", 8f) };
-            dimensionRemoveLink.LinkClicked += (s, e) =>
-            {
-                if (dimensionsList.SelectedIndex >= 0)
-                    DimensionRemoved?.Invoke(this, dimensionsList.SelectedIndex);
-            };
-
-            var dimensionLinksPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 20,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-            };
-            dimensionLinksPanel.Controls.Add(dimensionAddLink);
-            dimensionLinksPanel.Controls.Add(dimensionRemoveLink);
+            var overallButton = AddHeaderButton(dimensionsPanel, "btnAddOverallDimensions",
+                "Add Overall Dimensions", "Add the part's overall width and height");
+            overallButton.Text = "+ Overall";
+            overallButton.Click += (s, e) => AddDimensionsClicked?.Invoke(this, EventArgs.Empty);
+            dimensionActions = new ListActionBar(dimensionsList);
+            dimensionActions.AddRowAction("Remove", "btnRemoveDimension",
+                i => DimensionRemoved?.Invoke(this, i));
 
             dimensionsPanel.ContentPanel.Controls.Add(dimensionsList);
-            dimensionsPanel.ContentPanel.Controls.Add(dimensionLinksPanel);
+            dimensionsPanel.ContentPanel.Controls.Add(dimensionActions);
 
             // Bend Lines
             bendLinesPanel = new CollapsiblePanel
             {
                 HeaderText = "Bend Lines (0)",
                 Dock = DockStyle.Top,
-                ExpandedHeight = 120,
+                ExpandedHeight = 156,
                 IsExpanded = false,
             };
             bendLinesList = new ListBox
@@ -232,57 +189,32 @@ namespace OpenNest.Controls
             bendLinesList.SelectedIndexChanged += (s, e) =>
                 BendLineSelected?.Invoke(this, bendLinesList.SelectedIndex);
 
-            var bendEditLink = new LinkLabel
-            {
-                Text = "Edit",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 8f),
-            };
-            bendEditLink.LinkClicked += (s, e) =>
-            {
-                if (bendLinesList.SelectedIndex >= 0)
-                    BendLineEdited?.Invoke(this, bendLinesList.SelectedIndex);
-            };
-
-            var bendDeleteLink = new LinkLabel
-            {
-                Text = "Remove",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 8f),
-            };
-            bendDeleteLink.LinkClicked += (s, e) =>
-            {
-                if (bendLinesList.SelectedIndex >= 0)
-                    BendLineRemoved?.Invoke(this, bendLinesList.SelectedIndex);
-            };
-
             bendLinesList.DoubleClick += (s, e) =>
             {
                 if (bendLinesList.SelectedIndex >= 0)
                     BendLineEdited?.Invoke(this, bendLinesList.SelectedIndex);
             };
 
-            bendAddLink = new LinkLabel
+            bendAddButton = AddHeaderButton(bendLinesPanel, "btnAddBendLine", "Add Bend Line",
+                "Click a line of the drawing to make it a bend line");
+            bendAddButton.Click += (s, e) => AddBendLineClicked?.Invoke(this, EventArgs.Empty);
+            bendActions = new ListActionBar(bendLinesList);
+            bendActions.AddRowAction("Edit", "btnEditBendLine",
+                i => BendLineEdited?.Invoke(this, i));
+            bendActions.AddRowAction("Remove", "btnRemoveBendLine",
+                i => BendLineRemoved?.Invoke(this, i));
+            bendFinderBox = new ComboBox
             {
-                Text = "Add Bend Line",
-                AutoSize = true,
+                Dock = DockStyle.Fill,
+                DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = new Font("Segoe UI", 8f),
+                Name = "cboBendDetector",
             };
-            bendAddLink.LinkClicked += (s, e) => AddBendLineClicked?.Invoke(this, EventArgs.Empty);
-
-            var bendLinksPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 20,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-            };
-            bendLinksPanel.Controls.Add(bendAddLink);
-            bendLinksPanel.Controls.Add(bendEditLink);
-            bendLinksPanel.Controls.Add(bendDeleteLink);
+            tips.SetToolTip(bendFinderBox, "How bend lines are found in files you add from now on");
 
             bendLinesPanel.ContentPanel.Controls.Add(bendLinesList);
-            bendLinesPanel.ContentPanel.Controls.Add(bendLinksPanel);
+            bendLinesPanel.ContentPanel.Controls.Add(bendActions);
+            bendLinesPanel.ContentPanel.Controls.Add(BendFinderRow());
 
             // Line Types
             lineTypesPanel = new CollapsiblePanel
@@ -325,28 +257,14 @@ namespace OpenNest.Controls
                 IsExpanded = true,
             };
 
-            var checkAllPanel = new Panel { Dock = DockStyle.Top, Height = 22 };
-            var checkAll = new LinkLabel
-            {
-                Text = "All",
-                AutoSize = true,
-                Location = new Point(4, 2),
-                Font = new Font("Segoe UI", 8f),
-            };
-            var uncheckAll = new LinkLabel
-            {
-                Text = "None",
-                AutoSize = true,
-                Location = new Point(30, 2),
-                Font = new Font("Segoe UI", 8f),
-            };
-            checkAll.LinkClicked += (s, e) => SetAllChecked(layersList, true);
-            uncheckAll.LinkClicked += (s, e) => SetAllChecked(layersList, false);
-            checkAllPanel.Controls.AddRange(new Control[] { checkAll, uncheckAll });
-
             layersList = CreateCheckedList();
+            var layerActions = new ListActionBar(layersList);
+            layerActions.AddListAction("All", "btnAllLayers",
+                () => SetAllChecked(layersList, true));
+            layerActions.AddListAction("None", "btnNoLayers",
+                () => SetAllChecked(layersList, false));
             layersPanel.ContentPanel.Controls.Add(layersList);
-            layersPanel.ContentPanel.Controls.Add(checkAllPanel);
+            layersPanel.ContentPanel.Controls.Add(layerActions);
 
             // Add panels in reverse order (Dock.Top stacks top-down)
             Controls.Add(dimensionsPanel);
@@ -358,8 +276,56 @@ namespace OpenNest.Controls
             Controls.Add(layersPanel);
         }
 
+        // Every section's Add reads the same, so the tooltip and the name read aloud say what it
+        // adds.
+        private Button AddHeaderButton(CollapsiblePanel panel, string name, string adds, string how)
+        {
+            var button = panel.AddHeaderButton(AddText, name);
+            button.AccessibleName = adds;
+            tips.SetToolTip(button, $"{adds}: {char.ToLowerInvariant(how[0])}{how[1..]}");
+            return button;
+        }
+
+        private const string AddText = "+ Add";
+
+        private Panel BendFinderRow()
+        {
+            var label = new Label
+            {
+                AutoSize = true,
+                Dock = DockStyle.Left,
+                Font = new Font("Segoe UI", 8f),
+                Padding = new Padding(0, 4, 4, 0),
+                Text = "Find in new files:",
+            };
+            var row = new Panel { Dock = DockStyle.Bottom, Height = 28, Padding = new Padding(3) };
+            row.Controls.Add(bendFinderBox);
+            row.Controls.Add(label);
+            return row;
+        }
+
+        /// <summary>Lists the ways of finding bend lines, after <c>Auto</c>.</summary>
+        public void LoadBendFinders(IEnumerable<string> names)
+        {
+            bendFinderBox.Items.Clear();
+            bendFinderBox.Items.Add("Auto");
+            bendFinderBox.Items.AddRange(names.ToArray<object>());
+            bendFinderBox.SelectedIndex = 0;
+        }
+
+        /// <summary>How to find bend lines in files added from now on; null for Auto.</summary>
+        public string SelectedBendFinder =>
+            bendFinderBox.SelectedIndex > 0 ? bendFinderBox.SelectedItem.ToString() : null;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                tips.Dispose();
+            base.Dispose(disposing);
+        }
+
         /// <summary>The expanded Dimensions section never shrinks below this; when there is room it fills the panel to the bottom.</summary>
-        internal const int DimensionsMinimumHeight = 140;
+        internal const int DimensionsMinimumHeight = 148;
 
         protected override void OnLayout(LayoutEventArgs levent)
         {
@@ -450,6 +416,7 @@ namespace OpenNest.Controls
                     bendLinesList.Items.Add(bend.ToString());
             }
 
+            bendActions.RefreshEnabled();
             var bendCount = bends?.Count ?? 0;
             bendLinesPanel.HeaderText = $"Bend Lines ({bendCount})";
             bendLinesPanel.IsExpanded = bendCount > 0;
@@ -546,38 +513,41 @@ namespace OpenNest.Controls
             );
         }
 
-        public void SetPickMode(bool active)
+        private static void ShowPicking(Button button, bool active)
         {
-            bendAddLink.Text = active ? "Cancel (Esc)" : "Add Bend Line";
-            bendAddLink.LinkColor = active ? Color.OrangeRed : Color.Empty;
+            button.Text = active ? "Cancel (Esc)" : AddText;
+            if (active)
+                FlatButtonStyle.Picking(button);
+            else
+                FlatButtonStyle.Plain(button);
         }
 
-        public void SetBreakoffPickMode(bool active)
-        {
-            breakoffAddLink.Text = active ? "Cancel (Esc)" : "Add Breakoff";
-            breakoffAddLink.LinkColor = active ? Color.OrangeRed : Color.Empty;
-        }
+        public void SetPickMode(bool active) =>
+            ShowPicking(bendAddButton, active);
+
+        public void SetBreakoffPickMode(bool active) =>
+            ShowPicking(breakoffAddButton, active);
 
         /// <summary>Shows one line per breakoff with <paramref name="selected"/> selected, without raising selection events.</summary>
         public void LoadBreakoffs(IReadOnlyList<string> labels, int selected) =>
-            LoadList(breakoffsList, breakoffsPanel, "Breakoffs", ref loadingBreakoffs, labels, selected);
+            LoadList(breakoffsList, breakoffActions, breakoffsPanel, "Breakoffs",
+                ref loadingBreakoffs, labels, selected);
 
-        public void SetTabbedCutoutPickMode(bool active)
-        {
-            cutoutAddLink.Text = active ? "Cancel (Esc)" : "Add Tabbed Cutout";
-            cutoutAddLink.LinkColor = active ? Color.OrangeRed : Color.Empty;
-        }
+        public void SetTabbedCutoutPickMode(bool active) =>
+            ShowPicking(cutoutAddButton, active);
 
         /// <summary>Shows one line per tabbed cutout with <paramref name="selected"/> selected, without raising selection events.</summary>
         public void LoadTabbedCutouts(IReadOnlyList<string> labels, int selected) =>
-            LoadList(cutoutsList, cutoutsPanel, "Tabbed Cutouts", ref loadingCutouts, labels, selected);
+            LoadList(cutoutsList, cutoutActions, cutoutsPanel, "Tabbed Cutouts",
+                ref loadingCutouts, labels, selected);
 
         /// <summary>Shows one line per dimension with <paramref name="selected"/> selected, without raising selection events.</summary>
         public void LoadDimensions(IReadOnlyList<string> labels, int selected) =>
-            LoadList(dimensionsList, dimensionsPanel, "Dimensions", ref loadingDimensions, labels, selected);
+            LoadList(dimensionsList, dimensionActions, dimensionsPanel, "Dimensions",
+                ref loadingDimensions, labels, selected);
 
-        private static void LoadList(ListBox list, CollapsiblePanel panel, string title, ref bool loading,
-            IReadOnlyList<string> labels, int selected)
+        private static void LoadList(ListBox list, ListActionBar actions, CollapsiblePanel panel,
+            string title, ref bool loading, IReadOnlyList<string> labels, int selected)
         {
             var added = labels.Count > list.Items.Count;
             loading = true;
@@ -594,6 +564,7 @@ namespace OpenNest.Controls
             {
                 loading = false;
             }
+            actions.RefreshEnabled();
             panel.HeaderText = $"{title} ({labels.Count})";
             if (added)
                 panel.IsExpanded = true;

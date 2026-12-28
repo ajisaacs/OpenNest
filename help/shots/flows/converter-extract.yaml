@@ -13,5 +13,5 @@ steps:
   - wait: 2
   - move_window: {window: converter, x: 40, y: 40, width: 1760, height: 860}
   - click: {window: converter, at: [120, 55], wait: 2}
-  - click: {window: converter, control: Extract Part, wait: 1.5}
+  - click: {window: converter, id: btnExtract, wait: 1.5}
   - capture: {name: converter-extract, window: converter}
