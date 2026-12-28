@@ -48,6 +48,8 @@ internal static class SeamCloser
     /// group is moved past a part it faces: a part high up in a group can lie above parts the group
     /// would otherwise not wait for, and a part a little too far off to touch can still be in the
     /// way. That can leave more seams open, so it is for a layout the caller's check refused.
+    /// Groups that lie below each other in a ring are settled in rounds, or moved as one where that
+    /// leaves fewer seams open.
     /// </summary>
     public static IReadOnlyList<Vector> Moves(IReadOnlyList<Box> boxes,
         IReadOnlyList<Box> occupants, Box work, int loose = int.MaxValue,
@@ -69,7 +71,11 @@ internal static class SeamCloser
         bool shiftFree, bool careful)
     {
         var row = new Row(spans, occupants, edge, loose, careful);
-        return (shiftFree ? row.SettleShifted() : row.Settle(row.NoShifts)).Moves;
+        var apart = row.Settled(shiftFree);
+        if (!careful)
+            return apart!.Moves;
+        var joined = row.WithRingsJoined().Settled(shiftFree)!.Moves;
+        return apart == null || row.OpenSeams(joined) < apart.Open.Count ? joined : apart.Moves;
     }
 
     /// <summary>A high side below a part's low side, before anything moves. Its part is
@@ -86,11 +92,14 @@ internal static class SeamCloser
     /// free groups the two sides move with.</summary>
     private readonly record struct OpenSeam(double Gap, int LowRoot, int HighRoot);
 
-    private sealed record Settled(double[] Moves, List<OpenSeam> Open);
+    private sealed record Settling(double[] Moves, List<OpenSeam> Open);
 
     /// <summary>The root of a side that moves with no free group: it goes back to the sheet's edge
     /// or an occupant.</summary>
     private const int Fixed = -1;
+
+    /// <summary>The root of a part that waits for those below it to settle.</summary>
+    private const int Unsettled = -2;
 
     /// <summary>Parts that move together, and the sides below them.</summary>
     private sealed record Group(List<int> Parts, List<Below> Below, bool IsHeld);
@@ -102,8 +111,18 @@ internal static class SeamCloser
         /// shapes can leave many that no shift closes.</summary>
         private const int MaxTries = 50;
 
+        /// <summary>As <see cref="MaxTries"/>, on a sheet closed with care: that leaves more seams
+        /// open, so more shifts are worth a try.</summary>
+        private const int MaxCarefulTries = 200;
+
+        /// <summary>The most rounds the groups are settled in. Those of a ring whose parts overlap
+        /// all the way around would push each other up without end.</summary>
+        private const int MaxRounds = 50;
+
         private readonly Span[] spans;
-        private readonly IReadOnlyList<Group> groups;
+        private readonly List<Group> groups;
+        private readonly bool inRounds;
+        private readonly int maxTries;
 
         public Row(Span[] spans, Span[] occupants, double edge, int loose, bool careful)
         {
@@ -122,8 +141,29 @@ internal static class SeamCloser
                 if (!careful)
                     AddTo(sides, group);
             }
-            groups = careful ? new SettlingOrder(lowestFirst, spans.Length).Groups : lowestFirst;
+            groups = lowestFirst;
+            inRounds = careful;
+            maxTries = careful ? MaxCarefulTries : MaxTries;
         }
+
+        private Row(Row row)
+        {
+            (spans, maxTries) = (row.spans, row.maxTries);
+            groups = new SettlingOrder(row.groups, spans.Length).Groups;
+        }
+
+        /// <summary>The same row with every group after those below it, which settles it in one
+        /// round. Groups in a ring move as one and stay as packed to each other.</summary>
+        public Row WithRingsJoined() => new(this);
+
+        /// <summary>How many of the row's seams <paramref name="moves"/> leave open.</summary>
+        public int OpenSeams(double[] moves) =>
+            groups.Sum(group => group.Below.Count(side => side.Touches
+                && System.Math.Abs(moves[group.Parts[0]] - MoveTo(side, moves)) > Coincident));
+
+        /// <summary>The move that sets a part against the side below it.</summary>
+        private static double MoveTo(Below side, double[] moves) =>
+            side.High + (side.Part == Fixed ? 0 : moves[side.Part]) - side.Low;
 
         private void AddTo(HighSides sides, Group group)
         {
@@ -141,21 +181,27 @@ internal static class SeamCloser
                 .Where(side => !own.Contains(side.Part)));
         }
 
-        public double[] NoShifts => new double[groups.Count];
+        private double[] NoShifts => new double[groups.Count];
+
+        /// <summary>The groups settled, or null when a ring does not come to rest.</summary>
+        public Settling? Settled(bool shiftFree) =>
+            shiftFree ? SettleShifted() : Settle(NoShifts);
 
         /// <summary>Settles the groups, then shifts free ones while that leaves fewer seams
         /// open.</summary>
-        public Settled SettleShifted()
+        private Settling? SettleShifted()
         {
             var shifts = NoShifts;
             var best = Settle(shifts);
+            if (best == null)
+                return null;
             var untried = new Queue<(int Root, double Shift)>(best.Open.SelectMany(ClosingShifts));
-            for (var tries = 0; tries < MaxTries && untried.TryDequeue(out var next); tries++)
+            for (var tries = 0; tries < maxTries && untried.TryDequeue(out var next); tries++)
             {
                 var shifted = (double[])shifts.Clone();
                 shifted[next.Root] += next.Shift;
                 var settled = Settle(shifted);
-                if (settled.Open.Count >= best.Open.Count)
+                if (settled == null || settled.Open.Count >= best.Open.Count)
                     continue;
                 (shifts, best) = (shifted, settled);
                 untried = new(best.Open.SelectMany(ClosingShifts));
@@ -175,47 +221,82 @@ internal static class SeamCloser
                 yield return (seam.LowRoot, seam.Gap);
         }
 
-        /// <summary>The moves, each group after those below it. A group sits against the farthest
-        /// of the sides it touches; one that touches nothing is free and moves by its shift.
-        /// Neither goes past a stop.</summary>
-        public Settled Settle(double[] shifts)
+        /// <summary>The moves, or null when the groups do not come to rest. In a ring a group comes
+        /// before one that lies below it, so with care the groups are settled again, against the
+        /// moves so far, until none changes. When all that are left wait for each other, the lowest
+        /// is free.</summary>
+        private Settling? Settle(double[] shifts)
         {
             var moves = new double[spans.Length];
             var roots = new int[spans.Length];
+            Array.Fill(roots, Unsettled);
+            for (var round = 0; round < MaxRounds; round++)
+            {
+                var (lastMoves, lastRoots) = ((double[])moves.Clone(), (int[])roots.Clone());
+                var open = SettleOnce(shifts, moves, roots);
+                if (inRounds && !(roots.SequenceEqual(lastRoots) && AreSame(moves, lastMoves)))
+                    continue;
+                var waiting = groups.FindIndex(group => roots[group.Parts[0]] == Unsettled);
+                if (waiting < 0)
+                    return new Settling(moves, open);
+                Move(groups[waiting], new(shifts[waiting], waiting, true), moves, roots);
+            }
+            return null;
+        }
+
+        private static bool AreSame(double[] moves, double[] others) =>
+            moves.Zip(others).All(pair => System.Math.Abs(pair.First - pair.Second) <= Coincident);
+
+        /// <summary>Settles every group in turn and returns the seams left open. A group sits
+        /// against the farthest of the sides it touches, and waits while none of them is settled;
+        /// one that touches nothing is free and moves by its shift. Neither goes past a
+        /// stop.</summary>
+        private List<OpenSeam> SettleOnce(double[] shifts, double[] moves, int[] roots)
+        {
             var open = new List<OpenSeam>();
             for (var g = 0; g < groups.Count; g++)
             {
-                var contacts = Contacts(groups[g], moves, roots);
-                var met = Met(contacts, groups[g].IsHeld ? new(0, Fixed, true)
+                var group = groups[g];
+                var contacts = Contacts(group, moves, roots);
+                var isFree = roots[group.Parts[0]] == g || !group.Below.Any(side => side.Touches);
+                if (!isFree && !contacts.Any(contact => contact.Touches))
+                    continue;
+                var met = Met(contacts, isFree, group.IsHeld ? new(0, Fixed, true)
                     : new(shifts[g], g, true));
                 open.AddRange(contacts
                     .Where(contact => contact.Touches && met.Move - contact.Move > Coincident)
                     .Select(contact =>
                         new OpenSeam(met.Move - contact.Move, contact.Root, met.Root)));
-                foreach (var i in groups[g].Parts)
-                    (moves[i], roots[i]) = (met.Move, met.Root);
+                Move(group, met, moves, roots);
             }
-            return new Settled(moves, open);
+            return open;
         }
 
+        private static void Move(Group group, Contact to, double[] moves, int[] roots)
+        {
+            foreach (var i in group.Parts)
+                (moves[i], roots[i]) = (to.Move, to.Root);
+        }
+
+        /// <summary>The sides below the group where they are now. One not settled yet is
+        /// left out.</summary>
         private static List<Contact> Contacts(Group group, double[] moves, int[] roots)
         {
             var contacts = new List<Contact>(group.Below.Count);
             foreach (var side in group.Below)
             {
-                var (move, root) = side.Part == Fixed ? (0, Fixed)
-                    : (moves[side.Part], roots[side.Part]);
-                contacts.Add(new(side.High + move - side.Low, root, side.Touches));
+                var root = side.Part == Fixed ? Fixed : roots[side.Part];
+                if (root != Unsettled)
+                    contacts.Add(new(MoveTo(side, moves), root, side.Touches));
             }
             return contacts;
         }
 
-        /// <summary>The farthest side touched, or <paramref name="free"/> without one, unless a
-        /// stop lies farther still.</summary>
-        private static Contact Met(List<Contact> contacts, Contact free) =>
-            contacts.Where(contact => contact.Touches).DefaultIfEmpty(free)
-                .Concat(contacts.Where(contact => !contact.Touches))
-                .MaxBy(contact => contact.Move);
+        /// <summary>The farthest side touched, or <paramref name="free"/> for a free group, unless
+        /// another side lies farther still.</summary>
+        private static Contact Met(List<Contact> contacts, bool isFree, Contact free) =>
+            (isFree ? new[] { free } : contacts.Where(contact => contact.Touches))
+                .Concat(contacts).MaxBy(contact => contact.Move);
     }
 
     /// <summary>
@@ -241,7 +322,7 @@ internal static class SeamCloser
                     AddAfterThoseBelow(group);
         }
 
-        public IReadOnlyList<Group> Groups => ordered;
+        public List<Group> Groups => ordered;
 
         private void Claim(Group group)
         {

@@ -187,16 +187,45 @@ public class IrregularZeroSpacingTests
 
     /// <summary>The first three tags interlock at their corners. The fourth lies on the lowest of
     /// them and under the highest, and on a tag that stays: closing the seam below the first would
-    /// push the highest into it.</summary>
+    /// push the highest into it, so the three go down only until the highest meets it.</summary>
     [Fact]
-    public void TagsThatCannotCloseTheirSeamsStayAsPacked()
+    public void AnInterlockedGroupMeetsATagBetweenItsMembers()
     {
         var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 0.0005),
             (Tag(2, 1.1202, 0.3), 4, 0.9405), (Tag(2.06, 1, 0.3), 2, 2.0007),
             (Tag(2.9, 1, 0.3), 1, 1.0006), (Tag(1.9, 1.0006, 0), 0, 0));
 
-        Assert.Equal([0.0005, 0.9405, 2.0007, 1.0006],
-            closed.Take(4).Select(box => System.Math.Round(box.Bottom, 9)));
+        Assert.Equal([0.0004, 0.9404, 2.0006, 1.0006], Bottoms(closed.Take(4)));
+    }
+
+    /// <summary>As above, with a stack of two tags between the members that rests on the lowest
+    /// one: all but one of the seams around the ring can close. The last five tags are those of
+    /// <see cref="ATagStopsAtANeighborTooFarOffToTouch"/>, so the sheet needs care.</summary>
+    [Fact]
+    public void AStackBetweenTheMembersOfAnInterlockedGroupClosesItsSeams()
+    {
+        var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 0.0005),
+            (Tag(2, 1.1208, 0.3), 4, 0.9405), (Tag(2.06, 1, 0.3), 2, 2.0013),
+            (Tag(2.9, 0.5, 0), 1, 1.0009), (Tag(2.9, 0.5, 0), 1, 1.5011),
+            (Tag(2, 1, 0), 20, 0), (Tag(2, 1, 0), 22.0004, 0), (Tag(2, 1, 0), 24.0008, 0),
+            (Tag(1, 1, 0), 26.0012, 0.5), (Tag(6.0004, 1, 0), 20, 1));
+
+        Assert.Equal([0, 0.94, 2.0008, 1, 1.5], Bottoms(closed.Take(5)));
+    }
+
+    /// <summary>The highest member's box is packed 0.0002 into that of the tag it lies on, at their
+    /// round corners. That is more than the gap below the tag: each would push the other up without
+    /// end, so the ring stays as packed. The last five tags make the sheet need care.</summary>
+    [Fact]
+    public void ARingThatCannotComeToRestStaysAsPacked()
+    {
+        var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 0.0005),
+            (Tag(2, 1.1199, 0.3), 4, 0.9405), (Tag(2.06, 1, 0.3), 2, 2.0004),
+            (Tag(1.1, 1, 0.3), 1, 1.0006), (Tag(1.9, 1.0006, 0), 0, 0),
+            (Tag(2, 1, 0), 20, 0), (Tag(2, 1, 0), 22.0004, 0), (Tag(2, 1, 0), 24.0008, 0),
+            (Tag(1, 1, 0), 26.0012, 0.5), (Tag(6.0004, 1, 0), 20, 1));
+
+        Assert.Equal([0.0005, 0.9405, 2.0004, 1.0006], Bottoms(closed.Take(4)));
     }
 
     /// <summary>Before any seam is closed, a sheet must already pass the layout check: it is what
@@ -367,6 +396,9 @@ public class IrregularZeroSpacingTests
         return closed.Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom))
             .ToList();
     }
+
+    private static IEnumerable<double> Bottoms(IEnumerable<Box> boxes) =>
+        boxes.Select(box => System.Math.Round(box.Bottom, 9));
 
     /// <summary>Touching copies from the sheet's corner on.</summary>
     private static List<Placed> GridOf(Orientation tag, int columns, int rows) =>
