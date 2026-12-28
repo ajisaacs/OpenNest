@@ -213,19 +213,36 @@ public class IrregularZeroSpacingTests
         Assert.Equal([0, 0.94, 2.0008, 1, 1.5], Bottoms(closed.Take(5)));
     }
 
+    /// <summary>Closing the seams inside the ring would push its highest tag 0.0003 past the top
+    /// of the sheet. The ring moves as one instead, and the other seams still close.</summary>
+    [Fact]
+    public void ARingWithoutRoomToCloseMovesAsOne()
+    {
+        var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 6.9997),
+            (Tag(2, 1.1201, 0.3), 4, 7.9397), (Tag(2.06, 1, 0.3), 2, 8.9998),
+            (Tag(1.1, 1, 0.3), 1, 8.0004), (Tag(1.9, 8.0003, 0), 0, 0), (Tag(4, 6.999, 0), 2, 0),
+            (Tag(2, 1, 0), 20, 0), (Tag(2, 1, 0), 22.0004, 0), (Tag(2, 1, 0), 24.0008, 0),
+            (Tag(1, 1, 0), 26.0012, 0.5), (Tag(6.0004, 1, 0), 20, 1));
+
+        Assert.Equal([6.9996, 7.9396, 8.9997, 8.0003], Bottoms(closed.Take(4)));
+        Assert.Equal(closed[6].Right, closed[7].Left, 9);
+    }
+
     /// <summary>The highest member's box is packed 0.0002 into that of the tag it lies on, at their
     /// round corners. That is more than the gap below the tag: each would push the other up without
-    /// end, so the ring stays as packed. The last five tags make the sheet need care.</summary>
+    /// end, so the ring stays as packed. A tag elsewhere still meets the sheet's edge. The last
+    /// five tags make the sheet need care.</summary>
     [Fact]
     public void ARingThatCannotComeToRestStaysAsPacked()
     {
         var closed = SeamsClosed([], (Tag(2.06, 1, 0.3), 2, 0.0005),
             (Tag(2, 1.1199, 0.3), 4, 0.9405), (Tag(2.06, 1, 0.3), 2, 2.0004),
-            (Tag(1.1, 1, 0.3), 1, 1.0006), (Tag(1.9, 1.0006, 0), 0, 0),
+            (Tag(1.1, 1, 0.3), 1, 1.0006), (Tag(1.9, 1.0006, 0), 0, 0), (Tag(2, 1, 0), 40, 0.0004),
             (Tag(2, 1, 0), 20, 0), (Tag(2, 1, 0), 22.0004, 0), (Tag(2, 1, 0), 24.0008, 0),
             (Tag(1, 1, 0), 26.0012, 0.5), (Tag(6.0004, 1, 0), 20, 1));
 
         Assert.Equal([0.0005, 0.9405, 2.0004, 1.0006], Bottoms(closed.Take(4)));
+        Assert.Equal(0, closed[5].Bottom, 9);
     }
 
     /// <summary>Before any seam is closed, a sheet must already pass the layout check: it is what

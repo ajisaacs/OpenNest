@@ -752,7 +752,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     }
 
     private static IReadOnlyList<Placed> WithoutSeams(SheetFill sheet,
-        (bool ShiftFree, bool Careful) way)
+        (bool ShiftFree, bool Careful, bool JoinRings) way)
     {
         var boxes = sheet.Parts
             .Select(p => new Box(p.Left, p.Bottom, p.Right - p.Left, p.Top - p.Bottom)).ToList();
@@ -761,7 +761,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
             ? stock.ClampZones.Select(zone => zone.Bounds.Offset(stock.ClampClearance)).ToArray()
             : Array.Empty<Box>();
         var moves = SeamCloser.Moves(boxes, held, stock.WorkArea,
-            shiftFree: way.ShiftFree, careful: way.Careful);
+            shiftFree: way.ShiftFree, careful: way.Careful, joinRings: way.JoinRings);
         return sheet.Parts
             .Select((p, i) => p with { X = p.X + moves[i].X, Y = p.Y + moves[i].Y }).ToList();
     }

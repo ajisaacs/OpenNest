@@ -383,11 +383,12 @@ public static class PlateLeftoverFill
         var boxes = accepted.Select(part => part.BoundingBox).ToList();
         var tries = SeamCloser.Ways.GroupBy(way => way.Careful)
             .SelectMany(ways => new[] { firstPacked, accepted.Count }.Distinct()
-                .SelectMany(loose => ways.Select(way => (loose, way.ShiftFree, way.Careful))));
-        foreach (var (loose, shiftFree, careful) in tries)
+                .SelectMany(loose => ways.Select(way => (loose, way))));
+        foreach (var (loose, (shiftFree, careful, joinRings)) in tries)
         {
             var held = careful ? fixedBoxes.Concat(KeepOuts(plate)).ToList() : fixedBoxes;
-            var moves = SeamCloser.Moves(boxes, held, plate.WorkArea(), loose, shiftFree, careful);
+            var moves = SeamCloser.Moves(boxes, held, plate.WorkArea(), loose, shiftFree,
+                careful, joinRings);
             var closed = accepted.Select((part, i) => part.CloneAtOffset(moves[i])).ToList();
             if (KeepsRules(plate, occupants, closed, caps))
                 return closed;

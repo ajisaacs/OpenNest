@@ -24,15 +24,15 @@ too, it is closed with care, again with shifts and then without: every group of 
 waits for all the parts below any of its members, and none moves past a part or clamp up to 0.2 away
 that it faces, not even by a corner. Groups can lie below each other in a ring, as when tags are
 stacked between two members of an interlocked group. They are settled in rounds until none moves any
-more. When their overlaps keep pushing them on, or when it leaves fewer seams open, the groups of
-each ring move as one instead and stay as packed to each other. Care leaves open the seams beside
-parts in each other's way: an interlocked group does not close up inside, so a stack between two of
-its members keeps a gap in every column. It can also close fewer seams elsewhere, so it is not tried
-first. A sheet that fails every try is kept as packed. On such a job the free rectangles offered to
-Lattice blocks are found by cutting all the parts out of the sheet at once: touching rounded corners
-leave a free island at every crossing, which made cutting them out in turn take minutes on a large
-sheet. Only sides on a part's box coincide; a slanted or recessed side keeps the margin. A job with
-an outlined sheet, or with spacing on any sheet, keeps the margins.
+more. When their overlaps keep pushing them on, or when the sheet fails the check that way too, the
+groups of each ring move as one instead and stay as packed to each other. Care leaves open the seams
+beside parts in each other's way: an interlocked group does not close up inside, so a stack between
+two of its members keeps a gap in every column. It can also close fewer seams elsewhere, so it is
+not tried first. A sheet that fails every try is kept as packed. On such a job the free rectangles
+offered to Lattice blocks are found by cutting all the parts out of the sheet at once: touching
+rounded corners leave a free island at every crossing, which made cutting them out in turn take
+minutes on a large sheet. Only sides on a part's box coincide; a slanted or recessed side keeps the
+margin. A job with an outlined sheet, or with spacing on any sheet, keeps the margins.
 
 Irregular fills gaps and open notches using outer profiles; as an engine it does not place parts
 inside enclosed cutouts, but its packer also fills one cutout for the pre-pass described under

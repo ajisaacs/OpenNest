@@ -23,8 +23,12 @@ internal static class SeamCloser
 
     /// <summary>The ways to close a sheet's seams, for a caller that keeps the first its check
     /// passes: those that close the most first.</summary>
-    public static readonly IReadOnlyList<(bool ShiftFree, bool Careful)> Ways =
-        new[] { (true, false), (false, false), (true, true), (false, true) };
+    public static readonly IReadOnlyList<(bool ShiftFree, bool Careful, bool JoinRings)> Ways =
+        new[]
+        {
+            (true, false, false), (false, false, false), (true, true, false),
+            (false, true, false), (true, true, true), (false, true, true)
+        };
 
     /// <summary>A part's extent along the axis it moves on and across it.</summary>
     private readonly record struct Span(double Low, double High, double Near, double Far)
@@ -48,18 +52,18 @@ internal static class SeamCloser
     /// group is moved past a part it faces: a part high up in a group can lie above parts the group
     /// would otherwise not wait for, and a part a little too far off to touch can still be in the
     /// way. That can leave more seams open, so it is for a layout the caller's check refused.
-    /// Groups that lie below each other in a ring are settled in rounds, or moved as one where that
-    /// leaves fewer seams open.
+    /// Groups that lie below each other in a ring are settled in rounds. They move as one instead,
+    /// as packed to each other, with <paramref name="joinRings"/> or when they never come to rest.
     /// </summary>
     public static IReadOnlyList<Vector> Moves(IReadOnlyList<Box> boxes,
         IReadOnlyList<Box> occupants, Box work, int loose = int.MaxValue,
-        bool shiftFree = false, bool careful = false)
+        bool shiftFree = false, bool careful = false, bool joinRings = false)
     {
         var x = Moves(boxes.Select(AlongX).ToArray(), occupants.Select(AlongX).ToArray(),
-            work.Left, loose, shiftFree, careful);
+            work.Left, loose, shiftFree, careful, joinRings);
         var moved = boxes.Select((box, i) => box.Translate(x[i], 0));
         var y = Moves(moved.Select(AlongY).ToArray(), occupants.Select(AlongY).ToArray(),
-            work.Bottom, loose, shiftFree, careful);
+            work.Bottom, loose, shiftFree, careful, joinRings);
         return x.Zip(y, (dx, dy) => new Vector(dx, dy)).ToArray();
     }
 
@@ -68,14 +72,11 @@ internal static class SeamCloser
     private static Span AlongY(Box box) => new(box.Bottom, box.Top, box.Left, box.Right);
 
     private static double[] Moves(Span[] spans, Span[] occupants, double edge, int loose,
-        bool shiftFree, bool careful)
+        bool shiftFree, bool careful, bool joinRings)
     {
         var row = new Row(spans, occupants, edge, loose, careful);
-        var apart = row.Settled(shiftFree);
-        if (!careful)
-            return apart!.Moves;
-        var joined = row.WithRingsJoined().Settled(shiftFree)!.Moves;
-        return apart == null || row.OpenSeams(joined) < apart.Open.Count ? joined : apart.Moves;
+        var settled = joinRings ? null : row.Settled(shiftFree);
+        return (settled ?? row.WithRingsJoined().Settled(shiftFree)!).Moves;
     }
 
     /// <summary>A high side below a part's low side, before anything moves. Its part is
@@ -155,11 +156,6 @@ internal static class SeamCloser
         /// <summary>The same row with every group after those below it, which settles it in one
         /// round. Groups in a ring move as one and stay as packed to each other.</summary>
         public Row WithRingsJoined() => new(this);
-
-        /// <summary>How many of the row's seams <paramref name="moves"/> leave open.</summary>
-        public int OpenSeams(double[] moves) =>
-            groups.Sum(group => group.Below.Count(side => side.Touches
-                && System.Math.Abs(moves[group.Parts[0]] - MoveTo(side, moves)) > Coincident));
 
         /// <summary>The move that sets a part against the side below it.</summary>
         private static double MoveTo(Below side, double[] moves) =>
