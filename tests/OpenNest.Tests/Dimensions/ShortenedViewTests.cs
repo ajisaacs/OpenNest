@@ -1,3 +1,4 @@
+using OpenNest.Converters;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
@@ -53,6 +54,21 @@ public class ShortenedViewTests
     [InlineData("70.25 NTS", DimensionStatus.NotToScale)]
     public void OnlyAValueLongerThanTheView_IsShortened(string text, DimensionStatus expected) =>
         Assert.Equal(expected, Check(Strip(), Length(text)));
+
+    [Theory]
+    [InlineData(2, DimensionStatus.Shortened)]
+    // The size agrees now, and the break lines are still in the part.
+    [InlineData(70.25 / 12, DimensionStatus.Shortened)]
+    [InlineData(10, DimensionStatus.Differs)]
+    public void ScalingTheDrawing_KeepsAViewShortened_WhileItsValueIsLonger(
+        double factor, DimensionStatus expected)
+    {
+        var scaled = DimensionCheck.Run([Length("70.25")], Strip())
+            .Moved(DrawingTransform.Scale(factor, LowerLeft));
+
+        Assert.Equal(expected, Assert.Single(scaled.Findings).Status);
+        Assert.Equal(1, scaled.Issues);
+    }
 
     [Fact]
     public void DimensionThatStopsShortOfTheBreak_Differs()

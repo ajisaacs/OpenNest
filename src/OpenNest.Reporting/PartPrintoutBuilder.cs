@@ -38,6 +38,9 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
 
     /// <summary>True when the part goes to forming after cutting (<c>Drawing.IsFormed</c>).</summary>
     public bool Formed { get; init; }
+
+    /// <summary>True when the part is cut bottom side up (<c>Drawing.IsFlipped</c>).</summary>
+    public bool Flipped { get; init; }
 }
 
 /// <summary>
@@ -155,6 +158,7 @@ public static class PartPrintoutBuilder
             BendGroups = BendGroups(drawing, nest.Units),
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
             Formed = drawing.IsFormed,
+            Flipped = drawing.IsFlipped,
         };
     }
 

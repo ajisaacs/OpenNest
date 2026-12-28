@@ -95,4 +95,17 @@ public class BendEtchTests
             Assert.Equal(ids.Take(expected), entities.Select(e => e.Id));
         }
     }
+
+    [Theory]
+    [InlineData("UP 90\u00B0 R.06", "DOWN 90\u00B0 R.06")]
+    [InlineData("BEND DOWN 45", "BEND UP 45")]
+    [InlineData("Dn 90", "Up 90")]
+    [InlineData("2X UP 90\u00B0 R 0.06", "2X DOWN 90\u00B0 R 0.06")]
+    [InlineData("(UP 90\u00B0 R 0.06)", "(DOWN 90\u00B0 R 0.06)")]
+    [InlineData("UP 3 PLCS", "UP 3 PLCS")]
+    [InlineData("SCALE UP 2:1", "SCALE UP 2:1")]
+    [InlineData("UP TO REV 3", "UP TO REV 3")]
+    [InlineData(null, null)]
+    public void TurnNoteOver_ChangesOnlyBendNotes(string text, string expected) =>
+        Assert.Equal(expected, OpenNest.Bending.Bend.TurnNoteOver(text));
 }

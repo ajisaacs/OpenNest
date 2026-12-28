@@ -120,7 +120,13 @@ public static class PartPrintoutWriter
         if (part.Formed)
         {
             var note = new XRect(Margin, stockTop - 8 - NoteHeight, ContentWidth, NoteHeight);
-            DrawFormingNote(gfx, part, units, note);
+            DrawNote(gfx, "Goes to forming.", FormingDetail(part, units), note);
+            drawingBottom = note.Top - 8;
+        }
+        if (part.Flipped)
+        {
+            var note = new XRect(Margin, drawingBottom - NoteHeight, ContentWidth, NoteHeight);
+            DrawNote(gfx, FlippedLead, FlippedDetail, note);
             drawingBottom = note.Top - 8;
         }
         var drawing = new XRect(Margin, y, ContentWidth, drawingBottom - y);
@@ -316,21 +322,20 @@ public static class PartPrintoutWriter
 
     private static string Degrees(double angle) => angle.ToString("0.#", Invariant) + "°";
 
-    /// <summary>
-    /// The forming note, for the shop floor: the part goes to forming after
-    /// cutting, with its bend count by direction when it has bend lines.
-    /// </summary>
-    private static void DrawFormingNote(XGraphics gfx, PrintoutPart part, string units, XRect note)
+    internal const string FlippedLead = "Cut bottom side up.";
+    internal const string FlippedDetail =
+        "Shown as it is cut; bend directions are as seen from this side.";
+
+    /// <summary>A shaded band across the page: a bold lead, then any detail.</summary>
+    private static void DrawNote(XGraphics gfx, string lead, string detail, XRect note)
     {
         gfx.DrawRectangle(new XPen(Ink, 1.5), new XSolidBrush(LabelFill), note);
         var bold = Font(10, true);
         var regular = Font(10, false);
         var ink = new XSolidBrush(Ink);
-        const string lead = "Goes to forming.";
         var leadWidth = gfx.MeasureString(lead, bold).Width;
         var inner = new XRect(note.X + 10, note.Y, note.Width - 20, note.Height);
         gfx.DrawString(lead, bold, ink, inner, XStringFormats.CenterLeft);
-        var detail = FormingDetail(part, units);
         if (detail.Length > 0)
         {
             var rest = new XRect(inner.X + leadWidth + 8, inner.Y, inner.Width - leadWidth - 8, inner.Height);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenNest.Converters;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -80,10 +81,18 @@ namespace OpenNest.Dimensions
     /// </summary>
     public sealed class DimensionCheckResult
     {
-        public static readonly DimensionCheckResult None = new(new List<DimensionFinding>());
+        public static readonly DimensionCheckResult None = new([], []);
 
-        internal DimensionCheckResult(IReadOnlyList<DimensionFinding> findings)
+        // What was measured in the file, kept so a resized drawing is judged without measuring
+        // it again: its gaps and tolerances are the file's.
+        private readonly IReadOnlyList<DimensionReading> readings;
+
+        internal DimensionCheckResult(
+            IReadOnlyList<DimensionFinding> findings,
+            IReadOnlyList<DimensionReading> readings
+        )
         {
+            this.readings = readings;
             Findings = findings;
             Differing = findings.Count(f => f.IsDiscrepancy);
             Shortened = findings.Count(f => f.Status == DimensionStatus.Shortened);
@@ -91,7 +100,16 @@ namespace OpenNest.Dimensions
             Scales = DimensionScale.Group(findings);
         }
 
+        /// <summary>One for each of the file's dimensions, in its order.</summary>
         public IReadOnlyList<DimensionFinding> Findings { get; }
+
+        /// <summary>
+        /// The result for the drawing once <paramref name="transform"/> has moved it: the same
+        /// dimensions, in the same order, compared with its new size. A flip and a change of
+        /// units leave every status as it was.
+        /// </summary>
+        public DimensionCheckResult Moved(DrawingTransform transform) =>
+            DimensionCheck.Conclude(readings.Select(r => r.Moved(transform)).ToList());
 
         /// <summary>Dimensions whose value differs from the geometry.</summary>
         public int Differing { get; }
@@ -160,8 +178,16 @@ namespace OpenNest.Dimensions
             var datums = OrdinateDatums.Find(drawn);
             var readings = drawn.Select(dimension => Read(dimension, geometry, datums)).ToList();
             MarkShortened(readings, geometry, datums);
+            return Conclude(readings);
+        }
+
+        /// <summary>Settles the scale each reading is compared at, then what it shows.</summary>
+        internal static DimensionCheckResult Conclude(IReadOnlyList<DimensionReading> readings)
+        {
+            foreach (var reading in readings)
+                reading.Scale = reading.StartingScale();
             DimensionScales.Assign(readings);
-            return new(readings.Select(Finding).ToList());
+            return new(readings.Select(Finding).ToList(), readings);
         }
 
         private static DimensionReading Read(
@@ -170,12 +196,16 @@ namespace OpenNest.Dimensions
             OrdinateDatums datums
         )
         {
+            var factor = Factor(dimension);
             var reading = new DimensionReading
             {
                 Dimension = dimension,
                 Says = Says(dimension),
                 Stated = dimension.IsTyped ? DimensionText.Parse(dimension.Text) : null,
-                Scale = Factor(dimension),
+                Factor = factor,
+                StatesScale = DimensionScale.IsScale(factor),
+                Scale = factor,
+                SpansAlongAxes = SpansAlongAxes(dimension),
             };
             if (dimension.Space != null)
                 reading.Reason = NotImported(dimension.Space);
@@ -226,11 +256,14 @@ namespace OpenNest.Dimensions
             if (reading.Stated == null)
                 return Unverified(dimension, reading.Says, NotAValue, measured);
 
-            if (Agrees(reading, reading.Scale))
-                return Compared(reading, reading.Says, DimensionStatus.Matches);
-
-            if (reading.IsShortened)
+            // Resizing can bring the value to what is drawn, but a piece of the view is missing
+            // still; or leave the value the smaller one, which no missing piece explains.
+            var agrees = Agrees(reading, reading.Scale);
+            if (reading.IsShortened && (agrees || reading.Stated.Value > measured))
                 return Compared(reading, reading.Says, DimensionStatus.Shortened);
+
+            if (agrees)
+                return Compared(reading, reading.Says, DimensionStatus.Matches);
 
             var differs = reading.Stated.IsNotToScale
                 ? DimensionStatus.NotToScale
@@ -253,7 +286,7 @@ namespace OpenNest.Dimensions
             var drawnText = reading.Dimension.DrawnText;
             return string.IsNullOrWhiteSpace(drawnText)
                 || DimensionText.Draws(drawnText, measured)
-                || SpansAlongAxes(reading.Dimension)
+                || reading.SpansAlongAxes
                     .Any(span => DimensionText.Draws(drawnText, span * reading.Scale));
         }
 
@@ -263,7 +296,7 @@ namespace OpenNest.Dimensions
         /// </summary>
         internal static bool Agrees(DimensionReading reading, double scale) =>
             reading is { Drawn: { } drawn, Stated: { } stated }
-            && (stated.Agrees(drawn * scale) || AgreesAlongAxis(reading.Dimension, stated, scale));
+            && (stated.Agrees(drawn * scale) || AgreesAlongAxis(reading, stated, scale));
 
         // What the geometry measures for the dimension as drawn, before any scale; or why not.
         private static (double? Value, string Reason) Measure(
@@ -318,10 +351,10 @@ namespace OpenNest.Dimensions
         // A drafter often puts an aligned dimension across a slope to state the horizontal or
         // vertical distance it stands for; the geometry is right, so that is a match.
         private static bool AgreesAlongAxis(
-            SourceDimension dimension,
+            DimensionReading reading,
             DimensionText stated,
             double scale
-        ) => SpansAlongAxes(dimension).Any(span => stated.Agrees(span * scale));
+        ) => reading.SpansAlongAxes.Any(span => stated.Agrees(span * scale));
 
         // The horizontal and vertical distances an aligned dimension may stand for.
         private static double[] SpansAlongAxes(SourceDimension dimension)

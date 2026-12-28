@@ -303,6 +303,7 @@ namespace OpenNest.IO
                 drawing.Priority = NestingPriority.FromStored(d.NestPriority ?? LegacyPriority.Convert(d.Priority));
                 drawing.CutFirst = d.CutFirst;
                 drawing.AllowCommonLine = d.AllowCommonLine;
+                drawing.IsFlipped = d.Flipped;
                 drawing.FormedOverride = d.Formed;
                 drawing.UnloadOverride = UnloadHandlingNames.Parse(d.Unload);
                 drawing.Constraints.StepAngle = d.Constraints.StepAngle;

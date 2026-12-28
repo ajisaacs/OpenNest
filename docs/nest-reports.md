@@ -98,7 +98,10 @@ press brake forms (`BendGroups`), not bend lines: lines on one line (within 0.00
 the gap between them. A bend's length is the material on its line between its outermost ends,
 clipped against the program's material region, so a notch or hole it crosses is not counted;
 when that differs from its end-to-end span the span follows in parentheses
-(`40.60" (51.25" span)`), and bends all of one length say it once (`10.00" each`). Above the table,
+(`40.60" (51.25" span)`), and bends all of one length say it once (`10.00" each`). A part with
+`Drawing.IsFlipped` gets a second band above that, `Cut bottom side up.`: the page shows it as it
+is cut, so its bend directions are from that side ([scaling and flipping](scale-and-flip.md)).
+Above the table,
 the nest report's shaded band gives the nest material and thickness (led by the
 thickness name) in larger bold type, or `Not specified`; the table does not repeat them. The table shows the
 bounding box (Y extent x X extent), cut length and

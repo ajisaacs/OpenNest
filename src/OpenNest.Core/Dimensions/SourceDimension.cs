@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using OpenNest.Converters;
 using OpenNest.Geometry;
 
 namespace OpenNest.Dimensions
@@ -84,6 +85,25 @@ namespace OpenNest.Dimensions
         private bool HasModelPoints =>
             Space == null
             && Kind is not (SourceDimensionKind.Angular or SourceDimensionKind.Ordinate);
+
+        /// <summary>
+        /// The dimension measuring the same points once <paramref name="transform"/> has moved
+        /// the drawing. One in another block or layout stays: its coordinates are its own.
+        /// </summary>
+        internal SourceDimension Moved(DrawingTransform transform) =>
+            Space != null
+                ? this
+                : new SourceDimension
+                {
+                    Handle = Handle,
+                    Kind = Kind,
+                    First = transform.Map(First),
+                    Second = transform.Map(Second),
+                    Direction = transform.MapDirection(Direction),
+                    Text = Text,
+                    DrawnText = DrawnText,
+                    Scale = Scale,
+                };
 
         /// <summary>True when the drafter typed a value or note over the measurement.</summary>
         public bool IsTyped => !string.IsNullOrWhiteSpace(Text) && !Text.Contains("<>");

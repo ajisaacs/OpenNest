@@ -495,6 +495,11 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public bool AllowCommonLine { get; init; }
 
+            /// <summary><c>Drawing.IsFlipped</c>: the stored geometry is turned over, to be cut
+            /// bottom side up. Omitted when false.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public bool Flipped { get; init; }
+
             /// <summary>
             /// <c>Drawing.FormedOverride</c>: whether the part is formed after cutting, set by
             /// hand. Omitted when the drawing's bend lines decide.

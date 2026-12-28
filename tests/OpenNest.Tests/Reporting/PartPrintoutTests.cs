@@ -803,6 +803,22 @@ public sealed class PartPrintoutTests : IDisposable
         var text = ReportPdf.Text(path, 1);
         Assert.DoesNotContain("Goes to forming", text);
         Assert.DoesNotContain("Bend line", text);
+        Assert.DoesNotContain(PartPrintoutWriter.FlippedLead, text);
+    }
+
+    [SkippableFact]
+    public void Write_FlippedPartSaysItIsCutBottomSideUp()
+    {
+        var bracket = BentBracket(out var nest);
+        bracket.IsFlipped = true;
+        var path = Path.Combine(directory, "flipped.pdf");
+
+        PartPrintoutWriter.Write(PartPrintoutBuilder.Capture(nest, [bracket], NestReportTestData.GeneratedAt), path);
+
+        var text = ReportPdf.Text(path, 1);
+        Assert.Contains("Goes to forming.", text);
+        Assert.Contains(PartPrintoutWriter.FlippedLead, text);
+        Assert.Contains(PartPrintoutWriter.FlippedDetail, text);
     }
 
     // Bracket with an up bend along Y = 3, a bend that says nothing and a degenerate one, stored in a

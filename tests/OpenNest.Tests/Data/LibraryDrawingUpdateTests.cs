@@ -155,6 +155,19 @@ public class LibraryDrawingUpdateTests
             (latest.Library!.ServerKey, latest.Library.Id, latest.Library.Revision, latest.Library.Notes));
     }
 
+    [Fact]
+    public void AFlippedDrawing_WarnsThatTheLibrarysRevisionIsNot()
+    {
+        var drawing = NestDrawing();
+        drawing.IsFlipped = true;
+        var nest = NestWith(drawing);
+
+        var update = Apply(nest, Request(drawing));
+
+        Assert.Contains(update.Items[0].Warnings, warning => warning.Contains("bottom side up"));
+        Assert.False(Assert.Single(nest.Drawings).IsFlipped);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(Quarter)]

@@ -429,7 +429,7 @@ equal bytes and SHA-256. The server stores each distinct package once by that ha
 
 A package holds geometry and geometry-bound data only: program, source entities and
 offset, suppressed entity IDs, entity roles, bends, cut pins, breakoffs, tabbed cutouts, dimensions,
-label box and material density. Fields
+label box, the flipped flag and material density. Fields
 the server's library record owns are written as their defaults, so editing them never
 changes the hash:
 
@@ -490,6 +490,13 @@ A drawing may write `formed` (`Drawing.FormedOverride`): `true` or `false` when 
 **Formed after cutting** by hand, against what its bend lines say. It is omitted when the bend
 lines decide (formed when it has any). Reports and printouts mark formed parts from it. Split
 pieces keep it; older readers ignore it.
+
+## Drawing flipped flag
+
+A drawing writes `flipped: true` (`Drawing.IsFlipped`) when its part was turned over in the CAD
+Converter to be cut bottom side up; it is omitted otherwise. The stored program, source entities
+and bends are already turned over, so a reader that ignores it cuts the same part. Split pieces
+and drawing packages keep it. See [scaling and flipping](scale-and-flip.md).
 
 ## Drawing cut pins
 

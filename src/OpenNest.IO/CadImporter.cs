@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using OpenNest.Bending;
 using OpenNest.Breakoffs;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Converters;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
@@ -367,10 +368,15 @@ namespace OpenNest.IO
         /// <summary>
         /// Applies an edited rebuild of <paramref name="existing"/> in place, so placed parts keep
         /// their drawing reference. Geometry, source, customer, quantity and bends are taken from
-        /// <paramref name="edited"/>; the library link and cut pins stay, since pins live in the
-        /// source frame and are resolved against the new program when used.
+        /// <paramref name="edited"/>; the library link stays. Cut pins stay too, since they
+        /// live in the source frame and are resolved against the new program when used, unless
+        /// <paramref name="cutPins"/> replaces them.
         /// </summary>
-        public static void ApplyEdit(Drawing existing, Drawing edited)
+        /// <param name="cutPins">
+        /// The cut pins of an edit that can move them; null keeps the drawing's own.
+        /// </param>
+        public static void ApplyEdit(
+            Drawing existing, Drawing edited, List<ContourCutPin> cutPins = null)
         {
             existing.Program = edited.Program;
             existing.SourceEntities = edited.SourceEntities;
@@ -385,6 +391,9 @@ namespace OpenNest.IO
             existing.TabbedCutouts = edited.TabbedCutouts;
             existing.Dimensions = edited.Dimensions;
             existing.LabelBox = edited.LabelBox;
+            existing.IsFlipped = edited.IsFlipped;
+            if (cutPins != null)
+                existing.CutPins = cutPins;
         }
 
         private static bool IsRepairMark(Entity e) =>

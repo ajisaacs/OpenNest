@@ -250,6 +250,7 @@ namespace OpenNest.IO
                         NestPriority = d.Priority == NestingPriority.Default ? null : NestingPriority.ToStored(d.Priority),
                         CutFirst = d.CutFirst,
                         AllowCommonLine = d.AllowCommonLine,
+                        Flipped = d.IsFlipped,
                         Formed = d.FormedOverride,
                         Unload = UnloadHandlingNames.Format(d.UnloadOverride),
                         Constraints = new ConstraintsDto

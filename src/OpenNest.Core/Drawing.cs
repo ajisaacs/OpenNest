@@ -113,6 +113,13 @@ namespace OpenNest
         /// </summary>
         public bool AllowCommonLine { get; set; }
 
+        /// <summary>
+        /// True when the part was turned over in the CAD Converter, so it is cut bottom side up.
+        /// <see cref="Program"/>, <see cref="SourceEntities"/> and <see cref="Bends"/> are
+        /// already turned over; this only says so (see docs/scale-and-flip.md).
+        /// </summary>
+        public bool IsFlipped { get; set; }
+
         public NestConstraints Constraints { get; set; }
 
         public SourceInfo Source { get; set; }

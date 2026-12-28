@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -54,6 +55,54 @@ namespace OpenNest.Bending
             Radius = Radius,
             NoteText = NoteText,
         };
+
+        /// <summary>
+        /// The same bend seen from the other face: up becomes down, in its note as well.
+        /// </summary>
+        public Bend TurnedOver()
+        {
+            var turned = Map(point => point);
+            turned.Direction = Direction switch
+            {
+                BendDirection.Up => BendDirection.Down,
+                BendDirection.Down => BendDirection.Up,
+                _ => Direction,
+            };
+            turned.NoteText = NoteText == null
+                ? null
+                : DirectionWord.Replace(NoteText, word => OtherDirection(word.Value));
+            return turned;
+        }
+
+        /// <summary>
+        /// A drawing's text as it reads from the other face: a bend note such as "UP 90° R.06"
+        /// says the other direction, and any other text is unchanged.
+        /// </summary>
+        public static string TurnNoteOver(string text) =>
+            text != null && BendNoteStart.IsMatch(text)
+                ? DirectionWord.Replace(text, word => OtherDirection(word.Value), 1)
+                : text;
+
+        private static readonly Regex DirectionWord =
+            new("(?<![A-Z])(UP|DOWN|DN)(?![A-Z])",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        // The direction, then an angle: "UP TO REV B", "UP 3 PLCS" and "SCALE UP 2:1" are not
+        // bend notes, "2X UP 90° R.06" is.
+        private static readonly Regex BendNoteStart =
+            new("^\\W*([0-9]+\\s*X\\s+)?(BEND\\s+)?(UP|DOWN|DN)\\s*[0-9.]+\\s*(°|DEG|R|,|\\)|$)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static string OtherDirection(string word)
+        {
+            var other = word.Equals("UP", StringComparison.OrdinalIgnoreCase) ? "DOWN" : "UP";
+            if (word == word.ToUpperInvariant())
+                return other;
+            var isCapitalized = char.IsUpper(word[0]);
+            return isCapitalized
+                ? other[0] + other[1..].ToLowerInvariant()
+                : other.ToLowerInvariant();
+        }
 
         /// <summary>
         /// Returns the angle of the bend line itself (not the bend angle).

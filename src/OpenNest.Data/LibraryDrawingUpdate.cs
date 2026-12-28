@@ -331,6 +331,13 @@ public sealed class LibraryDrawingUpdate
             }
         }
 
+        if (previous.IsFlipped != drawing.IsFlipped)
+            warnings.Add(previous.IsFlipped
+                ? "It is flipped to cut bottom side up in this nest, and the library's revision is "
+                    + "not. Flip it again in the CAD Converter after updating."
+                : "The library's revision is flipped to cut bottom side up, and this nest's is "
+                    + "not.");
+
         var before = MaterialBox(previous);
         var after = MaterialBox(drawing);
         var tolerance = nest.Units == Units.Millimeters ? 0.025 : 0.001;
