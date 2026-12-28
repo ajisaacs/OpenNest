@@ -135,8 +135,9 @@ namespace OpenNest.Forms
 
             var outlines = Outlines(item);
             var points = DimensionPoints(item);
+            var texts = TextPoints(item);
             var shown = item.Entities.Where(IsShown).ToList();
-            ViewsSearch = Task.Run(() => FindViews(outlines, points, shown))
+            ViewsSearch = Task.Run(() => FindViews(outlines, points, texts, shown))
                 .ContinueWith(
                     t =>
                     {
@@ -154,9 +155,9 @@ namespace OpenNest.Forms
         }
 
         private static (DrawingViews Views, bool AnyOutside) FindViews(
-            List<Entity> outlines, List<Vector> points, List<Entity> shown)
+            List<Entity> outlines, List<Vector> points, List<Vector> texts, List<Entity> shown)
         {
-            var views = DrawingViews.Find(outlines, points);
+            var views = DrawingViews.Find(outlines, points, texts);
             var proposed = views.Proposed;
             var anyOutside = proposed != null
                 && shown.Any(entity => !DrawingViews.Holds(proposed, entity));
@@ -167,6 +168,13 @@ namespace OpenNest.Forms
         private static List<Vector> DimensionPoints(FileListItem item) =>
             item.DimensionFindings?.Findings
                 .SelectMany(finding => finding.Dimension.ModelPoints)
+                .ToList() ?? new List<Vector>();
+
+        // Where the file's texts sit. Bend notes are the part's own, never a title block's.
+        private static List<Vector> TextPoints(FileListItem item) =>
+            item.Texts?
+                .Where(text => !text.IsReplacedByBendNote(item.Bends))
+                .Select(text => text.Position)
                 .ToList() ?? new List<Vector>();
 
         private static bool IsShown(Entity entity) =>

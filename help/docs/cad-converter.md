@@ -282,8 +282,9 @@ Check the result before accepting:
 - Nothing is deleted. Excluded lines can be included again from the same right-click
   menu.
 - No **Extract Part** button means OpenNest found no view to suggest: the drawing has no
-  dimensions it can read, no closed outline, or nothing drawn outside the part. Exclude
-  what you don't want by hand.
+  dimensions it can read, no closed outline, or nothing drawn outside the part. It can also
+  mean the border was taken for the part; untick the border's layer under **Layers** and the
+  button appears. Otherwise exclude what you don't want by hand.
 - A part drawn at half size is kept at half size. See
   [Checking the drawing's dimensions](#dimension-check).
 

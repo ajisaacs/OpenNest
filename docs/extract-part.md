@@ -35,16 +35,20 @@ reader of a DXF or DWG (geometry, bends, dimensions) goes through it.
 ## Finding the views
 
 `DrawingViews.Find` (Core) takes the item's outlines, as `PartBodies.Find` does (shown entities
-that cut, on material layers), and the points the file's dimensions measure from
-(`SourceDimension.ModelPoints`).
+that cut, on material layers), the points the file's dimensions measure from
+(`SourceDimension.ModelPoints`) and where its texts sit, bend notes left out.
 
-- **Frames.** A rectangle at least half the sheet's extents that holds two or more closed
-  outlines is a border when both of these hold: one of the outlines inside it has an outline
-  of its own inside (a view with a hole), and dimensions measure something inside it while
-  none starts on its edge. A rectangular plate with holes looks like a border, and these are
-  what tell them apart: its holes hold nothing, and its dimensions usually start on its edge.
-  Without dimensions nothing is a frame. A double border is two frames. A sheet whose views
-  have no holes keeps its border as one large view, so nothing is offered.
+- **Frames.** A rectangle at least half the sheet's extents is a border when dimensions measure
+  something inside it, none starts on its edge, and one of these holds:
+  - It has a title block: five or more texts in one corner, a third of each side.
+  - It holds two or more closed outlines, and one of them has an outline of its own inside (a
+    view with a hole).
+
+  A rectangular plate with holes looks like a border, and these are what tell them apart: a
+  plate carries a text or two at most, its holes hold nothing, and its dimensions usually start
+  on its edge. Without dimensions nothing is a frame. A double border is two frames. A sheet
+  with neither a title block nor a view with a hole keeps its border as one large view, so
+  nothing is offered; text inside a block insert is not read.
 - **Views.** Every other closed outline that no other outline holds is a candidate view, largest
   first. That includes title-block cells, tables, logos and edge views: the finder does not
   know what a view shows.

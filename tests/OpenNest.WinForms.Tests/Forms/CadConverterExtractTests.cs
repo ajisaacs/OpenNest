@@ -34,6 +34,42 @@ public class CadConverterExtractTests
         }));
 
     [Fact]
+    public void PlateWithNoHoles_IsOffered_WhenTheBorderHasATitleBlock() =>
+        ArchUnitsTests.RunSta(() =>
+            WithDrawing(SolidPlateSheet(), PlateDimensions(PlateOutline), (form, item) =>
+            {
+                // Nothing but the title block's text tells this border from a plate.
+                Assert.False(form.CanExtract);
+
+                item.Texts = TitleBlockTexts();
+                form.RefreshExtractable(item);
+                WaitForViews(form);
+
+                Assert.True(form.CanExtract);
+                Assert.Equal(96, form.CurrentViews!.Proposed!.Area, 6);
+            }));
+
+    [Fact]
+    public void BendNotesInACorner_AreNotATitleBlock() => ArchUnitsTests.RunSta(() =>
+        WithDrawing(SolidPlateSheet(), PlateDimensions(PlateOutline), (form, item) =>
+        {
+            item.Texts = TitleBlockTexts();
+            item.Bends = item.Texts
+                .Select(text => new Bend
+                {
+                    StartPoint = text.Position,
+                    EndPoint = text.Position + new Vector(1, 0),
+                    NoteText = text.Value,
+                    SourceNoteHandle = text.SourceHandle,
+                })
+                .ToList();
+            form.RefreshExtractable(item);
+            WaitForViews(form);
+
+            Assert.False(form.CanExtract);
+        }));
+
+    [Fact]
     public void BareDimensionedPlate_OffersNothing() => ArchUnitsTests.RunSta(() =>
         WithDrawing(PlateWithHole(BareOutline), PlateDimensions(BareOutline), (form, item) =>
         {
@@ -219,6 +255,24 @@ public class CadConverterExtractTests
         entities.AddRange(Rectangle(EdgeOutline));
         return OnLayer(entities);
     }
+
+    private static List<Entity> SolidPlateSheet() =>
+        OnLayer([
+            .. Rectangle(new Box(0, 0, 34, 22)),
+            .. Rectangle(new Box(24, 1, 9, 2)),
+            .. Rectangle(PlateOutline),
+        ]);
+
+    private static List<CadText> TitleBlockTexts() =>
+        Enumerable.Range(0, 5)
+            .Select(i => new CadText
+            {
+                SourceHandle = (ulong)(i + 1),
+                Position = new Vector(24 + i, 1.5),
+                Value = "UP 90",
+                Height = 0.125,
+            })
+            .ToList();
 
     private static List<Entity> PlateWithHole(Box plate)
     {

@@ -151,6 +151,68 @@ public class DrawingViewsTests
         Assert.Null(views.Proposed);
     }
 
+    // A border round a plate with no holes: nothing it holds has an outline of its own inside.
+    private static readonly List<Entity> SolidPlateSheet =
+        OuterBorder.Concat(TitleCell).Concat(Face).ToList();
+
+    private static List<Vector> Texts(int count, double x, double y) =>
+        Enumerable.Range(0, count).Select(i => new Vector(x + i, y + 0.25 * i)).ToList();
+
+    [Theory]
+    [InlineData(24, 1)]
+    [InlineData(1, 1)]
+    [InlineData(1, 18)]
+    [InlineData(24, 18)]
+    public void TitleBlockTextInACorner_MakesABorderAFrame(double x, double y)
+    {
+        var views = DrawingViews.Find(SolidPlateSheet, FaceDimensions, Texts(5, x, y));
+
+        Assert.Single(views.Frames);
+        Assert.True(IsOutline(views.Proposed, Face));
+    }
+
+    [Fact]
+    public void FewTextsInACorner_AreNotATitleBlock()
+    {
+        // A part number and a note or two are etched on plates.
+        var views = DrawingViews.Find(SolidPlateSheet, FaceDimensions, Texts(4, 24, 1));
+
+        Assert.Empty(views.Frames);
+        Assert.True(IsOutline(views.Proposed, OuterBorder));
+    }
+
+    [Fact]
+    public void TextsSpreadOverTheSheet_AreNotATitleBlock()
+    {
+        List<Vector> spread = [new(1, 1), new(33, 1), new(33, 21), new(1, 21), new(17, 11)];
+
+        var views = DrawingViews.Find(SolidPlateSheet, FaceDimensions, spread);
+
+        Assert.Empty(views.Frames);
+    }
+
+    [Fact]
+    public void TextsBesideTheRectangle_AreNotItsTitleBlock()
+    {
+        var views = DrawingViews.Find(SolidPlateSheet, FaceDimensions, Texts(8, 35, 1));
+
+        Assert.Empty(views.Frames);
+    }
+
+    [Fact]
+    public void PlateFullOfText_IsNotAFrame_WhenADimensionStartsOnItsEdge()
+    {
+        // A nameplate: its engraving is packed like a title block, but it is dimensioned.
+        var plate = Rect(0, 0, 20, 10);
+        var hole = new Circle(new Vector(4, 5), 1);
+
+        var views = DrawingViews.Find(
+            plate.Append(hole), [new Vector(0, 0), new Vector(4, 5)], Texts(5, 14, 1));
+
+        Assert.Empty(views.Frames);
+        Assert.True(IsOutline(views.Proposed, plate));
+    }
+
     [Fact]
     public void RoundedRectangle_IsNotAFrame()
     {

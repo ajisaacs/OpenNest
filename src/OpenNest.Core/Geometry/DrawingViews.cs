@@ -46,6 +46,11 @@ namespace OpenNest.Geometry
         // A frame holds the drawing: at least a view and a title block.
         private const int FewestHeldByAFrame = 2;
 
+        // A title block packs at least this many texts into one corner of its border, a corner
+        // being this share of each side. Etched or noted plates have one or two.
+        private const int FewestTitleBlockTexts = 5;
+        private const double CornerShare = 1.0 / 3;
+
         // A dimension point this share of a view's larger side outside its bounds still counts.
         private const double DimensionReach = 0.002;
 
@@ -70,11 +75,13 @@ namespace OpenNest.Geometry
         /// <summary>
         /// Finds the views outlined by <paramref name="outlines"/>, the cut entities as
         /// <see cref="PartBodies.Find"/> takes them. <paramref name="dimensionPoints"/> are the
-        /// points the drawing's dimensions measure from.
+        /// points the drawing's dimensions measure from, and <paramref name="textPoints"/> where
+        /// its texts sit, bend notes left out: text packed into a corner is a title block.
         /// </summary>
         public static DrawingViews Find(
             IEnumerable<Entity> outlines,
-            IReadOnlyCollection<Vector> dimensionPoints
+            IReadOnlyCollection<Vector> dimensionPoints,
+            IReadOnlyCollection<Vector> textPoints = null
         )
         {
             var closed = ShapeBuilder
@@ -86,7 +93,7 @@ namespace OpenNest.Geometry
 
             var sheet = Extents(closed);
             var frames = closed
-                .Where(view => IsFrame(view, closed, sheet, dimensionPoints))
+                .Where(view => IsFrame(view, closed, sheet, dimensionPoints, textPoints ?? []))
                 .ToList();
             var rest = closed.Except(frames).ToList();
             var views = rest
@@ -119,21 +126,43 @@ namespace OpenNest.Geometry
             outer.Area > inner.Area && outer.Bounds.Contains(inner.Bounds);
 
         // A rectangle most of the sheet wide with the drawing inside it. A rectangular plate
-        // with holes looks the same, so two things must tell them apart: a frame holds a view
-        // with an outline of its own inside (a plate's holes hold nothing), and the dimensions
-        // measure what is inside a frame and never the frame itself.
+        // with holes looks the same, so two things must tell them apart: a frame has a title
+        // block or holds views, and the dimensions measure what is inside a frame and never the
+        // frame itself.
         private static bool IsFrame(
             DrawingView view,
             List<DrawingView> closed,
             Box sheet,
-            IReadOnlyCollection<Vector> dimensionPoints
+            IReadOnlyCollection<Vector> dimensionPoints,
+            IReadOnlyCollection<Vector> textPoints
         ) =>
             view.Area >= RectangleFill * view.Bounds.Area()
             && view.Bounds.Area() >= SmallestFrameShare * sheet.Area()
-            && closed.Count(other => other != view && Holds(view, other)) >= FewestHeldByAFrame
-            && closed.Any(other => other != view && Holds(view, other) && HoldsAny(other, closed))
+            && (HasTitleBlock(view, textPoints) || HoldsViews(view, closed))
             && dimensionPoints.Any(point => Measures(view, point))
             && !dimensionPoints.Any(point => IsOnEdge(view, point));
+
+        private static bool HasTitleBlock(
+            DrawingView view, IReadOnlyCollection<Vector> textPoints) =>
+            Corners(view.Bounds)
+                .Any(corner => textPoints.Count(corner.Contains) >= FewestTitleBlockTexts);
+
+        private static IEnumerable<Box> Corners(Box bounds)
+        {
+            var length = CornerShare * bounds.Length;
+            var width = CornerShare * bounds.Width;
+            yield return new Box(bounds.Left, bounds.Bottom, length, width);
+            yield return new Box(bounds.Right - length, bounds.Bottom, length, width);
+            yield return new Box(bounds.Left, bounds.Top - width, length, width);
+            yield return new Box(bounds.Right - length, bounds.Top - width, length, width);
+        }
+
+        // Several outlines, one with an outline of its own inside: a plate's holes hold nothing.
+        private static bool HoldsViews(DrawingView view, List<DrawingView> closed)
+        {
+            var held = closed.Where(other => other != view && Holds(view, other)).ToList();
+            return held.Count >= FewestHeldByAFrame && held.Any(other => HoldsAny(other, closed));
+        }
 
         private static bool HoldsAny(DrawingView view, List<DrawingView> closed) =>
             closed.Any(other => other != view && Holds(view, other));
