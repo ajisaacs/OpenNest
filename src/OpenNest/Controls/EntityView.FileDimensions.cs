@@ -1,29 +1,63 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.Controls
 {
     public partial class EntityView
     {
-        // The gray of the file's own texts, apart from the green of dimensions placed here.
-        private readonly Pen fileDimensionPen = new Pen(Color.FromArgb(150, 200, 200, 200));
+        private const float CheckedDimensionPenWidth = 2.5f;
 
-        /// <summary>The dimensions the source file draws, shown only to be read.</summary>
+        private DimensionFinding checkedFinding;
+
+        /// <summary>
+        /// The dimensions the source file draws, shown only to be read, each in the color of how
+        /// it compares with the geometry.
+        /// </summary>
         public IReadOnlyList<FileDimension> FileDimensions { get; set; } = [];
+
+        /// <summary>
+        /// The finding selected in the Dimension Check: its dimension is drawn heavier. Null for
+        /// none.
+        /// </summary>
+        public DimensionFinding CheckedFinding
+        {
+            get => checkedFinding;
+            set
+            {
+                checkedFinding = value;
+                Invalidate();
+            }
+        }
 
         private void DrawFileDimensions(Graphics g)
         {
             foreach (var dimension in FileDimensions)
-            {
-                foreach (var line in dimension.Lines)
-                    DrawEntityShape(g, line, fileDimensionPen);
-                foreach (var corners in dimension.Fills)
-                    g.FillPolygon(textBrush, corners.Select(PointWorldToGraph).ToArray());
-                foreach (var text in dimension.Texts)
-                    DrawText(g, text);
-            }
+                DrawFileDimension(g, dimension);
+        }
+
+        private void DrawFileDimension(Graphics g, FileDimension dimension)
+        {
+            var finding = dimension.Finding;
+            var color = DimensionCheckColors.OnView(finding);
+            using var brush = new SolidBrush(color);
+            using var pen = new Pen(color);
+            if (finding != null && finding == CheckedFinding)
+                pen.Width = CheckedDimensionPenWidth;
+
+            foreach (var line in dimension.Lines)
+                DrawEntityShape(g, line, pen);
+            foreach (var corners in dimension.Fills)
+                g.FillPolygon(brush, corners.Select(PointWorldToGraph).ToArray());
+
+            // Color is not the only cue: a differing value also says what the geometry measures.
+            var measures = finding?.Status == DimensionStatus.Differs
+                ? $"(measures {finding.MeasuredText})"
+                : null;
+            foreach (var text in dimension.Texts)
+                DrawText(g, text, brush, text == dimension.Texts[^1] ? measures : null);
         }
 
         // What must be in view for the file's dimensions to be.

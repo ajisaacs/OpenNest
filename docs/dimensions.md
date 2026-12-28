@@ -73,8 +73,9 @@ printouts draw the saved radius, diameter, length and distance dimensions (see
 
 A DXF or DWG keeps a drawing of each of its dimensions in a block: the lines, arrowheads and
 value as CAD last drew them. `DxfDimensionDrawings.Read` (IO) reads that drawing and the CAD
-Converter's view shows it in the gray of the file's texts (`FileListItem.FileDimensions`,
-`EntityView.FileDimensions`), apart from the green of the dimensions above. Nothing is laid out
+Converter's view shows it (`FileListItem.FileDimensions`, `EntityView.FileDimensions`) in the
+color of its [dimension check](dimension-check.md#where-it-shows-winforms) result, found by the
+dimension's handle: light blue, red, orange or gray, never the green of the dimensions above. Nothing is laid out
 again, so a dimension looks as it does in CAD, typed text included.
 
 - They are a picture: not in the item's entities, `Drawing.Dimensions`, the program or the

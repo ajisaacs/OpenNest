@@ -116,9 +116,10 @@ between the arrows.
 
 Dimensions are saved with the drawing in the nest.
 
-The dimensions a DXF or DWG already has are shown too, in gray, as they were drawn in CAD.
-They're there to read while you check the part: they aren't cut, can't be moved, and aren't
-saved with the drawing.
+The dimensions a DXF or DWG already has are shown too, as they were drawn in CAD. They're
+there to read while you check the part: they aren't cut, can't be moved, and aren't saved with
+the drawing. Their color says whether they agree with the part; see
+[Checking the drawing's dimensions](#dimension-check).
 
 ## Checking the drawing's dimensions {#dimension-check}
 
@@ -141,7 +142,14 @@ file.
   from the drawing's dimension style, or from three or more typed sizes that are all off by
   the same simple ratio, such as a half.
 - Click a row to see what was measured: the two points, and the line between them, are
-  marked on the preview.
+  marked on the preview, and the drawing's dimension gets heavier.
+- On the preview, each of the drawing's dimensions has the color of its result, even with the
+  window closed:
+    - **Light blue** matches.
+    - **Red** differs, and says what the geometry measures: **10.25 (measures 10.000)**.
+    - **Orange** is drawn to a scale, or is marked not to scale. Cut as drawn, the part may not
+      be that size.
+    - **Gray** isn't verified. Check it yourself.
 - When you click **Accept** with a red file in the list, OpenNest names it and asks
   whether to add it anyway. Fix the drawing in CAD if the dimension is the size you need.
 
@@ -154,8 +162,9 @@ The results are:
 - **Not to scale**: it differs, and the drawing itself marks the dimension NTS.
 - **Not verified**: OpenNest couldn't compare it, and says why. The dimension isn't
   attached to the part, its text is a note or a thread callout, it's an angle, it's an
-  ordinate dimension in a set with no 0 dimension to show where it's measured from, or it's
-  inside a block.
+  ordinate dimension in a set with no 0 dimension to show where it's measured from, it's
+  inside a block, or the number CAD drew isn't what the geometry measures. That last one can be
+  a pair of limits, or a dimension that wasn't updated when the part changed.
 
 The check only tells you. It never changes the drawing, and the part is cut as drawn. A
 file with no dimensions, or none that could be verified, isn't checked at all, and the

@@ -138,6 +138,7 @@ namespace OpenNest.Forms
                 if (result.Entities.Count == 0 && result.BlockParts.Count == 0)
                     return;
 
+                var check = result.CheckDimensions();
                 var item = new FileListItem
                 {
                     Name = result.Name,
@@ -150,9 +151,9 @@ namespace OpenNest.Forms
                     Bounds = result.Bounds,
                     EntityCount = result.Entities.Count,
                     Texts = ExtractTexts(result.Document),
-                    FileDimensions = FileDimension.Read(result.Document),
+                    FileDimensions = FileDimension.Read(result.Document, check),
                     Labels = result.Labels,
-                    DimensionFindings = result.CheckDimensions(),
+                    DimensionFindings = check,
                     BlockParts = result.BlockParts,
                 };
 

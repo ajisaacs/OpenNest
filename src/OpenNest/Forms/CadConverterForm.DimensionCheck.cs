@@ -22,12 +22,11 @@ namespace OpenNest.Forms
                 var corner = entityView1.PointToScreen(new Point(entityView1.Width, 0));
                 dimensionCheck.Location =
                     new Point(corner.X - dimensionCheck.Width - 12, corner.Y + 12);
-                dimensionCheck.FindingSelected += (_, finding) =>
-                    entityView1.CheckedSpan = SpanOf(finding);
+                dimensionCheck.FindingSelected += (_, finding) => MarkFinding(finding);
                 dimensionCheck.FormClosed += (_, _) =>
                 {
                     dimensionCheck = null;
-                    entityView1.CheckedSpan = null;
+                    MarkFinding(null);
                 };
                 dimensionCheck.Show(this);
             }
@@ -39,13 +38,20 @@ namespace OpenNest.Forms
             RefreshDimensionCheck();
         }
 
+        // Marks a finding's dimension on the view, and what was measured for it.
+        private void MarkFinding(DimensionFinding finding)
+        {
+            entityView1.CheckedFinding = finding;
+            entityView1.CheckedSpan = SpanOf(finding);
+        }
+
         // Shows the current file's findings in the open window and flags the button when a
         // dimension differs or a view is drawn to a scale.
         private void RefreshDimensionCheck()
         {
             var item = CurrentItem;
             var result = item?.DimensionFindings ?? DimensionCheckResult.None;
-            entityView1.CheckedSpan = null;
+            MarkFinding(null);
             FlagDimensionIssues(result);
 
             if (dimensionCheck != null && !dimensionCheck.IsDisposed)

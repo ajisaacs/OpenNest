@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using OpenNest.Controls;
 using OpenNest.Dimensions;
 
 namespace OpenNest.Forms
@@ -54,7 +55,7 @@ namespace OpenNest.Forms
             AddColumn("Measures", "Measures", 80);
             // Wide enough for a scale's sentence; columns only ever widen to their content.
             AddColumn("Status", "Status", 430);
-            OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(grid);
+            GridStyle.SizeColumnsOnceToContent(grid);
             grid.SelectionChanged += (_, _) => FindingSelected?.Invoke(this, SelectedFinding);
 
             summary = new Label
@@ -107,10 +108,9 @@ namespace OpenNest.Forms
         {
             var status = DimensionCheckText.Status(finding);
             var row = AddRow(finding.Says ?? string.Empty, finding.MeasuredText, status);
+            row.DefaultCellStyle.ForeColor = DimensionCheckColors.InList(finding);
             if (finding.IsDiscrepancy)
-                row.DefaultCellStyle = FlaggedStyle();
-            else if (finding.Status == DimensionStatus.NotVerified)
-                row.DefaultCellStyle.ForeColor = SystemColors.GrayText;
+                row.DefaultCellStyle.Font = flaggedFont;
         }
 
         private void AddRow(DimensionScale scale)

@@ -14,6 +14,9 @@ namespace OpenNest.Controls
     /// </summary>
     public sealed class FileDimension
     {
+        /// <summary>How it compares with the geometry; null when it was not checked.</summary>
+        public DimensionFinding Finding { get; init; }
+
         /// <summary>A point it measures from, which tells the part it belongs to.</summary>
         public Vector MeasuredPoint { get; init; }
 
@@ -23,13 +26,26 @@ namespace OpenNest.Controls
         public List<List<Vector>> Fills { get; init; } = new();
         public List<CadText> Texts { get; init; } = new();
 
-        /// <summary>The dimensions a DXF or DWG shows; none without a document.</summary>
-        internal static List<FileDimension> Read(CadDocument document) =>
-            DxfDimensionDrawings.Read(document).Select(From).ToList();
+        /// <summary>
+        /// The dimensions a DXF or DWG shows, each with its finding in
+        /// <paramref name="check"/>; none without a document.
+        /// </summary>
+        internal static List<FileDimension> Read(CadDocument document, DimensionCheckResult check)
+        {
+            var findings = new Dictionary<ulong, DimensionFinding>();
+            foreach (var finding in check.Findings.Where(f => f.Dimension.Handle != 0))
+                findings.TryAdd(finding.Dimension.Handle, finding);
 
-        private static FileDimension From(DimensionDrawing drawing) =>
+            return DxfDimensionDrawings
+                .Read(document)
+                .Select(drawing => From(drawing, findings.GetValueOrDefault(drawing.Handle)))
+                .ToList();
+        }
+
+        private static FileDimension From(DimensionDrawing drawing, DimensionFinding finding) =>
             new FileDimension
             {
+                Finding = finding,
                 MeasuredPoint = drawing.MeasuredPoint,
                 Lines = drawing.Lines,
                 Fills = drawing.Fills,

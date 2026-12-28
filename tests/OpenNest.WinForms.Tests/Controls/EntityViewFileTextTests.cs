@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OpenNest.Controls;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using static OpenNest.WinForms.Tests.FormTesting;
 
@@ -70,6 +71,80 @@ public class EntityViewFileTextTests
         AssertNear(new Vector(3, 2), CenterOfWhatIsAdded(view => view.FileDimensions = [value]));
     });
 
+    [Theory]
+    [InlineData("4.00", 1, 110, 190, 255)]
+    [InlineData("5.00", 1, 255, 95, 85)]
+    [InlineData("5.00 NTS", 1, 255, 150, 50)]
+    [InlineData("8.00", 2, 255, 150, 50)]
+    public void FileDimension_IsDrawnInTheColorOfItsResult(
+        string typed, double scale, int red, int green, int blue) => ArchUnitsTests.RunSta(() =>
+    {
+        var added = PixelsAdded(view => view.FileDimensions = [Checked(typed, scale)]);
+
+        Assert.Contains(Color.FromArgb(red, green, blue), added.Select(p => p.Color));
+    });
+
+    [Fact]
+    public void FileDimensionNotVerified_IsGray() => ArchUnitsTests.RunSta(() =>
+    {
+        var neverChecked = new FileDimension { Lines = Checked("4.00", 1).Lines };
+        foreach (var dimension in new[] { Checked("SEE NOTE", 1), neverChecked })
+        {
+            var added = PixelsAdded(view => view.FileDimensions = [dimension]);
+            Assert.All(added, p => Assert.InRange(p.Color.B - p.Color.R, 0, 20));
+        }
+    });
+
+    [Fact]
+    public void DifferingFileDimension_SaysWhatIsMeasured() => ArchUnitsTests.RunSta(() =>
+    {
+        int Width(string typed)
+        {
+            var text = new CadText { Position = new Vector(4, 5), Value = "5.00", Height = 0.5 };
+            var dimension = Checked(typed, 1, text);
+            var columns = PixelsAdded(view => view.FileDimensions = [dimension])
+                .Select(p => p.Place.X)
+                .ToList();
+            return columns.Max() - columns.Min();
+        }
+
+        Assert.True(Width("5.00") > 1.5 * Width("4.00"));
+    });
+
+    [Fact]
+    public void CheckedFinding_DrawsItsDimensionHeavier() => ArchUnitsTests.RunSta(() =>
+    {
+        var dimension = Checked("4.00", 1);
+        var plain = PixelsAdded(view => view.FileDimensions = [dimension]).Count;
+        var marked = PixelsAdded(view =>
+        {
+            view.FileDimensions = [dimension];
+            view.CheckedFinding = dimension.Finding;
+        }).Count;
+
+        Assert.True(marked > 1.5 * plain, $"{marked} pixels marked, {plain} plain.");
+    });
+
+    // A dimension typed over a line 4 long, drawn as one line away from the sheet's own.
+    private static FileDimension Checked(string typed, double scale, params CadText[] texts)
+    {
+        var measured = new Line(new Vector(1, 3), new Vector(5, 3));
+        var source = new SourceDimension
+        {
+            Kind = SourceDimensionKind.Linear,
+            First = measured.StartPoint,
+            Second = measured.EndPoint,
+            Text = typed,
+            Scale = scale,
+        };
+        return new FileDimension
+        {
+            Finding = Assert.Single(DimensionCheck.Run([source], [measured]).Findings),
+            Lines = [new Line(new Vector(1, 2), new Vector(5, 2))],
+            Texts = [.. texts],
+        };
+    }
+
     [Fact]
     public void ZoomToFit_ShowsTheFilesDimensionsOutsideThePart() => ArchUnitsTests.RunSta(() =>
     {
@@ -104,23 +179,29 @@ public class EntityViewFileTextTests
     // Where in the drawing the pixels lie that only appear once something is added.
     private static Vector CenterOfWhatIsAdded(Action<EntityView> add)
     {
+        var added = PixelsAdded(add);
+        using var view = SheetView();
+        return view.PointControlToWorld(
+            new Point((int)added.Average(p => p.Place.X), (int)added.Average(p => p.Place.Y)));
+    }
+
+    private static List<(Point Place, Color Color)> PixelsAdded(Action<EntityView> add)
+    {
         using var view = SheetView();
         using var before = Picture(view);
         add(view);
         using var after = Picture(view);
 
-        double x = 0, y = 0, count = 0;
+        var added = new List<(Point, Color)>();
         for (var row = 0; row < ViewSize; row++)
             for (var column = 0; column < ViewSize; column++)
             {
-                if (before.GetPixel(column, row) == after.GetPixel(column, row))
-                    continue;
-                x += column;
-                y += row;
-                count++;
+                var color = after.GetPixel(column, row);
+                if (before.GetPixel(column, row) != color)
+                    added.Add((new Point(column, row), color));
             }
-        Assert.True(count > 0, "Nothing was drawn.");
-        return view.PointControlToWorld(new Point((int)(x / count), (int)(y / count)));
+        Assert.NotEmpty(added);
+        return added;
     }
 
     private static Bitmap Picture(EntityView view)

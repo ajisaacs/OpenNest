@@ -544,7 +544,6 @@ namespace OpenNest.Controls
                 labelBrush.Dispose();
                 labelBackBrush.Dispose();
                 textBrush.Dispose();
-                fileDimensionPen.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -638,11 +637,12 @@ namespace OpenNest.Controls
             {
                 // The bend overlay already renders this source annotation.
                 if (!text.IsReplacedByBendNote(Bends))
-                    DrawText(g, text);
+                    DrawText(g, text, textBrush);
             }
         }
 
-        private void DrawText(Graphics g, CadText text)
+        /// <summary>Draws a file's text, and <paramref name="remark"/> right after it.</summary>
+        private void DrawText(Graphics g, CadText text, Brush brush, string remark = null)
         {
             var fontSize = LengthWorldToGui(text.Height);
             if (fontSize < 2f)
@@ -661,9 +661,33 @@ namespace OpenNest.Controls
                 LineAlignment = text.VAlign,
             };
             using var font = new Font("Segoe UI", fontSize, GraphicsUnit.Pixel);
-            g.DrawString(text.Value, font, textBrush, 0, 0, format);
+            g.DrawString(text.Value, font, brush, 0, 0, format);
+            if (remark != null)
+                DrawRemark(g, text, brush, font, format, remark);
             g.Restore(state);
         }
+
+        // On the view's own background, since the dimension's line often runs on past its value.
+        private void DrawRemark(
+            Graphics g, CadText text, Brush brush, Font font, StringFormat format, string remark)
+        {
+            var value = g.MeasureString(text.Value, font, PointF.Empty, format);
+            var size = g.MeasureString(remark, font);
+            var right = value.Width * (1 - ShareBefore(text.HAlign));
+            var bottom = value.Height * (1 - ShareBefore(text.VAlign));
+            var box = new RectangleF(new PointF(right, bottom - size.Height), size);
+            g.FillRectangle(labelBackBrush, box);
+            g.DrawString(remark, font, brush, box.Location);
+        }
+
+        // How much of a text lies before the point it is aligned to.
+        private static float ShareBefore(StringAlignment alignment) =>
+            alignment switch
+            {
+                StringAlignment.Near => 0f,
+                StringAlignment.Center => 0.5f,
+                _ => 1f,
+            };
 
         private void DrawPoint(Graphics g, Vector pt, Pen pen)
         {

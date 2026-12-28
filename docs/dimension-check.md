@@ -9,8 +9,9 @@ where they differ. It only reports: nothing in the drawing, its entities or its 
 
 `DxfDimensions.Read` (IO) turns each dimension entity of the file into a `SourceDimension`
 (`src/OpenNest.Core/Dimensions`): its kind, the points it measures between, the text typed over
-it (empty when the drawing shows the measurement itself), the text the file draws for it, its
-style's linear scale factor and the block or layout it sits in. `CadImportResult.SourceDimensions`
+it (empty when the drawing shows the measurement itself), all the text the file draws for it,
+its linear scale factor (the one set on the dimension itself, else its style's), its handle and
+the block or layout it sits in. `CadImportResult.SourceDimensions`
 holds them; an SVG has none.
 
 The dimensions of the block import reads are the drawing's own (`SourceDimension.Space` is
@@ -54,8 +55,12 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
   An ordinate drawn with the axes
   turned a quarter or half turn measures along the axis that makes it; turned to any other
   angle it is not verified. Each of these cases is not verified, never differing.
-- A dimension with no typed text shows the measurement, so it matches once its points are on
-  the geometry.
+- A dimension with no typed text shows what CAD measured, so it matches once its points are on
+  the geometry and a number drawn for it is that measurement (`DimensionText.Draws`). Any number
+  counts, since a second unit or a note is often drawn beside the value; a count such as `(2X)`
+  does not. Fractions compare to 1/16, as coarsely as CAD commonly rounds them. When no number
+  agrees the drawn value may be out of date, a pair of limits or rounded some other way, so the
+  dimension is not verified, never differing. One the file draws no text for matches.
 - Typed text is read by `DimensionText.Parse` and compared at the precision typed: the
   measurement must round to the typed value at its last place. `58.0` over 57.8 differs, `451`
   over 450.8 matches. Fractions compare to 1/64, or to their own denominator when it is finer,
@@ -94,7 +99,7 @@ the drawn size (`DimensionFinding.Scale`, null at full size). A dimension drawn 
 the status Matches, and its `Measured` is the geometry at that scale, not as drawn. The scale
 comes from one of two places:
 
-- **Stated:** the dimension style's linear scale factor is not 1 and the dimension matches at
+- **Stated:** the linear scale factor of the dimension or its style is not 1 and the dimension matches at
   it. One such dimension is enough, and a factor counts as a scale as soon as it prints as one
   (1.01 does, 1.0002 does not). A value marked NTS that matches at its style's factor is drawn
   to that scale like any other.
@@ -151,7 +156,12 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   ones in red, then the ones not verified, then the matches. One drawn to a scale reads
   `Matches at 1:2`, and its measurement is at that scale.
   Selecting a row draws what was measured over the view: the two points and the line between
-  them, or a curve's center and the point on it.
+  them, or a curve's center and the point on it. The dimension itself is drawn heavier.
+- The view draws each of [the file's own dimensions](dimensions.md#the-files-own-dimensions) in
+  the color of its result, whether or not the window is open, and the window's rows use the same
+  colors (`DimensionCheckColors`): light blue matches, red differs, orange matches at a scale or
+  is marked not to scale, gray is not verified. A differing one also says what the geometry
+  measures, after its value: `10.25 (measures 10.000)`.
 - **Accept** asks before adding flagged drawings, naming each with its reason. It asks every
   time; the answer is never remembered. Cancel never asks.
 - The parts **Separate** makes each keep the whole file's findings, since each records the same
