@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -15,6 +17,7 @@ namespace OpenNest.Bending
 
         private const double DefaultEtchLength = 1.0;
         private const string BendEtchTag = "BendEtch";
+        private const double MarkTolerance = 0.001;
 
         public Vector StartPoint { get; set; }
         public Vector EndPoint { get; set; }
@@ -59,48 +62,111 @@ namespace OpenNest.Bending
         public double LineAngle => StartPoint.AngleTo(EndPoint);
 
         /// <summary>
+        /// The IDs of the etch marks made for this bend, in the order of
+        /// <see cref="GetEtchEntities"/>. Marks made again take them, so what the user chose for
+        /// a mark still holds. Null until the marks have been made once.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<Guid> EtchIds { get; set; }
+
+        /// <summary>
         /// Generates etch mark entities for this bend (up bends only).
         /// Returns 1" dashes at each end of the bend line, or the full line if shorter than 3".
         /// </summary>
         public List<Line> GetEtchEntities(double etchLength = DefaultEtchLength)
         {
-            var result = new List<Line>();
             if (Direction != BendDirection.Up)
-                return result;
+                return new List<Line>();
 
-            var length = Length;
+            var marks = EtchMarks(etchLength);
+            for (var i = 0; i < marks.Count && i < EtchIds?.Count; i++)
+                marks[i].Id = EtchIds[i];
+            return marks;
+        }
 
-            if (length < etchLength * 3.0)
-            {
-                result.Add(CreateEtchLine(StartPoint, EndPoint));
-            }
-            else
-            {
-                var angle = StartPoint.AngleTo(EndPoint);
-                var dx = PortableMath.Cos(angle) * etchLength;
-                var dy = PortableMath.Sin(angle) * etchLength;
+        // Where the marks go when the bend is up, whichever way it is now.
+        private List<Line> EtchMarks(double etchLength = DefaultEtchLength)
+        {
+            if (Length < etchLength * 3.0)
+                return [CreateEtchLine(StartPoint, EndPoint)];
 
-                result.Add(
-                    CreateEtchLine(StartPoint, new Vector(StartPoint.X + dx, StartPoint.Y + dy))
-                );
-                result.Add(CreateEtchLine(new Vector(EndPoint.X - dx, EndPoint.Y - dy), EndPoint));
-            }
-
-            return result;
+            var angle = StartPoint.AngleTo(EndPoint);
+            var dx = PortableMath.Cos(angle) * etchLength;
+            var dy = PortableMath.Sin(angle) * etchLength;
+            return
+            [
+                CreateEtchLine(StartPoint, new Vector(StartPoint.X + dx, StartPoint.Y + dy)),
+                CreateEtchLine(new Vector(EndPoint.X - dx, EndPoint.Y - dy), EndPoint),
+            ];
         }
 
         /// <summary>
-        /// Removes existing etch entities from the list and regenerates from the given bends.
+        /// Removes existing etch entities from the list and regenerates from the given bends,
+        /// with the IDs they had.
         /// </summary>
         public static void UpdateEtchEntities(List<Entity> entities, List<Bend> bends)
         {
-            entities.RemoveAll(e => e.Tag == BendEtchTag);
+            RememberEtch(entities, bends);
+            entities.RemoveAll(e => IsEtchOf(e, bends));
             if (bends == null)
                 return;
 
             foreach (var bend in bends)
                 entities.AddRange(bend.GetEtchEntities());
         }
+
+        /// <summary>
+        /// Sets <see cref="EtchIds"/> of each bend whose marks are among
+        /// <paramref name="entities"/>, before either is moved.
+        /// </summary>
+        public static void RememberEtch(
+            IReadOnlyCollection<Entity> entities, IReadOnlyCollection<Bend> bends)
+        {
+            foreach (var bend in bends ?? [])
+            {
+                var found = bend.EtchMarks()
+                    .Select(mark => entities.FirstOrDefault(e => bend.IsMark(e, mark)))
+                    .ToList();
+                if (found.All(mark => mark == null))
+                    continue;
+
+                // A bend made shorter has one mark, and the second it had may come back.
+                var earlier = bend.EtchIds ?? [];
+                bend.EtchIds = found
+                    .Select((mark, i) => mark?.Id ?? earlier.ElementAtOrDefault(i))
+                    .Concat(earlier.Skip(found.Count))
+                    .Select(id => id == Guid.Empty ? Guid.NewGuid() : id)
+                    .ToList();
+            }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="entity"/> is the etch made for a bend, not a mark of the
+        /// drawing's own. A drawing reopened from a nest has lost the tag on it, so a line on the
+        /// etch layer exactly where a bend's mark goes counts too.
+        /// </summary>
+        public static bool IsEtchOf(Entity entity, IReadOnlyCollection<Bend> bends) =>
+            entity.Tag == BendEtchTag
+            || bends != null
+                && IsOnEtchLayer(entity)
+                && bends.Any(bend => bend.EtchMarks().Any(mark => bend.IsMark(entity, mark)));
+
+        private bool IsMark(Entity entity, Line mark) =>
+            entity is Line line
+            && line != SourceEntity
+            && IsOnEtchLayer(line)
+            && line.StartPoint.DistanceTo(mark.StartPoint) <= MarkTolerance
+            && line.EndPoint.DistanceTo(mark.EndPoint) <= MarkTolerance;
+
+        private static bool IsOnEtchLayer(Entity entity) =>
+            EtchLayer.Name.Equals(entity.Layer?.Name, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Whether <paramref name="mark"/> is a line lying on this bend line.</summary>
+        public bool Holds(Entity mark) =>
+            mark is Line line && IsOnLine(line.StartPoint) && IsOnLine(line.EndPoint);
+
+        private bool IsOnLine(Vector point) =>
+            ToLine().ClosestPointTo(point).DistanceTo(point) <= MarkTolerance;
 
         private static Line CreateEtchLine(Vector start, Vector end)
         {

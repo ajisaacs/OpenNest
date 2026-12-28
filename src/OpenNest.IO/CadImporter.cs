@@ -76,7 +76,7 @@ namespace OpenNest.IO
                 Bend.UpdateEtchEntities(dxf.Entities, bends);
                 // A bend's own etch is regenerated from the bend; a copy in the file (OpenNest's
                 // split export writes one) would etch it twice.
-                dxf.Entities.AddRange(marks.Where(mark => !OnBend(mark, bends)));
+                dxf.Entities.AddRange(marks.Where(mark => !bends.Any(bend => bend.Holds(mark))));
             }
             else
             {
@@ -386,17 +386,6 @@ namespace OpenNest.IO
             existing.Dimensions = edited.Dimensions;
             existing.LabelBox = edited.LabelBox;
         }
-
-        private const double BendMarkTolerance = 0.001;
-
-        private static bool OnBend(Entity mark, List<Bend> bends) =>
-            mark is Line line
-            && bends.Any(bend =>
-                OnSegment(line.StartPoint, bend.StartPoint, bend.EndPoint)
-                && OnSegment(line.EndPoint, bend.StartPoint, bend.EndPoint));
-
-        private static bool OnSegment(Vector point, Vector start, Vector end) =>
-            new Line(start, end).ClosestPointTo(point).DistanceTo(point) <= BendMarkTolerance;
 
         private static bool IsRepairMark(Entity e) =>
             string.Equals(e.Layer?.Name, "ETCH", System.StringComparison.OrdinalIgnoreCase)
