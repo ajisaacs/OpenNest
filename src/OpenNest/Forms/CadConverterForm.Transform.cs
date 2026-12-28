@@ -146,6 +146,7 @@ namespace OpenNest.Forms
             MoveAnnotations(item, transform);
             item.CutPins = item.CutPins?.Select(transform.Map).ToList();
             item.IsFlipped ^= transform.IsFlip;
+            item.TotalFactor *= transform.Factor;
             if (transform.DimensionFactor != 1)
             {
                 item.AppliedScale *= transform.DimensionFactor;

@@ -89,7 +89,7 @@ namespace OpenNest.Forms
             components ??= new System.ComponentModel.Container();
             components.Add(tabDrawing);
             new ToolTip(components).SetToolTip(
-                btnUsePart, "Put the colored view on the Part tab, at full size");
+                btnUsePart, "Put only the colored view on the Part tab");
         }
 
         // Shows the item's file and looks for its views off the UI thread. A file with a part to
@@ -120,7 +120,7 @@ namespace OpenNest.Forms
                         Views: views,
                         View: view,
                         Preview: view == null ? null : BuildPickPreview(source, view),
-                        HasMore: view != null && source.HasMoreThan(view));
+                        Differs: view != null && source.DiffersFrom(view));
                 })
                 .ContinueWith(
                     t =>
@@ -132,11 +132,11 @@ namespace OpenNest.Forms
                         viewsItem = item;
                         pickedView = t.Result.View;
                         sourceView.PartPreview = t.Result.Preview;
-                        ShowPickable(t.Result.HasMore);
+                        ShowPickable(t.Result.Differs);
 
                         // Whoever chose a tab meanwhile, or is going through programs, stays there.
                         if (viewTabs.SelectedTab == tab && tab != tabProgram)
-                            viewTabs.SelectedTab = t.Result.HasMore && NeedsPick(item)
+                            viewTabs.SelectedTab = t.Result.Differs && NeedsPick(item)
                                 ? tabDrawing
                                 : tabPart;
                     },
@@ -179,14 +179,15 @@ namespace OpenNest.Forms
             sourceView.ZoomToFit();
         }
 
-        private void ShowPickable(bool hasMore)
+        private void ShowPickable(bool differs)
         {
             btnUsePart.Enabled = pickedView != null;
             lblPickHint.Text =
                 currentViews == null ? ""
-                : pickedView == null
+                : currentViews.Views.Count == 0
                     ? "No separate part was found. The Part tab holds the whole drawing."
-                : hasMore ? "Click a line of another view to pick it instead"
+                : pickedView == null ? "Click a line of the view that is the part"
+                : differs ? "Click a line of another view to pick it instead"
                 : "The whole drawing is the part.";
         }
 
@@ -246,7 +247,11 @@ namespace OpenNest.Forms
         internal static void KeepSource(FileListItem item, IReadOnlyList<BlockPart> blocks)
         {
             item.Source = new DrawingSource(item, blocks);
-            BringToFullSize(item);
+            // On a sheet of several views the scale may be a detail's, so it waits for the pick.
+            if (item.DimensionFindings.FullSizeFactor != null && item.Source.IsOnlyAPart())
+                BringToFullSize(item);
+            else
+                item.StartPart();
         }
 
         // A part drawn to a scale its dimensions agree on is made the size they state.

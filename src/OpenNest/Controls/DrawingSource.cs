@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Bending;
@@ -14,7 +15,7 @@ namespace OpenNest.Controls
     /// </summary>
     public sealed class DrawingSource
     {
-        private DrawingViews views;
+        private readonly Lazy<DrawingViews> views;
 
         /// <summary>
         /// Copies what <paramref name="item"/> holds, before anything is done to it.
@@ -35,6 +36,8 @@ namespace OpenNest.Controls
             Texts = item.Texts?.ToList() ?? new List<CadText>();
             FileDimensions = item.FileDimensions.ToList();
             Findings = item.DimensionFindings;
+            Labels = item.Labels;
+            views = new Lazy<DrawingViews>(SearchViews);
 
             // All of it is shown when a file loads, whatever the file hides.
             foreach (var entity in Entities)
@@ -61,16 +64,18 @@ namespace OpenNest.Controls
 
         public DimensionCheckResult Findings { get; }
 
-        /// <summary>
-        /// The views that could be the part, found once. It takes a while on a large drawing.
-        /// </summary>
-        public DrawingViews FindViews()
-        {
-            if (views != null)
-                return views;
+        public IReadOnlyList<LabeledRegion> Labels { get; }
 
+        /// <summary>
+        /// The views that could be the part. It takes a while on a large drawing, and is done once:
+        /// a search turns lines around as it joins them, so two at a time would damage them.
+        /// </summary>
+        public DrawingViews FindViews() => views.Value;
+
+        private DrawingViews SearchViews()
+        {
             var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
-            return views = DrawingViews.Find(
+            return DrawingViews.Find(
                 Entities.Where(entity => !inBlocks.Contains(entity) && IsOutline(entity)).ToList(),
                 Findings.Findings.SelectMany(finding => finding.Dimension.ModelPoints).ToList(),
                 Texts.Where(text => !text.IsReplacedByBendNote(Bends.ToList()))
@@ -84,9 +89,23 @@ namespace OpenNest.Controls
             && SpecialLayers.IsMaterial(entity.Layer)
             && EntityRoles.CanOutline(entity);
 
-        /// <summary>Whether the drawing holds anything besides <paramref name="view"/>.</summary>
-        public bool HasMoreThan(DrawingView view) =>
-            Entities.Any(entity => entity.IsVisible && !DrawingViews.Holds(view, entity));
+        /// <summary>
+        /// Whether <paramref name="view"/> is anything other than what import made of the file:
+        /// the drawing holds something outside it, or a block insert draws some of it.
+        /// </summary>
+        public bool DiffersFrom(DrawingView view)
+        {
+            var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
+            return Entities.Any(entity =>
+                entity.IsVisible
+                && (inBlocks.Contains(entity) || !DrawingViews.Holds(view, entity)));
+        }
+
+        /// <summary>
+        /// Whether the file draws one part and nothing else, so its dimensions are the part's.
+        /// </summary>
+        public bool IsOnlyAPart() =>
+            FindViews().Proposed is { } view && !DiffersFrom(view);
 
         /// <summary>
         /// Makes <paramref name="view"/> the part <paramref name="item"/> holds, at the size it is
@@ -97,10 +116,14 @@ namespace OpenNest.Controls
             var copies = new EntityCopies();
             var bends = Bends.Where(bend => Holds(view, bend)).ToList();
 
-            item.PickedView = view;
-            item.Entities = copies
-                .Of(Entities.Where(entity => DrawingViews.Holds(view, entity)))
+            // A bend's own line goes with it, wherever its middle is.
+            var bendLines = bends.Select(bend => bend.SourceEntity).ToHashSet();
+            var held = Entities
+                .Where(entity => DrawingViews.Holds(view, entity) || bendLines.Contains(entity))
                 .ToList();
+
+            item.PickedView = view;
+            item.Entities = copies.Of(held).ToList();
             item.RawEntities = RawEntities?
                 .Where(entity => DrawingViews.Holds(view, entity))
                 .ToList();
@@ -109,7 +132,9 @@ namespace OpenNest.Controls
                 .Where(text => DrawingViews.Holds(view, text.Position)
                     || text.IsReplacedByBendNote(bends))
                 .ToList();
-            item.DimensionFindings = Findings.On(view);
+            // The check measured the file before import cleaned it up.
+            item.DimensionFindings =
+                Findings.On(view, [.. held, .. item.RawEntities ?? []]);
             item.FileDimensions = DimensionsOn(view, item.DimensionFindings);
 
             item.OriginalEntities = null;
@@ -124,21 +149,29 @@ namespace OpenNest.Controls
             item.SuppressedEntityIds = null;
             item.ExcludedEntityIds = new();
             item.EntityRoles = new();
+            item.Labels = Labels?.ToList();
             item.AppliedScale = 1;
+            item.TotalFactor = 1;
             item.DrawnAt = null;
             item.EntityCount = item.Entities.Count;
             item.Bounds = item.Entities.GetBoundingBox();
         }
 
+        // The middle of a bend that crosses a notch or a window is off the part.
         private static bool Holds(DrawingView view, Bend bend) =>
-            DrawingViews.Holds(view, bend.StartPoint + (bend.EndPoint - bend.StartPoint) * 0.5);
+            DrawingViews.Holds(view, bend.StartPoint)
+            || DrawingViews.Holds(view, bend.EndPoint)
+            || DrawingViews.Holds(view, bend.ToLine().MidPoint);
 
         // Each dimension drawn on the view, with what the check says of the view alone.
         private List<FileDimension> DimensionsOn(DrawingView view, DimensionCheckResult check)
         {
             var findings = check.Findings.ToDictionary(finding => finding.Dimension);
             return FileDimensions
-                .Where(dimension => DrawingViews.Measures(view, dimension.MeasuredPoint))
+                .Where(dimension =>
+                    dimension.Finding is { Status: not DimensionStatus.NotVerified } finding
+                        ? findings.ContainsKey(finding.Dimension)
+                        : DrawingViews.Measures(view, dimension.MeasuredPoint))
                 .Select(dimension => dimension.WithFinding(
                     dimension.Finding == null
                         ? null

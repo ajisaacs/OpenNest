@@ -233,6 +233,100 @@ public class CadConverterDrawingTabTests
             Assert.All(item.Entities, e => Assert.True(In(Plate, e)));
         });
 
+    // Nothing says what size the plate is; its detail's dimension speaks for the detail.
+    [Fact]
+    public void AnUndimensionedPart_IsNotScaledByItsDetail() => WithFile(
+        [.. Rectangle(Plate), .. Rectangle(new Box(22, 8, 2, 2))],
+        [Across(new Box(22, 8, 2, 2), 0.5)], [], (form, item) =>
+        {
+            Assert.Equal(1, item.AppliedScale);
+            Assert.Equal(1, item.DimensionFindings.Issues);
+
+            Assert.True(form.PickView(item.Source.Entities.First(e => In(Plate, e)))
+                || form.PickedView!.Area > 90);
+            Assert.True(form.UsePart());
+            Assert.Equal(1, item.AppliedScale);
+            Assert.Equal(12, item.Bounds.Length, 6);
+        });
+
+    [Fact]
+    public void AFlatPatternAtHalfSize_IsMadeFullSize_WhenItsFileIsAdded() => WithFile(
+        [.. Rectangle(Plate), Hole()], [Across(Plate, 2)], [], (form, item) =>
+        {
+            Assert.Equal("Part", Tab(form));
+            Assert.Equal(2, item.AppliedScale);
+            Assert.Equal(24, item.Bounds.Length, 6);
+            Assert.False(item.IsPartEdited);
+        });
+
+    // Import leaves the hole out, so the plate must not be taken for the whole drawing.
+    [Fact]
+    public void AHoleInABlock_IsOfferedWithItsPlate() => WithFile(
+        Rectangle(Plate), [Across(Plate)], [new BlockPart("HOLE", [Hole()])], (form, item) =>
+        {
+            Assert.Equal("Drawing", Tab(form));
+            Assert.Equal(4, item.Entities.Count);
+
+            Assert.True(form.UsePart());
+            Assert.Single(item.Entities.OfType<Circle>());
+        });
+
+    [Fact]
+    public void AChangeOfUnits_IsAskedAbout_BeforeThePartStartsOver() => WithSheet((form, item) =>
+    {
+        Assert.True(form.UsePart());
+        form.TransformDrawing(Converters.DrawingTransform.ConvertUnits(1 / 25.4, Vector.Zero));
+        form.Answer = false;
+
+        Assert.False(form.UsePart());
+
+        Assert.Equal(1, form.Asked);
+        Assert.Equal(12 / 25.4, item.Bounds.Length, 6);
+    });
+
+    // The bend's middle, at (8, 14), is over the window.
+    [Fact]
+    public void ABendAcrossAWindow_StaysOnThePart() => WithFile(
+        [.. Rectangle(Plate), .. Rectangle(new Box(7, 12, 2, 4)), .. Rectangle(Edge)],
+        [Across(Plate)], [], (form, item) =>
+        {
+            Assert.True(form.UsePart());
+            Assert.Single(item.Bends);
+        });
+
+    [Fact]
+    public void ABendAcrossANotch_StaysOnThePart() => WithFile(
+        [
+            .. OnLayer(
+                new Line(4, 10, 16, 10), new Line(16, 10, 16, 18), new Line(16, 18, 4, 18),
+                new Line(4, 18, 4, 16), new Line(4, 16, 9, 16), new Line(9, 16, 9, 12),
+                new Line(9, 12, 4, 12), new Line(4, 12, 4, 10)),
+            .. Rectangle(Edge),
+        ],
+        [Across(Plate)], [], (form, item) =>
+        {
+            Assert.False(DrawingViews.Holds(form.PickedView!, new Vector(8, 14)));
+            Assert.True(form.UsePart());
+            Assert.Single(item.Bends);
+        });
+
+    [Fact]
+    public void ABendOnAnotherLine_CountsAsAChange() => WithSheet((form, item) =>
+    {
+        Assert.True(form.UsePart());
+        item.Bends[0].StartPoint += new Vector(1, 0);
+        Assert.True(item.IsPartEdited);
+    });
+
+    [Fact]
+    public void AFile_IsSearchedOnce() => WithSheet((_, item) =>
+    {
+        var source = new DrawingSource(item, []);
+        var found = new DrawingViews[8];
+        Parallel.For(0, found.Length, i => found[i] = source.FindViews());
+        Assert.All(found, views => Assert.Same(found[0], views));
+    });
+
     [Fact]
     public void AFileDrawnOnlyInABlock_IsListed_AndItsBlockCanBeUsed() => ArchUnitsTests.RunSta(() =>
     {

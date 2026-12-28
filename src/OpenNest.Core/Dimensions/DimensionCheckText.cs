@@ -8,7 +8,7 @@ namespace OpenNest.Dimensions
     /// </summary>
     public static class DimensionCheckText
     {
-        public const string NoDimensions = "The file draws no dimensions.";
+        public const string NoDimensions = "There are no dimensions here to check.";
 
         public static string Status(DimensionFinding finding)
         {

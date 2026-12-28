@@ -91,6 +91,11 @@ namespace OpenNest.Controls
         public double AppliedScale { get; set; } = 1;
 
         /// <summary>
+        /// As <see cref="AppliedScale"/>, with changes of units, which make a part no larger.
+        /// </summary>
+        public double TotalFactor { get; set; } = 1;
+
+        /// <summary>
         /// The scale the file is drawn at ("1:2") when the part was brought to full size from it
         /// without asking; null otherwise.
         /// </summary>
@@ -103,15 +108,15 @@ namespace OpenNest.Controls
         public DimensionCheckResult DimensionFindings { get; set; } = DimensionCheckResult.None;
 
         private HashSet<Guid> startIds;
-        private List<(BendDirection, double?, double?)> startBends;
-        private double startScale = 1;
+        private List<(Vector, Vector, BendDirection, double?, double?)> startBends;
+        private double startFactor = 1;
 
         /// <summary>Takes the part as it is now for one nobody has changed yet.</summary>
         public void StartPart()
         {
             startIds = Entities.Select(entity => entity.Id).ToHashSet();
             startBends = BendSettings();
-            startScale = AppliedScale;
+            startFactor = TotalFactor;
         }
 
         /// <summary>
@@ -121,7 +126,7 @@ namespace OpenNest.Controls
         public bool IsPartEdited =>
             startIds == null
             || IsFlipped
-            || AppliedScale != startScale
+            || TotalFactor != startFactor
             || LabelBox != null
             || Breakoffs.Count + TabbedCutouts.Count + Dimensions.Count > 0
             || EntityRoles.Count + ExcludedEntityIds.Count > 0
@@ -129,8 +134,10 @@ namespace OpenNest.Controls
             || !startIds.SetEquals(Entities.Select(entity => entity.Id))
             || !startBends.SequenceEqual(BendSettings());
 
-        private List<(BendDirection, double?, double?)> BendSettings() =>
-            Bends.Select(bend => (bend.Direction, bend.Angle, bend.Radius)).ToList();
+        private List<(Vector, Vector, BendDirection, double?, double?)> BendSettings() =>
+            Bends
+                .Select(b => (b.StartPoint, b.EndPoint, b.Direction, b.Angle, b.Radius))
+                .ToList();
     }
 
     public class FileListControl : Control

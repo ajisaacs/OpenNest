@@ -121,37 +121,52 @@ namespace OpenNest.Dimensions
             DimensionCheck.Conclude(readings.Select(r => r.Moved(transform)).ToList());
 
         /// <summary>
-        /// The result for only the dimensions that measure <paramref name="view"/>. A detail at
-        /// another scale, or an edge view's dimensions, say nothing about the part's own size.
+        /// The result for only the dimensions that measure <paramref name="view"/>, which holds
+        /// <paramref name="geometry"/>. A detail at another scale, or an edge view's dimensions,
+        /// say nothing about the part's own size, even drawn in a notch of the part.
         /// </summary>
-        public DimensionCheckResult On(DrawingView view) =>
-            DimensionCheck.Conclude(readings.Where(r => IsOn(view, r.Dimension)).ToList());
+        public DimensionCheckResult On(DrawingView view, IReadOnlyList<Entity> geometry) =>
+            DimensionCheck.Conclude(readings.Where(r => IsOn(view, geometry, r)).ToList());
 
         /// <summary>
         /// How many times larger to make the drawing so that every dimension compared states its
-        /// size; null when they do not all agree on one scale. A change of units is never
-        /// offered: whether a file is in inches or millimeters is for the user to say.
+        /// size; null when they do not all agree on one scale. A change of units, alone or with
+        /// a scale, is never offered: whether a file is in inches or millimeters is for the user
+        /// to say.
         /// </summary>
         public double? FullSizeFactor =>
-            Scales is [{ IsChangeOfUnits: false } scale]
+            Scales is [{ MixesUnits: false } scale]
             && scale.Count == Verified
             && Shortened == 0
             && !Findings.Any(finding => StatesAnother(finding, scale))
                 ? scale.Ratio
                 : null;
 
-        private static bool IsOn(DrawingView view, SourceDimension dimension)
+        // One that was measured belongs to the geometry it was measured on. Where one that was
+        // not belongs can only be told by where it is.
+        private static bool IsOn(
+            DrawingView view, IReadOnlyList<Entity> geometry, DimensionReading reading)
         {
-            var points = dimension.MeasuredPoints.ToList();
+            if (reading.Drawn != null)
+                return DimensionCheck.Measures(reading.Dimension, geometry);
+            var points = reading.Dimension.MeasuredPoints.ToList();
             return points.Count > 0 && points.TrueForAll(p => DrawingViews.Measures(view, p));
         }
 
-        // An untyped dimension that could not be measured still tells the scale CAD drew it at.
-        private static bool StatesAnother(DimensionFinding finding, DimensionScale scale) =>
-            finding.Status == DimensionStatus.NotVerified
-            && !finding.Dimension.IsTyped
-            && finding.Dimension.Kind != SourceDimensionKind.Angular
-            && DimensionScale.LabelOf(DimensionCheck.Factor(finding.Dimension)) != scale.Label;
+        // An untyped dimension that was not verified still tells the scale CAD drew it at, or
+        // shows the geometry's own size, scale or no scale.
+        private static bool StatesAnother(DimensionFinding finding, DimensionScale scale)
+        {
+            var dimension = finding.Dimension;
+            if (finding.Status != DimensionStatus.NotVerified
+                || dimension.IsTyped
+                || dimension.Kind == SourceDimensionKind.Angular)
+                return false;
+            return DimensionScale.LabelOf(DimensionCheck.Factor(dimension)) != scale.Label
+                || (finding.Drawn is { } drawn
+                    && !string.IsNullOrWhiteSpace(dimension.DrawnText)
+                    && DimensionText.Draws(dimension.DrawnText, drawn));
+        }
 
         /// <summary>Dimensions whose value differs from the geometry.</summary>
         public int Differing { get; }
@@ -377,6 +392,27 @@ namespace OpenNest.Dimensions
                     return OrdinateMeasure.Measure(dimension, geometry, datums.AnchorOf(dimension));
             }
         }
+
+        /// <summary>
+        /// Whether what the dimension measures is all on <paramref name="geometry"/>, by the
+        /// rules it was measured with.
+        /// </summary>
+        internal static bool Measures(
+            SourceDimension dimension, IReadOnlyList<Entity> geometry) =>
+            dimension.Kind switch
+            {
+                SourceDimensionKind.Linear =>
+                    IsAFeature(dimension.First, dimension.Direction, geometry)
+                    && IsAFeature(dimension.Second, dimension.Direction, geometry),
+                SourceDimensionKind.Aligned =>
+                    IsOnGeometry(dimension.First, geometry)
+                    && IsOnGeometry(dimension.Second, geometry),
+                SourceDimensionKind.Radius or SourceDimensionKind.Diameter =>
+                    CurveRadius(dimension, geometry) != null,
+                SourceDimensionKind.Ordinate =>
+                    IsAFeature(dimension.Second, dimension.Direction, geometry),
+                _ => false,
+            };
 
         private static double Span(SourceDimension dimension)
         {

@@ -271,6 +271,7 @@ namespace OpenNest.Forms
                 Source = item.Source,
                 PickedView = item.PickedView,
                 AppliedScale = item.AppliedScale,
+                TotalFactor = item.TotalFactor,
                 DrawnAt = item.DrawnAt,
                 IsFlipped = item.IsFlipped,
                 HidesBendEtch = item.HidesBendEtch,

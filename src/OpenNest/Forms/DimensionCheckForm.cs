@@ -52,7 +52,7 @@ namespace OpenNest.Forms
                 TabStop = false,
             };
             AddColumn("Says", "Drawing says", 110);
-            AddColumn("Drawn", "Size in file", 80);
+            AddColumn("Drawn", "Part measures", 95);
             // Wide enough for a scale's sentence; columns only ever widen to their content.
             AddColumn("Status", "Status", 430);
             GridStyle.SizeColumnsOnceToContent(grid);
