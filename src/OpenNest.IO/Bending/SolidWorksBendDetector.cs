@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using ACadSharp;
 using ACadSharp.Entities;
 using OpenNest.Bending;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.IO.Bending
@@ -20,21 +21,11 @@ namespace OpenNest.IO.Bending
         private const double CollinearAngleTolerance = 0.01; // radians
         private const double CollinearDistanceTolerance = 0.01;
 
+        // The radius is a mixed number, a fraction, a decimal or a whole number.
         private static readonly Regex BendNoteRegex = new Regex(
-            @"(?<direction>UP|DOWN|DN)\s+(?<angle>\d+(\.\d+)?)[^A-Z\d]*R\s*(?<radius>\d+(\.\d+)?)",
+            @"(?<direction>UP|DOWN|DN)\s+(?<angle>\d+(\.\d+)?)[^A-Z\d]*"
+                + @"R\s*(?<radius>\d+[\s-]+\d+/\d+|\d+/\d+|\d*\.\d+|\d+)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1)
-        );
-
-        private static readonly Regex MTextFormatRegex = new Regex(
-            @"\\[fHCTQWASpOoLlKk][^;]*;|\\P|[{}]|%%[dDpPcC]",
-            RegexOptions.Compiled,
-            TimeSpan.FromSeconds(1)
-        );
-
-        private static readonly Regex UnicodeEscapeRegex = new Regex(
-            @"\\U\+([0-9A-Fa-f]{4})",
-            RegexOptions.Compiled,
             TimeSpan.FromSeconds(1)
         );
 
@@ -100,7 +91,7 @@ namespace OpenNest.IO.Bending
 
         private static void ApplyNote(Bend bend, MText note)
         {
-            var noteText = StripMTextFormatting(note.Value);
+            var noteText = NoteText(note);
             bend.Direction = GetBendDirection(noteText);
             bend.NoteText = noteText;
             bend.SourceNoteHandle = note.Handle;
@@ -310,64 +301,24 @@ namespace OpenNest.IO.Bending
             var normalized = text.ToUpperInvariant().Replace("SHARP", "R0");
             var match = BendNoteRegex.Match(normalized);
 
-            if (match.Success)
-            {
-                if (
-                    double.TryParse(
-                        match.Groups["radius"].Value,
-                        NumberStyles.Any,
-                        CultureInfo.InvariantCulture,
-                        out var radius
-                    )
-                )
-                    bend.Radius = radius;
+            if (!match.Success)
+                return;
 
-                if (
-                    double.TryParse(
-                        match.Groups["angle"].Value,
-                        NumberStyles.Any,
-                        CultureInfo.InvariantCulture,
-                        out var angle
-                    )
+            bend.Radius = DimensionText.Parse(match.Groups["radius"].Value)?.Value;
+            if (
+                double.TryParse(
+                    match.Groups["angle"].Value,
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var angle
                 )
-                    bend.Angle = angle;
-            }
+            )
+                bend.Angle = angle;
         }
 
-        private static string StripMTextFormatting(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
-
-            // Convert \U+XXXX DXF unicode escapes to actual characters
-            var result = UnicodeEscapeRegex.Replace(
-                text,
-                m =>
-                {
-                    var codePoint = int.Parse(
-                        m.Groups[1].Value,
-                        NumberStyles.HexNumber,
-                        CultureInfo.InvariantCulture
-                    );
-                    return char.ConvertFromUtf32(codePoint);
-                }
-            );
-
-            // Replace known DXF special characters
-            result = result
-                .Replace("%%d", "°")
-                .Replace("%%D", "°")
-                .Replace("%%p", "±")
-                .Replace("%%P", "±")
-                .Replace("%%c", "⌀")
-                .Replace("%%C", "⌀");
-
-            // Strip MText formatting codes and braces
-            result = MTextFormatRegex.Replace(result, " ");
-
-            // Collapse multiple spaces
-            return WhitespaceRegex.Replace(result.Trim(), " ");
-        }
+        // On one line, since a note may be broken anywhere.
+        private static string NoteText(MText note) =>
+            WhitespaceRegex.Replace(DrawingText.FromMText(note.Value), " ").Trim();
 
         private static MText FindClosestBendNote(Vector lineStart, Vector lineEnd, List<MText> notes)
         {

@@ -10,8 +10,6 @@ public class SolidWorksBendDetectorTests
 {
     [Theory]
     [InlineData("BendNoteRegex")]
-    [InlineData("MTextFormatRegex")]
-    [InlineData("UnicodeEscapeRegex")]
     [InlineData("WhitespaceRegex")]
     public void DetectorRegex_HasExplicitTimeout(string fieldName)
     {
@@ -32,6 +30,45 @@ public class SolidWorksBendDetectorTests
     public void DetectBends_PreservesDirectionFormattingAndRadius(string text,
         BendDirection direction, double radius, string expectedNote)
     {
+        var bend = Assert.Single(new SolidWorksBendDetector().DetectBends(BentAt(text)));
+        Assert.Equal(direction, bend.Direction);
+        Assert.Equal(90.0, bend.Angle);
+        Assert.Equal(radius, bend.Radius);
+        Assert.Equal(expectedNote, bend.NoteText);
+    }
+
+    // Read as a whole number, 5/32 would be over the largest bend radius and lose the bend.
+    [Theory]
+    [InlineData("UP 90%%d R 1/8\"", 0.125)]
+    [InlineData("UP 90%%d R 5/32", 0.15625)]
+    [InlineData("UP 90%%d R 11/32\"", 0.34375)]
+    [InlineData("UP 90%%d R 1 1/4", 1.25)]
+    [InlineData("UP 90%%d R 1-1/4\"", 1.25)]
+    [InlineData(@"UP 90%%d R 1{\H0.7x;\S1/4;}", 1.25)]
+    [InlineData(@"UP 90%%d R{\H0.7x;\S3#16;}", 0.1875)]
+    [InlineData("UP 90%%d R.125", 0.125)]
+    [InlineData("UP 90%%d R 2", 2)]
+    [InlineData("UP 90%%d R 0.125 3/16 THK", 0.125)]
+    public void DetectBends_ReadsTheRadiusAsAPersonDoes(string text, double radius)
+    {
+        var bend = Assert.Single(new SolidWorksBendDetector().DetectBends(BentAt(text)));
+
+        Assert.Equal(90.0, bend.Angle);
+        Assert.Equal(radius, bend.Radius);
+    }
+
+    // Not a radius, so none is given rather than a wrong one.
+    [Fact]
+    public void DetectBends_LeavesOutARadiusThatIsNoNumber()
+    {
+        var bend = Assert.Single(new SolidWorksBendDetector().DetectBends(BentAt("UP 90 R 1/0")));
+
+        Assert.Equal(90.0, bend.Angle);
+        Assert.Null(bend.Radius);
+    }
+
+    private static ACadSharp.CadDocument BentAt(string note)
+    {
         var document = new ACadSharp.CadDocument();
         document.Entities.Add(new ACadSharp.Entities.Line(new CSMath.XYZ(0, 0, 0), new CSMath.XYZ(10, 0, 0))
         {
@@ -40,16 +77,11 @@ public class SolidWorksBendDetectorTests
         });
         document.Entities.Add(new ACadSharp.Entities.MText
         {
-            Value = text,
+            Value = note,
             InsertPoint = new CSMath.XYZ(5, 0, 0),
             Height = 1,
         });
-
-        var bend = Assert.Single(new SolidWorksBendDetector().DetectBends(document));
-        Assert.Equal(direction, bend.Direction);
-        Assert.Equal(90.0, bend.Angle);
-        Assert.Equal(radius, bend.Radius);
-        Assert.Equal(expectedNote, bend.NoteText);
+        return document;
     }
 
     [Fact]
