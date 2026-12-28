@@ -214,9 +214,16 @@ namespace OpenNest.Forms
 
         #region Event Handlers
 
+        // The drawing Qty and Customer show, which lags the list while its selection changes.
+        private FileListItem shownItem;
+
         private void OnFileSelected(object sender, int index)
         {
+            // A quantity still being typed belongs to the drawing it was typed for: reading the
+            // box commits it before the box shows the next one.
+            _ = numQuantity.Value;
             var item = CurrentItem;
+            shownItem = item;
             RefreshDimensionCheck();
             if (item == null)
             {
@@ -455,19 +462,17 @@ namespace OpenNest.Forms
 
         private void OnQuantityChanged(object sender, EventArgs e)
         {
-            var item = CurrentItem;
-            if (item == null)
+            if (shownItem == null)
                 return;
 
-            item.Quantity = (int)numQuantity.Value;
+            shownItem.Quantity = (int)numQuantity.Value;
             fileList.Invalidate();
         }
 
         private void OnCustomerChanged(object sender, EventArgs e)
         {
-            var item = CurrentItem;
-            if (item != null)
-                item.Customer = txtCustomer.Text;
+            if (shownItem != null)
+                shownItem.Customer = txtCustomer.Text;
         }
 
         private void OnBendDetectorChanged(object sender, EventArgs e)
