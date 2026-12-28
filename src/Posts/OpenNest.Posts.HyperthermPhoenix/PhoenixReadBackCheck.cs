@@ -151,7 +151,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             foreach (var motion in contour.LeadInExtra)
                 Add(motion, false);
             for (var i = 0; i < contour.Cuts.Count; i++)
-                Add(contour.Cuts[i], contour.HeadLocks.LastOrDefault(change => change.Before <= i).Lock);
+                Add(contour.Cuts[i], contour.IsHeadLocked(i));
             return moves;
         }
 

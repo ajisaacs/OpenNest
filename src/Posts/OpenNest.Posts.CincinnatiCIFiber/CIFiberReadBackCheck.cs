@@ -182,18 +182,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     motions.Add(contour.LeadIn);
                 motions.AddRange(contour.LeadInExtra);
             }
-            motions.AddRange(isCutOff && !_config.HasHeadHeightLockCodes() ? UnlockedCuts(contour) : contour.Cuts);
+            var withoutLockedCuts = isCutOff && !_config.HasHeadHeightLockCodes();
+            motions.AddRange(withoutLockedCuts ? contour.UnlockedCuts() : contour.Cuts);
 
             return new Cut(part.BaseDrawing?.Name ?? "", pierce, compensation, raised,
                 Moves(pierce, motions));
-        }
-
-        /// <summary>A cut-off's cuts without its head-locked overcut, which a post with no lock codes leaves out.</summary>
-        private static IEnumerable<Motion> UnlockedCuts(PostContour contour)
-        {
-            for (var i = 0; i < contour.Cuts.Count; i++)
-                if (!contour.HeadLocks.LastOrDefault(change => change.Before <= i).Lock)
-                    yield return contour.Cuts[i];
         }
 
         // ----- what the program cuts -----

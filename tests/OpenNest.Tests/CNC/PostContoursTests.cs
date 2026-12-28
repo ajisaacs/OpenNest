@@ -180,6 +180,21 @@ public class PostContoursTests
     }
 
     [Fact]
+    public void IsScribe_IsTrueOnlyForALineOrArcOnTheScribeLayer()
+    {
+        Assert.True(PostContours.IsScribe(LineOn(LayerType.Scribe)));
+        Assert.True(PostContours.IsScribe(ArcOn(LayerType.Scribe)));
+        Assert.False(PostContours.IsScribe(LineOn(LayerType.Cut)));
+        Assert.False(PostContours.IsScribe(ArcOn(LayerType.Leadout)));
+        Assert.False(PostContours.IsScribe(new RapidMove(new Vector(1, 0))));
+    }
+
+    private static LinearMove LineOn(LayerType layer) => new(new Vector(1, 0)) { Layer = layer };
+
+    private static ArcMove ArcOn(LayerType layer) =>
+        new(new Vector(1, 0), Vector.Zero, RotationType.CW) { Layer = layer };
+
+    [Fact]
     public void CutOff_HasNoPerimeterOrKerf()
     {
         var plate = new Plate(60, 120);

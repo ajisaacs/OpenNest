@@ -210,6 +210,9 @@ public static class PostContours
         Flush();
     }
 
+    /// <summary>True for a line or arc on the scribe layer: a move that etches a mark.</summary>
+    public static bool IsScribe(Motion motion) => LayerOf(motion) == LayerType.Scribe;
+
     internal static LayerType LayerOf(Motion motion) =>
         motion switch
         {

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using OpenNest.CNC.Posting;
 
 namespace OpenNest.Posts.AmadaAmncF
 {
@@ -96,7 +97,7 @@ namespace OpenNest.Posts.AmadaAmncF
             ArgumentNullException.ThrowIfNull(nest);
             ArgumentException.ThrowIfNullOrEmpty(outputFile);
 
-            var count = AmadaProgramWriter.PostedPlates(nest).Count;
+            var count = PostedPlates.Of(nest).Count;
             if (count <= 1)
                 return new[] { outputFile };
 
@@ -111,7 +112,7 @@ namespace OpenNest.Posts.AmadaAmncF
             var writer = new AmadaProgramWriter(Config) { SourceComment = _source.CommentFor(nest) };
             var materialTable = writer.Validate(nest);
             var date = Clock();
-            return AmadaProgramWriter.PostedPlates(nest)
+            return PostedPlates.Of(nest)
                 .Select((plate, index) =>
                 {
                     using var text = new StringWriter();

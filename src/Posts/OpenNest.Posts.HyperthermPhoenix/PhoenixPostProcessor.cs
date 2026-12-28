@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using OpenNest.CNC.Posting;
 
 namespace OpenNest.Posts.HyperthermPhoenix
 {
@@ -130,7 +131,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
             var dir = Path.GetDirectoryName(outputFile) ?? "";
             var name = Path.GetFileNameWithoutExtension(outputFile);
-            var count = System.Math.Max(1, PhoenixProgramWriter.PostedPlates(nest).Count);
+            var count = System.Math.Max(1, PostedPlates.Of(nest).Count);
             return Enumerable
                 .Range(1, count)
                 .Select(n => Path.Combine(dir, $"{name}_{n:000}.CNC"))
@@ -143,7 +144,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             var process = writer.Validate(nest);
             var date = Clock();
             var programs = new List<byte[]>();
-            foreach (var plate in PhoenixProgramWriter.PostedPlates(nest))
+            foreach (var plate in PostedPlates.Of(nest))
             {
                 var program = Render(w => writer.Write(nest, plate, process, date, w));
                 PhoenixReadBackCheck.EnsureMatches(

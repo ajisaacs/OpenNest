@@ -37,10 +37,6 @@ namespace OpenNest.Posts.HyperthermPhoenix
             _config = config;
         }
 
-        /// <summary>The plates that get a program: those with parts to cut.</summary>
-        public static IReadOnlyList<Plate> PostedPlates(Nest nest) =>
-            nest.Plates.Where(p => p.CutParts.Any()).ToList();
-
         /// <summary>
         /// The nest's process; refuses what this post cannot write, before any output exists.
         /// </summary>
@@ -51,7 +47,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                     "The Hypertherm Phoenix post writes inch programs only; this nest is in "
                         + "millimeters."
                 );
-            if (PostedPlates(nest).Count == 0)
+            if (PostedPlates.Of(nest).Count == 0)
                 throw new InvalidOperationException("The nest has no parts to cut.");
 
             TableSize.EnsureFits(nest, _config.MaxTableX, _config.MaxTableY);
@@ -81,7 +77,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                         + "Phoenix post's process table in the post settings."
                 );
             EnsureCommonLinesFit(nest, process);
-            var hasMarks = PostedPlates(nest)
+            var hasMarks = PostedPlates.Of(nest)
                 .SelectMany(p => p.CutParts)
                 .SelectMany(PartCuts)
                 .Any(c => c.Contour.IsMark);

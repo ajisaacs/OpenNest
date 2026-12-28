@@ -51,7 +51,10 @@ public class DisplayOnlyPostTests
         second.Parts.Add(new Part(nest.Drawings.Last(), new Vector(5, 5)) { DisplayOnly = true });
         nest.Plates.Add(second);
 
-        Assert.Single(CIFiberProgramWriter.PostedSheets(nest));
+        Assert.Equal(
+            new[] { "N26-0001.cnc" },
+            new CIFiberPostProcessor(new CIFiberPostConfig { OneProgramPerSheet = true })
+                .GetOutputFiles(nest, "N26-0001.cnc"));
     }
 
     [Fact]

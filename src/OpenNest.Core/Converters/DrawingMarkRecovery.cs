@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.Posting;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -71,7 +72,7 @@ public static class DrawingMarkRecovery
     }
 
     private static bool HasMarks(Program program) =>
-        program.Codes.Any(code => code is LinearMove { Layer: LayerType.Scribe } or ArcMove { Layer: LayerType.Scribe }
+        program.Codes.Any(code => code is Motion motion && PostContours.IsScribe(motion)
             || code is SubProgramCall { Program: not null } call && HasMarks(call.Program));
 
     /// <summary>

@@ -103,11 +103,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>A part's contours in posting order.</summary>
         private sealed record PartCut(Part Part, List<PostContour> Contours);
 
-        /// <summary>The layouts that are posted: every plate with parts to cut, in nest order.</summary>
-        public static IReadOnlyList<Plate> PostedSheets(Nest nest) =>
-            nest?.Plates.Where(p => p.CutParts.Any()).ToList()
-            ?? throw new ArgumentNullException(nameof(nest));
-
         /// <summary>
         /// Writes every posted sheet into one program, each plate as often as its quantity, with a
         /// pallet change between sheets. With "One program per sheet" a layout is written once and
@@ -123,7 +118,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             EnsureMaterialMapped(nest);
 
             var runs = new List<SheetRun>();
-            var plates = PostedSheets(nest);
+            var plates = PostedPlates.Of(nest);
             for (var i = 0; i < plates.Count; i++)
             {
                 var copies = Copies(plates[i]);
@@ -475,7 +470,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 var cuts = new List<PostContour>();
                 foreach (var contour in PostContours.Extract(part))
                 {
-                    if (!contour.IsMark && contour.Cuts.Any(IsScribe))
+                    if (!contour.IsMark && contour.Cuts.Any(PostContours.IsScribe))
                         throw new InvalidOperationException(
                             $"Part \"{PartName(part)}\" has etch marks and cuts in one path, so its marks would be cut. "
                                 + "Run Plan Cutting on the plate again to separate them."
@@ -513,9 +508,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             }
             return parts;
         }
-
-        private static bool IsScribe(Motion motion) =>
-            motion is LinearMove { Layer: LayerType.Scribe } or ArcMove { Layer: LayerType.Scribe };
 
         /// <summary>
         /// The first part whose etch marks are written ahead of cuts placed before them, described for

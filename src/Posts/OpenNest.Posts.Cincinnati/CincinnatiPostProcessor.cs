@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenNest.CNC;
+using OpenNest.CNC.Posting;
 using OpenNest.Labels;
 
 namespace OpenNest.Posts.Cincinnati
@@ -182,7 +183,7 @@ namespace OpenNest.Posts.Cincinnati
             var vars = CreateVariableManager();
 
             // 2. Filter to plates with something to cut (display-only parts are never cut)
-            var plates = nest.Plates.Where(p => p.CutParts.Any()).ToList();
+            var plates = PostedPlates.Of(nest);
 
             // 3. Register user variables from drawing programs
             var userVarMapping = RegisterUserVariables(vars, plates);

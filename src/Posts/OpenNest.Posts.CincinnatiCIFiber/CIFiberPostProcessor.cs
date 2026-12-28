@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenNest.CNC;
+using OpenNest.CNC.Posting;
 using OpenNest.CNC.Reading;
 
 namespace OpenNest.Posts.CincinnatiCIFiber
@@ -128,7 +129,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     "\"One program per sheet\" writes several files; post this nest to a file path."
                 );
 
-            var program = Render(nest, CIFiberProgramWriter.PostedSheets(nest), w => Writer(nest).Write(nest, w));
+            var program = Render(nest, PostedPlates.Of(nest), w => Writer(nest).Write(nest, w));
             outputStream.Write(program, 0, program.Length);
         }
 
@@ -151,11 +152,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             if (files.Count == 1)
             {
-                programs.Add(Render(nest, CIFiberProgramWriter.PostedSheets(nest), w => Writer(nest).Write(nest, w)));
+                programs.Add(Render(nest, PostedPlates.Of(nest), w => Writer(nest).Write(nest, w)));
             }
             else
             {
-                var sheets = CIFiberProgramWriter.PostedSheets(nest);
+                var sheets = PostedPlates.Of(nest);
                 var writer = Writer(nest);
                 writer.Validate(sheets, singleProgram: false);
                 for (var i = 0; i < sheets.Count; i++)
@@ -183,7 +184,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var dir = Path.GetDirectoryName(outputFile) ?? "";
             var name = Path.GetFileNameWithoutExtension(outputFile);
             var ext = Path.GetExtension(outputFile);
-            var count = CIFiberProgramWriter.PostedSheets(nest).Count;
+            var count = PostedPlates.Of(nest).Count;
 
             return Enumerable
                 .Range(1, count)
@@ -192,7 +193,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         }
 
         private bool SplitsSheets(Nest nest) =>
-            Config.OneProgramPerSheet && CIFiberProgramWriter.PostedSheets(nest).Count > 1;
+            Config.OneProgramPerSheet && PostedPlates.Of(nest).Count > 1;
 
         public IReadOnlyList<string> ReadableExtensions => CIFiberProgramReader.Extensions;
 

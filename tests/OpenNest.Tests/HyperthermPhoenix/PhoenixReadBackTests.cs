@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Posts.HyperthermPhoenix;
 
@@ -103,6 +104,22 @@ public class PhoenixReadBackTests
             var changed = program.Remove(side.Index, side.Length).Insert(side.Index, "\r\nG42\r\n");
             Assert.Contains("has compensation Right, not Left", RefusalOf(nest, changed));
         }
+    }
+
+    [Fact]
+    public void HeadLockedOvercutCutWithHeightControlOn_IsRefused()
+    {
+        var nest = MarkedSquareNest();
+        var plate = nest.Plates[0];
+        plate.CutOffs.Add(
+            new CutOff(new Vector(40, 0), CutOffAxis.Vertical) { HeadLockOvercut = 1.5 });
+        plate.RegenerateCutOffs(new CutOffSettings());
+        var program = Post(nest);
+
+        var unlocked = Change(program, @"M50 N\r\n(G01[^\r]*\r\nM51\(FREEZE OFF\))", "$1");
+
+        Assert.Contains(
+            "runs past the plate's edge with height control on", RefusalOf(nest, unlocked));
     }
 
     [Fact]

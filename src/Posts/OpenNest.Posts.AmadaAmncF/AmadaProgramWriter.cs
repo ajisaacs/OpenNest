@@ -32,10 +32,6 @@ namespace OpenNest.Posts.AmadaAmncF
         /// <summary>The header line naming what posted the program (<see cref="PostSource"/>); null for none.</summary>
         public string SourceComment { get; init; }
 
-        /// <summary>The plates that get a program: those with parts to cut.</summary>
-        public static IReadOnlyList<Plate> PostedPlates(Nest nest) =>
-            nest.Plates.Where(p => p.CutParts.Any()).ToList();
-
         // ----- refusals -----
 
         /// <summary>
@@ -44,7 +40,7 @@ namespace OpenNest.Posts.AmadaAmncF
         /// </summary>
         public string Validate(Nest nest)
         {
-            var plates = PostedPlates(nest);
+            var plates = PostedPlates.Of(nest);
             if (plates.Count == 0)
                 throw new InvalidOperationException("The nest has no parts to cut.");
 
@@ -85,14 +81,11 @@ namespace OpenNest.Posts.AmadaAmncF
         /// <summary>Refuses a path that mixes etch marks and cuts: one condition would run both.</summary>
         private static void EnsureMarksApart(Part part)
         {
-            if (PostContours.Extract(part).Any(c => !c.IsMark && c.Cuts.Any(IsScribe)))
+            if (PostContours.Extract(part).Any(c => !c.IsMark && c.Cuts.Any(PostContours.IsScribe)))
                 throw new InvalidOperationException(
                     $"{DisplayPerimeterTail.PartName(part)} has etch marks and cuts in one path, so its marks would be cut. "
                         + "Run Plan Cutting on the plate again to separate them.");
         }
-
-        private static bool IsScribe(Motion motion) =>
-            motion is LinearMove { Layer: LayerType.Scribe } or ArcMove { Layer: LayerType.Scribe };
 
         private string MaterialTable(Nest nest)
         {
@@ -214,11 +207,8 @@ namespace OpenNest.Posts.AmadaAmncF
                 yield return contour.LeadIn;
             foreach (var motion in contour.LeadInExtra)
                 yield return motion;
-            for (var i = 0; i < contour.Cuts.Count; i++)
-            {
-                if (!contour.HeadLocks.LastOrDefault(change => change.Before <= i).Lock)
-                    yield return contour.Cuts[i];
-            }
+            foreach (var motion in contour.UnlockedCuts())
+                yield return motion;
         }
 
         /// <summary>

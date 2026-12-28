@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using OpenNest.Geometry;
 
 namespace OpenNest.CNC.Posting;
@@ -31,6 +32,19 @@ public sealed class PostContour
     /// </summary>
     public List<(int Before, bool Lock)> HeadLocks { get; } = new();
 
+    /// <summary>
+    /// Whether the cut at <paramref name="cut"/> in <see cref="Cuts"/> is made with the head
+    /// height locked: the last of the <see cref="HeadLocks"/> changes before it is a lock.
+    /// </summary>
+    public bool IsHeadLocked(int cut) =>
+        HeadLocks.LastOrDefault(change => change.Before <= cut).Lock;
+
+    /// <summary>
+    /// The cuts made without the head height locked: a cut-off without its overcut past the far
+    /// sheet edge, which is all of it that a post with no lock codes writes.
+    /// </summary>
+    public IEnumerable<Motion> UnlockedCuts() => Cuts.Where((_, cut) => !IsHeadLocked(cut));
+
     /// <summary>Whether the rapid to the pierce raises the head over parts already cut (<see cref="HeadRaise"/>).</summary>
     public bool Raised { get; set; }
 
@@ -62,18 +76,5 @@ public sealed class PostContour
     public KerfType Kerf { get; set; }
 
     /// <summary>True when every cut is on the scribe layer: a mark, not material.</summary>
-    public bool IsMark
-    {
-        get
-        {
-            if (Cuts.Count == 0)
-                return false;
-            foreach (var cut in Cuts)
-            {
-                if (PostContours.LayerOf(cut) != LayerType.Scribe)
-                    return false;
-            }
-            return true;
-        }
-    }
+    public bool IsMark => Cuts.Count > 0 && Cuts.All(PostContours.IsScribe);
 }
