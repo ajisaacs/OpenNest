@@ -12,7 +12,9 @@ namespace OpenNest.Controls
         internal static readonly Color Matches = Color.FromArgb(110, 190, 255);
         internal static readonly Color Differs = Color.FromArgb(255, 95, 85);
 
-        /// <summary>Drawn to a scale, or marked not to scale.</summary>
+        /// <summary>
+        /// Drawn to a scale, across a shortened view, or marked not to scale.
+        /// </summary>
         internal static readonly Color Scaled = Color.FromArgb(255, 150, 50);
 
         /// <summary>Not verified, never shown as a match.</summary>
@@ -34,7 +36,7 @@ namespace OpenNest.Controls
             finding switch
             {
                 { Status: DimensionStatus.Differs } => differs,
-                { Status: DimensionStatus.NotToScale } => scaled,
+                { Status: DimensionStatus.NotToScale or DimensionStatus.Shortened } => scaled,
                 { Status: DimensionStatus.Matches, Scale: not null } => scaled,
                 { Status: DimensionStatus.Matches } => matches,
                 _ => unknown,

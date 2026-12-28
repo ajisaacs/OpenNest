@@ -52,13 +52,19 @@ namespace OpenNest.Controls
             foreach (var corners in dimension.Fills)
                 g.FillPolygon(brush, corners.Select(PointWorldToGraph).ToArray());
 
-            // Color is not the only cue: a differing value also says what the geometry measures.
-            var measures = finding?.Status == DimensionStatus.Differs
-                ? $"(measures {finding.MeasuredText})"
-                : null;
+            var remark = Remark(finding);
             foreach (var text in dimension.Texts)
-                DrawText(g, text, brush, text == dimension.Texts[^1] ? measures : null);
+                DrawText(g, text, brush, text == dimension.Texts[^1] ? remark : null);
         }
+
+        // Color is not the only cue: these say why their value is not what is drawn.
+        private static string Remark(DimensionFinding finding) =>
+            finding?.Status switch
+            {
+                DimensionStatus.Differs => $"(measures {finding.MeasuredText})",
+                DimensionStatus.Shortened => "(view shortened)",
+                _ => null,
+            };
 
         // What must be in view for the file's dimensions to be.
         private IEnumerable<Vector> FileDimensionExtents()

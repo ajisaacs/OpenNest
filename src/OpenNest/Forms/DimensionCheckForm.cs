@@ -79,8 +79,8 @@ namespace OpenNest.Forms
 
         /// <summary>
         /// Lists <paramref name="result"/>: one line for each scale with how many dimensions are
-        /// drawn to it, then every dimension: the ones that differ, the ones not verified and
-        /// the matches, those at a scale included.
+        /// drawn to it, then every dimension: the ones that differ, the ones across a
+        /// shortened view, the ones not verified and the matches, those at a scale included.
         /// </summary>
         public void ShowResult(DimensionCheckResult result, string drawingName)
         {
@@ -102,7 +102,13 @@ namespace OpenNest.Forms
         }
 
         private static int Rank(DimensionFinding finding) =>
-            finding.IsDiscrepancy ? 0 : finding.Status == DimensionStatus.NotVerified ? 1 : 2;
+            finding switch
+            {
+                { IsDiscrepancy: true } => 0,
+                { Status: DimensionStatus.Shortened } => 1,
+                { Status: DimensionStatus.NotVerified } => 2,
+                _ => 3,
+            };
 
         private void AddRow(DimensionFinding finding)
         {

@@ -111,6 +111,39 @@ public class EntityViewFileTextTests
         Assert.True(Width("5.00") > 1.5 * Width("4.00"));
     });
 
+    // The dimensioned strip is 4 high and broken half way along.
+    [Fact]
+    public void FileDimensionAcrossAShortenedView_IsOrange() => ArchUnitsTests.RunSta(() =>
+    {
+        Vector[] kinked = [new(6, 0), new(6, 1.7), new(6.3, 1.9), new(5.7, 2.1), new(6, 4)];
+        var geometry = new List<Entity>
+        {
+            new Line(0, 0, 6, 0), new Line(0, 4, 6, 4),
+            new Line(6.5, 0, 12, 0), new Line(6.5, 4, 12, 4),
+        };
+        foreach (var dx in new[] { 0, 0.5 })
+            for (var i = 1; i < kinked.Length; i++)
+                geometry.Add(new Line(
+                    new Vector(kinked[i - 1].X + dx, kinked[i - 1].Y),
+                    new Vector(kinked[i].X + dx, kinked[i].Y)));
+        var source = new SourceDimension
+        {
+            Kind = SourceDimensionKind.Linear,
+            Second = new Vector(12, 0),
+            Text = "70.25",
+        };
+        var dimension = new FileDimension
+        {
+            Finding = Assert.Single(DimensionCheck.Run([source], geometry).Findings),
+            Lines = [new Line(new Vector(1, 2), new Vector(5, 2))],
+        };
+
+        var added = PixelsAdded(view => view.FileDimensions = [dimension]);
+
+        Assert.Equal(DimensionStatus.Shortened, dimension.Finding.Status);
+        Assert.Contains(Color.FromArgb(255, 150, 50), added.Select(p => p.Color));
+    });
+
     [Fact]
     public void CheckedFinding_DrawsItsDimensionHeavier() => ArchUnitsTests.RunSta(() =>
     {

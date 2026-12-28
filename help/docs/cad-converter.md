@@ -147,8 +147,8 @@ file.
   window closed:
     - **Light blue** matches.
     - **Red** differs, and says what the geometry measures: **10.25 (measures 10.000)**.
-    - **Orange** is drawn to a scale, or is marked not to scale. Cut as drawn, the part may not
-      be that size.
+    - **Orange** is drawn to a scale, crosses a view shortened with break lines, or is marked
+      not to scale. Cut as drawn, the part may not be that size.
     - **Gray** isn't verified. Check it yourself.
 - When you click **Accept** with a red file in the list, OpenNest names it and asks
   whether to add it anyway. Fix the drawing in CAD if the dimension is the size you need.
@@ -160,6 +160,9 @@ The results are:
   `58.0` over a length of 57.8 doesn't match; `451` over 450.8 does.
 - **Differs**: the drawing says one size and the geometry is another.
 - **Not to scale**: it differs, and the drawing itself marks the dimension NTS.
+- **View is shortened with break lines**: a piece of the part is left out of the view, so the
+  size on the drawing is longer than what's drawn. The size may be right, but the part would be
+  cut as short as it's drawn. Draw it at full length before you use it.
 - **Not verified**: OpenNest couldn't compare it, and says why. The dimension isn't
   attached to the part, its text is a note or a thread callout, it's an angle, it's an
   ordinate dimension in a set with no 0 dimension to show where it's measured from, it's
