@@ -203,7 +203,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     {
         ArgumentNullException.ThrowIfNull(job);
         token.ThrowIfCancellationRequested();
-        var types = PartCatalog.Build(job, FlushSides.Apply(job));
+        var types = PartCatalog.Build(job, FlushSides.Apply(job), solid: true);
         using var solver = new Solver(this, job, types, progress, token);
         var demand = solver.PlaceableDemand();
         var search = new Search(this, job, types, solver, demand, progress, token);
@@ -800,7 +800,7 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// <summary>The result of a plan made on a solver of this engine's, given the whole demand.</summary>
     private NestJobResult ForTesting(NestJob job, Func<Solver, int[], Plan> plan)
     {
-        var types = PartCatalog.Build(job, FlushSides.Apply(job));
+        var types = PartCatalog.Build(job, FlushSides.Apply(job), solid: true);
         using var solver = new Solver(this, job, types, null, default);
         return BuildResult(job, types, plan(solver, types.Select(t => t.Part.Quantity).ToArray()), null, default);
     }

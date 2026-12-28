@@ -78,7 +78,9 @@ internal static class PartCatalog
 
     /// <param name="flush">Whether straight sides may touch (see <see cref="FlushSides"/>); the
     /// caller must then close the seams.</param>
-    public static IReadOnlyList<PartType> Build(NestJob job, bool flush = false)
+    /// <param name="solid">Whether the types carry their parts without cutouts
+    /// (<see cref="SolidOutline"/>), for a caller that places nothing inside them.</param>
+    public static IReadOnlyList<PartType> Build(NestJob job, bool flush = false, bool solid = false)
     {
         // Fewer orientations per type for jobs with many distinct parts; every (type, rotation)
         // pair costs a feasible-region update per placement.
@@ -86,7 +88,7 @@ internal static class PartCatalog
         var types = new List<PartType>(job.Parts.Count);
         for (var index = 0; index < job.Parts.Count; index++)
         {
-            var part = job.Parts[index];
+            var part = solid ? SolidOutline.Of(job.Parts[index]) : job.Parts[index];
             Shape? perimeter;
             try
             {

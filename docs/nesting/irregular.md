@@ -54,6 +54,12 @@ decompose (self-touching, zero-area runs) keeps the single boundary/containment 
 numerical hole is filled only when its entire ring is certified to lie in forbidden space,
 preserving genuine enclosed placement pockets without changing spacing tolerances.
 
+As it places nothing inside cutouts, the engine reads every part as its outline alone
+(`SolidOutline`): the closed cutouts are left out of the drawings it searches pairs and patterns on
+and of the spacing tests that certify them, which takes about a third off the time on perforated
+plates. A part whose outline would change in any way without them keeps them. Layouts are checked on
+the job's own geometry, holes included.
+
 The pairs and the Lattice blocks below read each part through one private drawing per part
 geometry, owned by the engine instance: pairs and blocks share it, and so do a pipeline's cutout
 trial and its ordinary solve. The best-fit search itself runs once per part geometry and spacing
