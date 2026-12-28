@@ -118,6 +118,7 @@ namespace OpenNest.Forms
             // 
             // viewTabs
             // 
+            viewTabs.Alignment = System.Windows.Forms.TabAlignment.Bottom;
             viewTabs.Controls.Add(tabCadView);
             viewTabs.Controls.Add(tabProgram);
             viewTabs.Dock = System.Windows.Forms.DockStyle.Fill;
