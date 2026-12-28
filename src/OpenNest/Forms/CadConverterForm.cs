@@ -227,6 +227,9 @@ namespace OpenNest.Forms
                 SyncSuppressedState(shownItem);
             }
             var item = CurrentItem;
+            // Apply in the Simplify window changes the shown drawing, so it goes with its own.
+            if (item != shownItem)
+                simplifierViewer?.Close();
             shownItem = item;
             RefreshDimensionCheck();
             if (item == null)
