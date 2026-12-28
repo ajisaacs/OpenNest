@@ -419,22 +419,24 @@ namespace OpenNest.Controls
                 if (string.IsNullOrEmpty(text.Value) || text.IsReplacedByBendNote(Bends))
                     continue;
 
-                var estimatedWidth = text.Height * text.Value.Length * 0.6;
-                var minX = text.Position.X - tolerance;
-                var maxX = text.Position.X + estimatedWidth + tolerance;
-                var minY = text.Position.Y - tolerance;
-                var maxY = text.Position.Y + text.Height + tolerance;
-
-                if (
-                    worldPoint.X >= minX
-                    && worldPoint.X <= maxX
-                    && worldPoint.Y >= minY
-                    && worldPoint.Y <= maxY
-                )
+                if (IsOnText(worldPoint, text, tolerance))
                     return text;
             }
 
             return null;
+        }
+
+        // Judged in the text's own directions, from the point it is placed and turned at.
+        private static bool IsOnText(Vector point, CadText text, double tolerance)
+        {
+            var fromAnchor = (point - text.Position).Rotate(-text.Rotation);
+            var width = text.Height * text.Value.Length * 0.6;
+            var left = -width * ShareBefore(text.HAlign);
+            var top = text.Height * ShareBefore(text.VAlign);
+            return fromAnchor.X >= left - tolerance
+                && fromAnchor.X <= left + width + tolerance
+                && fromAnchor.Y >= top - text.Height - tolerance
+                && fromAnchor.Y <= top + tolerance;
         }
 
         private void ShowTextContextMenu(CadText text, Point location)

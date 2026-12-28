@@ -1221,7 +1221,10 @@ namespace OpenNest.Forms
                 };
                 var shift = new Geometry.Vector(shiftX, shiftY);
                 foreach (var e in entities)
+                {
                     e.Offset(shift);
+                    e.Rotate(text.Rotation, text.Position);
+                }
             }
             if (entities.Count == 0)
             {
