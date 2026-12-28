@@ -299,6 +299,7 @@ namespace OpenNest.Geometry
         {
             pt1 *= factor;
             pt2 *= factor;
+            UpdateBounds();
         }
 
         /// <summary>
@@ -310,6 +311,7 @@ namespace OpenNest.Geometry
         {
             pt1 = (pt1 - origin) * factor + origin;
             pt2 = (pt2 - origin) * factor + origin;
+            UpdateBounds();
         }
 
         /// <summary>
